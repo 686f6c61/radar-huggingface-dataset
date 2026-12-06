@@ -2,50 +2,55 @@
 
 ## Resumen
 
-vits-it_it-aurora es un modelo de síntesis de voz (text-to-speech) en italiano estándar (it-IT) basado en la arquitectura VITS, empaquetado en formato ONNX por Phoonnx para su uso con su librería de inferencia TTS. El modelo original fue entrenado por kirys79 dentro del proyecto piper_italiano, y esta versión redistribuye los pesos para que puedan ejecutarse con phoonnx, tanto en Python como en el ecosistema de asistentes OVOS.
+vits-it_it-aurora es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo original procede del repositorio kirys79/piper_italiano, en concreto de la voz "Aurora", y ha sido adaptado para ejecutarse mediante el runtime phoonnx con pesos en formato ONNX. Está especializado exclusivamente en italiano (it-IT) y su entrada de texto se realiza a través de fonemas espeak en alfabeto IPA.
 
-El modelo resuelve la conversión de texto a audio en italiano con una huella de almacenamiento muy reducida (0,1 GB en el repositorio), lo que lo hace adecuado para despliegue en dispositivos con recursos limitados, asistentes de voz locales y aplicaciones embebidas. La entrada de texto se procesa mediante fonemización con espeak-ng (alfabeto IPA) y normalización previa con la librería scriptconv.
+El modelo resuelve el problema de la síntesis de voz offline en italiano dentro del ecosistema OVOS (Open Voice OS), permitiendo integrar una voz neuronal en asistentes locales sin dependencia de servicios en la nube. Su empaquetado como ONNX facilita el despliegue en entornos con recursos limitados, y el tamaño del repositorio (aproximadamente 0,1 GB) indica un modelo compacto orientado a inferencia en CPU o GPU modesta.
 
-Su relevancia actual radica en la combinación de una licencia permisiva (CC-BY-4.0), un formato ONNX portable y una integración sencilla en pipelines de voz open source, aunque su adopción es todavía muy baja (26 descargas y 0 likes en el momento de la consulta) y no se han publicado métricas de calidad objetivas.
+La relevancia actual del modelo radica en su integración con la cadena de herramientas de Phoonnx (scriptconv para normalización y fonemización, phoonnx.js para ejecución en navegador) y en su licencia CC-BY-4.0, que permite uso comercial con atribución. No obstante, se trata de un modelo de nicho con escasa tracción (91 descargas, 0 likes) y sin benchmarks publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end text-to-speech) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de texto) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; se desconoce si existen variantes cuantizadas) |
 | Idiomas soportados | italiano (it-IT) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Tamano del repositorio | ~0,1 GB |
+| Pipeline | text-to-speech |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema generativo condicional que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial multiperiodo para el entrenamiento. La inferencia produce directamente la forma de onda de audio a partir de la secuencia de fonemas, sin necesidad de un vocoder externo separado.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de dominio temporal y espectral. El modelo genera audio directamente a partir de fonemas, sin necesidad de un vocoder separado, lo que simplifica el despliegue. En este caso, la entrada son fonemas espeak en IPA, producidos por el fonemizador `EspeakPhonemizer` de la librería scriptconv.
 
-La entrada de texto se convierte en fonemas mediante espeak-ng (alfabeto IPA) y se normaliza con scriptconv antes de alimentar el modelo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el hablante de referencia (Aurora) ni si se aplicaron técnicas de RLHF o ajuste fino adicional; la model card únicamente indica el origen upstream en kirys79/piper_italiano y el proceso de empaquetado en ONNX para phoonnx.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. El modelo original (kirys79/piper_italiano/Aurora) fue entrenado presumiblemente con el pipeline de Piper, pero la model card no detalla el proceso de entrenamiento. La innovación técnica destacable es el empaquetado en ONNX para inferencia portable y la integración con el ecosistema phoonnx/OVOS, que permite ejecución tanto en Python como en navegador mediante phoonnx.js.
 
 ## Capacidades
 
-- Síntesis de voz en italiano (it-IT) a partir de texto plano.
-- Fonemización mediante espeak-ng con alfabeto IPA, con la alternativa del port espyak incluido en el extra `phoonnx[espeak]`.
-- Generación de audio en formato WAV mediante la API `voice.synthesize_wav`.
-- Integración como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable desde `mycroft.conf`.
-- Ejecución en navegador mediante phoonnx.js con entrada espeak o unicode.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo TTS.
-- No dispone de modo thinking ni capacidades multilingües más allá del italiano.
+- Síntesis de voz en italiano (it-IT) a partir de texto escrito, con salida en formato WAV.
+- Fonemización mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`), con entrada en alfabeto IPA.
+- Ejecución offline en Python mediante `phoonnx.model_manager.TTSModelManager`.
+- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecución en navegador mediante phoonnx.js (demo en tigregotico.pt/demo).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS puro).
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidad multilingüe limitada exclusivamente al italiano.
 
 ## Casos de uso
 
-- Asistentes de voz locales en OVOS: el modelo se integra como plugin `ovos-tts-plugin-phoonnx` y permite dotar de voz italiana a un asistente doméstico sin depender de servicios en la nube, gracias a su reducido tamaño y formato ONNX.
-- Lectura de notificaciones y alertas en italiano: aplicaciones de domótica o monitoreo pueden sintetizar mensajes cortos en tiempo real con latencia baja al ejecutarse en CPU.
-- Accesibilidad para personas con discapacidad visual: conversión de contenido textual (artículos, correos, documentación) a audio en italiano mediante un pipeline Python con phoonnx y scriptconv.
-- Síntesis de voz en aplicaciones web: mediante phoonnx.js, el modelo puede ejecutarse en el navegador para leer contenido dinámico sin enviar texto a servidores externos, preservando la privacidad.
-- Prototipado de interfaces conversacionales en italiano: equipos que desarrollan chatbots de voz pueden usar este modelo para validar flujos de diálogo antes de invertir en voces comerciales de mayor calidad.
-- Generación de audiolibros o podcasts de bajo coste: para contenido en italiano donde la naturalidad no sea crítica, el modelo permite generar audio por lotes con una licencia permisiva que facilita su redistribución.
-- Pruebas de integración en pipelines CI/CD de voz: al ser un artefacto ONNX pequeño, puede incluirse en tests automatizados de regresión de audio sin requerir GPU.
+- Asistentes de voz locales en italiano: integración en OVOS como módulo TTS para responder a comandos de voz sin conexión a internet, usando el plugin `ovos-tts-plugin-phoonnx` y seleccionando la voz `piper_community/kirys79/it-IT_Aurora` en `mycroft.conf`.
+- Lectura de textos en aplicaciones de accesibilidad: conversión de documentos o notificaciones a audio en italiano para usuarios con discapacidad visual, gracias a la inferencia ONNX ligera (~0,1 GB) que cabe en dispositivos de gama baja.
+- Generación de audiolibros o pódcasts en italiano: síntesis por lotes de guiones largos con la API de Python de phoonnx, escribiendo la salida en ficheros WAV mediante `voice.synthesize_wav`.
+- Sistemas de megafonía y anuncios automatizados: generación dinámica de avisos en italiano (estaciones, aeropuertos, comercios) con latencia baja al ejecutarse en CPU mediante ONNX Runtime.
+- Prototipado de interfaces conversacionales en italiano: uso en entornos de desarrollo para validar flujos de voz antes de contratar un servicio TTS comercial, aprovechando la licencia CC-BY-4.0.
+- Educación y aprendizaje de italiano: generación de pronunciaciones de frases para aplicaciones de idiomas, con entrada fonémica IPA que permite control preciso de la pronunciación.
+- Integración web sin backend: uso de phoonnx.js para sintetizar voz en el navegador en aplicaciones web en italiano, evitando enviar texto a servidores externos.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la naturaleza de VITS, la inferencia es viable en CPU sin GPU dedicada.
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU y entornos embebidos.
-- Compatibilidad con GPU de consumo: no se documenta, pero el tamaño reducido sugiere que cualquier GPU moderna podría ejecutarlo si el runtime ONNX lo permite.
-- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (~0,1 GB) se estima un consumo inferior a 1 GB, apto para CPU.
+- GPU recomendadas: no se especifican; el modelo está pensado para ejecución en CPU mediante ONNX Runtime.
+- Cabe en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) e incluso en dispositivos embebidos tipo Raspberry Pi.
+- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS VITS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto | Rendimiento publicado |
+| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| vits-it_it-aurora (Phoonnx) | VITS | it-IT | CC-BY-4.0 | ONNX | no aplica | no disponible |
-| Piper voces italianas (rhasspy/piper-voices) | VITS | it-IT | MIT (mayoría) | ONNX | no aplica | no disponible |
-| Coqui TTS (modelos it) | VITS / Tacotron2 | it-IT | MPL-2.0 / otras | PyTorch, ONNX | no aplica | no disponible |
+| vits-it_it-aurora (este modelo) | VITS | it-IT | no aplica | CC-BY-4.0 | ONNX | Hugging Face, 91 descargas |
+| Piper voces italianas (kirys79/piper_italiano) | VITS | it-IT | no aplica | no disponible en la informacion | ONNX | Hugging Face (upstream) |
+| Coqui TTS (modelos VITS multilingues) | VITS / otros | varios | no aplica | MPL-2.0 (segun version) | varios | GitHub / Hugging Face |
+| Meta MMS-TTS (italiano) | VITS | it | no aplica | CC-BY-NC-4.0 | varios | Hugging Face |
 
-La comparación se limita a aspectos estructurales, ya que no hay métricas objetivas publicadas para este modelo ni para las alternativas en la información disponible. La principal diferencia frente a Piper es el ecosistema de ejecución (phoonnx frente a piper) y el origen del checkpoint (kirys79/piper_italiano), mientras que frente a Coqui TTS destaca el formato ONNX ligero y la licencia CC-BY-4.0.
+La comparativa se limita a alternativas de la misma categoría (TTS neuronal ligero). No se dispone de datos de rendimiento comparativo (MOS, WER) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de calidad (MOS, WER, inteligibilidad), por lo que la calidad subjetiva de la voz no está verificada de forma independiente.
-- El modelo solo soporta italiano (it-IT); no es multilingüe.
-- La fonemización depende de espeak-ng; el uso del port espyak puede producir errores de pronunciación en algunas palabras, según advierte la propia model card.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede producirse una pronunciación incorrecta o prosodia anómala en textos con abreviaturas, números o nombres propios no normalizados correctamente por scriptconv.
-- La licencia CC-BY-4.0 exige atribución al autor original (kirys79) y a Phoonnx al redistribuir o usar el modelo, incluso comercialmente.
-- La adopción es muy baja (26 descargas, 0 likes), lo que reduce la probabilidad de que los fallos hayan sido reportados y corregidos por la comunidad.
-- No se documentan sesgos de género, acento o registro del hablante (Aurora), ni la composición del dataset de entrenamiento, lo que impide evaluar su representatividad.
-- No hay información sobre cuantizaciones alternativas ni sobre el rendimiento en hardware específico, lo que dificulta planificar despliegues en producción.
+- Modelo especializado exclusivamente en italiano (it-IT); no sintetiza otros idiomas.
+- La fonemización depende de espeak-ng; si se usa el port espyak, algunos fonemas difieren y pueden producir pronunciaciones incorrectas.
+- No se han publicado métricas de calidad (MOS, intelligibility) ni benchmarks, por lo que la calidad subjetiva no está verificada de forma independiente.
+- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede producir pronunciaciones erróneas en palabras fuera del dominio de entrenamiento o en siglas y extranjerismos.
+- Licencia CC-BY-4.0: permite uso comercial con atribución al autor original (kirys79) y a Phoonnx; es obligatorio citar la fuente.
+- El modelo tiene escasa tracción (91 descargas, 0 likes) y no ha sido actualizado desde noviembre de 2026, lo que puede indicar falta de mantenimiento.
+- No apto para clonación de voz ni control de estilo/emoción (VITS estándar no expone estas capacidades en este empaquetado).
+- Requiere instalar espeak-ng en el sistema o el extra `phoonnx[espeak]`; sin ello, el modelo no puede procesar texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-it_it-aurora
-- Modelo upstream: https://huggingface.co/kirys79/piper_italiano/tree/main/Aurora
+- Modelo upstream (kirys79/piper_italiano/Aurora): https://huggingface.co/kirys79/piper_italiano/tree/main/Aurora
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js

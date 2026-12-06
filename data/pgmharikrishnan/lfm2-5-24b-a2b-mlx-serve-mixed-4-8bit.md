@@ -2,103 +2,106 @@
 
 ## Resumen
 
-Esta ficha describe la version cuantizada y optimizada para `mlx-serve` del modelo LiquidAI/LFM2.5-24B-A2B, publicada por el usuario pgmharikrishnan. Se trata de una conversion derivada del checkpoint original en bf16, pensada especificamente para ejecucion sobre Apple Silicon mediante el stack MLX. El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) desarrollado por LiquidAI, con 24.724 millones de parametros totales y una nomenclatura A2B que indica del orden de 2.000 millones de parametros activos por token.
+LFM2.5-24B-A2B-MLX-Serve-mixed-4-8bit es una cuantización afín en formato MLX del modelo LiquidAI/LFM2.5-24B-A2B, publicada por el usuario pgmharikrishnan. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a la inferencia en Apple Silicon mediante la librería mlx-serve. El modelo base es un transformer de tipo MoE (arquitectura nativa `lfm2_moe`, clase `Lfm2MoeForCausalLM`) con 24.724.465.280 parámetros totales, de los cuales solo una fracción se activa por token (el sufijo A2B indica aproximadamente 2.000 millones de parámetros activos). Es un modelo text-only.
 
-El valor anadido de esta publicacion no esta en el modelo base sino en la receta de cuantizacion mixta: los expertos enrutados se almacenan en 4 bits afines con tamano de grupo 64 y se apilan en bancos 3D para activar los kernels Metal nativos de decodificacion de mlx-serve, mientras que las proyecciones del tronco (atencion, convoluciones y capas MLP densas 0-1) se mantienen en 8 bits para preservar la fidelidad del enrutamiento. Los embeddings quedan en 6 bits y las puertas del router, las normalizaciones y la convolucion depthwise permanecen en bf16 verbatim.
+La relevancia de esta ficha concreta está en la estrategia de cuantización mixta: los expertos enrutados del MoE se guardan en 4 bits, mientras que las proyecciones del tronco (atención, convolución y capas MLP densas) se mantienen en 8 bits, los embeddings en 6 bits y los gates del router y las normas en BF16. Según los datos del autor, esta mezcla mejora el rendimiento de decodificación en plano un 121,5 % frente a la cuantización estándar de 4 bits del mismo modelo base, a costa de un tamaño de repositorio de 14,0 GB.
 
-Es relevante ahora porque demuestra que la cuantizacion selectiva por tipo de capa permite ganancias de throughput muy grandes sobre hardware consumer de Apple sin sacrificar la puntuacion de calidad reportada por el propio autor. El repositorio ocupa 14,0 GB y esta sujeto a la licencia LFM 1.0 del modelo original.
+El modelo requiere mlx-serve v26.10.2 o superior y está pensado exclusivamente para ejecución local en hardware Apple Silicon. La licencia es LFM 1.0, heredada sin cambios del repositorio de origen, y no es una licencia de código abierto permisiva al uso, por lo que conviene revisarla antes de cualquier despliegue comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE sobre transformer (tag `lfm2_moe`, 38 capas x 64 expertos enrutados) |
-| Parametros totales | 24.724.465.280 (24,72 mil millones, dato real de safetensors) |
-| Parametros activos | Aproximadamente 2.000 millones (inferido de la nomenclatura A2B; no confirmado de forma explicita en la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 4 bits affine grupo 64 (expertos enrutados), 8 bits affine grupo 64 (proyecciones del tronco), 6 bits affine grupo 64 (embeddings), bf16 verbatim (puertas del router, normalizaciones, convolucion depthwise) |
+| Arquitectura | Transformer MoE (arquitectura nativa `lfm2_moe`, clase `Lfm2MoeForCausalLM`) |
+| Parametros totales | 24.724.465.280 |
+| Parametros activos | aproximadamente 2.000 millones (según la nomenclatura A2B del modelo base; no se detalla cifra exacta en la información disponible) |
+| Longitud de contexto | hasta 128K (el escalón de 128K falló en las pruebas del autor al alcanzar el techo de 131.072 tokens; los escalones de 4K, 16K, 32K y 64K pasaron la prueba needle) |
+| Tipos de cuantizacion | Mixta: expertos MoE en 4 bits, tronco en 8 bits, embeddings en 6 bits, gates y normas en BF16, sesgo de selección de expertos en float32; group size 64 en todas las capas cuantizadas |
 | Idiomas soportados | no disponible |
-| Licencia | LFM 1.0 (`lfm1.0`, declarada como "other" en Hugging Face) |
-| Formato de pesos | safetensors, formato MLX |
-| Libreria | mlx-serve |
-| Tamano del repositorio | 14,0 GB |
-| Modelo base | LiquidAI/LFM2.5-24B-A2B |
-| Relacion con el base | quantized |
+| Licencia | LFM 1.0 (lfm1.0), heredada del modelo base |
+| Formato de pesos | safetensors (formato MLX, librería mlx-serve) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es una mezcla de expertos (MoE) con 38 capas y 64 expertos por capa, segun la receta de conversion documentada. El modelo deriva del checkpoint original en bf16 de LiquidAI/LFM2.5-24B-A2B, por lo que la arquitectura completa, los datos de entrenamiento originales (numero de tokens y composicion del dataset) y las etapas de alineamiento (RLHF, DPO u otras) no se detallan en la informacion proporcionada y deben consultarse en la model card del modelo base.
+El modelo base es un transformer con mezcla de expertos (MoE) de la familia LFM2.5 de LiquidAI. La arquitectura `lfm2_moe` combina capas de atención con capas convolucionales y capas MLP densas en el tronco, además de los expertos enrutados propios del MoE. Esta ficha no aporta detalles sobre el número de expertos, la estrategia de enrutamiento ni la proporción de capas convolucionales frente a las de atención; esos datos corresponden a la model card del modelo base y no están disponibles en la información proporcionada.
 
-La innovacion tecnica de esta publicacion concreta es la receta de cuantizacion selectiva y su integracion con kernels Metal especificos. Los expertos enrutados se cuantizan a 4 bits con grupo 64 y se apilan en tres bancos 3D (`switch_mlp.gate_proj`, `switch_mlp.up_proj`, `switch_mlp.down_proj`) para habilitar los kernels nativos `gatherQmvGateUp` y `gatherQmvDownReduce` de mlx-serve. Las proyecciones compartidas (atencion, convolucion de entrada y salida y las capas MLP densas 0-1) se suben a 8 bits para retener una fidelidad cercana a bf16 en las representaciones compartidas, evitando la degradacion del enrutamiento con un coste de memoria adicional de aproximadamente 550 MB. Los embeddings se codifican a 6 bits, mientras que las puertas del router se mantienen en bf16 (con el sesgo de seleccion de expertos en float32) para no perturbar la eleccion de expertos.
+Tampoco se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Lo que sí documenta el autor es el esquema de cuantización: los expertos enrutados se cuantizan a 4 bits con group size 64, el tronco (atención, convolución y MLP densas) a 8 bits, los embeddings a 6 bits, y los gates del router, las normas y el sesgo de selección de expertos se mantienen en BF16 o float32 para preservar la precisión del enrutamiento. Esta decisión de mantener el router en alta precisión es técnicamente relevante porque el enrutamiento del MoE es sensible a errores de cuantización.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la pipeline declarada es `text-generation` con soporte conversacional.
-- Razonamiento y generacion en lenguaje natural: capacidades heredadas del modelo base LFM2.5-24B-A2B.
-- Arquitectura MoE con enrutamiento disperso: solo se activa una fraccion de los 24,72 mil millones de parametros por token, lo que reduce el coste de computo respecto a un modelo denso equivalente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta cumplimentado).
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Ejecucion optimizada en Apple Silicon mediante mlx-serve y kernels Metal nativos.
+- Generación de texto conversacional y de propósito general, en modo text-only.
+- Razonamiento multi-turno con ventanas de contexto largas: la prueba needle pasa en 4K, 16K, 32K y 64K.
+- Capacidades multilingües: no disponible (la información no detalla idiomas).
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no, el modelo es explícitamente text-only.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos Apple Silicon: la cuantizacion mixta y los kernels Metal permiten servir el modelo en un Mac con memoria unificada suficiente, con un throughput de decodificacion de hasta 194 tok/s en modo "plain decode" segun las mediciones del autor.
-- Asistentes conversacionales embebidos: el modelo soporta la pipeline de generacion de texto conversacional y puede desplegarse con `mlx-serve serve` en un puerto local para alimentar interfaces de chat.
-- Prototipado rapido de aplicaciones MoE: sirve para experimentar con un modelo de mezcla de expertos de ~24,7 mil millones de parametros sin necesidad de infraestructura con GPU dedicada.
-- Evaluacion comparativa de tecnicas de cuantizacion: al publicarse junto a las metricas frente al stock de 4 bits de LiquidAI, es util como caso de estudio de cuantizacion selectiva por capa.
-- Servicio de generacion de texto en red local: el comando de despliegue permite exponer el modelo como endpoint HTTP en un puerto concreto para integraciones internas.
-- Investigacion sobre el equilibrio entre velocidad y calidad en cuantizacion: la receta documentada (4/6/8 bits por tipo de capa) sirve de referencia reproducible para estudiar el impacto del bit-width por componente.
+- Asistentes conversacionales locales en Mac: el modelo se sirve con `mlx-serve serve` y aprovecha la decodificación a 189,75 tok/s en plano, lo que permite interacción fluida en un equipo de sobremesa con Apple Silicon sin depender de la nube.
+- Procesamiento de documentos largos: con contexto verificado hasta 64K tokens y prefill de 2.156 tok/s a 32K, es adecuado para resumir contratos, informes o expedientes que no caben en modelos de contexto corto.
+- Análisis de código y documentación técnica en local: al ser text-only y ejecutarse en hardware de consumo, encaja en flujos de revisión de repositorios donde no se quiere enviar código a servicios externos.
+- Prototipado de aplicaciones de IA en Apple Silicon: sirve como backend de pruebas para desarrolladores que quieren validar prompts y pipelines antes de migrar a infraestructura GPU.
+- Extracción de información sobre corpus extensos: la ventana de 64K y la velocidad de prefill permiten indexar y consultar grandes volúmenes de texto en una sola pasada.
+- Investigación sobre cuantización de MoE: el esquema mixto 4/8 bits con router en BF16 es un caso de estudio reproducible para medir el impacto de la cuantización selectiva en modelos con mezcla de expertos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los del arnes de onboarding de mlx-serve sobre Apple Silicon, comparando esta cuantizacion mixta frente al `LiquidAI/LFM2.5-24B-A2B-MLX-4bit` de referencia. No son benchmarks academicos estandar y la escala del "Quality Score" no se especifica.
+Los únicos datos publicados son los del autor, que comparan esta cuantización mixta con la cuantización estándar de 4 bits del mismo modelo base (`LiquidAI/LFM2.5-24B-A2B-MLX-4bit`). No son benchmarks de calidad (MMLU, HumanEval, GSM8K), sino de velocidad de inferencia.
 
-| Metrica | Stock 4-bit (LiquidAI) | Mixta 4-8 bit (esta publicacion) | Delta |
+| Métrica | 4-bit estándar | Mixta 4/8-bit | Delta |
+|---|---:|---:|---:|
+| Decodificación en plano | 85,68 tok/s | 189,75 tok/s | +121,5 % (2,21×) |
+| Prefill en plano | 409,71 tok/s | 733,09 tok/s | +78,9 % |
+| Mejor decodificación | 180,45 tok/s | 184,95 tok/s | +2,5 % |
+| Mejor prefill | 482,32 tok/s | 460,79 tok/s | -4,5 % |
+
+Escalera de contexto largo (prefill / decodificación, con resultado de la prueba needle):
+
+| Escalón | 4-bit estándar | Mixta 4/8-bit | Needle |
 |---|---|---|---|
-| Plain decode | 85,68 tok/s | 194,14 tok/s | +126,6 % (2,26x) |
-| Plain prefill | 409,71 tok/s | 721,88 tok/s | +76,2 % |
-| Best decode | 180,45 tok/s | 191,03 tok/s | +5,9 % |
-| Best prefill | 482,32 tok/s | 734,13 tok/s | +52,2 % |
-| Quality score | 64,4 | 65,1 | +0,7 |
-| Repeatability | 100,0 | 100,0 | Paridad |
+| 4K | 1.222 / 128 tok/s | 2.644 / 143 tok/s | Pasa / Pasa |
+| 16K | 1.263 / 84 tok/s | 2.441 / 104 tok/s | Pasa / Pasa |
+| 32K | 1.082 / 67 tok/s | 2.156 / 79 tok/s | Pasa / Pasa |
+| 64K | 866 / 31 tok/s | 1.674 / 52 tok/s | Pasa / Pasa |
+| 128K | no medido | no medido | Ambos fallan en el techo de 131.072 tokens |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los resultados de busqueda web consultados no contienen informacion relevante sobre este modelo.
+No se han publicado resultados de benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio ocupa 14,0 GB, por lo que se necesita ese espacio en disco mas el margen para la cache de conversion de MLX.
-- Memoria para inferencia: al estar pensado para memoria unificada de Apple Silicon, se requiere un equipo con al menos 16 GB de memoria unificada para el peso del modelo, y de forma recomendada 24-32 GB para dejar margen al contexto y a la cache de KV.
-- GPU compatibles: el formato y los kernels apuntan especificamente a Apple Silicon (Metal). No se documenta soporte para A100, H100 o RTX 4090 en esta publicacion concreta, ya que los pesos estan en formato MLX y dependen de kernels Metal propietarios de mlx-serve.
-- Encaje en GPU consumer: apto para Mac con chip de la familia Apple Silicon con memoria unificada suficiente; no aplicable a GPU consumer NVIDIA con este formato tal cual.
-- Opciones de despliegue: `mlx-serve` (comando `mlx-serve serve --model pgmharikrishnan/LFM2.5-24B-A2B-MLX-Serve-mixed-4-8bit --port 11234`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: hasta 194,14 tok/s en decodificacion y 721,88 tok/s en prefill en modo "plain" segun el arnes del autor, en hardware Apple Silicon no especificado.
+- VRAM equivalente: el repositorio ocupa 14,0 GB en disco; en Apple Silicon la memoria unificada debe cubrir al menos ese tamaño más el overhead de la caché KV, por lo que se recomienda un mínimo de 24 GB de memoria unificada y 32 GB o más para contextos largos.
+- GPU recomendadas: hardware Apple Silicon exclusivamente (series M1, M2, M3 y M4, preferiblemente variantes Pro, Max o Ultra). No es compatible con CUDA ni con GPUs de NVIDIA.
+- Cabe en equipos de consumo: sí, en Mac con memoria unificada suficiente; no aplica a tarjetas gráficas de consumo tipo RTX 4090.
+- Opciones de despliegue: mlx-serve v26.10.2 o superior, mediante el comando `mlx-serve serve --model pgmharikrishnan/LFM2.5-24B-A2B-MLX-Serve-mixed-4-8bit`. No se mencionan otros motores compatibles (vLLM, llama.cpp, Ollama o TGI no aparecen en la información).
+- Latencia y throughput: según el autor, 189,75 tok/s de decodificación en plano y 733,09 tok/s de prefill en plano; en contexto largo, 143 tok/s de decodificación a 4K y 52 tok/s a 64K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta publicacion (mixta 4-8 bit, mlx-serve) | 24,72 MM totales / ~2 MM activos | no disponible | 194,14 tok/s decode, 721,88 tok/s prefill, quality 65,1 | LFM 1.0 | Hugging Face, formato MLX |
-| LiquidAI/LFM2.5-24B-A2B-MLX-4bit (stock) | 24,72 MM totales / ~2 MM activos | no disponible | 85,68 tok/s decode, 409,71 tok/s prefill, quality 64,4 | LFM 1.0 | Hugging Face, formato MLX |
-| LiquidAI/LFM2.5-24B-A2B (bf16 original) | 24,72 MM totales / ~2 MM activos | no disponible | no disponible | LFM 1.0 | Hugging Face, safetensors bf16 |
+| Este modelo (mixta 4/8-bit) | 24,7B totales, ~2B activos | hasta 64K verificado | 189,75 tok/s decodificación en plano | LFM 1.0 | Hugging Face, mlx-serve |
+| LiquidAI/LFM2.5-24B-A2B-MLX-4bit | 24,7B totales, ~2B activos | hasta 64K verificado | 85,68 tok/s decodificación en plano | LFM 1.0 | Hugging Face, MLX |
+| LiquidAI/LFM2.5-24B-A2B (original) | 24,7B totales, ~2B activos | no disponible | no disponible | LFM 1.0 | Hugging Face |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de otras familias.
+La comparación se limita al mismo modelo base en distintas cuantizaciones, porque la información proporcionada no incluye datos de modelos alternativos de otros desarrolladores. No se dispone de benchmarks de calidad que permitan comparar con otras familias.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; deben consultarse en la model card del modelo base.
-- Riesgo de alucinacion: no cuantificado en esta publicacion; inherente a los modelos generativos de lenguaje.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y el campo de idiomas no esta cumplimentado; no se puede garantizar cobertura multilingue.
-- Restricciones de licencia: la licencia es LFM 1.0 (etiquetada como "other" en Hugging Face). Es una licencia propia de LiquidAI que puede imponer condiciones especificas al uso comercial; es imprescindible revisar el archivo LICENSE antes de un despliegue en produccion.
-- Dependencia de hardware: los kernels Metal nativos (`gatherQmvGateUp`, `gatherQmvDownReduce`) y el formato MLX limitan el despliegue a Apple Silicon con mlx-serve; no es portable directamente a stacks CUDA.
-- Fidelidad de la cuantizacion: aunque el autor reporta una mejora de calidad frente al stock de 4 bits, las capas cuantizadas a 4 y 6 bits pueden degradar tareas sensibles, especialmente en enrutamiento fino de expertos.
-- Trazabilidad: se trata de una publicacion de terceros (usuario pgmharikrishnan) con 0 descargas y 0 likes en el momento de la consulta, sin revision externa independiente.
-- Metricas no reproducibles de forma directa: el "quality score" no viene acompanado de la escala ni del conjunto de evaluacion, por lo que su interpretacion es limitada.
+- Modelo text-only: no procesa imágenes, audio ni vídeo.
+- El escalón de 128K falló en las pruebas del autor al alcanzar el techo de 131.072 tokens, por lo que el contexto práctico verificado es de 64K.
+- Licencia LFM 1.0: no es una licencia de código abierto permisiva; hay que revisar sus términos antes de cualquier uso comercial o redistribución.
+- Requiere mlx-serve v26.10.2 o superior y hardware Apple Silicon; no funciona en CUDA, ROCm ni GPUs convencionales.
+- Al ser una cuantización, puede presentar degradación de calidad frente al modelo base en BF16, especialmente en tareas sensibles a la precisión numérica; no se han publicado evaluaciones de calidad que cuantifiquen esta pérdida.
+- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo generativo, puede producir contenido plausible pero falso.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe sin evaluación previa.
+- Repositorio con pocas descargas (87) y un solo like en el momento de la consulta: es una conversión de la comunidad, no una publicación oficial de LiquidAI, por lo que conviene validar los pesos antes de usarlos en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/pgmharikrishnan/LFM2.5-24B-A2B-MLX-Serve-mixed-4-8bit
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
-- Licencia LFM 1.0 (archivo LICENSE del repositorio): https://huggingface.co/pgmharikrishnan/LFM2.5-24B-A2B-MLX-Serve-mixed-4-8bit/blob/main/LICENSE
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Cuantización de referencia 4-bit: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-MLX-4bit
+- Licencia LFM 1.0: incluida en el repositorio como archivo LICENSE

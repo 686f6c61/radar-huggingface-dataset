@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Klear-AgentForge-8B-Critic-V9-epoch2-5 es un modelo de valor (critic) para aprendizaje por refuerzo, derivado por ajuste fino del modelo base Kwai-Klear/Klear-AgentForge-8B-SFT. Lo publica el usuario `sisizhang` en Hugging Face y su proposito no es la generacion de texto, sino estimar el valor causal del estado previo a cada accion dentro de un agente de codigo. Se emplea como inicializacion del critic en un bucle de PPO en linea sobre tareas de reparacion de software del conjunto SWE-smith.
+Klear-AgentForge-8B-Critic-V9-Epoch2.5 es un modelo de valor (critic) derivado de `Kwai-Klear/Klear-AgentForge-8B-SFT`, que a su vez parte de la arquitectura Qwen3-8B. Lo publica el usuario `sisizhang` y su funcion no es generar texto ni resolver tareas directamente, sino estimar el valor de estado de trayectorias de agentes de codigo durante el entrenamiento con PPO (Proximal Policy Optimization). Es, por tanto, una pieza de infraestructura de RL: el componente que aprende a predecir la recompensa esperada a partir de senales de recompensa de proceso y recompensa final.
 
-El modelo aprende una funcion de valor sobre trayectorias de agente: para acciones que modifican el espacio de trabajo, el proyecto construye una recompensa de proceso a partir de la evolucion de las pruebas F2P/P2P (fail-to-pass y pass-to-pass), que se combina con la recompensa terminal 0/1. Los resultados de las pruebas ocultas solo se usan para generar etiquetas y nunca entran como entrada de inferencia del critic, lo que evita filtraciones en el calculo del valor.
+El modelo aprende a partir de recompensas de proceso derivadas de cambios en el progreso de los tests y de recompensas terminales, sobre un conjunto de aproximadamente 5.400 trayectorias de entrenamiento, 300 de validacion y 300 de test. El checkpoint publicado corresponde a la epoca 2.5 de la iteracion V9 y reporta un MSE de seleccion de aproximadamente 0,23 y un explained variance (EV) de aproximadamente 0,16; durante el PPO en linea el EV del critic ronda 0,15.
 
-La relevancia es acotada pero tecnica: forma parte de una cadena de entrenamiento abierta (modelo base, dataset de tareas, actor PPO en el paso 17 y un Space de resultados) que documenta con cifras concretas el criterio de seleccion del checkpoint. El checkpoint publicado corresponde a la epoca 2.5, elegido por una regla predefinida de error cuadratico medio (MSE) de seleccion de 0,233224. El modelo tiene 8B parametros (heredados del base, segun la nomenclatura), licencia MIT e idioma declarado ingles.
+Su relevancia es acotada pero concreta: quien entrene agentes de codigo con RL necesita un critic inicializado y calibrado, y este repositorio libera pesos, configuracion, tokenizer y chat template bajo licencia MIT. No es un modelo para uso conversacional directo, sino un artefacto de investigacion reproducible para pipelines de RL sobre tareas de ingenieria de software (estilo SWE-bench/SWE-smith).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible con detalle; derivado de Klear-AgentForge-8B-SFT (familia basada en Qwen3 segun el proyecto Klear-AgentForge) |
-| Parametros totales | 8B (segun nomenclatura del modelo base) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (base Qwen3-8B, fine-tuning supervisado y posterior entrenamiento como critic) |
+| Parametros totales | 7.568.409.601 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | en, zh (segun model card; los tags de Hugging Face solo listan en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (cuatro fragmentos), mas indice, configuracion, tokenizer y chat template |
+| Formato de pesos | safetensors (repo de 15,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un critic de valor para PPO en linea. Parte del ajuste fino supervisado `Kwai-Klear/Klear-AgentForge-8B-SFT` y se guarda desde el checkpoint `swesmith-v9-sft-lr1x-quarter-e3-20261025-v1/output/checkpoints/epoch-2.5/model`. El repositorio incluye unicamente los pesos en cuatro fragmentos safetensors junto con indice, configuracion, tokenizer y chat template; no contiene estado del optimizador, estado aleatorio ni el resto del checkpoint de entrenamiento.
+El modelo hereda la arquitectura de Qwen3-8B a traves del checkpoint SFT `Kwai-Klear/Klear-AgentForge-8B-SFT`. Sobre esa base se inicializa una cabeza de valor para PPO: en lugar de producir tokens, el modelo se entrena para predecir el retorno esperado de un estado dentro de una trayectoria de agente de codigo. La senal de aprendizaje combina recompensas de proceso, calculadas a partir de la variacion en el progreso de los tests, con recompensas terminales, lo que permite asignar credito a pasos intermedios y no solo al resultado final.
 
-El entrenamiento se apoya en el dataset `sisizhang/swesmith-critic-ppo-tasks`, que publica 1.761 paquetes de tareas congeladas. La senal de recompensa combina una recompensa de proceso, construida a partir del progreso de las pruebas F2P/P2P cuando una accion modifica el espacio de trabajo, con la recompensa terminal 0/1. En el bucle de PPO en linea, el critic se actualiza durante dos rondas antes de recalcular las ventajas y actualizar el actor. El criterio de seleccion del checkpoint fue el MSE de seleccion (0,233224); el MSE de calificacion fue 0,255830 y la varianza explicada 0,063254. El autor advierte que el conjunto de calificacion se reviso repetidamente y solo sirve como diagnostico, no como puerta de generalizacion a repositorios no vistos.
+El entrenamiento se realizo sobre un dataset de trayectorias offline de aproximadamente 5.400 ejemplos de train, 300 de validacion y 300 de test, publicados como `sisizhang/swesmith-critic-ppo-tasks`. El checkpoint seleccionado es la epoca 2.5 de la iteracion V9, elegida por su MSE de seleccion (aprox. 0,23) y su EV (aprox. 0,16). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de DPO u otras tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Estimacion de valor causal del estado previo a una accion en trayectorias de agente de codigo.
-- Puntuacion de acciones que modifican el espacio de trabajo mediante recompensa de proceso derivada de pruebas F2P/P2P.
-- Integracion como critic en PPO en linea para calcular ventajas y guiar la actualizacion del actor.
-- Entrada limitada a observaciones del agente; las etiquetas de pruebas ocultas no forman parte de la inferencia.
-- Uso en ingles.
-- No es un modelo de generacion de texto: cargar los pesos por si solo no reproduce la recompensa de proceso ni el entrenamiento PPO.
+- Estimacion de valor de estado (value function) para PPO en tareas de agente de codigo.
+- Aprendizaje de recompensas de proceso basadas en el progreso de tests, ademas de recompensas terminales.
+- Soporte de trayectorias multi-paso propias de agentes que editan codigo y ejecutan tests.
+- Manejo de contexto de agente de codigo en ingles y chino (segun la model card).
+- Integracion como critic inicial en pipelines de RL en linea (PPO).
+- No esta disenado para generacion de texto, tool calling ni razonamiento autonomo como modelo de politica; esas capacidades corresponden al modelo de politica asociado (`klear-agentforge-8b-ppo-step17`).
 
 ## Casos de uso
 
-- Inicializacion de un critic en PPO para agentes de reparacion de software: se carga como modelo de valor y se actualiza dos rondas por iteracion antes de recalcular ventajas, tal como describe el autor.
-- Puntuacion de trayectorias en tareas SWE-smith: el modelo evalua el estado previo a cada accion sobre los 1.761 paquetes de tareas publicados para priorizar rollouts.
-- Investigacion en recompensas de proceso: sirve para estudiar como el progreso F2P/P2P se traduce en senal de valor, con las cifras de MSE de seleccion y calificacion como referencia.
-- Reproduccion parcial de experimentos: combinado con el actor del paso 17 (`klear-agentforge-8b-ppo-step17`) y el Space del proyecto, permite contrastar resultados con la misma metodologia.
-- Analisis de varianza explicada en criticos de codigo: la cifra de 0,063254 documenta la dificultad de predecir el valor en este dominio y sirve como linea base para comparaciones.
-- Formacion y evaluacion de pipelines de RL para agentes: el modelo y el dataset permiten montar entornos de entrenamiento con senal de recompensa verificable por pruebas, sin depender de etiquetas humanas.
-- Diagnostico de sobreajuste: al haber revisado repetidamente el conjunto de calificacion, el modelo es util para ilustrar practicas de seleccion de checkpoints y sus riesgos.
+- Inicializacion de un critic para PPO sobre agentes de codigo: se carga este checkpoint como modelo de valor y se entrena en linea contra el modelo de politica, usando las recompensas de progreso de tests como senal. Es adecuado porque ya viene calibrado sobre trayectorias de SWE-smith.
+- Investigacion en recompensas de proceso: sirve como linea base para estudiar como el critic aprende a asignar credito a pasos intermedios en tareas de ingenieria de software, comparando su EV con variantes propias.
+- Reproduccion de experimentos de RL: el repositorio incluye pesos, configuracion, tokenizer y chat template, lo que permite reproducir el setup de entrenamiento del autor sin reentrenar desde cero.
+- Evaluacion de calidad de trayectorias: el critic puede puntuar trayectorias generadas por otros agentes para filtrar datos de entrenamiento o detectar trayectorias de baja calidad antes de usarlas en SFT.
+- Investigacion academica sobre value models en agentes: util para comparar el EV de un critic de 8B frente a alternativas mas pequenas o de otra familia en tareas de codigo.
+- Analisis de estabilidad de PPO: permite estudiar la varianza del critic y su impacto en la estabilidad del entrenamiento de la politica, dado que se documenta el EV en linea (aprox. 0,15).
+- Base para destilacion o ajuste fino de criticos mas pequenos: al ser MIT, se puede usar como profesor para generar estimaciones de valor y entrenar un critic reducido.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento documentados son metricas de calidad del critic:
+
 | Metrica | Valor |
 |---|---|
-| MSE de seleccion | 0,233224 |
-| MSE de calificacion | 0,255830 |
-| Varianza explicada | 0,063254 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| MSE de seleccion (offline) | aprox. 0,23 |
+| Explained variance de seleccion (offline) | aprox. 0,16 |
+| Explained variance del critic en PPO en linea | aprox. 0,15 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para un modelo de 8B en precision completa (BF16/FP16) se requiere del orden de 16 GB solo para pesos, mas memoria para activaciones y contexto.
-- GPU recomendadas: no indicadas por el autor. Por tamano, cabria en GPU de 24 GB o mas en BF16, y en GPU consumer de 16-24 GB con cuantizacion, aunque no se documentan cuantizaciones oficiales.
-- Cabe en GPU consumer: previsiblemente si con cuantizacion, aunque no hay datos publicados que lo confirmen.
-- Opciones de despliegue: no se documentan (vLLM, llama.cpp, Ollama o TGI no aparecen en la informacion). Al ser un critic de PPO, su uso tipico es dentro del bucle de entrenamiento en lugar de como servidor de inferencia.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 15-16 GB solo para pesos, mas overhead de activaciones y cache KV (depende de la longitud de contexto, no documentada).
+- En cuantizacion de 8 bits: aproximadamente 8 GB de VRAM; en 4 bits: aproximadamente 4-5 GB, aunque no se publican variantes cuantizadas oficiales.
+- GPU recomendadas: A100 40/80 GB o H100 para entrenamiento de PPO con el critic; RTX 4090 (24 GB) o A6000 (48 GB) para inferencia en BF16 y experimentos pequenos.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) en BF16 con contexto moderado, y en GPUs de 12-16 GB con cuantizacion.
+- Opciones de despliegue: al ser un value model, el uso tipico es mediante frameworks de RL (por ejemplo, TRL/PPO, verl o similares) cargando los safetensors; para inferencia aislada puede usarse vLLM o TGI solo si se adapta la cabeza de valor, y llama.cpp/Ollama no estan documentados para este checkpoint.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Klear-AgentForge-8B-Critic-V9-epoch2.5 | 8B | No disponible | Critic de valor para PPO en agentes de codigo | MIT | Hugging Face |
-| Klear-AgentForge-8B-SFT | 8B | No disponible | Modelo base ajustado para agentes | No disponible en la informacion | Hugging Face (acceso con consentimiento) |
-| Klear-AgentForge-8B-PPO-step17 | 8B | No disponible | Actor de politica PPO | No disponible en la informacion | Hugging Face |
+| Klear-AgentForge-8B-Critic-V9-Epoch2.5 | 7,57 B | no disponible | Critic/value model para PPO en agentes de codigo | MIT | Hugging Face (82 descargas) |
+| Kwai-Klear/Klear-AgentForge-8B-SFT | aprox. 8 B | no disponible | Modelo SFT base para agentes de codigo | no disponible en la informacion | Hugging Face |
+| sisizhang/klear-agentforge-8b-ppo-step17 | no disponible | no disponible | Politica final entrenada con PPO | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
+No se dispone de datos publicados de otros criticos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de generacion de texto; su uso fuera del contexto de critic de PPO carece de sentido practico.
-- Cargar los pesos no reproduce la recompensa de proceso ni el entrenamiento PPO: faltan rollouts originales, etiquetas de proceso por token y estado completo de entrenamiento.
-- El conjunto de calificacion se reviso repetidamente; no constituye una puerta de generalizacion a repositorios no vistos.
-- La varianza explicada es baja (0,063254), lo que indica capacidad limitada para explicar la variabilidad del retorno.
-- Solo soporta ingles.
-- El modelo base exige aceptar condiciones de acceso en su pagina de Hugging Face; deben respetarse sus terminos.
-- Riesgo de sesgo y alucinacion no documentado por el autor; al ser un modelo de valor, los errores se manifiestan como estimaciones de valor sesgadas que pueden degradar el entrenamiento del actor.
-- Sin descargas ni likes en el momento de la consulta, lo que limita la validacion externa.
+- No es un modelo de proposito general: no debe usarse para generacion de texto, chat o tool calling; su salida es una estimacion de valor.
+- El EV reportado (aprox. 0,15-0,16) es bajo, lo que indica que el critic explica solo una parte de la varianza del retorno; puede introducir sesgo en las ventajas calculadas durante PPO.
+- Entrenado sobre un dataset acotado (aprox. 5.400 trayectorias de SWE-smith), por lo que su calibracion puede no generalizar a otros dominios de agentes o distribuciones de tareas.
+- Riesgo de sobreajuste a la senal de recompensa de progreso de tests; trayectorias con tests ruidosos o incompletos pueden recibir estimaciones de valor poco fiables.
+- Idiomas documentados limitados a ingles y chino; el rendimiento en castellano no esta evaluado.
+- Aunque la licencia es MIT y permite uso comercial, el modelo base y el dataset de origen pueden tener sus propias condiciones que conviene revisar antes de un despliegue en produccion.
+- No se documentan sesgos especificos, pero al derivar de un modelo entrenado con datos web y de codigo puede heredar sesgos presentes en esos corpus.
+- El autor indica que los costes de entrenamiento son autofinanciados y el proyecto es de investigacion; no hay garantias de soporte ni mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sisizhang/klear-agentforge-8b-critic-v9-epoch2-5
 - Dataset de tareas: https://huggingface.co/datasets/sisizhang/swesmith-critic-ppo-tasks
-- Actor PPO paso 17: https://huggingface.co/sisizhang/klear-agentforge-8b-ppo-step17
+- Modelo de politica final (PPO): https://huggingface.co/sisizhang/klear-agentforge-8b-ppo-step17
 - Space del proyecto: https://huggingface.co/spaces/sisizhang/harbor-agent-ppo
-- Modelo base: https://huggingface.co/Kwai-Klear/Klear-AgentForge-8B-SFT
-- Repositorio GitHub Klear-AgentForge: https://github.com/Kwai-Klear/Klear-AgentForge
-- Paper Klear-AgentForge: https://arxiv.org/abs/2511.05951
+- Modelo base SFT: https://huggingface.co/Kwai-Klear/Klear-AgentForge-8B-SFT

@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Este repositorio contiene un LoRA (Low-Rank Adaptation) de ajuste fino denominado `shimabara_yuuhi_neo_ranga_anima-base-v1_lora_20261116_ep-000020`, publicado por el usuario leoftm en Hugging Face. Por el nombre y la licencia (CreativeML OpenRAIL-M), se trata de un adaptador entrenado sobre un modelo base de difusion de imagenes, presumiblemente de la familia Anima o un derivado orientado a la generacion de ilustracion de personajes. El identificador sugiere un entrenamiento orientado a un personaje concreto (Shimabara Yuuhi), aunque la model card no aporta confirmacion explicita de ello.
+Shimabara Yuuhi Neo Ranga Anima-base-v1 es un LoRA (Low-Rank Adaptation) de texto a imagen desarrollado por el usuario leoftm, diseñado para funcionar sobre el modelo base circlestone-labs/Anima v1.0. Su propósito es incorporar al generador los personajes del anime *Neo Ranga* (1998), con Shimabara Yuuhi como figura principal, y permitir la generación coherente de escenas de grupo con hasta cinco personajes simultáneos: Ushio, Minami, Yuuhi, Joel y Laburey, además de Chikamatsu Tomoko como personaje secundario.
 
-El repositorio tiene un tamano de 0,2 GB, coherente con un adaptador LoRA de bajo rango y no con un modelo completo. La model card publicada es practicamente vacia: unicamente declara la licencia CreativeML OpenRAIL-M, sin descripcion, sin datos de entrenamiento, sin ejemplos de uso ni parametros de inferencia recomendados. No se declara pipeline, idiomas ni arquitectura.
+El adaptador se entrenó sobre 986 imágenes y emplea la librería diffusers con el formato de plantilla diffusion-lora. Una de las innovaciones declaradas por el autor es la revisión de las leyendas de entrenamiento para que los tonos de piel de Laburey y Joel se aprendan como atributos intrínsecos de cada personaje, en lugar de quedar ligados a la etiqueta genérica "dark skin", lo que reduce la contaminación cruzada entre personajes y mejora la fidelidad en escenas multitudinarias.
 
-Su relevancia es, por tanto, muy limitada fuera del nicho concreto para el que fue entrenado. No hay descargas ni interacciones registradas en el momento de redactar esta ficha, y la ausencia de documentacion impide evaluar su calidad o reproducibilidad. Se trata de un artefacto de ajuste fino personal, no de un modelo fundacional.
+El modelo es relevante para quienes trabajan con generación de imágenes de personajes de anime y necesitan consistencia de identidad en composiciones complejas. Su licencia es CreativeML OpenRAIL-M, lo que impone restricciones de uso y obliga a revisar los términos antes de cualquier despliegue comercial. El repositorio ocupa 0,2 GB y, en el momento de la consulta, acumula 76 descargas y ningún "me gusta".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA; modelo base no declarado) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | LoRA sobre modelo de difusion (base circlestone-labs/Anima v1.0) |
+| Parametros totales | no disponible (adaptador de bajo rango; el repositorio pesa 0,2 GB) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (las leyendas de entrenamiento estan en ingles) |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | no disponible (repo de 0,2 GB, compatible con adaptadores LoRA en safetensors, sin confirmar) |
+| Formato de pesos | safetensors (formato diffusers para LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ni sobre la configuracion del adaptador (rango, alpha, modulos objetivo). El nombre del repositorio indica un LoRA entrenado durante 20 epocas (`ep-000020`) con fecha de generacion 2026-11-16, lo que sugiere un pipeline de entrenamiento automatizado. El modelo base referenciado en el nombre es `anima-base-v1`, del cual no se aportan enlaces ni detalles.
+Se trata de un adaptador LoRA aplicado sobre un modelo de difusión de texto a imagen, en concreto la versión oficial v1.0 de circlestone-labs/Anima. El LoRA introduce matrices de bajo rango en las capas del modelo base para especializarlo en un conjunto reducido de conceptos, en este caso los personajes de *Neo Ranga*. El entrenamiento se realizó sobre 986 imágenes con leyendas descriptivas en inglés que combinan etiquetas de calidad ("masterpiece, best quality, highres, absurdres, newest, score_7"), etiquetas de personaje y descripciones detalladas de composición, vestuario, iluminación y disposición espacial de los personajes.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de imagenes, el uso de captions, tecnicas de regularizacion, ni sobre si se emplearon tecnicas como LoRA con DreamBooth, Textual Inversion o ajuste de la torre de texto. Tampoco se documenta si el adaptador modifica solo la atencion cruzada o tambien los bloques de atencion propia.
+La innovación técnica destacada por el autor es la reescritura de las leyendas para que los tonos de piel de Laburey y Joel se asocien directamente a cada personaje en lugar de depender de la etiqueta genérica "dark skin". Esta decisión busca evitar que el modelo mezcle atributos entre personajes cuando se generan escenas con varios de ellos. El adaptador está pensado para combinarse con otros LoRA, como se observa en los ejemplos de la model card, donde se usa junto a anima-turbo-lora-v0.2 con un peso de 0,7 y el propio LoRA con peso 1. No se dispone de información sobre el número de pasos de entrenamiento, la tasa de aprendizaje ni la composición exacta del dataset más allá del recuento de imágenes.
 
 ## Capacidades
 
-- Generacion de imagenes condicionada por texto, asumiendo que el modelo base es un modelo de difusion texto-a-imagen (no confirmado en la model card).
-- Especializacion probable en un personaje concreto (Shimabara Yuuhi), segun el identificador del repositorio.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se documenta soporte de tool calling ni de agentes.
-- No se documentan capacidades multilingues.
-- No se documenta ningun modo especial (thinking mode, audio, video).
+- Generación de texto a imagen de personajes del anime *Neo Ranga*: Shimabara Yuuhi (principal), Shimabara Ushio, Shimabara Minami, Joel, Laburey y Chikamatsu Tomoko.
+- Composición de escenas de grupo con hasta cinco personajes simultáneos, con control de posiciones relativas, alturas y contacto físico entre ellos.
+- Control de atributos por personaje: color y longitud del pelo, color de ojos, tono de piel, vestuario y accesorios.
+- Descripción detallada de encuadre, iluminación y fondo (parque, playa, interiores) mediante leyendas textuales.
+- Compatibilidad con LoRA adicionales para estilización o aceleración (por ejemplo, anima-turbo-lora-v0.2).
+- Soporte de etiquetas de calidad y de prompt negativo implícito en el ecosistema diffusers.
+- No dispone de tool calling, capacidades de agente ni razonamiento multi-paso: es un modelo puramente generativo de imagen.
 
 ## Casos de uso
 
-- Ilustracion de personaje: el adaptador se usaria cargado sobre el modelo base Anima v1 para generar imagenes consistentes del personaje Shimabara Yuuhi en distintas poses y escenarios, aprovechando el ajuste de bajo rango para preservar el estilo del modelo base.
-- Prototipado de arte para proyectos personales: dado su tamano reducido (0,2 GB), puede cargarse y descargarse rapidamente en flujos de trabajo de Stable Diffusion WebUI o ComfyUI para pruebas de concepto.
-- Exploracion de variaciones de estilo: combinado con otros LoRA mediante pesos de mezcla, permitiria explorar hibridaciones estilisticas, siempre que la licencia y el modelo base lo permitan.
-- Fine-tuning incremental: serviria como punto de partida para seguir entrenando el personaje con nuevas imagenes, dado que los adaptadores LoRA son acumulables.
-- Investigacion sobre personalizacion de modelos de difusion: util como ejemplo de pipeline automatizado de entrenamiento por epocas (el nombre incluye el contador de epoca), para estudiar como evoluciona el adaptador.
-- Uso educativo: para demostrar el flujo completo de publicacion de un LoRA en Hugging Face, aunque la documentacion ausente limita su valor didactico.
+- Ilustración de fan art de *Neo Ranga*: el LoRA permite generar escenas con los cinco personajes manteniendo sus identidades y proporciones relativas, algo difícil de conseguir con el modelo base sin adaptador.
+- Creación de portadas y material promocional para proyectos de anime o retro: se pueden componer escenas de grupo con encuadres y fondos controlados mediante leyendas descriptivas.
+- Diseño de personajes consistentes para cómics o webcómics: al fijar los atributos de cada personaje en el LoRA, las viñetas sucesivas mantienen la coherencia visual sin necesidad de repetir todas las etiquetas.
+- Prototipado rápido de escenas para guiones gráficos: la posibilidad de describir posiciones, alturas y contacto físico permite iterar sobre composiciones antes de pasar a un ilustrador.
+- Generación de variaciones de vestuario y entorno: los ejemplos de la model card muestran el mismo grupo en un parque y en una playa con vestimenta ritual, lo que demuestra flexibilidad de contexto.
+- Experimentación con combinaciones de LoRA: el adaptador se puede apilar con LoRA de estilo o turbo para acelerar la inferencia y ajustar la estética final.
+- Docencia y demostración de técnicas de entrenamiento de LoRA: el caso ilustra cómo reescribir leyendas para evitar contaminación de atributos entre personajes.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende enteramente del modelo base, que no se declara. El adaptador en si ocupa unos 0,2 GB en disco.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; si el modelo base es un modelo de difusion de ~1-2 mil millones de parametros, cabria en GPUs de 8-12 GB, pero es una suposicion no verificada.
-- Opciones de despliegue: no disponible; previsiblemente compatible con herramientas de difusion como ComfyUI, Automatic1111 o Diffusers, sin confirmacion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser un LoRA sobre un modelo de difusión, los requisitos vienen determinados por el modelo base Anima v1.0, no por el adaptador (0,2 GB).
+- GPU recomendadas: no disponible en la informacion proporcionada; los ejemplos de la model card mencionan imágenes generadas con una RTX 3090 ("3090fn" en los nombres de archivo), lo que sugiere que el autor trabajó con 24 GB de VRAM.
+- Cabe en GPU de consumo: probablemente sí en tarjetas con suficiente VRAM para el modelo base, pero no se especifica el mínimo.
+- Opciones de despliegue: diffusers (librería declarada), con posibilidad de usar ComfyUI o Automatic1111 si el formato del LoRA es compatible; no confirmado en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores LoRA comparables del mismo autor o del mismo modelo base, ni se dispone de datos de rendimiento para establecer una comparacion fundamentada.
+| Modelo | Tipo | Base | Personajes | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| shimabara_yuuhi_neo_ranga_anima-base-v1 (este) | LoRA de difusion | circlestone-labs/Anima v1.0 | 5 principales + 1 secundario | creativeml-openrail-m | Hugging Face, 76 descargas |
+| anima-turbo-lora-v0.2 | LoRA de aceleracion | Anima | no aplica | no disponible | mencionado en la model card, sin enlace |
+| Modelos base de difusion para anime (por ejemplo, variantes de Stable Diffusion) | Modelo completo | no aplica | no aplica | variable | ampliamente disponibles |
+
+No se dispone de información suficiente para comparar parámetros, contexto ni rendimiento con alternativas concretas de la misma categoría. La comparativa se limita a la naturaleza del adaptador y su licencia.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay descripcion, ejemplos, parametros de inferencia ni limitaciones declaradas por el autor.
-- No se especifica el modelo base exacto ni su version, lo que impide reproducir el entorno de inferencia.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso o validacion por parte de la comunidad.
-- Riesgo de sobreajuste al personaje y de degradacion de la diversidad de salidas, habitual en LoRA entrenados durante muchas epocas (20 en este caso).
-- La licencia CreativeML OpenRAIL-M impone restricciones de uso: prohibe usos daninos descritos en el anexo de la licencia y exige que los derivados mantengan la misma licencia. No es una licencia de codigo abierto permisiva y requiere revision legal para uso comercial.
-- No hay informacion sobre sesgos, calidad de los datos de entrenamiento ni procedencia de las imagenes, lo que plantea dudas sobre derechos de autor del material de entrenamiento.
-- No apto para production sin una evaluacion previa exhaustiva y sin documentacion del modelo base.
+- Es un LoRA, no un modelo autónomo: requiere el modelo base circlestone-labs/Anima v1.0 para funcionar.
+- El entrenamiento se realizó con solo 986 imágenes, lo que puede limitar la variedad de poses y expresiones fuera de las vistas en el dataset.
+- Riesgo de sobreajuste a las composiciones de las leyendas de entrenamiento, especialmente en escenas de grupo con posiciones muy específicas.
+- Posible contaminación de atributos entre personajes si se usan etiquetas genéricas en lugar de los nombres de personaje; el autor corrigió parcialmente este problema para los tonos de piel, pero no hay garantía para otros atributos.
+- Las leyendas están en inglés; el rendimiento con prompts en castellano no está documentado.
+- La licencia CreativeML OpenRAIL-M impone restricciones de uso: prohíbe usos dañinos, requiere atribución y puede limitar el uso comercial; es imprescindible revisar los términos completos antes de desplegar.
+- El contenido de los personajes pertenece a *Neo Ranga*; los derechos de la franquicia no se ceden con la licencia del LoRA.
+- No hay información sobre sesgos demográficos más allá de la corrección de tonos de piel.
+- Riesgo de alucinación visual: el modelo puede generar detalles anatómicos o de vestuario inconsistentes en escenas con muchos personajes.
+- El repositorio tiene 0 "me gusta" y 76 descargas, lo que indica poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/leoftm/shimabara_yuuhi_neo_ranga_anima-base-v1_lora_20261116_ep-000020
-- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/leoftm/shimabara_yuuhi_neo_ranga_anima-base-v1_lora_20261116_ep-000020
+- Modelo base: https://huggingface.co/circlestone-labs/Anima
+- LoRA de aceleración mencionado: anima-turbo-lora-v0.2 (sin enlace directo en la información disponible)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

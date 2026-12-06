@@ -2,101 +2,109 @@
 
 ## Resumen
 
-PAWP-TTS 300K es un modelo de síntesis de voz (text-to-speech) neuronal ultraligero desarrollado por Firoj112 (Firoj Paudel) que soporta inglés, nepalí y habla mezclada inglés-nepalí (code-mixing). Con tan solo 281.078 parámetros únicos almacenados (328.158 materializados), 1,12 MB en FP32 y un coste computacional de 20,96 MMAC/s, sintetiza audio PCM a 24 kHz de extremo a extremo sin emplear ningún modelo de lenguaje grande durante la inferencia. Está pensado para despliegue en dispositivos de borde y escenarios de baja latencia con streaming.
+PAWP-TTS 300K es un modelo de síntesis de voz neuronal (text-to-speech) ultraligero y bilingüe inglés-nepalí desarrollado por Firoj112, publicado bajo licencia CC BY 4.0. Su rasgo distintivo es el tamaño: apenas 281.054 parámetros almacenados (328.158 materializados), lo que se traduce en 1,12 MB en FP32 y unos 280 KB en INT8. Está diseñado para inferencia en el borde (edge-AI) y para síntesis en streaming de baja latencia, sin depender de ningún modelo de lenguaje grande en el momento de la inferencia.
 
-El modelo se apoya en una arquitectura centrada en el decodificador, donde el decodificador de forma de onda iSTFT a 24 kHz (ConvNeXt1D con `n_fft=512` y `hop=240`) consume el 52,6% del presupuesto de parámetros. Incluye componentes de acondicionamiento articulatorio, codificador, predictores de duración, tono, sonoridad y energía, embedding de hablante y red acústica. Se distribuye con pesos en safetensors y grafos ONNX plegados para inglés y nepalí, además de una variante densa de referencia para ablación transparente.
+El modelo genera audio PCM a 24 kHz de forma extremo a extremo mediante un decodificador de forma de onda basado en ConvNeXt1D e iSTFT (n_fft=512, hop=240), que concentra el 52,6 % del presupuesto de parámetros. Soporta inglés, nepalí (estándar de Katmandú) y habla mixta inglés-nepalí, incluyendo mezcla de escrituras devanagari y latina. La arquitectura sigue el enfoque PAWP (Predictor-Acoustic-Waveform Pipeline), con predictores de duración, tono, sonoridad y energía, más una red acústica y un embedding de hablante único.
 
-Su relevancia actual radica en demostrar que es posible obtener síntesis bilingüe inteligible con huella de ~280 KB en INT8, apta para microcontroladores y navegadores, y en publicar de forma honesta tanto las métricas favorables como las desfavorables frente a su variante densa y a su hermano mayor de 1,5 M de parámetros.
+Su relevancia actual reside en demostrar que es posible una síntesis de voz inteligible y bilingüe con un coste computacional mínimo (20,96 MMAC/s), apta para dispositivos con recursos muy limitados. La model card incluye una ablación transparente entre la variante Shared (por defecto) y una variante Dense incluida en el repositorio, con resultados de evaluación independiente que conviene leer con cautela.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal TTS decoder-céntrica: ConvNeXt1D + iSTFT, con codificador, acondicionamiento articulatorio, predictores de duración/tono/sonoridad/energía y embedding de hablante |
-| Parametros totales | 328.158 materializados (281.078 únicos almacenados; 309.702 efectivos de cómputo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje; longitud limitada por el texto de entrada) |
-| Tipos de cuantizacion | FP32 (1,12 MB), FP16 (0,56 MB), INT8 (0,28 MB) |
-| Idiomas soportados | Inglés (en), nepalí (ne) y mezcla inglés-nepalí (code-mixing, Devanagari + latino) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (`model.safetensors`), ONNX plegado en `onnx/`, y variante densa en `variants/dense_300k_v3.safetensors` |
+| Arquitectura | PAWP (predictores + red acústica + decodificador ConvNeXt1D + iSTFT), decoder-céntrica |
+| Parámetros totales | 281.054 únicos almacenados / 328.158 materializados |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantización | FP32 (1,12 MB), FP16 (0,56 MB), INT8 (0,28 MB) |
+| Idiomas soportados | Inglés (en), nepalí (ne), mixto inglés-nepalí (code-mixing) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un sistema TTS completo y compacto sin LLM en inferencia. La salida de audio es PCM a 24.000 Hz generada mediante un decodificador neural iSTFT con `n_fft=512` y `hop=240`, construido sobre bloques ConvNeXt1D. El modelo incorpora un codificador de texto, acondicionamiento articulatorio, predictores explícitos de duración, tono (pitch), sonoridad (voicing) y energía, un embedding de hablante y una red acústica intermedia. La variante por defecto (EXP-015b) emplea una base compartida con `K=2` bases, lo que reduce los parámetros únicos almacenados a 281.078 frente a los 328.158 materializados.
+PAWP-TTS 300K es un modelo TTS no autorregresivo y sin LLM, organizado como un pipeline de predicción acústica. Consta de embeddings y condicionamiento articulatorio, un codificador, predictores de duración, tono, sonoridad y energía, una red acústica, un embedding de hablante y un decodificador neuronal de forma de onda a 24 kHz que combina ConvNeXt1D con iSTFT (n_fft=512, hop=240). La variante por defecto emplea una base compartida con K=2 (Shared), mientras que el repositorio incluye además una variante Dense sin bases compartidas.
 
-Ambas variantes de 281K se entrenaron desde cero sobre datos "v3" limpios con semilla 42, 36.000 pasos y 2,25 horas de entrenamiento en una RTX 4090. No se especifica en la información disponible el volumen de tokens ni la composición exacta del dataset, ni si se aplicaron RLHF o DPO (no procede en TTS). La innovación destacable es la compartición de bases para reducir el almacenamiento manteniendo el cómputo materializado, junto con la publicación de una ablación igualada en presupuesto (variante densa) que permite evaluar el compromiso entre compacidad y calidad.
+Ambas variantes de 281K se entrenaron desde cero sobre datos limpios v3, con semilla 42, 36.000 pasos y 2,25 horas de entrenamiento en una RTX 4090. La model card no detalla el número de tokens ni la composición exacta del dataset de entrenamiento. Sí se documenta una evaluación con reconocedores ASR independientes (incluido wav2vec2-xlsr-53-espeak-cv-ft) sobre tres semillas (42, 101, 202), y se advierte que los reconocedores independientes son débiles en nepalí, por lo que las cifras absolutas en ese idioma deben tomarse como aproximadas. La innovación técnica principal es la compresión extrema manteniendo un decodificador de forma de onda neuronal de calidad aceptable.
 
 ## Capacidades
 
-- Síntesis de voz neuronal a 24 kHz en inglés, nepalí y habla mezclada inglés-nepalí (Devanagari + latino).
-- Generación de audio de extremo a extremo sin modelo de lenguaje en inferencia, con coste de 20,96 MMAC/s.
-- Inferencia en streaming y baja latencia, orientada a dispositivos de borde y TinyML.
-- Voz única de hablante objetivo en inferencia (sin clonación zero-shot).
-- Exportación a ONNX plegado para inglés y nepalí, facilitando despliegue multiplataforma.
-- Cuantización a FP16 e INT8 para reducir la huella hasta ~280 KB.
+- Síntesis de voz neuronal extremo a extremo a 24 kHz con una única voz objetivo.
+- Soporte bilingüe inglés-nepalí, incluyendo habla mixta con escrituras devanagari y latina.
+- Generación en streaming de baja latencia, orientada a inferencia en el borde.
+- Huella mínima: 280 KB en INT8, apta para dispositivos con memoria muy limitada.
+- Exportación a ONNX además de safetensors.
+- Predictores explícitos de duración, tono, sonoridad y energía para control prosódico.
 - No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- Capacidades multilingües limitadas a los dos idiomas indicados y su mezcla.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos de borde: el modelo cabe en ~280 KB en INT8, por lo que puede ejecutarse en microcontroladores y sistemas embebidos para leer notificaciones o menús sin conexión a la nube.
-- Aplicaciones web de accesibilidad: los grafos ONNX plegados permiten síntesis en el navegador para lectores de pantalla en inglés y nepalí, con latencia baja y sin servidor.
-- Interfaces de voz para kioscos y terminales de autoservicio en Nepal: la cobertura de code-mixing inglés-nepalí permite anuncios y respuestas que alternan ambos idiomas tal como habla el usuario.
-- Sistemas de megafonía y avisos automatizados: generación de mensajes pregrabados dinámicos en nepalí (norma de Katmandú) para transporte o comercio, con voz única consistente.
-- Prototipado rápido de productos de voz: el tamaño reducido y el entrenamiento en 2,25 h en una RTX 4090 permiten iterar y reentrenar variantes con presupuestos mínimos.
-- Investigación en TTS ultraligero: la inclusión de la variante densa y de métricas de ablación transparentes sirve como referencia para estudiar compartición de bases y cuantización agresiva.
-- Aplicaciones educativas de idiomas: lectura de frases en nepalí e inglés para práctica de pronunciación, con audio a 24 kHz.
+- Asistentes de voz en dispositivos embebidos: el modelo cabe en 280 KB en INT8 y requiere unos 21 MMAC/s, por lo que puede ejecutarse en microcontroladores o SoC de gama baja para lectura de notificaciones o respuestas habladas.
+- Síntesis en streaming para aplicaciones de lectura: su naturaleza decoder-céntrica y su baja latencia permiten generar audio a 24 kHz mientras se recibe el texto, útil en lectores de pantalla y apps de accesibilidad.
+- Localización de contenidos para el mercado nepalí: cubre inglés, nepalí y mezcla de ambos, lo que facilita doblar o narrar contenido dirigido a audiencias bilingües de Nepal.
+- Interfaces de voz sin conexión: al no depender de un LLM ni de servicios en la nube, encaja en entornos con conectividad limitada o requisitos de privacidad.
+- Prototipado rápido de TTS: su tamaño (1,12 MB en FP32) permite iterar y desplegar demos en espacios de Hugging Face o en el navegador vía ONNX con coste mínimo.
+- Señalización y avisos en sistemas empotrados: generación de mensajes hablados cortos en inglés o nepalí en electrodomésticos, wearables o sistemas de transporte.
+- Investigación en TTS de bajo presupuesto: sirve como línea base reproducible (ablación Shared frente a Dense incluida) para estudiar compromisos entre compartición de parámetros y calidad.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) sobre un conjunto de evaluación bilingüe retenido, medidos mediante ASR:
+Resultados declarados por el autor (no verificados) sobre el conjunto Held-Out Bilingual Evaluation Suite:
 
-| Metrica | PAWP-300K Shared (por defecto) | Dense-300K (ablación) | PAWP-1.5M v3 (referencia) |
-|---|---|---|---|
-| WER ASR nepalí (n=30) | 19,71% | 20,21% | 12,35% |
-| CER ASR nepalí (n=30) | 5,93% | 6,59% | 1,75% |
-| WER ASR code-mixed (n=9) | 12,02% | 18,09% | 12,32% |
-| CER ASR code-mixed (n=9) | 5,01% | 9,01% | 5,32% |
-| WER ASR inglés (n=30) | 6,88% | 6,15% | 4,02% |
-| CER ASR inglés (n=30) | 2,93% | 2,42% | 1,50% |
-| PER test sin tocar (NE / EN, n=300+300) | 6,28% / 7,09% | 5,54% / 5,24% | 5,04% / 4,02% |
-| CTC 77 pares: distinción acústica / exacta | 60/77 (77,9%) / 30/77 (39,0%) | 61/77 (79,2%) / 29/77 (37,7%) | 64/77 (83,1%) / 45/77 (58,4%) |
-| `best_val_mel` | 0,8768 | 0,8778 | No disponible |
+| Métrica | Valor |
+|---|---|
+| Nepali ASR WER | 19,71 % |
+| Nepali ASR CER | 5,93 % |
+| Code-Mixed ASR WER | 12,02 % |
+| Code-Mixed ASR CER | 5,01 % |
+| English ASR WER | 6,88 % |
+| English ASR CER | 2,93 % |
 
-Nota del autor: la variante densa obtiene un PER monolingüe significativamente menor (NE −0,97%, EN −1,90%, p < 0,001 con bootstrap pareado de 1.000 remuestreos) con un 14,2% menos de parámetros materializados, aunque la variante compartida rinde mejor en code-mixing y CER nepalí.
+Ablación interna entre variantes de 281K (datos de la model card):
+
+| Modelo | best_val_mel | ASR EN | ASR NE | ASR Mix | PER NE / EN |
+|---|---|---|---|---|---|
+| Shared (por defecto) | 0,8768 | 6,88 % / 2,93 % | 19,71 % / 5,93 % | 12,02 % / 5,01 % | 6,35 % / 6,57 % |
+| Dense (incluida) | 0,8778 | 6,15 % / 2,42 % | 20,21 % / 6,59 % | 18,09 % / 9,01 % | 5,53 % / 5,34 % |
+| Referencia PAWP-1.5M | No disponible | 4,02 % / 1,50 % | 12,35 % / 1,75 % | 12,32 % / 5,32 % | 5,04 % / 4,02 % |
+
+Re-puntuación independiente con tres semillas (42, 101, 202): la variante Dense supera a la Shared en error fonético en los seis pares semilla × idioma (p = 0,010); la ventaja de la Shared en code-mixing no se reprodujo a n=160. El autor recomienda la variante Dense para mejor pronunciación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en todos los formatos; el peso del modelo es de 1,12 MB en FP32, 0,56 MB en FP16 y 0,28 MB en INT8, por lo que la memoria dominante es la del runtime.
-- GPU recomendadas: cualquier GPU moderna sirve; el entrenamiento se realizó en una RTX 4090 en 2,25 h para 36.000 pasos. Para inferencia basta CPU, GPU integrada o aceleradores de borde.
-- Cabe en GPU de consumo: sí, en cualquier RTX o GTX con suficiente memoria para el runtime; también en dispositivos sin GPU.
-- Despliegue: el repositorio oficial ofrece CLI `pawp synth` (gestión con `uv`), pesos safetensors y grafos ONNX plegados para inglés y nepalí. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: coste de 20,96 MMAC/s; no se publican cifras de latencia ni de RTF en la información disponible.
+- VRAM estimada: inferior a 1 MB para los pesos en FP32 (1,12 MB) y unos 280 KB en INT8; el consumo real lo domina el búfer de audio y el runtime.
+- GPU recomendadas: no requiere GPU dedicada; el entrenamiento se realizó en una RTX 4090 (2,25 h, 36k pasos), pero la inferencia es viable en CPU.
+- Cabe holgadamente en cualquier GPU de consumo e incluso en microcontroladores y SoC embebidos.
+- Opciones de despliegue: ONNX Runtime, ejecución nativa desde el repositorio de GitHub y el Space de demostración en Hugging Face.
+- Latencia y throughput: coste computacional declarado de 20,96 MMAC/s; no se publican cifras de latencia ni de RTF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| PAWP-TTS 300K | 281.078 únicos / 328.158 materializados | en, ne, code-mixed | safetensors, ONNX | CC-BY-4.0 | Ultraligero, voz única, streaming |
-| PAWP-TTS 1.5M (mismo autor) | 1.490.828 | en, ne, code-mixed | safetensors | No disponible en la información | Mejor calidad espectral y ASR (WER nepalí 12,35%) |
-| Dense-300K (misma familia) | 281.442 | en, ne, code-mixed | safetensors | CC-BY-4.0 | Menor PER monolingüe, peor code-mixing |
-| Alternativas comerciales de TTS | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parámetros | Idiomas | Licencia | Contexto / audio |
+|---|---|---|---|---|
+| PAWP-TTS 300K | 281.054 | en, ne, mixto | CC BY 4.0 | 24 kHz |
+| PAWP-TTS 1.5M (mismo autor) | 1.490.390 | en, ne, mixto | CC BY 4.0 | 24 kHz |
+| Dense-300K (variante incluida) | 281.442 | en, ne, mixto | CC BY 4.0 | 24 kHz |
+
+No se dispone de comparación con otros modelos TTS de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Con 281K parámetros (5,3 veces menor que PAWP-1.5M), el detalle espectral fino y los grupos consonánticos poco frecuentes suenan notablemente más suaves que en el modelo de 1,5 M.
-- Voz única de hablante objetivo en inferencia; no soporta clonación de voz zero-shot.
-- Las métricas ASR retenidas usan conjuntos pequeños (n=30 en inglés, 30 en nepalí, 9 en code-mixed) y un único reconocedor; la validación formal con múltiples oyentes queda pendiente según el autor.
-- Los benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
-- Riesgo de alucinación acústica y de pronunciación incorrecta en palabras fuera de dominio o en mezclas de idioma atípicas.
-- Cobertura lingüística limitada a inglés, nepalí y su mezcla; no hay soporte de otros idiomas.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; conviene revisar los términos de atribución antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación por la comunidad es inexistente.
+- Una única voz objetivo: no hay control de hablante ni clonación.
+- Calidad limitada por el tamaño: el WER en nepalí (19,71 %) es notablemente superior al inglés (6,88 %), y la referencia de 1,5M del mismo autor obtiene mejores cifras.
+- Los reconocedores ASR independientes son débiles en nepalí; las cifras absolutas en ese idioma son aproximadas.
+- Los resultados de benchmarks están declarados por el autor y no verificados (verified: false).
+- La ventaja de la variante Shared en code-mixing no se reprodujo en la evaluación ampliada; el autor recomienda la Dense para pronunciación.
+- Riesgo de artefactos y prosodia monótona inherente a modelos de este tamaño; no se documentan sesgos específicos.
+- Licencia CC BY 4.0: permite uso comercial con atribución, sin garantías.
+- No apta para tareas de razonamiento, agentes ni procesamiento de lenguaje; es exclusivamente TTS.
+- No se detalla la composición del dataset de entrenamiento ni posibles sesgos de los datos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Firoj112/pawp-tts-300k
+- Modelo en Hugging Face: https://huggingface.co/Firoj112/pawp-tts-300k
 - Repositorio de código: https://github.com/Firojpaudel/PAWP_TTS
-- Demo de audio (Space): https://huggingface.co/spaces/Firoj112/pawp-tts-demo
-- Modelo hermano de 1,5 M: https://huggingface.co/Firoj112/pawp-tts-1.5m
+- Demo (Space): https://huggingface.co/spaces/Firoj112/pawp-tts-demo
+- Modelo compañero 1.5M: https://huggingface.co/Firoj112/pawp-tts-1.5m
+- Reconocedor fonético de referencia: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft

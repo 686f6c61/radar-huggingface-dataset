@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 936,
+  "downloads_30d": 939,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zhengbingquant/Qwen3.8-27B-Luma-GGUF",
+  "renamed_at": "2026-12-06T06:46:01.349Z",
   "benchmarks": [],
   "sources": []
 }

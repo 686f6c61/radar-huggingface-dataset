@@ -5,7 +5,7 @@
   "author": "palmfuture",
   "url": "https://huggingface.co/palmfuture/Qwen4-35B-A3B-GPTQ-Int4",
   "created_at": "2026-12-04T08:48:30.000Z",
-  "updated_at": "2026-12-04T09:05:13.000Z",
+  "updated_at": "2026-12-06T04:58:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 228,
+  "downloads_30d": 782,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

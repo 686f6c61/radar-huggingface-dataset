@@ -59,16 +59,5 @@
   "renamed_to": "OpenRAL/rskill-molmoact2-multi-so101",
   "renamed_at": "2026-12-03T10:24:12.699Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OpenRAL/rskill-molmoact2-multi-so101-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-molmoact2-multi-so101-nf4",
-      "snippet": "OpenRAL rSkill — MolmoAct2 (Ai2's open action reasoning model: a Molmo2-ER embodied-reasoning VLM backbone with a flow-matching continuous-action expert) finetuned on the SO-100/SO-101 teleop mixture and NF4-quantized so the ~5.5 B-param model fits an 8 GB GPU."
-    },
-    {
-      "title": "OpenRAL/rskill-molmoact2-so101-nf4 · Hugging Face",
-      "url": "https://huggingface.co/OpenRAL/rskill-molmoact2-so101-nf4",
-      "snippet": "MolmoAct2-SO100_101 MolmoAct2 is an open vision-language-action model for robot control. It builds on Molmo2-ER and attaches a flow-matching continuous action expert that conditions on the VLM key-value cache through a per-layer connection."
-    }
-  ]
+  "sources": []
 }

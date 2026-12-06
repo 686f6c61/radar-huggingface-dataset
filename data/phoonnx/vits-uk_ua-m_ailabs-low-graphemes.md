@@ -2,53 +2,54 @@
 
 ## Resumen
 
-`vits-uk_ua-m_ailabs-low-graphemes` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su conjunto de voces de Mimic 3 y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo sintetiza voz en ucraniano (`uk-UA`) a partir de texto de entrada, operando directamente sobre grafemas mediante el fonemizador `GraphemePhonemizer` de la librería `scriptconv`.
+El modelo `vits-uk_ua-m_ailabs-low-graphemes` es un sistema de síntesis de voz (text-to-speech) en ucraniano (variante `uk-UA`) basado en la arquitectura VITS, desarrollado originalmente por Mycroft AI para su proyecto Mimic3 y empaquetado por Phoonnx para su librería de inferencia ONNX. El modelo toma como entrada directamente los caracteres del texto (front-end de grafemas, sin fonemización explícita) y genera audio en formato WAV. Es la variante "low" del voice set de AILabs para ucraniano, lo que implica un modelo de menor tamaño y calidad de audio reducida respecto a la variante "high".
 
-Se trata de un modelo "low" (de baja calidad o bajo coste computacional, según la nomenclatura de las voces de Mimic 3), lo que implica un compromiso entre calidad de audio y requisitos de recursos. Al estar empaquetado en ONNX y orientado a la librería Phoonnx, está pensado para su integración en asistentes de voz y sistemas de síntesis ligeros, incluido el ecosistema OVOS (Open Voice OS) mediante el plugin `ovos-tts-plugin-phoonnx`.
+El modelo resuelve el problema de la síntesis de voz offline en ucraniano dentro del ecosistema OVOS/Mycroft, permitiendo integrar TTS local en asistentes de voz sin depender de servicios en la nube. Su relevancia actual radica en que es una de las pocas opciones de TTS en ucraniano empaquetadas en ONNX para inferencia ligera, con un tamaño de repositorio de solo 0,1 GB, lo que facilita su despliegue en dispositivos de recursos limitados.
 
-Su relevancia actual radica en que cubre una lengua con pocos recursos TTS de calidad (ucraniano) y ofrece un artefacto listo para producción en un formato ejecutable (ONNX) con una licencia CC-BY-SA-4.0, lo que facilita su reutilización en proyectos de código abierto. El repositorio es de pequeño tamaño (0,1 GB) y no registra descargas ni "likes" en el momento de la consulta.
+No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplica a TTS) ni los datos de entrenamiento en la información proporcionada. La licencia es CC-BY-SA-4.0, heredada del repositorio upstream de Mycroft AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS (end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, opera por frase o segmento de texto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | ucraniano (`uk-UA`) |
-| Licencia | CC-BY-SA-4.0 |
+| Longitud de contexto | no aplica (modelo TTS) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | ucraniano (uk-UA) |
+| Licencia | cc-by-sa-4.0 |
 | Formato de pesos | ONNX |
-| Entrada de texto | grafemas (caracteres del texto) |
-| Autor original | Mycroft AI |
-| Empaquetado | Phoonnx |
-| Tamano del repositorio | ~0,1 GB |
+| Entrada de texto | caracteres (front-end de grafemas) |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | text-to-speech |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema de síntesis de voz extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. VITS es conocido por generar audio de forma directa (sin vocoder separado en tiempo de inferencia) y por su capacidad de producir habla natural con un único paso de red.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. VITS permite síntesis end-to-end sin necesidad de un vocoder separado, produciendo audio directamente a partir de la representación del texto.
 
-El modelo procede de la voz `uk_UK/m-ailabs_low` del repositorio `mimic3-voices` de Mycroft AI, lo que indica que fue entrenado dentro del proyecto Mimic 3 sobre datos del corpus AILABS (según la nomenclatura de la voz). No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a TTS). La innovación técnica destacable es el uso de un front-end basado en grafemas (`GraphemePhonemizer`) en lugar de un fonemizador basado en fonemas, lo que simplifica el pipeline de conversión de texto a entrada del modelo.
+El front-end de texto es de tipo grafemas: phoonnx delega en `scriptconv` (concretamente en `GraphemePhonemizer`) la normalización y conversión del texto a la secuencia de entrada del modelo, sin fonemización lingüística explícita. El modelo es la variante "low" del voice set `m-ailabs_low` de Mycroft AI, lo que sugiere un compromiso entre calidad y tamaño. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a TTS). Tampoco se detallan innovaciones técnicas adicionales más allá de las propias de VITS.
 
 ## Capacidades
 
-- Síntesis de voz en ucraniano (`uk-UA`) a partir de texto plano.
-- Entrada basada en grafemas: no requiere un diccionario fonético externo, el texto se normaliza y convierte mediante `scriptconv`.
-- Generación de audio en formato WAV mediante `voice.synthesize_wav(text, wav_file)`.
-- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en formato ONNX, lo que permite despliegue en entornos Python y potencialmente en otros runtimes compatibles con ONNX.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada; es exclusivamente un modelo TTS.
+- Síntesis de voz (text-to-speech) en ucraniano a partir de texto escrito.
+- Entrada directa de caracteres (front-end de grafemas), sin necesidad de transcripción fonética manual.
+- Generación de audio en formato WAV mediante la API `synthesize_wav`.
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia local en ONNX, sin dependencia de servicios en la nube.
+- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta visión, audio de entrada ni modo thinking.
+- Capacidad multilingüe limitada exclusivamente al ucraniano.
 
 ## Casos de uso
 
-- **Asistentes de voz en ucraniano**: integración en OVOS o sistemas similares para leer respuestas del asistente en voz alta, usando el plugin `ovos-tts-plugin-phoonnx` con la voz `mimic3/uk_UK/m-ailabs_low`.
-- **Lectura de notificaciones y alertas**: generación de avisos hablados en aplicaciones de escritorio o domótica para usuarios ucranianos, dado el bajo tamaño del modelo (~0,1 GB) y su ejecución en ONNX.
-- **Accesibilidad**: conversión de texto a voz para lectores de pantalla o aplicaciones de accesibilidad en ucraniano, donde la disponibilidad de voces TTS de calidad es limitada.
-- **Síntesis por lotes de contenido**: generación de audio para artículos, blogs o documentación en ucraniano en pipelines offline, aprovechando la naturaleza determinista y ligera del modelo.
-- **Prototipado de interfaces conversacionales**: uso en entornos de desarrollo para validar flujos de voz en ucraniano antes de invertir en modelos TTS comerciales de mayor calidad.
-- **Integración en dispositivos de borde**: despliegue en hardware con recursos limitados (Raspberry Pi, dispositivos embebidos) gracias al formato ONNX y al tamaño reducido del repositorio.
-- **Investigación en TTS multilingüe**: uso como línea base o componente en estudios comparativos de síntesis de voz para lenguas eslavas con pocos recursos.
+- Asistentes de voz offline en ucraniano: el modelo se integra en OVOS mediante `ovos-tts-plugin-phoonnx` y permite que un asistente local responda en ucraniano sin conexión a internet, gracias a su inferencia ONNX ligera.
+- Lectura de notificaciones y alertas en sistemas embebidos: con un repositorio de 0,1 GB, puede desplegarse en dispositivos de recursos limitados (Raspberry Pi, routers, etc.) para leer mensajes del sistema en ucraniano.
+- Accesibilidad para personas con discapacidad visual: conversión de texto a voz en ucraniano para lectores de pantalla y aplicaciones de accesibilidad que requieran síntesis local.
+- Automatización de anuncios en transporte público o comercios: generación de avisos pregrabados o dinámicos en ucraniano para sistemas de megafonía, usando la API de síntesis a WAV.
+- Prototipado de interfaces conversacionales en ucraniano: desarrolladores que necesiten un TTS rápido para pruebas de concepto de chatbots o IVR sin incurrir en costes de API en la nube.
+- Generación de audiolibros o contenido educativo en ucraniano: síntesis por lotes de texto a WAV para materiales de aprendizaje, aprovechando la licencia CC-BY-SA-4.0 para uso no comercial o con atribución.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita; por el tamaño del repositorio (~0,1 GB) y la naturaleza "low" del modelo, se espera un consumo de memoria reducido, apto para CPU.
-- **GPU recomendadas**: no se especifican; el modelo está empaquetado en ONNX y orientado a inferencia ligera, por lo que una GPU consumer (por ejemplo, RTX 3060 o superior) sería más que suficiente si se desea aceleración.
-- **¿Cabe en GPU consumer?**: sí, con alta probabilidad, dado el tamaño del artefacto.
-- **Opciones de despliegue**: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y cualquier runtime compatible con ONNX (ONNX Runtime).
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo muy ligero que probablemente cabe en CPU sin GPU.
+- GPU recomendadas: no disponible; por el tamaño, no requiere GPU dedicada.
+- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`, inferencia ONNX Runtime.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `Phoonnx/vits-uk_ua-m_ailabs-low-graphemes` | VITS | ucraniano (uk-UA) | no aplica (TTS) | CC-BY-SA-4.0 | ONNX | Hugging Face (Phoonnx) |
-| Otras voces VITS de la colección Phoonnx | VITS | varios | no aplica (TTS) | según voz | ONNX | Hugging Face (colección VITS de Phoonnx) |
-| Voces Mimic 3 originales (Mycroft AI) | VITS | varios | no aplica (TTS) | CC-BY-SA-4.0 (según upstream) | varios | GitHub MycroftAI/mimic3-voices |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato |
+|---|---|---|---|---|---|
+| vits-uk_ua-m_ailabs-low-graphemes (este) | VITS | uk-UA | 0,1 GB | CC-BY-SA-4.0 | ONNX |
+| Otras variantes VITS de Phoonnx | VITS | varios | no disponible | según upstream | ONNX |
+| Modelos TTS de Mycroft Mimic3 (upstream) | VITS | varios | no disponible | CC-BY-SA-4.0 | varios |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, throughput) entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- **Calidad "low"**: la nomenclatura `m-ailabs_low` indica una variante de baja calidad o bajo coste; no es adecuada para aplicaciones que requieran voz de alta fidelidad.
-- **Idioma único**: solo soporta ucraniano (`uk-UA`); no se documentan capacidades multilingües.
-- **Riesgo de alucinación**: como todo modelo TTS, puede producir pronunciaciones incorrectas o artefactos en palabras fuera del vocabulario de entrenamiento, especialmente al usar entrada por grafemas.
-- **Licencia CC-BY-SA-4.0**: permite uso comercial, pero exige atribución y compartir bajo la misma licencia las obras derivadas; es necesario revisar las implicaciones para productos propietarios.
-- **Sin datos de benchmarks**: no hay métricas publicadas de calidad (MOS) ni de rendimiento, lo que dificulta evaluar su idoneidad en producción.
-- **Escaso soporte comunitario**: el repositorio no registra descargas ni "likes", lo que sugiere baja adopción y posible falta de mantenimiento.
-- **Dependencia de `phoonnx` y `scriptconv`**: el uso requiere instalar versiones pre-release (`pip install --pre phoonnx`) y la librería de conversión de texto, lo que añade dependencias al despliegue.
-- **Sesgos**: no se documentan sesgos específicos, pero al derivar de un corpus concreto (AILABS) puede reflejar las características demográficas y de estilo de dicho corpus.
+- Modelo exclusivamente en ucraniano (uk-UA); no soporta otros idiomas.
+- Variante "low": calidad de audio inferior a la variante "high" del mismo voice set, con posible menor naturalidad y mayor artefactos.
+- Front-end de grafemas: al no usar fonemización lingüística, puede producir pronunciaciones incorrectas en palabras con ortografía irregular o extranjerismos.
+- Riesgo de alucinación acústica: como todo modelo generativo de voz, puede producir artefactos o pronunciaciones erróneas en entradas atípicas (números, siglas, símbolos).
+- Licencia CC-BY-SA-4.0: permite uso comercial pero exige atribución y compartir bajo la misma licencia las obras derivadas; revisar compatibilidad con el producto.
+- No es un modelo de lenguaje: no soporta razonamiento, tool calling ni agentes.
+- No se dispone de información sobre sesgos de género, acento o prosodia en la documentación proporcionada.
+- El modelo fue creado en 2026-11-16 y actualizado en 2026-11-17; con solo 87 descargas, la validación comunitaria es escasa.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-uk_ua-m_ailabs-low-graphemes)
-- [Repositorio upstream en GitHub (MycroftAI/mimic3-voices)](https://github.com/MycroftAI/mimic3-voices/tree/master/voices/uk_UK/m-ailabs_low)
-- [Librería phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Librería scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Colección de modelos VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Hugging Face: https://huggingface.co/Phoonnx/vits-uk_ua-m_ailabs-low-graphemes
+- Upstream (Mycroft AI): https://github.com/MycroftAI/mimic3-voices/tree/master/voices/uk_UK/m-ailabs_low
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

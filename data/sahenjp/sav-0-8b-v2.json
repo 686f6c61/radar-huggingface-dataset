@@ -5,10 +5,10 @@
   "author": "sahenjp",
   "url": "https://huggingface.co/sahenjp/Sav-0.8B-v2",
   "created_at": "2026-12-05T23:26:09.000Z",
-  "updated_at": "2026-12-05T23:27:25.000Z",
+  "updated_at": "2026-12-06T00:11:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-classification",
   "library": null,
   "languages": [
     "en",
@@ -16,11 +16,11 @@
   ],
   "tags": [
     "gguf",
-    "llama-cpp",
     "decision-model",
-    "system-1",
     "calibration",
     "qwen3_5",
+    "llama-cpp",
+    "text-classification",
     "en",
     "ja",
     "base_model:Qwen/Qwen3.5-0.8B",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 703,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sahenjp/Sav-0.8B",
+  "renamed_at": "2026-12-06T11:30:56.789Z",
   "benchmarks": [],
   "sources": []
 }

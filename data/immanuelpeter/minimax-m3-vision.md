@@ -2,115 +2,92 @@
 
 ## Resumen
 
-MiniMax-M3-Vision es un repositorio que empaqueta exclusivamente la torre de visión (vision tower) y el proyector multimodal del modelo MiniMax-M3, publicado por el usuario immanuelpeter a partir de los pesos originales de MiniMaxAI. No es un modelo entrenado de nuevo ni un modelo de lenguaje: es una extracción quirúrgica de los 515 tensores de la torre visual y los 8 tensores del proyector, con los pesos en BF16 preservados bit a bit respecto al checkpoint padre. El resultado es un extractor de características de imagen (`image-feature-extraction`) de 631.185.920 parámetros y 1,7 GB de repositorio.
+MiniMax-M3-Vision es un repositorio derivado del modelo multimodal MiniMax-M3, publicado por el usuario immanuelpeter, que extrae y empaqueta únicamente el componente de visión del modelo original: la torre visual (vision tower) y el proyector multimodal. No se trata de un modelo generativo completo, sino de un módulo de extracción de características visuales que transforma imágenes en representaciones vectoriales de 6144 dimensiones compatibles con el espacio latente del MiniMax-M3 completo.
 
-La torre sigue un diseño ViT de estilo CLIP con 32 capas, anchura oculta de 1280, 16 cabezales de atención, intermedio de 5120, parche de 14 píxeles, patch embedding con Conv3d, RoPE 3D y activación GELU, trabajando sobre imágenes de hasta 2016 píxeles. El proyector es un MLP que mapea de 1280 a 6144 dimensiones y después proyecta los parches fusionados (24576 = 4 × 6144) de vuelta a 6144, que es el espacio oculto que consume el modelo de lenguaje de MiniMax-M3.
+La relevancia de este paquete es práctica: permite reutilizar la torre visual de MiniMax-M3 de forma aislada, sin cargar los pesos del modelo de lenguaje completo, lo que reduce drásticamente los requisitos de memoria y facilita tareas de recuperación multimodal, búsqueda por imagen o pipelines de visión previos a un LLM. El repositorio incluye una validación de paridad que compara los 523 tensores (515 de la torre y 8 del proyector) con el checkpoint original mediante `torch.equal`, lo que garantiza que las representaciones son idénticas a las del modelo padre.
 
-Su relevancia es de ingeniería más que de modelado: permite reutilizar el front-end visual de M3 de forma aislada (búsqueda de componentes, pruebas de paridad, reimplementaciones, fine-tuning de adaptadores o construcción de pipelines propios) sin descargar ni cargar el modelo completo. La contrapartida es que no aporta ninguna capacidad generativa por sí mismo y que arrastra la licencia MiniMax Community del modelo fuente.
+El modelo tiene 631 millones de parámetros, un tamaño de repositorio de 3 GB (pesos en BF16) y se distribuye bajo la MiniMax Community License, la misma del modelo fuente. Está pensado para integrarse con la librería Transformers mediante la clase `MiniMaxM3VLVisionModel`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT estilo CLIP (torre de vision) + proyector MLP; clase `MiniMaxM3VLVisionModel`, `model_type` `minimax_m3_vl_vision` |
-| Parametros totales | 631.185.920 (515 tensores de torre + 8 del proyector) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; no aplica contexto de texto. Entrada de imagen de 2016 px con parche de 14 px |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en BF16 sin cuantizaciones oficiales publicadas |
-| Idiomas soportados | no disponible; no aplica (modelo de vision sin cabeza de lenguaje) |
-| Licencia | MiniMax Community License (`license: other`, `license_name: minimax-community`) |
-| Formato de pesos | safetensors en BF16: `model.safetensors` (torre) y `projector.safetensors` (proyector) |
-| Tamano del repositorio | 1,7 GB |
-| Libreria | transformers |
-| Pipeline | image-feature-extraction |
-| Dimension de salida | 1280 (tokens de torre), 5120 (fusion 2x2 de 1280), 6144 (proyectado) |
-| Configuracion del proyector | `input_size` 1280, `hidden_size` 6144, `output_size` 6144, `merged_hidden_size` 24576 |
+| Arquitectura | ViT estilo CLIP con Conv3d patch embed, 3D RoPE y GELU; proyector MLP con fusión espacial 2x2 |
+| Parametros totales | 631.185.920 (515 tensores de torre + 8 de proyector) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; procesa imágenes de hasta 2016 px) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible (no procesa texto) |
+| Licencia | MiniMax Community License (license: other) |
+| Formato de pesos | safetensors (`model.safetensors`, `projector.safetensors`) |
+
+Especificaciones adicionales de la torre: 32 capas, 1280 de dimensión oculta, 16 cabezas de atención, 5120 de dimensión intermedia, patch size 14, tamaño de imagen 2016, compresión temporal de patch 2. Proyector: `Linear(1280, 6144)` → GELU → `Linear(6144, 6144)` → aplanado de cuatro parches de 6144 → `Linear(24576, 6144)` → GELU → `Linear(6144, 6144)`.
 
 ## Arquitectura y entrenamiento
 
-La torre de visión es un transformer de imagen de 32 capas con 1280 dimensiones ocultas, 16 cabezales, MLP intermedio de 5120 y parche de 14 píxeles. El patch embedding usa una convolución 3D (lo que da soporte a entrada con dimensión temporal) y el modelo incorpora RoPE 3D y GELU. La compresión de tokens aplica un merge espacial 2x2 y un parche temporal de tamaño 2. Con una imagen de 2016 px y parche de 14 px se derivan 144 × 144 = 20.736 parches, que tras el merge 2x2 espacial quedan en 5.184 tokens fusionados de anchura 5120 (cálculo derivado de los parámetros publicados, no reportado explícitamente en la model card).
+La torre es un Vision Transformer de estilo CLIP con 32 capas y 1280 dimensiones ocultas. A diferencia de un ViT 2D convencional, emplea una incrustación de parches mediante Conv3d con tamaño de parche temporal 2, lo que le permite procesar secuencias de vídeo además de imágenes estáticas, y utiliza RoPE 3D para codificar posiciones espaciales y temporales. La activación es GELU y la dimensión intermedia del MLP es 5120. La compresión de tokens se realiza con un merge espacial 2x2, que reduce a la cuarta parte el número de tokens antes de proyectarlos.
 
-El proyector encadena `Linear(1280, 6144)`, GELU, `Linear(6144, 6144)`, el aplanado de cuatro parches de anchura 6144 y `Linear(24576, 6144)`, GELU y `Linear(6144, 6144)`. `last_hidden_state` devuelve los tokens crudos de la torre (1280 dimensiones), mientras que las salidas fusionadas y proyectadas están disponibles en los otros niveles de anchura.
-
-No ha habido entrenamiento ni ajuste por parte del publicador. La reproducción lee `vision_tower.vision_model.*` del shard 59 del checkpoint `MiniMaxAI/MiniMax-M3`, remapea `encoder.layers` a `layers` y `embeddings.patch_embedding` a `embeddings.proj`, y extrae el proyector desde `multi_modal_projector.*` y `patch_merge_mlp.*` de los shards 26 y 59. Los pesos BF16 originales se conservan sin modificación. La validación de paridad compara los 515 tensores de la torre y los 8 del proyector con el checkpoint padre mediante `torch.equal`.
+El proyector mapea las características de 1280 dimensiones a 6144, el espacio de embedding del modelo de lenguaje de MiniMax-M3. Para ello aplana cuatro parches consecutivos de 6144 dimensiones (24576 en total) y los proyecta de nuevo a 6144 mediante una capa lineal, lo que alinea la información visual con el formato que espera el LLM. No hay información sobre el dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO; el repositorio es una extracción de pesos, no un entrenamiento nuevo. La innovación técnica destacable es precisamente el proceso de exportación: se leen los tensores `vision_tower.vision_model.*` del shard 59 del checkpoint original, se remapean `encoder.layers` a `layers` y `embeddings.patch_embedding` a `embeddings.proj`, y se preservan los pesos BF16 originales sin modificarlos.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de imagen (`image-feature-extraction`): devuelve embeddings por parche a traves de `last_hidden_state` con anchura 1280.
-- Salidas en tres niveles dimensionales: 1280 (torre cruda), 5120 (tokens fusionados 2x2) y 6144 (tokens proyectados al espacio del LLM de M3).
-- Entrada de alta resolucion: hasta 2016 px con parche de 14, lo que permite conservar detalle fino en documentos, capturas de pantalla y escenas densas.
-- Procesamiento con componente temporal: patch embedding Conv3d y parche temporal de 2, orientado a entradas de video o secuencias de fotogramas.
-- Uso como componente de un VLM: al proyectar a 6144 dimensiones, la salida es directamente conectable al espacio oculto del modelo de lenguaje de MiniMax-M3.
-- No genera texto, no tiene modo de razonamiento, no soporta tool calling ni function calling, no implementa agentes ni razonamiento multi-paso y no tiene capacidades multilingues: es un codificador visual sin cabeza de lenguaje.
-- No hay soporte documentado de audio ni de otras modalidades.
+- Extracción de características visuales: genera embeddings de imagen de 6144 dimensiones (y tokens intermedios de 1280 y 5120 dimensiones) listos para alinearse con el espacio del LLM de MiniMax-M3.
+- Procesamiento de imágenes de hasta 2016 píxeles de lado, con parches de 14 píxeles.
+- Soporte de entrada de vídeo o secuencias temporales gracias al patch embed Conv3d y a la RoPE 3D (tamaño de parche temporal 2).
+- Compresión de tokens mediante merge espacial 2x2, que reduce el coste computacional en la etapa de proyección.
+- Integración nativa con Transformers mediante `MiniMaxM3VLVisionModel` y `AutoModel` (pipeline `image-feature-extraction`).
+- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No incluye generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: esas funciones residen en el modelo de lenguaje de MiniMax-M3, que no forma parte de este repositorio.
 
 ## Casos de uso
 
-- Sustitucion o auditoria del front-end visual de MiniMax-M3: cargar esta torre y el proyector para reproducir exactamente las características visuales que consume el LLM del modelo padre, util para depurar diferencias de representacion entre despliegues.
-- Pruebas de paridad de reimplementaciones: verificar que una portabilidad a otro runtime produce los mismos tensores que el checkpoint original, usando `torch.equal` sobre los 515 + 8 tensores.
-- Busqueda y recuperacion visual: indexar embeddings de 1280 o 6144 dimensiones en un motor vectorial para recuperacion de imagenes por similitud, deduplicacion de datasets o clustering de grandes colecciones.
-- Transfer learning con cabezas propias: congelar la torre y entrenar un clasificador lineal o MLP sobre los tokens fusionados de 5120 dimensiones para tareas de clasificacion de imagen, deteccion de defectos industriales o triaje medico, con un coste de computo muy inferior a ajustar un VLM completo.
-- Procesamiento de documentos de alta resolucion: la ventana de 2016 px con parche de 14 permite tokenizar formularios, facturas o diagramas tecnicos conservando texto de cuerpo pequeno antes de pasarlos a un LLM.
-- Analisis de video por muestreo de fotogramas: el patch embedding Conv3d y el parche temporal de 2 permiten construir representaciones de clips cortos reutilizando la misma torre sin cambiar de modelo.
-- Moderacion y filtrado de contenido visual: usar las caracteristicas como entrada de un clasificador auxiliar ligero para politicas de contenido en plataformas, manteniendo la torre congelada en BF16.
-- Construccion de un VLM propio: combinar esta torre y su proyector con un modelo de lenguaje alternativo en el espacio de 6144 dimensiones para experimentar con arquitecturas multimodales sin partir del entrenamiento desde cero.
-- Investigacion de representaciones: extraer estadisticas por capa (32 capas × 1280) para estudios de interpretabilidad o comparativas entre encoders visuales.
+- Búsqueda multimodal por imagen: extraer embeddings de 6144 dimensiones con la torre y el proyector, indexarlos en una base vectorial (FAISS, Qdrant, Milvus) y recuperar imágenes similares o cruzar consultas texto-imagen usando el mismo espacio latente que el LLM de MiniMax-M3.
+- Preprocesado para pipelines VLM: usar el módulo como extractor de características previo a un LLM que consuma los tokens proyectados, evitando cargar los pesos completos del modelo multimodal en memoria.
+- Moderación de contenido visual: clasificar imágenes mediante similitud de embeddings contra un conjunto de referencia de contenido permitido o prohibido, aprovechando la compresión 2x2 para reducir el coste por imagen.
+- Indexación de vídeo: gracias al patch embed Conv3d y la RoPE 3D, generar representaciones de fotogramas o clips cortos para búsqueda temporal dentro de archivos audiovisuales.
+- Sistemas de recomendación visual: calcular similitud entre imágenes de producto y preferencias del usuario a partir de los vectores de 6144 dimensiones, con un coste de memoria de unos 3 GB en BF16.
+- Investigación en alineación viso-lingüística: estudiar cómo se comporta el proyector de MiniMax-M3 de forma aislada, comparando la distribución de embeddings visuales con la del modelo completo para analizar sesgos o pérdidas de información.
+- Prototipado de asistentes con imagen: montar un pipeline ligero de captioning o VQA combinando esta torre con un LLM local de menor tamaño, sustituyendo la parte visual del modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta una prueba de paridad funcional frente al checkpoint padre:
-
-| Prueba | Metodo | Resultado |
-|---|---|---|
-| Paridad de la torre (515 tensores) | `torch.equal` contra `MiniMaxAI/MiniMax-M3` | identico |
-| Paridad del proyector (8 tensores) | `torch.equal` contra `MiniMaxAI/MiniMax-M3` | identico |
-
-No hay datos de MMLU, HumanEval, GSM8K, ImageNet, COCO, VQAv2 ni de ninguna otra evaluacion estandar para este repositorio.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio únicamente documenta una comprobación de paridad tensor a tensor (`torch.equal`) frente al checkpoint original de MiniMax-M3, que confirma la fidelidad de los pesos extraídos pero no aporta métricas de calidad (MMLU, HumanEval, GSM8K ni métricas de visión como VQAv2 o COCO retrieval).
 
 ## Requisitos de hardware
 
-- Peso en BF16: aproximadamente 1,26 GB (631.185.920 parametros × 2 bytes). El repositorio completo ocupa 1,7 GB.
-- Equivalencias si se convierte manualmente (no hay cuantizaciones oficiales): FP32 en torno a 2,52 GB; INT8 en torno a 0,63 GB.
-- Cabe en GPU de consumo: cualquier tarjeta con 8 GB o mas (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070, RTX 4090 24 GB). Los pesos no son el cuello de botella.
-- El factor limitante es la memoria de activaciones: a 2016 px se derivan 20.736 parches antes del merge, con atencion de coste cuadratico sobre esa secuencia. Se recomienda atencion con kernels eficientes (SDPA/FlashAttention), lotes pequenos y, si es posible, reduccion de resolucion de entrada.
-- GPU profesionales (A100 40/80 GB, H100 80 GB) necesarias solo para lotes grandes a resolucion maxima o para servir la torre junto al LLM completo de M3.
-- Despliegue: libreria `transformers`, con la implementacion nativa del `model_type` `minimax_m3_vl_vision` y la clase `MiniMaxM3VLVisionModel`. El repositorio incluye `projector.py` y `projector_config.json` para la carga del proyector, y el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
-- vLLM, TGI, llama.cpp, Ollama y GGUF no estan documentados para este `model_type`; al ser un codificador visual sin decodificador, no son las rutas de despliegue previstas.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens/segundo, imagenes/segundo ni tiempos de inferencia.
+- VRAM estimada para inferencia: aproximadamente 1,3 GB en BF16 (631 M de parámetros × 2 bytes), más el overhead de activaciones, que depende del número de parches y del tamaño de imagen; con imágenes de 2016 px y compresión 2x2 el coste de activaciones puede ser notable.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para imágenes pequeñas; para lotes grandes o imágenes de 2016 px se recomienda una RTX 3090/4090 (24 GB) o una A100/H100 en entornos de producción.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4070, RTX 4090 o incluso GPUs de 8 GB con lotes reducidos.
+- Opciones de despliegue: Transformers con `AutoModel` y `MiniMaxM3VLVisionModel`; también es posible exportar a ONNX o TensorRT para inferencia optimizada. No hay soporte documentado para llama.cpp u Ollama, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece frente a encoders visuales de proposito general. Los datos de las alternativas son referencias publicas aproximadas y no proceden de la informacion proporcionada en esta ficha.
+| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-M3-Vision (este) | 631 M | Imagen hasta 2016 px, parches de 14, vídeo con patch temporal 2 | MiniMax Community | Hugging Face, 83 descargas |
+| SigLIP (ViT-SO400M) | ~400 M | Imagen 384-512 px | Apache 2.0 | Hugging Face, ampliamente usado |
+| CLIP ViT-L/14 | ~428 M | Imagen 224-336 px | MIT | Hugging Face, OpenAI |
+| Qwen2.5-VL vision tower | ~675 M | Imagen dinámica, vídeo | Apache 2.0 (según variante) | Hugging Face |
 
-| Modelo | Parametros (aprox.) | Capas / anchura | Parche | Resolucion tipica | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MiniMax-M3-Vision (este) | 631 M | 32 / 1280 | 14 | 2016 px | MiniMax Community | safetensors BF16 en HF |
-| CLIP ViT-L/14 | ~304 M | 24 / 1024 | 14 | 224 px | abierta (MIT-like) | ampliamente disponible en HF |
-| SigLIP SoViT-400m/14 | ~400 M | ~27 / 1152 | 14 | 384 px | abierta (Apache 2.0) | ampliamente disponible en HF |
-| MiniMax-M3 (modelo padre completo) | no disponible | no disponible | no disponible | 2016 px | MiniMax Community | safetensors en HF |
-
-Diferencias clave: este repositorio duplica aproximadamente el tamano de CLIP ViT-L/14 y supera a SigLIP SoViT-400m en numero de parametros, pero su rasgo distintivo no es el rendimiento sino la resolucion de entrada (2016 px frente a 224-384 px) y el hecho de estar alineado con el espacio oculto de 6144 dimensiones de MiniMax-M3, algo que CLIP y SigLIP no ofrecen. Frente al modelo padre, la ventaja es el tamano (631 M frente a un VLM completo) y la desventaja es la ausencia total de decodificador de lenguaje. No hay benchmarks publicados que permitan comparar calidad de representacion entre estas opciones.
+Frente a SigLIP o CLIP, la torre de MiniMax-M3 ofrece mayor resolución de entrada (2016 px), soporte temporal nativo y un proyector alineado con un LLM de 6144 dimensiones, pero su licencia comunitaria es más restrictiva que Apache 2.0 o MIT y su ecosistema de herramientas es mucho menor. No se dispone de métricas comparativas de rendimiento para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto ni respuestas. Cualquier uso conversacional requiere anadir por separado un modelo de lenguaje.
-- No ha sido entrenado ni ajustado por el publicador; es una extraccion de pesos del modelo padre, por lo que hereda sus sesgos de datos sin que la model card documente la composicion del corpus de entrenamiento original.
-- No hay informacion sobre composicion del dataset, sesgos demograficos, sesgos culturales ni comportamiento diferencial por tipo de imagen.
-- Riesgo de alucinacion: no aplica en sentido estricto (no genera texto), pero los embeddings pueden producir similitudes espurias en recuperacion visual si no se calibra el umbral.
-- Idiomas: no aplica ni esta documentado; el rendimiento sobre texto en imagen (OCR implicito) depende del entrenamiento original de M3 y no se declara.
-- Licencia: MiniMax Community License, la misma del modelo fuente. Los terminos concretos no se detallan en la informacion disponible; hay que revisar el fichero `LICENSE` del repositorio antes de cualquier uso comercial.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente. La unica verificacion es el script de paridad del propio autor.
-- Dependencia de implementacion: el `model_type` `minimax_m3_vl_vision` es personalizado, por lo que se necesita una version de `transformers` compatible con la implementacion nativa de MiniMax y, previsiblemente, `trust_remote_code=True` para cargar `projector.py`.
-- Coste computacional a resolucion maxima: 2016 px implica secuencias visuales muy largas y atencion cuadratica sobre ellas; sin kernels eficientes ni control del lote, el consumo de memoria de activaciones puede superar con holgura el de los pesos.
-- Cualquier fine-tuning de la torre rompe la garantia de paridad con el checkpoint padre descrita en la model card.
+- No es un modelo generativo: no produce texto, no responde preguntas ni ejecuta tool calling; solo extrae características visuales.
+- No se han publicado datos sobre sesgos del dataset de entrenamiento de la torre; es probable que herede los sesgos visuales del modelo MiniMax-M3 original.
+- Riesgo de alucinación no aplicable directamente al no generar texto, pero los embeddings pueden no representar fielmente conceptos ausentes en los datos de entrenamiento.
+- La licencia MiniMax Community puede imponer restricciones al uso comercial; es necesario revisar el archivo `LICENSE` antes de desplegar en producción.
+- El repositorio tiene muy poca adopción (83 descargas, 0 likes) y un único mantenedor, lo que implica bajo soporte comunitario y riesgo de abandono.
+- No hay información sobre idiomas ni sobre el rendimiento en dominios específicos (médico, satelital, documentos escaneados).
+- El tamaño de imagen de 2016 px y el patch de 14 generan un número elevado de tokens; sin compresión adicional, la memoria de activaciones puede crecer rápido en lotes grandes.
+- La integración con el LLM de MiniMax-M3 requiere respetar el formato exacto de tokens proyectados; cualquier cambio en el proyector rompe la compatibilidad con el modelo padre.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/immanuelpeter/MiniMax-M3-Vision
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3
-- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/tests/test_parity.py
-- Script de exportacion: https://github.com/immanuel-peter/vision-tower-bench/blob/main/scripts/export_minimax_m3_vision.py
-- Ejemplo de inferencia: https://huggingface.co/immanuelpeter/MiniMax-M3-Vision/blob/main/examples/inference.py
-- Licencia: https://huggingface.co/immanuelpeter/MiniMax-M3-Vision/blob/main/LICENSE
-- Configuracion del proyector: https://huggingface.co/immanuelpeter/MiniMax-M3-Vision/blob/main/projector_config.json
-- Las busquedas web realizadas no devolvieron resultados relevantes sobre este modelo: los enlaces encontrados corresponden a un servicio de television en streaming y a un producto financiero, sin relacion con MiniMax-M3-Vision.
+- Modelo base MiniMax-M3: https://huggingface.co/MiniMaxAI/MiniMax-M3
+- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/minimax_m3.py
+- Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/minimax_m3.py
+- Ejemplo de inferencia: `examples/inference.py` dentro del repositorio
+- Licencia: archivo `LICENSE` en el repositorio (MiniMax Community License)

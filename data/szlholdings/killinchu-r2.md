@@ -2,85 +2,88 @@
 
 ## Resumen
 
-killinchu-r2 es un adaptador LoRA (no un modelo completo) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B. Se trata de un ajuste fino con rsLoRA de rango 8 y alpha 16 aplicado únicamente a las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) de un transformer de 0,8 mil millones de parámetros. El entrenamiento se realizó con Unsloth y se documenta mediante un recibo de entrenamiento (`szl.training_receipt.v2`) con pérdida medida, además de una evaluación de humo (`evaluations/smoke-eval-r1.json`).
+killinchu-r2 (nombre de visualización "Llamk'aq", del quechua *llamk'ay*, 'trabajar') es un adaptador LoRA de tipo PEFT desarrollado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`. No es un modelo completo, sino un ajuste fino de bajo rango que modifica únicamente las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`) del transformer subyacente. Su propósito declarado es servir como "vertical de finca" (estate-vertical) dentro de una arquitectura interna denominada a11oy-estate, orientada a tareas de agente con un patrón de diseño "fail-closed" y "attention-only" (denominado *chaski*), que restringe la capacidad del modelo de generar cargas útiles autónomas.
 
-El modelo está orientado a un caso de uso muy específico: "verticales M5" con turnos gobernados, entrenado sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft`. El autor describe el corte como "OSINT courier class: attention-only (chaski pattern)", lo que indica que el adaptador busca que el runner no pueda generar payloads (contenido ejecutable o dañino), limitando la capacidad generativa a través de la restricción a capas de atención.
+El adaptador se entrenó con QLoRA y rsLoRA (rank 8, alpha 16) sobre un conjunto de datos propio, `SZLHOLDINGS/szl-1-doctrine-sft`, de tan solo 59 filas y 120 pasos de entrenamiento, con una pérdida final de 1,6929. Estas cifras, extraídas del recibo de entrenamiento incluido en el repositorio, indican un ajuste muy ligero y de alcance limitado, no un modelo de propósito general. La model card insiste explícitamente en que el entrenamiento no constituye aprobación de despliegue y que el modelo no está desplegado.
 
-Es relevante por su carácter experimental y por la transparencia del autor al declarar explícitamente que el modelo no está desplegado y que la finalización del entrenamiento no constituye aprobación de despliegue. El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere que los pesos del adaptador no están efectivamente alojados o son de tamaño despreciable. No hay información sobre idiomas soportados ni pipeline declarado.
+La relevancia de esta ficha es más metodológica que de rendimiento: el repositorio documenta de forma inusualmente rigurosa sus recibos de entrenamiento (esquema `szl.training_receipt.v2`, estado MEASURED) y su evaluación de humo, lo que permite auditar qué se hizo y qué no. Sin embargo, no se publican resultados de benchmarks, ni especificaciones del modelo base, ni datos sobre idiomas o capacidades reales del adaptador.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen/Qwen3.5-0.8B) con adaptador LoRA rsLoRA |
-| Parametros totales | 0,8B en el modelo base; el adaptador LoRA es de rango 8 (número exacto de parámetros del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen3.5-0.8B, no especificada en la información) |
-| Tipos de cuantizacion | no disponible (el autor menciona QLoRA en el entrenamiento, no cuantizaciones de inferencia) |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (rsLoRA) sobre transformer decoder-only (base Qwen3.5-0.8B); adaptador PEFT |
+| Parámetros totales | No disponible (adaptador LoRA rank 8; el base declara 0,8B en el nombre del repo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el entrenamiento fue QLoRA; no se documentan formatos de inferencia) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`); PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`), un transformer decoder-only de 0,8B parámetros. El ajuste fino utiliza rsLoRA (rank-stabilized LoRA) con rango 8 y alpha 16, restringido a las cuatro proyecciones de atención (q_proj, k_proj, v_proj, o_proj). Esta restricción a "attention-only" se denomina en la model card "chaski pattern" y tiene como objetivo que el runner no pueda autorizar payloads, es decir, limitar la generación de contenido ejecutable o potencialmente dañino.
+El adaptador se aplica sobre `Qwen/Qwen3.5-0.8B` (revisión `2fc06364715b967f1860aea9cf38778875588b17`) mediante rsLoRA con rango 8 y alpha 16, dirigido exclusivamente a las proyecciones de atención `q_proj`, `k_proj`, `v_proj` y `o_proj`. El entrenamiento se realizó con Unsloth (QLoRA) y semilla 20260721, sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` (revisión `903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb`) más "turnos verticales gobernados". El recibo registra 59 filas, 120 pasos y una pérdida de entrenamiento de 1,6929, con estado MEASURED.
 
-El entrenamiento se realizó con Unsloth y QLoRA, con semilla 20260721, sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` más "governed vertical turns". Se generó un recibo de entrenamiento (`training_receipt.unsloth.json`) con formato `szl.training_receipt.v2` y pérdida medida (MEASURED loss), además de una evaluación de humo (`evaluations/smoke-eval-r1.json`). No se especifica el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO. El autor declara explícitamente que la finalización del entrenamiento no es aprobación de despliegue y que el modelo no está desplegado; el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva.
+La innovación declarada no es arquitectónica sino de control: el "corte" OSINT de clase courier con patrón *chaski* limita el adaptador a atención, de modo que el runner no pueda redactar cargas útiles por sí mismo. Se trata de una restricción de diseño de seguridad del pipeline, no de una capacidad del modelo. No se documentan número de tokens de entrenamiento, composición del dataset, ni fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3.5-0.8B.
-- Ajuste específico para "verticales M5" con turnos gobernados (governed vertical turns), según la model card.
-- Restricción de atención únicamente (attention-only) para evitar que el runner autorice payloads.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponible en la información.
-- Capacidades especiales (thinking mode, visión, audio): no disponible en la información.
+- Generación de texto conversacional (pipeline declarado: `text-generation`), limitada al dominio del dataset de ajuste.
+- Ajuste orientado a "vertical de finca" dentro del ecosistema a11oy-estate de SZL Holdings.
+- Patrón fail-closed y attention-only (*chaski*): el adaptador está diseñado para no generar cargas útiles de forma autónoma.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el diseño *chaski* sugiere lo contrario.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación de adaptadores LoRA de bajo rango: el modelo sirve como ejemplo de ajuste rsLoRA rango 8 sobre un base de 0,8B, útil para investigar el efecto de restringir el adaptador a capas de atención en tareas de clasificación o generación controlada.
-- Investigación en seguridad de modelos: el patrón "attention-only" orientado a impedir la autoría de payloads puede estudiarse como técnica de mitigación de generación de contenido ejecutable en pipelines de agentes.
-- Experimentación con QLoRA y Unsloth: el recibo de entrenamiento y la evaluación de humo permiten reproducir y auditar el proceso de ajuste fino con pérdida medida.
-- Prototipado de asistentes de dominio restringido: los "governed vertical turns" sugieren su uso en flujos conversacionales acotados donde el modelo no debe salirse del guion ni generar acciones.
-- Docencia y formación en MLOps: el repositorio ilustra buenas prácticas de trazabilidad (revisión del base, semilla, dataset, recibo de entrenamiento) en un ajuste fino pequeño.
-- Pruebas de integración con Unsloth y safetensors: permite validar pipelines de carga de adaptadores LoRA sobre Qwen3.5-0.8B antes de invertir en modelos mayores.
+- Evaluación de pipelines de ajuste fino: el repositorio sirve como ejemplo reproducible de un ciclo QLoRA + rsLoRA con recibos auditables (esquema `szl.training_receipt.v2`), útil para equipos que quieran replicar la trazabilidad de un entrenamiento.
+- Auditoría de seguridad de adaptadores: el patrón *chaski* (attention-only, fail-closed) puede estudiarse como plantilla para restringir la generación autónoma de contenido en agentes.
+- Prototipado de asistentes de dominio cerrado: al estar ajustado sobre 59 filas de doctrina propia, puede emplearse para validar un formato de respuesta interno antes de escalar a un modelo mayor.
+- Investigación sobre ajuste de bajo rango: con rank 8 y 120 pasos, es un caso de estudio de los límites de un adaptador mínimo sobre un base de 0,8B.
+- Integración en entornos de pruebas con `transformers` + `peft`: el quickstart de la model card permite cargarlo junto al base para pruebas de humo controladas.
+- Docencia y formación interna: sirve para ilustrar el flujo completo de Unsloth, PEFT y publicación en el Hub con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona una evaluación de humo (`evaluations/smoke-eval-r1.json`) sin cifras reproducidas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye únicamente una evaluación de humo (`evaluations/smoke-eval-r1.json`) con estado MEASURED y "sin puntuaciones declaradas", por lo que no es posible presentar cifras de MMLU, HumanEval, GSM8K ni comparaciones numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base de 0,8B en FP16 requiere aproximadamente 1,6 GB solo para pesos; con overhead de activaciones y KV cache, un entorno práctico parte de 2-4 GB. En cuantización de 4 bits, alrededor de 0,5-1 GB para pesos. Cifras orientativas, no publicadas por el autor.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más (GTX 1650, RTX 3050, RTX 4060) para el base en cuantización; RTX 4090, A100 o H100 sobredimensionadas para este tamaño.
-- Cabe en GPU consumer: sí, previsiblemente en la mayoría de GPU con 4 GB o más, dado el tamaño del base.
-- Opciones de despliegue: el adaptador está en safetensors y se entrenó con Unsloth; es compatible con llama.cpp, Ollama, vLLM y TGI una vez fusionado con el base, aunque el autor no documenta ninguna de estas rutas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible para el adaptador; el base declarado es de 0,8B, lo que en la práctica lo sitúa en el rango de pocos GB en FP16, pero no se documenta.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- ¿Cabe en GPU de consumo? No confirmado; por el tamaño del base (0,8B) es plausible, pero no se aporta dato verificable.
+- Opciones de despliegue: `transformers` + `peft` según el quickstart de la model card. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| killinchu-r2 (este) | 0,8B base + LoRA r8 | no disponible | Apache 2.0 | Repo HF con 0 descargas | Adaptador experimental, no desplegado |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible en la información | no disponible en la información | Modelo base público | Sin ajuste específico |
-| Adaptadores LoRA genéricos sobre Qwen 0,8B | 0,8B + LoRA | depende del base | variable | variable | No hay un comparable directo publicado con estas características |
+No disponible. No se han proporcionado datos de rendimiento ni especificaciones del base que permitan una comparación rigurosa con alternativas de la misma categoría.
 
-No se dispone de datos de rendimiento del base ni de alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| killinchu-r2 (adaptador) | No disponible (base 0,8B) | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo NO está desplegado y que la finalización del entrenamiento no es aprobación de despliegue; el uso en producción está condicionado a revisión del propietario y evaluación sustantiva.
-- Repositorio con 0 descargas y 0 likes, tamaño de 0.0 GB: los pesos del adaptador podrían no estar efectivamente alojados o ser de tamaño despreciable; verificar antes de usar.
-- Sin información sobre idiomas soportados, sesgos, riesgo de alucinación ni limitaciones de contexto.
-- El ajuste se restringe a capas de atención (attention-only), lo que puede limitar la capacidad de adaptación frente a un LoRA completo.
-- No hay benchmarks publicados más allá de una evaluación de humo sin cifras reproducidas.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B puede tener sus propias condiciones que deben verificarse por separado.
-- El caso de uso declarado ("verticales M5", "OSINT courier") es muy específico y no está documentado en detalle; extrapolar a otros dominios no está validado.
+- El adaptador se entrenó con solo 59 filas y 120 pasos; su capacidad de generalización es muy limitada y no debe evaluarse como un modelo de propósito general.
+- La model card declara explícitamente que el entrenamiento no es aprobación de despliegue y que el modelo no está desplegado; el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva.
+- No se publican benchmarks ni puntuaciones de la evaluación de humo, por lo que no hay evidencia de rendimiento medible.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación.
+- El repositorio tiene 0,0 GB de tamaño declarado y 90 descargas, con 0 likes; la adopción externa es prácticamente nula.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base (`unsloth/Qwen3.5-0.8B`) puede tener sus propias condiciones que deben verificarse por separado.
+- El diseño *chaski* (attention-only) restringe deliberadamente la autonomía del modelo; no es adecuado para tareas que requieran generación libre de cargas útiles.
+- La fecha de creación del repositorio (2026-11-26) y la referencia a un modelo base "Qwen3.5-0.8B" no son verificables con la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/killinchu-r2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
+- Dataset: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/killinchu-r2/blob/3825a37d53c6bc3f5d9fdeed8234f52c240d7edc/adapter-unsloth/training_receipt.json
+- Evaluación de humo: https://huggingface.co/SZLHOLDINGS/killinchu-r2/blob/3825a37d53c6bc3f5d9fdeed8234f52c240d7edc/evaluations/smoke-eval-r1.json
+- Repositorio GitHub: https://github.com/szl-holdings/killinchu
+- Registro de activos: https://github.com/szl-holdings/szl-asset-registry

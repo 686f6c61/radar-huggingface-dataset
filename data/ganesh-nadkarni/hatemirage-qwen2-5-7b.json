@@ -55,16 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen2.5-7B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-7B",
-      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Qwen2.5 - a Qwen Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/Qwen/qwen25",
-      "snippet": "Qwen2.5 language models, including pretrained and instruction-tuned models of 7 sizes, including 0.5B, 1.5B, 3B, 7B, 14B, 32B, and 72B."
-    }
-  ]
+  "sources": []
 }

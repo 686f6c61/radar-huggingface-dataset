@@ -2,128 +2,123 @@
 
 ## Resumen
 
-Llandudno-4B es un modelo de chat orientado al galés (cymraeg) desarrollado por jonpojonpo, un autor individual que lo entrenó en el Reino Unido sobre una única RTX 4090. Se trata de un ajuste fino (fine-tuning) del modelo base Qwen/Qwen3.5-4B, con 4.659.865.088 parámetros totales y una licencia Apache 2.0. El objetivo es mejorar sustancialmente el rendimiento en galés —razonamiento, traducción, registro formal e informal y conciencia de las variantes dialectales del norte (Gog) y del sur (Hwntw)— sin sacrificar las capacidades modernas del modelo original.
+Llandudno-4B es un modelo de chat especializado en galés (cymraeg), desarrollado por el usuario independiente jonpojonpo y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un fine-tune del modelo base Qwen/Qwen3.5-4B, con 4.659.865.088 parámetros totales, entrenado en el Reino Unido sobre una única GPU RTX 4090 de 24 GB. El modelo forma parte de una familia junto a Llandudno-9B, ambos orientados a mejorar el rendimiento en galés sin sacrificar las capacidades modernas del modelo original.
 
-El modelo conserva las características de Qwen3.5: modo de razonamiento (thinking), tool calling nativo, contexto largo de 64K o más, visión con OCR y una cabeza de predicción multi-token (MTP) para decodificación especulativa. Además de galés, cubre inglés, irlandés, gaélico escocés y scots, aunque solo el galés y el inglés han sido evaluados de forma separada. Su relevancia radica en que, según los datos del autor, iguala el rendimiento de Qwen3.5-9B en la suite CymraegBench con menos de la mitad de parámetros, y supera a modelos de mayor tamaño especializados en galés.
+El objetivo del modelo es corregir una de las principales carencias de los LLM actuales en lenguas minoritarias: el rendimiento mediocre en galés. Según la model card, Llandudno-4B iguala el rendimiento de Qwen3.5-9B stock en el benchmark CymraegBench (55,36 frente a 55,20) con menos de la mitad de parámetros, y supera a modelos de mayor tamaño como EryriLabs Gemma 4 12B Cymraeg v6 (52,70). Además, conserva las capacidades del Qwen3.5 original: modo thinking, tool calling nativo, contexto largo (64K+), visión para OCR y cabeza de multi-token prediction (MTP) para decodificación especulativa.
 
-La ficha se basa exclusivamente en la información disponible en la model card y en los metadatos de Hugging Face. Varios datos técnicos (composición completa del corpus, detalles de RLHF/DPO, benchmarks estándar como MMLU o HumanEval en inglés) no están disponibles en la información proporcionada.
+El modelo cubre cinco idiomas: galés (cy), inglés (en), irlandés (ga), gaélico escocés (gd) y scots (sco), con especial énfasis en el galés y en la distinción entre los dialectos del norte (Gog) y del sur (Hwntw). Es relevante ahora porque demuestra que un ajuste fino bien diseñado sobre un modelo pequeño puede competir con modelos casi tres veces mayores en una lengua de bajos recursos, y porque publica sus evaluaciones y limitaciones con una transparencia poco habitual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5 (atención completa y Gated-DeltaNet, con cabeza MTP para decodificación especulativa) |
+| Arquitectura | Transformer con atención completa y capas Gated-DeltaNet (arquitectura Qwen3.5), con cabeza MTP |
 | Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 64K+ (evaluado con aguja en 8K, 32K y 64K) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 64K+ (evaluado con needle hasta 64K) |
 | Tipos de cuantizacion | BF16, Q8_0 (GGUF); otras no disponibles |
 | Idiomas soportados | cy (galés), en (inglés), ga (irlandés), gd (gaélico escocés), sco (scots) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 9,3 GB); GGUF Q8_0 mencionado en las evaluaciones |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B-Base y se somete a un preentrenamiento continuado (CPT) mediante un adaptador LoRA en bf16 con rango 64, aplicado a las proyecciones de atención completa, Gated-DeltaNet y a las MLP. La torre de visión y la cabeza MTP no se modifican. El entrenamiento usó secuencias de 2.048 tokens, learning rate 1e-4 con decaimiento coseno, durante 1.043 pasos, lo que equivale a 68,4 millones de tokens procesados en aproximadamente 5,4 horas en una RTX 4090 de 24 GB.
+Llandudno-4B parte de Qwen3.5-4B-Base y conserva su arquitectura híbrida: capas de atención completa combinadas con capas Gated-DeltaNet (un mecanismo de atención lineal), además de una torre de visión y una cabeza de multi-token prediction (MTP) para decodificación especulativa. El ajuste se realizó mediante un LoRA en bf16 con rango 64 aplicado sobre las proyecciones de atención completa, las proyecciones Gated-DeltaNet y los MLP; la torre de visión y la cabeza MTP quedaron sin tocar.
 
-El corpus de entrenamiento, denominado "q1", combina texto web, PDF y habla filtrados por calidad en galés, irlandés, gaélico y scots (104,8 millones de caracteres, mezcla Grasmere v2), texto paralelo cy↔en del Senedd y del Gobierno de Gales (60,0 millones de caracteres) y datos británicos adicionales cuyo detalle completo no está disponible en la información proporcionada. No se especifica si hubo fases de RLHF o DPO. La innovación técnica destacable es la conservación de la cabeza MTP para decodificación especulativa (tasa de aceptación de borradores de 0,50) y del soporte nativo de tool calling y modo thinking del modelo base.
+El entrenamiento consistió en un preentrenamiento continuado (CPT) sobre el modelo base con 1.043 pasos, secuencias de 2.048 tokens y learning rate 1e-4 con scheduler coseno, lo que supone 68,4 millones de tokens procesados (5,4 horas en la RTX 4090 para la variante 4B). El corpus "q1", medido en caracteres, incluye texto web, PDF y habla filtrada por calidad en galés, irlandés, gaélico y scots (104,8 millones, mezcla Grasmere v2), texto paralelo cy↔en del Senedd y del Gobierno de Gales (60,0 millones) y datos británicos adicionales que la model card no detalla por completo. No se menciona una fase explícita de RLHF o DPO; el ajuste se centra en preentrenamiento continuado sobre datos lingüísticos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en galés e inglés, con modo thinking activable.
-- Traducción cy↔en, incluida traducción de textos legislativos (BLEU de 47,71 en la suite de traducción legislativa).
-- Tool calling / function calling nativo, con puntuaciones de 0,88 (thinking off) y 0,94 (thinking on) en la evaluación del autor.
-- Razonamiento multi-paso y soporte de agentes mediante tool calling.
-- Contexto largo: recuperación perfecta (1,00) en pruebas de aguja a 8K, 32K y 64K tokens.
-- Visión con OCR (tasa de error de caracteres de 0,01).
-- Decodificación especulativa mediante cabeza MTP (aceptación de borradores de 0,50).
+- Generación de texto y razonamiento en galés e inglés, con mejora sustancial en citación de fuentes, XNLI y registro formal/informal.
+- Modo thinking (razonamiento previo a la respuesta) con etiquetas think, aunque en la variante 4B cierra el bloque de razonamiento correctamente solo el 62% de las veces.
+- Tool calling / function calling nativo, con una tasa de acierto de 0,88 con thinking desactivado y 0,94 con thinking activado.
+- Contexto largo: recuperación perfecta (1,00) en pruebas needle a 8K, 32K y 64K.
+- Visión para OCR, con una tasa de error de caracteres de 0,01.
+- Decodificación especulativa mediante cabeza MTP, con una tasa de aceptación de borradores de 0,50.
 - Capacidades multilingües en galés, inglés, irlandés, gaélico escocés y scots (estos tres últimos entrenados pero no evaluados por separado).
-- Reconocimiento de las variantes dialectales Gog (norte) y Hwntw (sur) del galés, aunque no replica el dialecto del usuario en sus respuestas.
+- Reconocimiento de los dialectos galeses Gog (norte) y Hwntw (sur), aunque no replica el dialecto del usuario en sus respuestas.
 
 ## Casos de uso
 
-- Atención al cliente en galés: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 64K tokens, adecuado para historiales largos de clientes y consultas en galés formal o informal.
-- Traducción legislativa y administrativa cy↔en: su BLEU de 47,71 en traducción legislativa y su entrenamiento con texto del Senedd y del Gobierno de Gales lo hacen útil para borradores de documentos bilingües.
-- Generación de código con tool calling: al conservar el soporte nativo de function calling de Qwen3.5, puede integrarse en pipelines que requieran invocar herramientas externas.
-- Procesamiento de documentos con OCR: la torre de visión con tasa de error de 0,01 permite extraer texto de imágenes y PDF escaneados en galés o inglés.
-- Asistentes de razonamiento con contexto largo: la recuperación perfecta a 64K tokens lo hace apto para análisis de documentación extensa o expedientes completos.
-- Educación y corrección gramatical en galés: el modelo mejora la gramática galesa y el registro formal/informal (de 50 a 71 en la evaluación del autor), útil para herramientas de escritura.
-- Moderación de contenido en galés con cautela: el modelo explica slang y palabrotas con franqueza, pero el autor advierte de que la variante 9B no debe usarse como filtro de profanidad; en la 4B el rendimiento en esa suite es de 83 frente a 86 del modelo base.
+- Atención al cliente en galés: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 64K tokens, lo que permite mantener historiales largos y documentación de referencia en la misma ventana, con un rendimiento en galés práctico de 57,00 en CymraegBench.
+- Traducción jurídica y administrativa cy↔en: entrenado con texto paralelo del Senedd y del Gobierno de Gales, alcanza un BLEU de traducción de 47,71, muy por encima del 28,10 del Qwen3.5-4B stock, lo que lo hace adecuado para borradores de documentación bilingüe.
+- Generación de código con tool calling: soporta function calling con una tasa de acierto de 0,88–0,94, lo que permite integrarlo en pipelines que invocan APIs o herramientas externas en aplicaciones bilingües.
+- Digitalización de documentos con OCR: la torre de visión conserva una tasa de error de caracteres de 0,01, útil para extraer texto de formularios o documentos escaneados en galés e inglés.
+- Asistentes educativos en galés: puede explicar gramática, registrar formal e informal y vocabulario, con mejoras de +5 en gramática y +5 en MMLU-cy respecto al modelo base.
+- Procesamiento de documentación con contexto largo: la recuperación perfecta a 64K permite resumir o consultar expedientes completos, contratos o actas sin fragmentación.
+- Investigación en lenguas minoritarias: sirve como base para experimentos de ajuste fino en irlandés, gaélico escocés y scots, aunque estas lenguas no se hayan evaluado por separado en esta versión.
 
 ## Benchmarks y rendimiento
 
-Resultados en CymraegBench (harness del leaderboard AIsteddfod; BF16 en vLLM, ventana de 4.096 tokens, 4 peticiones concurrentes, thinking off, temperatura 0, semilla 1, hasta 100 casos por suite):
+Resultados en CymraegBench (BF16 en vLLM, ventana de 4.096 tokens, 4 peticiones concurrentes, thinking off, temperatura 0, semilla 1, hasta 100 casos por suite):
 
 | Modelo | Overall | Reasoning | Practical Welsh | Translation BLEU |
 |---|---|---|---|---|
 | Llandudno-9B | 58,07 | 63,91 | 52,22 | 49,72 |
 | Llandudno-4B | 55,36 | 53,72 | 57,00 | 47,71 |
-| Qwen3.5-9B stock (rerun del autor) | 55,20 | 58,29 | 52,11 | 37,04 |
-| Qwen3.5-9B stock (leaderboard oficial) | 55,10 | 57,98 | 52,22 | 37,06 |
+| Qwen3.5-9B stock (rerun) | 55,20 | 58,29 | 52,11 | 37,04 |
+| Qwen3.5-9B stock (leaderboard) | 55,10 | 57,98 | 52,22 | 37,06 |
 | EryriLabs Gemma 4 12B Cymraeg v6 | 52,70 | no disponible | no disponible | no disponible |
 | Qwen3.5-4B stock (Q8_0, media de 3 semillas) | 52,39 | 48,32 | 56,45 | 28,10 |
 | EryriLabs Gemma 4 E4B Cymraeg v4 | 49,70 | no disponible | no disponible | no disponible |
 | Qwen2.5-7B-Instruct (Q8_0) | 41,26 | 32,19 | 50,33 | 14,54 |
 
-Evaluación de características modernas (features_eval del autor, Q8_0):
+Evaluación de características modernas (features_eval, Q8_0):
 
 | Métrica | Qwen3.5-4B stock | Llandudno-4B | Qwen3.5-9B stock | Llandudno-9B |
 |---|---|---|---|---|
-| Aguja en contexto largo (8K/32K/64K) | 1,00/1,00/1,00 | 1,00/1,00/1,00 | 1,00/1,00/1,00 | 1,00/1,00/1,00 |
+| Needle contexto largo (8K/32K/64K) | 1,00/1,00/1,00 | 1,00/1,00/1,00 | 1,00/1,00/1,00 | 1,00/1,00/1,00 |
 | Tool calls, thinking off/on | 0,88/1,00 | 0,88/0,94 | 0,75/1,00 | 1,00/1,00 |
-| Thinking: respuestas/cierra `</think>` | 0,88/1,00 | 0,62/0,62 | 0,50/0,62 | 0,88/0,88 |
-| OCR: tasa de error de caracteres | 0,01 | 0,01 | 0,01 | 0,01 |
-| Aceptación de borradores MTP | 0,50 | 0,50 | 0,40 | 0,47 |
+| Thinking responde/cierra etiquetas think | 0,88/1,00 | 0,62/0,62 | 0,50/0,62 | 0,88/0,88 |
+| Vision OCR CER | 0,01 | 0,01 | 0,01 | 0,01 |
+| MTP draft acceptance | 0,50 | 0,50 | 0,40 | 0,47 |
 
-Espejo de dialecto (dialect_eval del autor, 40 aperturas de chat informales Gog/Hwntw):
+Espejo de dialecto (dialect_eval, 40 aperturas informales Gog/Hwntw):
 
-| Modelo | Replica el dialecto del usuario | Gog | Hwntw |
+| Modelo | Replica dialecto | Gog | Hwntw |
 |---|---|---|---|
-| Claude Opus 5 / Sonnet 5.5 / Gemini 3.8 Flash | 52% | 10-12/20 | 9-11/20 |
+| Claude Opus 5 / Sonnet 5.5 / Gemini 3.8 Flash | 52% | 10–12/20 | 9–11/20 |
 | GLM-5.3 | 40% | 7/20 | 9/20 |
 | EryriLabs E4B v4 | 22% | 7/20 | 2/20 |
-| Qwen3.5-4B / 9B stock | 5-8% | no disponible | no disponible |
+| Qwen3.5-4B/-9B stock | 5–8% | no disponible | no disponible |
 | Llandudno-4B | 8% | 1/20 | 2/20 |
 | Llandudno-9B | 12% | 1/20 | 4/20 |
 
-Ejecuciones GGUF Q8_0 en llama.cpp (semilla 1) quedan a aproximadamente un punto: Llandudno-9B 57,84 y Llandudno-4B 56,36. Las ejecuciones individuales de 100 casos varían en torno a ±1 punto.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, los 4,66 mil millones de parámetros requieren aproximadamente 9,3 GB de pesos, más overhead de contexto y caché KV; en Q8_0, en torno a 5 GB. No se proporcionan cifras oficiales de VRAM en la información disponible.
-- GPU recomendadas: el autor entrenó en una RTX 4090 de 24 GB; para inferencia en BF16 una GPU de 24 GB es suficiente, y en Q8_0 cabe en GPUs consumer de 8-12 GB.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090 y previsiblemente en modelos de 12 GB o más con cuantización Q8_0 o inferior.
-- Opciones de despliegue: vLLM (usado en las evaluaciones del autor), llama.cpp (usado con GGUF Q8_0), y previsiblemente otras herramientas compatibles con safetensors y GGUF; Ollama y TGI no se mencionan en la información disponible.
-- Latencia y throughput: no disponibles. La cabeza MTP permite decodificación especulativa con una tasa de aceptación de 0,50, lo que puede mejorar el throughput, pero no se publican cifras concretas.
+- VRAM estimada para inferencia: en BF16, unos 9,3 GB de pesos más overhead, por lo que se recomiendan 12–16 GB de VRAM; en Q8_0 GGUF, aproximadamente 5 GB, apto para GPUs de 8 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para BF16 y entrenamiento; RTX 3090, RTX 4080 o RTX 4070 Ti para BF16 con margen; GPUs de 8 GB como RTX 3060 Ti o RTX 4060 para Q8_0.
+- Cabe en GPU de consumo: sí, tanto en BF16 en GPUs de 16 GB o más como en Q8_0 en GPUs de 8 GB.
+- Opciones de despliegue: vLLM (usado en la evaluación oficial en BF16), llama.cpp (usado con Q8_0), y presumiblemente Ollama y TGI, aunque la model card no los menciona explícitamente.
+- Latencia y throughput: no disponibles de forma directa; la model card indica que el entrenamiento del 4B requirió 5,4 horas para 68,4 millones de tokens en una RTX 4090, pero no publica métricas de inferencia. La cabeza MTP con aceptación de 0,50 sugiere una aceleración moderada en decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Overall CymraegBench | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | CymraegBench overall | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | Llandudno-4B | 4,66B | 64K+ | 55,36 | Apache 2.0 | Hugging Face |
-| Qwen3.5-4B stock | 4B (aproximado) | 64K+ | 52,39 | no disponible en la información | Hugging Face |
-| Qwen3.5-9B stock | 9B (aproximado) | 64K+ | 55,10-55,20 | no disponible en la información | Hugging Face |
-| EryriLabs Gemma 4 12B Cymraeg v6 | 12B (aproximado) | no disponible | 52,70 | no disponible en la información | Hugging Face |
-| EryriLabs Gemma 4 E4B Cymraeg v4 | 4B (aproximado) | no disponible | 49,70 | no disponible en la información | Hugging Face |
+| Qwen3.5-4B stock | 4B (aprox.) | 64K+ | 52,39 | Apache 2.0 (presumible) | Hugging Face |
+| Qwen3.5-9B stock | 9B (aprox.) | 64K+ | 55,20 | Apache 2.0 (presumible) | Hugging Face |
+| EryriLabs Gemma 4 12B Cymraeg v6 | 12B | no disponible | 52,70 | no disponible | Leaderboard AIsteddfod |
+| EryriLabs Gemma 4 E4B Cymraeg v4 | 4B (aprox.) | no disponible | 49,70 | no disponible | Leaderboard AIsteddfod |
 
-Llandudno-4B iguala a Qwen3.5-9B stock en la métrica global con menos de la mitad de parámetros y supera a los modelos especializados en galés de EryriLabs de 12B y 4B. La licencia Apache 2.0 facilita el uso comercial frente a alternativas cuya licencia no está confirmada en la información disponible.
+Llandudno-4B supera al Qwen3.5-4B stock en 3 puntos de overall, iguala al Qwen3.5-9B stock con menos de la mitad de parámetros y supera al modelo galés de 12B de EryriLabs. Su principal ventaja frente a alternativas es la combinación de tamaño reducido, licencia Apache 2.0 y conservación de capacidades modernas (tool calling, visión, contexto largo).
 
 ## Limitaciones y advertencias
 
-- Detección de palabrotas en galés: en la suite de obscenidades de CymraegBench, Llandudno-9B obtiene 15 frente a 33 del stock 9B; el 4B obtiene 83 frente a 86 del stock 4B. El autor advierte de que la variante 9B no debe usarse como filtro de profanidad; la 4B es más fiable en esta tarea pero no perfecta.
-- Modo thinking en la variante 4B: cierra su razonamiento limpiamente solo el 62% de las veces, frente al 100% del stock 4B. Para producción se recomienda mantener el thinking desactivado o limitar el presupuesto de razonamiento.
-- Irlandés, gaélico escocés y scots: entrenados pero no evaluados por separado en esta ronda, por lo que su rendimiento real es desconocido.
-- Dialecto: las respuestas son mayoritariamente en galés estándar incluso cuando el usuario escribe en Gog o Hwntw, y ocasionalmente se mezclan formas del norte y del sur. El espejo de dialecto es solo del 8% en la variante 4B.
-- MGSM (matemáticas en galés): la puntuación es baja porque el modelo obedece la instrucción de la suite de responder solo con el número final, sin explicación; el autor decidió no entrenarlo para desobedecer instrucciones de formato.
-- Riesgo de alucinación: no se documenta explícitamente en la información proporcionada, pero es inherente a los modelos de lenguaje.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de la licencia del modelo base Qwen3.5-4B, no detallada en la información disponible.
-- El modelo fue entrenado por una sola persona en aproximadamente dos días, con sesiones de Claude Code para ingeniería de datos, evaluación y entrenamiento; la escala limitada del ajuste condiciona la profundidad de las mejoras.
+- Detección de palabras malsonantes en galés: en la suite de obscenidades de CymraegBench, Llandudno-9B baja a 15 frente a 33 del stock; la variante 4B mejora de 54 a 83, cerca del 86 del stock 4B. No se recomienda usar el 9B como filtro de profanidad.
+- Modo thinking en 4B: cierra correctamente el bloque de razonamiento solo el 62% de las veces (frente al 100% del stock 4B). Para producción conviene desactivar thinking o limitar el presupuesto de razonamiento.
+- Irlandés, gaélico escocés y scots: entrenados pero no evaluados por separado, por lo que su rendimiento real es incierto.
+- Dialecto: las respuestas son mayoritariamente en galés estándar aunque el usuario escriba en Gog o Hwntw, y ocasionalmente mezcla formas del norte y del sur. Solo replica el dialecto en el 8% de los casos.
+- MGSM (matemáticas en galés): la puntuación es baja porque el modelo obedece la instrucción de la suite de responder solo con el número final, sin mostrar el razonamiento.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en dominios especializados.
+- Sesgos: no se documentan sesgos específicos en la model card.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3.5-4B.
+- Contexto e idioma: aunque soporta 64K+, las evaluaciones se realizaron con ventanas de 4.096 tokens en CymraegBench, por lo que el rendimiento en ventanas muy largas en tareas generativas complejas no está completamente caracterizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jonpojonpo/Llandudno-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Leaderboard AIsteddfod / CymraegBench: no disponible en la información proporcionada
-- Paper o blog técnico: no disponible en la información proporcionada
-- Repositorio de código: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Leaderboard AIsteddfod (CymraegBench): no disponible como enlace directo en la información proporcionada
+- Repositorio o paper: no disponible en la información proporcionada

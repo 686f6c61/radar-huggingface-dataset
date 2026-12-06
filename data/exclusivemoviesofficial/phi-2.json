@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "ExclusiveMoviesOfficial/phi-2",
+  "slug": "exclusivemoviesofficial-phi-2",
+  "author": "ExclusiveMoviesOfficial",
+  "url": "https://huggingface.co/ExclusiveMoviesOfficial/phi-2",
+  "created_at": "2026-12-06T09:56:07.000Z",
+  "updated_at": "2026-12-06T10:42:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "phi",
+    "nlp",
+    "code",
+    "text-generation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2779683840,
+  "parameters_human": "2.78B",
+  "storage_bytes": 5559417400,
+  "storage_human": "5.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

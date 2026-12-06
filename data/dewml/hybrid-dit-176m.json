@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - HiDream-ai/Hi-DiT: [ECCV 2026] Official implementation of Hi ...",
-      "url": "https://github.com/HiDream-ai/Hi-DiT",
-      "snippet": "Hi-DiT bridges latent-space and pixel-space diffusion in a single Diffusion Transformer. The latent stream provides efficient semantic planning in a compact VAE latent space, while a time-gated pixel stream is activated in the low-noise regime to recover high-frequency details. This hybrid design keeps the optimization stability of latent diffusion while retaining direct access to pixel-level ..."
-    },
-    {
-      "title": "LLM Leaderboard & AI Model Benchmarks — September 2026",
-      "url": "https://benchlm.ai/",
-      "snippet": "Compare 512 AI models across 486 benchmarks, with 201 ranked scores, source evidence, API pricing, context windows, runtime, and head-to-head pages."
-    },
-    {
-      "title": "ModelFit | Find the Best Local AI Model for Your Hardware",
-      "url": "https://modelfit.io/",
-      "snippet": "Find the Best Local AI Model for Your Device Tell us your hardware and get the single best local LLM it can actually run: one verified pick sized to your exact memory, not a generic chatbot guess. Honest speed and quality estimates for Apple Silicon, iPhone, NVIDIA, and AMD."
-    },
-    {
-      "title": "Hugging Face - The AI community building the future.",
-      "url": "https://huggingface.co/",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "LocalModel.run | Run AI models in your browser, or check any device",
-      "url": "https://localmodel.run/",
-      "snippet": "The reference layer Can I run any AI model locally? Pick a model and your device. Get a yes, tight, or no, plus the command to run it. 183 models, 43 devices, every size measured."
-    }
-  ]
+  "sources": []
 }

@@ -2,131 +2,87 @@
 
 ## Resumen
 
-T-Decision-1 es una familia de modelos de decisión desarrollada por t-tech, orientada a tareas de clasificación, selección de opciones, respuesta sí/no con probabilidad y puntuación de respuestas según rúbricas, con soporte para ruso e inglés. El modelo que nos ocupa, T-Decision-1-27B-GGUF, es la versión cuantizada en formato GGUF del modelo base t-tech/T-Decision-1-27B, con 26.895.998.464 parámetros totales (aproximadamente 27B) y un tamaño de repositorio de 93,4 GB.
+T-Decision-1-27B-GGUF es la version cuantizada en formato GGUF del modelo T-Decision-1-27B, desarrollado por t-tech. No es un modelo generativo al uso, sino un "decision model" disenado para recibir un contexto y una o varias preguntas y devolver una salida estructurada: seleccion de una opcion entre varias, respuesta si/no con probabilidad asociada, o puntuacion de una respuesta segun una rubrica. La familia comparte un mismo formato de entrada y salida en cinco tamanos distintos.
 
-A diferencia de un modelo generativo conversacional al uso, el modelo está diseñado como un motor de decisión: recibe un contexto y una o varias preguntas, y devuelve una opción seleccionada, una probabilidad para preguntas binarias o una puntuación según una rúbrica. Esta especialización lo hace relevante para pipelines de enrutamiento, reranking, moderación y evaluación automática, donde se necesita una salida estructurada y consistente más que texto libre.
+El modelo se orienta a tareas de clasificacion, reranking, enrutamiento (routing), seleccion de herramientas y evaluacion calibrada, con soporte multimodal (texto e imagen) y salida tipada estructurada. Esta pensado para los idiomas ruso e ingles, y su licencia Apache 2.0 facilita la integracion en productos comerciales.
 
-La familia T-Decision-1 comparte el mismo formato de entrada y salida en cinco tamaños distintos, lo que facilita intercambiar modelos según los requisitos de latencia y coste. La versión GGUF está pensada para despliegue en entornos con llama.cpp y herramientas compatibles, con licencia Apache 2.0 y soporte declarado de ruso e inglés.
+La relevancia actual del modelo radica en su enfoque: en lugar de competir en generacion abierta, se especializa en producir decisiones calibradas y estructuradas, lo que lo hace adecuado para pipelines de agentes, sistemas de moderacion, evaluacion automatica y orquestacion de herramientas. La version GGUF permite ejecutarlo con llama.cpp en hardware mas modesto que los pesos completos en safetensors.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de decisión; sin detalles de arquitectura en la información proporcionada) |
-| Parámetros totales | 26.895.998.464 (~27B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer con atencion bidireccional (bidirectional-attention), orientado a decision/classification; tag qwen3.8 en la model card |
+| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | ruso (ru), inglés (en) |
+| Tipos de cuantizacion | GGUF (variantes concretas no detalladas en la informacion disponible); generado con imatrix |
+| Idiomas soportados | ruso (ru), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo GGUF); modelo base en safetensors |
+| Formato de pesos | GGUF (repo de 93,4 GB); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. La model card lo describe como un modelo de decisión con un formato de entrada y salida común a toda la familia (contexto más una o varias preguntas, con salida de opción, probabilidad o puntuación de rúbrica). No se especifica si emplea un transformer denso, una variante MoE u otra arquitectura, ni se detallan mecanismos de atención o innovaciones de decodificación.
+La model card describe el modelo como un decision model con atencion bidireccional, lo que lo diferencia de los transformers causales habituales: la atencion bidireccional permite que cada token del contexto atienda a todo el contexto, algo coherente con tareas de clasificacion, reranking y evaluacion donde la representacion global importa mas que la generacion autoregresiva. El tag "qwen3.8" sugiere una base derivada de la familia Qwen, aunque la informacion disponible no detalla la composicion exacta del entrenamiento.
 
-Tampoco se han publicado datos sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La evaluación se organiza mediante el denominado T Decision Index, con 52 bancos de benchmarks para ruso y 54 para inglés, agrupados en ocho categorías: conocimiento y razonamiento, lenguaje y contexto, enrutamiento y clasificación, recuperación y relevancia, herramientas y acciones, afecto y postura, juicio y preferencias, y seguridad y política. Los bancos emplean fuentes públicas documentadas, como BRIGHTER, CEDR, DaNetQA, RuMedBench, RuSciBench, MIRACL o GOAT, entre otras. La versión GGUF incluye la etiqueta `imatrix`, lo que sugiere el uso de importancia matricial para la cuantización.
+No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona calibracion (calibration) y salida estructurada tipada (image-text-to-typed-output) como caracteristicas del diseno, y la version GGUF se genero con imatrix, tecnica de cuantizacion que optimiza la matriz de importancia para preservar calidad en precisiones reducidas.
 
 ## Capacidades
 
-- Clasificación y enrutamiento: selección de una opción entre varias candidatas a partir de un contexto dado.
-- Preguntas binarias con probabilidad: respuestas sí/no acompañadas de una probabilidad calibrada.
-- Puntuación por rúbrica: evaluación de respuestas según criterios definidos.
-- Reranking y relevancia: ordenación de pares consulta-documento o candidatos de recuperación.
-- Análisis de afecto y postura: emoción, intensidad, sentimiento y stance.
-- Detección de contenido sensible: toxicidad, contenido inapropiado, NSFW y PII.
-- Capacidades de visión: la etiqueta `vision` aparece en el repositorio, aunque no se detalla su alcance.
-- Soporte multilingüe limitado a ruso e inglés.
-- Formato conversacional y compatibilidad con endpoints.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
+- Seleccion de opcion: dado un contexto y una lista de opciones, el modelo elige la mas adecuada.
+- Respuesta si/no con probabilidad: devuelve una decision binaria acompanada de una probabilidad calibrada.
+- Puntuacion por rubrica: evalua una respuesta segun criterios definidos y asigna una puntuacion.
+- Clasificacion y reranking: ordena candidatos o asigna etiquetas a textos.
+- Enrutamiento (routing) y seleccion de herramientas (tool-selection): decide que herramienta o accion corresponde a una peticion.
+- Multimodal: procesa imagen y texto combinados (tag image-text-to-typed-output, vision).
+- Salida estructurada tipada: produce resultados en formato estructurado y tipado.
+- Soporte bilingue ruso-ingles.
+- Compatible con llama.cpp y con endpoints compatibles (endpoints_compatible).
 
 ## Casos de uso
 
-- Enrutamiento de consultas en asistentes virtuales: el modelo puede clasificar la intención del usuario y dirigirla al módulo o agente adecuado, aprovechando su entrenamiento específico en tareas de routing y clasificación.
-- Reranking en pipelines RAG: dado un conjunto de documentos recuperados, el modelo puntúa la relevancia de cada par consulta-documento para reordenar los resultados antes de pasarlos al generador.
-- Moderación de contenido en plataformas en ruso e inglés: clasificación de toxicidad, contenido inapropiado y NSFW, con salidas binarias o probabilísticas que facilitan umbrales configurables.
-- Evaluación automática de respuestas: puntuación por rúbrica de salidas de otros modelos o de agentes humanos, útil en sistemas de control de calidad y evaluación continua.
-- Análisis de opinión y sentimiento en redes sociales: clasificación de emoción, intensidad y stance en textos rusos e ingleses, apoyándose en los bancos de evaluación del T Decision Index.
-- Detección de PII y datos sensibles: identificación de entidades personales en flujos de datos antes de su almacenamiento o procesamiento posterior.
-- Filtrado y clasificación documental: etiquetado de documentos legales, médicos o científicos en ruso mediante categorías predefinidas (por ejemplo, RuSciBench o LegalBench-RU).
-- Decisión binaria en pipelines de negocio: aprobación/rechazo automatizado con probabilidad asociada, integrable en sistemas de decisión existentes.
+- Moderacion de contenido: clasificar comentarios o publicaciones en categorias de toxicidad, NSFW o temas sensibles, aprovechando las capacidades de clasificacion y los bancos de evaluacion del modelo en estas areas.
+- Enrutamiento de peticiones en agentes: decidir que herramienta, skill o subagente debe atender una consulta entrante, gracias a su capacidad de tool-selection y routing.
+- Reranking en busqueda y RAG: reordenar documentos candidatos recuperados por un buscador vectorial segun su relevancia para la consulta, con salida calibrada.
+- Evaluacion automatica de respuestas: puntuar respuestas de otros modelos segun una rubrica, util para pipelines de evaluacion y control de calidad.
+- Clasificacion de documentos empresariales: etiquetar tickets, correos o resenas por categoria, sentimiento o intencion, con soporte de salida estructurada.
+- Deteccion de PII y datos sensibles: identificar y clasificar entidades personales en textos, apoyandose en las tareas de token BIO y PII incluidas en su indice de evaluacion.
+- Decisiones binarias calibradas en produccion: aprobar o rechazar solicitudes con una probabilidad asociada, integrable en flujos automatizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card describe la existencia del T Decision Index con 52 bancos para ruso y 54 para inglés y una escala de 0 a 100, pero no incluye las puntuaciones obtenidas por el modelo. No se inventan cifras.
+La model card describe el "T Decision Index", con 52 bancos de prueba en ruso y 54 en ingles, organizados en ocho grupos (conocimiento y razonamiento, lenguaje y contexto, routing y clasificacion, retrieval y relevancia, herramientas y acciones, afecto y postura, juicio y preferencias, seguridad y politica). Sin embargo, en la informacion proporcionada no se incluyen los valores numericos de los resultados de estos bancos.
+
+No se han publicado resultados de benchmarks numericos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~27B parámetros, una cuantización Q4 requiere aproximadamente 16-18 GB de VRAM; Q5 en torno a 20-22 GB; Q8 alrededor de 29-30 GB; FP16 en torno a 54 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para FP16; RTX 4090 (24 GB) para cuantizaciones Q4/Q5; RTX 3090 (24 GB) en las mismas condiciones.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4 o Q5; en GPUs de 16 GB solo con cuantizaciones más agresivas (Q3 o inferiores), con posible pérdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el repositorio indica compatibilidad con endpoints. Para el modelo base en safetensors, vLLM o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con ~26,9 mil millones de parametros, una cuantizacion Q4 requiere aproximadamente 15-16 GB de VRAM; Q5 en torno a 18-19 GB; Q8 alrededor de 28-29 GB. Los valores exactos dependen de la variante GGUF concreta, no detallada en la informacion disponible.
+- GPU recomendadas: para cuantizaciones altas, A100 40/80 GB o H100; para Q4/Q5, RTX 4090 (24 GB) o RTX 3090 (24 GB) pueden ser suficientes.
+- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas para cuantizaciones Q4/Q5; en GPUs de 16 GB podria requerir offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y servidores compatibles con endpoints; el tag endpoints_compatible indica compatibilidad con APIs de inferencia estandar.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de decisión con el mismo formato de entrada/salida en la documentación proporcionada. La familia T-Decision-1 incluye cinco tamaños, pero no se detallan sus parámetros ni sus resultados, por lo que no es posible establecer una comparativa numérica fiable.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| T-Decision-1-27B-GGUF | ~26,9 B | no disponible | Decision, clasificacion, reranking, multimodal | Apache 2.0 | GGUF en Hugging Face |
+| Modelos generativos de ~27 B (p. ej. familia Qwen de ese tamano) | ~27 B | variable | Generacion abierta | variable | safetensors/GGUF |
+| Clasificadores especializados (BERT/RoBERTa) | 0,1-0,4 B | 512 tokens tipico | Clasificacion pura | variable | amplia |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| T-Decision-1-27B-GGUF | ~27B | no disponible | Apache 2.0 | GGUF en Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+La comparativa directa con modelos de decision especializados no esta disponible en la informacion proporcionada. Frente a clasificadores pequenos, T-Decision-1-27B ofrece mayor capacidad de razonamiento y multimodalidad a costa de un consumo de recursos mucho mayor; frente a modelos generativos del mismo tamano, se distingue por su salida estructurada y calibrada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ruso e inglés; el rendimiento en otros idiomas no está documentado.
-- No se han publicado métricas de benchmarks, por lo que la calidad real frente a alternativas no puede verificarse de forma independiente.
-- Riesgo de alucinación y de calibración deficiente en las probabilidades de salida, especialmente fuera de los dominios cubiertos por el T Decision Index.
-- La model card advierte explícitamente de que los usuarios son responsables del entrenamiento adicional y la supervisión necesarios para cumplir estándares éticos y de seguridad, y de que la responsabilidad de su integración en soluciones industriales o comerciales recae en quien lo despliega.
-- Posibles sesgos derivados de los datasets de evaluación y entrenamiento (por ejemplo, en moderación de toxicidad o análisis de sentimiento), no cuantificados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento.
-- La cuantización GGUF puede degradar ligeramente la calidad respecto al modelo base en FP16; no se especifican las variantes concretas publicadas.
-- No se documenta soporte de tool calling ni de modo de razonamiento explícito, lo que limita su uso como agente autónomo.
-- El tamaño del repositorio (93,4 GB) implica requisitos de almacenamiento considerables y tiempos de descarga elevados.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse con datos publicos rusos e ingleses, puede heredar sesgos de esas fuentes.
+- Riesgo de alucinacion: aunque orientado a decisiones, un modelo de este tamano puede producir salidas erroneas o mal calibradas en dominios fuera de su distribucion de entrenamiento.
+- Limitaciones de idioma: solo ruso e ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no se especifica, lo que impide planificar casos de uso con documentos muy largos.
+- Licencia: Apache 2.0 permite uso comercial, pero la model card advierte que la responsabilidad de incorporar el modelo a soluciones industriales o comerciales recae en quien lo despliega, y que el usuario debe supervisar y ajustar el modelo para cumplir estandares eticos y de seguridad.
+- Produccion: conviene validar la calibracion de las probabilidades en el dominio concreto antes de usarlas para decisiones automatizadas criticas.
 
 ## Enlaces
 
-- [Hugging Face: t-tech/T-Decision-1-27B-GGUF](https://huggingface.co/t-tech/T-Decision-1-27B-GGUF)
-- [Modelo base: t-tech/T-Decision-1-27B](https://huggingface.co/t-tech/T-Decision-1-27B)
-- [BRIGHTER emotion categories](https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories)
-- [BRIGHTER emotion intensities](https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-intensities)
-- [CEDR](https://github.com/sag111/CEDR)
-- [Russian SuperGLUE](https://huggingface.co/datasets/RussianNLP/russian_super_glue)
-- [GeoReviews Dataset 2023](https://github.com/yandex/geo-reviews-dataset-2023)
-- [Global PIQA](https://huggingface.co/datasets/mrlbenchmarks/global-piqa-nonparallel)
-- [GOAT](https://github.com/deepvk/goat)
-- [Headline Classification](https://huggingface.co/datasets/ai-forever/headline-classification)
-- [Inappropriate Sensitive Topics](https://github.com/s-nlp/inappropriate-sensitive-topics)
-- [INCLUDE](https://huggingface.co/datasets/CohereLabs/include-base-44)
-- [Kinopoisk Sentiment](https://huggingface.co/datasets/ai-forever/kinopoisk-sentiment-classification)
-- [LegalBench-RU](https://huggingface.co/datasets/AlsKozlov/legalbench-ru)
-- [LIBRA](https://github.com/ai-forever/LIBRA)
-- [MIRACL](https://huggingface.co/datasets/miracl/miracl)
-- [Jigsaw Multilingual Toxic Comment Classification](https://www.kaggle.com/c/jigsaw-multilingual-toxic-comment-classification)
-- [NSFW Benchmark](https://huggingface.co/datasets/redmadrobot-rnd/nsfw_benchmark)
-- [Ru Paraphraser](https://huggingface.co/datasets/merionum/ru_paraphraser)
-- [PII Benchmark](https://huggingface.co/datasets/redmadrobot-rnd/pii_benchmark)
-- [POLLUX Instructions](https://huggingface.co/datasets/ai-forever/POLLUX-instructions)
-- [POLLUX](https://github.com/ai-forever/POLLUX)
-- [RuArg](https://github.com/dialogue-evaluation/RuArg)
-- [RuBLiMP](https://github.com/RussianNLP/RuBLiMP)
-- [RuBQ](https://github.com/vladislavneon/RuBQ)
-- [RuCoLA](https://huggingface.co/datasets/RussianNLP/rucola)
-- [MERA ruEthics](https://mera.a-ai.ru/en/text/tasks/4)
-- [MERA ruHateSpeech](https://mera.a-ai.ru/en/text/tasks/10)
-- [RuFacts](https://huggingface.co/datasets/akozlova/RuFacts)
-- [RuMedBench](https://github.com/sberbank-ai-lab/RuMedBench)
-- [RuReviews Classification](https://huggingface.co/datasets/ai-forever/ru-reviews-classification)
-- [RuSciBench GRNTI](https://huggingface.co/datasets/ai-forever/ru-scibench-grnti-classification)
-- [RuSciBench OECD](https://huggingface.co/datasets/ai-forever/ru-scibench-oecd-classification)
-- [RusConTextBench](https://huggingface.co/datasets/askatasuna/RusConTextBench)
-- [RuSentiTweet](https://github.com/sismetanin/rusentitweet)
-- [RuSentNE](https://github.com/dialogue-evaluation/RuSentNE-evaluation)
-- [RuSPUTMed](https://huggingface.co/datasets/helling100/sentiment-pragmatic-med-ru)
-- [RuStance](https://github.com/nikitml/rustance)
-- [RuTaR](https://dialogue-conf.org/wp-content/uploads/2025/04/AlibekovAetal.075.pdf)
-- [ruTXTAgroBench](https://huggingface.co/datasets/MERA-evaluation/ruTXTAgroBench)
-- [ruTXTAquaBench](https://huggingface.co/datasets/MERA-evaluation/ruTXTAquaBench)
-- [ruTXTMedQFundamental](https://huggingface.co/datasets/MERA-evaluation/ruTXTMedQFundamental)
-- [SentiRuEval-2016](https://github.com/mokoron/sentirueval)
+- Hugging Face (GGUF): https://huggingface.co/t-tech/T-Decision-1-27B-GGUF
+- Modelo base: https://huggingface.co/t-tech/T-Decision-1-27B

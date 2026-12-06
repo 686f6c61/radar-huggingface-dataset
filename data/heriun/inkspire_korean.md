@@ -2,100 +2,108 @@
 
 ## Resumen
 
-InkSpire Korean es un adaptador LoRA de tipo rango 32 (71,2 millones de parámetros entrenables) diseñado para generar escritura manual en hangul (coreano) a partir de una única línea de referencia. Lo desarrolla HERIUN como reproducción en coreano del método InkSpire (Wang et al., ICLR 2026), y se monta sobre el modelo de difusión de imagen black-forest-labs/flux-3-image-klein-base. El adaptador se distribuye en formato diffusers con pipeline image-to-image y un tamaño de repositorio de 0,3 GB.
+InkSpire Korean es un adaptador LoRA de tipo r32 (71,2 M de parametros) entrenado sobre el modelo base FLUX.3-Image-Klein-Base de Black Forest Labs, especializado en la generacion de escritura manual coreana (hangul) con imitacion de estilo. Lo desarrolla el usuario HERIUN y reproduce en coreano el metodo InkSpire (Wang et al., ICLR 2026), un enfoque de sintesis de escritura que, a partir de una unica linea manuscrita de referencia y su transcripcion, genera nuevas frases con el mismo estilo caligrafico.
 
-El problema que resuelve es concreto: dada una muestra de caligrafía (una línea escaneada) junto con su transcripción exacta, el modelo escribe una frase nueva imitando el trazo, la inclinación y la densidad de tinta de esa referencia. Frente a la alternativa autoregresiva del mismo autor (Eruku Korean), InkSpire destaca en la reproducción fiel de estilos procedentes de fuentes tipográficas y en la robustez ante referencias ruidosas (formularios con líneas de tabla, restos de escaneo), donde otros modelos producen páginas en blanco o desbordamientos.
+El modelo resuelve un problema concreto: la generacion de texto manuscrito sintetico en hangul con control de estilo, algo relevante para aumentacion de datos de OCR, simulacion de formularios rellenados a mano y creacion de contenido tipografico personalizado. A diferencia de los modelos autorregresivos de generacion de trazos, este opera como un pipeline de image-to-image de difusion sobre FLUX, condicionado por una imagen de contenido (la transcripcion renderizada con la fuente NanumGothic) y una mascara.
 
-Es relevante ahora porque aborda una tarea poco cubierta en modelos generativos abiertos para coreano (síntesis de caligrafía condicionada por estilo) y porque publica una evaluación cuantitativa con métricas de reconocimiento óptico (CER) y de distancia de estilo (HWD), además de comparar explícitamente contra un modelo autoregresivo entrenado con los mismos datos. Su licencia, no obstante, es la FLUX Kommunity License, de uso no comercial.
+Con solo 78 descargas y 0 likes en el momento de la consulta, es un proyecto de investigacion reciente y de nicho, con licencia FLUX Kommunity (no comercial) y un repositorio de 0,3 GB que contiene los pesos LoRA en safetensors junto con una cache de embeddings de prompt vacio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre modelo de difusión de imagen FLUX.3-Image-Klein-Base; pipeline image-to-image |
-| Parametros totales | 71,2 M parámetros entrenables en el adaptador (los del modelo base no se indican) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada por imagen y texto de transcripción) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos LoRA en safetensors; el base se descarga aparte) |
+| Arquitectura | LoRA (rango 32) sobre transformer de difusion FLUX.3-Image-Klein-Base; pipeline image-to-image |
+| Parametros totales | 71,2 M (adaptador LoRA); pesos del modelo base no incluidos |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica ventana de tokens de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos LoRA en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | coreano (ko) |
 | Licencia | FLUX Kommunity License (uso no comercial) |
-| Formato de pesos | pytorch_lora_weights.safetensors + klein_empty_prompt.pt (caché de embeddings de prompt vacío) |
+| Formato de pesos | pytorch_lora_weights.safetensors + klein_empty_prompt.pt |
+| Entrenamiento | 13 000 pasos sobre renderizados de fuentes publicas coreanas |
+| Tamano del repositorio | 0,3 GB |
+| Modelo base | black-forest-labs/flux-3-image-klein-base |
+| Libreria | diffusers |
+| Pipeline | image-to-image |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 con 71,2 millones de parámetros, entrenado durante 13.000 pasos sobre el modelo de difusión FLUX.3-Image-Klein-Base. La generación se plantea como un problema image-to-image con tres entradas: un lienzo X que combina la línea de referencia arriba y un espacio vacío abajo, una imagen de contenido Xc donde se dibujan con la fuente NanumGothic tanto la transcripción de la referencia como la frase objetivo dentro de cajas de glifo, y una máscara. La imagen Xc actúa como tabla de correspondencia carácter a carácter, de modo que la transcripción de la referencia es un requisito estructural, no opcional.
+El adaptador es un LoRA de rango 32 insertado en el transformer de difusion del modelo base FLUX.3-Image-Klein-Base, que actua como generador de imagen condicionado. El pipeline no es texto-a-imagen clasico: recibe tres entradas: un lienzo X con la linea manuscrita de referencia en la parte superior y espacio vacio debajo, una imagen de contenido Xc donde se dibuja con la fuente NanumGothic tanto la transcripcion de la referencia como la frase objetivo dentro de cajas de caracteres, y una mascara. La imagen Xc actua como correspondencia tipografica que permite al modelo transferir el estilo de la referencia a los glifos objetivo. El ancho de la linea generada se ajusta mediante el parametro `ref_width`, calculado como la relacion entre el ancho de la escritura manual y el ancho tipografico de la referencia.
 
-El control de estilo se ejerce mediante classifier-free guidance con dos modos: contenido CFG (cfg=2.0, uncond="gen", modo recomendado) y CFG desactivado (cfg=1.0). El ancho de la línea objetivo se ajusta con la relación entre el ancho de la caligrafía de referencia y el ancho de la fuente estándar (parámetro ref_width). Los datos de entrenamiento son renders de fuentes coreanas públicas; no se incluyeron datos de caligrafía real en el entrenamiento, lo que explica el comportamiento asimétrico observado: excelente en estilos tipográficos y algo peor en caligrafía humana real.
+El entrenamiento se realizo durante 13 000 pasos sobre renderizados de fuentes publicas coreanas (16 familias tipograficas en el conjunto de evaluacion held-out), sin incluir datos de escritura manual real en el entrenamiento. La innovacion principal es el uso de CFG de contenido (`cfg=2.0`, `uncond="gen"`), que equilibra fidelidad de caracteres y preservacion de estilo: con CFG activo mejora la precision de lectura pero se degrada la similitud de estilo (HWD), y viceversa. El modelo base se descarga automaticamente tras aceptar sus terminos, y el LoRA se carga con la libreria diffusers. Se proporciona ademas una cache de embeddings de prompt vacio (`klein_empty_prompt.pt`) que evita cargar el codificador de texto.
 
 ## Capacidades
 
-- Generación de escritura manual en hangul condicionada por estilo a partir de una única línea de referencia.
-- Transferencia de estilo caligráfico: inclinación, grosor, densidad de tinta y proporciones del trazo.
-- Generación de líneas nuevas con contenido arbitrario, siempre que se aporte la transcripción exacta de la referencia.
-- Robustez ante referencias ruidosas (formularios con líneas, restos de escaneo), con menor tasa de páginas en blanco o desbordamiento que el modelo comparado.
-- Control de compromiso precisión/estilo mediante CFG (cfg=2.0 prioriza legibilidad; cfg=1.0 prioriza fidelidad de trazo).
-- Reproducibilidad por semilla: los errores de carácter varían entre semillas, lo que permite reintentar sin cambiar la entrada.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo; es un modelo específico de imagen.
+- Generacion de lineas de escritura manual en hangul imitando el estilo de una referencia dada.
+- Transferencia de estilo caligrafico condicionada por transcripcion: requiere el texto exacto de la linea de referencia para replicar el estilo.
+- Generacion sin transcripcion de referencia: produce caracteres mas precisos pero practicamente sin estilo (CER 0,033 frente a 0,168; HWD 1,98 frente a 1,38).
+- Control de compromiso precision-estilo mediante el parametro `cfg` (1,0 sin CFG, 2,0 recomendado).
+- Generacion reproducible por semilla: los errores de caracteres varian entre semillas, lo que permite reintentar cambiando `seed`.
+- Flujo de correccion con OCR: regeneracion selectiva de palabras erroneas (`infer/fix.py`, funcion `gen_fix`), que reduce el CER en escritura manual real de 0,224 a 0,049.
+- Ajuste automatico de ancho de linea mediante la relacion de anchos referencia/tipografia.
+- No soporta tool calling, agentes, vision general ni audio; es un modelo generativo de imagen de dominio especifico.
 
 ## Casos de uso
 
-- Generación de muestras caligráficas para diseño editorial: a partir de una tipografía manuscrita de referencia se producen titulares o pies de foto nuevos en ese estilo, útil para maquetas y pruebas de concepto antes de encargar caligrafía real.
-- Prototipado de fuentes manuscritas: un diseñador puede comprobar cómo se comportaría un alfabeto caligráfico con frases arbitrarias antes de vectorizar los glifos, gracias a la métrica CER de 0,0045 en fuentes held-out con cfg=2.0.
-- Relleno de formularios y plantillas con apariencia manuscrita: el modelo mantiene el estilo incluso con referencias que contienen líneas de tabla, con un CER de 0,180 en el conjunto de celdas de formulario (n=286), el mejor resultado de la comparativa en ese escenario.
-- Aumento de datos para OCR de escritura manual coreana: generar líneas sintéticas etiquetadas (se conoce la transcripción de origen) para ampliar corpus de entrenamiento de reconocedores, con la cautela de que el estilo proviene de fuentes y no de escritores reales.
-- Docencia e investigación en generación condicionada por estilo: el repositorio incluye código de entrenamiento y registro de experimentos, lo que permite reproducir el método InkSpire en otros alfabetos o comparar estrategias de CFG.
-- Evaluación comparativa de modelos generativos de escritura: sirve como línea base reproducible frente a modelos autoregresivos (Eruku Korean) usando las métricas CER, HWD y FID publicadas.
+- Aumentacion de datos para OCR de hangul manuscrito: generar miles de lineas con estilos variados a partir de unas pocas referencias reales, etiquetadas automaticamente con su transcripcion, para entrenar reconocedores. El CER de 0,0045 en fuentes held-out con cfg 2.0 lo hace adecuado para este fin.
+- Simulacion de formularios rellenados a mano: el modelo mantiene el estilo en celdas de documentos con ruido de fondo (lineas de tabla, restos de escaneo), con CER de 0,180 en 286 celdas reales, sin producir paginas en blanco ni desbordamientos.
+- Generacion de contenido tipografico personalizado: crear tarjetas, carteles o mensajes con la caligrafia de una persona a partir de una sola linea de muestra y su transcripcion.
+- Prototipado de fuentes y estilos caligraficos: explorar variantes de un estilo manuscrito antes de digitalizarlo como fuente.
+- Pruebas de robustez de sistemas de reconocimiento: generar entradas adversariales o de baja calidad (referencias borrosas, trazos a lapiz) para evaluar la tolerancia de pipelines de OCR.
+- Recreacion de documentos historicos o personales: reconstruir frases con la caligrafia de una persona fallecida a partir de una muestra escaneada, siempre que se respete la licencia no comercial.
+- Investigacion en sintesis de escritura: comparar el enfoque de difusion con alternativas autorregresivas (el autor publica `HERIUN/eruku_korean` entrenado con los mismos datos) para estudiar el compromiso entre precision y estilo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (CER y HWD medidos con PP-OCRv6; menor es mejor). Se comparan los dos modos de CFG de InkSpire con el modelo autoregresivo Eruku Korean entrenado con los mismos datos.
+Los resultados proceden de la model card del autor. La metrica CER (tasa de error de caracteres) se mide con PP-OCRv6 afinado para hangul impreso y manuscrito (recognizador privado, no publico). HWD es la distancia de estilo de escritura (menor es mejor). Se compara con Eruku Korean, modelo autorregresivo entrenado con los mismos datos.
 
 | Evaluacion | InkSpire cfg 2.0 | InkSpire cfg 1.0 | Eruku Korean |
 |---|---|---|---|
-| Fuentes coreanas held-out, 16 tipos, n=300 — CER / HWD | 0,0045 / 1,02 | 0,023 / 0,93 | 0,010 / 1,12 |
-| Caligrafía real, generación cruzada de frases, n=20 — CER / HWD | 0,071 / 1,60 | 0,246 / 1,41 | 0,014 / 1,51 |
-| Caligrafía real, celdas de formulario, n=286 — CER / HWD | 0,180 / 1,37 | 0,417 / 1,20 | 0,711 (7 en blanco) / 1,83 |
-| IAM lines, 2.925 — HWD / FID | no evaluado | 1,68 / 18,58 | 1,62 / 20,00 |
+| Fuentes held-out 16, n=300: CER / HWD | 0,0045 / 1,02 | 0,023 / 0,93 | 0,010 / 1,12 |
+| Escritura manual real, generacion cruzada, n=20: CER / HWD | 0,071 / 0,89 | 0,246 / 0,66 | 0,014 / 1,02 |
+| Celdas de formulario manuscrito real, n=286: CER / HWD | 0,180 / 1,31 | 0,417 / 1,13 | 0,711 / 1,91 |
+| Lineas IAM, 2 925: HWD / FID | no disponible | 1,68 / 18,58 | 1,62 / 20,00 |
 
-Lectura de los datos: con estilos tipográficos, cfg=2.0 supera a Eruku tanto en precisión como en fidelidad de trazo. Con caligrafía humana real, la precisión de InkSpire queda por detrás de Eruku (0,071 frente a 0,014), porque el modelo ha aprendido solo de fuentes y copia formas de glifo fuera de distribución. El CFG es un compromiso explícito entre precisión y estilo.
+Observaciones del autor: con condicionamiento por fuente, cfg 2.0 supera a Eruku tanto en precision como en estilo; en escritura manual real de frases completas, Eruku es mas preciso porque InkSpire, entrenado solo con fuentes, copia formas de glifo fuera de distribucion. El HWD de escritura manual real se remidio el 2026-11-13 tras corregir un error de puntuacion por manchas de escaneo; los valores anteriores (1,2-1,6) estaban inflados.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,3 GB; el peso real está en el modelo base FLUX.3-Image-Klein-Base, que debe descargarse por separado tras aceptar su licencia.
-- VRAM estimada: no disponible en la información proporcionada. Depende enteramente del modelo base y de la precisión de carga (no se publican cifras para este adaptador).
-- GPU recomendadas: no disponible. El código de inferencia usa device="cuda" y no especifica modelos de GPU concretos.
-- Viabilidad en GPU de consumo: no confirmada en la documentación; no se indica que quepa en tarjetas RTX de gama consumer.
-- Despliegue: la inferencia se realiza con el script propio del repositorio de GitHub (clase InkSpireGen) sobre diffusers; requiere colocar NanumGothic-Regular.ttf en assets/fonts/label/ y klein_empty_prompt.pt en model_zoo/ para evitar cargar el codificador de texto.
-- Latencia y throughput: no disponible.
+- El adaptador LoRA ocupa unos 0,3 GB, pero la inferencia requiere cargar el modelo base FLUX.3-Image-Klein-Base completo, cuyos requisitos de VRAM no se detallan en la informacion disponible.
+- GPU recomendadas: no disponible de forma explicita; por el tipo de modelo base (transformer de difusion de gran tamano) se requiere una GPU con VRAM suficiente para FLUX, tipicamente A100, H100 o RTX 4090 en configuraciones cuantizadas, aunque el autor no lo especifica.
+- No se confirma que quepa en GPU de consumo con cuantizacion; el autor no publica variantes GGUF ni cuantizadas del adaptador.
+- Opciones de despliegue: codigo de inferencia propio en el repositorio de GitHub (`infer/inkspire.py`, clase `InkSpireGen`), con descarga automatica del modelo base via `huggingface_hub`. No se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un pipeline de difusion de imagen).
+- Dependencias: `diffusers`, `torch`, `numpy`, `Pillow`; fuente NanumGothic-Regular.ttf en `assets/fonts/label/` (debe coincidir con la usada en entrenamiento).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Enfoque | CER en caligrafía real (n=20) | Licencia |
-|---|---|---|---|---|---|
-| InkSpire Korean (este) | LoRA sobre difusión (FLUX.3-Image-Klein-Base) | 71,2 M (adaptador) | Difusión image-to-image con tabla de glifos | 0,071 (cfg 2.0) | FLUX Kommunity (no comercial) |
-| Eruku Korean | Autoregresivo | no disponible | Generación secuencial de trazos | 0,014 | no disponible en la información |
-| InkSpire original (Wang et al., ICLR 2026) | Difusión | no disponible | Método base, no específico de coreano | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto/entrada | CER (fuentes held-out) | HWD | Licencia |
+|---|---|---|---|---|---|---|
+| InkSpire Korean | LoRA sobre difusion FLUX | 71,2 M (adaptador) | Linea de referencia + transcripcion + mascara | 0,0045 (cfg 2.0) | 1,02 | FLUX Kommunity (no comercial) |
+| Eruku Korean | Autorregresivo | no disponible | Referencia + texto | 0,010 | 1,12 | no disponible |
+| InkSpire original (Wang et al.) | Difusion | no disponible | Referencia + transcripcion | no disponible | no disponible | no disponible |
 
-La comparación directa disponible es con Eruku Korean, del mismo autor y entrenado con los mismos datos: InkSpire gana en estilos tipográficos y robustez con referencias ruidosas, y pierde en caligrafía humana real. El InkSpire original es la referencia metodológica, sin datos comparativos publicados en esta ficha.
+La comparativa se limita a los modelos reportados por el autor. No se dispone de datos de otros sistemas de sintesis de escritura hangul en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La transcripción de la referencia es obligatoria: si se deja vacía, la generación se degrada hasta un CER de 0,72 y aproximadamente la mitad de las salidas quedan en blanco.
-- Entrenado solo con renders de fuentes públicas: generaliza peor a caligrafía humana real, donde copia formas de glifo fuera de distribución en lugar de adaptar el trazo.
-- La fidelidad de tinta depende de la referencia: una referencia a lápiz poco contrastado produce salidas tenues.
-- Los errores de carácter varían según la semilla; no hay garantía de corrección sin reintentos.
-- Licencia FLUX Kommunity: uso no comercial, con las restricciones adicionales del modelo base; revisar LICENSE.md y NOTICE.md antes de cualquier despliegue.
-- Solo coreano; no se documenta soporte multilingüe.
-- No se publican requisitos de VRAM, latencia ni compatibilidad con GPU de consumo, lo que dificulta planificar producción.
-- El conjunto de evaluación con caligrafía real es pequeño (n=20 y n=286), por lo que las cifras tienen intervalos de confianza amplios.
-- Riesgo de alucinación de glifos: al ser un modelo generativo de imagen, puede producir caracteres inexistentes o deformados, especialmente con referencias atípicas.
+- Requiere la transcripcion exacta de la linea de referencia para preservar el estilo; sin ella, la escritura pierde casi por completo la caligrafia original.
+- Entrenado exclusivamente con renderizados de fuentes: en escritura manual real de frases completas su precision (CER 0,071) queda por detras de un modelo autorregresivo (0,014), porque copia formas de glifo fuera de distribucion.
+- El compromiso entre precision y estilo es inevitable: cfg alto mejora la legibilidad pero degrada el estilo, y cfg bajo lo contrario.
+- Los errores de caracteres varian entre semillas; se recomienda regenerar cambiando `seed` o usar el flujo de correccion con OCR.
+- Las referencias borrosas o a lapiz producen salidas tambien borrosas, porque el modelo imita la densidad de tinta.
+- El reconocedor usado para calcular el CER es privado y no reproducible por terceros, lo que limita la verificacion independiente de las metricas.
+- Licencia FLUX Kommunity: uso no comercial; cualquier despliegue comercial requiere atencion a los terminos del modelo base y del adaptador.
+- Solo soporta coreano; no hay capacidades multilingues ni de otro tipo.
+- Proyecto con muy poca traccion (78 descargas, 0 likes) y sin validacion externa; tratar las metricas como resultados del autor.
+- Riesgo de alucinacion tipografica: puede generar glifos inexistentes o deformados en estilos muy alejados de la distribucion de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/HERIUN/inkspire_korean
 - Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein-base
-- Código de entrenamiento y experimentos: https://github.com/HERIUN/Inkspire_korean_finetuning
-- Demo (Eruku y selección de modelo): https://huggingface.co/spaces/HERIUN/eruku_korean_demo
-- Modelo autoregresivo comparable: https://huggingface.co/HERIUN/eruku_korean
-- Paper InkSpire (ICLR 2026): https://openreview.net/forum?id=FBPuLChGNX
+- Codigo de entrenamiento y experimentos: https://github.com/HERIUN/Inkspire_korean_finetuning
+- Demo (seleccion de modelo con Eruku): https://huggingface.co/spaces/HERIUN/eruku_korean_demo
+- Modelo autorregresivo comparable: https://huggingface.co/HERIUN/eruku_korean
+- Paper InkSpire (Wang et al., ICLR 2026): https://openreview.net/forum?id=FBPuLChGNX
 - Fuente NanumGothic (SIL OFL 1.1): https://hangeul.naver.com/font

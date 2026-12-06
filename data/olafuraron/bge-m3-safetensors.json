@@ -5,7 +5,7 @@
   "author": "olafuraron",
   "url": "https://huggingface.co/olafuraron/bge-m3-safetensors",
   "created_at": "2026-09-02T08:37:15.000Z",
-  "updated_at": "2026-11-28T13:32:15.000Z",
+  "updated_at": "2026-12-05T15:33:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 567754752,
   "parameters_human": "567.8M",

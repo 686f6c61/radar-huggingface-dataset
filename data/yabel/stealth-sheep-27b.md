@@ -2,94 +2,87 @@
 
 ## Resumen
 
-Stealth Sheep 27B es un modelo de decisión tipado ("typed decision model") construido sobre el backbone Qwen3.8-27B y publicado por el usuario yabel en Hugging Face. No es un modelo generativo al uso: responde preguntas de opción múltiple (`choice`), de sí/no (`noul`) y de puntuación sobre estados de texto o JSON, con soporte opcional de entradas de imagen. El paquete incluye un backbone BF16 fragmentado en shards, pesos de visión, una cabeza de lectura de decisión de 255 vías y el runtime de inferencia propio del autor.
+Stealth Sheep 27B es un modelo de decisión derivado de Qwen/Qwen3.8-27B, publicado por el usuario yabel en Hugging Face. No es un modelo generativo al uso: su propósito es responder preguntas de clasificación sobre un estado de entrada (texto o JSON), con soporte opcional de imágenes, devolviendo una de entre un máximo de 255 opciones predefinidas. Internamente combina un backbone transformer en BF16 con pesos de visión y una cabeza de decisión (readout) de 255 vías en FP32.
 
-El problema que aborda es el de la clasificación y el enrutamiento estructurado: en lugar de generar texto libre, el modelo emite una decisión discreta sobre un conjunto de criterios predefinidos, lo que facilita su integración en sistemas de enrutamiento, filtrado o evaluación automatizada. Con 26.085.330.160 parámetros reales (según los safetensors) y unos 52,2 GB de pesos en disco en BF16, se posiciona en la gama de modelos de 27B densos.
+El modelo resuelve un problema concreto: la evaluación estructurada y determinista de decisiones discretas (elección múltiple, sí/no y puntuaciones) sobre estados de sistemas, en lugar de la generación libre de texto. Esto lo hace adecuado para enrutamiento, clasificación y evaluación automática dentro de pipelines, donde se necesita una salida acotada y verificable en lugar de una respuesta abierta.
 
-Su relevancia es limitada por el momento: el repositorio registra 0 descargas y 0 likes, la model card es escasa en detalles de entrenamiento y no se publican resultados desglosados por tarea más allá de una puntuación agregada en el Decision Index. La licencia Apache 2.0 y la compatibilidad con `transformers` mediante `trust_remote_code=True` son los principales atractivos para evaluación.
+Con 26.085.330.160 parámetros reales según safetensors y un repositorio de 104,4 GB, el modelo está pensado para ejecutarse en una única GPU de al menos 80 GB de VRAM (unos 53 GB cargados en el entorno probado). Su licencia Apache 2.0 y su runtime propio de inferencia (sin `trust_remote_code`) facilitan su integración en entornos controlados, aunque su adopción pública es todavía muy reducida (78 descargas, 0 likes).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone Qwen3.8-27B, pesos de visión y cabeza de decisión de 255 vías; etiquetado como `qwen3_5` con `custom_code` |
-| Parámetros totales | 26.085.330.160 (26,09 B) |
+| Arquitectura | Transformer multimodal (backbone Qwen3.8-27B) con cabeza de decisión de 255 vías; el autor menciona dependencias de flash-linear-attention y causal-conv1d, compatibles con capas de atención lineal y convolución causal |
+| Parámetros totales | 26.085.330.160 |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (los pesos publicados son BF16) |
+| Longitud de contexto | no disponible (la model card indica que las peticiones que superan el límite de entrada se rechazan con HTTP 422, pero no especifica el valor) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16; el readout en FP32) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards BF16), más pesos de visión, readout y tokenizer |
+| Formato de pesos | safetensors (shards), con tokenizer y ficheros de configuración incluidos en el paquete |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un backbone Qwen3.8-27B en BF16 fragmentado en shards, al que se añaden pesos de visión y una cabeza de lectura de decisión de 255 vías. El modelo se ejecuta con un runtime propio ("Stealth Sheep inference runtime") que expone un servidor HTTP con endpoints `/health` y `/v1/systemone`, y también puede cargarse mediante `AutoModel.from_pretrained(..., trust_remote_code=True)`. Las dependencias declaradas para la evaluación pública incluyen PyTorch 2.10.0+cu126, torchvision 0.25.0, Transformers 5.17.0, flash-linear-attention 0.5.2, causal-conv1d 1.7.0 y Triton 3.8.0, lo que sugiere el uso de atención lineal y convoluciones causales en algún componente del runtime.
+La información disponible no detalla el proceso de entrenamiento ni la composición del dataset. El modelo se presenta como un derivado de Qwen/Qwen3.8-27B, con un backbone en BF16, pesos de visión y una cabeza de decisión de 255 vías en FP32. La presencia de `flash-linear-attention` y `causal-conv1d` entre las dependencias apunta a un backbone híbrido con capas de atención lineal y convolución causal, aunque el autor no lo confirma explícitamente.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento. Tampoco se detalla el procedimiento de entrenamiento de la cabeza de decisión ni cómo se generaron las etiquetas de las 255 vías. La evaluación del Decision Index Text 0.3 se realizó con atención completa no causal, temperatura 1.0, sin truncamiento de entrada ni de opciones, sin promediado de permutaciones y con batch size 1 sobre ocho GPU H100 de 80 GB, una réplica por GPU.
+El rasgo técnico más distintivo es el formato de salida: en lugar de generar texto, el modelo evalúa un estado (`state`) frente a un conjunto de preguntas tipadas (`choice`, `noul` para sí/no y preguntas de puntuación) y devuelve una decisión entre las opciones proporcionadas. El runtime propio (`stealth_sheep_runtime.py`) gestiona la carga del paquete completo (shards, tokenizer, config) sin recurrir a `trust_remote_code`. No se documentan detalles sobre RLHF, DPO ni número de tokens de entrenamiento.
 
 ## Capacidades
 
-- Respuesta a preguntas de opción múltiple (`choice`) sobre estados de texto o JSON, con criterios definidos por el usuario.
-- Respuesta a preguntas de sí/no (tipo `noul`).
-- Respuesta a preguntas de puntuación (score) sobre el estado proporcionado.
-- Entrada multimodal opcional: acepta imágenes además de texto y JSON.
-- Salida estructurada mediante una cabeza de decisión de 255 vías, en lugar de generación de texto libre.
-- Despliegue como servidor HTTP con API JSON (`POST /v1/systemone`).
-- Carga mediante `transformers` con `trust_remote_code=True` y ejecución in-process en una sola GPU.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni modo "thinking" en la información disponible.
+- Clasificación zero-shot sobre texto o estados JSON, con hasta 255 opciones por pregunta.
+- Preguntas de elección múltiple (`choice`), de sí/no (`noul`) y de puntuación.
+- Entrada multimodal opcional: acepta imágenes junto al estado textual.
+- Enrutamiento y toma de decisiones estructuradas dentro de pipelines (por ejemplo, selección de equipo de soporte).
+- Evaluación automática mediante el arnés JevBench y el motor Decision Index.
+- Servidor HTTP integrado con endpoints `/health` y `/v1/systemone`.
+- No se documentan capacidades de generación libre de texto, tool calling, razonamiento multi-paso ni agentes.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el ejemplo de la model card muestra cómo clasificar un estado textual ("el cliente quiere un reembolso por un cargo duplicado") en equipos de facturación o técnico mediante una pregunta `choice` con criterios. Es adecuado porque la salida es una decisión discreta y acotada, no texto libre.
-- Moderación y filtrado de contenido: formular preguntas de sí/no (`noul`) sobre textos o estados JSON para decidir si un contenido cumple una política, aprovechando la cabeza de decisión para obtener una respuesta binaria directa.
-- Clasificación zero-shot: el pipeline declarado es `zero-shot-classification`, de modo que puede usarse para etiquetar textos con categorías definidas en tiempo de inferencia sin reentrenamiento.
-- Evaluación automatizada de respuestas: usar preguntas de puntuación para asignar una nota a una respuesta generada por otro sistema, con el estado y los criterios proporcionados en la petición.
-- Enrutamiento sobre estados JSON de aplicaciones: al aceptar JSON como estado, encaja en pipelines que deciden la siguiente acción a partir del estado serializado de un flujo (por ejemplo, un formulario o un carrito).
-- Verificación multimodal: con entrada de imagen opcional, puede responder preguntas de decisión sobre capturas, documentos escaneados o imágenes junto con contexto textual, aunque no se detallan métricas de visión.
-- Servicio interno de decisiones: el servidor FastAPI/uvicorn incluido permite desplegar el modelo como microservicio con endpoint `/health` para sondas de disponibilidad y `/v1/systemone` para las peticiones.
+- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket como `state` y una pregunta `choice` con los equipos disponibles como criterios, devolviendo el equipo adecuado; es adecuado porque la salida está acotada a las opciones definidas y evita respuestas abiertas.
+- Moderación y clasificación de contenido: con preguntas de sí/no (`noul`) sobre políticas concretas, permite filtrar contenido de forma determinista antes de pasarlo a un revisor humano.
+- Evaluación automática de respuestas en pipelines de CI: integrado con JevBench, sirve para puntuar salidas de otros modelos o sistemas contra criterios predefinidos.
+- Clasificación de estados de sistemas en JSON: al aceptar estados en JSON, puede decidir acciones sobre el estado de una aplicación (por ejemplo, si escalar o no una alerta) con criterios explícitos.
+- Inspección multimodal de capturas o documentos: con entrada de imagen opcional, puede clasificar capturas de pantalla o documentos escaneados según criterios definidos.
+- Puntuación de calidad en procesos de anotación: las preguntas de puntuación permiten asignar valores numéricos a estados de entrada, útiles para priorización o ranking.
+- Decisión en entornos de investigación con GPU de 80 GB: su runtime propio y su licencia Apache 2.0 permiten desplegarlo en infraestructura controlada sin dependencias de servicios externos.
 
 ## Benchmarks y rendimiento
 
-El único dato publicado es la puntuación agregada del Decision Index Text público 0.3: **72,89**, obtenida con ocho H100 de 80 GB, batch size 1, sin promediado de permutaciones, atención completa no causal y temperatura 1.0. No se proporcionan resultados desglosados por tarea (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
-
-| Benchmark | Resultado | Condiciones |
-|---|---|---|
-| Decision Index Text 0.3 (público) | 72,89 | 8× H100 80 GB, batch 1, sin permutation averaging, atención no causal, temperatura 1.0, sin truncamiento |
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la existencia del arnés JevBench y del motor Decision Index, e incluye instrucciones para ejecutarlos, pero no aporta cifras de rendimiento.
 
 ## Requisitos de hardware
 
-- Pesos en BF16 de aproximadamente 52,2 GB en disco, lo que exige al menos ~55-60 GB de VRAM para cargar el modelo completo sin cuantización.
-- La evaluación pública se realizó con ocho GPU H100 de 80 GB, una réplica del modelo por GPU, con batch size 1.
-- Una sola GPU H100 de 80 GB o A100 de 80 GB es el mínimo razonable para inferencia en BF16 según el tamaño de los pesos; no se documenta soporte de cuantización a 8 o 4 bits.
-- No cabe en GPU de consumo tipo RTX 4090 (24 GB) en BF16 sin cuantización, y no se indica que existan pesos GGUF o cuantizados.
-- Despliegue: servidor propio `stealth_sheep_server.py` con FastAPI 0.115.12 y uvicorn 0.34.2; carga vía `transformers` con `trust_remote_code=True`; motor in-process con `decision_index run`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La configuración de referencia usa batch size 1 y una réplica por GPU, lo que sugiere un enfoque de baja concurrencia por dispositivo.
+- VRAM estimada: unos 53 GB cargados en el entorno probado; el autor recomienda una GPU con al menos 80 GB.
+- GPU recomendadas: NVIDIA H100 80 GB (configuración oficial de evaluación con 8 GPU, un proceso por GPU); cualquier GPU con 80 GB o más de memoria.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) con los pesos en BF16 tal como se publican.
+- Opciones de despliegue: servidor propio incluido (`stealth_sheep_server.py`) con FastAPI y Uvicorn; también admite el motor en proceso de Decision Index. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuración de referencia usa batch size 1.
+- Software: Python 3.12, PyTorch 2.10.0+cu126, torchvision 0.25.0, Transformers 5.17.0, flash-linear-attention 0.5.2, causal-conv1d 1.7.0, Triton 3.8.0, fastapi 0.115.12, uvicorn 0.34.2.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo frente a alternativas, y la información proporcionada no incluye comparaciones. Se ofrece una comparación estructural con el modelo base y con un clasificador encoder típico.
+No se dispone de información sobre modelos comparables de la misma categoría (modelos de decisión con readout acotado). Como referencia de tamaño, el modelo base declarado es Qwen/Qwen3.8-27B, pero no se han proporcionado sus especificaciones ni las de alternativas, por lo que la comparación cuantitativa no está disponible.
 
-| Modelo | Parámetros | Contexto | Tipo de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Stealth Sheep 27B | 26,09 B | no disponible | Decisión tipada (255 vías) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.8-27B (base) | ~27 B (según nombre) | no disponible | Generación de texto | no disponible en la información | Hugging Face |
-| Clasificador encoder tipo DeBERTa | ~0,1-1,5 B | ~512 tokens típicamente | Logits de clasificación | MIT/Apache según variante | Amplia |
-
-La comparación con clasificadores encoder es pertinente por la tarea (clasificación y enrutamiento), pero Stealth Sheep 27B parte de un backbone generativo de 27B, lo que implica un coste de inferencia muy superior sin métricas publicadas que lo justifiquen.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Stealth Sheep 27B | 26.085.330.160 | no disponible | Apache 2.0 | Hugging Face (78 descargas) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos, pero al derivar de un backbone generativo sin información sobre datos de alineamiento, el riesgo de sesgos heredados no puede descartarse.
-- Riesgo de alucinación en el sentido de decisiones incorrectas: la cabeza de 255 vías puede producir una etiqueta plausible pero errónea; no se publican métricas de calibración ni de fiabilidad por tipo de pregunta.
-- Longitud de contexto e idiomas soportados no disponibles, lo que impide garantizar su comportamiento en textos largos o en castellano.
-- El repositorio registra 0 descargas y 0 likes y fue creado y actualizado el mismo día (22 de noviembre de 2026), sin señales de validación por parte de la comunidad.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el runtime antes de usarlo en producción.
-- El despliegue de referencia usa ocho H100 y batch size 1, con un coste de infraestructura elevado para una tarea de clasificación.
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el manifiesto, el índice, todos los shards de pesos, el readout y el tokenizer junto con el código de inferencia, y revisarse LICENSE y NOTICE para las atribuciones del backbone y del runtime.
-- No se documenta soporte de cuantización, tool calling ni agentes, por lo que no debe asumirse para pipelines que dependan de esas capacidades.
+- Adopción muy baja: 78 descargas y 0 likes en el momento de la consulta, sin validación independiente conocida.
+- No es un modelo generativo: no produce texto libre, solo decisiones entre opciones predefinidas; no debe usarse para tareas de generación.
+- La model card no documenta sesgos, composición del dataset ni proceso de alineación, por lo que el riesgo de sesgo es desconocido.
+- Riesgo de alucinación no evaluado: al tratarse de un modelo de decisión, el modo de fallo relevante es la elección incorrecta entre opciones, sin datos publicados sobre su tasa de error.
+- Idiomas soportados no disponibles; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
+- Longitud de contexto no especificada: las peticiones que la superan se rechazan con HTTP 422, lo que exige validar el tamaño de entrada en producción.
+- Requiere GPU de 80 GB o más en BF16; no hay versiones cuantizadas publicadas.
+- La licencia Apache 2.0 permite uso comercial, pero debe revisarse el fichero NOTICE para la atribución del checkpoint base y las licencias de software de terceros.
+- El despliegue depende de un runtime propio y de versiones muy concretas de PyTorch, Transformers y librerías CUDA; la incompatibilidad de versiones puede impedir la carga.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yabel/stealth-sheep-27b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.8-27B
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales.

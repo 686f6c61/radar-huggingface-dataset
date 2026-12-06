@@ -2,90 +2,102 @@
 
 ## Resumen
 
-openamer-max-watch-adapter es un adaptador LoRA publicado por el usuario openamer-max sobre el modelo base Qwen/Qwen3-0.6B. Se distribuye como repositorio PEFT (libreria `peft` 0.21.2) con pesos en formato safetensors y un tamano aproximado de 0,1 GB, coherente con un adaptador de bajo rango y no con un modelo completo. El pipeline declarado es `text-generation` y la etiqueta principal es `lora`.
+OpenAmer-Max-Watch es un adaptador LoRA de rango 128 entrenado sobre el modelo base Qwen3-0.6B, desarrollado por Amer Sacirovic bajo el paraguas del proyecto OpenAmer. Su propósito es dotar a un modelo de apenas 600 millones de parámetros de la capacidad de responder preguntas sobre el producto OpenAmer (un asistente de escritorio local con 126 herramientas) en alemán y bosnio. El adaptador no es autónomo: debe fusionarse con la base Qwen3-0.6B y, opcionalmente, convertirse a GGUF para su uso con Ollama.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: se trata de un artefacto de adaptacion de bajo rango sobre un modelo pequeno (0,6 mil millones de parametros), con cero descargas y cero likes en el momento de la consulta, y con una model card que es la plantilla por defecto de Hugging Face sin rellenar. No hay informacion publicada sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia.
+El modelo resuelve un problema muy concreto: servir como motor de un asistente de escritorio "local-first" que funciona sin nube ni API keys. Con 161 millones de parámetros entrenables sobre los 0.6B de la base, el adaptador se centra en un dominio estrecho (preguntas de producto) y no pretende competir en capacidades generales. De hecho, la propia model card reconoce que en tareas frescas la base sin entrenar supera ligeramente al adaptador (13/20 frente a 12/20).
 
-El interes tecnico, por tanto, no esta en el adaptador en si, sino en el patron que representa: ajuste eficiente de un modelo Qwen3 de 0,6B para una tarea concreta (por el nombre del repositorio, potencialmente relacionada con relojes o vigilancia) mediante LoRA, un enfoque de bajo coste computacional que permite especializar modelos pequenos en hardware de consumo.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de uso de ajuste fino de dominio muy acotado sobre un modelo diminuto; por otro, sirve como ejemplo de las limitaciones de este enfoque, ya que el adaptador mejora drásticamente en su conjunto de evaluación específico (45/45) pero no generaliza mejor que la base en tareas nuevas. La licencia Apache-2.0 facilita su reutilización comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer decoder-only Qwen/Qwen3-0.6B |
-| Parametros totales | no disponible (adaptador de 0,1 GB; el modelo base Qwen3-0.6B tiene 0,6B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-0.6B, no declarada en la model card) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.21.2, transformers |
-| Modelo base | Qwen/Qwen3-0.6B |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | text-generation |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-0.6B |
+| Parametros totales | 0,6B (base) + 161M entrenables en el adaptador |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-0.6B; no especificada en la model card) |
+| Tipos de cuantizacion | GGUF Q8_0 disponible (639 MB); el adaptador puede fusionarse y cuantizarse a otros formatos |
+| Idiomas soportados | alemán (de), bosnio (bs) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF Q8_0 en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation, paper arXiv:1910.09700) aplicado sobre Qwen3-0.6B, un transformer decoder-only de la familia Qwen3. LoRA congela los pesos del modelo base e inserta matrices de descomposicion de bajo rango en determinadas capas, de modo que solo se entrenan y almacenan esos parametros adicionales. Esto explica el tamano reducido del repositorio (0,1 GB) frente al modelo base completo.
+El adaptador es un LoRA de rango 128 con alpha 256 y dropout 0,05, aplicado sobre los módulos de atención y MLP del transformer Qwen3-0.6B: q, k, v, o, gate, up y down. Esto supone 161 millones de parámetros entrenables sobre un modelo base de 0,6B. El entrenamiento se realizó durante 3 épocas con una tasa de aprendizaje de 1,8e-4 y scheduler cosine, sobre un conjunto de 2.993 ejemplos en formato JSONL (`datasets/train_watch_v23.jsonl`).
 
-No hay informacion publicada sobre el procedimiento de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplico RLHF, DPO o SFT supervisado, ni los hiperparametros de LoRA (rango, alpha, dropout, modulos objetivo). La model card es la plantilla estandar de Hugging Face con todos los campos marcados como "[More Information Needed]". Tampoco se documentan innovaciones tecnicas adicionales ni el objetivo concreto del ajuste.
+No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset más allá de que está orientado a preguntas sobre el producto OpenAmer. No se menciona RLHF ni DPO. La model card indica que el adaptador debe fusionarse con la base (`merge_and_unload`) y que, para Qwen3, es obligatorio desactivar el modo de razonamiento (`enable_thinking=False`) durante la generación, ya que de lo contrario el modelo consume todos los tokens en un bloque de pensamiento y no responde.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-0.6B y del pipeline `text-generation` declarado.
-- Especializacion presumible en una tarea concreta (por el nombre del repositorio, relacionada con "watch"), si bien la model card no la describe.
-- Capacidades de razonamiento, codigo y matematicas: no documentadas para este adaptador; dependen del modelo base y del posible deterioro por sobreajuste al dominio de ajuste.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (idiomas no disponibles).
-- Capacidades especiales (vision, audio, modo thinking): no documentadas.
+- Generación de texto conversacional en alemán y bosnio, orientada a preguntas sobre el producto OpenAmer.
+- Respuesta a preguntas frecuentes sobre el asistente de escritorio (instalación, funcionamiento local, ausencia de nube y API keys).
+- Conversación multi-turno básica mediante plantilla de chat de Qwen3.
+- Soporte de tool calling: no disponible de forma explícita en el adaptador; depende de las capacidades de la base Qwen3-0.6B.
+- Razonamiento multi-paso y modo "thinking": desaconsejado; la model card exige desactivar el bloque de razonamiento (etiquetas think) para que el modelo responda.
+- Capacidades multilingües: limitadas a alemán y bosnio según la model card; no se documentan otros idiomas.
+- Sin capacidades de visión, audio ni generación de código destacadas.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes especializados: al ser un adaptador LoRA sobre un modelo de 0,6B, permite experimentar con un comportamiento concreto sin reentrenar el modelo completo, cargandolo con PEFT sobre el base en una GPU de consumo.
-- Investigacion sobre ajuste eficiente: util como ejemplo practico de como se estructura un repositorio LoRA (configuracion PEFT, safetensors, integracion con transformers) para quienes estudian tecnicas de adaptacion de bajo rango.
-- Despliegue en entornos con recursos muy limitados: el modelo base de 0,6B mas un adaptador de 0,1 GB puede ejecutarse en CPU o en GPUs modestas, adecuado para demos internas o pruebas de concepto.
-- Evaluacion comparativa de adaptadores: sirve como punto de partida para medir el impacto de un LoRA sobre Qwen3-0.6B en una tarea concreta frente al modelo base sin adaptar.
-- Filtrado o clasificacion de dominio especifico: si el ajuste esta orientado a un dominio concreto (por el nombre, relojes o monitorizacion), podria emplearse para tareas de generacion acotadas a ese contexto, siempre tras validacion propia.
-- Base para ajuste adicional: el adaptador puede combinarse o continuar entrenandose con PEFT para refinar el comportamiento, dado su bajo coste de almacenamiento y entrenamiento.
+- Asistente de escritorio local para preguntas de producto: el adaptador se integra en la aplicación OpenAmer para Windows y responde consultas sobre instalación, funcionamiento y filosofía del producto sin conexión a internet, aprovechando que corre sobre Ollama con el GGUF Q8_0.
+- Soporte de primera línea en alemán y bosnio: puede gestionar preguntas frecuentes de usuarios de estas comunidades lingüísticas en un entorno sin nube, adecuado para despliegues con requisitos de privacidad.
+- Base para ajuste fino de dominio en modelos pequeños: sirve como ejemplo reproducible de cómo un LoRA de rango 128 sobre un modelo de 0,6B puede especializarse en un corpus de 2.993 ejemplos, útil para equipos que quieran replicar el enfoque con sus propios datos.
+- Prototipado rápido de asistentes conversacionales: al caber en cualquier GPU de consumo y ejecutarse con Ollama, permite iterar sobre flujos conversacionales sin infraestructura dedicada.
+- Evaluación de regresiones en pipelines de ajuste fino: el conjunto de 45 preguntas congeladas actúa como test de regresión tras cada reentrenamiento, un patrón útil para equipos que mantienen adaptadores de dominio.
+- Despliegue en entornos con hardware muy limitado: el GGUF Q8_0 de 639 MB puede ejecutarse en CPU o en GPUs integradas, lo que lo hace viable para quioscos, portátiles antiguos o dispositivos edge.
+- Documentación multilingüe asistida: puede redactar respuestas breves en alemán y bosnio sobre el producto para guías de usuario o páginas de ayuda, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion rellenada ni metricas de ningun tipo (MMLU, HumanEval, GSM8K u otras).
+Los únicos datos disponibles provienen de la evaluación interna del autor con `tools/measure_adapter.py`, sobre tres conjuntos de prompts:
+
+| Conjunto | Casos | Adaptador | Base Qwen3-0.6B |
+|---|---|---|---|
+| Preguntas de producto (congelado) | 45 | 45/45 (100,0 %) | no disponible |
+| Tareas generales | 20 | 17/20 (85,0 %) | no disponible |
+| Tareas frescas (nunca vistas en entrenamiento) | 20 | 12/20 (60,0 %) | 13/20 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La propia model card advierte que el conjunto de 45 preguntas es un mecanismo de protección contra regresiones, no una prueba de capacidad, y que en tareas frescas la base sin entrenar supera ligeramente al adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Qwen3-0.6B en precision completa (fp16/bf16) requiere aproximadamente 1,2-1,5 GB de VRAM; en cuantizacion de 4 bits puede situarse por debajo de 1 GB. El adaptador anade un consumo marginal (repositorio de 0,1 GB).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ejecuta el modelo base con holgura. GPU de datacenter (A100, H100) no son necesarias.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM; tambien es viable en CPU para inferencia lenta.
-- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre el base), llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, y vLLM si se fusionan los pesos y se sirve el modelo completo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia: menos de 2 GB en FP16 para el modelo fusionado (0,6B); el GGUF Q8_0 ocupa 639 MB en disco y puede ejecutarse en CPU.
+- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; también funciona en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con 2 GB o más de VRAM, e incluso en CPU mediante llama.cpp u Ollama.
+- Opciones de despliegue: Ollama (`ollama run amersacirovic/openamer-max-watch`), llama.cpp con el GGUF, transformers + PEFT para el adaptador sin fusionar, y vLLM o TGI tras fusionar y convertir.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera una latencia baja en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| openamer-max-watch-adapter | adaptador LoRA sobre 0,6B | no disponible | no disponible | Hugging Face, 0 descargas | Model card vacia, sin evaluacion |
-| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face, ampliamente usado | Modelo base oficial de la familia Qwen3 |
-| Otros adaptadores LoRA sobre Qwen3-0.6B | adaptador | segun base | variable | Hugging Face | Ecosistema amplio; comparacion directa no disponible |
+| OpenAmer-Max-Watch (este) | 0,6B + LoRA 161M | no disponible | Apache-2.0 | Hugging Face (adaptador y GGUF) | Especializado en dominio OpenAmer, alemán y bosnio |
+| Qwen3-0.6B (base) | 0,6B | no disponible | Apache-2.0 | Hugging Face | Modelo generalista; supera al adaptador en tareas frescas (13/20 frente a 12/20) |
+| Qwen3-1.7B | 1,7B | no disponible | Apache-2.0 | Hugging Face | Alternativa de mayor tamaño de la misma familia, con más capacidad general |
+| SmolLM2-360M-Instruct | 0,36B | no disponible | Apache-2.0 | Hugging Face | Modelo pequeño generalista para comparación de tamaño similar |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas; la comparativa se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparativos estándar entre estos modelos en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay informacion sobre datos de entrenamiento, sesgos, evaluacion ni uso previsto, lo que impide valorar su calidad o idoneidad.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse antes de cualquier despliegue en produccion, incluyendo la licencia del modelo base Qwen3-0.6B.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; el ajuste LoRA puede incrementarlo si el dataset era muy estrecho.
-- Capacidad limitada por el tamano: con 0,6B de parametros, el razonamiento complejo, las matematicas y la generacion de codigo de calidad son limitados en comparacion con modelos mayores.
-- Contexto e idiomas no declarados: no se puede garantizar el comportamiento multilingue ni la ventana de contexto efectiva sin pruebas propias.
-- Sin senales de validacion comunitaria: cero descargas y cero likes; no hay evidencia de uso o verificacion por terceros.
-- Posible sobreajuste al dominio del ajuste: si el adaptador se entreno para una tarea muy concreta, su comportamiento fuera de ese dominio puede degradarse.
+- El adaptador no es ejecutable por sí solo: requiere fusionarse con Qwen3-0.6B y, para Ollama, convertirse a GGUF.
+- En tareas frescas generaliza peor que la base sin entrenar (12/20 frente a 13/20), lo que indica sobreajuste al dominio de preguntas de producto.
+- El conjunto de evaluación de 45 preguntas es un test de regresión, no una medida de capacidad; el 100 % no debe interpretarse como rendimiento general.
+- Es obligatorio desactivar el modo de razonamiento (`enable_thinking=False`) en Qwen3; de lo contrario el modelo no responde.
+- Idiomas limitados a alemán y bosnio según la model card; no se documenta soporte de castellano ni de otros idiomas.
+- Riesgo de alucinación inherente a un modelo de 0,6B, especialmente fuera de su dominio de entrenamiento.
+- No se documentan sesgos específicos, pero al ser un ajuste sobre un corpus pequeño y de un solo autor, es probable que herede sesgos de la base y del dataset.
+- La licencia Apache-2.0 permite uso comercial, pero la model card incluye enlaces de descarga de un ejecutable de Windows alojado en GitHub; conviene verificar su procedencia antes de desplegarlo en producción.
+- El repositorio tiene muy poca tracción (89 descargas, 0 likes) y un único autor; no hay validación independiente de los resultados.
+- No se especifica la longitud de contexto efectiva del adaptador; se hereda de la base, pero no está confirmada en la documentación.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/openamer-max/openamer-max-watch-adapter
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Paper de LoRA: https://arxiv.org/abs/1910.09700
-- Libreria PEFT: https://github.com/huggingface/peft
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Adaptador en Hugging Face: https://huggingface.co/openamer-max/openamer-max-watch-adapter
+- GGUF Q8_0 en Hugging Face: https://huggingface.co/openamer-max/openamer-max-watch
+- Repositorio de modelos y herramientas: https://github.com/openamer-max/models
+- Repositorio del proyecto OpenAmer: https://github.com/openamer/openamer
+- Descarga del instalador para Windows: https://github.com/openamer/openamer/releases/download/v261127/OpenAmer-Setup-261127-win-x64.exe
+- Página de donaciones PayPal: https://www.paypal.com/qrcodes/p2pqrc/BVZD4HRJ9G6YG
+- Grupo de Facebook: https://www.facebook.com/groups/1862788325147358/
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B

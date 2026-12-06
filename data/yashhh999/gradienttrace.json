@@ -5,7 +5,7 @@
   "author": "Yashhh999",
   "url": "https://huggingface.co/Yashhh999/gradientTrace",
   "created_at": "2026-10-29T16:11:47.000Z",
-  "updated_at": "2026-12-04T20:37:41.000Z",
+  "updated_at": "2026-12-05T17:14:14.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "transformers",
-    "tensorboard",
     "safetensors",
     "deberta-v2",
     "ai-text-detection",
@@ -30,8 +29,8 @@
   "trending_score": 0,
   "parameters": 434013185,
   "parameters_human": "434.0M",
-  "storage_bytes": 96710376190,
-  "storage_human": "96.7 GB",
+  "storage_bytes": 98463868523,
+  "storage_human": "98.5 GB",
   "context_length": null,
   "base_model": "microsoft/deberta-v3-large",
   "formats": [

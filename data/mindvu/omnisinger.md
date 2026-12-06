@@ -2,90 +2,90 @@
 
 ## Resumen
 
-OmniSinger es un checkpoint afinado del modelo de síntesis de voz OmniVoice, desarrollado por mindvu, orientado específicamente a la generación de voz cantada a partir de texto con control explícito de nota y duración. A diferencia de un TTS convencional, la entrada no es texto plano sino una línea de letra en la que cada palabra lleva asociada una etiqueta `{pitch:duration}`: la altura se expresa como número de nota MIDI y la duración en centésimas de segundo, lo que permite fijar la melodía y el ritmo de la interpretación. El modelo toma además un clip de referencia de voz corto para condicionar el timbre del resultado.
+OmniSinger es un checkpoint especializado en síntesis de voz cantada (singing voice synthesis, SVS) obtenido mediante fine-tuning del modelo base OmniVoice, desarrollado por el usuario mindvu. Su particularidad es que permite control explícito de la melodía: cada palabra de la letra se anota con su nota MIDI y su duración en centésimas de segundo, de modo que el modelo canta exactamente la secuencia de notas indicada, con el timbre de una grabación de referencia corta proporcionada por el usuario.
 
-Con 612.577.288 parámetros (aproximadamente 0,6B) y un peso de repositorio de 2,5 GB, OmniSinger se sitúa en la gama ligera de modelos de audio, lo que lo hace desplegable en hardware de consumo. Soporta inglés y vietnamita, incluyendo mezcla de ambos idiomas en una misma línea, y añade capacidades de melisma (una palabra cantada sobre varias notas). La salida es audio mono a 24 kHz.
+El modelo resuelve el problema del control fino sobre la prosodia en la generación de voz cantada: en lugar de inferir una melodía a partir del texto, la recibe de forma explícita mediante etiquetas `palabra{tono:duración}` y pausas `<silence>{0:duración}`. Admite también melismas (una palabra sobre varias notas) y mezcla de idiomas dentro de una misma línea.
 
-Su relevancia actual reside en que cubre un nicho poco atendido por los TTS generalistas: la síntesis cantada con control musical explícito (no generativa libre), lo que lo hace útil para prototipado de canciones, doblaje musical, localización de letras y herramientas creativas donde se necesita sincronía entre letra y melodía. La licencia Apache 2.0 facilita su integración comercial, aunque la model card remite a la licencia del modelo base y a la de los datos de afinado.
+Con 612,6 millones de parámetros, salida mono a 24 kHz y licencia CC BY-NC-SA 4.0, se posiciona como una herramienta de investigación y experimentación más que como un componente listo para producción comercial. Su relevancia actual radica en que ofrece control determinista de la melodía sin necesidad de partituras en formato simbólico ni de pipelines separados de alineamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoint OmniVoice; arquitectura del modelo base no detallada en la informacion disponible) |
-| Parametros totales | 612.577.288 (≈0,6B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (checkpoint de OmniVoice; no se detalla en la información proporcionada) |
+| Parámetros totales | 612.577.288 (612,6 M) |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card usa `torch.float16` en el ejemplo; no se documentan otras) |
-| Idiomas soportados | inglés (en), vietnamita (vi), incluida mezcla en/en una misma línea |
-| Licencia | Apache 2.0 (con remision a la licencia del modelo base OmniVoice y de los datos de afinado) |
-| Formato de pesos | safetensors |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en), vietnamita (vi); admite mezcla de ambos en una misma línea |
+| Licencia | CC BY-NC-SA 4.0 (Attribution-NonCommercial-ShareAlike) |
+| Formato de pesos | safetensors (tamaño del repo: 2,5 GB) |
 | Frecuencia de muestreo de salida | 24 kHz, mono |
-| Libreria | omnivoice |
-| Pipeline | text-to-speech (con modo singing) |
+| Librería | omnivoice |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-OmniSinger es un fine-tune del checkpoint OmniVoice, un modelo de síntesis de voz de la familia OmniVoice (repositorio `k2-fsa/OmniVoice`). La model card no detalla la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, tokenizador acústico o vocoder), por lo que ese dato debe considerarse no disponible. Lo que sí se documenta es el mecanismo de control: la entrada se estructura como una secuencia de texto enriquecida con etiquetas de nota MIDI y duración en centésimas de segundo, y el modelo genera audio condicionado tanto por esa secuencia como por un clip de referencia de voz que determina el timbre.
+La información disponible no detalla la arquitectura interna del modelo base OmniVoice ni la del checkpoint OmniSinger. Se trata de un fine-tuning del checkpoint OmniVoice publicado en el repositorio k2-fsa/OmniVoice, que se usa exactamente igual que un checkpoint OmniVoice estándar; la única diferencia es el formato del texto de entrada, que incorpora etiquetas de tono y duración. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El entrenamiento consistió en un ajuste fino sobre datos de canto, presumiblemente pares de letra anotada con melodía y audio cantado, aunque la composición del dataset, el número de tokens o pasos y el uso de RLHF/DPO no se especifican en la información disponible. Una innovación destacable es la capacidad de melisma: una misma palabra puede asociarse a varias notas mediante pares `pitch:duration` separados por comas, lo que permite reproducir ornamentaciones vocales típicas del canto. El modelo también incorpora un modo de habla normal si se omiten el prefijo `[singing]` y las etiquetas de nota, aunque está optimizado para canto.
+La innovación técnica destacable es el mecanismo de control melódico mediante etiquetas en el propio texto: `[singing]` activa el modo canto, `palabra{P:D}` fija la nota MIDI P y la duración D en centésimas de segundo, `<silence>{0:D}` introduce un silencio y `palabra{P1:D1,P2:D2}` permite melismas. El parámetro `duration` de la llamada a `generate` debe coincidir con la suma de todas las duraciones anotadas. Si no se proporciona `ref_text`, el modelo obtiene la transcripción de la referencia mediante Whisper ASR de forma automática.
 
 ## Capacidades
 
-- Síntesis de voz cantada a partir de letra anotada con nota (MIDI) y duración (centésimas de segundo) por palabra.
-- Control explícito de melodía, ritmo y silencios mediante etiquetas `<silence>{0:D}`.
-- Soporte de melisma: una palabra cantada sobre varias notas con `word{P1:D1,P2:D2}`.
-- Clonación de timbre a partir de un clip de referencia corto (de unos segundos a ~15 s); si se omite `ref_text`, la transcripción se obtiene automáticamente con Whisper ASR.
-- Multilingüe: inglés y vietnamita, con capacidad de mezclar ambos idiomas en una misma línea.
-- Modo de habla normal invocable omitiendo `[singing]` y las etiquetas de nota, aunque no es su modo optimizado.
-- Salida de audio mono a 24 kHz como array de NumPy.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Síntesis de voz cantada a partir de texto con control explícito de tono (nota MIDI) y duración por palabra.
+- Melismas: una misma palabra cantada sobre varias notas mediante pares `tono:duración` separados por comas.
+- Control de pausas y respiraciones mediante etiquetas `<silence>` explícitas.
+- Clonación de timbre a partir de un clip de referencia de pocos segundos hasta unos 15 s.
+- Transcripción automática de la referencia con Whisper ASR cuando no se aporta `ref_text`.
+- Capacidad multilingüe limitada a inglés y vietnamita, con soporte de mezcla de ambos idiomas en una misma línea.
+- Modo habla: puede usarse como un OmniVoice normal omitiendo `[singing]` y las etiquetas de nota, aunque está optimizado para canto.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje conversacional).
 
 ## Casos de uso
 
-- Prototipado de canciones: un compositor puede escribir la letra con notas MIDI y duraciones, generar cada línea con una voz de referencia y concatenar los fragmentos para obtener una maqueta cantada sin necesidad de un vocalista.
-- Localización musical: doblar o adaptar letras al inglés o al vietnamita manteniendo la melodía original, usando las etiquetas de nota para conservar la línea musical y el clip de referencia para aproximar el timbre del intérprete original.
-- Herramientas creativas para creadores de contenido: generación de jingles, cuñas o fragmentos cantados personalizados a partir de una letra y una melodía definida, con control preciso de la duración total para ajustarse a un formato (por ejemplo, 15 o 30 segundos).
-- Educación musical y entrenamiento auditivo: generar ejemplos cantados de intervalos, melismas o frases con una altura y duración exactas para ilustrar conceptos teóricos.
-- Investigación en síntesis cantada: servir como baseline reproducible (Apache 2.0, 0,6B, safetensors) para experimentos de control prosódico y melódico, o para comparar con sistemas de SVS (singing voice synthesis) más pesados.
-- Doblaje y audiolibros musicales: generar fragmentos cantados en inglés o vietnamita dentro de narrativas o contenido infantil, manteniendo coherencia de timbre mediante el clip de referencia.
-- Accesibilidad: convertir letras anotadas en audio cantado para personas con dificultades de lectura o para generar versiones audibles de partituras simplificadas.
+- Prototipado de demos musicales: dado un clip de referencia y una letra anotada con notas MIDI y duraciones, se genera una maqueta cantada de una línea melódica en segundos, útil para validar melodías antes de grabar voces reales.
+- Localización de canciones entre inglés y vietnamita: el modelo permite mantener la melodía anotada y cambiar la letra, generando versiones cantadas en el otro idioma con el mismo timbre de referencia.
+- Generación de coros y armonías: al poder fijar la nota exacta de cada palabra, se pueden producir varias pistas con el mismo texto pero distintas secuencias de tonos para superponer armonías.
+- Investigación en síntesis de voz cantada: sirve como baseline reproducible para experimentos de control prosódico, al permitir aislar la influencia del tono y la duración en la salida.
+- Creación de contenido para doblaje musical o parodia: se anota la letra nueva sobre la melodía original y se clona el timbre del cantante de referencia para producir una versión alternativa.
+- Pruebas de pronunciación y dicción: cantar frases concretas en inglés o vietnamita con duraciones controladas permite estudiar la inteligibilidad y la naturalidad del modelo por fonema o sílaba.
+- Generación de material para videojuegos o aplicaciones interactivas no comerciales: frases cantadas cortas generadas bajo demanda con un timbre concreto, siempre dentro de los términos de la licencia no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 1,5-2 GB solo para pesos (612M parámetros × 2 bytes ≈ 1,2 GB), más overhead de activaciones y del codificador de referencia; en la práctica, un presupuesto de 3-4 GB de VRAM es razonable, aunque no se documenta oficialmente.
-- GPU recomendadas: cualquier GPU con al menos ~4 GB de VRAM; el ejemplo oficial usa `device_map="cuda:0"` con `torch.float16`. Funciona también en Apple Silicon (`device_map="mps"`) e Intel Arc (`device_map="xpu"`).
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060, RTX 4070, RTX 4090 y similares; también en equipos con MPS.
-- Opciones de despliegue: la librería oficial `omnivoice` (instalable con `pip install omnivoice soundfile torch`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo de audio).
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y de la longitud de la frase (se recomienda generar por frases cortas y concatenar).
+- VRAM estimada para inferencia: con 612,6 M de parámetros en float16, los pesos ocupan aproximadamente 1,2 GB; sumando activaciones y buffers de audio, se estima un uso de VRAM en torno a 2-4 GB, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; se documenta explícitamente el uso en `cuda:0`, `mps` (Apple Silicon) y `xpu` (Intel Arc).
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, así como en Apple Silicon vía MPS.
+- Opciones de despliegue: la librería `omnivoice` con PyTorch (`pip install omnivoice soundfile torch`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Almacenamiento: el repositorio ocupa 2,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| OmniSinger (mindvu) | 0,6B | no disponible | en, vi | Apache 2.0 | TTS + canto con control de nota/duración |
-| OmniVoice (base, k2-fsa) | no disponible | no disponible | no disponible | no disponible | TTS base del que deriva el fine-tune |
-| Alternativas SVS/TTS comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos alternativos de síntesis cantada que permitan una comparación cuantitativa rigurosa. La comparación más directa es con el propio OmniVoice base, del que OmniSinger hereda la arquitectura y al que añade el modo canto con etiquetas de nota y duración.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo orientativo, la categoría de referencia es la de modelos de síntesis de voz cantada con control de melodía, pero no se aportan cifras de parámetros, contexto ni rendimiento de alternativas que permitan una tabla rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo entrenado sobre voces de referencia, puede reproducir características del timbre y del estilo de los datos de entrenamiento.
-- Riesgo de alucinación acústica: en frases largas o con etiquetas mal formadas puede producirse desincronización entre letra y melodía; se recomienda generar por frases cortas y concatenar.
-- Cada palabra debe llevar su etiqueta `{pitch:duration}`; las palabras sin etiqueta no se temporizan correctamente. El parámetro `duration` debe coincidir con la suma de todas las duraciones (incluidos silencios y melismas).
-- Cobertura lingüística limitada a inglés y vietnamita; no se documenta soporte de castellano.
-- El fine-tune remite a la licencia del modelo base OmniVoice y a la de los datos de afinado; conviene verificar ambas antes de un uso comercial, aunque el repositorio declare Apache 2.0.
-- Prohibición explícita de clonación de voz no autorizada, suplantación de identidad, fraude o cualquier uso ilegal o poco ético; el desarrollador declina responsabilidad por mal uso.
-- No se documentan cuantizaciones oficiales (GGUF, int8, etc.) ni integraciones con servidores de inferencia de alto rendimiento, lo que limita el despliegue en producción a gran escala.
-- El modelo está optimizado para canto; el modo habla es funcional pero no es su objetivo principal.
+- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial y obliga a compartir bajo la misma licencia las obras derivadas; además deben respetarse las licencias del modelo base OmniVoice y de los datasets de fine-tuning.
+- El autor prohíbe expresamente el uso del modelo para clonación de voz no autorizada; es un riesgo relevante dado que el modelo clona el timbre a partir de un clip de referencia.
+- Solo cubre inglés y vietnamita; otros idiomas no están soportados según la información disponible.
+- Requiere anotar manualmente cada palabra con tono y duración; las palabras sin etiqueta no se sincronizan correctamente.
+- Funciona mejor con frases cortas: para canciones completas hay que dividir en líneas o frases y concatenar el audio, lo que puede introducir discontinuidades.
+- El parámetro `duration` debe coincidir exactamente con la suma de las duraciones anotadas; un desajuste puede degradar la salida.
+- No se documentan sesgos específicos, pero al ser un modelo de voz clonada hereda los sesgos de los datos de referencia y de entrenamiento del modelo base.
+- Riesgo de alucinación acústica: en pasajes ambiguos o con anotaciones incompletas puede generar pronunciaciones o entonaciones no deseadas.
+- No es un modelo de lenguaje: no soporta razonamiento, código, tool calling ni agentes.
+- El repo tiene muy poca tracción (92 descargas, 0 likes en el momento de la consulta), por lo que el soporte de la comunidad es limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mindvu/OmniSinger
-- GitHub del proyecto: https://github.com/MindVu/OmniSinger
-- Repositorio del modelo base OmniVoice (k2-fsa): https://github.com/k2-fsa/OmniVoice
+- Página de demo: https://mindvu.github.io/OmniSinger/
+- Repositorio GitHub: https://github.com/MindVu/OmniSinger
+- Paper (PDF): https://github.com/MindVu/OmniSinger/blob/main/docs/assets/OmniSinger.pdf
+- Modelo base OmniVoice: https://github.com/k2-fsa/OmniVoice
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

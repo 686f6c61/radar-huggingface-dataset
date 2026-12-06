@@ -2,108 +2,115 @@
 
 ## Resumen
 
-LFM3-VL-2B-MobileAgent-v4.3-dpo2 es un modelo vision-lenguaje de 1.918 millones de parámetros derivado de LiquidAI/LFM3-VL-2B, ajustado por el autor independiente experimentalmachines para actuar como agente de uso de teléfono Android. El modelo recibe una captura de pantalla y un objetivo en lenguaje natural, y emite una única acción en JSON (clic, scroll, entrada de texto, apertura de app, etc.) con coordenadas normalizadas en una rejilla 0-1000. Pertenece a la familia MobileAgent del autor, que documenta públicamente cada iteración, incluidos los resultados negativos.
+LFM3-VL-2B-MobileAgent-v4.3-dpo2 (renombrado por su autor como LFM3-VL-2B-MobileAgent-Dev-DPOStopMistakes) es un modelo vision-lenguaje de 1.918 millones de parámetros desarrollado por ExperimentalMachines, un proyecto independiente centrado en agentes de interfaz gráfica para Android. Se trata de un ajuste fino del modelo base LFM3-VL-2B-MobileAgent-Dev-OwnHistory, que a su vez deriva de la familia LFM3 de Liquid AI. El modelo resuelve el problema de la automatización de tareas en teléfonos Android a partir de capturas de pantalla, emitiendo una única acción JSON por paso.
 
-Esta versión concreta (v4.3-dpo2) es un candidato de la ronda 5 del proyecto: parte de los pesos fusionados de v4.2 y aplica DPO a nivel de paso (β 0.1, lr 1e-5) combinado con SFT sobre el paso preferido, usando pares generados a partir de los propios errores del modelo (851 pares balanceados). La innovación metodológica es el aprendizaje por contraste entre el paso humano correcto y el paso erróneo del propio modelo en la misma pantalla.
+La relevancia de esta ficha es doble. Por un lado, documenta una técnica concreta de alineación (DPO a nivel de paso sobre errores propios del modelo) aplicada a un agente GUI pequeño. Por otro, y de forma más importante, es un resultado negativo documentado públicamente: el modelo superó la puerta de evaluación offline pero falló la puerta online en AndroidWorld, con una ganancia de +3 tareas sobre 116 que queda dentro del ruido entre ejecuciones. El autor lo mantiene público para permitir la reproducción de resultados y recomienda explícitamente no usarlo en producción.
 
-Su relevancia es doble: por un lado, demuestra una técnica de auto-mejora con datos generados por el propio modelo; por otro, el autor lo publica explícitamente como **resultado negativo documentado**, ya que falló su puerta de validación online (AndroidWorld seed 30: 21/116 frente a 18 de v4.2, una mejora dentro del ruido estadístico, y un aumento de falsos `complete` de 25 a 28). El autor recomienda usar v4 o v4.2 en su lugar.
+Arquitectónicamente es un transformer multimodal con torre de visión y proyector congelados durante el ajuste, entrenado con LoRA de rango 64 fusionado en los pesos. El contexto efectivo para el agente está limitado a la captura actual más un historial textual de 8 pasos. El modelo solo soporta inglés y se distribuye bajo la licencia LFM Open License v1.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (lfm3_vl), con torre de visión y proyector congelados en este ajuste; LoRA de lenguaje r64/α128 fusionado |
-| Parametros totales | 1.918.181.888 (≈1,92 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (historial textual limitado a los últimos 8 pasos) |
-| Tipos de cuantizacion | GGUF 4-bit disponible en el repo hermano (LFM3-VL-2B-MobileAgent-v4.3-dpo2-GGUF); safetensors en precisión completa en este repo |
-| Idiomas soportados | Inglés (en) |
-| Licencia | LFM Open License v1.0 (heredada de LiquidAI/LFM3-VL-2B) |
-| Formato de pesos | safetensors (transformers, custom_code); GGUF en repo separado |
+| Arquitectura | Transformer multimodal (familia LFM3), torre de visión + proyector + LLM; ajuste mediante LoRA fusionado |
+| Parámetros totales | 1.918.181.888 (1,92 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente; historial de 8 pasos más una captura de hasta 880 × 880 px (unos 720 tokens de imagen) |
+| Tipos de cuantización | 4-bit GGUF disponible en repo separado (LFM3-VL-2B-MobileAgent-Dev-DPOStopMistakes-GGUF) |
+| Idiomas soportados | inglés |
+| Licencia | LFM Open License v1.0 (heredada de Liquid AI; etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (transformers), GGUF 4-bit en repo aparte; incluye adaptador LoRA en `lora_adapter/` |
+| Pipeline | image-text-to-text |
+| Tamaño del repositorio | 4,1 GB |
+| Entrada | Una captura de pantalla por paso + texto de usuario (objetivo, apps instaladas, últimos 8 pasos) |
+| Salida | Etiquetas think con intención corta + un único JSON de acción compacto; coordenadas enteras en rejilla 0-1000 |
+| Decodificación recomendada | Thinking activado, temperatura 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre LFM3-VL-2B de Liquid AI, un transformer vision-lenguaje que procesa una captura de pantalla por paso, redimensionada a un máximo de 880 × 880 píxeles de área (unos 720 tokens de imagen). La entrada de texto combina el objetivo (`Goal:`), la lista de apps instaladas, los últimos 8 pasos en formato `n. <intent> -> <action JSON>` y la pregunta `What is the next action?`. La salida es un bloque `<think>` con la intención seguida de una única acción JSON compacta.
+El modelo parte de LFM3-VL-2B-MobileAgent-Dev-OwnHistory, un agente multimodal que recibe una captura de pantalla y un historial textual de los últimos 8 pasos y emite una acción JSON entre un conjunto cerrado (click, long_press, input_text, scroll, open_app, navigate_back, navigate_home, keyboard_enter, wait, answer, status). La torre de visión y el proyector permanecen congelados durante todo el ajuste; solo se entrena el componente de lenguaje.
 
-El ajuste de esta versión parte de los pesos fusionados de v4.2 y aplica un entrenamiento en dos componentes: DPO a nivel de paso con β 0.1 y lr 1e-5, más un término de SFT con peso 1.0 sobre el paso preferido. Los pares de preferencia se generaron decodificando de forma greedy las propias filas de entrenamiento de v4.2: donde el modelo se detenía demasiado pronto, omitía una parada o copiaba la intención anterior, se formó un par (paso humano preferido, paso propio rechazado), resultando en 851 pares balanceados (la versión P usó los 4.163 errores y colapsó tipos de acción completos). Se añadió un LoRA de lenguaje nuevo r64/α128 que se fusionó en los pesos (el adaptador queda en `lora_adapter/`); la torre de visión y el proyector permanecieron congelados. No se usaron datos de entorno, modelo profesor ni benchmarks en el entrenamiento.
+El entrenamiento de esta versión consiste en DPO a nivel de paso (beta 0,1, learning rate 1e-5) combinado con un 1,0 × SFT sobre el paso preferido, usando un LoRA de rango 64 y alpha 128 posteriormente fusionado en los pesos. Los pares de preferencia se construyeron a partir de las propias salidas del modelo OwnHistory decodificadas de forma greedy sobre sus filas de entrenamiento: donde el modelo paró demasiado pronto, omitió una parada o copió su intención anterior, se forma un par con el paso humano (preferido) frente al paso propio (rechazado). El conjunto final son 851 pares equilibrados, una reducción deliberada frente a los 4.163 errores del modelo DPOAllMistakes previo, que colapsaba tipos de acción completos. No se usaron datos de entorno, modelos profesor ni benchmarks.
+
+La innovación técnica destacable es el uso del propio modelo como generador de errores para construir preferencias (auto-contraste sobre el mismo estado de pantalla), una variante de DPO que evita depender de un profesor externo. El resultado, sin embargo, no se tradujo en mejora online.
 
 ## Capacidades
 
-- Generación de acciones de agente móvil en JSON a partir de una captura de pantalla y un objetivo en inglés.
-- Tipos de acción soportados: `click`, `long_press`, `input_text`, `scroll`, `open_app`, `navigate_back`, `navigate_home`, `keyboard_enter`, `wait`, `answer` y `status` (complete/infeasible).
-- Coordenadas normalizadas a enteros en rejilla 0-1000 sobre la captura.
-- Modo de razonamiento corto (`<think>`) previo a cada acción, con decodificación a temperatura 0.
-- Comprensión de imágenes de interfaz (screenshots) mediante la torre de visión.
-- Seguimiento de historial de hasta 8 pasos previos en texto.
-- Capacidad de responder preguntas finales (`answer`) y de declarar finalización o inviabilidad (`status`).
-- No soporta tool calling genérico ni function calling fuera del esquema de acciones propio.
-- Multilingüe: no disponible; solo inglés.
+- Generación de acciones de agente GUI sobre Android: emite un JSON compacto por paso con coordenadas normalizadas en una rejilla 0-1000.
+- Comprensión de capturas de pantalla: una imagen por paso, redimensionada a un máximo de 880 × 880 px de área (unos 720 tokens de imagen).
+- Razonamiento de intención breve mediante etiquetas think antes de la acción.
+- Seguimiento de historial: mantiene los últimos 8 pasos en formato `n. <intención> -> <JSON de acción>`.
+- Conjunto cerrado de 11 tipos de acción, incluida la respuesta a preguntas del usuario (acción `answer`) y la finalización de tareas (acción `status` con `goal_status` complete o infeasible).
+- Selección de aplicaciones entre las instaladas, declaradas en el prompt.
+- No soporta tool calling genérico, ni function calling fuera del esquema de acciones, ni agentes multi-paso más allá del bucle de 8 pasos.
+- No soporta visión más allá de una captura por paso, ni audio, ni otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Investigación en agentes GUI: servir como punto de partida reproducible para estudiar DPO a nivel de paso con datos auto-generados, dado que el autor publica código, constructores de datos y arneses de benchmark en su repositorio.
-- Automatización de pruebas de interfaz Android: el modelo puede generar secuencias de acciones sobre un emulador para validar flujos de UI, siempre con supervisión y sin cuentas reales.
-- Prototipado de asistentes de accesibilidad: traducir objetivos en lenguaje natural a acciones concretas sobre la pantalla para usuarios con dificultades motoras, en entornos controlados.
-- Baseline académico para AndroidWorld y AndroidControl: su rendimiento documentado (0,728 de precisión de paso high-level en AndroidControl test; 21/116 en AndroidWorld seed 30) sirve como referencia para comparar nuevas técnicas.
-- Estudio de calibración de parada: analizar los falsos `complete` (28 en esta versión) como caso de estudio de alineación de agentes que deben decidir cuándo terminar.
-- Extracción de intenciones a partir de capturas: usar el bloque `<think>` como etiqueta de intención de bajo nivel para anotar datasets de interacción móvil.
-- Docencia sobre resultados negativos: ejemplifica cómo un ajuste con ganancia offline no se traduce en ganancia online, útil en formación de investigadores.
+- Investigación en alineación de agentes GUI: sirve como caso documentado de DPO a nivel de paso con pares generados por el propio modelo, útil para estudiar por qué una mejora offline no se traslada al entorno online.
+- Reproducción de resultados: el modelo se mantiene público precisamente para replicar las cifras de AndroidWorld seed 30 y AndroidControl reportadas por el autor.
+- Automatización de pruebas de interfaz en emulador Android: con temperatura 0 y el prompt de sistema del autor, puede generar secuencias de acciones deterministas sobre apps de prueba sin cuentas reales.
+- Generación de datos sintéticos de trayectorias: sus salidas pueden usarse como ejemplos negativos o como base para construir pares de preferencia en proyectos propios de agentes móviles.
+- Evaluación comparativa de agentes pequeños: con 1,92 B de parámetros y un GGUF 4-bit, es un baseline ligero para medir la brecha entre modelos de 2 B y modelos mayores en tareas de control de interfaz.
+- Docencia y demostraciones: su tamaño reducido y su formato de salida estructurado lo hacen adecuado para explicar pipelines de agente visión-lenguaje en entornos controlados.
+- No se recomienda para atención al cliente, automatización de producción ni ninguna tarea sobre teléfonos con cuentas, mensajes o pagos reales.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (ronda 5, puertas fijadas el 2026-11-22 antes del entrenamiento; puerta offline superada, puerta online fallida):
+Datos publicados por el autor en la model card. La puerta offline se fijó el 2026-11-22 antes del entrenamiento.
 
-| Offline (puerta) | v4.2 | v4.3-dpo2 | Umbral |
+| Offline (puerta) | OwnHistory | DPOStopMistakes | Umbral |
 |---|---|---|---|
-| Tasa de parseo | 1.000 | 1.000 | ≥ 0,99 |
-| AndroidControl test, precisión de paso high-level | 0,732 | 0,728 | ≥ 0,712 |
-| AndroidControl terminal `complete` accuracy | 0,738 | 0,785 | ≥ 0,70 |
+| Tasa de parseo | 1,000 | 1,000 | ≥ 0,99 |
+| AndroidControl test, precisión de paso de alto nivel | 0,732 | 0,728 | ≥ 0,712 |
+| AndroidControl, precisión terminal `complete` | 0,738 | 0,785 | ≥ 0,70 |
 | Dev `answer` / dev `complete` | 0,868 / 0,812 | 0,875 / 0,838 | ≥ 0,848 / — |
 
-| AndroidWorld seed 30 (116 tareas, desarrollo) | v4.2 | v4.3-dpo2 | Umbral |
+| AndroidWorld seed 30 (116 tareas, desarrollo) | OwnHistory | DPOStopMistakes | Umbral |
 |---|---|---|---|
-| Éxitos | 18 (réplica: 19) | 21 | ganancia neta ≥ 9 sobre v4.2 → +3, falla |
-| Falsos `complete` | 25 (réplica: 22) | 28 | ≤ 15 con ≥ 16 éxitos → falla |
+| Éxitos | 18 (réplica: 19) | 21 | ganancia neta ≥ 9 sobre OwnHistory → +3, fallo |
+| Falsos `complete` (terminó "hecho", el checker dice no) | 25 (réplica: 22) | 28 | ≤ 15 con ≥ 16 éxitos → fallo |
 
-El autor señala que la ganancia de +3 es de nivel de ruido (McNemar pareado p = 0,55; frente a la réplica idéntica de v4.2 es +2, p = 0,69), y que la mejora offline en el último paso no se trasladó al entorno online. No se han publicado resultados en MobileWorld ni en semillas selladas.
+El autor señala que la ganancia de +3 está dentro del ruido: McNemar pareado p = 0,55, y frente a la réplica idéntica de OwnHistory es +2 (p = 0,69). En las tareas en las que ninguna ejecución falló, la parada del modelo es indistinguible de la de OwnHistory (falsos `complete` 26 frente a 25, p = 1,0). No se evaluó en MobileWorld ni en semillas selladas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 1,92 B de parámetros, en fp16 requiere aproximadamente 3,8 GB solo para pesos, más overhead de activaciones y tokens de imagen (unos 720 por paso).
-- Cuantización 4-bit GGUF disponible en repo separado, apta para GPUs de consumo con 6-8 GB de VRAM.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en RTX 3060/4060 y superiores en 4-bit, y en A100/H100 para fp16.
-- Cabe en GPU de consumo: sí, especialmente en la variante GGUF 4-bit; el repo safetensors (4,1 GB) es viable en GPUs de 8 GB o más.
-- Opciones de despliegue: transformers con `trust_remote_code` (custom_code), llama.cpp/Ollama vía GGUF; vLLM y TGI no confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: en fp16, unos 4 GB solo para pesos, más overhead de activaciones y de la torre de visión; en GGUF 4-bit, aproximadamente 1,2-1,5 GB de pesos.
+- GPU recomendadas: cualquier GPU con 8 GB o más para fp16 (RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4); para 4-bit basta con 4-6 GB.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060 Ti, RTX 4070 y superiores; también en portátiles con 6-8 GB de VRAM usando la cuantización 4-bit.
+- Opciones de despliegue: transformers (librería declarada, requiere `trust_remote_code` por el código personalizado), llama.cpp u Ollama con el GGUF 4-bit del repo separado; vLLM y TGI no están confirmados para esta arquitectura.
+- Latencia y throughput: no disponibles en la información proporcionada; el modelo se usa con decodificación greedy (temperatura 0) y una sola captura por paso, lo que limita la longitud de salida a un JSON corto más una intención breve.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento AndroidWorld seed 30 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-MobileAgent-v4.3-dpo2 | 1,92 B | no disponible (historial 8 pasos) | 21/116 (falla puerta) | LFM Open License v1.0 | Hugging Face + GGUF |
-| LFM3-VL-2B-MobileAgent-v4.2 | 1,92 B | no disponible (historial 8 pasos) | 18/116 (réplica 19) | LFM Open License v1.0 | Hugging Face |
-| LFM3-VL-2B (LiquidAI) | ~2 B | no disponible | no evaluado como agente | LFM Open License v1.0 | Hugging Face |
-| LFM3-VL-2B-MobileAgent-v4 | 1,92 B | no disponible | recomendado por el autor como modelo principal | LFM Open License v1.0 | Hugging Face |
+| LFM3-VL-2B-MobileAgent-v4.3-dpo2 (este) | 1,92 B | 8 pasos de historial + 1 captura | AndroidWorld seed 30: 21/116; AndroidControl paso 0,728 | LFM Open License v1.0 | Hugging Face, GGUF 4-bit |
+| LFM3-VL-2B-MobileAgent-Dev-OwnHistory (base) | 1,92 B | 8 pasos de historial + 1 captura | AndroidWorld seed 30: 18-19/116; AndroidControl paso 0,732 | LFM Open License v1.0 | Hugging Face |
+| LFM3-VL-2B-MobileAgent (modelo principal recomendado) | no disponible en la información | no disponible | no disponible en la información | LFM Open License v1.0 | Hugging Face |
+
+El autor recomienda usar el modelo principal o OwnHistory en lugar de esta versión. No se dispone de datos de otros agentes GUI comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no debe operar de forma desatendida en un teléfono con cuentas reales, mensajes o pagos.
-- Falló su puerta online de la ronda 5; el autor recomienda usar v4 o v4.2 en producción experimental.
-- No mejora a v4.2 en AndroidWorld de forma estadísticamente significativa (p = 0,55) y aumenta los falsos `complete` (28 frente a 25).
+- Modelo de investigación: el autor prohíbe explícitamente dejarlo actuar sin supervisión en un teléfono con cuentas, mensajes o pagos reales.
+- Falló su puerta de evaluación online: la mejora offline en el último paso no se trasladó a AndroidWorld, y los falsos `complete` no se redujeron (28 frente a 22-25 de OwnHistory).
 - Solo acepta objetivos en inglés; no hay soporte multilingüe.
-- Una sola captura por paso y sin memoria más allá de los 8 pasos de historial textual.
-- Riesgo de alucinación en la intención `<think>` y de acciones mal dirigidas; requiere validación externa.
-- No evaluado en MobileWorld ni en semillas selladas.
-- Licencia LFM Open License v1.0: revisar condiciones para uso comercial antes de desplegar.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Una única captura por paso y sin memoria más allá de los 8 pasos de historial textual.
+- No evaluado en MobileWorld ni en semillas selladas, por lo que su generalización fuera de AndroidWorld seed 30 es desconocida.
+- Riesgo de alucinación relevante en el campo `app_name` de `open_app` (debe coincidir con una app instalada) y en las coordenadas, que pueden apuntar a elementos incorrectos de la pantalla.
+- Sesgos: no documentados por el autor; al entrenarse solo con datos derivados de sus propias salidas y de pasos humanos, puede heredar los sesgos de distribución de esas trayectorias.
+- Licencia LFM Open License v1.0: es necesario revisar sus términos antes de cualquier uso comercial; se hereda del modelo base de Liquid AI y no es una licencia OSI estándar.
+- Requiere `trust_remote_code` en transformers por el código personalizado de la arquitectura `lfm3_vl`.
+- El repositorio incluye un adaptador LoRA en `lora_adapter/`, pero los pesos principales ya lo tienen fusionado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.3-dpo2
-- Modelo base (v4.2): https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.2
-- Variante GGUF 4-bit: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v4.3-dpo2-GGUF
-- Modelo original de LiquidAI: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Modelo base (OwnHistory): https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-OwnHistory
+- Modelo principal recomendado: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- Versión GGUF 4-bit: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-DPOStopMistakes-GGUF
 - Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
 - Documentación de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
 - Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
-- Licencia: LICENSE en el repositorio de Hugging Face
+- Guía de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md

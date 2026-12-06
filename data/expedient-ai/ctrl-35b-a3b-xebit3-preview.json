@@ -5,7 +5,7 @@
   "author": "expedient-ai",
   "url": "https://huggingface.co/expedient-ai/CTRL-35B-A3B-XeBit3-Preview",
   "created_at": "2026-12-04T21:42:06.000Z",
-  "updated_at": "2026-12-04T23:14:20.000Z",
+  "updated_at": "2026-12-06T01:26:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 191,
   "trending_score": 0,
   "parameters": 5343028387,
   "parameters_human": "5.34B",

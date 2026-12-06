@@ -2,86 +2,85 @@
 
 ## Resumen
 
-lumi-4b-FP8 es una cuantización en FP8 del modelo ceia-br/lumi-4b, publicada por Liodon AI. El modelo base es un transformer de 3.973.556.832 parámetros (aproximadamente 4.000 millones) desarrollado por CEIA-BR, orientado a generación de texto conversacional. Esta versión cuantizada reduce el peso de los pesos de 7,9 GB a 4,8 GB manteniendo el esquema de cuantización dinámica FP8 (E4M3) sobre los pesos y las activaciones.
+lumi-4b-FP8 es una cuantizacion en FP8 dinamico del modelo ceia-research/lumi-4b, publicada por Liodon AI. Se trata de un checkpoint de generacion de texto de aproximadamente 3.970 millones de parametros (3.973.556.832 segun los pesos en safetensors) que mantiene la arquitectura del modelo original, identificada en los metadatos como `nemotron_h`, un diseno hibrido de la familia Nemotron. El objetivo del artefacto es reducir el peso en disco y la huella de memoria en inferencia sin necesidad de un conjunto de calibracion, de modo que el modelo pueda servirse en GPUs modernas con soporte nativo de FP8.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo de 4B en GPUs con soporte nativo de FP8 (compute capability 8.9 o superior) con una huella de memoria notablemente menor y, potencialmente, mayor throughput que la versión en BF16. La cuantización se realizó con llm-compressor bajo el esquema `FP8_DYNAMIC`, que no requiere dataset de calibración: los pesos se castean directamente a FP8 por canal y las activaciones se cuantizan dinámicamente por token en tiempo de inferencia.
+La relevancia de esta publicacion es practica: el checkpoint original ocupa 7,9 GB y esta version 4,8 GB, lo que rebaja el umbral de VRAM necesario para desplegar un modelo de casi 4.000 millones de parametros. La cuantizacion se realizo con llm-compressor bajo el esquema `FP8_DYNAMIC`, con pesos en FP8 (E4M3) por canal y activaciones cuantizadas dinamicamente por token en tiempo de inferencia. La cabeza `lm_head` se deja sin cuantizar.
 
-La información pública disponible sobre el modelo base es escasa: no se detallan idiomas soportados, composición del dataset de entrenamiento ni resultados de benchmarks. La licencia es "other", lo que obliga a consultar los términos del modelo original antes de cualquier uso comercial.
+No se dispone de informacion publicada sobre idiomas soportados, datos de entrenamiento ni resultados de benchmarks en la documentacion proporcionada. La ficha se limita a lo verificable en los metadatos y en la model card del autor de la cuantizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tag `nemotron_h` en Hugging Face; requiere `custom_code`) |
-| Parámetros totales | 3.973.556.832 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | nemotron_h (hibrida, familia Nemotron; detalle interno no disponible) |
+| Parametros totales | 3.973.556.832 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | FP8 (E4M3) dinámica: pesos por canal, activaciones por token; `lm_head` sin cuantizar |
+| Tipos de cuantizacion | FP8 dinamico (pesos E4M3 por canal, activaciones FP8 por token); `lm_head` sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | other |
+| Licencia | other (heredada del modelo base) |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ceia-br/lumi-4b emplea una arquitectura transformer etiquetada como `nemotron_h` en Hugging Face, lo que implica que su carga requiere `trust_remote_code` y el módulo de código personalizado incluido en el repositorio. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El checkpoint es una cuantizacion, no un modelo entrenado desde cero. La arquitectura subyacente aparece etiquetada como `nemotron_h`, lo que remite a la familia de modelos hibridos de NVIDIA Nemotron; los metadatos no detallan la composicion exacta de capas (atencion, state space o mezcla de ambas), por lo que ese dato queda como no disponible. El modelo base es ceia-research/lumi-4b, del que tampoco se aportan en esta informacion el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-La innovación técnica de esta versión concreta es la cuantización FP8 con el esquema `FP8_DYNAMIC` de llm-compressor. Los pesos se convierten a FP8 E4M3 por canal de forma anticipada (ahead-of-time), mientras que las activaciones se cuantizan dinámicamente por token durante la inferencia. Al no requerir calibración, los pesos cuantizados son un casteo numérico directo del original, sin sesgo introducido por un conjunto de calibración. La capa `lm_head` se mantiene en precisión original, práctica estándar para evitar degradación desproporcionada en la calidad de salida.
+La innovacion tecnica de esta version es el esquema de cuantizacion. `FP8_DYNAMIC` convierte los pesos a FP8 (formato E4M3) por canal de forma anticipada y cuantiza las activaciones dinamicamente por token durante la inferencia. Al no requerir dataset de calibracion, los pesos cuantizados son esencialmente una conversion directa de los originales, sin sesgo introducido por una muestra de calibracion. El resultado pasa de 7,9 GB a 4,8 GB. La ejecucion en FP8 requiere GPU NVIDIA con compute capability igual o superior a 8.9 (Ada, Hopper o Blackwell); en GPUs anteriores, vLLM y TGI de-cuantizan para poder ejecutar, perdiendo la ventaja de velocidad y memoria.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de lenguaje natural de propósito general, condicionado por el modelo base.
-- Capacidades multilingües: no disponibles en la información pública.
-- Soporte de tool calling / function calling: no disponible en la información pública.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información pública.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información pública.
+- Generacion de texto conversacional, segun la etiqueta `conversational` y el pipeline `text-generation`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), orientada a despliegue como servicio.
+- Ejecucion optimizada en vLLM, TGI y SGLang con soporte nativo de FP8.
+- Razonamiento, codigo, matematicas, vision, tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los metadatos no declaran idiomas.
 
 ## Casos de uso
 
-- Despliegue de chat conversacional en producción: el modelo puede servirse con vLLM (`vllm serve liodon-ai/lumi-4b-FP8`) en GPUs Ada/Hopper, aprovechando la reducción de memoria de 7,9 GB a 4,8 GB para alojar más réplicas o contextos más largos por GPU.
-- Asistentes integrados en aplicaciones web: al ser un modelo de 4B, cabe en GPUs de consumo de la serie RTX 40 (con soporte FP8 nativo), lo que permite prototipado local y despliegue en estaciones de trabajo sin infraestructura de datacenter.
-- Generación de texto en pipelines por lotes: el esquema FP8 dinámico reduce el ancho de banda de memoria en la carga de pesos, lo que puede aumentar el throughput en tareas de generación masiva con TGI o SGLang.
-- Fine-tuning posterior sobre la versión cuantizada: útil para adaptar el modelo a dominios concretos manteniendo la huella de memoria reducida (requiere verificar compatibilidad con el código personalizado del modelo base).
-- Evaluación comparativa de calidad FP8 vs BF16: la ausencia de calibración en este esquema permite medir directamente el impacto del casteo FP8 sobre las salidas del modelo original.
-- Servicio de inferencia en GPUs L4/L40S: estas GPUs, con compute capability 8.9, soportan FP8 nativo y son habituales en despliegues de coste moderado, lo que encaja con un modelo de 4B cuantizado.
+- Servicio de generacion de texto conversacional: el modelo puede exponerse como API mediante `vllm serve` y atender peticiones de chat multi-turno, aprovechando el formato compressed-tensors para cargar directamente en FP8.
+- Despliegue en GPUs de gama profesional con poca memoria: al ocupar 4,8 GB en disco y requerir menos VRAM que el checkpoint original, encaja en tarjetas como L4 o L40S con compute capability 8.9, habituales en entornos cloud de coste contenido.
+- Prototipado rapido de asistentes: el arranque con una sola linea en vLLM, TGI o SGLang permite levantar un endpoint funcional en minutos para validar flujos de producto antes de invertir en modelos mayores.
+- Backend de aplicaciones internas de redaccion y resumen: para tareas de generacion de texto sin requisitos de contexto extremo, el modelo ofrece un coste por inferencia bajo al ejecutarse en FP8.
+- Evaluacion comparativa de cuantizacion: sirve como referencia para medir la perdida de calidad de FP8 dinamico frente al modelo base ceia-research/lumi-4b en tareas propias.
+- Inferencia por lotes en pipelines de datos: con SGLang o vLLM se puede procesar volumen de textos (clasificacion generativa, extraccion, parafrasis) en GPUs Ada/Hopper aprovechando el throughput de FP8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,8 GB solo para pesos en FP8; el consumo total depende de la longitud de contexto y del tamaño de lote (no disponible un dato exacto del modelo base).
-- GPU recomendadas: NVIDIA con compute capability ≥ 8.9 para ejecución FP8 nativa, es decir, RTX 40-series, L4, L40S, H100, H200, B100, B200 y GB10.
-- En GPUs anteriores (A100, RTX 30-series), vLLM y TGI desquantizan para ejecutar, perdiendo el beneficio de velocidad y memoria de FP8.
-- Cabe en GPU de consumo: sí, en RTX 40-series con suficiente VRAM (el peso en FP8 es de 4,8 GB, más overhead de activaciones y KV cache).
-- Opciones de despliegue: vLLM (`vllm serve liodon-ai/lumi-4b-FP8`), Text Generation Inference (TGI) vía contenedor Docker, SGLang (`python -m sglang.launch_server --model-path liodon-ai/lumi-4b-FP8`) y transformers con `trust_remote_code`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: los pesos ocupan aproximadamente 4,8 GB; con cache KV y overhead de runtime, un despliegue realista parte de unos 8-10 GB de VRAM, aunque la cifra exacta depende de la longitud de contexto, que no se ha publicado.
+- GPU recomendadas: H100, H200, L40S, L4 y RTX 40-series (compute capability 8.9 o superior) para ejecucion nativa en FP8. Blackwell (B100, B200, GB10) tambien soportado.
+- GPUs consumer: si, en la familia RTX 40 (por ejemplo RTX 4090) gracias al soporte FP8 de Ada; en GPUs anteriores el runtime de-cuantiza y se pierde la ventaja.
+- Opciones de despliegue: vLLM (`vllm serve liodon-ai/lumi-4b-FP8`), Text Generation Inference (imagen oficial de TGI) y SGLang (`python -m sglang.launch_server`).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| liodon-ai/lumi-4b-FP8 | 3.973.556.832 | no disponible | FP8 dinámica | other | Hugging Face |
-| ceia-br/lumi-4b (base) | 3.973.556.832 | no disponible | BF16 (original) | other | Hugging Face |
-| Alternativas de 4B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| liodon-ai/lumi-4b-FP8 | 3.973.556.832 | no disponible | FP8 dinamico (compressed-tensors) | other | Hugging Face, 83 descargas |
+| ceia-research/lumi-4b (base) | no disponible (pesos originales 7,9 GB) | no disponible | sin cuantizar | other | Hugging Face |
+| Alternativas de ~4B en FP8 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría con datos verificables de parámetros, contexto y rendimiento.
+No se dispone de datos de rendimiento ni de especificaciones de modelos terceros comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a esta cuantizacion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información pública; al ser un modelo entrenado por CEIA-BR, pueden existir sesgos propios del corpus de entrenamiento no documentados.
-- Riesgo de alucinación: no cuantificado; como todo modelo generativo de 4B, es propenso a generar contenido plausible pero incorrecto, especialmente en dominios especializados.
-- Limitaciones de contexto e idioma: no documentadas; la ausencia de información sobre idiomas soportados impide garantizar un rendimiento multilingüe adecuado.
-- Restricciones de licencia: la licencia "other" obliga a revisar los términos del modelo base ceia-br/lumi-4b antes de cualquier uso comercial; no se garantiza permiso de uso comercial por defecto.
-- La ejecución FP8 requiere hardware con compute capability ≥ 8.9; en GPUs anteriores se pierde el beneficio de memoria y velocidad.
-- El modelo requiere `trust_remote_code` por el tag `nemotron_h`, lo que implica ejecutar código personalizado del repositorio; conviene auditar dicho código en entornos de producción.
-- El esquema FP8 dinámico no usa calibración, pero puede introducir degradación numérica en capas sensibles; se recomienda evaluar la calidad frente al modelo base en el dominio de uso concreto.
-- No se han publicado resultados de benchmarks que permitan comparar la calidad de esta versión con la del modelo original.
+- La licencia es "other": no se detallan en la informacion proporcionada los terminos exactos ni si se permite uso comercial; es imprescindible revisar la licencia del modelo base ceia-research/lumi-4b antes de desplegar en produccion.
+- La cuantizacion FP8 puede introducir degradacion de calidad respecto al modelo original; no se han publicado evaluaciones que la cuantifiquen.
+- La ejecucion en FP8 exige compute capability 8.9 o superior; en hardware anterior el runtime de-cuantiza y se pierden los beneficios de memoria y velocidad, con lo que el checkpoint pierde su proposito.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que impide evaluar su idoneidad para dominios sensibles.
+- El modelo tiene 83 descargas y 0 likes en el momento de la consulta, y la cuantizacion la firma un tercero (Liodon AI), no el autor original; conviene validar la fidelidad de la conversion antes de adoptarlo.
+- El tag `custom_code` implica que la carga requiere `trust_remote_code=True` en transformers, con el riesgo de seguridad asociado a ejecutar codigo del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/liodon-ai/lumi-4b-FP8
-- Modelo base: https://huggingface.co/ceia-br/lumi-4b
-- llm-compressor (herramienta de cuantización): https://github.com/vllm-project/llm-compressor
-- Perfil del autor: https://huggingface.co/liodon-ai
+- Modelo cuantizado: https://huggingface.co/liodon-ai/lumi-4b-FP8
+- Modelo base: https://huggingface.co/ceia-research/lumi-4b
+- Herramienta de cuantizacion (llm-compressor): https://github.com/vllm-project/llm-compressor
+- Perfil del autor de la cuantizacion: https://huggingface.co/liodon-ai
+- vLLM: https://github.com/vllm-project/vllm
+- Text Generation Inference: https://github.com/huggingface/text-generation-inference
+- SGLang: https://github.com/sgl-project/sglang

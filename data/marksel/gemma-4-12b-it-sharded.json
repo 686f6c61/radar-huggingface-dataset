@@ -24,8 +24,8 @@
   "trending_score": 0,
   "parameters": 11959730224,
   "parameters_human": "11.96B",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 23951705561,
+  "storage_human": "24.0 GB",
   "context_length": null,
   "base_model": "google/gemma-4-12B-it",
   "formats": [

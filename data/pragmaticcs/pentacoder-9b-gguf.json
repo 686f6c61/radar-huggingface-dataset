@@ -5,7 +5,7 @@
   "author": "pragmaticcs",
   "url": "https://huggingface.co/pragmaticcs/PentaCoder-9B-GGUF",
   "created_at": "2026-09-27T16:40:09.000Z",
-  "updated_at": "2026-11-13T09:43:21.000Z",
+  "updated_at": "2026-12-06T08:39:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1320,
+  "downloads_30d": 1008,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

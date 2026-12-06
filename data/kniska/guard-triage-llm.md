@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`kniska/guard-triage-llm` es un ajuste fino (fine-tuning) del modelo Llama 3 de 8.000 millones de parámetros, desarrollado por el usuario kniska y publicado en Hugging Face bajo licencia Apache 2.0. El nombre sugiere un uso orientado a la clasificación y triaje de contenido de seguridad (guard), aunque la model card no documenta explícitamente la tarea, el dataset ni el proceso de entrenamiento más allá de indicar que se usó Unsloth para acelerar el entrenamiento.
+Guard-triage-llm es un ajuste fino (fine-tuning) supervisado del modelo Llama 3 de 8.000 millones de parametros, publicado por el usuario kniska en Hugging Face. El modelo parte de la version cuantizada a 4 bits de Unsloth (`unsloth/llama-3-8b-bnb-4bit`) y se ha entrenado mediante SFT con la libreria TRL, acelerado con Unsloth. Su nombre sugiere un uso orientado al triaje de seguridad o moderacion, aunque la model card no documenta explicitamente el dataset ni la tarea concreta de entrenamiento.
 
-El modelo parte de `unsloth/llama-3-8b-bnb-4bit`, una versión de Llama 3 8B cuantizada en 4 bits para entrenamiento eficiente, y se distribuye en formato safetensors con un tamaño de repositorio de 0,2 GB. Está etiquetado únicamente para inglés y es compatible con transformers y text-generation-inference.
+Se trata de un modelo derivado de la familia Llama 3, con arquitectura transformer decoder-only, 8.030.261.248 parametros y una ventana de contexto nativa de 8.192 tokens (caracteristica de Llama 3 8B). El repositorio pesa 5,9 GB y se distribuye en formato safetensors con licencia Apache 2.0, lo que facilita su uso comercial sin restricciones adicionales.
 
-Se trata de un modelo de nicho, con cero descargas y un único "like" en el momento de la consulta, sin benchmarks publicados ni documentación técnica detallada. Su relevancia es limitada fuera del contexto específico para el que fue creado, y debe evaluarse con cautela antes de cualquier uso en producción.
+Su relevancia es limitada: se trata de un experimento de ajuste fino con muy poca traccion (76 descargas y 1 like en el momento de la consulta) y sin documentacion tecnica sobre el proceso de entrenamiento, los datos utilizados ni evaluaciones publicadas. Resulta util como referencia de un pipeline Unsloth + TRL sobre Llama 3, pero no como modelo de produccion sin una validacion previa exhaustiva.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3 8B) |
-| Parámetros totales | 8.000 millones (heredados del modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3 8B soporta 8.192 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantización | no disponible (el modelo base de entrenamiento estaba en 4 bits) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (Llama 3) |
+| Parametros totales | 8.030.261.248 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (nativa de Llama 3 8B; no confirmado en la model card) |
+| Tipos de cuantizacion | 4-bit (bitsandbytes) en el modelo base; pesos publicados en safetensors |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Llama 3 8B, un transformer decoder-only con atención multi-cabeza estándar. El entrenamiento se realizó partiendo de la versión `unsloth/llama-3-8b-bnb-4bit`, que aplica cuantización de 4 bits (bitsandbytes) para reducir los requisitos de memoria durante el fine-tuning. Según la model card, el entrenamiento fue "2x faster" gracias a Unsloth, una librería que optimiza el fine-tuning de modelos Llama mediante kernels personalizados y gestión eficiente de memoria.
+El modelo es un fine-tuning de Llama 3 8B, un transformer decoder-only denso con atencion multi-cabeza por grupos (GQA), activacion SwiGLU y normalizacion RMSNorm. El entrenamiento se realizo sobre la version del modelo base cuantizada a 4 bits con bitsandbytes y optimizada por Unsloth, empleando SFT (supervised fine-tuning) a traves de la libreria TRL. La model card indica que el entrenamiento fue "2x mas rapido" gracias a Unsloth, pero no especifica el numero de tokens de entrenamiento, la composicion del dataset, la duracion del ajuste ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO.
 
-No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o supervisión adicional. Tampoco se detalla ninguna innovación técnica más allá del uso de Unsloth y TRL (Transformer Reinforcement Learning) como herramientas de entrenamiento. La información disponible es insuficiente para evaluar la calidad o el propósito exacto del ajuste.
+No se documenta ninguna innovacion tecnica propia mas alla del uso de las herramientas mencionadas (Unsloth para eficiencia de entrenamiento y TRL para el pipeline de SFT). Tampoco se detalla si el ajuste se realizo con LoRA/QLoRA o con actualizacion completa de pesos, aunque el uso de la variante bnb-4bit como base apunta a un enfoque QLoRA.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada de Llama 3 8B.
-- Razonamiento y respuesta a instrucciones (presumiblemente, aunque no documentado).
-- Posible clasificación o triaje de contenido de seguridad, sugerido por el nombre del modelo, pero no confirmado en la model card.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generacion de texto en ingles, heredada de Llama 3 8B.
+- Razonamiento basico y respuesta a instrucciones, previsiblemente orientado a tareas de triaje o clasificacion de seguridad por el nombre del modelo.
+- Generacion de codigo y matematicas basicas (capacidad heredada del modelo base, no confirmada tras el ajuste).
+- Soporte de tool calling y function calling: no confirmado en la model card; Llama 3 8B base no lo soporta de forma nativa.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Triaje de contenido de seguridad: si el nombre del modelo refleja su propósito, podría usarse para clasificar o priorizar alertas de moderación, aunque no hay documentación que lo confirme.
-- Generación de texto general en inglés: al estar basado en Llama 3 8B, puede emplearse para tareas de generación y respuesta a preguntas en inglés.
-- Prototipado rápido: su tamaño (8B) y formato safetensors permiten desplegarlo en entornos con una sola GPU para pruebas de concepto.
-- Investigación sobre fine-tuning: útil como ejemplo de ajuste fino con Unsloth y TRL sobre Llama 3 8B.
-- Evaluación comparativa de modelos ajustados: puede servir como referencia en estudios sobre modelos pequeños ajustados para tareas específicas.
-- Despliegue con text-generation-inference: compatible con TGI, lo que facilita su integración en infraestructuras de inferencia existentes.
+- Triaje de alertas de seguridad: el modelo puede clasificar y priorizar eventos o reportes de seguridad en ingles, coherente con su nombre y su ajuste supervisado, aunque requiere validacion con datos propios antes de desplegarlo.
+- Clasificacion de contenido para moderacion: uso como clasificador de texto en pipelines de moderacion, aprovechando la ventana de 8.192 tokens para analizar documentos o conversaciones completas.
+- Prototipado rapido de asistentes especializados: al estar ajustado con Unsloth y TRL, sirve como plantilla para reproducir el pipeline de fine-tuning sobre Llama 3 con bajo coste de GPU.
+- Filtrado previo en sistemas RAG: el modelo puede actuar como primera etapa de triaje para descartar o etiquetar fragmentos recuperados antes de pasarlos a un modelo mayor.
+- Generacion de resumenes de incidentes: con contexto de 8K tokens puede condensar logs o informes en ingles para revision humana.
+- Experimentacion academica: como caso de estudio de ajuste fino eficiente con QLoRA sobre Llama 3 8B, util para investigacion sobre tecnicas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; para un modelo de 8B en FP16 se requieren aproximadamente 16 GB, y en cuantización de 4 bits unos 5-6 GB, pero no se confirma el formato de los pesos distribuidos.
-- GPU recomendadas: no disponible; por tamaño, cabría en GPUs consumer como RTX 3090 o RTX 4090 (24 GB) en FP16, o en GPUs con 8 GB en cuantización de 4 bits.
-- ¿Cabe en consumer GPU?: probablemente sí, en GPUs con al menos 8 GB si se cuantiza, pero no está documentado.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), y potencialmente llama.cpp u Ollama si se generan cuantizaciones GGUF (no disponibles en el repositorio).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16: aproximadamente 16 GB (8B parametros a 2 bytes por parametro).
+- VRAM estimada en cuantizacion 4-bit (GGUF/AWQ/GPTQ): aproximadamente 5-6 GB.
+- GPU recomendadas: A100 40 GB o H100 para FP16 con contexto completo; RTX 4090 (24 GB) para FP16 sin problemas; RTX 3090 o RTX 4080 para 4-bit.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores con cuantizacion 4-bit; en RTX 4090 en FP16.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversion a GGUF), dado que el repo incluye tags de TGI y transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| kniska/guard-triage-llm | 8B | no disponible | Apache 2.0 | Hugging Face |
-| meta-llama/Meta-Llama-3-8B | 8B | 8.192 tokens | Llama 3 Community License | Hugging Face |
-| mistralai/Mistral-7B-Instruct-v0.3 | 7B | 32.768 tokens | Apache 2.0 | Hugging Face |
-| google/gemma-7b-it | 7B | 8.192 tokens | Gemma Terms of Use | Hugging Face |
+| kniska/guard-triage-llm | 8,03 B | 8.192 (nativa Llama 3) | Apache 2.0 | Hugging Face, 76 descargas |
+| meta-llama/Meta-Llama-3-8B | 8,03 B | 8.192 | Llama 3 Community License | Hugging Face, ampliamente usado |
+| mistralai/Mistral-7B-Instruct-v0.2 | 7,24 B | 32.768 | Apache 2.0 | Hugging Face, muy extendido |
+| google/gemma-7b-it | 8,54 B | 8.192 | Gemma Terms of Use | Hugging Face |
 
-La comparativa se basa en el modelo base y alternativas de tamaño similar; no hay datos de rendimiento del modelo ajustado para comparar benchmarks.
+El modelo se diferencia de sus alternativas principalmente por ser un ajuste fino especifico sin evaluaciones publicadas; frente a Llama 3 8B base o Mistral 7B Instruct, carece de benchmarks que permitan comparar su rendimiento real.
 
 ## Limitaciones y advertencias
 
-- No hay documentación sobre el dataset de entrenamiento, lo que impide evaluar sesgos o calidad.
-- Riesgo de alucinación inherente a los modelos Llama 3 8B, sin mitigaciones documentadas.
-- Soporte únicamente en inglés, lo que limita su uso en otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Llama 3 tiene su propia licencia comunitaria que puede imponer restricciones adicionales; conviene verificar la compatibilidad.
-- Modelo con cero descargas y sin validación externa: no hay evidencia de su calidad o robustez en producción.
-- El propósito exacto (guard/triage) no está documentado, por lo que su idoneidad para tareas de seguridad es especulativa.
-- No se especifica la longitud de contexto efectiva tras el ajuste, que podría diferir de la del modelo base.
+- Ausencia total de documentacion sobre el dataset de entrenamiento, lo que impide evaluar sesgos y calidad del ajuste.
+- Riesgo elevado de alucinacion y de comportamiento impredecible al no haberse publicado evaluaciones.
+- Capacidad limitada al ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Ventana de contexto de 8.192 tokens, inferior a la de alternativas como Mistral 7B (32K).
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Llama 3 conviene revisar las obligaciones de la Llama 3 Community License del modelo original.
+- Modelo con muy poca validacion comunitaria (76 descargas, 1 like): no recomendado para produccion sin una evaluacion propia exhaustiva.
+- El ajuste se realizo sobre una base cuantizada a 4 bits, lo que puede introducir perdida de precision respecto al modelo original.
 
 ## Enlaces
 
-- [Hugging Face: kniska/guard-triage-llm](https://huggingface.co/kniska/guard-triage-llm)
-- [Unsloth (GitHub)](https://github.com/unslothai/unsloth)
-- [TRL (GitHub)](https://github.com/huggingface/trl)
-- [Modelo base: unsloth/llama-3-8b-bnb-4bit](https://huggingface.co/unsloth/llama-3-8b-bnb-4bit)
+- Modelo en Hugging Face: https://huggingface.co/kniska/guard-triage-llm
+- Modelo base: https://huggingface.co/unsloth/llama-3-8b-bnb-4bit
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- TRL (libreria de entrenamiento): https://github.com/huggingface/trl

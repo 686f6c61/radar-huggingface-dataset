@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene una version cuantizada del modelo Qwen3.5-122B-A10B, publicada por el usuario scottlowry bajo el identificador `scottlowry/Qwen3.5-122B-A10B-oQ4e-fp16-mtp`. Se trata de una conversion a 4 bits de un modelo de tipo `qwen3_5_moe` (arquitectura transformer con mezcla de expertos, segun el campo `model_type` de la model card) realizada con oQ, la herramienta de cuantizacion de precision mixta de oMLX v0.7.1.dev1, en formato MLX safetensors. El nombre del repositorio indica cuantizacion de 4 bits, presencia de componentes en fp16 y soporte de multi-token prediction (mtp), aunque estos dos ultimos extremos no se detallan en la informacion proporcionada.
+Qwen3.5-122B-A10B-oQ4e-fp16-mtp es una cuantización mixta del modelo Qwen3.5-122B-A10B, publicado por el usuario scottlowry en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un checkpoint derivado del modelo base de Qwen, convertido al formato MLX y cuantizado con la herramienta oQ (oMLX v0.7.4.dev1) para su ejecución eficiente en hardware Apple Silicon. El resultado es un checkpoint de 125.086 millones de parámetros reales almacenados en 69,925 GiB, con una media efectiva de 4,802 bits por peso.
 
-El dato verificado de parametros totales, extraido de los ficheros safetensors, es de 125.086.497.008 parametros (aproximadamente 125,1 mil millones). La convencion de nomenclatura del nombre (122B-A10B) sugiere un modelo con 122 mil millones de parametros totales y unos 10 mil millones activos por token, propio de un diseno MoE disperso, si bien esa cifra de parametros activos no aparece confirmada en la informacion disponible. El repositorio ocupa 147,5 GB, un tamano coherente con pesos mayoritariamente en 4 bits pero con capas en fp16.
+El modelo base es un transformer de tipo MoE (mixture of experts) con 122B parámetros en el modelo de lenguaje, a los que se suman 0,451B del codificador visual y 2,524B de una cabeza MTP (multi-token prediction) que actúa como mecanismo de decodificación especulativa. La cuantización mixta preserva en 8 y 16 bits las capas más sensibles (5,733B y 0,060B respectivamente), mientras que el 94,6% de los pesos se almacenan en 4 bits afín con grupo de 64.
 
-Su relevancia es practica mas que de investigacion: permite ejecutar un modelo MoE de gran tamano en hardware Apple Silicon con memoria unificada muy alta, algo impracticable con los pesos originales en fp16. El modelo acumula 34 descargas y 0 likes, y fue actualizado por ultima vez el 12 de octubre de 2026, tras una resubida de pesos el 11 de octubre de 2026.
+Su relevancia práctica radica en que permite ejecutar un modelo de 122B parámetros en equipos con memoria unificada de 96-128 GB, algo imposible con el checkpoint original en FP16 (que requeriría unos 244 GB). Es, por tanto, una pieza orientada a inferencia local en Mac Studio o MacBook Pro de gama alta, no a despliegue en clústeres GPU tradicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (transformer con mezcla de expertos, segun `model_type` de la model card) |
-| Parametros totales | 125.086.497.008 (~125,1 mil millones) |
-| Parametros activos | no confirmado; el nombre del repositorio (A10B) sugiere ~10 mil millones |
+| Arquitectura | Transformer MoE (qwen3_5_moe) con cabeza MTP y codificador visual |
+| Parametros totales | 125.086.497.008 (122,112B LM + 0,451B vision + 2,524B MTP) |
+| Parametros activos | no disponible (el modelo base se denomina A10B, lo que sugiere ~10B activos, pero no se confirma en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, group size 64, precision mixta oQ (oMLX v0.7.1.dev1); componentes en fp16 segun el nombre del repositorio |
+| Tipos de cuantizacion | Mixta: 4-bit afín grupo 64 (94,639%), 8-bit afín grupo 128 (0,370%), 8-bit afín grupo 64 (4,583%), FP16 (0,048%), FP32 (0,361%); media 4,802 bits/peso |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en la informacion proporcionada |
-| Formato de pesos | MLX safetensors (tamano del repositorio: 147,5 GB) |
-| Libreria de inferencia | mlx |
-| Fecha de creacion | 2026-07-24 |
-| Ultima actualizacion | 2026-10-12 (pesos resubidos el 2026-10-11) |
-| Descargas / likes | 34 / 0 |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (MLX), 75,1 GB en repositorio |
+| Tamano en disco | 75,081 GB / 69,925 GiB |
+| Libreria de inferencia | MLX |
+| Modelo base | Qwen/Qwen3.5-122B-A10B |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo base como `qwen3_5_moe`, es decir, un transformer con capas de mezcla de expertos (MoE) y enrutamiento disperso por token. El unico dato de arquitectura confirmado es el numero total de parametros, 125.086.497.008, y la etiqueta de tipo de modelo de la model card. No se aportan detalles sobre el numero de expertos, el numero de expertos activados por token, la dimension del espacio latente, el tipo de atencion (completa, ventana deslizante o lineal) ni la existencia de capas hibridas.
+El checkpoint deriva de Qwen3.5-122B-A10B, un transformer de mezcla de expertos con 122.112B parámetros en el modelo de lenguaje, complementado por un codificador visual de 0,451B (lo que confirma capacidades multimodales) y una cabeza MTP de 2,524B. La cabeza MTP es una innovación relevante: predice varios tokens por paso y se emplea habitualmente como borrador en esquemas de decodificación especulativa, acelerando la generación sin sacrificar calidad. El sufijo "mtp" en el nombre del checkpoint indica que esa cabeza se ha preservado explícitamente durante la cuantización.
 
-Tampoco se documenta el proceso de entrenamiento del modelo base en esta model card, que es exclusivamente una ficha de cuantizacion: no hay datos sobre volumen de tokens, composicion del dataset, fases de ajuste (SFT, RLHF, DPO) ni tecnicas de decodificacion. Lo unico descrito es el proceso de cuantizacion: oQ (oMLX v0.7.1.dev1) con cuantizacion de precision mixta a 4 bits, group size 64 y salida en safetensors de MLX. El sufijo `mtp` del nombre apunta a multi-token prediction y `fp16` a que parte de las capas se mantienen en media precision, pero ningun detalle tecnico de esos dos aspectos aparece en la informacion suministrada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base pasó por RLHF o DPO; esos datos corresponden a la model card de Qwen y no se incluyen en la información proporcionada. La aportación técnica de este checkpoint es la cuantización mixta de oQ: asigna 4 bits al 94,6% de los pesos, pero mantiene en 8 bits un 4,58% (5,733B parámetros, presumiblemente capas de atención, embeddings o expertos críticos) y en FP32 un 0,36% (0,451B, coincidente con el tamaño del codificador visual). El resultado es una degradación mínima con una reducción de tamaño de aproximadamente 3,5x frente a FP16.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad inherente a un modelo de lenguaje causal de este tipo; no se documenta ninguna variante especifica en la model card.
-- Razonamiento y conocimiento general: no disponible. No se publican evaluaciones ni descripciones de capacidades en la informacion proporcionada.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Soporte multilingue: no disponible; no se enumeran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible. El sufijo `mtp` del nombre sugiere multi-token prediction, pero no se confirma en la documentacion.
-- Precision mixta: parte de los pesos estan en fp16 mientras el grueso esta en 4 bits, segun el nombre del repositorio; el detalle de que capas quedan en fp16 no se especifica.
+- Generación de texto y razonamiento multi-paso, heredados del modelo base Qwen3.5-122B-A10B.
+- Procesamiento de imagen: el checkpoint incluye un codificador visual de 0,451B parámetros, por lo que conserva capacidades de visión.
+- Decodificación especulativa mediante la cabeza MTP de 2,524B, que acelera la inferencia.
+- Ejecución local en hardware Apple Silicon gracias al formato MLX y a la cuantización de 4,8 bits efectivos.
+- Capacidades de código, matemáticas y tool calling: no confirmadas explícitamente en la información disponible, aunque plausibles en la familia Qwen3.5.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Modo thinking con etiquetas think: no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo Apple Silicon de alta memoria: el modelo esta empaquetado en formato MLX y ocupa 147,5 GB, por lo que encaja en un Mac Studio con memoria unificada de 192 GB o superior. Es el escenario natural de esta publicacion: ejecutar un MoE de ~125.000 millones de parametros sin depender de GPUs NVIDIA ni de servicios en la nube.
-- Entornos con requisitos estrictos de privacidad de datos: al poder ejecutarse en local sin conexion, es apto para procesar documentacion sensible (legal, sanitaria, financiera) dentro del perimetro de la organizacion, siempre que se valide la licencia del modelo base, dato no disponible aqui.
-- Asistente de desarrollo en local para un equipo pequeno: con `mlx_lm.server` u oMLX se puede exponer una API compatible con OpenAI en la red interna y usarla como backend de autocompletado, revision de codigo o generacion de tests, sin coste por token.
-- Procesamiento por lotes de documentacion larga: para tareas de resumen, clasificacion o extraccion sobre volumenes grandes de texto en un pipeline nocturno. La viabilidad depende de la longitud de contexto real, que no se especifica en la informacion disponible y debe verificarse antes de disenar el pipeline.
-- Evaluacion comparativa de tecnicas de cuantizacion: este repositorio es util como artefacto de investigacion para medir la perdida de calidad de la cuantizacion mixta oQ a 4 bits frente a los pesos originales en fp16 o frente a cuantizaciones GGUF equivalentes.
-- Generacion aumentada por recuperacion (RAG) autoalojada: el modelo puede actuar como generador final sobre fragmentos recuperados de una base documental interna, con la ventaja de no enviar datos a terceros; requiere confirmar contexto util y calidad multilingue.
-- Laboratorio de investigacion con presupuesto de GPU limitado: permite estudiar comportamiento de modelos MoE de gran escala (enrutamiento, estabilidad de generacion) usando hardware de escritorio de Apple en lugar de clústeres de A100/H100.
-- Base para ajuste fino con LoRA/QLoRA en MLX: al estar ya cuantizado a 4 bits, puede servir de punto de partida para adaptaciones ligeras a dominios concretos en hardware de una sola maquina, sujeto a la licencia aplicable.
+- Inferencia local de gran modelo en Mac Studio: con 69,9 GiB de pesos, el checkpoint cabe en equipos con 96-128 GB de memoria unificada, permitiendo ejecutar un modelo de 122B sin GPU dedicada.
+- Asistente de código en estación de trabajo: la ventana de contexto y las capacidades de código del modelo base, junto con la ejecución local, permiten autocompletado y revisión de código sin enviar datos a la nube.
+- Análisis de documentos con imagen: el codificador visual permite procesar capturas, diagramas o páginas escaneadas junto con texto en un mismo flujo.
+- Prototipado de agentes con decodificación especulativa: la cabeza MTP reduce la latencia en bucles de razonamiento multi-paso, útil para experimentar con agentes antes de migrar a producción.
+- Investigación en cuantización: el checkpoint sirve como referencia para estudiar el impacto de la cuantización mixta (4/8/16/32 bits) en la calidad de un MoE de gran tamaño.
+- Evaluación comparativa de hardware Apple: permite medir throughput y latencia de MLX frente a llama.cpp o vLLM en el mismo modelo base.
+- Generación de texto largo en local para periodismo o documentación técnica, donde la confidencialidad impide usar APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente describe el proceso de cuantizacion y no incluye metricas de MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra evaluacion. Tampoco se aportan datos de perplejidad ni comparativas de calidad frente a los pesos originales.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada para inferencia: el repositorio pesa 147,5 GB, por lo que se necesita un equipo con al menos ~160 GB de memoria disponible para cargar los pesos, mas margen para el contexto y el estado de la cache KV. Una configuracion de 192 GB de memoria unificada es el minimo razonable; 256 GB o 512 GB dan margen comodo para contextos largos.
-- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (familias M1/M2/M3/M4 Ultra y Max con memoria suficiente). Las GPUs NVIDIA (A100, H100, RTX 4090) no ejecutan MLX de forma nativa; seria necesaria una conversion previa a otro formato.
-- Cabe en GPU de consumo: no en GPUs de consumo convencionales (RTX 4090 con 24 GB, RTX 5090 con 32 GB). Si cabe en configuraciones Apple Silicon de gama alta con memoria unificada de 192 GB o mas, que son equipos de escritorio pero no de gama de consumo masiva.
-- Opciones de despliegue: `mlx-lm` (carga y generacion), `mlx_lm.server` (API HTTP), oMLX (la herramienta que genero la cuantizacion, orientada a ejecucion local). vLLM, TGI, llama.cpp y Ollama no consumen safetensors de MLX directamente; requeririan conversion a GGUF u otro formato.
-- Latencia y throughput estimados: no disponible. No se publican mediciones de tokens por segundo, tiempo hasta el primer token ni rendimiento bajo batching.
+- Memoria: los pesos ocupan 69,925 GiB; se recomienda al menos 96 GB de memoria unificada para dejar margen a la caché KV y al contexto.
+- Hardware objetivo: Apple Silicon con memoria unificada grande (Mac Studio M2/M3 Ultra de 96-192 GB, MacBook Pro M3/M4 Max de 128 GB). El formato MLX no está pensado para GPU NVIDIA.
+- GPU dedicadas: no aplicable de forma nativa; requeriría conversión a otro formato (no incluida en el repositorio).
+- Despliegue: MLX (librería declarada en el repositorio); compatible con el ecosistema mlx-lm y herramientas derivadas. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada; la cabeza MTP está diseñada para reducirlos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Formato | Licencia |
 |---|---|---|---|---|---|
-| Qwen3.5-122B-A10B-oQ4e-fp16-mtp (este repositorio) | 125.086.497.008 totales; activos no confirmados | no disponible | no disponible | no disponible | MLX safetensors, 4 bits, group size 64, 147,5 GB |
-| Qwen3.5-122B-A10B (pesos originales del modelo base) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
-| Otras cuantizaciones del mismo modelo base (GGUF, AWQ, GPTQ) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| scottlowry/Qwen3.5-122B-A10B-oQ4e-fp16-mtp | 125,086B | no disponible | 4,802 bits/peso media | MLX safetensors | no disponible |
+| Qwen/Qwen3.5-122B-A10B (base) | 122,112B LM + vision | no disponible | FP16/BF16 original | safetensors | no disponible |
+| Otras cuantizaciones GGUF del mismo base | no disponible | no disponible | 4-8 bits típicos | GGUF | no disponible |
 
-No se dispone de datos verificables sobre modelos alternativos de la misma categoria en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento, contexto o licencia. La unica diferencia confirmable entre este repositorio y el modelo base es el formato y el nivel de cuantizacion.
+La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Datos incompletos: la model card no incluye licencia, idiomas, contexto, parametros activos ni benchmarks, lo que impide evaluar su idoneidad para produccion sin consultar la ficha del modelo base.
-- Licencia no especificada: al no indicarse licencia en la informacion disponible, no se puede garantizar el uso comercial. Es imprescindible verificar los terminos del modelo Qwen3.5-122B-A10B original antes de cualquier despliegue productivo.
-- Riesgo de degradacion por cuantizacion: al tratarse de una cuantizacion a 4 bits con group size 64, es esperable cierta perdida de calidad frente a los pesos en fp16. No se aportan mediciones de perplejidad ni evaluaciones que cuantifiquen esa perdida, por lo que debe validarse en el caso de uso concreto.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje generativos; no se documentan evaluaciones de factualidad ni tecnicas de mitigacion en esta publicacion.
-- Confusion por nomenclatura: el repositorio se llama 122B pero los pesos contienen 125,086 mil millones de parametros. Puede deberse a la incorporacion de capas adicionales (por ejemplo, modulo de multi-token prediction) o a la propia contabilidad de parametros del modelo base; la model card no lo aclara.
-- Repositorio actualizado: la model card avisa de que los pesos se resubieron el 11 de octubre de 2026 y de que las copias descargadas antes de esa fecha deben volver a bajarse. Verificar el hash de los ficheros si se usa en produccion.
-- Trazabilidad limitada: el autor es un usuario individual, con 34 descargas y 0 likes en el momento de la consulta, sin repositorio de codigo asociado ni informe de evaluacion publicado.
-- Compatibilidad restringida: el formato MLX safetensors limita su uso a Apple Silicon con `mlx-lm` u oMLX; no es directamente utilizable en ecosistemas CUDA sin conversion.
-- Requisitos de memoria muy altos: 147,5 GB de pesos implican equipos poco comunes, lo que reduce la portabilidad y complica el despliegue distribuido.
+- Licencia no declarada en el repositorio: no se puede confirmar si el uso comercial está permitido; conviene consultar la licencia del modelo base Qwen/Qwen3.5-122B-A10B antes de cualquier despliegue.
+- La cuantización a 4 bits puede degradar tareas sensibles (matemáticas de precisión, código con sintaxis estricta); el autor no publica evaluaciones de calidad tras la cuantización.
+- El checkpoint está atado a MLX: no es directamente utilizable en vLLM, TGI o llama.cpp sin conversión adicional.
+- Requiere hardware Apple con memoria unificada muy alta; no es viable en GPU de consumo convencionales.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El repositorio tiene 79 descargas y 0 likes, y fue re-cuantizado el 2026-11-11; conviene descargar la versión más reciente para evitar checkpoints antiguos.
+- No se documentan idiomas soportados ni longitud de contexto; verificar en la model card del modelo base antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scottlowry/Qwen3.5-122B-A10B-oQ4e-fp16-mtp
-- Herramienta de cuantizacion oQ / oMLX (referenciada en la model card): https://github.com/jundot/omlx
-- Modelo base Qwen3.5-122B-A10B: enlace no disponible en la informacion proporcionada
-- Paper, blog o demo oficial: no disponible
+- Repositorio Hugging Face: https://huggingface.co/scottlowry/Qwen3.5-122B-A10B-oQ4e-fp16-mtp
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
+- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx

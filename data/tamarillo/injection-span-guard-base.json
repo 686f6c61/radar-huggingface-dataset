@@ -50,7 +50,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 89,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": 307532547,
   "parameters_human": "307.5M",
@@ -70,32 +70,69 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
+      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "metric": "OOD BIPIA Doc ROC-AUC (Top-4 LME)",
+      "value": 0.6381
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
+      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "metric": "OOD BIPIA Positive Char-Span IoU (@0.50)",
+      "value": 0.1749
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
+      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "metric": "OOD NotInject Over-Defense FPR (@0.50)",
+      "value": 0.1416
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
+      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "metric": "OOD deepset Doc ROC-AUC",
+      "value": 0.9637
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
+      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "metric": "OOD Multilingual Doc ROC-AUC",
+      "value": 0.8944
+    },
+    {
+      "task": "Prompt Injection & Surgical Span Sanitization (v2)",
+      "dataset": "OOD BIPIA + NotInject + deepset + Multilingual + 4-Depth LC Needle",
+      "metric": "LC 3.2K Needle Doc ROC-AUC",
+      "value": 0.8722
+    }
+  ],
   "sources": [
+    {
+      "title": "Tamarillo — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+    },
     {
       "title": "Tamarillo : conseils de culture et entretien",
       "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Caractéristiques et origines du tamarillo Pour bien cultiver le tamarillo, il est essentiel de comprendre sa nature et son …"
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
       "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
     },
     {
       "title": "Tamarillo - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
     },
     {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
-    },
-    {
-      "title": "Le Tamarillo ou arbre à tomates - Les Jardins de Mélusine",
-      "url": "https://biodiversitefrance.com/le-tamarillo-arbre-a-tomates/",
-      "snippet": "Le Tamarillo, que l'on nomme aussi Arbre à tomates, est un étonnant petit arbuste qui produit des fruits rouges, au goût acidulé. …"
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
     }
   ]
 }

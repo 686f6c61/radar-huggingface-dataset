@@ -2,87 +2,95 @@
 
 ## Resumen
 
-El modelo `gemma4-26b-a4b-mopd-merged-student-78steps`, publicado por el usuario AlexHung29629 en Hugging Face, es un derivado de la familia Gemma 4 con arquitectura de mezcla de expertos (MoE), según indican sus etiquetas y el patrón de nomenclatura "26b-a4b" (26 mil millones de parámetros totales, aproximadamente 4 mil millones activos). El checkpoint se presenta como un "student" destilado mediante un pipeline que combina GRPO (Group Relative Policy Optimization), destilación on-policy (OPD) y técnicas de fusión de modelos (DARE y TIES), con un total de 78 pasos de entrenamiento registrados en el nombre.
+Gemma4-26B-A4B MOPD student 78 steps es un checkpoint de investigación publicado por AlexHung29629, derivado de la familia Gemma 4 de Google. No es un modelo entrenado desde cero, sino un estudiante de destilación multi-profesor (MOPD, *multi-teacher on-policy distillation*) inicializado a partir de una fusión de parámetros DARE-TIES de dos modelos profesores. El objetivo del experimento es evaluar si una inicialización por merge mejora la estabilidad del entrenamiento por refuerzo frente a una inicialización SFT convencional.
 
-El modelo está orientado a tareas multimodales de imagen-texto a texto (`image-text-to-text`) y a uso conversacional y agéntico, con etiquetas que mencionan PinchBench y capacidades de agente. Su relevancia radica en que ejemplifica una tendencia actual: la construcción de modelos derivados mediante post-entrenamiento (RL y destilación) sobre arquitecturas abiertas de gran tamaño, empaquetados con licencia Apache 2.0. No obstante, se trata de un checkpoint de investigación con cero descargas y cero "likes" en el momento de la consulta, sin documentación publicada sobre datos de entrenamiento ni resultados de evaluación.
+El modelo parte de `google/gemma-4-26B-A4B-it`, una arquitectura MoE con 25.805.936.206 parámetros totales y, según la nomenclatura A4B, aproximadamente 4.000 millones de parámetros activos por token. El entrenamiento se realizó con NeMo-RL y NeMo-Gym sobre 1261 prompts de PinchBench, un benchmark de tareas agénticas, usando recompensa de un juez externo y decodificación con contexto de rollout de 131.072 tokens.
 
-El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, que ocupan 50,5 GB en formato safetensors.
+Su relevancia es metodológica, no de producto: documenta una receta completa (GRPO, OPD, ICE-POP con importance sampling truncado, DARE-TIES) sobre hardware H100 y publica las curvas de recompensa. La torre de visión conserva los pesos congelados del modelo base; solo la pila de texto recibió los pesos entrenados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), familia Gemma 4 (según etiquetas) |
-| Parametros totales | 25.233.141.790 (≈25,2 B) |
-| Parametros activos | ≈4 B (inferido del sufijo "a4b"; no confirmado en documentación) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni otras variantes) |
+| Arquitectura | Transformer MoE (familia Gemma 4, variante A4B) con torre de visión |
+| Parametros totales | 25.805.936.206 |
+| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B, sin cifra oficial en la informacion) |
+| Longitud de contexto | 131.072 tokens (contexto de rollout usado en entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16/safetensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE) de la familia Gemma 4, con 25,2 mil millones de parámetros totales y, presumiblemente, alrededor de 4 mil millones activos por token, a juzgar por el sufijo "a4b" del identificador. El modelo es multimodal: la pipeline declarada es `image-text-to-text`, por lo que incorpora codificación de imagen además del decodificador de texto. No se dispone de información publicada sobre el número de tokens de entrenamiento, la composición del dataset ni la configuración exacta de los expertos.
+El modelo es un transformer con mezcla de expertos (MoE) de la familia Gemma 4, modalidad image-text-to-text. El estudiante se inicializó mediante una fusión DARE-TIES con tasa de descarte 0,5 de dos profesores: `AlexHung29629/gemma4-26b-a4b-pinchbench-meeting02-96steps` (especializado en reuniones) y `JohnCheng/gemma-4-26b-ebft-sft-rl-st200` (generalista). Los vectores de tarea se calcularon contra `google/gemma-4-26B-A4B-it`. Los tensores idénticos entre profesores se conservaron sin cambios, mientras que el router MoE, los embeddings y las normas se promediaron sin descarte, con semilla determinista por tensor.
 
-El proceso de post-entrenamiento se deduce del nombre y de las etiquetas: se trata de un modelo "student" obtenido mediante destilación on-policy (OPD) y optimización con GRPO, con un total de 78 pasos. Las etiquetas `dare` y `ties` indican que se aplicaron técnicas de fusión de modelos (DARE para poda y reescalado de deltas de pesos, TIES para resolver interferencias entre checkpoints fusionados). El resultado es un checkpoint fusionado que combina las capacidades de un modelo profesor con las del estudiante entrenado por RL. No hay información pública sobre la receta exacta, los hiperparámetros ni el modelo profesor utilizado.
+El entrenamiento consistió en 78 pasos de destilación on-policy con logprobs de los profesores sobre tokens muestreados, con una ventaja estilo REINFORCE y muestreo de importancia truncado ICE-POP (ratio 5,0, mínimo 0,2). Se usaron 1261 prompts de entrenamiento de PinchBench (meeting_02 y general), 32 prompts por paso con un rollout, dos épocas. Hiperparámetros: learning rate constante de 1e-6, weight decay 0,01, micro-batch empaquetado de 32.768 tokens, bf16. La recompensa provino de un juez PinchBench (gpt-5.4-mini) en escala 0-1. La infraestructura fue un job SLURM de 8 nodos H100 (2 para rollout vLLM, 4 para el estudiante Megatron, 2 para profesores), con CP8/EP8 tanto en estudiante como en profesores. Solo se actualizó la pila de texto; la torre de visión quedó congelada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational`.
-- Procesamiento de imagen y texto de entrada (`image-text-to-text`), lo que habilita tareas de descripción, respuesta a preguntas visuales y razonamiento sobre imágenes.
-- Comportamiento agéntico y uso de herramientas, según las etiquetas `agent` y `pinchbench`.
-- Razonamiento multi-paso orientado a tareas, derivado del entrenamiento con GRPO.
-- Capacidades multilingües: no documentadas explícitamente; los idiomas soportados figuran como no disponibles.
-- No se documentan modos de "thinking", audio ni otras modalidades más allá de imagen y texto.
+- Generación de texto conversacional multi-turno, orientada a tareas agénticas.
+- Razonamiento multi-paso y ejecución de tareas de agente (entorno OpenClaw, tareas PinchBench).
+- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque la torre de visión no fue entrenada en este run.
+- Capacidad de seguir instrucciones heredada del modelo base Gemma 4 instruct.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque el entrenamiento agéntico lo hace plausible.
+- Capacidades multilingües: no disponible.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: el modelo puede recibir una imagen junto con una pregunta y mantener una conversación multi-turno sobre ella, adecuado para soporte técnico donde el usuario adjunta capturas de pantalla.
-- Automatización de atención al cliente con contexto visual: gestión de tickets que incluyen imágenes (productos dañados, errores en pantalla) combinando comprensión visual y generación de respuestas.
-- Agente para tareas de oficina: uso del soporte agéntico y de tool calling para encadenar acciones como consultar APIs, resumir documentos y redactar correos.
-- Extracción de información de documentos escaneados: al ser image-text-to-text, puede procesar facturas o formularios fotografiados y devolver campos estructurados.
-- Evaluación de razonamiento visual en investigación: útil como checkpoint de referencia para estudiar el efecto de GRPO y la destilación on-policy sobre un MoE multimodal.
-- Prototipado de asistentes con acceso a herramientas en entornos de investigación, dado que la licencia Apache 2.0 facilita la experimentación sin restricciones de uso comercial.
-- Generación de descripciones accesibles de imágenes en pipelines de publicación de contenido, siempre que se valide la calidad con evaluación humana.
+- Investigación en destilación on-policy: sirve como referencia reproducible de una receta MOPD con fusión de profesores, útil para comparar estabilidad de recompensa entre inicializaciones por merge y por SFT.
+- Evaluación de técnicas de model merging: el checkpoint permite analizar el efecto de DARE-TIES con descarte 0,5 sobre el router MoE y los embeddings en tareas agénticas.
+- Automatización de tareas de reuniones: el profesor de origen está especializado en meeting_02, por lo que el estudiante hereda capacidad para resumir, extraer acuerdos y generar actas a partir de transcripciones largas, aprovechando el contexto de 131.072 tokens.
+- Agentes conversacionales con contexto extenso: permite mantener hilos de conversación con historiales de decenas de miles de tokens sin truncamiento agresivo.
+- Prototipado de pipelines agénticos: integrable con NeMo-Gym y entornos tipo OpenClaw para experimentar con recompensas basadas en juez.
+- Análisis de documentos con imagen: al conservar la torre de visión del base, puede procesar capturas o diapositivas junto a texto, aunque con calidad de visión no ajustada al dominio.
+- Baseline para ablaciones de RL: su curva de recompensa publicada (media de 0,673 en los últimos 10 pasos) sirve como punto de comparación frente a otras inicializaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las etiquetas mencionan `pinchbench`, pero no se aportan cifras ni metodología.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la recompensa de entrenamiento del juez PinchBench:
+
+| Paso | 1 | 8 | 16 | 24 | 32 | 40 | 48 | 56 | 64 | 72 | 78 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Recompensa media | 0,629 | 0,649 | 0,690 | 0,728 | 0,728 | 0,619 | 0,696 | 0,687 | 0,696 | 0,706 | 0,616 |
+
+Media de los últimos 10 pasos: 0,673, frente a 0,540 del run con inicialización ebft. No hay evaluaciones en MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 50 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se requieren 2×A100 80 GB o 2×H100 80 GB para servicio cómodo.
-- En cuantización de 8 bits: alrededor de 25-27 GB de pesos, lo que permite ejecución en una única A100 40 GB o H100 80 GB.
-- En cuantización de 4 bits (si se generan pesos GGUF/AWQ, no publicados): en torno a 13-15 GB, potencialmente ejecutable en una RTX 4090 de 24 GB, aunque la decodificación MoE y la parte visual añaden overhead.
-- No cabe en GPUs de consumo de 8-12 GB ni en la mayoría de portátiles.
-- Opciones de despliegue: vLLM o TGI para servicio con alto throughput; llama.cpp u Ollama solo si se generan cuantizaciones GGUF (no disponibles oficialmente); transformers para inferencia de referencia.
-- Latencia y throughput: no disponibles; al ser un MoE con ~4 B activos, el throughput debería ser superior al de un denso de 25 B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en bf16: en torno a 52 GB solo para pesos, más caché KV; se recomienda al menos 80 GB por GPU para contexto largo.
+- GPU recomendadas: H100 80 GB o A100 80 GB para bf16 sin cuantizar; el entrenamiento usó 8 nodos H100.
+- En GPU de consumo: no cabe en bf16 en una RTX 4090 (24 GB); requeriría cuantización a 4 bits (aproximadamente 13-15 GB de pesos) para intentar encajar, con posible degradación en el router MoE.
+- Despliegue: transformers como librería nativa; vLLM para serving con MoE (usado en el rollout del entrenamiento); llama.cpp y Ollama no confirmados para esta arquitectura.
+- Latencia y throughput: no disponibles; con ~4B parámetros activos se espera un coste por token inferior al de un denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| gemma4-26b-a4b-mopd-merged-student-78steps | 25,2 B totales / ~4 B activos | no disponible | Apache 2.0 | Gated en HF | Checkpoint de investigación sin benchmarks publicados |
-| Gemma 3 27B (referencia de familia) | 27 B densos | 128 K (según documentación pública de Google) | Gemma Terms | Abierto en HF | Denso, sin MoE; ampliamente evaluado |
-| Qwen2.5-VL-7B | 7 B densos | 128 K (según documentación pública) | Apache 2.0 | Abierto en HF | Multimodal, menor tamaño, benchmarks publicados |
-| Mixtral 8x7B | 46,7 B totales / ~12,9 B activos | 32 K | Apache 2.0 | Abierto en HF | MoE de texto, sin visión |
-
-La comparación con Gemma 3 27B y Qwen2.5-VL-7B es orientativa: no existen evaluaciones del modelo de AlexHung29629 que permitan contrastar rendimiento real.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Gemma4-26B-A4B MOPD student 78 steps | 25,8B totales (MoE) | 131.072 | Apache 2.0 | Checkpoint de investigación, 78 pasos de RL |
+| google/gemma-4-26B-A4B-it | 25,8B totales (MoE) | no disponible | Gemma license (no confirmada) | Modelo base instruct original |
+| AlexHung29629/gemma4-26b-a4b-mopd-student-78steps | 25,8B totales (MoE) | 131.072 | Apache 2.0 | Misma receta con inicialización SFT (ebft), recompensa 0,540 |
+| JohnCheng/gemma-4-26b-ebft-sft-rl-st200 | 25,8B totales (MoE) | no disponible | no disponible | Profesor generalista usado en el merge |
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos de entrenamiento, evaluación ni benchmarks; la calidad real del checkpoint es desconocida.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que puede limitar la reproducibilidad.
-- Cero descargas y cero "likes" en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa.
-- Riesgo elevado de alucinación y de comportamientos no verificados, especialmente en tareas visuales y agénticas.
-- Idiomas soportados no documentados; no se garantiza un rendimiento adecuado en castellano.
-- Aunque la licencia es Apache 2.0, el modelo deriva de Gemma 4; conviene revisar las condiciones de la familia base por si imponen restricciones adicionales sobre los pesos derivados.
-- El proceso de fusión DARE/TIES y la destilación con 78 pasos pueden introducir degradaciones no documentadas respecto al modelo profesor.
-- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que dificulta el despliegue en hardware de consumo.
-- Para producción se recomienda evaluación propia exhaustiva antes de cualquier uso.
+- Checkpoint de investigación con solo 78 pasos de entrenamiento y 78 descargas; no es un modelo listo para producción.
+- La torre de visión conserva pesos congelados del base y no recibió ajuste; el rendimiento multimodal puede no reflejar el del base instruct.
+- Riesgo de alucinación inherente a modelos generativos; no hay evaluación de fidelidad factual publicada.
+- Sesgos: no documentados; hereda los del modelo base Gemma 4 y los datos de PinchBench.
+- Idiomas soportados no declarados; el entrenamiento se realizó sobre tareas en el dominio de PinchBench, lo que puede reducir la generalización fuera de ese dominio.
+- Licencia Apache 2.0 declarada por el autor, pero conviene verificar la compatibilidad con la licencia del modelo base Gemma 4 antes de uso comercial.
+- El entrenamiento se limitó a la pila de texto; no se actualizaron embeddings ni normas más allá del promedio del merge.
+- No hay datos de cuantización ni de despliegue en GPU de consumo; el soporte en llama.cpp u Ollama no está confirmado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-merged-student-78steps
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Profesor especializado: https://huggingface.co/AlexHung29629/gemma4-26b-a4b-pinchbench-meeting02-96steps
+- Profesor generalista: https://huggingface.co/JohnCheng/gemma-4-26b-ebft-sft-rl-st200
+- Run con inicialización SFT (comparativa): https://huggingface.co/AlexHung29629/gemma4-26b-a4b-mopd-student-78steps
+- NeMo-RL: https://github.com/NVIDIA/NeMo-RL
+- NeMo-Gym: https://github.com/NVIDIA-NeMo/Gym

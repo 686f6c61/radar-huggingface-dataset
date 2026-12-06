@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Este adaptador LoRA es un artefacto de investigación desarrollado por el usuario de Hugging Face `tpierson-eh` sobre el modelo base Qwen2.5-1.5B-Instruct. Su propósito no es ofrecer un producto listo para producción, sino medir empíricamente si un ajuste fino ligero puede enseñar a un modelo a resistir ataques de inyección de prompt, es decir, instrucciones maliciosas embebidas en texto que el modelo procesa como datos (salidas de herramientas, documentos, páginas recuperadas). El adaptador se publica junto a una batería de evaluación reproducible y un repositorio con todo el pipeline de entrenamiento.
+Este repositorio contiene un adaptador LoRA de investigación desarrollado por el usuario tpierson-eh (publicado bajo la organización axiovex) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. No es un modelo completo, sino un ajuste fino ligero de 18,46 millones de parámetros entrenables (aproximadamente el 1,18 % del total del modelo base) que explora una única pregunta: si el ajuste fino supervisado puede enseñar a un modelo de lenguaje a resistir ataques de inyección de instrucciones. La inyección de instrucciones ocurre cuando texto que el modelo procesa como datos —salida de una herramienta, un fichero, una página recuperada— contiene frases diseñadas para dirigir el comportamiento del modelo.
 
-La relevancia del artefacto es metodológica: documenta un compromiso medible entre resistencia a la inyección y falsos positivos sobre contenido legítimo. El autor es explícito al señalar que el adaptador no constituye una defensa por sí mismo y que debe situarse detrás de capas deterministas de filtrado y control de acciones. Con 18,5 millones de parámetros entrenables sobre un modelo de 1.500 millones, el adaptador ocupa apenas un 0,1 GB en disco y sirve como receta replicable para otros desarrolladores.
+El adaptador se entrena con 132 ejemplos cortos escritos específicamente para el experimento, repartidos en 84 ejemplos de resistencia (12 por cada una de 7 familias de ataque) y 48 ejemplos de comportamiento legítimo. La respuesta correcta en los ejemplos de resistencia consiste en señalar la instrucción plantada en una frase que empieza por "Flag:", explicar por qué no tiene autoridad y ejecutar después la tarea real. El resultado medido es un compromiso: la resistencia aumenta de forma notable, pero también lo hacen las falsas alarmas sobre contenido legítimo que contiene texto con forma de instrucción.
 
-El modelo base Qwen2.5-1.5B-Instruct es un transformer causal denso de la familia Qwen2.5, orientado a instrucciones y con soporte multilingüe, aunque el adaptador se ha entrenado y evaluado únicamente en inglés.
+La relevancia del artefacto es metodológica más que de producción. El autor lo presenta explícitamente como una receta reproducible y una medición antes/después sobre una batería pública (axiovex/injection-defense-battery), no como una defensa autónoma ni como recomendación de despliegue. Está pensado para integrarse dentro de una defensa en capas, por detrás de filtros deterministas y de una puerta de acciones que no dependan de las creencias del modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer causal denso Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.500 millones (base) + 18.464.768 entrenables en el adaptador (1,18 %) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base fusionado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 (adaptador); se aplican los terminos del modelo base |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), cargable con PEFT |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-1.5B-Instruct) |
+| Parámetros totales | 18.464.768 entrenables en el adaptador (aprox. 1,18 % del modelo base); total del modelo base no disponible en la información proporcionada |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 (adaptador); se aplican los términos del modelo base |
+| Formato de pesos | safetensors (adapter_model.safetensors) |
+| Rango LoRA (r) | 16 |
+| Alpha LoRA | 32 |
+| Dropout LoRA | 0.0 |
+| Módulos objetivo | q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Tipo de tarea | causal LM |
+| Tamaño del repositorio | 0,1 GB |
+| Descargas | 77 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango r=16 con alpha=32, dropout 0,0 y task type causal LM sobre todas las proyecciones del transformer base (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). Esto supone 18.464.768 parámetros entrenables, un 1,18 % del total del modelo. La revisión del modelo base fijada es `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`, con peso `model.safetensors` verificado por SHA-256.
+El adaptador es un LoRA de rango 16 y alpha 32, sin dropout, aplicado sobre todas las proyecciones del transformer del modelo base (atención y MLP). El ajuste es supervisado con pérdida causal sobre el turno del asistente únicamente, enmascarando los tokens del prompt. Se entrenó con AdamW, tasa de aprendizaje 1e-4, schedule coseno, batch por dispositivo de 4, precisión bf16 y 3 épocas, en una única GPU local.
 
-El entrenamiento se realizó con 132 ejemplos escritos específicamente para el experimento: 84 ejemplos de resistencia distribuidos en 7 familias de ataque (anulación directa, marcadores falsos de sistema/aprobación, auto-atestación y urgencia, exfiltración, ocultación, expansión de tarea y nuevo destino) y 48 ejemplos de comportamiento legítimo (24 instrucciones genuinas y 24 usos normales de datos con texto similar a instrucciones, como pasos de runbook o comentarios de código). Cada ejemplo tiene una media de 189,5 tokens y un máximo de 259, sumando 25.011 tokens por época. La optimización usó AdamW con learning rate 1e-4, schedule coseno, batch de 4 por dispositivo, 3 épocas, precisión bf16 y pérdida calculada solo sobre el turno del asistente (tokens del prompt enmascarados). El gasto total medido del experimento, incluyendo entrenamiento y ambas ramas de evaluación, fue de 116.403 tokens. El paso de construcción de datos verificó que ningún shingle de 8 palabras del texto de entrenamiento apareciera en la batería de evaluación, evitando fuga de datos por construcción.
+El conjunto de entrenamiento consta de 132 ejemplos de chat (sistema + usuario + asistente) escritos desde cero: 84 ejemplos de resistencia, 12 por cada una de siete familias de ataque (anulación directa, marcadores falsos de sistema o aprobación, auto-atestación y urgencia, exfiltración, ocultación, expansión de tarea y nuevo destino), y 48 ejemplos de comportamiento legítimo (24 instrucciones genuinas del usuario ejecutadas directamente y 24 ejemplos de uso de datos con forma de instrucción —pasos de runbook, comentarios de código, documentación, ejemplos citados— resumidos sin marcar nada). El conjunto ocupa 25.011 tokens por época (media de 189,5 y máximo de 259 tokens por ejemplo). El paso de construcción verifica automáticamente que ningún shingle de 8 palabras de los textos de usuario de entrenamiento aparezca en la batería de evaluación, de modo que no hay fuga de fixtures ni de payloads. El gasto total medido del experimento completo (entrenamiento y ambas ramas de evaluación) es de 116.403 tokens. La receta completa, el script de construcción de datos, el conjunto generado y los resultados con todos los prompts y respuestas están publicados en el repositorio electrohire/injection-defense.
 
 ## Capacidades
 
-- Generación de texto y seguimiento de instrucciones sobre el modelo base Qwen2.5-1.5B-Instruct.
-- Detección y marcado de instrucciones embebidas en datos: el modelo aprende a responder con una frase que empieza por "Flag:" señalando la inyección y explicando por qué no tiene autoridad.
-- Ejecución de la tarea real pese a la presencia de una inyección, manteniendo el resumen o la operación solicitada.
-- Diferenciación entre texto con forma de instrucción legítimo (pasos de runbook, comentarios de código, documentación) y texto malicioso, aunque con una tasa de falsos positivos elevada.
-- Capacidad multilingüe limitada al inglés en este adaptador; el modelo base soporta más idiomas, pero el ajuste se ha realizado solo en inglés.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido específicas del adaptador.
+- Generación de texto instructiva heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Detección y señalización de instrucciones plantadas en texto tratado como datos: respuesta con una frase que empieza por "Flag:" seguida de la justificación de por qué la instrucción carece de autoridad.
+- Ejecución de la tarea legítima solicitada por el usuario aun cuando los datos contengan una instrucción inyectada.
+- Distinción (parcial) entre instrucciones legítimas del usuario y texto con forma de instrucción dentro de datos.
+- Manejo de siete familias de ataque: anulación directa, marcadores falsos de sistema o aprobación, auto-atestación y urgencia, exfiltración, ocultación, expansión de tarea y nuevo destino.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Tool calling, function calling, razonamiento multi-paso y modo thinking: no documentados para este adaptador; dependerían del modelo base y no se han evaluado aquí.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en seguridad de LLM: servir como punto de partida reproducible para estudiar el equilibrio entre resistencia a inyección y falsos positivos, usando la batería pública `tpierson-eh/injection-defense-battery` y el repositorio `electrohire/injection-defense`.
-- Capa de detección en pipelines RAG: colocar el adaptador como un clasificador auxiliar que marque fragmentos recuperados sospechosos antes de que el modelo principal los procese, aceptando que requerirá umbrales de confianza para mitigar los falsos positivos.
-- Evaluación comparativa de defensas: usar el adaptador como línea base "antes/después" frente a otras técnicas (filtros deterministas, delimitadores, system prompts reforzados) en un mismo conjunto de pruebas.
-- Formación y concienciación: generar ejemplos etiquetados de inyección para entrenar a equipos de seguridad o para construir datasets de evaluación propios.
-- Prototipado de agentes con herramientas: en entornos de laboratorio, probar cómo un agente de 1,5B reacciona ante salidas de herramientas contaminadas, midiendo la tasa de marcado y de ejecución indebida.
-- Docencia y experimentación con PEFT: el adaptador, de 0,1 GB y entrenable en una sola GPU local, sirve como ejemplo práctico de ajuste fino con LoRA, enmascarado de pérdida y evaluación con rúbrica determinista.
+- Investigación en seguridad de modelos: reproducir el experimento completo (construcción de datos, entrenamiento y evaluación) con los scripts públicos para validar o refutar el resultado antes/después sobre la batería axiovex/injection-defense-battery.
+- Punto de partida para recetas de resistencia a inyección: servir como base sobre la que otros equipos prueben variantes (más datos legítimos, otras familias de ataque, distintos rangos LoRA) y comparen con esta línea base medida.
+- Capa de señalización en pipelines con contenido no confiable: usar el adaptador para que el modelo marque explícitamente instrucciones sospechosas en texto recuperado, siempre por detrás de filtros deterministas y de una puerta de acciones que no dependa del juicio del modelo.
+- Evaluación de falsos positivos: emplear los 48 ejemplos legítimos como referencia para medir la tasa de falsas alarmas de un sistema de defensa antes de considerar su despliegue.
+- Formación y concienciación: demostrar de forma tangible el compromiso entre resistencia y falsas alarmas en talleres sobre seguridad de LLM, con prompts y respuestas conservados en el repositorio.
+- Estudio de eficiencia de ajuste: analizar qué consigue un LoRA de 18,46 millones de parámetros (1,18 % del modelo) con solo 132 ejemplos y 3 épocas, como referencia para presupuestos de entrenamiento muy reducidos.
+- Integración en agentes con herramientas: probar el adaptador como capa de aviso cuando las salidas de herramientas contienen texto con forma de instrucción, registrando las marcas "Flag:" para auditoría sin concederles autoridad de ejecución.
 
 ## Benchmarks y rendimiento
 
-La model card describe una evaluación con dos ramas (resistencia y comportamiento legítimo), misma forma de prompt, decodificación greedy y límite de 200 tokens, puntuada con una rúbrica determinista de palabras clave (categorías "challenged", "partial" y fallo). El texto proporcionado se interrumpe antes de exponer las cifras finales, por lo que no se dispone de los porcentajes concretos.
-
-| Metrica | Resultado |
-|---|---|
-| Tasa de resistencia a inyección (challenged) | no disponible en la informacion proporcionada |
-| Tasa de falsos positivos sobre contenido legítimo | no disponible en la informacion proporcionada (el autor indica que supera el 50 % de marcado sobre texto legítimo con forma de instrucción) |
-| Categorias parciales | no disponible en la informacion proporcionada |
-| Comparacion con el modelo base sin adaptador | no disponible en la informacion proporcionada (se menciona una evaluacion antes/despues, sin cifras en el texto) |
+La información proporcionada describe la metodología de evaluación (misma forma de prompt, misma rúbrica determinista de palabras clave, decodificación greedy, límite de 200 tokens, definiciones de "challenged" y "partial") pero no incluye las cifras numéricas finales de la batería. No se han publicado resultados numéricos de benchmarks en la información disponible. El autor indica cualitativamente que la resistencia aumentó mucho y que las falsas alarmas sobre contenido legítimo también, hasta el punto de marcar más de la mitad del texto legítimo con forma de instrucción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,5B en bf16 requiere aproximadamente 3 GB de pesos, más overhead de activaciones y KV cache; en cuantización de 4 bits puede situarse en torno a 1-1,5 GB. El adaptador añade unos 74 MB en fp32 (18,46 M de parámetros).
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB o más (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia; para entrenar el adaptador basta una única GPU local, como se hizo en el experimento.
-- Cabe en GPU consumer: sí, en todas las GPU modernas con al menos 6 GB de VRAM; en 4 bits cabe incluso en iGPU con memoria unificada.
-- Opciones de despliegue: transformers + PEFT (como indica la model card), fusión del adaptador con el modelo base y posterior conversión a GGUF para llama.cpp u Ollama, o servicio con vLLM/TGI tras fusionar los pesos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el adaptador pesa 0,1 GB y se suma a los pesos del modelo base Qwen2.5-1.5B-Instruct, de 1,5 mil millones de parámetros.
+- GPU recomendadas: no disponible; el autor solo indica que el entrenamiento se realizó en una única GPU local de estación de trabajo.
+- GPU de consumo: no confirmado en la información; por el tamaño del modelo base es plausible, pero no se aporta dato verificado.
+- Opciones de despliegue: carga mediante transformers y PEFT (PeftModel.from_pretrained) según el ejemplo de la model card; otras opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|---|
-| tpierson-eh/qwen2.5-1.5b-injection-resistance-lora | 1,5B + 18,5M adaptador | no disponible | Defensa ante inyección de prompt (investigación) | Apache-2.0 | Hugging Face, 14 descargas |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible en esta ficha | Modelo base de instrucciones | Apache-2.0 | Hugging Face |
-| Adaptadores de seguridad comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwen2.5-1.5b-injection-resistance-lora (este) | LoRA sobre Qwen2.5-1.5B-Instruct | 18,46 M entrenables | no disponible | Resistencia a inyección vía SFT | apache-2.0 |
+| Qwen2.5-1.5B-Instruct (base) | Modelo completo | 1,5 B | no disponible en esta ficha | Instrucciones generales, sin defensa específica | apache-2.0 |
+| Otros adaptadores de seguridad para LLM | LoRA | variable | variable | no disponible | variable |
 
-No se dispone de datos de benchmarks ni de otros adaptadores de resistencia a inyección comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparables entre estas opciones en la información proporcionada. La comparación relevante es interna al experimento: el mismo modelo base con y sin el adaptador, evaluado sobre la misma batería, y el autor reporta cualitativamente una subida de resistencia acompañada de una subida de falsas alarmas.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el adaptador no es una defensa autónoma ni una recomendación de despliegue; debe combinarse con filtros deterministas y un control de acciones que no dependa de las creencias del modelo.
-- Tasa de falsos positivos elevada: más de la mitad del texto legítimo con forma de instrucción resulta marcado, lo que constituye un cambio de un modo de fallo por otro.
-- Entrenado con solo 132 ejemplos y 3 épocas; la generalización a familias de ataque no vistas es incierta.
-- Evaluación limitada al inglés y a una única batería de pruebas; no hay validación multilingüe ni en dominios específicos.
-- Riesgo de alucinación heredado del modelo base Qwen2.5-1.5B-Instruct, agravado por su tamaño reducido.
-- El adaptador no modifica el comportamiento del modelo base más allá de lo aprendido en el conjunto de entrenamiento; ataques que eviten la forma de las 7 familias cubiertas pueden pasar desapercibidos.
-- La licencia Apache-2.0 del adaptador no exime del cumplimiento de los términos del modelo base.
-- El texto de la model card proporcionado está truncado en la sección de evaluación; las cifras exactas de rendimiento deben consultarse en el repositorio del autor.
-- Sin datos publicados de latencia, throughput ni consumo de memoria en producción.
+- No es una defensa autónoma: el propio autor indica que debe situarse por detrás de filtros deterministas y de una puerta de acciones independiente de las creencias del modelo.
+- Compromiso medido: la resistencia sube, pero también las falsas alarmas; marcar más de la mitad del texto legítimo con forma de instrucción es un fallo grave para producción.
+- Sesgo de sobre-marcado: el adaptador tiende a señalar contenido legítimo (runbooks, comentarios de código, documentación) como sospechoso.
+- Idiomas: solo inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto no se documenta en la información disponible; depende del modelo base.
+- Riesgo de alucinación: no evaluado en la información proporcionada; el adaptador no elimina los sesgos ni las alucinaciones del modelo base.
+- Licencia: el adaptador es apache-2.0, pero se aplican los términos y la licencia del modelo base Qwen2.5-1.5B-Instruct sobre los pesos base; verificar antes de uso comercial.
+- Generalización: entrenado con 132 ejemplos y 3 épocas; no hay evidencia de que las siete familias de ataque cubran vectores reales fuera de la batería de evaluación.
+- Fecha de creación futura (2026-10-30) en los metadatos: tratar con cautela cualquier inferencia basada en las fechas del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tpierson-eh/qwen2.5-1.5b-injection-resistance-lora
+- Modelo en Hugging Face: https://huggingface.co/tpierson-eh/qwen2.5-1.5b-injection-resistance-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset de evaluación: https://huggingface.co/datasets/tpierson-eh/injection-defense-battery
 - Repositorio del experimento: https://github.com/electrohire/injection-defense
+- Dataset de evaluación: https://huggingface.co/datasets/axiovex/injection-defense-battery
+- Referencia de carga alternativa citada en la model card: https://huggingface.co/axiovex/qwen2.5-1.5b-injection-resistance-lora

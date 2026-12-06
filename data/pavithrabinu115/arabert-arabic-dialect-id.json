@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 96,
   "trending_score": 0,
   "parameters": 135197189,
   "parameters_human": "135.2M",
@@ -66,6 +66,18 @@
       "dataset": "drelhaj/Arabic-Dialects",
       "metric": "macro F1",
       "value": 0.7511
+    },
+    {
+      "task": "Arabic dialect identification",
+      "dataset": "drelhaj/Arabic-Dialects",
+      "metric": "accuracy (train overlap removed)",
+      "value": 0.8008
+    },
+    {
+      "task": "Arabic dialect identification",
+      "dataset": "drelhaj/Arabic-Dialects",
+      "metric": "macro F1 (train overlap removed)",
+      "value": 0.7526
     }
   ],
   "sources": []

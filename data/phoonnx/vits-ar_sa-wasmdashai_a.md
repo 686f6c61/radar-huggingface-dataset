@@ -2,86 +2,94 @@
 
 ## Resumen
 
-`vits-ar_sa-wasmdashai_a` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por wasmdashai y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`, una biblioteca de TTS en Python orientada al ecosistema OVOS (Open Voice OS). El modelo está especializado exclusivamente en árabe de Arabia Saudí (`ar-SA`) y convierte texto en caracteres directamente en audio, sin necesidad de un fonemizador externo complejo más allá del `GraphemePhonemizer` de `scriptconv`.
+vits-ar_sa-wasmdashai_a es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por wasmdashai y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo está especializado en árabe saudí (ar-SA) y convierte texto en habla a partir de los caracteres del texto de entrada, sin necesidad de un fonemizador externo basado en diccionario. Su relevancia radica en que ofrece TTS neuronal en formato ONNX, lo que facilita el despliegue en entornos ligeros y su integración en asistentes de voz como OVOS.
 
-El modelo resuelve el problema de disponibilidad de voces TTS ligeras y de código abierto para árabe saudí en entornos de asistente de voz y sistemas embebidos. Al estar distribuido como ONNX dentro de un repositorio de apenas 0,1 GB, su huella es reducida y puede ejecutarse en CPU sin GPU dedicada, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados.
+El repositorio ocupa aproximadamente 0,1 GB, lo que indica un modelo compacto pensado para inferencia eficiente en CPU o GPU modesta. La licencia MIT permite uso comercial sin restricciones significativas, y su integración con el ecosistema phoonnx/scriptconv simplifica el pipeline de normalización de texto y conversión de grafemas a entrada del modelo.
 
-Su relevancia actual radica en su integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx` y en su licencia MIT, que permite uso comercial sin restricciones. No obstante, la información pública disponible es muy escasa: no se detallan parámetros, contexto, datos de entrenamiento ni benchmarks, por lo que esta ficha refleja únicamente lo que el autor y el empaquetador han publicado.
+Al tratarse de un modelo VITS de un solo hablante y un solo idioma, su alcance es acotado: no es un modelo multilingüe ni de propósito general, sino una pieza de infraestructura de voz para aplicaciones en árabe saudí. La información pública disponible es limitada y no incluye datos de entrenamiento, benchmarks ni especificaciones detalladas de parámetros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end text-to-speech) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no generativo de texto) |
-| Tipos de cuantización | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | árabe de Arabia Saudí (`ar-SA`) |
+| Arquitectura | VITS (end-to-end TTS) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe saudí (ar-SA) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | caracteres (graphemes) |
+| Entrada de texto | caracteres (grafemas) |
+| Tamano del repositorio | 0,1 GB |
+| Autor original | wasmdashai |
+| Empaquetado | Phoonnx |
+| Libreria | phoonnx |
 | Pipeline | text-to-speech |
-| Tamaño del repositorio | 0,1 GB |
-| Librería de ejecución | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado de forma conjunta. Este diseño permite generar audio de forma end-to-end a partir de texto sin un vocoder separado, con una calidad perceptual competitiva para voces de un solo hablante o de hablante fijo.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas GAN, además de una pérdida de coincidencia espectrograma-a-forma de onda. Esto permite generar audio de forma end-to-end sin necesidad de un vocoder separado. El modelo concreto es un VITS de un solo hablante para árabe saudí, empaquetado en ONNX.
 
-El modelo original fue publicado por wasmdashai bajo el identificador `wasmdashai/vits-ar-sa-A` y posteriormente empaquetado por Phoonnx en ONNX para su ejecución con la librería `phoonnx`. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, el número de hablantes, la duración del audio de entrenamiento ni si se aplicaron técnicas de RLHF o ajuste fino adicional. El front-end de texto utiliza `GraphemePhonemizer` de `scriptconv`, que normaliza el texto y lo convierte en la secuencia de entrada del modelo sin un fonemizador específico del árabe.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplica en TTS) ni innovaciones técnicas específicas más allá de la propia arquitectura VITS. El front-end de texto utiliza `GraphemePhonemizer` de la librería scriptconv, que normaliza el texto y lo convierte directamente en la secuencia de entrada del modelo a partir de los grafemas, sin un paso fonémico basado en diccionario.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en árabe saudí (`ar-SA`).
-- Generación de audio en formato WAV mediante la API `synthesize_wav` de `phoonnx`.
-- Procesamiento de entrada a nivel de grafemas (caracteres), sin requerir fonemización manual.
-- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en CPU mediante ONNX Runtime (formato ONNX), sin dependencia obligatoria de GPU.
-- Normalización y conversión de texto delegada a `scriptconv`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni otras capacidades de modelos generativos de texto.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz a partir de texto en árabe saudí (ar-SA) con entrada a nivel de carácter.
+- Generación de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), configurable mediante `mycroft.conf`.
+- Inferencia en formato ONNX, apta para despliegue ligero.
+- Normalización de texto y conversión de grafemas a través de scriptconv.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades de visión, audio de entrada ni modo de razonamiento.
+- Monolingüe: no soporta otros idiomas distintos del árabe saudí.
 
 ## Casos de uso
 
-- Asistentes de voz en árabe saudí: el modelo puede integrarse en OVOS como módulo TTS para responder a los usuarios en `ar-SA`, aprovechando el plugin `ovos-tts-plugin-phoonnx` y su configuración mediante `mycroft.conf`.
-- Lectura de notificaciones y alertas en dispositivos domésticos: al ser un modelo ONNX de 0,1 GB, puede desplegarse en altavoces inteligentes o Raspberry Pi para leer mensajes del sistema en árabe saudí con baja latencia.
-- Accesibilidad para personas con discapacidad visual: conversión de texto de pantalla o documentos a voz en árabe saudí en aplicaciones de escritorio o móviles que ejecuten ONNX Runtime.
-- Generación de audio para contenido educativo: narración de lecciones o materiales didácticos en árabe saudí donde se requiera una voz sintética ligera y de licencia permisiva.
-- Pruebas de integración en pipelines de CI/CD: validación automatizada de flujos TTS en aplicaciones OVOS usando el modelo como voz de referencia para `ar-SA`.
-- Prototipado rápido de interfaces de voz: al instalarse con `pip install --pre phoonnx` y cargarse mediante `TTSModelManager`, permite incorporar TTS en árabe saudí en pocas líneas de código para demos y pruebas de concepto.
-- Sistemas de información pública o kioscos: lectura de textos breves en árabe saudí en terminales de autoservicio con recursos de hardware limitados.
+- Asistentes de voz en árabe saudí: el modelo puede integrarse en OVOS como módulo TTS para leer respuestas del asistente en tiempo real, gracias a su formato ONNX ligero y su licencia MIT.
+- Lectura de notificaciones y alertas: aplicaciones de domótica o sistemas de monitorización pueden sintetizar mensajes cortos en árabe saudí sin depender de servicios en la nube.
+- Accesibilidad para personas con discapacidad visual: conversión de texto a voz en árabe saudí para lectores de pantalla o aplicaciones de lectura, con despliegue local que evita enviar datos a terceros.
+- Sistemas de información al público: paneles informativos, aeropuertos o comercios que necesiten anuncios pregrabados o dinámicos en árabe saudí, generados bajo demanda.
+- Prototipado de interfaces conversacionales: desarrolladores que necesiten un TTS rápido y gratuito para validar flujos de voz en árabe saudí antes de invertir en soluciones comerciales.
+- Integración en pipelines de CI/CD para pruebas de audio: generación automática de locuciones de prueba en árabe saudí dentro de suites de test de aplicaciones de voz, aprovechando la licencia MIT y el bajo peso del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un modelo ONNX de 0,1 GB, es probable que quepa en memoria RAM de sistemas de gama baja, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible; el modelo está pensado para ejecución en CPU mediante ONNX Runtime.
-- Compatibilidad con GPU de consumo: no confirmada; no se especifican requisitos de GPU.
-- Opciones de despliegue: `phoonnx` (Python) y `ovos-tts-plugin-phoonnx` (OVOS). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (0,1 GB) sugiere un modelo compacto que probablemente cabe en menos de 1 GB de memoria.
+- GPU recomendadas: no disponible; por su tamaño, es probable que funcione en GPU consumer (RTX 3060, RTX 4090) e incluso en CPU.
+- Cabe en GPU consumer: probablemente sí, dado el tamaño del modelo, aunque no se confirma en la documentación.
+- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OVOS.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos TTS comparables en árabe saudí ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamano |
+|---|---|---|---|---|---|
+| vits-ar_sa-wasmdashai_a (este) | VITS | ar-SA | MIT | ONNX | 0,1 GB |
+| wasmdashai/vits-ar-sa-A (upstream) | VITS | ar-SA | MIT (según upstream) | no disponible | no disponible |
+| Otros modelos VITS de la colección Phoonnx | VITS | varios | MIT | ONNX | variable |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un modelo de un solo idioma y probablemente de un número limitado de hablantes, puede reflejar sesgos de prosodia o de registro del corpus de entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la síntesis puede producir pronunciaciones incorrectas en palabras fuera del dominio de entrenamiento o en texto no normalizado.
-- Limitaciones de contexto o idioma: el modelo solo soporta `ar-SA`; no se documenta cobertura de otros dialectos árabes ni de otras lenguas.
-- Restricciones de licencia: la licencia es MIT, lo que permite uso comercial, modificación y redistribución con atribución; no obstante, el autor original del modelo es wasmdashai y el empaquetado es de Phoonnx, por lo que conviene conservar los avisos de copyright.
-- Caveats para producción: no se documentan métricas de calidad (MOS), latencia, estabilidad ni cobertura de vocabulario; el repositorio tiene pocas descargas (33) y ningún like, lo que sugiere escasa validación por parte de la comunidad.
-- Dependencia de `phoonnx` en versión preliminar (`pip install --pre phoonnx`), lo que implica que la API puede cambiar.
-- El front-end de texto usa `GraphemePhonemizer`, sin fonemización específica del árabe, lo que puede afectar a la precisión en palabras con diacríticos o lecturas ambiguas.
+- Modelo monolingüe: solo sintetiza árabe saudí (ar-SA); no admite otros idiomas ni cambio de voz.
+- Un solo hablante: no permite selección de voces ni clonación.
+- Sin datos de benchmarks: no es posible evaluar objetivamente su calidad frente a alternativas.
+- Información de entrenamiento no disponible: se desconoce la composición del dataset, lo que impide evaluar sesgos o cobertura dialectal.
+- Riesgo de pronunciación incorrecta en textos con números, siglas o préstamos lingüísticos, ya que la entrada es a nivel de grafema y depende de la normalización de scriptconv.
+- Licencia MIT: permite uso comercial, pero conviene verificar los términos del modelo upstream (wasmdashai/vits-ar-sa-A) por si impone condiciones adicionales.
+- Dependencia de la librería phoonnx (versión pre-release) y de scriptconv, lo que puede afectar a la estabilidad en producción.
+- Repositorio con pocas descargas (87) y sin likes: comunidad reducida, menor soporte y validación externa.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-ar_sa-wasmdashai_a](https://huggingface.co/Phoonnx/vits-ar_sa-wasmdashai_a)
-- [Modelo original: wasmdashai/vits-ar-sa-A](https://huggingface.co/wasmdashai/vits-ar-sa-A)
-- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ar_sa-wasmdashai_a
+- Modelo upstream: https://huggingface.co/wasmdashai/vits-ar-sa-A
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

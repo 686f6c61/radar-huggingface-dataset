@@ -60,13 +60,13 @@
       "task": "Lemmatization (focus word in context to BWB headword)",
       "dataset": "Bar-Lem (Bayerisches Wörterbuch attestations), grouped-by-lemma test split",
       "metric": "Non-identity exact match (STRICT)",
-      "value": 53.3
+      "value": 53.9
     },
     {
       "task": "Lemmatization (focus word in context to BWB headword)",
       "dataset": "Bar-Lem (Bayerisches Wörterbuch attestations), grouped-by-lemma test split",
       "metric": "Overall exact match (STRICT)",
-      "value": 60.8
+      "value": 61.3
     }
   ],
   "sources": []

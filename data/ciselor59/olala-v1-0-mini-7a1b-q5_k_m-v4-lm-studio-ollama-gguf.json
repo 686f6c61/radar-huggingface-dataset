@@ -5,7 +5,7 @@
   "author": "ciselor59",
   "url": "https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-Q5_K_M-v4-LM-Studio-Ollama.GGUF",
   "created_at": "2026-12-02T23:56:37.000Z",
-  "updated_at": "2026-12-05T07:32:32.000Z",
+  "updated_at": "2026-12-05T07:59:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 479,
+  "downloads_30d": 481,
   "trending_score": 0,
   "parameters": 6775272608,
   "parameters_human": "6.78B",

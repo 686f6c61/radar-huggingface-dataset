@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "FunAudioLLM/Search-ASR",
+  "slug": "funaudiollm-search-asr",
+  "author": "FunAudioLLM",
+  "url": "https://huggingface.co/FunAudioLLM/Search-ASR",
+  "created_at": "2026-12-06T04:29:07.000Z",
+  "updated_at": "2026-12-06T07:05:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_omni_moe",
+    "speech-recognition",
+    "audio",
+    "tool-use",
+    "search-asr",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3-Omni-30B-A3B-Instruct",
+    "base_model:finetune:Qwen/Qwen3-Omni-30B-A3B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 31719205488,
+  "parameters_human": "31.72B",
+  "storage_bytes": 63453688037,
+  "storage_human": "63.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

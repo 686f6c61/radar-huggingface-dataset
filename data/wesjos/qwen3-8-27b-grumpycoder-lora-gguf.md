@@ -2,97 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-27B-GrumpyCoder-LoRA-GGUF es un adaptador LoRA en formato GGUF para el modelo base Qwen/Qwen3.8-27B, publicado por el usuario wesjos. No se trata de un modelo completo: es un adaptador de estilo que se monta en tiempo de ejecución sobre los pesos del modelo base mediante `llama.cpp`, sin fusionarse con ellos. Su función es imprimir un registro de "ingeniero senior gruñón" (directo, impaciente, sarcástico) sobre las capacidades del Qwen3.8-27B subyacente, orientado a roleplay y generación conversacional.
+Qwen3.8-27B-GrumpyCoder-LoRA-GGUF es un adaptador LoRA en formato GGUF publicado por el usuario wesjos sobre el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un delta de bajo rango que debe montarse en tiempo de ejecución sobre los pesos del modelo base mediante `llama.cpp`; por sí solo no puede cargarse ni ejecutarse. Su propósito es imponer un registro de personalidad concreto: un "ingeniero senior gruñón", directo, impaciente y seco, orientado a roleplay y conversación.
 
-El adaptador tiene 10.485.760 parámetros entrenables (0,038% del base de 27,78B), rango r=16 y alpha=32, y se aplica únicamente a las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 16 capas de atención completa del transformer (capas 3, 7, 11... 63). El repositorio pesa 0,0 GB según los metadatos, aunque el fichero GGUF declarado ocupa 20.980.928 bytes (~21 MB) en f16 con 128 tensores.
+El adaptador contiene 10.485.760 parámetros entrenables, lo que representa aproximadamente el 0,038 % de los 27.780 millones de parámetros del modelo base. El repositorio pesa prácticamente 0 GB porque solo aloja el fichero LoRA en f16 (alrededor de 21 MB) junto con la plantilla de chat. Está etiquetado con licencia Apache-2.0 y declara soporte para inglés y chino.
 
-Es relevante por su enfoque de distribución: empaqueta un LoRA como GGUF de tipo `adapter` para `llama.cpp`, lo que permite cambiar la persona del modelo sin duplicar los 27B de pesos base. La licencia es Apache-2.0, los idiomas declarados son chino e inglés, y el adaptador fue entrenado solo en inglés, con transferencia positiva observada al chino.
+Su relevancia es acotada pero clara para quien trabaja con despliegues locales: demuestra un patrón de personalización modular en el que el estilo se inyecta como un adaptador de 21 MB sobre un GGUF cuantizado Q4_K_M, sin necesidad de re-fusionar ni redistribuir el modelo completo. Es útil como ejemplo técnico de LoRA en runtime y como base para experimentos de persona y roleplay.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen3.8-27B (arch `qwen35` en GGUF); atencion completa en 16 capas |
-| Parametros totales | 10.485.760 (adaptador); base: 27,78B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens en el ejemplo de despliegue del autor; contexto nativo del base no disponible |
-| Tipos de cuantizacion | adaptador en f16; base compatible con UD-Q4_K_M (GGUF) |
-| Idiomas soportados | zh, en |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8; arquitectura interna del GGUF etiquetada como `qwen35` |
+| Parametros totales | 10.485.760 parametros entrenables (adaptador); modelo base: 27.780 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Adaptador en f16; base recomendada UD-Q4_K_M (GGUF) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`general.type = adapter`, `adapter.type = lora`, 128 tensores f16); tambien existe version PEFT y version fusionada BF16 |
+| Formato de pesos | GGUF (adaptador `general.type = adapter`, `adapter.type = lora`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las 16 capas de atención completa del Qwen3.8-27B (capas 3, 7, 11 hasta 63), exclusivamente en las proyecciones de query, key, value y output. Usa rango r=16 con alpha=32 embebido y un factor de escala en tiempo de ejecución de 2.0. El entrenamiento se realizó solo en inglés y con el modo de razonamiento (thinking) desactivado: el adaptador aprendió a producir un bloque de pensamiento vacío seguido de la respuesta directa. No se documentan el número de tokens de entrenamiento ni la composición del dataset más allá de la naturaleza estilística del objetivo.
+El adaptador emplea LoRA con rango r=16 y alpha=32 embebido, lo que produce una escala de ejecución de 2.0. Los módulos objetivo son `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 16 capas de atención completa del modelo base (capas 3, 7, 11 hasta 63). Consta de 128 tensores en f16 y se distribuye como un único fichero GGUF de 20.980.928 bytes.
 
-La innovación técnica principal es el empaquetado del LoRA como GGUF de tipo adaptador con metadatos mínimos (unas 10 claves, sin bloque de tokenizer). Esto obliga a pasar explícitamente `--chat-template-file` con la plantilla incluida en el repositorio, porque el adaptador no porta `tokenizer.chat_template` y `llama.cpp` recurriría a la plantilla del base, que no incluye la frase disparadora del estilo. El repositorio incluye también `chat_template.jinja` por este motivo.
+No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card describe el adaptador como un ajuste de estilo orientado a "brevity-first, expert-voice, sycophancy-punished", es decir, un registro seco y directo con supresión de fórmulas de cortesía y de adulación. Se incluye una plantilla de chat (`chat_template.jinja`) con la que fue entrenado, necesaria para reproducir el comportamiento previsto.
 
 ## Capacidades
 
-- Generación de texto conversacional con una persona concreta: registro de ingeniero senior directo, impaciente y sarcástico.
-- Roleplay y personificación estilística sobre las capacidades del Qwen3.8-27B.
-- Razonamiento y conocimiento del modelo base preservados: la sonda de verosimilitud en inglés genérico sube +0,033 y en chino genérico baja solo −0,003 respecto al base.
-- Aprendizaje del estilo objetivo: +0,176 de verosimilitud en inglés rudo y +0,163 en chino rudo, con transferencia positiva al chino pese al entrenamiento solo en inglés.
-- Multilingüe limitado a zh y en según los metadatos del repositorio.
-- Modo thinking: solo estable con presupuesto de razonamiento 0; con presupuesto 768 el pensamiento corto se cierra correctamente, pero el pensamiento largo puede volcar la respuesta en el flujo de pensamiento y terminar con EOS y `content` vacío.
-- Tool calling, function calling, agentes multi-paso, visión y audio: no disponible en la información proporcionada.
+- Generación de texto conversacional con un registro de personalidad marcado: tono seco, directo, sin preámbulos ni cortesías.
+- Roleplay de personaje ("ingeniero senior gruñón") en inglés y chino.
+- Respuestas técnicas sobre arquitectura de modelos, capas y entrenamiento, manteniendo el estilo de persona.
+- Uso de herramientas (tool calling) en un arnés de agente, según las demos incluidas.
+- Ejecución de código en el bucle del agente: escritura de scripts, ejecución y recuperación ante errores (demo de `pizza.py` y corrección de una ruta en Windows).
+- Conversación multi-turno con contexto de sistema (por ejemplo, `you are rudy`).
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Roleplay de personaje técnico en demos y prototipos: montar el adaptador sobre el base Q4_K_M con `llama-server --lora` permite ofrecer un asistente con voz de ingeniero gruñón sin duplicar los 27B de pesos, útil para probar tonos de producto antes de comprometerse con un fine-tuning completo.
-- Asistente de revisión de código con tono directo: el registro impaciente encaja en herramientas internas de code review donde se busca feedback sin rodeos; conviene mantener el modo thinking desactivado con `--reasoning-budget 0` para que la respuesta salga siempre por `content`.
-- Generación de diálogos y guiones con personaje consistente: para escritura creativa o prototipado de NPCs con personalidad marcada, el adaptador aplica el estilo de forma estable con temperature 0.7–0.9, top_p 0.8 y top_k 20.
-- Experimentación con adaptadores GGUF en `llama.cpp`: sirve como caso de referencia para montar LoRA en tiempo de ejecución con plantilla de chat externa, útil para equipos que quieran distribuir variantes de persona sin publicar pesos fusionados.
-- Pruebas A/B de persona sobre el mismo base: al no fusionarse, se puede alternar entre el base y el adaptador con el mismo GGUF subyacente, comparando respuestas y midiendo deriva de estilo en pipelines de evaluación propios.
-- Sustitución ligera de la variante fusionada: frente a los 55,6 GB del hermano GrumpyGuy en BF16, este adaptador de ~21 MB permite el mismo estilo en entornos con VRAM ajustada usando el base cuantizado a Q4_K_M.
+- Asistente de desarrollo con personalidad definida: montar el adaptador sobre el GGUF base en `llama-server` con `--lora` para obtener respuestas técnicas directas sin fórmulas de cortesía, útil en entornos donde se prioriza la concisión.
+- Roleplay y experiencias conversacionales: el adaptador está entrenado específicamente para un personaje concreto, por lo que encaja en demos de chat, prototipos de compañeros virtuales o pruebas de consistencia de persona.
+- Evaluación de técnicas LoRA en runtime: sirve como caso de estudio reproducible de cómo inyectar un delta de 21 MB sobre un modelo cuantizado sin re-fusionar pesos, comparando el resultado con la variante PEFT y la versión fusionada.
+- Arnés de agentes con tool calling: las demos muestran ejecución de scripts y corrección de errores; el adaptador puede integrarse en pipelines de agentes locales que necesiten un tono experto y escueto.
+- Atención al cliente técnica en inglés o chino: para escenarios donde se prefiera un estilo franco y sin rodeos, con la advertencia de que el tono gruñón puede no ser adecuado para todos los públicos.
+- Experimentación multilingüe EN/ZH: comparar la persistencia del estilo de persona entre ambos idiomas declarados, un caso habitual en investigación de adaptadores de estilo.
+- Base para ajustes de persona derivados: al ser Apache-2.0 y un adaptador pequeño, puede servir de punto de partida para entrenar variantes de registro sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre este checkpoint (idénticos a los del adaptador PEFT):
-
-| Sonda | Delta vs base | Lectura |
-|---|---|---|
-| en_generic likelihood | +0,033 | conocimiento del base preservado |
-| zh_generic likelihood | −0,003 | conocimiento del base preservado |
-| en_rude likelihood | +0,176 | estilo objetivo aprendido |
-| zh_rude likelihood | +0,163 | transferencia positiva (entrenamiento solo en inglés) |
-| MMLU 5-shot × 570 | 77,54% → 75,09% (Δ −2,46 pt) | McNemar p ≈ 0,12, no significativo; logprob de letra correcta −0,335 nats |
-
-El autor califica la fila de MMLU como "luz amarilla": la dirección es negativa pero no alcanza significación estadística. No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del base cuantizado; el ejemplo verificado usa Qwen3.8-27B-UD-Q4_K_M, por lo que se necesita VRAM suficiente para un modelo de 27B en Q4_K_M más el adaptador (~21 MB en f16), cifra exacta no disponible.
-- GPU recomendadas: no disponible en la información proporcionada; el comando de referencia usa `-ngl 99` (todas las capas en GPU) y 8 hilos.
-- ¿Cabe en GPU de consumo? No disponible; un 27B en Q4_K_M suele requerir más VRAM de la que ofrecen las consumer GPU habituales, pero el autor no publica cifras.
-- Opciones de despliegue: `llama.cpp` (`llama-server`) con `--lora` y `--chat-template-file`; también existe la variante PEFT para montar con `peft` sobre el base bf16, y una variante fusionada BF16 de 55,6 GB.
-- Latencia y throughput: no disponible.
+- El adaptador en sí ocupa unos 21 MB en f16; el requisito real lo marca el modelo base de 27.780 millones de parámetros.
+- Con cuantización Q4_K_M (la recomendada en la model card), el GGUF base ronda los 16-17 GB, por lo que se necesita al menos esa VRAM para cargarlo completo en GPU.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para Q4_K_M con contexto moderado; para contextos largos o cuantizaciones mayores se requiere más VRAM.
+- Cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090 con 24 GB) usando Q4_K_M y limitando la ventana de contexto; en GPUs de 12-16 GB requeriría cuantizaciones más agresivas u offloading a CPU.
+- Despliegue: `llama.cpp` (`llama-server` con `--lora`) es la vía documentada; también es posible usar el checkpoint PEFT con `peft` sobre el base en bf16, o la versión fusionada en BF16 (55,6 GB).
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-GrumpyCoder-LoRA-GGUF | Adaptador GGUF | 10,49M (base 27,78B) | 65.536 en el ejemplo | Apache-2.0 | Montaje en runtime con `llama.cpp`; estilo gruñón; thinking solo estable a budget 0 |
-| Qwen3.8-27B-GrumpyCoder-LoRA | Adaptador PEFT | 10,49M (mismos pesos) | no disponible | Apache-2.0 | Misma persona, montaje con `peft` sobre base bf16 |
-| Qwen3.8-27B-GrumpyGuy | Pesos fusionados BF16 | 27,78B | no disponible | Apache-2.0 | Persona hermana (ingeniero senior seco), 55,6 GB, sin paso de adaptador |
-| Qwen3.8-27B (base) | Modelo completo | 27,78B | no disponible | Apache-2.0 | Referencia de conocimiento y razonamiento; MMLU 5-shot 77,54% |
+| Qwen3.8-27B-GrumpyCoder-LoRA-GGUF (este) | 10,5 M entrenables (base 27,78 B) | No disponible | GGUF LoRA | Apache-2.0 | Adaptador de persona en runtime |
+| Qwen3.8-27B-GrumpyGuy-LoRA (PEFT) | 10,5 M entrenables (base 27,78 B) | No disponible | PEFT | Apache-2.0 | Mismo adaptador, montado con `peft` |
+| Qwen3.8-27B-GrumpyGuy (fusionado) | 27,78 B | No disponible | BF16 safetensors | Apache-2.0 | Mismos pesos fusionados en el base (55,6 GB) |
+| Qwen/Qwen3.8-27B (base) | 27,78 B | No disponible | Safetensors/GGUF | Apache-2.0 | Sin personalidad añadida |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: no contiene pesos base y no puede cargarse solo; requiere un GGUF del base y el flag `--lora`.
-- No cambia la frontera de conocimiento: es un LoRA puramente estilístico; lo que el base no sabe, sigue sin saberlo, y el estilo hace más probable la fabricación confiada (modo de fallo conocido del style-SFT). Verificar hechos en entornos factuales.
-- MMLU direccionalmente negativo (−2,46 pt, p ≈ 0,12 no significativo): para cadenas de razonamiento de precisión, comparar contra el base.
-- Respuestas vacías intermitentes con thinking activado: con presupuesto 768 el pensamiento largo puede volcar la respuesta en el flujo de pensamiento y terminar con EOS y `content` vacío; reenviar la petición lo resuelve. El adaptador nunca aprendió a cerrar un bloque de pensamiento.
-- Obligatorio pasar `--chat-template-file chat_template.jinja`: sin plantilla explícita, `llama.cpp` usa la del base, que no incluye la frase disparadora y renderiza una forma incorrecta para el adaptador.
-- Idiomas limitados a zh y en según los metadatos; no se declara soporte de castellano.
-- Sesgos conocidos: no documentados por el autor; el propio estilo "gruñón" implica un registro descortés que puede ser inadecuado en contextos de atención al cliente o comunicación externa.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.8-27B debe cumplir su propia licencia, que no se detalla en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente de los resultados declarados.
+- No es un modelo autónomo: requiere el GGUF del modelo base y `llama.cpp` con soporte de `--lora`; no puede cargarse por sí solo.
+- El estilo "gruñón" es intencionadamente seco e impaciente; puede resultar inadecuado para atención al cliente, entornos educativos o públicos sensibles.
+- Riesgo de alucinación heredado del modelo base, no mitigado por el adaptador; las respuestas técnicas deben verificarse.
+- Idiomas declarados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- No se especifican datos de entrenamiento, por lo que no puede evaluarse el sesgo introducido por el dataset de persona.
+- La longitud de contexto no está indicada en la información disponible; conviene consultar la del modelo base antes de desplegar.
+- Aunque la licencia es Apache-2.0, el uso comercial debe verificar también los términos del modelo base Qwen3.8-27B.
+- El adaptador solo modifica las proyecciones de atención de 16 capas; capacidades como tool calling dependen del modelo base, no del adaptador.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/wesjos/Qwen3.8-27B-GrumpyCoder-LoRA-GGUF
-- Adaptador PEFT original: https://huggingface.co/wesjos/Qwen3.8-27B-GrumpyCoder-LoRA
-- Variante fusionada BF16: https://huggingface.co/wesjos/Qwen3.8-27B-GrumpyGuy
+- Adaptador PEFT original: https://huggingface.co/wesjos/Qwen3.8-27B-GrumpyGuy-LoRA
+- Versión fusionada en BF16: https://huggingface.co/wesjos/Qwen3.8-27B-GrumpyGuy
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF del base usado en el ejemplo: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- GGUF del modelo base (recomendado en la model card): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF

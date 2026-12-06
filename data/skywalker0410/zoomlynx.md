@@ -2,97 +2,96 @@
 
 ## Resumen
 
-ZoomLynx es un agente de razonamiento visual de 4B de parámetros especializado en imágenes de alta resolución, desarrollado por el autor independiente Skywalker0410. El modelo parte de Qwen3-VL-4B-Instruct y se entrena mediante una técnica denominada Selective Zoom Training para aprender cuándo inspeccionar un detalle, dónde mirar y cuándo detenerse. Con una única herramienta de zoom, el agente puede responder desde la imagen completa, ampliar una región para reunir evidencia o abstenerse si la imagen no permite resolver la pregunta.
+ZoomLynx es un agente de razonamiento visual de 4.400 millones de parametros (4.437.815.808 segun los pesos en safetensors) desarrollado por el autor Skywalker0410 y presentado en el paper arXiv:2611.40816. Se construye mediante ajuste fino supervisado (SFT) sobre Qwen3-VL-4B-Instruct y esta especializado en el analisis de imagenes de alta resolucion mediante una estrategia de percepcion activa: el modelo aprende a decidir cuando inspeccionar un detalle, donde mirar y cuando detenerse.
 
-La relevancia del modelo radica en que aborda un problema clásico de los modelos visión-lenguaje: la pérdida de detalle en imágenes grandes. En lugar de reescalar y comprimir la imagen, ZoomLynx emite peticiones de recorte con coordenadas normalizadas y el cliente devuelve los píxeles de esa región, opcionalmente con superresolución. El checkpoint publicado, ZoomLynx-M2, se entrena con SFT sobre trayectorias que cubren respuestas directas, zooms necesarios, comparaciones entre regiones, recuperación tras un recorte fallido y abstención.
+La innovacion central es el llamado Selective Zoom Training. El modelo dispone de una unica herramienta, `zoom_and_super_resolve`, que recibe una imagen visible y una caja delimitadora y devuelve un recorte sin perdida (Raw Crop) y, para regiones pequenas elegibles, un recorte reescalado 2x o 4x mediante Real-ESRGAN. Asi, el agente puede responder directamente desde la imagen completa, ampliar para reunir evidencia o abstenerse si la imagen no permite resolver la pregunta.
 
-El modelo se distribuye con licencia Apache 2.0, soporta inglés y chino, y se acompaña del conjunto de evaluación Aperture-580, que mide tanto la respuesta final como la calidad de las observaciones que el agente decide realizar.
+El checkpoint publicado, ZoomLynx-M2, es el punto de partida comun de dos experimentos posteriores del autor (M3 con DPO y M4 con GSPO) que no se distribuyen en este repositorio. El modelo se distribuye bajo licencia Apache 2.0, con 209 descargas y 2 likes en el momento de la consulta, y esta pensado para tareas de lectura de letreros, comparacion de posiciones de objetos y recuperacion tras un recorte fallido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), agente de razonamiento visual con tool calling |
-| Parámetros totales | 4.437.815.808 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal (qwen3_vl) con percepcion activa y tool calling |
+| Parametros totales | 4.437.815.808 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en BF16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 9,65 GB en dos shards) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-ZoomLynx-M2 se construye sobre Qwen3-VL-4B-Instruct, un transformer multimodal que procesa imagen y texto. El modelo añade una capa de comportamiento agéntico: emite llamadas a `zoom_and_super_resolve` con un índice de imagen y un bounding box `[x1, y1, x2, y2]` en coordenadas 0–1000 relativas a la vista seleccionada. El ejecutor devuelve un recorte sin pérdida (Raw Crop) y, para regiones pequeñas elegibles, un recorte con superresolución Real-ESRGAN a 2× o 4×. Los detalles factuales, como letras o cifras, deben sustentarse en los píxeles crudos; la vista mejorada sirve de apoyo a la inspección.
+ZoomLynx parte de Qwen3-VL-4B-Instruct, un transformer multimodal de la familia Qwen3-VL, y se entrena con Selective Zoom Training, un proceso de ajuste fino supervisado que produce el checkpoint completo en BF16. Los ejemplos de entrenamiento cubren respuestas directas, zooms necesarios, comparaciones entre regiones, recuperacion tras un recorte fallido y absto (abstencion). En las trayectorias reparadas, la llamada fallida y la imagen que el modelo realmente vio permanecen en el contexto; un profesor continua desde esa observacion y la continuacion corregida proporciona la supervision.
 
-El entrenamiento se realiza mediante SFT (Selective Zoom Training) sobre ejemplos que incluyen respuestas directas, zooms necesarios, comparaciones entre regiones, recuperación tras un recorte fallido y abstención. En las trayectorias reparadas se conserva en el contexto la llamada fallida y la imagen que el modelo vio realmente; un profesor continúa desde esa observación y la continuación corregida aporta la supervisión. Cada pregunta admite tres intentos de herramienta, incluidas las llamadas rechazadas. M2 es el punto de partida de dos ramas experimentales posteriores, M3 con DPO y M4 con GSPO.
+El mecanismo de interaccion se articula en torno a la herramienta `zoom_and_super_resolve`, que recibe un indice de imagen y una caja `bbox_2d` en coordenadas enteras 0-1000 relativas a la vista seleccionada. El ejecutor devuelve un Raw Crop sin perdida y, para regiones pequenas elegibles, un SR Crop reescalado 2x o 4x con Real-ESRGAN. Los detalles facticos, como letras, deben sustentarse en los pixeles crudos. Cada pregunta permite tres intentos de herramienta, incluidas las llamadas rechazadas. M2 es la base comun de M3 (DPO) y M4 (GSPO), ramas experimentales no publicadas en este repositorio.
 
 ## Capacidades
 
-- Razonamiento visual sobre imágenes de alta resolución mediante inspección selectiva por regiones.
-- Emisión de llamadas a herramienta (`zoom_and_super_resolve`) con bounding boxes normalizados y ejecución en el cliente.
-- Percepción activa: decide cuándo ampliar, dónde mirar y cuándo detenerse.
-- Recuperación de errores: si un recorte no contiene la evidencia, vuelve a la imagen original y selecciona otra región.
-- Abstención explícita con `action: stop` y un motivo, por ejemplo `insufficient_visual_evidence`.
-- Comparación de posiciones de objetos y lectura de texto en regiones ampliadas.
-- Salida estructurada en un único objeto JSON con `action` (`answer` o `stop`) y campo `answer`; la puntuación lee el contenido de `<answer>…</answer>`.
-- Soporte multilingüe de inglés y chino, seleccionable con `--lang en` o `--lang zh`.
-- Capacidad de visión con superresolución opcional integrada en el bucle de herramientas.
+- Razonamiento visual sobre imagenes de alta resolucion mediante zooms selectivos.
+- Percepcion activa: decide cuando inspeccionar, donde mirar y cuando detener la exploracion.
+- Uso de una herramienta de zoom con superresolucion (`zoom_and_super_resolve`) con recortes crudos y reescalados 2x/4x.
+- Recuperacion ante recortes fallidos: puede volver a la imagen original y seleccionar otra region.
+- Abstencion explicita cuando la evidencia visual es insuficiente (accion `stop` con razon `insufficient_visual_evidence`).
+- Comparacion de posiciones de objetos y lectura de letreros o senalizacion.
+- Salida estructurada en JSON con `action` (`answer` o `stop`) y `answer`; el scorer lee el texto dentro de las etiquetas answer.
+- Soporte multilingue limitado a ingles y chino, seleccionable con `--lang en` o `--lang zh`.
+- Capacidad de razonamiento multi-paso acotada a tres intentos de herramienta por pregunta.
 
 ## Casos de uso
 
-- Inspección de documentos y carteles: el agente amplía la región del texto y lee caracteres pequeños que se perderían al reescalar la imagen completa, apoyándose en el recorte crudo para los detalles factuales.
-- Verificación de lecturas de contadores o etiquetas: ante una imagen de producto o panel, el modelo localiza la zona relevante y solicita un zoom para confirmar cifras antes de responder.
-- Comparación visual entre regiones: para preguntas del tipo "¿qué objeto está más a la izquierda?", el agente recorta ambas zonas y contrasta posiciones con evidencia explícita.
-- Control de calidad en pipelines de anotación: integrado como trabajador por lotes, el modelo puede abstenerse cuando la imagen no resuelve la pregunta, reduciendo etiquetas erróneas.
-- Asistentes de accesibilidad: descripción y respuesta a preguntas sobre imágenes complejas, con trazabilidad de qué regiones se inspeccionaron y por qué.
-- Automatización de soporte con evidencia visual: en flujos donde el usuario adjunta una captura, el agente amplía la zona conflictiva y devuelve una respuesta estructurada en JSON fácil de consumir por un backend.
-- Evaluación de sistemas de percepción activa: sirve como referencia reproducible junto a Aperture-580 para medir tanto respuestas como decisiones de observación.
+- Lectura de letreros y senalizacion en imagenes de alta resolucion: el modelo amplia la region relevante con `zoom_and_super_resolve` y valida los caracteres sobre el Raw Crop, lo que resulta adecuado para tareas de OCR en escenas no controladas.
+- Inspeccion de documentos y capturas densas: ante una pregunta sobre un detalle concreto, el agente localiza la region, solicita un recorte 2x o 4x y responde solo cuando la evidencia es suficiente, abstiniendose en caso contrario.
+- Comparacion de posiciones de objetos entre regiones: util en analisis de imagenes tecnicas o de inventario, donde el agente alterna entre vistas para contrastar ubicaciones.
+- Verificacion visual en pipelines de control de calidad: el modelo puede integrarse como paso de inspeccion que decide si necesita ampliar una zona antes de emitir un veredicto, con traza completa en `trace.json`.
+- Asistentes de accesibilidad que describen detalles de una imagen: el agente amplia la zona solicitada por el usuario y responde con la evidencia recogida, registrando el numero de llamadas y turnos.
+- Evaluacion y benchmarking de percepcion activa: con el dataset Aperture-580 (580 preguntas anotadas con herramientas para descargar las imagenes) se pueden medir tanto las respuestas como las observaciones que el modelo elige realizar.
+- Investigacion en agentes visuales: al ser M2 el punto de partida de las ramas DPO (M3) y GSPO (M4), sirve como baseline reproducible para experimentos de alineamiento con preferencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos publicados en BF16 con un total de 9,65 GB en dos shards; se requiere un acelerador con soporte BF16.
-- Entorno de referencia: Linux, Python 3.10 y Transformers 4.57.1 con el procesador, chat template y prompts incluidos.
-- VRAM estimada para inferencia en BF16: no disponible de forma oficial; por el tamaño de pesos, se necesita holgura adicional para el procesador de visión y el contexto.
-- GPU recomendadas: no disponible. El runner de referencia se ejecuta en un único dispositivo CUDA.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: ejecución local con Transformers mediante el runner incluido; el repositorio incluye código de inferencia, entrenamiento y evaluación, además de soporte para trabajadores por lotes. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 4.437.815.808 parametros en BF16 se requiere aproximadamente 8,9 GB solo para los pesos, mas memoria para el procesador de vision, el contexto y los crops generados.
+- Acelerador: se indica un acelerador con capacidad BF16; el runner de referencia usa Transformers sobre Linux y Python 3.10.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, una GPU con al menos 16 GB de VRAM en BF16 resulta el minimo razonable, aunque el dato no esta confirmado por el autor.
+- Cabe en GPU de consumo: no confirmado; el modelo base Qwen3-VL-4B es de gama media, pero no se aportan medidas.
+- Opciones de despliegue: Transformers (runner local oficial), endpoints compatibles (tag `endpoints_compatible`) y servicio via el codigo del repositorio GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZoomLynx-M2 | 4,44B | no disponible | Agente visual con zoom selectivo y abstención | Apache 2.0 | Hugging Face, ModelScope, GitHub |
-| Qwen3-VL-4B-Instruct | 4B (aprox.) | no disponible | Modelo base visión-lenguaje | según modelo base | Hugging Face |
-| Alternativas de razonamiento visual de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación cuantitativa con el modelo base y con otros agentes visuales no está disponible en la información proporcionada.
+| ZoomLynx-M2 | 4.437.815.808 | no disponible | Agente visual con zoom y superresolucion | Apache 2.0 | Hugging Face, ModelScope |
+| Qwen3-VL-4B-Instruct | no disponible en la informacion | no disponible | VLM generalista (modelo base) | no disponible en la informacion | Hugging Face |
+| ZoomLynx-M3 (DPO) | no disponible | no disponible | Variante con DPO | no disponible | No publicada |
+| ZoomLynx-M4 (GSPO) | no disponible | no disponible | Variante con GSPO | no disponible | No publicada |
 
 ## Limitaciones y advertencias
 
-- Solo se declaran inglés y chino; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- El modelo puede abstenerse (`stop`) cuando considera que la evidencia visual es insuficiente; en producción esto debe gestionarse como un resultado válido, no como un error.
-- Cada pregunta admite un máximo de tres intentos de herramienta, incluidas las llamadas rechazadas, lo que limita la profundidad de la exploración.
-- Los detalles factuales deben validarse contra el recorte crudo; la superresolución con Real-ESRGAN puede introducir artefactos no fiables para lectura de texto.
-- Riesgo de alucinación en preguntas que requieren detalles no visibles o ambiguos, aunque el entrenamiento incluye abstención.
-- Sesgos específicos no documentados en la información disponible.
-- La licencia Apache 2.0 cubre los pesos y el código del proyecto, pero el modelo base y los pesos de superresolución descargados por separado mantienen sus avisos originales; conviene revisarlos antes de uso comercial.
-- El modelo depende de un cliente que ejecute los recortes y devuelva los píxeles; sin ese ejecutor, el bucle agéntico no funciona.
-- No se documentan límites de longitud de contexto ni comportamiento con imágenes de tamaño extremo.
+- Solo soporta ingles y chino; no se declara soporte de castellano.
+- La longitud de contexto no se especifica, lo que impide planificar cargas con imagenes de gran tamano o conversaciones largas.
+- El agente esta limitado a tres intentos de herramienta por pregunta, incluidas las llamadas rechazadas; esto acota la profundidad de exploracion.
+- Los detalles facticos como letras deben validarse sobre los pixeles crudos; el recorte con superresolucion (Real-ESRGAN) es solo de apoyo a la inspeccion y no debe usarse como fuente de verdad.
+- Riesgo de alucinacion en la lectura de texto pequeno o en regiones de baja calidad; el modelo puede abstenerse, pero no se documentan tasas de error.
+- Las variantes M3 (DPO) y M4 (GSPO) no se distribuyen; el checkpoint publicado es solo M2 (SFT).
+- La licencia Apache 2.0 cubre los pesos y el codigo del proyecto, pero el modelo base y los pesos de superresolucion descargados por separado conservan sus avisos upstream.
+- No se han publicado benchmarks en la informacion disponible, por lo que no es posible comparar su rendimiento de forma cuantitativa con alternativas.
+- El modelo tiene un volumen de adopcion bajo (209 descargas, 2 likes) y no cuenta con validacion independiente conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Skywalker0410/ZoomLynx
 - Dataset Aperture-580: https://huggingface.co/datasets/Skywalker0410/Aperture-580
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/hugging-apps/zoomlynx
 - ModelScope: https://www.modelscope.ai/models/Skywalker0410/ZoomLynx
 - ModelScope Aperture-580: https://www.modelscope.ai/models/Skywalker0410/Aperture-580
-- Página del proyecto: https://skywalker-yqz.github.io/ZoomLynx/
-- Repositorio GitHub: https://github.com/Skywalker-yqz/ZoomLynx
+- Project page: https://skywalker-yqz.github.io/ZoomLynx/
+- GitHub: https://github.com/Skywalker-yqz/ZoomLynx
 - Paper arXiv: https://arxiv.org/abs/2611.40816
-- PDF del paper: https://arxiv.org/pdf/2611.40816
+- PDF: https://arxiv.org/pdf/2611.40816
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct

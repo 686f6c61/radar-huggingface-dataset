@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Cohere Transcribe — Core AI es una conversión del modelo de reconocimiento automático de voz Cohere Transcribe (CohereLabs/cohere-transcribe-03-2026) al formato de grafos de Apple Core AI, publicada por el usuario coder543. No se trata de un modelo nuevo entrenado desde cero, sino de una reempaquetado de los pesos upstream fijados a la revisión `76b8b23e8607f35f0265a23d481b338fb0e26aea`, orientado a ejecución local sobre neural engine (ANE) en silicio de Apple.
+Cohere Transcribe Core AI es una conversión del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-03-2026, publicada por el usuario coder543 para el runtime Glade sobre Core AI de Apple. No se trata de un modelo nuevo entrenado desde cero, sino de una cuantización y reempaquetado de los pesos originales de Cohere, fijados a la revisión `76b8b23e8607f35f0265a23d481b338fb0e26aea`, con grafos especializados para ejecutarse en la Neural Engine (ANE) de silicio Apple.
 
-El modelo resuelve transcripción de audio offline multilingüe en 15 idiomas (inglés, francés, alemán, español, italiano, portugués, neerlandés, polaco, griego, árabe, japonés, chino, vietnamita y coreano) con una arquitectura encoder-decoder: 48 capas en el encoder y 8 en el decoder, cuantizadas en W8A16 con proyecciones seleccionadas retenidas en FP16. Los grafos no aceptan audio en crudo: el runtime anfitrión debe aportar el frontend log-mel, el prompt de idioma, los embeddings de tokens, la gestión de la caché autorregresiva y la tokenización.
+El modelo resuelve transcripción de voz offline (no streaming) en 14 idiomas, con un encoder de 48 capas y un decoder autorregresivo de 8 capas en cuantización W8A16. La innovación principal es el despliegue: los grafos no aceptan audio en bruto, sino que el host Glade aporta el frontend log-mel, el prompt de idioma, los embeddings de tokens y la gestión de caché autorregresiva, lo que permite una transcripción muy rápida en hardware de consumo Apple.
 
-Su relevancia actual es doble. Por un lado, demuestra que es viable ejecutar un modelo ASR de cierta envergadura íntegramente en el ANE de un portátil de consumo: en un MacBook Air M3 de 16 GB transcribe 18 minutos y 15 segundos de audio en 12,186 s (factor 89,9×) con un WER normalizado estilo Whisper del 1,89 % en la muestra JFK en inglés. Por otro, es una conversión temprana: solo el inglés ha sido validado y no se publican benchmarks para el resto de idiomas soportados.
+Es relevante ahora porque demuestra que un modelo ASR de tamaño medio puede ejecutarse íntegramente en la Neural Engine de un MacBook Air con 16 GB, alcanzando velocidades de 48× a 91× en tiempo real según la duración del audio, con un WER normalizado de Whisper del 1,89% en inglés sobre el discurso de JFK. La licencia Apache 2.0 facilita su integración comercial, aunque el ecosistema de despliegue es muy específico (macOS 27 / iOS 27 y runtime Glade).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer; encoder de 48 capas y decoder de 8 capas |
+| Arquitectura | Encoder-decoder transformer (48 capas encoder, 8 capas decoder), conversión para Core AI |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible como ventana de tokens; procesamiento por chunks con fronteras silenciosas de hasta 35 s y capacidades de cache de decoder de 64/128/256/512/1024 |
-| Tipos de cuantizacion | W8A16 en encoder y decoder, con salidas de convolucion seleccionadas y proyecciones de posicion relativa retenidas en FP16; tablas de embedding del host en FP32 |
-| Idiomas soportados | en, fr, de, es, it, pt, nl, pl, el, ar, ja, zh, vi, ko (15 idiomas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible; chunks de audio de hasta 35 segundos con contexto bidireccional completo por chunk |
+| Tipos de cuantizacion | W8A16 en encoder y decoder, con proyecciones de posición relativa y salidas de convolución seleccionadas en FP16; embeddings del host en FP32 |
+| Idiomas soportados | en, fr, de, es, it, pt, nl, pl, el, ar, ja, zh, vi, ko (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafos Apple Core AI (`.aimodel`) acompanados de `metadata.json`, `decoder-graph.json`, `prompts.json` y `SHA256.json` |
-| Pipeline | automatic-speech-recognition |
-| Modelo base | CohereLabs/cohere-transcribe-03-2026 |
-| Tamano del repositorio | 2,2 GB |
-| Revision upstream fijada | 76b8b23e8607f35f0265a23d481b338fb0e26aea |
+| Formato de pesos | Grafos Core AI (`.aimodel`), `metadata.json`, `decoder-graph.json`, `prompts.json`; no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La conversión mantiene la topologia del modelo upstream: un encoder de 48 capas que conserva contexto bidireccional completo dentro de cada chunk, y un decoder autorregresivo de 8 capas. Cuatro etapas del encoder emplean la formulacion completa de posicion relativa de Fourier. La cuantizacion aplicada es W8A16 (pesos de 8 bits, activaciones de 16 bits), con excepciones en FP16 para determinadas salidas de convolucion y proyecciones de posicion relativa, y embeddings del host en FP32. Tanto encoder como decoder estan optimizados para ejecutarse preferentemente en el ANE.
+La arquitectura subyacente es un transformer encoder-decoder para ASR. El encoder tiene 48 capas y procesa cada chunk de audio con contexto bidireccional completo; cuatro de sus etapas emplean la formulación completa de posición relativa de Fourier. El decoder tiene 8 capas y es autorregresivo, con tamaños de lote compartidos de 1 y 8, y capacidades de caché de 64, 128, 256, 512 y 1024 tokens. La cuantización es W8A16 en ambos componentes, con proyecciones de posición relativa y ciertas salidas de convolución retenidas en FP16 para preservar precisión. Las tablas de embeddings del host se mantienen en FP32.
 
-No se dispone de informacion sobre el entrenamiento original (numero de tokens, composicion del dataset, uso de RLHF o DPO), ya que la model card de esta conversión solo documenta el proceso de conversion y su rendimiento. La innovacion tecnica destacable no esta en el entrenamiento sino en la ejecucion: el runtime cualificado mantiene dos peticiones de encoder en vuelo, decodifica hasta ocho chunks de forma independiente, reutiliza buffers de salida y emplea chunks de frontera silenciosa de como maximo 35 segundos, reteniendo todas las muestras de entrada sin descartar palabras ni posiciones de atencion de forma intencionada.
+No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, ni si hubo RLHF o DPO en la model card proporcionada. La conversión no reentrena el modelo: solo especializa los grafos para el runtime Core AI de Apple. El runtime calificado usa dos peticiones de encoder en vuelo, hasta ocho chunks decodificados de forma independiente, buffers de salida reutilizados y chunks de frontera silenciosa de como máximo 35 segundos, reteniendo todas las muestras de entrada sin descartar palabras ni posiciones de atención.
 
 ## Capacidades
 
-- Transcripcion de voz a texto offline (no streaming) en 15 idiomas declarados.
-- Procesamiento por chunks con contexto bidireccional completo dentro de cada chunk, lo que favorece la coherencia local de la transcripcion.
-- Ejecucion integra en el ANE de Apple, sin uso de GPU en el proceso medido (756 predicciones ANE y cero intervalos de GPU en la traza registrada).
-- Dos tamanos de lote soportados en el decoder (1 y 8) y cinco capacidades de cache (64, 128, 256, 512 y 1024), lo que permite ajustar memoria y latencia.
-- Frontend log-mel, prompt de idioma, embeddings de tokens, gestion de cache y tokenizacion delegados al runtime anfitrion.
-- No proporciona marcas temporales por palabra (word timing) en estos grafos.
-- No acepta audio en crudo directamente: requiere el host runtime especifico del modelo.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la propia tarea ASR.
+- Transcripción de voz offline en 14 idiomas: inglés, francés, alemán, español, italiano, portugués, neerlandés, polaco, griego, árabe, japonés, chino, vietnamita y coreano.
+- Procesamiento de audio largo mediante chunking con fronteras silenciosas de hasta 35 segundos por chunk.
+- Contexto bidireccional completo dentro de cada chunk en el encoder, lo que mejora la coherencia de la transcripción frente a modelos causales puros.
+- Decodificación autorregresiva con gestión de caché de hasta 1024 tokens.
+- No soporta tool calling ni function calling: es un modelo ASR puro.
+- No soporta agentes ni razonamiento multi-paso.
+- No proporciona marcas de tiempo por palabra (word timings).
+- No acepta audio en bruto directamente: requiere que el host aporte el frontend log-mel, el prompt de idioma, los embeddings y la tokenización.
+- Ejecución preferente en Neural Engine (ANE), con trazas que muestran 756 predicciones en ANE y cero intervalos de GPU en el proceso medido.
 
 ## Casos de uso
 
-- Transcripcion local de reuniones en Mac: el modelo procesa audio largo por chunks (36 chunks para 18 minutos) con contexto bidireccional dentro de cada chunk, lo que permite generar actas en el propio portatil sin enviar audio a la nube.
-- Archivado de podcasts y entrevistas: con un factor de tiempo real de 89,9× medido en audio largo, un catalogo de horas de audio se transcribe en minutos sobre un MacBook Air M3.
-- Dictado en aplicaciones de escritorio y moviles: al integrarse en macOS 27 e iOS 27 mediante Core AI, habilita entrada por voz en apps nativas manteniendo el audio en el dispositivo.
-- Transcripcion de llamadas de atencion al cliente: el hecho de que la inferencia sea on-device simplifica el cumplimiento de requisitos de privacidad y residencia de datos en grabaciones con informacion personal.
-- Documentacion clinica o legal con datos sensibles: al no requerir conectividad ni servicios externos, encaja en entornos donde el audio no puede salir del equipo del profesional.
-- Preprocesado para pipelines de recuperacion sobre audio (RAG): convierte grandes volumenes de grabaciones en texto indexable en local antes de pasarlo a un sistema de busqueda o resumen.
-- Subtitulado por segmentos: util para generar subtitulos a nivel de fragmento, teniendo en cuenta que no se suministran tiempos por palabra y que habria que derivar los cortes del chunking del host.
-- Transcripcion en entornos sin red: dispositivos iOS 27 o Macs desconectados pueden transcribir sin depender de APIs externas.
+- Transcripción de reuniones y entrevistas en local: el modelo procesa grabaciones largas por chunks de hasta 35 segundos y, en un M3 MacBook Air, transcribe 18 minutos de audio en 11,949 segundos, lo que lo hace adecuado para actas automáticas sin enviar audio a la nube.
+- Subtitulado offline de vídeo en 14 idiomas: la velocidad de 48× a 91× en tiempo real permite generar subtítulos de forma más rápida que la reproducción, integrándose en pipelines de postproducción.
+- Dictado y notas de voz en aplicaciones iOS 27: el runtime Glade y la especialización para ANE permiten integrar transcripción en apps móviles de Apple con latencia baja y sin conexión.
+- Archivado y búsqueda de contenido audiovisual: la transcripción de grabaciones de 18 minutos en menos de 12 segundos facilita indexar grandes volúmenes de audio para búsqueda posterior.
+- Accesibilidad: generación de transcripciones para personas con discapacidad auditiva en entornos macOS/iOS, con soporte multilingüe para contenido en árabe, japonés, chino o coreano.
+- Investigación en ASR multilingüe: el modelo sirve como referencia cuantizada para comparar el impacto de W8A16 frente a FP32 en calidad de transcripción, dado que el WER normalizado coincide con la referencia FP32 en la validación en inglés.
+- Transcripción de reuniones internacionales: al cubrir 14 idiomas, un mismo despliegue puede gestionar contenido en varias lenguas sin cambiar de modelo, útil en organizaciones multinacionales.
 
 ## Benchmarks y rendimiento
 
-Unicas mediciones publicadas, realizadas en un MacBook Air M3 (16 GB) con macOS 27 build 26A428, con transcripcion en caliente (mediana de tres iteraciones tras el calentamiento), incluyendo frontend, encoder y decoder, y excluyendo preparacion, E/S de fichero de audio y planificacion de chunks.
+Los datos publicados se centran en velocidad y calidad de transcripción, no en benchmarks académicos estándar como MMLU o HumanEval (no aplicables a un modelo ASR).
 
-| Prueba | Duracion de audio | Tiempo de transcripcion | Factor audio/tiempo | WER |
-|---|---:|---:|---:|---:|
-| JFK corto | 20 s | 0,518 s | 38,6× | no disponible |
-| JFK largo | 1.095,320125 s (18:15) | 12,186 s | 89,9× | 1,89 % (42/2.220, normalizado estilo Whisper) |
+| Prueba | Hardware | Resultado |
+|---|---|---|
+| Transcripción de 20 s (JFK) | M3 MacBook Air 16 GB, macOS 27 | 0,411 s; 48,6× tiempo real |
+| Transcripción de 18 min 15 s (JFK, 36 chunks) | M3 MacBook Air 16 GB, macOS 27 | 11,949 s; 91,7× tiempo real |
+| WER normalizado Whisper (18 min, inglés) | M3 MacBook Air | 42/2.220 (1,89%), coincide con referencia FP32 |
+| Transcripción completa (JFK) | MacBook Pro M5 Max, 18 CPU / 40 GPU / 64 GB, macOS 27.2.1 | 8,874 s; 123,4× tiempo real (mediana de 3 pasadas CLI) |
+| Preparación completa del bundle (caché invalidada) | M3 MacBook Air | 3 min 0,5 s |
+| Preparación con caché posterior | M3 MacBook Air | 0,110 s |
 
-La grabacion larga se proceso en 36 chunks. El WER coincide con la referencia independiente en FP32 tras la normalizacion. Una traza separada registro 756 predicciones en ANE y cero intervalos de GPU en el proceso medido, lo que establece la ubicacion de la ejecucion, no la utilizacion de las ALU. El ingles JFK es la validacion inicial de la conversion; el resto de idiomas soportados no han sido cualificados. No hay resultados de MMLU, HumanEval, GSM8K ni equivalentes, ya que no aplican a un modelo ASR.
+No se han publicado resultados de benchmarks estándar (tipo MMLU, GSM8K o HumanEval) en la información disponible, ya que no son aplicables a la tarea ASR. La validación de calidad se limita al inglés (JFK); el resto de idiomas no ha sido cualificado según la model card.
 
 ## Requisitos de hardware
 
-- Plataforma: exclusivamente silicio de Apple (physical Apple silicon) con macOS 27 o iOS 27 y un runtime anfitrion especifico del modelo.
-- No hay soporte para CUDA, ROCm ni aceleradores de NVIDIA o AMD.
-- Memoria: el unico equipo cualificado en la documentacion es un MacBook Air M3 con 16 GB, por lo que cabe en hardware de consumo de gama portatil.
-- VRAM estimada para inferencia: no disponible (depende del reparto entre ANE y memoria unificada del host).
-- GPU recomendadas: no aplica; la ejecucion se delega al ANE y los grafos no usan GPU en el proceso medido.
-- Opciones de despliegue: los propios grafos Core AI (`.aimodel`) mas un host runtime que implemente log-mel, prompt de idioma, embeddings, cache autorregresiva y tokenizacion. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: 0,518 s para 20 s de audio (38,6×) y 12,186 s para 18:15 de audio (89,9×) en M3.
-- Notas de despliegue: los ficheros `.aimodel` de origen se especializan en el dispositivo objetivo y la primera preparacion puede tardar varios minutos; no se incluyen artefactos AoT especificos de arquitectura porque no se demostro una mejora significativa en la primera carga. Se eliminan las ubicaciones de depuracion de origen, conservando firmas de grafo y conteos de operaciones. `SHA256.json` contiene sumas de verificacion de todos los ficheros distribuidos excepto de si mismo.
+- Hardware obligatorio: silicio Apple físico (Apple silicon) con macOS 27 o iOS 27 y el runtime host específico de Glade. No funciona en GPU NVIDIA, AMD ni CPU x86.
+- VRAM/memoria: el bundle del repositorio ocupa 2,2 GB; se ha medido en un MacBook Air con 16 GB de memoria unificada. No se especifica el consumo exacto de memoria en ejecución.
+- GPU recomendadas: no aplica GPU discreta; el modelo prefiere la Neural Engine (ANE). Se ha validado en M3 (8 núcleos de CPU/GPU según el modelo base) y en M5 Max con 18 núcleos de CPU y 40 de GPU.
+- Cabe en hardware de consumo Apple: sí, validado en MacBook Air M3 de 16 GB.
+- Opciones de despliegue: exclusivamente el runtime Glade sobre Core AI de Apple. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,411 s para 20 s de audio (48,6×) y 11,949 s para 18 min 15 s (91,7×) en M3; 8,874 s (123,4×) en M5 Max. La primera preparación puede tardar varios minutos (3 min 0,5 s medidos); las ejecuciones posteriores con caché tardan 0,110 s en preparar.
+- La especialización de los archivos `.aimodel` depende del dispositivo; cambios de sistema operativo, dispositivo o aplicación, o la evicción de caché, pueden requerir una nueva especialización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/ventana | Rendimiento | Licencia | Formato y disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| coder543/cohere-transcribe-coreai | no disponible | chunks de hasta 35 s; cache de decoder 64-1024 | 89,9× en audio de 18:15; WER 1,89 % en JFK (ingles) | Apache 2.0 | Grafos Core AI (`.aimodel`) para Apple silicon, macOS 27 / iOS 27 |
-| CohereLabs/cohere-transcribe-03-2026 (upstream) | no disponible | no disponible | no disponible en la informacion proporcionada | Apache 2.0 | Pesos originales del modelo base; revision `76b8b23e…` |
-| OpenAI Whisper large-v3 | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
+| Cohere Transcribe Core AI (esta ficha) | no disponible | chunks de hasta 35 s | 14 | Apache 2.0 | Core AI / Glade en Apple silicon |
+| CohereLabs/cohere-transcribe-03-2026 (original) | no disponible | no disponible | 14 | Apache 2.0 | Framework estándar (no especificado) |
+| Whisper large-v3 (OpenAI) | 1.550 M | 30 s por ventana | ~99 | MIT | CPU, GPU, llama.cpp, faster-whisper |
+| Whisper large-v3-turbo | 809 M | 30 s por ventana | ~99 | MIT | CPU, GPU, llama.cpp, faster-whisper |
 
-No se dispone de datos comparativos de WER ni de latencia frente a otras alternativas ASR en la informacion proporcionada.
+La comparación con Whisper es pertinente por tarea (ASR multilingüe) y por el uso del WER normalizado de Whisper como métrica de referencia en la model card. Sin embargo, no se dispone de datos de WER comparativos entre Cohere Transcribe y Whisper en la información proporcionada, por lo que no es posible establecer una comparación de calidad. La principal diferencia es el ecosistema: Whisper se despliega en múltiples runtimes, mientras que esta conversión está atada a Apple silicon y al runtime Glade.
 
 ## Limitaciones y advertencias
 
-- Solo el ingles (muestra JFK) ha sido validado en esta conversion; el resto de los 14 idiomas declarados no han sido cualificados por el autor.
-- No se suministran marcas temporales por palabra en estos grafos, lo que limita el subtitulado fino y la alineacion forzada.
-- Los grafos no aceptan audio en crudo: sin un host runtime que aporte log-mel, prompt de idioma, embeddings, cache y tokenizacion, el modelo no es utilizable.
-- Dependencia estricta de plataforma: requiere silicio Apple fisico con macOS 27 o iOS 27, lo que excluye servidores x86 y GPUs de NVIDIA.
-- La primera preparacion del modelo puede tardar varios minutos por la especializacion en el dispositivo objetivo.
-- Riesgo de alucinacion inherente a los modelos ASR, especialmente en audio con ruido, solapamiento de hablantes o dominios muy alejados de los datos de entrenamiento; no se documentan mitigaciones especificas.
-- No se documentan sesgos demograficos, acusticos ni dialectales para esta conversion.
-- El proceso medido no descarta palabras ni posiciones de atencion de forma intencionada, pero no hay garantia formal de que no se pierda contenido en fronteras de chunk.
-- No hay informacion sobre el dataset de entrenamiento original ni sobre posibles sesgos heredados del modelo upstream.
-- Licencia Apache 2.0, tanto en el modelo upstream como en los pesos convertidos, lo que permite uso comercial; conviene verificar igualmente las condiciones de la revision fijada y de los artefactos de Apple Core AI que intervengan en el despliegue.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad sobre esta conversion.
-- Para produccion, la ausencia de benchmarks multiidioma y de medidas de latencia en equipos distintos del M3 hace recomendable una evaluacion propia antes de desplegar.
+- Solo funciona en silicio Apple con macOS 27 o iOS 27 y el runtime host de Glade; no es portable a otros entornos.
+- La validación de calidad se ha realizado únicamente en inglés (discurso de JFK); los otros 13 idiomas no han sido cualificados y su calidad es desconocida.
+- No proporciona marcas de tiempo por palabra, lo que limita su uso en subtitulado sincronizado fino.
+- Es transcripción offline, no streaming: el encoder procesa chunks completos con contexto bidireccional, lo que impide uso en tiempo real continuo.
+- No acepta audio en bruto: requiere que el host implemente el frontend log-mel, el prompt de idioma, los embeddings y la tokenización, lo que añade complejidad de integración.
+- La primera preparación puede tardar varios minutos (3 min 0,5 s medidos) y puede repetirse si cambia el sistema operativo, el dispositivo o la aplicación, o si se evicta la caché.
+- El estado de la caché de ANE no es completamente observable; los tiempos medidos no garantizan tiempos de instalación limpia en todos los dispositivos.
+- Riesgo de alucinación inherente a los modelos ASR: posibles omisiones, repeticiones o transcripciones incorrectas en audio con ruido, acentos o solapamientos de habla.
+- Sesgos: no se documentan sesgos específicos, pero al ser un modelo entrenado por Cohere, puede heredar sesgos del dataset original, no disponible en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime Glade y de Core AI de Apple puede imponer restricciones prácticas de distribución y plataforma.
+- El repositorio tiene solo 139 descargas y 1 like, lo que sugiere una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/coder543/cohere-transcribe-coreai
-- Modelo base upstream: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
-- Revision upstream fijada: `76b8b23e8607f35f0265a23d481b338fb0e26aea`
-- No se han encontrado en la busqueda web enlaces adicionales relevantes (papers, blogs, repos o demos) asociados a este modelo.
+- Hugging Face: https://huggingface.co/coder543/cohere-transcribe-coreai
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
+- Revisión fijada del modelo base: `76b8b23e8607f35f0265a23d481b338fb0e26aea`
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

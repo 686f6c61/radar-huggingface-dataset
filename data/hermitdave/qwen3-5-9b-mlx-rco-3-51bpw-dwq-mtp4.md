@@ -2,121 +2,107 @@
 
 ## Resumen
 
-Qwen3.5-9B-MLX-RCO-3.51bpw-DWQ-mtp4 es una cuantizacion de precision mixta del modelo multimodal Qwen/Qwen3.5-9B, publicada por el usuario hermitdave. El artefacto combina un tronco de texto cuantizado a 3/4/6 bits mediante el metodo RCO (RCO-plus-DWQ), refinado con un paso de DWQ (distillation-aware weight quantization) sobre 1024 muestras contra el profesor de 8 bits, y un injerto de la cabeza MTP (multi-token prediction) a 4 bits y de la torre de vision en BF16 procedentes del checkpoint de 4,63 bpw del mismo autor. El resultado ocupa 8,15 GB en disco para 9.447 millones de parametros.
+Esta ficha describe `hermitdave/Qwen3.5-9B-MLX-RCO-3.51bpw-DWQ-mtp4`, una cuantizacion de 3,51 bits por peso del modelo Qwen3.5-9B del equipo Qwen, publicada por el usuario hermitdave y pensada para su uso con la libreria mlx-lm en hardware Apple Silicon. A pesar del sufijo "DWQ" que aparece en el identificador del repositorio, el autor aclara de forma explicita que los pesos contenidos no incorporan refinamiento DWQ: se trata de la linea base RCO de 3,51 bpw sin DWQ, a la que se le ha injertado una cabeza MTP (multi-token prediction) y una torre de vision procedentes de otro artefacto de 4,63 bpw. El repositorio sustituye a una publicacion anterior etiquetada como DWQ.
 
-El modelo base Qwen3.5-9B pertenece a la familia Qwen3.5 del equipo Qwen y esta disenado para tareas de image-text-to-text, es decir, generacion de texto condicionada por imagenes y texto. Esta version cuantizada conserva la torre de vision y la cabeza MTP, pero su proposito declarado es la fidelidad distribucional respecto al modelo BF16, no la mejora de exactitud en tareas de opcion multiple.
+El modelo base Qwen3.5-9B es un modelo multimodal de tipo image-text-to-text con arquitectura transformer densa y capacidad de vision, del que esta ficha no dispone de especificaciones completas de contexto, idiomas o datos de entrenamiento. La relevancia de este artefacto es practica: ofrece una version comprimida a ~8,15 GB en disco (frente al peso completo en BF16) que mantiene una fidelidad razonable respecto al modelo original, con una perplexity en WikiText-2 de 8,8773 frente a 9,0039 del BF16, y una precision zero-shot media de 57,75 en cinco tareas, practicamente identica a la del artefacto de 4,63 bpw.
 
-Es relevante ahora porque demuestra un flujo de cuantizacion agresivo (3,51 bits por peso) que reduce el coste de almacenamiento y memoria sin degradar de forma significativa la distribucion de salida del profesor, y porque documenta de forma honesta una limitacion medida: la cabeza MTP injertada no acelera la inferencia en este tronco y debe permanecer desactivada por defecto.
+Conviene subrayar que la cabeza MTP, aunque se activa y presenta una alta tasa de aceptacion (72,8% en d1), no aporta ninguna mejora de velocidad en este modelo denso de 9B; de hecho, lo ralentiza en las longitudes de contexto probadas. El autor recomienda dejar `mtp_enabled: false` salvo que se mida una ganancia real en el contexto objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + vision) con cabeza MTP, formato MLX (qwen3_5) |
-| Parametros totales | 9.447.844.080 (9,447 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | RCO mixta 3/4/6 bits en el tronco de texto; cabeza MTP a 4 bits affine gs64; torre de vision en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx-lm) |
+| Arquitectura | Transformer denso multimodal (image-text-to-text) con cabeza MTP y torre de vision; model_type `qwen3_5` |
+| Parametros totales | 494.042.352 (segun safetensors; discrepante con el nombre "9B", ver limitaciones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | RCO de precision mixta 3/4/6 bits (3,51 bpw); cabeza MTP en 4 bits affine gs64; torre de vision en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal con torre de vision y una cabeza de prediccion multi-token (MTP) de una capa (`mtp_num_hidden_layers = 1`). La cuantizacion se realizo en dos fases: primero una construccion RCO con precision mixta 3/4/6 bits guiada por la imatrix `hermitdave/Qwen3.5-9B-imatrix`, y despues un paso DWQ de 1024 muestras con learning rate 1e-6 contra el profesor MLX de 8 bits. El paso DWQ optimiza unicamente escalas y sesgos; los pesos enteros no se modifican. Los tensores injertados (31 tensores de la cabeza MTP y 333 tensores BF16 de la torre de vision) se copiaron del checkpoint `hermitdave/Qwen3.5-9B-MLX-RCO-4.63bpw-mtp4` y se verificaron por hash contra el repositorio de origen. La configuracion final restaura `vision_config` y fusiona las entradas de cuantizacion de MTP.
+El modelo base es un transformer denso multimodal del equipo Qwen (familia Qwen3.5), con torre de vision para entrada de imagenes y texto. Sobre esa base, el autor aplica una cuantizacion RCO (mixed-precision) con mezcla de 3, 4 y 6 bits, apoyada en una matriz de importancia (`hermitdave/Qwen3.5-9B-imatrix`) y con `--lsq-refit`. No se empleo refinamiento DWQ en esta version. La cabeza MTP consta de 31 tensores en 4 bits affine gs64 y la torre de vision de 333 tensores en BF16, ambos copiados y verificados por hash desde el artefacto donante de 4,63 bpw.
 
-El entrenamiento del modelo base no se detalla en la informacion proporcionada. El artefacto no es un fine-tune, sino una compresion con perdida del modelo original.
+El objetivo del injerto MTP es habilitar decodificacion especulativa en oMLX, con `mtp_num_hidden_layers = 1` y la configuracion de vision restaurada. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable de este artefacto es el propio proceso de cuantizacion mixta con imatrix y el injerto verificado de cabezas auxiliares, asi como la validacion de fidelidad mediante KL frente a BF16 y frente a un profesor de 8 bits.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el marco del modelo base Qwen3.5-9B.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con torre de vision en BF16 conservada.
-- Conversacion multi-turno (tag conversational).
-- Cabeza MTP presente para prediccion multi-token, aunque medida como no util en este checkpoint (aceptacion del 2-7%).
-- Soporte de tool calling, agentes, codigo y matematicas: no confirmado en la informacion disponible para este artefacto concreto.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto y conversacion multi-turno (pipeline conversational).
+- Entrada de imagenes y texto (image-text-to-text): la torre de vision esta restaurada, aunque el autor no evaluo entradas de imagen en esta version.
+- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU, ARC, HellaSwag, WinoGrande).
+- Decodificacion especulativa mediante cabeza MTP (funciona mecanicamente, sin ganancia de velocidad medida).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en Apple Silicon con MLX: el formato safetensors y la libreria mlx-lm permiten ejecutar el modelo en equipos con memoria unificada, aprovechando los 8,15 GB en disco y la cuantizacion de 3,51 bpw para reducir la huella de memoria.
-- Investigacion sobre cuantizacion: el artefacto sirve como referencia reproducible para estudiar el efecto de DWQ sobre la fidelidad distribucional (KL, perplejidad, acuerdo top-1) frente a un profesor BF16.
-- Evaluacion de fidelidad de modelos comprimidos: los datos de WikiText-103 y WikiText-2 permiten comparar variantes dentro de la misma familia con metodologia fijada.
-- Procesamiento de documentos con imagen: al conservar la torre de vision en BF16, puede emplearse en tareas de image-text-to-text donde la calidad visual sea prioritaria, con `model_type_override: "vlm"` en oMLX.
-- Reproducibilidad de injertos de cabezas auxiliares: util para estudiar el comportamiento de cabezas MTP trasplantadas entre checkpoints de distinta precision.
-- Prototipado con restricciones de memoria: adecuado para entornos donde no cabe el modelo BF16 pero se requiere mantener la distribucion de salida lo mas cercana posible al profesor.
+- Inferencia local en Mac con Apple Silicon: el formato mlx-lm y el tamano de ~8,15 GB en disco permiten ejecutar el modelo en equipos con memoria unificada suficiente, sin GPU dedicada.
+- Prototipado de aplicaciones conversacionales: el pipeline conversational y la licencia Apache 2.0 permiten integrar el modelo en demos y pruebas de concepto sin restricciones de uso comercial.
+- Evaluacion de tecnicas de cuantizacion: los ficheros de validacion incluidos (KL, perplexity, acuerdo top-1) sirven como referencia para comparar estrategias RCO, DWQ y precisiones superiores en el mismo modelo base.
+- Procesamiento de documentos con imagen y texto: al conservar la torre de vision, puede emplearse en tareas de descripcion o extraccion de informacion de imagenes, aunque el autor advierte que no evaluo esta capacidad.
+- Investigacion sobre decodificacion especulativa: el artefacto incluye controles de aceptacion MTP (incluido el caso DWQ que colapsa la aceptacion), utiles para estudiar el acoplamiento entre tronco y cabeza borrador.
+- Clasificacion y respuesta zero-shot: con una precision media de 57,75 en cinco tareas, es adecuado para tareas de clasificacion ligera y generacion de respuestas cortas en entornos con recursos limitados.
+- Despliegue en pipelines de bajo consumo: al ocupar menos memoria que el BF16, permite ejecutar varias instancias o dejar margen para otros procesos en el mismo equipo.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente a BF16 en WikiText-103 (seq 513, temperatura 0, KL menor es mejor):
+Fidelidad frente a BF16 (WikiText-103, seq 513, temperatura 0; menor KL es mejor):
 
-| Modelo | 64 muestras validas | 16 muestras holdout disjunto |
+| Referencia | Validacion 64 muestras | Holdout disjunto 16 muestras |
 |---|---:|---:|
-| RCO 3,51 bpw baseline | 0,065482 | 0,067125 |
-| Este modelo DWQ | 0,049122 (-25,0%) | 0,049210 (-26,7%) |
-| RCO 4,63 bpw publicado | 0,022148 | 0,022621 |
+| KL vs BF16 | 0,065482 | 0,067125 |
+| KL vs profesor 8 bits | 0,060350 | 0,066933 |
 
-Perplejidad en WikiText-2 (199.902 tokens, contexto 2048):
+Perplexity en WikiText-2 (corpus fijado, 199.902 tokens, contexto 2048): BF16 9,0039; esta cuantizacion 8,8773.
 
-| Modelo | PPL |
-|---|---:|
-| Referencia BF16 | 9,0039 |
-| RCO 3,51 bpw baseline | 8,8773 |
-| Este modelo DWQ | 8,6964 |
+Acuerdo top-1 frente a BF16 en 20.480 posiciones: 83,32% global; 98,57% en decisiones claras, 87,66% en margen medio y 54,98% en casi-empates.
 
-Acuerdo top-1 a nivel de token frente a BF16 (20.480 posiciones):
+Precision zero-shot (5 tareas x 400 ejemplos, temperatura 0):
 
-| Modelo | Global | Decisivo (gap>2) | Medio (0,5-2) | Casi empate (<0,5) |
+| ARC-Ch | ARC-Easy | HellaSwag | WinoGrande | MMLU | Media |
+|---:|---:|---:|---:|---:|---:|
+| 53,75 | 81,25 | 50,00 | 55,75 | 48,00 | 57,75 |
+
+Rendimiento MTP (oMLX):
+
+| Prompt | Aceptacion d1 / d3 | TPS sin MTP | TPS d1 | TPS d3 |
 |---|---:|---:|---:|---:|
-| RCO 3,51 bpw baseline | 83,32% | 98,57% | 87,66% | 54,98% |
-| Este modelo DWQ | 85,90% | 98,95% | 90,68% | 59,72% |
-| RCO 4,63 bpw publicado | 89,97% | 99,88% | 95,71% | 66,21% |
-
-Exactitud zero-shot (5 tareas x 400 ejemplos, temperatura 0):
-
-| Modelo | ARC-Ch | ARC-Easy | HellaSwag | WinoGrande | MMLU | Media |
-|---|---:|---:|---:|---:|---:|---:|
-| RCO 4,63 bpw | 51,75 | 82,50 | 50,25 | 53,75 | 51,00 | 57,85 |
-| RCO 3,51 bpw baseline | 53,75 | 81,25 | 50,00 | 55,75 | 48,00 | 57,75 |
-| Este modelo DWQ | 52,50 | 82,00 | 49,00 | 54,25 | 48,00 | 57,15 |
-
-Rendimiento MTP (oMLX, 256 tokens de salida):
-
-| Prompt | MTP off | Profundidad 1 | Profundidad 3 | Aceptacion d1 / d3 |
-|---|---:|---:|---:|---:|
-| Corto | 58,12 tok/s | 38,67 | 23,18 | 7,2% / 7,1% |
-| ~1,5k tokens | 51,22 tok/s | 35,39 | 22,15 | 4,5% / 2,0% |
+| Corto | 72,8% / 68,1% | 20,69 | 14,72 | 9,22 |
+| ~1,5k tokens | 72,8% / 67,4% | 19,86 | 13,62 | 9,01 |
 
 ## Requisitos de hardware
 
-- Huella en disco: 8,15 GB (7,10 GB tronco de texto + 1,05 GB injerto MTP y vision).
-- VRAM/memoria unificada estimada: no disponible de forma explicita; el tamano del repositorio (8,2 GB) da una cota inferior orientativa.
-- GPU recomendadas: no disponibles para este artefacto; el formato MLX esta pensado para Apple Silicon.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion proporcionada; el formato mlx-lm no es directamente compatible con CUDA sin conversion.
-- Opciones de despliegue: mlx-lm y oMLX (con `model_type_override: "vlm"` para entradas de vision y `mtp_enabled: false` por defecto).
-- Throughput medido en oMLX con MTP desactivado: 58,12 tok/s en prompt corto y 51,22 tok/s en prompt de ~1,5k tokens.
+- Memoria: el artefacto ocupa 8,152 GB en disco (7,10 GB de tronco de texto + 1,05 GB de injerto); se recomienda al menos ~10-12 GB de memoria unificada libre para cargar pesos y contexto.
+- Hardware objetivo: Apple Silicon (mlx-lm), con memoria unificada suficiente; no esta pensado para GPU NVIDIA.
+- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente, ya que el formato es mlx-lm y no safetensors estandar para vLLM o TGI.
+- Opciones de despliegue: mlx-lm y oMLX (con `model_type_override: "vlm"` para entradas de vision); vLLM, llama.cpp, Ollama y TGI no estan soportados segun la informacion disponible.
+- Latencia y throughput: medidos en oMLX sin MTP a 20,69-21,54 tok/s en los casos probados; con MTP activado el rendimiento cae a 14,72 tok/s (d1) y 9,22 tok/s (d3).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Este modelo (Qwen3.5-9B-MLX-RCO-3.51bpw-DWQ-mtp4) | 9,447 B | no disponible | apache-2.0 | safetensors MLX | 3,51 bpw, media zero-shot 57,15 |
-| Qwen3.5-9B-MLX-RCO-4.63bpw-mtp4 | no disponible | no disponible | apache-2.0 | safetensors MLX | 4,63 bpw, media zero-shot 57,85, mejor fidelidad KL |
-| Qwen/Qwen3.5-9B (BF16) | no disponible | no disponible | apache-2.0 | safetensors | Referencia sin cuantizar; PPL WikiText-2 9,0039 |
+| Modelo | Parametros | Contexto | Precision media (5 tareas) | Licencia | Formato |
+|---|---:|---|---:|---|---|
+| Este artefacto (3,51 bpw) | 494 M (segun safetensors) | No disponible | 57,75 | Apache 2.0 | Safetensors (mlx-lm) |
+| `hermitdave/Qwen3.5-9B-MLX-RCO-4,63bpw-mtp4` | No disponible | No disponible | 57,85 | Apache 2.0 | Safetensors (mlx-lm) |
+| Qwen3.5-9B BF16 (base) | 9B (nominal) | No disponible | No disponible (PPL WikiText-2 9,0039) | Apache 2.0 | Safetensors |
 
 ## Limitaciones y advertencias
 
-- Compresion con perdida: no es un fine-tune y degrada la fidelidad respecto a BF16 (KL 0,049 frente a 0,022 del checkpoint de 4,63 bpw).
-- Exactitud zero-shot plana: la media cae a 57,15 frente a 57,75 del baseline y 57,85 del 4,63 bpw; la mejora DWQ se concentra en fidelidad de tokens, no en precision de opcion multiple.
-- MTP injertado no util: aceptacion medida del 2-7% y throughput inferior (23-38 tok/s frente a 51-58 tok/s sin MTP); mantener `mtp_enabled: false`.
-- Entradas de imagen no evaluadas en este artefacto.
-- Perplejidad de WikiText optimista por posible contaminacion en el pretraining; usar solo para comparacion intra-familia.
-- Idiomas soportados no documentados.
-- Licencia apache-2.0 permite uso comercial, sujeto a las condiciones del modelo base Qwen3.5-9B.
-- Riesgo de sesgos y alucinaciones inherente al modelo base; no cuantificado en la informacion disponible.
+- Compresion con perdida: es una cuantizacion, no un fine-tune; puede degradar tareas sensibles a precision numerica.
+- La cabeza MTP no aporta ganancia de velocidad en este modelo denso; el autor recomienda dejarla desactivada salvo medicion propia.
+- Las entradas de imagen no fueron evaluadas por el autor; el rendimiento multimodal es incierto.
+- Discrepancia de parametros: el nombre indica 9B, pero safetensors reporta 494.042.352 parametros totales; conviene verificar el conteo real antes de dimensionar el despliegue.
+- El identificador conserva la etiqueta "DWQ" aunque los pesos no incluyen ese refinamiento; puede inducir a confusion.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; aplican los del modelo base Qwen3.5-9B.
+- Idiomas soportados no documentados; se desconoce el comportamiento fuera del ingles evaluado.
+- Licencia Apache 2.0: permite uso comercial, pero se debe mantener la atribucion al equipo Qwen y al autor de la cuantizacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hermitdave/Qwen3.5-9B-MLX-RCO-3.51bpw-DWQ-mtp4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Imatrix: https://huggingface.co/hermitdave/Qwen3.5-9B-imatrix
-- Donante MTP/vision: https://huggingface.co/hermitdave/Qwen3.5-9B-MLX-RCO-4.63bpw-mtp4
+- Donante MTP/vision (4,63 bpw): https://huggingface.co/hermitdave/Qwen3.5-9B-MLX-RCO-4.63bpw-mtp4

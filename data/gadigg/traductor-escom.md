@@ -2,92 +2,105 @@
 
 ## Resumen
 
-Cuatro Voces es un modelo de traducción automática neuronal muchos-a-muchos afinado por GadiGG a partir de `facebook/m2m100_418M`. Cubre las doce direcciones posibles entre alemán, inglés, español y rumano, y está pensado para traducción directa sin pasar por el inglés como pivote. El modelo resuelve un problema acotado: obtener traducciones de calidad razonable entre cuatro lenguas europeas con un único checkpoint de menos de 500 millones de parámetros, desplegable en hardware modesto.
+Cuatro Voces es un modelo de traducción automática muchos-a-muchos desarrollado por GadiGG, un afinamiento de `facebook/m2m100_418M` especializado en las doce direcciones posibles entre alemán, inglés, español y rumano. Resuelve el problema de la traducción directa entre estos cuatro idiomas sin pasar por el inglés como pivote, algo relevante en entornos europeos donde el rumano y el alemán suelen quedar mal cubiertos por los modelos multilingües genéricos.
 
-Técnicamente es un transformer encoder-decoder de la familia M2M-100, con 483.905.536 parámetros reales según los pesos en safetensors (algo más que los 418M nominales del modelo base, por el vocabulario multilingüe). El contexto efectivo de entrenamiento se limita a 96 subpalabras, lo que lo sitúa en el terreno de la traducción de frases y párrafos cortos, no de documentos largos.
+El modelo parte de la arquitectura M2M100, un transformer encoder-decoder con 483.905.536 parámetros totales, y se ha afinado con pares de TED2020 y Europarl extraídos de OPUS: 15.000 ejemplos por dirección, 180.000 en total, 2 épocas y longitud máxima de 96 subpalabras. El resultado es un modelo compacto (5,8 GB de repositorio) que cabe en GPU de consumo y que prioriza la calidad en un conjunto reducido de idiomas frente a la cobertura masiva del modelo base.
 
-Su relevancia actual es la de un modelo especializado y ligero: frente a alternativas generativas grandes, ofrece un pipeline de traducción determinista, con API de `transformers` estándar y licencia MIT, lo que facilita su integración en flujos internos de localización, preprocesado de corpus o sistemas de traducción de bajo coste. El autor no publica cifras de calidad en la model card, de modo que la evaluación queda pendiente de los CSV de BLEU y chrF que el propio proyecto genera.
+Su interés actual reside en el trabajo específico sobre modismos: además del afinamiento dirigido con equivalentes reales (no literales), el proyecto incorpora un glosario de inferencia de 81 reglas que normaliza modismos antes de traducir. Es una aproximación pragmática al problema clásico de la traducción literal, con métricas BLEU/chrF publicadas por dirección y por cadenas de cuatro saltos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (M2M-100, `M2M100ForConditionalGeneration`) |
+| Arquitectura | Transformer encoder-decoder (M2M100) |
 | Parametros totales | 483.905.536 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 96 subpalabras (longitud máxima de entrenamiento); límite posicional del modelo base no declarado en la ficha |
-| Tipos de cuantizacion | no disponible (el repo publica safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con longitud máxima de 96 subpalabras) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantización posible vía herramientas externas) |
 | Idiomas soportados | de, en, es, ro |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 1,9 GB) |
+| Formato de pesos | safetensors |
+| Modelo base | facebook/m2m100_418M |
+| Pipeline | translation (text2text-generation) |
+| Libreria | transformers (Transformers 5.21.0 en entrenamiento) |
+| Tamano del repositorio | 5,8 GB |
+| Descargas | 79 |
+| Fecha de creacion | 2026-10-29 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de M2M-100: un transformer encoder-decoder con atención multi-cabeza estándar y token de idioma forzado en el decoder (`forced_bos_token_id`) para seleccionar la lengua de destino. El vocabulario es multilingüe y compartido, propio del modelo base. No hay innovaciones de atención (ni atención lineal, ni decodificación especulativa, ni mezcla de expertos); el interés está en el ajuste fino supervisado sobre el checkpoint preentrenado de Meta.
+El modelo hereda la arquitectura M2M100 de Facebook: un transformer encoder-decoder con atención multi-cabeza estándar, pensado originalmente para traducción multilingüe directa entre 100 idiomas. El afinamiento restringe el espacio de trabajo a cuatro idiomas y doce direcciones, lo que concentra la capacidad del modelo en un subconjunto manejable. No se documentan innovaciones arquitectónicas propias; el valor añadido está en los datos y en el post-procesado.
 
-El entrenamiento se realizó con pares de TED2020 y Europarl extraídos de OPUS: 12 direcciones equilibradas, 15.000 ejemplos por dirección (180.000 en total), 2 épocas, lote efectivo 32, longitud máxima de 96 subpalabras y validación multi-paralela separada del conjunto de entrenamiento. Se usó Transformers 5.21.0. Los conteos exactos, la semilla y las versiones quedan registrados en `metadata_entrenamiento.json` junto a los pesos. No se documenta en la información disponible el uso de RLHF, DPO ni preferencias humanas; se trata de aprendizaje supervisado clásico sobre corpus paralelos.
+El entrenamiento usó pares de TED2020 y Europarl obtenidos de OPUS, con 12 direcciones equilibradas, 15.000 ejemplos por dirección (180.000 en total), 2 épocas, lote efectivo 32 y longitud máxima de 96 subpalabras. La validación multi-paralela se mantuvo separada del conjunto de entrenamiento. Los conteos exactos, la semilla y las versiones de librerías se guardan en `metadata_entrenamiento.json` junto al modelo. No se menciona uso de RLHF ni DPO; el ajuste fino es supervisado sobre corpus paralelos. El proyecto incluye además un afinamiento dirigido sobre modismos (12 oraciones, 6 modismos × 2 variantes, repetidas 30 veces) y un glosario de inferencia de 81 reglas que actúa antes de la traducción sin modificar los pesos.
 
 ## Capacidades
 
 - Traducción directa muchos-a-muchos entre las doce direcciones de de, en, es y ro, sin pivote por inglés.
-- Generación de texto condicionada por idioma de origen y destino mediante `src_lang` y `forced_bos_token_id`.
-- Manejo de frases y párrafos cortos (hasta 96 subpalabras por segmento).
-- Interfaz estándar de `transformers` (`M2M100Tokenizer`, `M2M100ForConditionalGeneration`), compatible con endpoints.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión, audio o modo thinking: no disponibles.
-- Capacidades multilingües limitadas a las cuatro lenguas declaradas; el vocabulario base cubre más idiomas, pero el ajuste fino solo se validó para de, en, es y ro.
+- Traducción de texto general con calidad medida en BLEU y chrF sobre TED2020 y Europarl.
+- Manejo parcial de modismos: los entrenados se reproducen con alta fidelidad; los no vistos generalizan de forma limitada.
+- Glosario de inferencia que normaliza modismos conocidos al sentido literal antes de traducir.
+- Soporte de cadenas de cuatro saltos (round-trip) evaluado con 24 recorridos completos.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada estrictamente a los cuatro idiomas del afinamiento.
 
 ## Casos de uso
 
-- Localización de documentación técnica entre español, inglés, alemán y rumano: el modelo traduce segmentos cortos de manuales y fichas de producto con una única llamada por segmento, lo que simplifica el pipeline frente a soluciones con pivote.
-- Preprocesado de corpus multilingües: normalización y alineación de textos de investigación (por ejemplo, actas parlamentarias o transcripciones TED) antes de análisis posteriores, aprovechando que el modelo se entrenó precisamente con Europarl y TED2020.
-- Traducción de subtítulos y transcripciones: los segmentos de subtitulado suelen encajar en la ventana de 96 subpalabras, y el modelo puede procesar lotes con `max_new_tokens` acotado para mantener latencia baja.
-- Atención al cliente en varios idiomas: traducción de mensajes entrantes de usuario a español para su revisión por agentes humanos, con un modelo ligero que cabe en GPU de consumo y no requiere servicios externos.
-- Generación de borradores de correo y comunicaciones internas: traducción de plantillas y respuestas frecuentes entre las cuatro lenguas, con revisión humana obligatoria antes del envío.
-- Investigación en traducción automática de bajo recurso: el repositorio de código incluye preparación de datos, evaluación BLEU/chrF y pruebas, lo que lo convierte en una base reproducible para experimentos de ajuste fino con corpus OPUS.
-- Sistemas de traducción embebidos o de borde: con menos de 500 millones de parámetros y pesos safetensors, es viable en entornos con recursos limitados donde un modelo generativo grande no es opción.
+- Traducción de documentación técnica entre español, inglés, alemán y rumano: el modelo cubre las doce direcciones directas y cabe en una GPU de consumo, lo que permite desplegarlo en local para equipos que no quieren enviar contenido a APIs externas.
+- Localización de subtítulos y transcripciones de charlas: el entrenamiento sobre TED2020 lo hace especialmente adecuado para registro oral formal y frases de longitud media (hasta 96 subpalabras), que es el formato típico de una línea de subtítulo.
+- Traducción de actas y documentos parlamentarios: Europarl aporta el registro institucional, útil para textos administrativos y jurídicos de baja criticidad que luego pasan revisión humana.
+- Pre-traducción en flujos de localización de software: el modelo genera un borrador en la lengua meta que un traductor humano pule, reduciendo el coste por palabra en proyectos con estos cuatro idiomas.
+- Atención al cliente multilingüe en Europa del Este: permite responder en rumano y alemán a partir de mensajes en español o inglés, con la advertencia de revisión en casos sensibles.
+- Investigación en traducción automática de bajo recurso: el repositorio incluye preparación de datos, evaluación, CLI e interfaz gráfica, lo que facilita reproducir experimentos y comparar con el modelo base.
+- Normalización de modismos en pipelines de traducción: el glosario de 81 reglas puede integrarse como paso previo en cualquier sistema de traducción, no solo en este modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el proyecto calcula BLEU y chrF sobre 2.000 oraciones multi-paralelas para las 12 direcciones y 24 recorridos de cuatro saltos, pero no declara cifras hasta que se publiquen los CSV y `metadata_evaluacion.json` de la revisión correspondiente.
+Promedio de BLEU/chrF por idioma de inicio sobre las 24 cadenas de cuatro saltos (round-trip), según la model card:
+
+| Idioma de inicio | BLEU | chrF |
+|---|---|---|
+| de | 28,62 | 55,85 |
+| en | 33,90 | 57,72 |
+| es | 32,42 | 57,99 |
+| ro | 24,68 | 52,84 |
+
+El autor indica que el rumano rinde peor de forma consistente por menor disponibilidad de datos en OPUS. El detalle por dirección y por cadena está en `resultados_directos.csv` y `resultados_cadenas.csv`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni comparación numérica con el modelo base en las mismas condiciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,9 GB de pesos más overhead de activaciones; en la práctica, unos 3-4 GB con lotes pequeños.
-- En fp16/bf16: alrededor de 1 GB de pesos, con 2-3 GB totales incluyendo activaciones.
-- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3060, RTX 4060, RTX 4090, A10, L4). En A100/H100 funciona sin problema, aunque está sobredimensionado para este modelo.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores; también en GPUs integradas o CPU para inferencia por lotes pequeños, con latencia mayor.
-- Opciones de despliegue: `transformers` (referencia), endpoints compatibles, TGI y vLLM para servir por lotes; llama.cpp/Ollama solo si se convierte a GGUF, conversión no documentada en la información disponible.
-- Latencia y throughput estimados: no disponible; no se publican mediciones.
+- VRAM estimada para inferencia en fp32: en torno a 2 GB para los pesos (483,9 M de parámetros) más overhead de activaciones y tokenizador; el repositorio completo ocupa 5,8 GB por incluir artefactos adicionales.
+- En fp16 la huella de pesos baja a aproximadamente 1 GB, lo que permite ejecución en GPU de consumo modestas.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problema. Para lotes grandes, A100 o H100.
+- Cabe holgadamente en GPU de consumo; también es viable en CPU para volúmenes bajos.
+- Opciones de despliegue: `transformers` (vía `M2M100ForConditionalGeneration`), y por compatibilidad con el ecosistema M2M100, herramientas como vLLM, TGI o llama.cpp tras conversión a GGUF, aunque el autor solo documenta el uso con transformers.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| GadiGG/traductor-escom | 483.905.536 | 96 subpalabras (entrenamiento) | de, en, es, ro | MIT | Hugging Face, 51 descargas |
-| facebook/m2m100_418M | 418M nominales | 1024 tokens (modelo base) | 100 idiomas | MIT | Hugging Face, ampliamente usado |
-| Helsinki-NLP/opus-mt (pares) | ~77M por par | ~512 tokens | dos idiomas por modelo | CC-BY-4.0 (varía) | Hugging Face, un modelo por dirección |
-| facebook/nllb-200-distilled-600M | 600M | 1024 tokens | 200 idiomas | CC-BY-NC-4.0 | Hugging Face, uso no comercial |
+| GadiGG/traductor-escom | 483,9 M | no disponible (entrenado a 96 subpalabras) | de, en, es, ro | MIT | Afinado específico con glosario de modismos |
+| facebook/m2m100_418M | 418 M | 1024 tokens (modelo base) | 100 idiomas | MIT | Modelo base; cobertura amplia pero menor especialización |
+| Helsinki-NLP/opus-mt-* | ~70-80 M por par | 512 tokens aprox. | por par | varía (MIT/CC) | Modelos por par, ligeros pero sin cobertura muchos-a-muchos |
+| facebook/nllb-200-distilled-600M | 600 M | 1024 tokens | 200 idiomas | CC-BY-NC-4.0 | Más idiomas pero licencia no comercial |
 
-Frente al modelo base, este ajuste gana especialización en cuatro lenguas a costa de cobertura idiomática. Frente a los modelos OPUS-MT por pares, ofrece una sola descarga para doce direcciones, pero con más parámetros por inferencia. Frente a NLLB-200 destilado, la licencia MIT es la ventaja principal, ya que NLLB restringe el uso comercial.
+La comparación cuantitativa de BLEU frente al modelo base no está publicada en la información disponible; el autor solo aporta métricas del afinamiento.
 
 ## Limitaciones y advertencias
 
-- Puede producir errores, omisiones y traducciones demasiado literales, según reconoce la propia model card.
-- BLEU y chrF no garantizan equivalencia semántica; la calidad real por dirección no está publicada.
-- TED2020 y Europarl no representan todos los registros ni variedades de cada idioma: el dominio de entrenamiento es formal y parlamentario, con posible sesgo hacia ese estilo.
+- Puede producir errores, omisiones o traducciones literales, sobre todo en modismos no incluidos en el afinamiento dirigido.
+- BLEU y chrF no garantizan equivalencia semántica; son métricas de superficie.
+- TED2020 y Europarl no representan todos los registros ni variedades dialectales de cada idioma; el modelo está sesgado hacia discurso formal oral e institucional.
+- Ambigüedad léxica heredada del modelo base: el rumano "nouă" ("nueva"/"nueve") se confunde en al menos un caso documentado.
+- Los modismos held-out generalizan solo parcialmente; la mayoría se traducen palabra por palabra.
 - Textos médicos, legales o de alto impacto requieren revisión humana obligatoria.
-- Ventana de 96 subpalabras: los documentos largos deben segmentarse, con riesgo de perder coherencia entre segmentos.
-- Solo se validaron cuatro idiomas; usar otras lenguas del vocabulario base no está respaldado por el ajuste.
-- Licencia MIT para pesos y arquitectura, pero los corpus OPUS conservan sus condiciones y atribuciones originales, que deben respetarse al redistribuir datos derivados.
-- Riesgo de alucinación en traducción: el modelo puede generar contenido no presente en el original, especialmente con entradas ambiguas o fuera de dominio.
-- No se documentan sesgos específicos medidos; la ausencia de evaluación de sesgos es en sí una advertencia para producción.
+- Licencia MIT para arquitectura y pesos, pero los corpus de OPUS conservan sus condiciones y atribuciones originales; conviene revisarlas para uso comercial.
+- Solo cuatro idiomas: no debe esperarse transferencia a otros idiomas del modelo base.
+- El glosario de inferencia no modifica los pesos y sus métricas no se reflejan en los BLEU/chrF de TED2020.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GadiGG/traductor-escom
-- Repositorio de código del proyecto: https://github.com/Gad-gg-23/Traductor
+- Repositorio de código (interfaz gráfica, CLI, preparación de datos, evaluación): https://github.com/Gad-gg-23/Traductor
 - Modelo base: https://huggingface.co/facebook/m2m100_418M
-- Corpus OPUS: https://opus.nlpl.eu/
-- Paper de M2M-100: https://arxiv.org/abs/2010.11125
+- Corpus OPUS (TED2020 y Europarl): https://opus.nlpl.eu/

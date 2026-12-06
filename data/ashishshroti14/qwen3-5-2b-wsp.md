@@ -1,93 +1,124 @@
 # ashishshroti14/Qwen3.5-2B-WSP
 
 ## Resumen
-Qwen3.5-2B-WSP es una variante quirúrgica del modelo denso Qwen/Qwen3.5-2B, publicada por el usuario ashishshroti14 en Hugging Face. No se trata de un fine-tuning convencional: el autor aplica una tecnica de "Weight-Space Programming" (WSP) de gradiente cero que modifica unicamente 262.144 de los 2.213.241.664 parametros del modelo (un 0,0118 %), concentrados en la matriz `mlp.down_proj` de las capas 15 y 19. El objetivo declarado es corregir la patologia de bucles de repeticion y razonamiento que el modelo base presenta en decodificacion greedy (temperatura 0).
 
-El modelo hereda la arquitectura hibrida de Qwen3.5, que combina capas Gated DeltaNet (atencion lineal) con capas de atencion completa, y mantiene la modalidad image-text-to-text del modelo base. Con 2.274.069.824 parametros totales y un repositorio de 4,6 GB en safetensors, esta pensado como reemplazo directo ("drop-in") del modelo base en transformers, vLLM, SGLang o llama.cpp.
+Qwen3.5-2B-WSP es una reparacion quirurgica del modelo Qwen/Qwen3.5-2B mediante una tecnica denominada Weight-Space Programming (WSP), que modifica directamente los pesos del modelo sin retropropagacion, sin fine-tuning y sin aprendizaje por refuerzo. El autor, ashishshroti14, aplica esta tecnica para corregir una patologia concreta del modelo base: los bucles de repeticion y razonamiento que aparecen durante la decodificacion voraz (greedy), que provocan truncamientos masivos de la salida y un cierre incompleto de las etiquetas think.
 
-Su relevancia es doble: por un lado, demuestra que una intervencion minima y sin entrenamiento puede alterar de forma drastica el comportamiento de razonamiento de un modelo pequeno; por otro, ofrece artefactos reproducibles (`wsp_patch.pt`, `wsp_patch_summary.json`, `eval_results.json`) para quien quiera auditar o replicar la intervencion.
+La intervencion afecta unicamente a 262.144 de los 2.213.241.664 parametros del modelo, es decir, un 0,0118% del total. Se editan exclusivamente las matrices `mlp.down_proj` de las capas 15 y 19, que corresponden a capas de atencion completa dentro de la arquitectura hibrida del Qwen 3.5. El resultado es un modelo que mantiene intacta la mayor parte de su comportamiento original pero que mejora drasticamente en tareas de razonamiento matematico y seguimiento de instrucciones, con incrementos de mas de 40 puntos en GSM8K y MATH-500.
+
+El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con transformers, vLLM, SGLang y llama.cpp. Su relevancia actual radica en que demuestra que intervenciones minimas y deterministas sobre el espacio de pesos pueden corregir fallos sistematicos de decodificacion sin necesidad de reentrenar, lo que abre una via de bajo coste para el mantenimiento de modelos en produccion.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Gated DeltaNet (atencion lineal) + atencion completa, con SwiGLU en el MLP |
-| Parametros totales | 2.274.069.824 (2.213.241.664 segun el autor en la model card) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con llama.cpp segun el autor) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer hibrido (Gated DeltaNet + atencion completa), familia Qwen 3.5 |
+| Parametros totales | 2.213.241.664 (2.274.069.824 segun safetensors) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, FP8, NF4 4-bit (BitsAndBytes), W4A16-RTN 4-bit |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3.5-2B, un transformer denso hibrido que intercala capas de atencion lineal Gated DeltaNet con capas de atencion completa, y usa activaciones SwiGLU en las capas MLP. Sobre esa base no se realiza ningun entrenamiento: la intervencion WSP es un programa en el espacio de pesos aplicado con gradiente cero, sin backpropagation, sin fine-tuning y sin RL.
 
-El metodo concreto, denominado `col_steer_think`, consiste en un diagnostico contrastivo del residual stream dentro del bloque ``.
-- Entrada image-text-to-text (heredada del pipeline declarado del modelo base).
-- Compatibilidad con decodificacion greedy estandar (`temperature=0`, `presence_penalty=0`) sin necesidad de penalizaciones de repeticion en inferencia.
+El modelo base Qwen3.5-2B emplea una arquitectura hibrida que combina capas Gated DeltaNet con capas de atencion completa, un diseno orientado a reducir el coste computacional del contexto largo manteniendo la capacidad de atencion global en capas seleccionadas. Sobre esta base, la intervencion WSP no reentrena el modelo: aplica una tecnica de diagnostico contrastivo en el flujo residual dentro de las etiquetas think, identificando direcciones de bucle mediante una puntuacion `z_diff`. A continuacion, realiza un steering condicional de columnas sobre las matrices `mlp.down_proj` de las capas 15 y 19.
+
+Los hiperparametros del parche son `alpha=1.5`, `think_weight=0.5` y `vec_source=resid_loop_dir`, con 64 columnas modificadas por capa. No hay datos publicados sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset del modelo base en la informacion disponible. La innovacion tecnica destacable es precisamente el metodo WSP: una edicion determinista y de gradiente cero que corrige el comportamiento de decodificacion sin alterar el conocimiento adquirido durante el preentrenamiento.
+
+## Capacidades
+
+- Generacion de texto conversacional y razonamiento multi-paso, con modo thinking activable y desactivable.
+- Razonamiento matematico: resolucion de problemas de aritmetica (GSM8K) y matematicas de competicion (MATH-500, AIME).
+- Razonamiento cientifico de nivel avanzado (GPQA Diamond) y conocimiento en 14 dominios (MMLU-Pro).
+- Generacion de codigo en Python con soporte de `pass@1` en HumanEval.
+- Seguimiento estricto de instrucciones con formato verificable (IFEval).
+- Capacidad multimodal de entrada image-text-to-text segun el pipeline declarado, aunque no se detallan las capacidades de vision en la model card.
+- Mitigacion de bucles de repeticion: cierre correcto de las etiquetas think en el 92,4% de los casos en MATH-500 frente al 9,4% del modelo base.
+- Compatibilidad con decodificacion voraz estandar (`temperature=0`, `presence_penalty=0`) sin necesidad de penalizaciones de repeticion en inferencia.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y orquestacion multi-paso: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Razonamiento matematico en produccion: su mejora de 35,86 % a 78,17 % en GSM8K lo hace util para resolucion de problemas aritmeticos y de enunciado en asistentes educativos o pipelines de verificacion, donde el modelo base fallaba por bucles.
-- Generacion de respuestas con formato estricto: con un 58,87 % en IFEval inst-strict, es adecuado para tareas que exigen salida JSON, listas o restricciones de longitud, como extraccion de datos o generacion de informes estructurados.
-- Sustitucion directa en infraestructura existente: al ser drop-in de Qwen3.5-2B, se puede desplegar en vLLM o SGLang sin cambiar prompts ni pipelines, aprovechando la reduccion de truncamientos (de 80,74 % a 11,14 % en GSM8K).
-- Despliegue en hardware modesto: con 2,27 mil millones de parametros y pesos safetensors de 4,6 GB, cabe en GPUs de consumo para prototipado y servicios de baja latencia.
-- Investigacion en interpretabilidad mecanistica: los artefactos `wsp_patch.pt` y `wsp_patch_summary.json` permiten estudiar como direcciones del residual stream controlan el bucle de razonamiento y replicar el metodo en otros modelos de la familia Qwen.
-- Evaluacion de tecnicas sin entrenamiento: util como caso de estudio para comparar WSP frente a fine-tuning o RL en terminos de coste computacional y ganancia de rendimiento.
-- Procesamiento image-text-to-text: al heredar el pipeline del modelo base, puede emplearse en tareas de descripcion de imagenes o respuesta a preguntas visuales, aunque el autor no documenta evaluaciones en esta modalidad.
+
+- Resolucion de problemas matematicos en produccion: el modelo pasa de un 35,86% a un 78,17% en GSM8K y de un 19,40% a un 61,40% en MATH-500, lo que lo hace viable para tutoria automatica o verificacion de calculos donde el modelo base fallaba por truncamiento.
+- Generacion de codigo en pipelines de CI/CD: con un 56,71% en HumanEval y una reduccion de tokens de salida de 2189 a 1505 (1,45x mas rapido), es adecuado para autocompletado y generacion de tests en entornos con latencia ajustada.
+- Evaluacion de razonamiento cientifico: el 28,28% en GPQA Diamond (frente al 18,69% base) permite usarlo como asistente de preguntas de nivel doctoral en dominios STEM.
+- Despliegue en hardware de consumo: con cuantizacion NF4 4-bit mantiene un 68,3% en GSM8K y un 52,5% en MATH-500, lo que posibilita ejecutarlo en GPUs consumer con VRAM limitada.
+- Servicio de atencion al cliente con razonamiento controlado: el modo no-thinking mantiene el rendimiento base (23,33% en MMLU-Pro frente a 22,14%) y reduce la salida a unos 489 tokens, util para respuestas rapidas y deterministas.
+- Investigacion en interpretabilidad mecanica: los artefactos `wsp_patch.pt` y `wsp_patch_summary.json` permiten reproducir el diagnostico de bucles y estudiar como direcciones del flujo residual afectan a la decodificacion.
+- Evaluacion comparativa de modelos pequenos: sirve como referencia de que un modelo de 2B puede alcanzar cotas de razonamiento competitivas tras una reparacion dirigida, util en estudios de eficiencia.
 
 ## Benchmarks y rendimiento
-Evaluacion completa en held-out, decodificacion greedy (`temp=0`, `presence_penalty=0.0`, `max_tokens=4096`), segun la model card:
 
-| Benchmark | Split | Qwen3.5-2B (base) | Qwen3.5-2B-WSP | Delta |
-|---|---:|---:|---:|---:|
-| GSM8K | Test completo (n=1319) | 35,86 % | 78,17 % | +42,31 pts |
-| MATH-500 | Test completo (n=500) | 19,40 % | 61,40 % | +42,00 pts |
-| IFEval (prompt-strict) | Completo (n=541, zero-shot OOD) | 15,34 % | 51,94 % | +36,60 pts |
-| IFEval (inst-strict) | Completo (n=541, zero-shot OOD) | 25,42 % | 58,87 % | +33,45 pts |
+Evaluacion completa sobre conjuntos de test retenidos, decodificacion voraz (`temp=0`, `presence_penalty=0.0`, `max_tokens=4096`):
 
-Metricas de eficiencia y mitigacion de bucles:
+| Benchmark | Split | Base | WSP | Delta |
+|---|---|---|---|---|
+| GSM8K | Test completo (n=1319) | 35,86% | 78,17% | +42,31 pts |
+| MATH-500 | Test completo (n=500) | 19,40% | 61,40% | +42,00 pts |
+| IFEval (Prompt-Strict) | Completo (n=541, OOD) | 15,34% | 51,94% | +36,60 pts |
+| IFEval (Inst-Strict) | Completo (n=541, OOD) | 25,42% | 58,87% | +33,45 pts |
 
-| Metrica | Base | WSP |
-|---|---:|---:|
-| Truncamiento GSM8K (`finish_reason=length`) | 80,74 % | 11,14 % |
-| Tokens de salida medios en GSM8K | 3578,6 | 1608,5 |
-| Truncamiento MATH-500 | 91,20 % | 32,00 % |
-| Tasa de cierre de `` en MATH-500 | 9,40 % | 92,40 % |
-| Truncamiento IFEval | 95,75 % | 44,18 % |
+Pruebas adicionales con muestreo oficial de Qwen (`temperature=0.6`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`) y modo no-thinking:
 
-El autor indica que IFEval no se uso en el diagnostico ni en la seleccion del parche, por lo que las ganancias en ese benchmark son generalizacion fuera de distribucion.
+| Benchmark | Modo | Base | WSP | Delta | Tokens medios |
+|---|---|---|---|---|---|
+| MATH-500 (n=500) | Muestreo oficial (8k) | 42,40% | 71,60% | +29,20 pts | 6663 -> 3555 |
+| AIME 2024+2025 (n=60) | Muestreo oficial (8k) | 0,00% | 16,67% | +16,67 pts | 8192 -> 7478 |
+| AIME 2024+2025 (n=60) | Voraz (8k) | 0,00% | 15,00% | +15,00 pts | 8192 -> 7512 |
+| GPQA Diamond (n=198) | Voraz (8k, OOD) | 18,69% | 28,28% | +9,59 pts | 8192 -> 6945 |
+| MMLU-Pro (n=420) | Thinking, voraz (4k, OOD) | 36,67% | 45,48% | +8,81 pts | 4041 -> 2460 |
+| MMLU-Pro (n=420) | No-thinking | 22,14% | 23,33% | +1,19 pts | 495 -> 489 |
+| HumanEval (n=164) | Voraz (4k, OOD) | 53,66% | 56,71% | +3,05 pts | 2189 -> 1505 |
+
+Auditoria de cuantizacion (GSM8K n=300, MATH-500 n=200, vLLM, voraz):
+
+| Precision | GSM8K Base -> WSP | MATH-500 Base -> WSP |
+|---|---|---|
+| BF16 | 39,3% -> 78,0% | 26,5% -> 59,5% |
+| FP8 | 35,3% -> 78,7% | 26,5% -> 62,5% |
+| NF4 4-bit | 33,3% -> 68,3% | 23,5% -> 52,5% |
+| W4A16-RTN 4-bit | 3,3% -> 40,0% | 1,5% -> 30,0% |
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo denso de 2,27 mil millones de parametros en bfloat16 requiere aproximadamente 4,5 GB solo para pesos, mas overhead de KV cache y activaciones.
-- GPU recomendadas: no especificadas por el autor. Por tamano, es viable en GPUs de consumo con 8-12 GB de VRAM en bf16, y en GPUs de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU de consumo: si, segun el tamano del modelo; el autor no publica requisitos concretos.
-- Opciones de despliegue: transformers, vLLM, SGLang y llama.cpp, segun la model card.
-- Latencia y throughput: no disponibles. La reduccion de tokens de salida en GSM8K (de 3578,6 a 1608,5 de media) sugiere una mejora indirecta del coste de inferencia en tareas de razonamiento.
+
+- VRAM estimada en BF16: aproximadamente 4,5 GB solo para pesos, mas overhead de activaciones y cache KV.
+- VRAM estimada en FP8: aproximadamente 2,3 GB para pesos, recomendado por el autor por superar a BF16 en rendimiento con la mitad de VRAM.
+- VRAM estimada en NF4 4-bit: aproximadamente 1,2 GB para pesos, viable en GPUs consumer de gama media.
+- GPU recomendadas: A100 o H100 para despliegue en produccion con vLLM o TGI; RTX 4090, RTX 3090 o RTX 4080 para FP8 y BF16 en local.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en FP8 y en tarjetas con 6 GB o mas en NF4.
+- Opciones de despliegue: vLLM, transformers, SGLang, llama.cpp, Ollama (via conversion GGUF no documentada en la model card).
+- Latencia y throughput: no se publican cifras absolutas; se reportan reducciones relativas de tokens de salida de 1,45x a 1,87x mas rapidas en HumanEval y MATH-500 respectivamente.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Qwen3.5-2B-WSP | 2,27 B | no disponible | 78,17 % | 61,40 % | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2,27 B | no disponible | 35,86 % | 19,40 % | Apache 2.0 | Hugging Face |
-| Alternativas de ~2-3 B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion proporcionada no incluye datos de otros modelos comparables de la misma categoria, por lo que la comparativa se limita al modelo base.
+| Modelo | Parametros | Contexto | GSM8K | MATH-500 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.5-2B-WSP | 2,21B | No disponible | 78,17% | 61,40% | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.5-2B (base) | 2,21B | No disponible | 35,86% | 19,40% | Apache 2.0 | Hugging Face |
+| Alternativas de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de benchmarks de otros modelos de tamano comparable en la informacion proporcionada, por lo que la comparativa se limita al modelo base y su version reparada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados por el autor; al derivar del modelo base, hereda los sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; las mejoras en matematicas e instrucciones no garantizan factualidad.
-- El parche se aplica solo en las capas 15 y 19 y en 64 columnas por capa; su efecto fuera de los benchmarks evaluados (vision, tool calling, multilingue) no esta medido.
-- El modelo base es muy pequeno (2,27 B), por lo que su techo de rendimiento en tareas complejas sigue siendo limitado pese a las mejoras.
-- Contexto maximo e idiomas no documentados: no se puede garantizar un comportamiento correcto en ventanas largas ni en castellano.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene auditar los artefactos del parche antes de usarlo en produccion.
-- El metodo cita un paper de noviembre de 2026 y la fecha de creacion del repositorio es 2026-11-24; verificar la vigencia y reproducibilidad de los resultados antes de adoptarlo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de terceros.
+
+- El parche WSP esta disenado especificamente para corregir la patologia de bucles de Qwen3.5-2B; no se garantiza que generalice a otros modelos o variantes de la familia.
+- Los resultados de AIME siguen siendo bajos en terminos absolutos (16,67% con muestreo oficial), por lo que no es adecuado para matematicas de competicion de alto nivel sin verificacion externa.
+- El rendimiento en modo no-thinking apenas mejora (23,33% frente a 22,14% en MMLU-Pro), lo que sugiere que la reparacion esta orientada al modo thinking.
+- Riesgo de alucinacion inherente a un modelo de 2B: no se han publicado evaluaciones de factualidad ni de calibracion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
+- Longitud de contexto: no disponible; condiciona el diseno de aplicaciones con documentos largos.
+- La cuantizacion W4A16-RTN degrada gravemente el modelo base (3,3% en GSM8K) aunque el parche lo recupera parcialmente (40,0%); no se recomienda W4A16-RTN si se busca maxima precision.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en dominios no evaluados.
+- El modelo tiene 0 likes y 85 descargas en el momento de la consulta, lo que indica validacion externa limitada por parte de la comunidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/ashishshroti14/Qwen3.5-2B-WSP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Paper citado: Takehi et al., "Sparks of Weight-Space Programming", MIT CSAIL, noviembre de 2026 (no se proporciona URL)
-- Artefactos de reproducibilidad en el repositorio: `wsp_patch.pt`, `wsp_patch_summary.json`, `eval_results.json`
+- Paper de referencia citado (Takehi et al., MIT CSAIL, nov. 2026): "Sparks of Weight-Space Programming" (no se proporciona URL directa en la model card)
+- Artefactos de reproducibilidad incluidos en el repositorio: `wsp_patch.pt`, `wsp_patch_summary.json`, `eval_results.json`, `eval_harder_results.json`, `quant_audit_results.json`

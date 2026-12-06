@@ -5,7 +5,7 @@
   "author": "veripazari",
   "url": "https://huggingface.co/veripazari/ufakzeka-kulak",
   "created_at": "2026-12-02T03:03:13.000Z",
-  "updated_at": "2026-12-02T03:03:14.000Z",
+  "updated_at": "2026-12-06T10:05:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 371,
+  "downloads_30d": 410,
   "trending_score": 0,
   "parameters": 31594087,
   "parameters_human": "31.6M",

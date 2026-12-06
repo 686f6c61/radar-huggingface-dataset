@@ -2,108 +2,102 @@
 
 ## Resumen
 
-ts-ara es un modelo fundacional de series temporales de código abierto, publicado con licencia Apache 2.0 por el usuario funara, derivado del modelo `theforecastingcompany/t0-gamma`. Se distribuye como un runtime ONNX optimizado para inferencia en CPU sin dependencia de PyTorch, manteniendo los pesos preentrenados sin modificar. El modelo realiza pronóstico probabilístico zero-shot tanto univariante como multivariante, con soporte para covariables pasadas y covariables futuras conocidas, lo que lo hace directamente utilizable en entornos de producción sin reentrenamiento.
+ts-ara es una distribución de pesos y runtime de inferencia para pronóstico probabilístico de series temporales, derivada del modelo fundacional `theforecastingcompany/t0-gamma` mediante cuantización. Desarrollado por el usuario funara bajo licencia Apache-2.0, empaqueta el modelo base (~256 millones de parámetros, 21 cuantiles nativos entre 0.01 y 0.99) en formato ONNX listo para ejecución sin PyTorch, tanto en CPU como en CUDA.
 
-La arquitectura subyacente es un transformer de parches de 24 capas con alternancia 2:1 entre parches temporales y de grupo, tamaño de parche 32 y aproximadamente 256 millones de parámetros (255.614.293 según los pesos en safetensors). El repositorio ocupa 1,8 GB e incluye tres niveles de artefactos: el maestro en FP32 (975,1 MB), una exportación mixta FP16 (488,1 MB) y una versión mixta INT8 orientada a dispositivos con poca memoria (256,9 MB).
+El modelo resuelve el problema del pronóstico zero-shot de series temporales univariantes y multivariantes, incluyendo soporte para covariables pasadas y covariables futuras conocidas, lo que lo hace útil en escenarios como previsión de demanda, precios de energía o generación renovable. Su relevancia actual radica en que reduce a la mitad el peso de los pesos originales (488 MB frente a 975 MB) manteniendo la precisión del modelo completo, y ofrece una variante INT8 de 257 MB para despliegue en entornos con poca memoria.
 
-Su relevancia actual radica en que ofrece pronóstico probabilístico calibrado en CPU con latencias de decenas a cientos de milisegundos, incorporando mejoras de producción como alineación de calendario mediante características de Fourier, protección frente a covariables ruidosas y calibración conformal adaptativa en línea. Todo ello sin reentrenar y con una licencia permisiva para uso comercial.
+La propuesta incluye además una caja de herramientas de producción con soporte para DataFrames de pandas, polars y pyarrow, alineamiento de calendario, protección de covariables y calibración conformal adaptativa en NumPy puro. El repositorio tiene 83 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de parches con alternancia 2:1 tiempo/grupo, 24 capas, tamaño de parche 32 |
+| Arquitectura | Transformer para series temporales (modelo base t0-gamma); distribución en ONNX |
 | Parametros totales | 255.614.293 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como valor único; el modelo opera sobre ventanas de historial y horizontes configurables (se documentan horizontes de hasta 1.152 pasos y escalas de contexto de 3.072 y 9.216) |
-| Tipos de cuantizacion | FP32 (maestro), mixta FP16 (escaladores y normalización en FP32), mixta INT8 (96 proyecciones lineales del transformer en INT8, 6 nodos MatMul del codificador de parches y decodificador de cuantiles en FP32) |
+| Longitud de contexto | 512 horas de contexto (según el ejemplo de la model card) |
+| Tipos de cuantizacion | ONNX FP16 (ts-ara), ONNX Mixed INT8 (ts-ara-small), PyTorch FP32 (maestro) |
 | Idiomas soportados | No disponible (modelo de series temporales, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (maestro FP32) y ONNX (exportaciones mixtas FP16 e INT8) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (maestro PyTorch), ONNX (FP16 e INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `t0-gamma` emplea un transformer de parches de 24 capas con un patrón de alternancia 2:1 entre atención sobre parches temporales y atención sobre parches de grupo, con un tamaño de parche de 32 pasos. Esta disposición permite capturar dependencias locales dentro de cada parche y dependencias entre canales o grupos de series, lo que habilita el pronóstico multivariante con covariables. La exportación a ONNX preserva los pesos preentrenados y añade optimizaciones de ejecución específicas para CPU.
+El modelo base `t0-gamma` es un transformer fundacional para series temporales con aproximadamente 256 millones de parámetros, diseñado para pronóstico probabilístico mediante 21 cuantiles nativos en el rango 0.01–0.99. ts-ara no modifica los pesos preentrenados: los exporta a grafos ONNX trazados limpiamente, preservando la precisión del modelo original mientras elimina la dependencia del runtime de PyTorch.
 
-No se dispone de información detallada en la documentación proporcionada sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Las innovaciones técnicas destacadas se sitúan en la capa de exportación e inferencia: exportación ONNX en precisión mixta que elimina sincronizaciones host-dispositivo, cuantización selectiva que mantiene en FP32 los escaladores y la normalización para evitar desbordamientos, y protección frente a la amplificación de colas de la función `sinh` en la versión INT8. Adicionalmente, se incorporan características de calendario de Fourier opcionales, calibración conformal adaptativa (CQR, ACI y DtACI) implementada en NumPy puro, y preprocesamiento sin fuga de información mediante agrupación por longitud y guardas de covariables.
+La distribución incluye dos niveles de artefacto: `ts-ara` en ONNX FP16 (488 MB, latencia p50 de 178,6 ms en CPU, RAM pico de 1731,2 MB) y `ts-ara-small` en ONNX Mixed INT8 (256,9 MB, latencia p50 de 91,8 ms, RAM pico de 542,0 MB). El maestro en PyTorch FP32 pesa 975,1 MB y presenta una latencia p50 de 256,3 ms con 2201,8 MB de RAM pico. La model card no detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO; se citan varios papers en los tags (arXiv:2609.24559, 1905.03222, 2106.00170, 2208.08401, 2211.10438, 2509.26468) sin especificar su rol.
+
+La innovación técnica principal es el empaquetado como runtime libre de PyTorch con soporte nativo de DataFrames vía narwhals, junto con un calibrador conformal adaptativo (CQR + ACI + DtACI) implementado en NumPy puro que mantiene la cobertura empírica de los intervalos bajo cambios de distribución y rollouts largos.
 
 ## Capacidades
 
 - Pronóstico probabilístico zero-shot de series temporales univariantes y multivariantes.
-- Salida de cuantiles nativos: 21 cuantiles en el rango 0,01–0,99 en la variante `ts-ara-small`.
-- Soporte de covariables pasadas y covariables futuras conocidas (por ejemplo, temperatura, festivos, carga o renovables).
-- Alineación de calendario opcional mediante características periódicas sin/cos de Fourier (`add_calendar_features`), con modo automático basado en R² armónico y número efectivo de muestras de Bretherton.
-- Calibración conformal adaptativa en línea (`DynamicAdaptiveConformalCalibrator`) para mantener la cobertura de intervalos bajo cambios de distribución y horizontes largos.
-- Protección frente a covariables ruidosas o desplazadas (`guard_covariates`) basada en correlación y desfase históricos.
-- Vincentización de doble contexto (`context_scales`) para combinar pronósticos con distintas escalas de contexto.
-- Ejecución en CPU sin PyTorch mediante ONNX Runtime.
-- No dispone de tool calling, capacidades de agente, visión, audio ni procesamiento de lenguaje natural.
+- Generación de 21 cuantiles nativos (0.01–0.99) por paso de pronóstico.
+- Soporte de covariables pasadas (`past_covariate_cols`) y covariables futuras conocidas (`covariate_cols`).
+- Procesamiento de paneles de datos en pandas, polars y pyarrow mediante narwhals.
+- Alineamiento periódico de calendario opcional (`add_calendar_features`) con señales sin/cos deterministas.
+- Protección de covariables (`guard_covariates=True`) para filtrar drivers exógenos ruidosos o no informativos.
+- Calibración conformal adaptativa post-hoc (CQR + ACI + DtACI) con feedback diferido multi-horizonte.
+- Ejecución en CPU y CUDA sin runtime de PyTorch.
+- Batching con agrupación por longitud irregular (ragged length-bucketed batching).
+- No dispone de tool calling, capacidades de agente ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Pronóstico de demanda energética: el modelo puede generar pronósticos horarios probabilísticos con covariables futuras conocidas como temperatura y festivos, aprovechando la alineación de calendario para series con estacionalidad semanal marcada, como demuestra el ejemplo sobre `epf_de` con R² de 0,95 y cobertura del intervalo del 80 % del 91,7 %.
-- Predicción de generación solar: con covariables meteorológicas futuras, la variante `ts-ara-small` produce pronósticos de 168 horas en 69 ms de CPU con R² de 0,94, adecuado para sistemas de gestión energética en dispositivos de bajos recursos.
-- Planificación de inventario y cadena de suministro: el pronóstico multivariante con covariables permite estimar demanda por producto y almacén, y la calibración conformal mantiene intervalos fiables ante promociones o cambios abruptos de distribución.
-- Monitorización de métricas de infraestructura: series de latencia, tráfico o uso de CPU pueden pronosticarse zero-shot en el propio servidor sin GPU, integrando el runtime ONNX en pipelines de observabilidad.
-- Predicción de series financieras y de negocio: la salida de cuantiles permite construir escenarios pesimista, mediano y optimista para presupuestos y gestión de riesgo, con horizontes largos gracias a la calibración DtACI.
-- Despliegue en dispositivos edge: la variante INT8 de 256,9 MB y 542 MB de RAM pico permite pronóstico probabilístico en entornos con memoria limitada, como gateways industriales o sistemas embebidos.
-- Evaluación comparativa de modelos de pronóstico: el soporte de `fev-bench` y la API de calibración facilitan integrar ts-ara como referencia en experimentos de investigación sobre pronóstico probabilístico.
+- Previsión de precios de energía: el modelo puede pronosticar series como `epf_de` a 168 horas con intervalos de predicción del 80% y contexto de 512 horas, adecuado para mercados eléctricos donde la incertidumbre debe cuantificarse.
+- Pronóstico de generación solar: con covariables meteorológicas futuras conocidas (`solar_with_weather_1H`), el modelo genera distribuciones predictivas útiles para planificación de despacho y gestión de red.
+- Planificación de demanda minorista: usando `predict_df` con paneles multivariantes y `group_ids`, se pueden pronosticar miles de SKUs simultáneamente con covariables de calendario y promociones.
+- Despliegue en edge o entornos con poca memoria: la variante `ts-ara-small` (257 MB, 542 MB de RAM pico) permite inferencia en CPUs de bajo consumo sin GPU, con latencia p50 de 91,8 ms.
+- Monitorización industrial: series de sensores multivariantes con covariables pasadas pueden procesarse en lotes con agrupación por longitud para detectar desviaciones con intervalos calibrados.
+- Investigación en pronóstico probabilístico: la calibración conformal (DtACI) y las métricas SQL/MASE facilitan la evaluación reproducible frente a otros modelos fundacionales en `fev-bench`.
+- Integración en pipelines de datos: el soporte de pandas, polars y pyarrow permite insertar el modelo en flujos ETL existentes sin conversiones manuales.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | ts-ara (FP16 mixto) | t0-gamma (FP32) | ts-ara-small (INT8 mixto) |
+Resultados en `fev-bench` (mini, 20 tareas oficiales), métrica SQL (Scaled Quantile Loss) y MASE:
+
+| Modelo | SQL Skill Score ↑ | MASE Skill Score ↑ | SQL Win Rate ↑ |
 |---|---|---|---|
-| Norm. CRPS en Real-TSF/TIME | 0,5580 | 0,5580 | No disponible |
-| SQL Win Rate en fev-bench (mini-cpu, 13 tareas, 2.013 pronósticos) | 71,4 % | 67,0 % | No disponible |
-| Cobertura del intervalo del 80 % bajo cambio de distribución | 80,2 % (desde 73,2 %) | No disponible | No disponible |
-| Cobertura del intervalo del 80 % en horizonte h=1.152 | 79,4 % | No disponible | No disponible |
-| R² en epf_de (168 h) | 0,95 | No disponible | No disponible |
-| Cobertura del 80 % en epf_de | 91,7 % | No disponible | No disponible |
-| Latencia p50 en CPU (epf_de, 168 h) | 220 ms | No disponible | No disponible |
-| R² en solar_with_weather_1H (168 h) | No disponible | No disponible | 0,94 |
-| Cobertura del 80 % en solar_with_weather_1H | No disponible | No disponible | 79,2 % |
-| Latencia en solar_with_weather_1H | No disponible | No disponible | 69 ms |
-| Latencia p50 genérica en CPU | 178,6 ms | 256,3 ms | 91,8 ms |
-| RAM pico aislada | 1.731,2 MB | 2.201,8 MB | 542,0 MB |
-| Tamaño del artefacto | 488,1 MB | 975,1 MB | 256,9 MB |
+| Timestral-209M | 0.5619 | 0.4625 | 72.5% |
+| timesfm-3 | 0.5496 | 0.4517 | 61.9% |
+| t0-gamma | 0.5460 | 0.4452 | 68.8% |
+| ts-ara | 0.5 (dato truncado en la información disponible) | No disponible | No disponible |
+
+El dato de ts-ara en la tabla aparece truncado en la model card proporcionada; no se dispone del valor completo de SQL Skill Score, MASE Skill Score ni SQL Win Rate para ts-ara.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecución en CPU mediante ONNX Runtime.
-- RAM necesaria: 1.731,2 MB en pico para `ts-ara` (FP16 mixto), 542,0 MB para `ts-ara-small` (INT8 mixto) y 2.201,8 MB para el maestro FP32.
-- GPU recomendadas: no se documentan requisitos de GPU; el modelo no depende de CUDA ni de PyTorch.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto, ya que el despliegue objetivo es CPU.
-- Opciones de despliegue: ONNX Runtime a través del paquete `ts-ara` (`pip install "ts-ara[onnx,dataframe]"`), con descarga de artefactos desde Hugging Face mediante `snapshot_download`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: p50 de 178,6 ms para `ts-ara` y 91,8 ms para `ts-ara-small` en las pruebas documentadas; la calibración conformal añade aproximadamente 0,6 ms por paso.
+- VRAM/RAM estimada para inferencia: 1731,2 MB de RAM pico para `ts-ara` (FP16) y 542,0 MB para `ts-ara-small` (INT8) en CPU.
+- GPU recomendadas: compatible con CUDA; la model card no especifica modelos concretos de GPU (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí, dado el tamaño reducido (488 MB FP16 / 257 MB INT8), aunque no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime (CPU y CUDA), paquete Python `ts-ara` con extra `[onnx,dataframe]`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: p50 de 178,6 ms (ts-ara FP16 en CPU), 91,8 ms (ts-ara-small INT8 en CPU) y 256,3 ms (maestro PyTorch FP32 en CPU). No se proporcionan datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | SQL Skill Score | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ts-ara | 255.614.293 | Ventanas y horizontes configurables (hasta 1.152 documentado) | Transformer de parches 2:1, ONNX para CPU | Apache 2.0 | Hugging Face (`funara/ts-ara`) |
-| t0-gamma | ~256 M | No disponible | Transformer de parches 2:1, FP32 con PyTorch | No disponible en la informacion proporcionada | Hugging Face (`theforecastingcompany/t0-gamma`) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ts-ara | 255,6 M | 512 h (según ejemplo) | No disponible (truncado) | Apache-2.0 | Hugging Face (funara/ts-ara) |
+| t0-gamma | ~256 M | No disponible | 0.5460 | No disponible en la información | Hugging Face (theforecastingcompany/t0-gamma) |
+| Timestral-209M | 209 M | No disponible | 0.5619 | No disponible | No disponible |
+| timesfm-3 | No disponible | No disponible | 0.5496 | No disponible | No disponible |
 
-La documentación proporcionada solo permite comparar con el modelo base t0-gamma, del que ts-ara es una derivación cuantizada y optimizada. No se han facilitado datos de otros modelos fundacionales de series temporales para establecer una comparativa adicional.
+ts-ara se posiciona como una distribución cuantizada de t0-gamma con menor huella de memoria y runtime sin PyTorch, mientras que Timestral-209M y timesfm-3 son alternativas con puntuaciones SQL ligeramente superiores en `fev-bench`, aunque se desconoce su licencia y disponibilidad a partir de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos específicos, pero al ser un modelo entrenado sobre datos históricos de series temporales puede heredar sesgos presentes en esos datos, especialmente en dominios con eventos extremos poco representados.
-- Riesgo de alucinación en el sentido de pronósticos plausibles pero incorrectos: la calibración conformal mitiga la infracobertura de intervalos, pero no garantiza la exactitud puntual fuera de la distribución de entrenamiento.
-- El rendimiento zero-shot puede degradarse en series con patrones muy distintos a los vistos durante el preentrenamiento; se recomienda validar con datos propios antes de producción.
-- La cobertura de intervalos bajo cambio de distribución se recupera hasta el 80,2 %, pero no alcanza el 100 %; los intervalos deben tratarse como estimaciones calibradas, no como garantías.
-- La variante INT8 mantiene en FP32 los nodos críticos para evitar la amplificación de colas, pero puede presentar diferencias numéricas frente a FP32 en casos límite.
-- No se dispone de información sobre idiomas ni sobre capacidades lingüísticas, ya que el modelo no procesa texto.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base t0-gamma, cuya licencia no se detalla en la información proporcionada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada y poca validación externa.
+- El dato de rendimiento de ts-ara en `fev-bench` está truncado en la información disponible, por lo que no puede confirmarse su posición exacta frente a los competidores.
+- No se detalla la composición del dataset de entrenamiento ni posibles sesgos del modelo base t0-gamma.
+- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de pronósticos mal calibrados fuera de la distribución de entrenamiento; la calibración conformal mitiga parcialmente este riesgo.
+- El contexto está limitado a 512 horas según el ejemplo de la model card; no se especifica si admite ventanas mayores.
+- No soporta idiomas ni tareas de lenguaje natural; su ámbito es exclusivamente series temporales.
+- La licencia Apache-2.0 permite uso comercial, pero se desconoce la licencia del modelo base t0-gamma, lo que podría introducir restricciones adicionales.
+- La latencia y el uso de memoria se han medido en CPU; el rendimiento en CUDA no se cuantifica en la información disponible.
+- El paquete descarga pesos automáticamente en el primer uso, lo que requiere conectividad o configuración de `exports_dir` para entornos aislados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/funara/ts-ara
+- Hugging Face: https://huggingface.co/funara/ts-ara
 - Modelo base: https://huggingface.co/theforecastingcompany/t0-gamma
-- Paper de calibración conformal CQR (Romano et al., 2019): https://arxiv.org/abs/1905.03222
-- Paper de Adaptive Conformal Inference (Gibbs y Candès, 2021): https://arxiv.org/abs/2106.00170
-- Paper de DtACI (Gibbs y Candès, 2024): https://arxiv.org/abs/2208.08401
-- Referencia sobre Vincentization (Lichtendahl et al., 2013): https://pubsonline.informs.org/doi/10.1287/mnsc.1120.1667
-- Referencias adicionales citadas en los tags del repositorio: https://arxiv.org/abs/2609.24559, https://arxiv.org/abs/2211.10438, https://arxiv.org/abs/2306.11695, https://arxiv.org/abs/2602.02599, https://arxiv.org/abs/2509.26468
-- Documentación de fev-bench: https://auto.gluon.ai/dev/tutorials/timeseries/f
+- Papers citados en tags: arXiv:2609.24559, arXiv:1905.03222, arXiv:2106.00170, arXiv:2208.08401, arXiv:2211.10438, arXiv:2509.26468
+- Métrica SQL (AutoGluon): https://auto.gluon.ai/dev/tutorials/timeseries/forecasting-metrics.html#autogluon.timeseries.metrics.SQL

@@ -2,117 +2,102 @@
 
 ## Resumen
 
-Sazanami-MetaEmbed-310m es un modelo de recuperación de información en japonés desarrollado por mahiyama (Masayuki Hiyama). Se basa en el modelo de lenguaje enmascarado sbintuitions/modernbert-ja-310m y ha sido entrenado específicamente para búsqueda mediante interacción tardía (late interaction) y representación multi-vector. Su principal innovación es la técnica MetaEmbed, que resume cada consulta en 16 vectores y cada documento en 64 vectores de 128 dimensiones, independientemente de la longitud del texto original. Esto reduce drásticamente el almacenamiento y el coste de cálculo en comparación con ColBERT, que genera un vector por token.
+Sazanami-MetaEmbed-310m es un modelo de recuperación de información (retrieval) en japonés desarrollado por el usuario mahiyama, construido a partir del modelo base `sbintuitions/modernbert-ja-310m`. Aplica la técnica MetaEmbed, que en lugar de agregar las representaciones de todos los tokens del texto, genera directamente un número fijo y reducido de vectores mediante tokens de resumen dedicados: hasta 16 vectores por consulta y hasta 64 por documento. Esto combina la granularidad de la interacción tardía (late interaction, estilo ColBERT) con un coste de almacenamiento y de cálculo de similitud mucho menor.
 
-El modelo incorpora entrenamiento Matryoshka multi-vector, lo que permite truncar los vectores a combinaciones predefinidas (1, 2, 4, 8 para consultas; 1, 4, 8, 16, 32 para documentos) sin reentrenar, ajustando así el equilibrio entre precisión y velocidad. Con 314,6 millones de parámetros y licencia MIT, está pensado para sistemas de recuperación semántica en japonés, como motores de búsqueda, sistemas de preguntas y respuestas o pipelines RAG. Su ventana de entrada recomendada es de 256 tokens para consultas y 1.024 tokens para documentos, más los tokens de resumen.
+El modelo incorpora además Matryoshka Multi-Vector Retrieval: durante el entrenamiento se optimizan simultáneamente seis configuraciones de (vectores de consulta, vectores de documento): (1,1), (2,4), (4,8), (8,16), (8,32) y (16,64). Esto permite construir un índice con 16 vectores de consulta y 64 de documento y, en el momento de calcular la similitud, usar solo los primeros 8 o 4 vectores, ajustando el equilibrio entre precisión y coste computacional sin reentrenar.
 
-## Especificaciones técnicas
+Es relevante porque ofrece una alternativa a los modelos densos de un solo vector para búsqueda semántica en japonés, con una licencia MIT permisiva, un tamaño contenido de 315M de parámetros y un formato compatible con sentence-transformers 6.0.0 o superior mediante `MultiVectorEncoder`. Está orientado a sistemas de recuperación documental en producción donde el almacenamiento y la latencia importan.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con tokens de resumen (basado en modernbert-ja-310m) + proyección lineal (768 → 128, sin bias) + normalización L2 |
-| Parámetros totales | 314.611.968 (incluye 61.440 tokens de resumen y 98.304 de proyección) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | Consulta: 256 tokens + 16 tokens de resumen; documento: 1.024 tokens + 64 tokens de resumen |
-| Tipos de cuantización | No disponible (entrenado en bf16) |
+| Arquitectura | Transformer (ModernBERT) con tokens de resumen, proyección lineal a nivel de token (768 → 128, sin sesgo) y normalización L2 |
+| Parametros totales | 314.611.968 (aproximadamente 315M); 61.440 en tokens de resumen y 98.304 en la capa de proyección |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens + 16 tokens de resumen para consultas; 1.024 tokens + 64 tokens de resumen para documentos (longitud recomendada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Japonés (ja) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Dimensión de los vectores | 128 |
-| Vectores por consulta | 16 (truncables a 1, 2, 4, 8) |
-| Vectores por documento | 64 (truncables a 1, 4, 8, 16, 32) |
-| Función de puntuación | MeanMaxSim: (1/|q|) Σ_i max_j q_i · d_j |
-| Prefijos | Consulta: 16 tokens de resumen + "検索クエリ: "; documento: 64 tokens de resumen + "検索文書: " |
-| Librería principal | sentence-transformers >= 6.0.0 (MultiVectorEncoder) |
+| Dimension de vectores | 128 |
+| Vectores por consulta | 16 fijos (recortables a los primeros 1, 2, 4 u 8) |
+| Vectores por documento | 64 fijos (recortables a los primeros 1, 4, 8, 16 o 32) |
+| Funcion de scoring | MeanMaxSim (media sobre los vectores de consulta del máximo de similitud) |
+| Prefijos | 16 tokens de resumen + `検索クエリ: ` para consultas; 64 tokens de resumen + `検索文書: ` para documentos |
+| Framework | sentence-transformers 6.0.0 o superior (`MultiVectorEncoder`) |
+| Precision mixta en entrenamiento | bf16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de sbintuitions/modernbert-ja-310m, un transformer japonés de 310M parámetros preentrenado únicamente con modelado de lenguaje enmascarado. Sobre esta base se añaden dos componentes nuevos: 16 tokens de resumen para consultas y 64 para documentos, con parámetros aprendibles independientes, y una capa de proyección lineal de 768 a 128 dimensiones sin sesgo, seguida de normalización L2. En la inferencia, solo se extraen las representaciones de las posiciones de los tokens de resumen de la última capa; los tokens del cuerpo no se utilizan. La similitud entre consulta y documento se calcula con MeanMaxSim, que promedia la máxima similitud de cada vector de consulta con los vectores de documento.
+El modelo parte de un transformer ModernBERT en japonés (310M de parámetros) y le añade tokens de resumen dedicados al inicio de la entrada: 16 para consultas y 64 para documentos, con parámetros separados que no expanden la tabla de vocabulario. De la última capa solo se extraen las representaciones en las posiciones de esos tokens de resumen, que después pasan por una proyección lineal de 768 a 128 dimensiones sin sesgo y una normalización L2. El resultado es un conjunto de vectores de dimensión 128 cuyo número no depende de la longitud del texto.
 
-El entrenamiento combina la interacción tardía con la técnica MetaEmbed y el entrenamiento Matryoshka multi-vector. Se calcularon pérdidas para seis combinaciones de (vectores de consulta, vectores de documento): (1,1), (2,4), (4,8), (8,16), (8,32) y (16,64), promediándolas para que un solo entrenamiento produzca múltiples configuraciones de precisión y coste. Los datos de entrenamiento son los mismos que los de los modelos relacionados e incluyen n-tuples (1 consulta, 1 positivo, 5 negativos) y pairs (solo positivos) extraídos de fuentes como auto-wiki-qa (100.000), mqa-ja (100.000), mmarco-ja (50.000), civicqa-ja (43.382, privado), quiz-no-mori (13.422), quiz-works (12.502), amagasaki-qna (11.069), miracl-retrieval (4.603), mrtydi (3.602) y anlp-meeting-retrieval (1.926 y 1.952). No se menciona el uso de RLHF ni DPO. La precisión mixta durante el entrenamiento fue bf16.
+El entrenamiento sigue el enfoque MetaEmbed (arXiv:2509.18095), adaptado aquí solo a texto japonés, y combina Matryoshka Multi-Vector Retrieval: la pérdida se calcula para cada una de las seis combinaciones de número de vectores de consulta y documento y se promedia, de modo que una sola ejecución de entrenamiento produce múltiples configuraciones de precisión y coste. La función de puntuación es MeanMaxSim, que divide el MaxSim entre el número de vectores de consulta para mantener la escala consistente entre configuraciones. Los datos de entrenamiento provienen de los conjuntos `mahiyama/auto-wiki-qa`, `mahiyama/mqa-ja`, `mahiyama/mmarco-ja`, `mahiyama/miracl-retrieval`, `mahiyama/mrtydi`, `mahiyama/amagasaki-qna`, `mahiyama/quiz-works`, `mahiyama/quiz-no-mori`, `mahiyama/anlp-meeting-retrieval` y `mahiyama/kosodate-faq-pairs-ja`. No se detalla en la información disponible el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de retrieval).
 
 ## Capacidades
 
-- Recuperación de información en japonés mediante interacción tardía y representación multi-vector.
-- Codificación de consultas y documentos en vectores de 128 dimensiones, con 16 vectores por consulta y 64 por documento (valores máximos).
-- Truncamiento de vectores en inferencia para las combinaciones entrenadas: (1,1), (2,4), (4,8), (8,16), (8,32) y (16,64). No se soportan otras combinaciones.
-- Cálculo de similitud mediante la función MeanMaxSim.
-- Integración con sentence-transformers 6.0.0 o superior a través de la clase MultiVectorEncoder.
-- No es un modelo generativo: no produce texto, no razona, no escribe código ni resuelve problemas matemáticos.
-- No soporta tool calling, function calling ni agentes multi-paso.
-- Capacidad multilingüe limitada al japonés.
-- No dispone de modo de pensamiento (thinking mode), visión ni audio.
+- Extracción de representaciones multi-vector para recuperación de información en japonés.
+- Interacción tardía (late interaction) con granularidad token a token frente a la similitud agregada de un único vector.
+- Generación de un número fijo de vectores independiente de la longitud del texto: hasta 16 por consulta y hasta 64 por documento.
+- Recorte (slicing) de vectores en tiempo de inferencia para ajustar precisión frente a coste sin reentrenar.
+- Soporte de Matryoshka Multi-Vector Retrieval con seis combinaciones entrenadas de (consulta, documento).
+- Puntuación MeanMaxSim para comparar consultas y documentos de forma consistente entre configuraciones.
+- Compatibilidad con `MultiVectorEncoder` de sentence-transformers 6.0.0 o superior.
+- No soporta generación de texto, tool calling, agentes ni capacidades multimodales: es un modelo de feature-extraction.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica japonesa: el modelo puede indexar manuales y artículos, y recuperar pasajes relevantes ante consultas en japonés. Su representación multi-vector captura matices semánticos que un único vector no refleja, y el truncamiento permite acelerar la búsqueda en producción.
-- Sistemas de preguntas y respuestas sobre bases de conocimiento internas: se indexan preguntas frecuentes y documentos corporativos con 64 vectores por documento; en consulta se usan 16 vectores y se recuperan los pasajes más similares para alimentar a un LLM generativo en un pipeline RAG.
-- Atención al cliente automatizada en japonés: integrado en un chatbot, el modelo recupera respuestas predefinidas o fragmentos de manuales ante las consultas de los usuarios. La ventana de 256 tokens para consultas es adecuada para preguntas típicas de soporte.
-- Búsqueda en actas de reuniones y documentación de proyectos: el dataset anlp-meeting-retrieval sugiere que el modelo está afinado para recuperar fragmentos de reuniones. Se puede usar para que los equipos encuentren decisiones o discusiones pasadas a partir de descripciones en lenguaje natural.
-- Recuperación de pasajes para RAG en japonés: al proporcionar representaciones compactas (128 dimensiones), reduce el uso de memoria en comparación con ColBERT, lo que permite indexar grandes corpus en infraestructuras modestas. Las combinaciones truncadas (p. ej., 8 vectores de consulta y 32 de documento) permiten ajustar la latencia.
-- Búsqueda en enciclopedias y wikis japonesas: el dataset auto-wiki-qa indica un entrenamiento orientado a preguntas y respuestas de Wikipedia. El modelo puede servir para motores de búsqueda internos sobre wikis corporativas o enciclopedias.
-- Filtrado y deduplicación de documentos: aunque no es su función principal, los vectores multi-vector permiten calcular similitudes entre documentos para agrupar o eliminar duplicados en corpus japoneses, aprovechando el truncamiento para operaciones a gran escala.
+- Búsqueda semántica en corpus documentales japoneses: construir un índice con 16 vectores por consulta y 64 por documento, y recortar a 8/32 en consulta para reducir latencia en el primer filtrado y a 16/64 en una segunda fase de reordenación.
+- Sistemas de preguntas y respuestas sobre bases de conocimiento internas: el modelo indexa fragmentos de 1.024 tokens y recupera los pasajes más relevantes para una pregunta en japonés antes de pasarlos a un modelo generativo.
+- Atención al cliente con FAQ: usando los pares de preguntas y respuestas de `kosodate-faq-pairs-ja` como referencia, se puede recuperar la respuesta más cercana a la consulta del usuario con un coste de almacenamiento contenido.
+- Recuperación en dominios especializados como actas de reuniones (`anlp-meeting-retrieval`): el modelo permite localizar fragmentos relevantes en transcripciones largas gracias a la ventana de 1.024 tokens por documento.
+- Búsqueda multilingüe asistida en japonés: combinado con un traductor o un modelo de consulta en otro idioma, sirve como motor de recuperación sobre documentación japonesa.
+- Filtrado previo en pipelines RAG: al poder usar solo 1 o 4 vectores por documento en la primera fase, se reduce el coste de similitud antes de aplicar una configuración más precisa sobre los candidatos.
+- Evaluación comparativa de estrategias de recuperación: al disponer de cuatro variantes (ColBERT, AGC, MetaEmbed y Embed) entrenadas sobre los mismos datos, permite medir el compromiso entre almacenamiento, latencia y precisión en un mismo corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como MMLU, HumanEval, GSM8K ni evaluaciones de recuperación (nDCG, Recall@k). Tampoco se proporcionan comparativas numéricas con los modelos relacionados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: en bf16, aproximadamente 630 MB (314,6 M × 2 bytes); en fp32, 1,26 GB; en int8, 315 MB; en int4, 157 MB. El uso real de VRAM depende del framework, del tamaño de lote y de la longitud de las secuencias.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar el modelo en bf16 para inferencia. Para alto rendimiento se recomiendan A100, H100 o L40S. En GPUs de consumo, funciona en RTX 3060, RTX 4090, etc.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM. También puede ejecutarse en CPU, aunque con mayor latencia.
-- Opciones de despliegue: sentence-transformers 6.0.0 o superior, Text Embeddings Inference (TEI) y Hugging Face Inference Endpoints. No se menciona soporte para llama.cpp, Ollama o vLLM.
-- Latencia y throughput: no disponible. No se proporcionan datos de rendimiento en la información consultada.
+- VRAM estimada para inferencia: el modelo tiene 315M de parámetros; en precisión completa (bf16/fp16) ocupa aproximadamente 0,6 GB de pesos, y en cuantización de 8 bits alrededor de 0,3 GB. La VRAM total necesaria depende del tamaño de lote y de la longitud de entrada (1.024 tokens por documento).
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para lotes moderados; una RTX 4090, A100 o H100 permite procesar lotes grandes con holgura.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, dado el reducido tamaño del modelo.
+- Opciones de despliegue: sentence-transformers 6.0.0 o superior con `MultiVectorEncoder`; también es compatible con Text Embeddings Inference (text-embeddings-inference) según las etiquetas del repositorio. No se indica soporte de llama.cpp u Ollama, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Vectores por documento | Dimensión del vector | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sazanami-MetaEmbed-310m (este modelo) | 64 (truncable a 1/4/8/16/32) | 128 | Consulta 256+16, documento 1024+64 | MIT | Hugging Face |
-| Sazanami-ColBERT-310m | Igual al número de tokens efectivos del documento | No disponible | No disponible | No disponible | Hugging Face |
-| Sazanami-AGC-310m | Máximo 32 | No disponible | No disponible | No disponible | Hugging Face |
-| Sazanami-Embed-310m | 1 | 768 | No disponible | No disponible | Hugging Face |
+Los cuatro modelos de la familia Sazanami se entrenaron desde `sbintuitions/modernbert-ja-310m` sobre los mismos datos; la diferencia es el número de vectores por documento.
 
-Los cuatro modelos comparten la misma base (sbintuitions/modernbert-ja-310m) y los mismos datos de entrenamiento. La diferencia principal radica en el número de vectores por documento y en la posibilidad de truncamiento. Sazanami-ColBERT-310m está orientado a máxima precisión en documentos largos, mientras que Sazanami-Embed-310m minimiza el almacenamiento y el cálculo con un único vector de 768 dimensiones. Sazanami-MetaEmbed-310m ofrece un equilibrio ajustable entre ambos extremos.
+| Modelo | Vectores por documento | Parametros | Contexto recomendado | Licencia | Cuando elegirlo |
+|---|---|---|---|---|---|
+| Sazanami-ColBERT-310m | Igual al número de tokens no de padding | no disponible | no disponible | no disponible | Máxima precisión en documentos largos con muchos candidatos |
+| Sazanami-AGC-310m | Hasta 32 | no disponible | no disponible | no disponible | Reducir el tamaño de almacenamiento |
+| Sazanami-MetaEmbed-310m (este) | Hasta 64 (recortable) | 315M | 256 + 16 (consulta) / 1.024 + 64 (documento) | MIT | Similitud más rápida o elegir el número de vectores después |
+| Sazanami-Embed-310m | 1 (768 dimensiones) | no disponible | no disponible | no disponible | Minimizar almacenamiento y coste computacional (un solo vector) |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta japonés; no es multilingüe.
-- No es un modelo generativo: no produce texto, no razona ni mantiene conversaciones. Su función es exclusivamente la recuperación de información.
-- El truncamiento de vectores solo está garantizado para las combinaciones entrenadas: (1,1), (2,4), (4,8), (8,16), (8,32) y (16,64). Otras combinaciones no han sido entrenadas y pueden degradar el rendimiento.
-- La longitud de entrada está limitada a 256 tokens para consultas y 1.024 tokens para documentos (más los tokens de resumen). Los textos más largos deben truncarse.
-- El entrenamiento utiliza un dataset privado (civicqa-ja), lo que dificulta la reproducibilidad completa de los resultados.
-- No se han publicado benchmarks, por lo que no se dispone de métricas objetivas de rendimiento en tareas estándar de recuperación.
-- El repositorio del modelo tiene 0 descargas y 0 "likes" en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
-- La documentación está principalmente en japonés, lo que puede ser una barrera para desarrolladores que no dominen el idioma.
-- La licencia MIT permite uso comercial, pero se desconoce si los datasets utilizados (especialmente el privado) imponen restricciones adicionales.
-- Al ser un modelo de recuperación, puede devolver documentos poco relevantes si la consulta está fuera del dominio de los datos de entrenamiento. No genera contenido, por lo que no hay riesgo de alucinación en el sentido generativo, pero sí de recuperación errónea.
+- Solo soporta japonés; no está entrenado para otros idiomas.
+- Es un modelo de extracción de características, no generativo: no produce texto ni responde preguntas por sí mismo.
+- Las configuraciones de recorte entrenadas son solo seis: (1,1), (2,4), (4,8), (8,16), (8,32) y (16,64). Otras combinaciones no fueron entrenadas y su rendimiento es incierto.
+- La longitud de entrada recomendada es limitada (256 tokens para consultas y 1.024 para documentos); textos más largos pueden degradar la recuperación.
+- Riesgo de sesgos y de alucinación en el sentido de recuperar documentos poco relevantes si el corpus de referencia difiere de los datos de entrenamiento; no se documentan análisis de sesgo en la información disponible.
+- Licencia MIT, que permite uso comercial, pero conviene revisar las condiciones de los conjuntos de datos de entrenamiento empleados.
+- El modelo es reciente y con pocas descargas (78 en el momento de la consulta), por lo que la validación comunitaria es limitada.
+- Requiere sentence-transformers 6.0.0 o superior; versiones anteriores no soportan `MultiVectorEncoder`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mahiyama/Sazanami-MetaEmbed-310m
+- README en japonés: https://huggingface.co/mahiyama/Sazanami-MetaEmbed-310m/blob/main/README_ja.md
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-310m
-- Modelos relacionados:
-  - Sazanami-ColBERT-310m: https://huggingface.co/mahiyama/Sazanami-ColBERT-310m
-  - Sazanami-AGC-310m: https://huggingface.co/mahiyama/Sazanami-AGC-310m
-  - Sazanami-Embed-310m: https://huggingface.co/mahiyama/Sazanami-Embed-310m
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/mahiyama/auto-wiki-qa
-  - https://huggingface.co/datasets/mahiyama/mqa-ja
-  - https://huggingface.co/datasets/mahiyama/mmarco-ja
-  - https://huggingface.co/datasets/mahiyama/miracl-retrieval
-  - https://huggingface.co/datasets/mahiyama/mrtydi
-  - https://huggingface.co/datasets/mahiyama/amagasaki-qna
-  - https://huggingface.co/datasets/mahiyama/quiz-works
-  - https://huggingface.co/datasets/mahiyama/quiz-no-mori
-  - https://huggingface.co/datasets/mahiyama/anlp-meeting-retrieval
-  - https://huggingface.co/datasets/mahiyama/kosodate-faq-pairs-ja
-- Artículos:
-  - ColBERT (Khattab y Zaharia, 2020): https://arxiv.org/abs/2004.12832
-  - ColBERTv2 (Santhanam et al., 2022): https://arxiv.org/abs/2112.01488
-  - MetaEmbed (arXiv:2509.18095): https://arxiv.org/abs/2509.18095
-- Repositorio GitHub de MetaEmbed: https://github.com/facebookresearch/MetaEmbed
-- Póster en ICLR 2026: https://iclr.cc/virtual/2026/poster/10006562
-- Documentación de MultiVectorEncoder en sentence-transformers: https://sbert.net/docs/package_reference/multi_vector_encoder/model.html
-- Página de modelos del autor: https://huggingface.co/mahiyama/models
+- Sazanami-ColBERT-310m: https://huggingface.co/mahiyama/Sazanami-ColBERT-310m
+- Sazanami-AGC-310m: https://huggingface.co/mahiyama/Sazanami-AGC-310m
+- Sazanami-Embed-310m: https://huggingface.co/mahiyama/Sazanami-Embed-310m
+- Paper ColBERT (Khattab y Zaharia, 2020): https://arxiv.org/abs/2004.12832
+- Paper ColBERTv2 (Santhanam et al., 2022): https://arxiv.org/abs/2112.01488
+- Paper MetaEmbed: https://arxiv.org/html/2509.18095
+- Documentación de `MultiVectorEncoder` en sentence-transformers: https://sbert.net/docs/package_reference/multi_vector_encoder/model.html

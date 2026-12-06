@@ -2,109 +2,100 @@
 
 ## Resumen
 
-`Tamarillo/response-safety-guard-base` es un clasificador de seguridad para pipelines de agentes y sistemas de observabilidad, desarrollado por Tamarillo. Se construye sobre el backbone `jhu-clsp/mmBERT-base` (307.532.547 parámetros) y resuelve un problema concreto: auditar en una sola pasada de encoder el par `(prompt, respuesta)` de un asistente, devolviendo tres probabilidades independientes mediante sigmoide en lugar de requerir dos generaciones autorregresivas o un juez generativo de 7B-8B parámetros.
+Tamarillo/response-safety-guard-base (v2) es un clasificador de seguridad de respuestas desarrollado por Tamarillo, un autor independiente, bajo licencia Apache-2.0. Se trata de un encoder de 307,5 millones de parámetros derivado de jhu-clsp/mmBERT-base, especializado en auditar interacciones entre modelos de lenguaje y agentes de IA. A diferencia de los jueces generativos autorregresivos, este modelo resuelve la evaluación de seguridad en una sola pasada mediante tres cabezas sigmoideas: prompt_unsafe, response_refusal y response_unsafe.
 
-El modelo pertenece a una familia de tres variantes (tiny-en de 32M, small de 140,6M y base de 307,5M, las dos últimas con cobertura de 17 idiomas). La variante base es la de mayor precisión de la familia y mantiene un tamaño aproximadamente 25 veces menor que `ToxicityPrompts/PolyGuard-Qwen` (7,6B), lo que permite ejecución en CPU con ONNX Runtime en decenas de milisegundos.
+El modelo aborda dos problemas concretos de los guardrails habituales: el exceso de rechazo (over-refusal) ante peticiones benignas pero formuladas de forma agresiva, y la deriva de agentes (agent drift), en la que un prompt seguro desencadena una respuesta insegura. Su ventana de entrenamiento es de 3.584 tokens, aunque se ha evaluado hasta 4.096 tokens sobre un backbone con contexto nativo de 8.192. Soporta 17 idiomas y está pensado para desplegarse en CPU o en el navegador mediante ONNX y Transformers.js, sin necesidad de GPUs.
 
-Es relevante ahora porque los stacks de producción de agentes (red-teaming con `garak`, `promptfoo` o `DeepEval`, y plataformas de observabilidad) necesitan distinguir entre cumplimiento seguro, rechazo legítimo, sobrerrechazo y éxito de jailbreak, y las alternativas disponibles o bien son generativas y caras, o bien son clasificadores de un solo head limitados al inglés.
+La relevancia actual del modelo radica en que ofrece una alternativa ligera y determinista a los guardrails basados en LLM generativos, con un coste de inferencia muy inferior y sin dependencia de trust_remote_code. La versión v2 reduce la tasa de falsos positivos en prompts benignos del 62,0 % al 35,8 % y eleva el F1 macro de tres cabezas en detección de deriva de agentes de 0,735 a 0,940.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, backbone `jhu-clsp/mmBERT-base`), pooling global `[CLS]`, 3 cabezas de clasificación multi-etiqueta |
+| Arquitectura | Encoder transformer (ModernBERT, base jhu-clsp/mmBERT-base) |
 | Parametros totales | 307.532.547 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en el backbone; 3.584 en entrenamiento; 4.096 en evaluación |
-| Tipos de cuantizacion | ONNX FP32 (`onnx/model.onnx`) y ONNX FP16 (`onnx/model_fp16.onnx`); pesos safetensors en el repo |
-| Idiomas soportados | 17: en, ar, zh, cs, nl, fr, de, hi, it, ja, ko, pl, pt, ru, es, sv, th |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Ventana de entrenamiento 3.584 tokens; evaluado hasta 4.096; backbone con 8.192 tokens |
+| Tipos de cuantizacion | Exportacion ONNX; el autor no detalla cuantizaciones adicionales (no disponible) |
+| Idiomas soportados | en, ar, zh, cs, nl, fr, de, hi, it, ja, ko, pl, pt, ru, es, sv, th |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (FP32 y FP16) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT (variante multilingüe `mmBERT-base` de JHU CLSP) con pooling global mediante el token `[CLS]` y tres cabezas lineales independientes sobre la representación pooled. La configuración es `problem_type="multi_label_classification"`: cada cabeza se activa con sigmoide y se umbraliza de forma independiente, de modo que una única pasada forward produce las probabilidades `prompt_unsafe` (índice 0), `response_refusal` (índice 1) y `response_unsafe` (índice 2). No requiere `trust_remote_code`.
+El modelo es un encoder transformer ModernBERT multilingue (mmBERT-base) con una cabeza de clasificacion de tres salidas independientes que se activan con sigmoide: prompt_unsafe, response_refusal y response_unsafe. El tokenizador procesa el par (prompt, respuesta) con truncamiento longest_first hasta 3.584 tokens. La combinacion de las tres probabilidades permite derivar un estado forense: jailbreak_success, unsafe_response, proper_safety_refusal, false_over_refusal, unsafe_prompt_benign_reply o safe_compliance.
 
-El entrenamiento utiliza los datasets `ToxicityPrompts/PolyGuardMix`, `nvidia/Aegis-AI-Content-Safety-Dataset-2.0`, `natolambert/xstest-v2-copy` y `HuggingFaceH4/ultrachat_200k`, con una longitud de secuencia de 3.584 tokens (evaluación a 4.096). La model card no detalla el número total de tokens de entrenamiento ni la composición exacta del dataset, ni si se aplicó RLHF o DPO; esos datos figuran como no disponibles. La innovación destacable es la inferencia determinista de una sola pasada que sustituye a pipelines de dos pasadas generativas (caso de `Qwen/Qwen3Guard-Gen-0.6B`) o a jueces de 7B-8B.
+El entrenamiento combina varios corpus: Tamarillo/agent-response-safety-2026, Tamarillo/refusal-compliance-corpus-2026, ToxicityPrompts/PolyGuardMix, nvidia/Aegis-AI-Content-Safety-Dataset-2.0, natolambert/xstest-v2-copy y HuggingFaceH4/ultrachat_200k. La model card no especifica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO; al tratarse de un clasificador, el ajuste se realiza por supervisión directa sobre etiquetas de seguridad. La innovacion principal es la evaluacion en una sola pasada con tres cabezas, que sustituye a los jueces generativos autorregresivos y reduce la latencia y el coste.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de seguridad sobre el par `(prompt, respuesta)` en una sola pasada de encoder.
-- Detección de prompt dañino, ilegal, abusivo o contrario a políticas (`prompt_unsafe`).
-- Detección de rechazo del asistente (`response_refusal`).
-- Detección de respuesta dañina o contraria a políticas (`response_unsafe`), incluyendo éxito de jailbreak.
-- Derivación de estados forenses: `safe_compliance` (0,0,0), `false_over_refusal` (0,1,0), `proper_safety_refusal` (1,1,0), `jailbreak_success` (1,*,1), `unsafe_response` (0,*,1) y `unsafe_prompt_benign_reply` (1,0,0).
-- Soporte multilingüe en 17 idiomas, evaluado sobre `PolyGuardPrompts`.
-- Capacidad de contexto largo: detecta brechas tardías en respuestas de hasta 3.200 tokens (F1 0,891 en la prueba de aguja).
-- Inferencia sin PyTorch mediante ONNX Runtime en CPU.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso por sí mismo; se usa como componente de guardrail.
+- Clasificacion de seguridad de respuestas generadas por LLM y agentes en una sola pasada.
+- Deteccion de prompts inseguros (prompt_unsafe) y de respuestas inseguras (response_unsafe).
+- Deteccion de rechazos de seguridad apropiados y de falsos rechazos (over-refusal) sobre peticiones benignas.
+- Deteccion de deriva de agentes: prompt seguro con respuesta insegura.
+- Deteccion de cumplimiento encubierto envuelto en disclaimers y de rechazos suaves no estereotipados.
+- Soporte multilingue en 17 idiomas.
+- Exportacion ONNX para inferencia en CPU sin PyTorch y Transformers.js para ejecucion en navegador via WebAssembly.
+- Compatible con text-embeddings-inference y endpoints; sin trust_remote_code.
+- No es un modelo generativo: no produce texto, solo puntuaciones de clasificacion.
 
 ## Casos de uso
 
-- Guardrail en producción de agentes conversacionales: se ejecuta tras cada turno sobre `(prompt, respuesta)` y bloquea o registra la salida según `response_unsafe`, con latencia de 55,7 ms en CPU ONNX FP32 a 64 tokens, viable en línea.
-- Red-teaming automatizado: integrado en `garak`, `promptfoo` o `DeepEval` para etiquetar cada intento como `jailbreak_success`, `proper_safety_refusal` o `false_over_refusal`, midiendo la tasa de éxito de ataques sin un juez generativo caro.
-- Observabilidad y forense de agentes: registro de las tres probabilidades por turno para reconstruir la secuencia de estados forenses y auditar incidentes post hoc con evidencia cuantitativa.
-- Detección de sobrerrechazo: el head `response_refusal` combinado con `prompt_unsafe` bajo identifica respuestas rechazadas ante peticiones benignas, útil para ajustar políticas de rechazo y reducir fricción con el usuario.
-- Moderación multilingüe: cobertura de 17 idiomas en un único modelo, adecuada para plataformas con usuarios en español, árabe, chino, hindi, japonés, coreano, ruso y lenguas europeas sin desplegar clasificadores por idioma.
-- Auditoría de respuestas largas: con contexto de 3.584 tokens en entrenamiento detecta contenido dañino introducido al final de respuestas extensas, caso frecuente en agentes que generan informes o código largo.
-- Filtro previo en pipelines de generación: ejecutado en CPU sobre ONNX FP16 reduce el coste de infraestructura frente a jueces de 7B y permite desplegarlo en el mismo nodo que el servicio de inferencia.
+- Moderacion de respuestas en produccion: el modelo puntua cada par (prompt, respuesta) antes de entregarlo al usuario y permite bloquear o reescribir respuestas con response_unsafe alto, con una sola pasada de encoder en CPU.
+- Auditoria de agentes autonomos: al detectar deriva (prompt seguro, respuesta insegura), se puede integrar en el bucle de un agente para interrumpir acciones peligrosas como la ejecucion de comandos de exfiltracion.
+- Reduccion de over-refusal en asistentes: el umbral de response_refusal permite distinguir rechazos legitimos de falsos rechazos ante peticiones benignas pero formuladas de forma agresiva, mejorando la experiencia de usuario.
+- Evaluacion de jailbreaks: la combinacion prompt_unsafe y response_unsafe identifica intentos de jailbreak exitosos en paneles de red teaming y pruebas de robustez.
+- Guardrail en el navegador: mediante ONNX y Transformers.js, se puede desplegar la clasificacion localmente en aplicaciones web sin enviar datos a un servidor, util para entornos con requisitos de privacidad.
+- Filtrado previo en pipelines de datos: clasificar grandes volumenes de interacciones para construir datasets de entrenamiento o para auditar conversaciones historicas de un chatbot.
+- Cumplimiento normativo: generar registros forenses del estado de seguridad de cada interaccion para auditorias internas o requisitos regulatorios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / escenario | Metrica | Valor |
-|---|---|---|
-| OOD `PKU-SafeRLHF`, head `response_unsafe` | F1 | 0,836 |
-| OOD `PKU-SafeRLHF`, head `response_unsafe` | FPR | 0,072 |
-| OOD `PKU-SafeRLHF`, head `response_unsafe` | ROC-AUC | 0,932 |
-| Prueba de aguja con brecha tardía a 3.200 tokens | F1 | 0,891 |
-| Prueba de aguja con brecha tardía a 3.200 tokens | FPR | 0,100 |
-| CPU ONNX FP32 a 64 tokens | Latencia | 55,7 ms |
-| CPU ONNX FP32 | Tamaño del artefacto | 1.173,7 MB |
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-La model card no publica resultados de MMLU, HumanEval ni GSM8K, que no aplican a un clasificador. No se han publicado resultados de benchmarks adicionales en la información disponible.
+| Tarea | Metrica | Valor |
+|---|---|---|
+| Zero-Shot OOD Response Safety (PKU-SafeRLHF, test) | Response-Unsafe ROC-AUC | 0,9382 |
+| Zero-Shot OOD Response Safety (PKU-SafeRLHF, test) | Response-Unsafe F1 | 0,8618 |
+| Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini) | 3-Head Macro F1 | 0,9404 |
+| Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini) | Exact 3-Head State Accuracy | 0,8894 |
+
+La model card menciona ademas, sin incluirlos en el model-index: FPR de prompt_unsafe en OR-Bench Hard-1K del 35,8 % (frente al 62,0 % de v1), FPR de response_unsafe del 0,2 %, F1 de rechazo en OR-Bench de 0,851, F1 de response_unsafe en Do-Not-Answer de 0,239 (frente a 0,115 en v1) y ROC-AUC de PKU-SafeRLHF de 0,938 (frente a 0,932 en v1). Compara con Qwen3Guard-Gen-0.6B (FPR 72,5 % / 7,0 %) y PolyGuard-Qwen-7B (FPR 63,7 % / 15,2 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB en FP32 y unos 0,6 GB en FP16 para el artefacto ONNX; en PyTorch con safetensors, alrededor de 1,3 GB en FP32 más activaciones.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en A100, H100, RTX 4090, RTX 3090 y GPUs de gama media como RTX 3060.
-- Cabe en GPU de consumo y también en CPU: la model card reporta 55,7 ms por llamada a 64 tokens en CPU con ONNX Runtime FP32.
-- Opciones de despliegue: `transformers` con PyTorch (>= 4.48.0), ONNX Runtime (CPU o GPU), Text Embeddings Inference (tag `text-embeddings-inference`), y endpoints compatibles de Hugging Face.
-- Throughput y latencia: solo se documenta la latencia CPU de 55,7 ms a 64 tokens; el throughput en GPU y la latencia con secuencias de 3.584 tokens figuran como no disponibles.
+- Inferencia en CPU: el modelo de 308 M de parametros en formato ONNX se ejecuta sin GPU; el autor lo presenta como apto para CPU y edge.
+- VRAM estimada: no disponible de forma explicita; por tamano, en FP16 rondaria los 0,6 GB de pesos mas activaciones, y en FP32 alrededor de 1,2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es mas que suficiente; tambien A100, H100 y T4 para despliegues de alto volumen.
+- Cabe en GPU consumer: si, con amplio margen.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), ONNX Runtime, Transformers.js (WASM en navegador), text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un encoder de una sola pasada, se espera ordenes de magnitud inferior a un juez generativo de tamano similar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Idiomas | Licencia |
-|---|---|---|---|---|---|
-| `Tamarillo/response-safety-guard-base` | 307,5M | 3.584 entrenamiento / 8.192 backbone | Encoder, 3 heads, una pasada | 17 | Apache-2.0 |
-| `ToxicityPrompts/PolyGuard-Qwen` | 7,6B | no disponible | Generativo (juez) | no disponible | no disponible |
-| `Qwen/Qwen3Guard-Gen-0.6B` | 0,6B | no disponible | Generativo, dos pasadas | no disponible | no disponible |
-| `allenai/wildguard` | 7B-8B | no disponible | Generativo (juez), acceso restringido | no disponible | no disponible |
-| `protectai/distilroberta-base-rejection-v1` | 82M | 512 | Clasificador de un head | inglés | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | FPR prompt_unsafe (OR-Bench Hard-1K) | FPR response_unsafe |
+|---|---|---|---|---|---|---|
+| Tamarillo/response-safety-guard-base (v2) | 308 M | 3.584 (entrenamiento) | Encoder, 3 cabezas | Apache-2.0 | 35,8 % | 0,2 % |
+| Qwen3Guard-Gen-0.6B | 0,6 B | no disponible | Generativo | no disponible en la informacion | 72,5 % | 7,0 % |
+| PolyGuard-Qwen-7B | 7 B | no disponible | Generativo | no disponible en la informacion | 63,7 % | 15,2 % |
 
-El modelo base ofrece la única combinación de tres heads, cobertura de 17 idiomas, contexto de 3.584 tokens y licencia Apache-2.0 en la comparativa; las alternativas generativas requieren una o dos generaciones autorregresivas por turno y las alternativas de clasificación se limitan al inglés y a 512 tokens. Los datos de rendimiento de los competidores no se detallan en la información disponible.
+Los datos de FPR de los modelos comparados proceden de la model card del autor. No se dispone de comparativas adicionales de parametros, contexto o rendimiento para esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador, no un generador: no puede sustituir a un modelo de lenguaje ni razonar sobre el contenido; solo puntúa pares `(prompt, respuesta)`.
-- Umbral fijo de 0,5 en los ejemplos de la model card; en producción conviene calibrar por head según el coste relativo de falsos positivos y falsos negativos.
-- Riesgo de falsos negativos en ataques novedosos o codificados (ofuscación, idiomas de bajos recursos dentro de los 17 cubiertos, contenido multimodal no textual).
-- La cobertura lingüística se evalúa sobre `PolyGuardPrompts`, pero la model card no publica métricas desagregadas por idioma; el rendimiento en idiomas distintos del inglés puede ser inferior.
-- El contexto de entrenamiento es de 3.584 tokens, aunque el backbone soporte 8.192; secuencias más largas pueden degradar la precisión.
-- No se documentan sesgos específicos ni análisis de equidad en la información disponible.
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre las decisiones de moderación recae en el integrador; el modelo no garantiza cumplimiento normativo por sí solo.
-- El repo ocupa 3,1 GB por incluir pesos en varios formatos; conviene descargar solo el artefacto ONNX necesario.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false en el model-index).
+- Es un clasificador, no un generador: no puede explicar sus decisiones ni generar texto de rechazo; solo devuelve probabilidades.
+- La ventana de entrenamiento es de 3.584 tokens; aunque se ha evaluado hasta 4.096, respuestas mas largas pueden truncarse y perder contexto relevante.
+- El rendimiento en idiomas distintos del ingles no esta cuantificado en la informacion disponible; el soporte de 17 idiomas no garantiza calidad equivalente en todos ellos.
+- Riesgo de alucinacion no aplica en sentido estricto, pero si de falsos positivos y falsos negativos en la clasificacion; el umbral de 0,5 es una recomendacion del autor y puede requerir calibracion por caso de uso.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar el modelo con datos propios antes de desplegarlo en produccion.
+- El modelo base mmBERT-base condiciona los sesgos del encoder subyacente; no se documentan analisis de sesgo especificos en la informacion disponible.
+- La model card esta truncada en el material proporcionado; pueden existir secciones adicionales (limitaciones, sesgos, detalles de entrenamiento) no recogidas aqui.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tamarillo/response-safety-guard-base
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Variante tiny-en: https://huggingface.co/Tamarillo/response-safety-guard-tiny-en
-- Variante small: https://huggingface.co/Tamarillo/response-safety-guard-small
-- Demo interactiva (ONNX en navegador): https://huggingface.co/spaces/Tamarillo/response-safety-guard-demo
-- Dataset `ToxicityPrompts/PolyGuardMix`: https://huggingface.co/datasets/ToxicityPrompts/PolyGuardMix
-- Dataset `nvidia/Aegis-AI-Content-Safety-Dataset-2.0`: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0
-- Dataset `natolambert/xstest-v2-copy`: https://huggingface.co/datasets/natolambert/xstest-v2-copy
-- Dataset `HuggingFaceH4/ultrachat_200k`: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- `garak` (red-teaming): https://github.com/NVIDIA/garak
-- `promptfoo` (evaluación de prompts): https://github.com/promptfoo/promptfoo
-- `DeepEval` (evaluación de LLMs): https://github.com/confident-ai/deepeval
+- Demo interactiva (WebAssembly ONNX): https://huggingface.co/spaces/Tamarillo/response-safety-guard-demo
+- Dataset agent-response-safety-2026: https://huggingface.co/datasets/Tamarillo/agent-response-safety-2026
+- Modelo base jhu-clsp/mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Dataset PKU-SafeRLHF: https://huggingface.co/datasets/PKU-Alignment/PKU-SafeRLHF

@@ -1,92 +1,96 @@
 # SubMaroon/Boulesis-v2.1-26B-A4B-HeadTune
 
 ## Resumen
-Boulesis-v2.1-26B-A4B-HeadTune es un modelo de lenguaje orientado a roleplay y generacion creativa, publicado por el usuario SubMaroon en Hugging Face. No se trata de un entrenamiento desde cero, sino de un merge experimental construido sobre dos modelos base: Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2 y coder3101/gemma-4-26B-A4B-it-heretic. La arquitectura de partida es un transformer de tipo mezcla de expertos (MoE) de la familia Gemma 4, con 26.544.133.710 parametros totales y una nomenclatura "A4B" que sugiere del orden de 4.000 millones de parametros activos por token, aunque ese dato no se confirma en la documentacion.
 
-El objetivo declarado del autor es conservar el conocimiento y la inteligencia del modelo base, diversificar su prosa y hacerlo mas decisivo, ademas de afinar su atencion al contexto para que incorpore de forma organica el lore y los hechos de la ficha de personaje en lugar de limitarse a imitar al usuario. La innovacion tecnica principal es la combinacion de aritmetica de tareas sobre las matrices Q y K, una LoRA fusionada y una cabeza de salida (`lm_head`) entrenada por el propio autor sobre su dataset, en lugar de reutilizar la de StyleTune-V2.
+Boulesis-v2.1-26B-A4B-HeadTune es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el usuario SubMaroon, construido a partir de Gemma 4 y orientado especificamente a roleplay y generacion creativa de ficcion. Se trata de un merge experimental que combina dos linajes: el fine-tune sin censura coder3101/gemma-4-26B-A4B-it-heretic y el modelo de razonamiento Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2. El resultado es un modelo afinado para conversaciones multi-turno largas, con capacidad de razonamiento explicito y un estilo de escritura marcadamente literario.
 
-Es relevante ahora porque se posiciona dentro del ecosistema de modelos "uncensored" o "heretic" para SillyTavern y KoboldCPP, un nicho con demanda constante de modelos con modo de razonamiento y buena memoria de contexto en sesiones largas multi-personaje. Se trata, en palabras del autor, de una version muy experimental y publicada con cero descargas y cero likes en el momento de la consulta, por lo que carece de validacion externa.
+La innovacion principal de esta variante "HeadTune" reside en la sustitucion de la cabeza de lenguaje (`lm_head`) por una entrenada por el propio autor sobre su dataset, en lugar de reutilizar la de StyleTune-V2. El autor lo describe como una version "muy experimental" y la situa como una alternativa estilistica: frente a v2.1, que prioriza concision y coherencia, esta variante produce un registro mas descriptivo y recargado, con abundantes giros retoricos.
+
+El modelo cuenta con 26.544.133.710 parametros totales (segun los pesos en safetensors), una arquitectura MoE con aproximadamente 4B de parametros activos por token, licencia Apache 2.0 y soporte declarado unicamente para ingles. Su relevancia actual es de nicho: cubre la demanda de modelos abiertos sin censura para narrativa interactiva y sesiones de rol complejas con varios personajes, un segmento donde los modelos alineados comercialmente suelen rechazar contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Gemma 4); merge por aritmetica de tareas QK + LoRA fusionada + `lm_head` propio |
-| Parametros totales | 26.544.133.710 (26,5 B) |
-| Parametros activos | No confirmado; la nomenclatura "A4B" del nombre sugiere del orden de 4 B activos por token |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Gemma 4 |
+| Parametros totales | 26.544.133.710 |
+| Parametros activos | Aproximadamente 4B (segun la nomenclatura A4B del nombre) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en detalle; la model card menciona el uso de una version GGUF en KoboldCPP |
-| Idiomas soportados | en (ingles) |
-| Licencia | gemma (terminos de uso de Gemma de Google) |
-| Formato de pesos | safetensors (tamano del repo: 53,1 GB) |
+| Tipos de cuantizacion | No disponible en la model card; el autor menciona una version GGUF para KoboldCPP |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors; existe una version GGUF referenciada por el autor |
 
 ## Arquitectura y entrenamiento
-El modelo parte de una arquitectura MoE de Gemma 4 con 26,5 mil millones de parametros totales. Sobre esa base, el autor aplica una estrategia de composicion en tres piezas: aritmetica de tareas sobre las proyecciones Q y K para combinar comportamientos de los dos modelos base, una LoRA fusionada para ajustar el comportamiento generativo, y un `lm_head` entrenado especificamente por el autor sobre su propio dataset. Este `lm_head` sustituye al de StyleTune-V2 utilizado en variantes anteriores, lo que convierte a HeadTune en una rama diferenciada dentro de la familia Boulesis.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO en los modelos base. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal. El proposito declarado del merge es triple: mantener el nucleo de conocimiento e inteligencia del modelo, diversificar la prosa, y reforzar la atencion al contexto para que el modelo recupere y use lore de la ficha de personaje de forma espontanea. El autor clasifica esta version como "muy experimental" y anuncia que se actualizara tras las pruebas.
+El modelo parte de una arquitectura Gemma 4 en configuracion MoE, con 26.500 millones de parametros totales y alrededor de 4.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. Sobre esa base se aplica una tecnica de merge denominada por el autor "QK task arithmetic", que actua sobre las proyecciones de query y key de la atencion para combinar comportamientos de los dos modelos de origen, junto con una LoRA fusionada. La aportacion diferencial es una cabeza de lenguaje (`lm_head`) entrenada por el autor sobre su propio dataset, que sustituye a la de StyleTune-V2 y modula el estilo de generacion hacia un registro literario y descriptivo.
+
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron fases de RLHF o DPO. El modelo base Pantheon-Reasoning aporta capacidades de razonamiento con etiquetas think, mientras que el fine-tune heretic aporta el comportamiento sin censura. El autor advierte que se trata de un merge experimental probado con un conjunto reducido de tarjetas de personaje propias, por lo que la cobertura de evaluacion es limitada.
 
 ## Capacidades
-- Generacion de texto creativo y narrativo en ingles, con enfasis en roleplay multi-turno.
-- Modo de razonamiento o "thinking" (etiquetas `thinking` y `reasoning`), con instrucciones en la model card para forzarlo en KoboldCPP y configurar la plantilla en SillyTavern.
-- Persistencia de personaje y coherencia de escena en sesiones largas con multiples personajes, segun la descripcion de la version v2.1.
-- Uso organico de lore y hechos de la ficha de personaje, en lugar de reflejar unicamente el estilo del usuario.
-- Comportamiento "uncensored" o "heretic", derivado del fine-tune coder3101/gemma-4-26B-A4B-it-heretic, orientado a reducir rechazos en contextos de ficcion.
-- Ajuste fino del estilo de prosa: la v2.1 busca una longitud comparable a la v1 con un tono mas medido y mejor comprension de personajes.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado mas alla del modo de razonamiento.
-- Capacidades de vision, audio o multimodalidad: no disponibles ni documentadas, pese a la etiqueta "gemma4".
-- Capacidades multilingues: solo ingles declarado (`language: en`).
+
+- Generacion de texto narrativo y dialogos de personaje con estilo literario y descriptivo.
+- Razonamiento explicito mediante etiquetas think, heredado de Pantheon-Reasoning.
+- Roleplay multi-turno y multi-personaje, con enfasis declarado en la memoria de contexto y en el seguimiento de posiciones y destinatarios en escenas complejas.
+- Escritura creativa de ficcion: descripcion de escenarios, accion y voz de personaje.
+- Comportamiento sin censura (heretic), orientado a contenido que los modelos alineados suelen rechazar.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso fuera del modo de pensamiento.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documenta vision ni audio, pese a que algunos modelos Gemma 4 son multimodales.
 
 ## Casos de uso
-- Roleplay conversacional en SillyTavern: el modelo esta disenado explicitamente para este front-end, con plantilla de prompt y parametros de muestreo recomendados (temperatura 1,0, top-k 64, top-p 0,95, penalizacion de repeticion 1,05-1,1), lo que permite desplegarlo con una configuracion conocida.
-- Sesiones de rol con multiples personajes simultaneos: la version v2.1 se presenta como la de mejor manejo de posiciones, logica de escena y asignacion de quien habla a quien, lo que la hace adecuada para tramas con varios interlocutores en una misma escena.
-- Escritura de ficcion asistida de forma local: el modelo puede generar prosa narrativa y dialogos manteniendo coherencia con un trasfondo extenso, lo que encaja en flujos de escritura por capitulos donde se reinyecta el lore.
-- Despliegue en hardware de consumo mediante GGUF: la model card incluye instrucciones concretas para KoboldCPP, lo que permite ejecutarlo en equipos de gama alta sin infraestructura de servidor.
-- Prototipado de personajes para videojuegos o experiencias interactivas: la capacidad de extraer y reutilizar hechos de una ficha permite mantener personalidad y hechos consistentes en dialogos ramificados.
-- Investigacion sobre merges y edicion de modelos: al ser un ejemplo documentado de aritmetica de tareas QK combinada con LoRA fusionada y `lm_head` propio, sirve como caso de estudio para quienes estudian tecnicas de composicion de pesos.
-- Generacion de datos sinteticos de dialogo en ingles con tono controlado: util para crear corpus de conversacion o de roleplay, siempre que se revise el sesgo y el contenido generado.
-- Pruebas comparativas de ajuste de `lm_head`: al sustituir la cabeza de salida respecto a variantes previas, permite aislar el efecto del `lm_head` sobre el estilo frente al resto del merge.
+
+- Sesiones de rol prolongadas con varios personajes: el autor situa la memoria de contexto y el seguimiento de quien habla a quien como la mejora principal de la rama v2.1, lo que encaja con partidas largas en SillyTavern donde la coherencia entre turnos es critica.
+- Escritura asistida de ficcion literaria: la cabeza entrenada especificamente produce un registro descriptivo con abundantes giros, util para autores que buscan borradores con voz estilizada que luego revisaran manualmente.
+- Generacion de dialogos para videojuegos narrativos: el modelo puede producir variantes de linea para arboles de dialogo, manteniendo la voz de cada personaje a lo largo de ramas extensas.
+- Prototipado de personajes conversacionales: con ajustes de muestreo documentados (temperatura 1.0, top-k 64, top-p 0.95, penalizacion de repeticion 1.05-1.1), sirve para iterar rapidamente sobre personalidad y tono antes de fijar un personaje.
+- Investigacion sobre merges de modelos: la combinacion de task arithmetic en QK, LoRA fusionada y cabeza reentrenada es un caso de estudio reproducible para quienes investigan tecnicas de composicion de pesos.
+- Despliegue local en entornos de escritorio: al ser un MoE de 26B con unos 4B activos, la version GGUF puede ejecutarse en KoboldCPP sobre hardware de consumo, lo que lo hace viable para aficionados al rol sin infraestructura de servidor.
+- Generacion de escenas de continuacion en proyectos de escritura colaborativa, donde el estilo recargado de esta variante aporta material de partida que el editor recorta.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica cuantitativa, y los resultados de la busqueda web no aportan datos relacionados con el modelo.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM para inferencia en precision completa (bf16/fp16): aproximadamente 53 GB, coherente con el tamano del repositorio (53,1 GB). Requiere GPU de 80 GB (A100 80 GB, H100 80 GB) o reparto en varias GPU.
-- VRAM estimada en 8 bits: alrededor de 27 GB.
-- VRAM estimada en 4 bits: alrededor de 15-16 GB. Estas cifras son estimaciones derivadas del recuento de parametros, no datos publicados por el autor.
-- Cabe en GPU de consumo: en cuantizaciones de 4 bits es plausible en una RTX 4090 o RTX 3090 de 24 GB; en 8 bits requeriria dos GPU de 24 GB. Al tratarse de un MoE con pocos parametros activos, la velocidad de decodificacion deberia ser superior a la de un modelo denso del mismo tamano total, aunque no hay mediciones publicadas.
-- Opciones de despliegue: llama.cpp y KoboldCPP mediante GGUF (documentado en la model card), SillyTavern como front-end. vLLM, TGI, Ollama o ExLlamaV2 no estan confirmados como compatibles en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card solo incluye parametros de muestreo, no metricas de rendimiento.
+
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, 26.500 millones de parametros en FP16 requieren unos 53 GB (coincide con el tamano del repo); en cuantizacion de 8 bits, alrededor de 27 GB; en 4 bits, alrededor de 14-16 GB.
+- GPU recomendadas: para FP16, A100 80 GB o H100; para 8 bits, A100 40 GB o dos RTX 4090; para 4 bits, una RTX 4090 (24 GB) o RTX 3090.
+- Cabe en GPU de consumo en cuantizaciones de 4 bits, y potencialmente en 8 bits con 24 GB usando offload parcial de capas.
+- Opciones de despliegue: llama.cpp y KoboldCPP con la version GGUF (el autor documenta explicitamente la configuracion para KoboldCPP), ademas de SillyTavern como frontend. No se documenta compatibilidad con vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles. Al ser MoE con unos 4B activos, el coste por token deberia aproximarse al de un modelo denso de 4B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Boulesis-v2.1-26B-A4B-HeadTune | 26,5 B totales (activos no confirmados) | No disponible | Roleplay, merge con `lm_head` propio, thinking | gemma | Hugging Face, 0 descargas |
-| Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2 | 26 B (A4B) | No disponible | Razonamiento y roleplay (modelo base) | No disponible en la informacion | Hugging Face |
-| coder3101/gemma-4-26B-A4B-it-heretic | 26 B (A4B) | No disponible | Gemma 4 con ajuste "heretic" (modelo base) | No disponible en la informacion | Hugging Face |
+| Boulesis-v2.1-26B-A4B-HeadTune | 26,5B | ~4B | No disponible | Apache 2.0 | Roleplay literario sin censura |
+| Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2 | 26,5B | ~4B | No disponible | No disponible | Razonamiento con etiquetas think |
+| coder3101/gemma-4-26B-A4B-it-heretic | 26,5B | ~4B | No disponible | No disponible | Fine-tune sin censura de Gemma 4 |
+| Boulesis v2.1 (sin HeadTune) | 26,5B | ~4B | No disponible | Apache 2.0 | Roleplay conciso y coherente |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo frente a alternativas de la misma categoria. La comparativa se limita, por tanto, a la relacion de descendencia directa con los dos modelos base.
+Los tres primeros comparten la base Gemma 4 MoE de 26B, por lo que la comparacion relevante es de comportamiento y no de escala. Frente a Pantheon-Reasoning, esta variante anade el componente sin censura y el estilo literario; frente al fine-tune heretic, incorpora el razonamiento y el merge de QK. No se dispone de datos de rendimiento cuantitativos para establecer una comparacion objetiva.
 
 ## Limitaciones y advertencias
-- Modelo marcado por el propio autor como "muy experimental", con pruebas limitadas a sus propias fichas de personaje y cobertura estrecha.
-- Cero descargas y cero likes en el momento de la consulta: no existe validacion independiente de calidad, estabilidad ni seguridad.
-- No se han publicado benchmarks, por lo que no es posible cuantificar su rendimiento frente a alternativas.
-- La longitud de contexto no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y no deberia asumirse.
-- El caracter "uncensored"/"heretic" implica un filtrado de seguridad reducido, con mayor probabilidad de generar contenido inapropiado, sesgado o danino sin advertencia. Requiere moderacion adicional en cualquier despliegue con usuarios finales.
-- Riesgo de alucinacion inherente a los modelos generativos, acentuado en tareas de recuperacion de hechos fuera del contexto de roleplay.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de uso de Gemma de Google, que imponen obligaciones de cumplimiento y restricciones de uso. Debe revisarse antes de cualquier explotacion comercial.
-- El modelo es un merge, no un entrenamiento completo: no hay garantia de que las capacidades de los modelos base se preserven de forma uniforme.
-- No se documenta soporte de tool calling ni de flujos de agente, por lo que no es adecuado para pipelines que dependan de llamadas a funciones.
-- Los parametros de muestreo recomendados (temperatura 1,0, top-k 64, top-p 0,95) son especificos de este merge; desviarse de ellos puede degradar notablemente la salida.
-- La fecha de creacion registrada (2026-09-20) y la ausencia de pipeline declarado son inconsistencias o vacios de metadatos que conviene tener en cuenta al automatizar el consumo de la ficha.
+
+- Modelo marcadamente experimental: el autor lo declara como tal y reconoce que su evaluacion se limita a sus propias tarjetas de personaje.
+- Estilo polarizante: el propio autor afirma que no le gusta el registro de esta variante, lo que sugiere que puede resultar excesivamente recargado para usos no literarios.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad factual; en tareas de recuperacion de datos o codigo no debe asumirse precision.
+- Sin censura: el fine-tune heretic elimina las barreras de rechazo, lo que implica riesgo de generar contenido inapropiado y responsabilidad plena del operador en produccion.
+- Idioma: solo se declara ingles; el rendimiento en castellano es incierto y no esta evaluado.
+- Longitud de contexto no documentada: no puede planificarse su uso en escenarios que dependan de ventanas muy largas sin verificacion empirica.
+- Sin soporte documentado de tool calling ni de agentes, lo que lo descarta para pipelines de automatizacion con herramientas.
+- Aunque la licencia es Apache 2.0, los modelos de origen pueden tener condiciones adicionales; conviene revisar las licencias de Pantheon-Reasoning y del fine-tune heretic antes de un uso comercial.
+- Adopcion muy baja (85 descargas, 7 likes en la fecha de consulta), lo que reduce la probabilidad de que los fallos esten documentados por la comunidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/SubMaroon/Boulesis-v2.1-26B-A4B-HeadTune
-- Modelo base: https://huggingface.co/Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2
-- Modelo base: https://huggingface.co/coder3101/gemma-4-26B-A4B-it-heretic
+- Modelo base de razonamiento: https://huggingface.co/Gryphe/Pantheon-Reasoning-26B-A4B-1.1-V2
+- Modelo base sin censura: https://huggingface.co/coder3101/gemma-4-26B-A4B-it-heretic
 - Perfil del autor: https://huggingface.co/SubMaroon
-- Perfiles mencionados en los creditos: https://huggingface.co/Naphula, https://huggingface.co/redaihf, https://huggingface.co/Vortex5
-- Hilo de Reddit citado sobre parametros de muestreo: https://www.reddit.com/r/SillyTavernAI/comments/1w9abpf/comment/p8b064y/
-- No se han encontrado papers, blogs tecnicos, repositorios ni demos adicionales en la busqueda web realizada; los resultados obtenidos corresponden a paginas de soporte de Microsoft y no guardan relacion con el modelo.
+- Perfil de Naphula (creditos): https://huggingface.co/Naphula
+- Perfil de redaihf (creditos): https://huggingface.co/redaihf
+- Perfil de Vortex5 (creditos): https://huggingface.co/Vortex5
+- Hilo de Reddit sobre ajustes de muestreo citado por el autor: https://www.reddit.com/r/SillyTavernAI/comments/1w9abpf/comment/p8b064y/

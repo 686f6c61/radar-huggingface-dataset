@@ -2,123 +2,127 @@
 
 ## Resumen
 
-Esta ficha describe `puretensor/Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly`, una cuantizacion NVFP4 de Qwen3-30B-A3B-Instruct-2507 publicada por PureTensor. El modelo base es un transformer de mezcla de expertos (MoE) de Qwen con 30.532.122.624 parametros totales, 48 bloques, 128 expertos por bloque y 8 expertos activos por token. La cuantizacion reduce el checkpoint de 61,08 GB en BF16 a 19,40 GB, manteniendo en 16 bits la atencion, los routers, los embeddings, la cabeza de salida, las normas y todas las activaciones.
+Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly es una cuantizacion de 4 bits del modelo Qwen3-30B-A3B-Instruct-2507 de Alibaba Qwen, publicada por el usuario puretensor (PureTensor). Se trata de un modelo de mezcla de expertos (MoE) con 30.532 millones de parametros totales y 3.000 millones activos por token, del que solo se han cuantizado las capas de expertos, manteniendo atencion, routers, embeddings y cabecera de salida en BF16. El resultado es un checkpoint de 19,40 GB frente a los 61,08 GB del modelo original en BF16.
 
-La particularidad de esta variante es que solo se cuantizan a 4 bits las capas de expertos (18.432 capas, el 97% de los pesos de bloque), mientras que las proyecciones de atencion se dejan en BF16. El autor justifica esta decision con mediciones propias: redondear a 4 bits solo la atencion, que representa el 3% de los pesos, provoca aproximadamente la mitad del dano en divergencia KL respecto a BF16. El resultado es un checkpoint con una divergencia KL media de 0,0199 en WikiText-2 y 0,0153 en conversacion, frente a 0,0292 y 0,0238 de su variante totalmente cuantizada.
+La relevancia de esta publicacion es metodologica: el autor documenta con mediciones propias que el 3% de los pesos (las proyecciones de atencion) concentra aproximadamente la mitad de la degradacion que produce la cuantizacion a 4 bits, mientras que el 97% restante (los 18.432 expertos) apenas contribuye. De ahi la decision de dejar la atencion intacta en 16 bits. El checkpoint declara una divergencia KL media de 0,0199 frente a BF16 en WikiText-2 y de 0,0153 en conversaciones, y en MMLU no se diferencia estadisticamente del original (79,90 frente a 80,12, p = 0,12).
 
-Es relevante ahora porque permite servir un MoE de 30B en una unica GPU Blackwell con aceleracion FP4 nativa, con una fidelidad al modelo original estadisticamente indistinguible en MMLU (79,90 frente a 80,12, p = 0,12) y un throughput entre 1,27x y 2,08x superior a BF16 segun concurrencia. Es una release de prueba, no afiliada a los autores del modelo base, y requiere vLLM para una inferencia correcta: cargarla de forma estandar en Transformers produce salidas incorrectas sin emitir ningun error.
+Es una publicacion de prueba, no afiliada ni respaldada por los autores del modelo base, pensada para servir con vLLM en hardware Blackwell. La licencia es Apache 2.0, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen3_moe`), 48 bloques, 128 expertos por bloque, 8 activos por token |
-| Parametros totales | 30.532.122.624 |
-| Parametros activos | no disponible (el modelo base es A3B, pero la model card no detalla el recuento activo exacto) |
+| Arquitectura | Transformer MoE (qwen3_moe), 48 bloques, 128 expertos por bloque, 8 activos por token |
+| Parametros totales | 30.532.122.624 (30,53 mil millones) |
+| Parametros activos | 3 mil millones (aproximado, segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4A16 (4 bits E2M1 en expertos, escala FP8 E4M3 por grupo de 16, escala FP32 por tensor); atencion y resto en BF16; formato `compressed-tensors` `nvfp4-pack-quantized` |
+| Tipos de cuantizacion | NVFP4A16: valores de 4 bits E2M1, una escala FP8 E4M3 por grupo de 16, una escala FP32 por tensor; solo expertos cuantizados, resto en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 19,40 GB |
-| Metodo de cuantizacion | GPTQ con `block_size` 128, `dampening_frac` 0.01, `actorder` estatico |
-| Capas cuantizadas | 18.432 capas de expertos (97% de los pesos de bloque) |
-| Capas en BF16 | Proyecciones de atencion (3%), routers de expertos, embeddings, cabeza de salida, normas y activaciones |
-| Datos de calibracion | 512 muestras en formato chat de `mlabonne/open-perfectblend`, hasta 2.048 tokens cada una |
-| Herramientas | llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0, torch 2.14.1 |
+| Formato de pesos | safetensors con compressed-tensors (`nvfp4-pack-quantized`), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 48 bloques y 128 expertos por bloque, de los cuales se activan 8 por token. Esta variante no reentrena el modelo: aplica cuantizacion GPTQ sobre los pesos BF16 oficiales de `Qwen/Qwen3-30B-A3B-Instruct-2507`. La innovacion tecnica principal es la decision de cuantizar unicamente las capas de expertos y preservar la atencion en 16 bits. El autor midio que la atencion, pese a representar solo el 3% de los pesos de bloque, contribuye aproximadamente a la mitad de la degradacion en KL, y que redondearla sola altera casi el 5% de las elecciones de expertos de los routers aunque estos no se toquen.
+El modelo base es un transformer de mezcla de expertos con 48 bloques, 128 expertos por bloque y 8 expertos activos por token. Esta cuantizacion aplica GPTQ con `block_size` 128, `dampening_frac` 0.01 y `actorder` estatico sobre los 18.432 tensores de expertos, que representan el 97% de los pesos de cada bloque. Se mantienen en BF16 las proyecciones de atencion (3% de los pesos), los routers de expertos, los embeddings de tokens, la cabecera de salida, todas las normalizaciones y todas las activaciones.
 
-El proceso de calibracion pasa cada token de calibracion por todos los expertos, no solo por los que el router selecciona; los tokens que el router no envio a un experto cuentan con peso 0,1 en las estadisticas de ese experto. El checkpoint guardado en disco, recargado, produce logits identicos al modelo cuantizado en memoria. La seleccion de expertos coincide con BF16 en el 96,3% de los casos, frente al 95,3% de la variante totalmente cuantizada.
+El proceso de calibracion emplea 512 muestras en formato chat del dataset `mlabonne/open-perfectblend`, de hasta 2.048 tokens cada una. Cada token de calibracion se pasa por todos los expertos, y los tokens que el router no dirigio a un experto cuentan con peso 0,1 en las estadisticas de ese experto, lo que evita sesgar la calibracion hacia las rutas mayoritarias. Las herramientas usadas son llm-compressor 0.15.0, compressed-tensors 0.20.1, transformers 5.21.0 y torch 2.14.1.
+
+La innovacion destacable es el analisis de sensibilidad por componente: el autor mide que redondear solo la atencion a 4 bits produce una KL de 0,0225 en WikiText-2, mientras que redondear solo los expertos produce 0,0205, pese a que la atencion es solo el 3% de los pesos. Ademas, redondear la atencion altera casi el 5% de las elecciones de expertos de los routers aunque los routers no se toquen. De ahi la estrategia de cuantizar unicamente los expertos.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo base es una variante Instruct, orientada a dialogos multi-turno.
-- Razonamiento y conocimiento general: evaluado en MMLU, ARC-Challenge, HellaSwag, Winogrande y TruthfulQA.
-- Razonamiento matematico: evaluado en GSM8K a traves de la API de completions de vLLM.
-- Mezcla de expertos con enrutamiento por token: 8 expertos activos de 128 por bloque, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano.
-- Inferencia acelerada en hardware Blackwell: los expertos se ejecutan en el kernel FP4 weight-only de vLLM.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno, heredada del modelo instruct base.
+- Razonamiento y conocimiento general: el checkpoint conserva el rendimiento en MMLU (79,90), ARC-Challenge (59,90), HellaSwag (60,83), Winogrande (73,16) y TruthfulQA mc2 (60,94).
+- Razonamiento matematico: GSM8K servido a traves de la API de completions de vLLM con 88,25 puntos.
+- Capacidad de mezcla de expertos con enrutamiento por token: 8 expertos activos de 128 por bloque, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano.
+- Compatibilidad con vLLM para servicio en produccion con kernel de FP4 weight-only para los expertos y atencion en BF16.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat en produccion sobre una unica GPU Blackwell: el checkpoint de 19,40 GB cabe en una GPU de estacion de trabajo con compute capability 12.0 y ofrece entre 1,27x y 2,08x el throughput de BF16 segun concurrencia, lo que permite atender varias conversaciones simultaneas con una fidelidad al modelo original muy alta.
-- Evaluacion de calidad de cuantizaciones: sirve como referencia para comparar estrategias de cuantizacion (expertos solo frente a cuantizacion completa) usando las metricas de KL y los benchmarks publicados por el autor.
-- Despliegue con vLLM en entornos con memoria limitada: al reducir el peso de 61,08 GB a 19,40 GB, permite servir el MoE en GPUs donde BF16 no cabria, manteniendo la atencion en BF16 para preservar la calidad.
-- Investigacion sobre sensibilidad de componentes a la cuantizacion: el autor documenta que la atencion concentra la mitad del dano pese a ser el 3% de los pesos, lo que constituye un caso de estudio reproducible para disenar esquemas de cuantizacion mixtos.
-- Razonamiento matematico y tareas de conocimiento general en pipelines de evaluacion: el modelo mantiene GSM8K en 88,25 y MMLU en 79,90, adecuado para tareas de respuesta a preguntas y resolucion de problemas.
-- Pruebas de integracion con `compressed-tensors` y llm-compressor: util para validar flujos de carga y servicio de checkpoints NVFP4 en vLLM 0.34.0 y transformers 5.21.0.
-- Generacion de respuestas con control de fidelidad: para aplicaciones donde una divergencia KL baja respecto a BF16 es critica, esta variante ofrece 0,0199 en WikiText-2 frente a 0,0292 de la variante totalmente cuantizada.
+- Servicio de chat conversacional de alto rendimiento en una sola GPU Blackwell: gracias a los 19,40 GB del checkpoint y al kernel FP4 de vLLM, el modelo cabe en una workstation con una GPU de computo 12.0 y ofrece entre 1,27x y 2,08x el throughput de BF16 segun concurrencia (1, 8 y 32 peticiones simultaneas). Es adecuado para despliegues donde el coste por token importa.
+- Razonamiento matematico en produccion: con 88,25 en GSM8K servido por la API de completions, el modelo es apto para resolver problemas aritmeticos de varios pasos en pipelines automatizados de correccion o tutoria, manteniendo una fidelidad estadisticamente indistinguible del BF16 original (p = 0,53).
+- Evaluacion comparativa de tecnicas de cuantizacion: el checkpoint incluye mediciones pareadas (McNemar exacto) frente a BF16 y frente a la variante totalmente cuantizada, lo que lo convierte en material de referencia para investigadores que estudien el impacto de cuantizar atencion frente a expertos en arquitecturas MoE.
+- Despliegue en entornos con memoria limitada: los 19,40 GB permiten cargar el modelo donde el BF16 de 61,08 GB no cabria, con un coste de 1,3 GB adicional respecto a la variante totalmente cuantizada de 18,09 GB a cambio de mayor fidelidad.
+- Tareas de conocimiento general y respuesta a preguntas: los resultados en MMLU (79,90) y TruthfulQA (60,94) lo hacen util para asistentes de documentacion tecnica o bases de conocimiento internas donde se prioriza la exactitud sobre la latencia minima.
+- Clasificacion y eleccion multiple asistida: los resultados en ARC-Challenge (59,90) y Winogrande (73,16) indican capacidad para tareas de razonamiento sobre opciones multiples, integrable en pipelines de evaluacion automatica.
+- Servicio con vLLM en clusteres con GPU Blackwell: el formato compressed-tensors y la compatibilidad con vLLM 0.34.0 permiten integrarlo en infraestructuras de inferencia existentes sin conversion adicional.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con lm-evaluation-harness 0.4.13, configuraciones por defecto, sin plantilla de chat, en Transformers salvo GSM8K. La prueba pareada es una prueba exacta de McNemar sobre correccion por pregunta.
+Resultados medidos por el autor con lm-evaluation-harness 0.4.13, configuracion por defecto, sin plantilla de chat, ejecutados offline en Transformers salvo GSM8K. La prueba pareada es un test exacto de McNemar sobre correccion por pregunta.
 
-| Benchmark | BF16 | Variante totalmente cuantizada | Este checkpoint | Este frente a BF16 |
-|---|---:|---:|---:|---|
-| MMLU (14.042 preguntas) | 80,12 | 79,66 | 79,90 | 193 perdidas, 163 ganadas, p = 0,12 |
-| ARC-Challenge | 60,84 | 60,07 | 59,90 | p = 0,20 |
-| HellaSwag | 61,15 | 60,98 | 60,83 | p = 0,02 |
-| Winogrande | 72,93 | 72,69 | 73,16 | p = 0,81 |
-| TruthfulQA (mc2) | 61,67 | 60,53 | 60,94 | p = 0,02 |
-| GSM8K via API de completions de vLLM (1.319 problemas) | 88,70 | 89,46 | 88,25 | 34 perdidas, 28 ganadas, p = 0,53 |
+| Benchmark | BF16 | Variante totalmente cuantizada | Este checkpoint | p frente a BF16 |
+|---|---:|---:|---:|---:|
+| MMLU (14.042 preguntas) | 80,12 | 79,66 | 79,90 | 0,12 |
+| ARC-Challenge | 60,84 | 60,07 | 59,90 | 0,20 |
+| HellaSwag | 61,15 | 60,98 | 60,83 | 0,02 |
+| Winogrande | 72,93 | 72,69 | 73,16 | 0,81 |
+| TruthfulQA (mc2) | 61,67 | 60,53 | 60,94 | 0,02 |
+| GSM8K via vLLM completions (1.319 problemas) | 88,70 | 89,46 | 88,25 | 0,53 |
 | KL media frente a BF16, WikiText-2 | 0 | 0,0292 | 0,0199 | - |
 | KL media frente a BF16, chat | 0 | 0,0238 | 0,0153 | - |
-| Misma eleccion de expertos que BF16 | 100% | 95,3% | 96,3% | - |
+| Mismos expertos que BF16 | 100% | 95,3% | 96,3% | - |
 | Tamano de fichero | 61,08 GB | 18,09 GB | 19,40 GB | - |
 
 Rendimiento en vLLM 0.34.0 sobre una GPU Blackwell (compute capability 12.0), generaciones greedy de 256 tokens:
 
 | Metrica | BF16 | Variante totalmente cuantizada | Este checkpoint |
 |---|---:|---:|---:|
-| GSM8K via API de completions | 88,70 | 89,46 | 88,25 |
-| Throughput, un solo flujo | 1,00x | 1,42x | 1,27x |
+| Throughput, un solo stream | 1,00x | 1,42x | 1,27x |
 | Throughput, 8 concurrentes | 1,00x | 2,27x | 2,08x |
 | Throughput, 32 concurrentes | 1,00x | 1,86x | 1,79x |
 
-El autor advierte que el throughput se midio con generaciones greedy de 256 tokens fijos y variara en otro hardware. Frente a la variante totalmente cuantizada, las diferencias pareadas son MMLU 211 ganadas y 177 perdidas (p = 0,09) y GSM8K servido 21 ganadas y 37 perdidas (p = 0,05), sin correccion por comparaciones multiples, por lo que el autor las interpreta como ausencia de diferencia fiable en tareas.
+Analisis de sensibilidad por componente (redondeo a 4 bits sin calibracion):
+
+| Componente redondeado | Porcentaje de pesos | KL WikiText | KL chat | Mismos expertos que BF16 |
+|---|---:|---:|---:|---:|
+| Solo atencion | 3% | 0,0225 | 0,0283 | 95,4% |
+| Solo expertos | 97% | 0,0205 | 0,0223 | 96,2% |
+| Ambos | 100% | 0,0380 | 0,0427 | 94,5% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 19,40 GB en disco; se requiere al menos esa cantidad mas el espacio de activaciones y cache KV, no detallado en la informacion proporcionada.
-- GPU recomendadas: una GPU NVIDIA Blackwell con compute capability 12.0, que es el hardware donde el autor midio el rendimiento con el kernel FP4 weight-only de vLLM.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada; el autor solo reporta pruebas en una GPU de estacion de trabajo Blackwell.
-- Opciones de despliegue: vLLM 0.34.0 es obligatorio para una inferencia correcta; cargar el modelo de forma estandar en Transformers produce salidas incorrectas sin error. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 1,27x en un solo flujo, 2,08x con 8 concurrentes y 1,79x con 32 concurrentes frente a BF16, con generaciones greedy de 256 tokens.
-- Herramientas de cuantizacion: llm-compressor 0.15.0 y compressed-tensors 0.20.1.
+- VRAM estimada para inferencia: aproximadamente 19,40 GB solo para pesos; con cache KV y overhead de vLLM, se recomienda al menos 24 GB para contextos moderados y 40-48 GB para contextos largos y alta concurrencia.
+- GPU recomendadas: NVIDIA Blackwell (compute capability 12.0) es el hardware validado por el autor con vLLM 0.34.0. El kernel FP4 weight-only de vLLM requiere soporte de FP4 nativo, por lo que GPU Ampere o Hopper no estan validadas en la informacion proporcionada.
+- Cabe en GPU de consumo: si el soporte de FP4 esta disponible en la GPU; en Blackwell de consumo (serie RTX 50) seria viable por tamano, aunque no se documenta en la informacion proporcionada.
+- Opciones de despliegue: vLLM es el motor recomendado y el unico validado. La carga directa en Transformers produce salidas incorrectas sin error, segun advierte el autor. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1,27x el throughput de BF16 en un solo stream, 2,08x con 8 concurrentes y 1,79x con 32 concurrentes, medido con generaciones greedy de 256 tokens en una GPU Blackwell.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este checkpoint (NVFP4A16, expertos solo) | 30.532.122.624 | no disponible | 79,90 | 88,25 | Apache 2.0 | Hugging Face, 19,40 GB |
-| Qwen3-30B-A3B-Instruct-2507-NVFP4A16 (variante totalmente cuantizada) | 30.532.122.624 | no disponible | 79,66 | 89,46 | Apache 2.0 | Hugging Face, 18,09 GB |
-| Qwen3-30B-A3B-Instruct-2507 (BF16) | 30.532.122.624 | no disponible | 80,12 | 88,70 | Apache 2.0 | Hugging Face, 61,08 GB |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Tamano | Licencia | Motor |
+|---|---|---|---|---|---|---|---|
+| Este checkpoint (NVFP4A16 experts only) | 30,53B totales, 3B activos | no disponible | 79,90 | 88,25 | 19,40 GB | Apache 2.0 | vLLM |
+| Qwen3-30B-A3B-Instruct-2507 BF16 (base) | 30,53B totales, 3B activos | no disponible | 80,12 | 88,70 | 61,08 GB | Apache 2.0 | Transformers, vLLM |
+| Qwen3-30B-A3B-Instruct-2507-NVFP4A16 (variante totalmente cuantizada, PureTensorAI) | 30,53B totales, 3B activos | no disponible | 79,66 | 89,46 | 18,09 GB | Apache 2.0 | vLLM |
 
-Las tres variantes comparten arquitectura, parametros y licencia. La diferencia esta en el tamano del fichero, la fidelidad a BF16 y el throughput: la variante totalmente cuantizada es la mas pequena y rapida, mientras que este checkpoint prioriza la fidelidad al original con un coste de 1,3 GB adicionales y un 4 a 11% menos de velocidad.
+La comparativa se limita a las tres variantes documentadas por el autor. No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una release de prueba, no afiliada ni respaldada por los autores del modelo base.
-- Cargar el modelo de forma estandar en Transformers produce salidas incorrectas sin emitir ningun error; es necesario usar vLLM.
-- La cuantizacion introduce degradacion medible: HellaSwag y TruthfulQA muestran diferencias estadisticamente significativas frente a BF16 (p = 0,02 en ambos casos).
-- La seleccion de expertos coincide con BF16 solo en el 96,3% de los casos, lo que puede afectar a tareas sensibles al enrutamiento.
-- La fila de KL en chat procede de la misma familia de dataset que parte de los datos de calibracion (filas distintas), por lo que el autor la califica de favorecedora.
-- Los benchmarks se midieron con una sola extraccion de calibracion; el autor indica que una segunda extraccion movio MMLU 0,04 puntos, ruido pequeno a este tamano.
-- Las comparaciones entre este checkpoint y la variante totalmente cuantizada no aplican correccion por comparaciones multiples.
-- El throughput se midio en una GPU Blackwell concreta y con generaciones de 256 tokens; no es extrapolable a otro hardware.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una release de prueba conviene validar la calidad en el dominio de produccion antes de desplegarla.
+- Carga incorrecta en Transformers: el autor advierte explicitamente que cargar el checkpoint de la forma habitual en Transformers produce salidas incorrectas sin emitir ningun error. Es obligatorio usar vLLM.
+- Publicacion de prueba: el autor la describe como test release, no afiliada ni respaldada por Alibaba Qwen. No debe tratarse como una version oficial del modelo.
+- Dependencia de hardware Blackwell: el kernel FP4 weight-only de vLLM requiere compute capability 12.0; en otra hardware el rendimiento y la correccion no estan garantizados.
+- Diferencias estadisticamente significativas en HellaSwag (p = 0,02) y TruthfulQA (p = 0,02) frente a BF16, aunque de magnitud pequena (0,32 y 0,73 puntos respectivamente).
+- Perdida de fidelidad en el enrutamiento: el modelo elige los mismos expertos que BF16 en el 96,3% de los casos, lo que implica un 3,7% de divergencia en las rutas por token.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; el rendimiento en TruthfulQA (60,94) sugiere que persiste el riesgo habitual de los modelos de lenguaje.
+- Limitaciones de contexto e idioma: no disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base Qwen3-30B-A3B-Instruct-2507 antes de desplegar en produccion.
+- Calibracion con una sola muestra: el autor indica que una segunda muestra de la receta hermana movio MMLU 0,04 puntos, por lo que el ruido de calibracion es bajo, pero no se han publicado intervalos de confianza sobre el resto de metricas.
+- Seis pruebas pareadas sin correccion por comparaciones multiples: el autor interpreta las diferencias frente a la variante totalmente cuantizada como no fiables.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/puretensor/Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly
+- Hugging Face: https://huggingface.co/puretensor/Qwen3-30B-A3B-Instruct-2507-NVFP4A16-ExpertsOnly
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Variante totalmente cuantizada: https://huggingface.co/puretensor/Qwen3-30B-A3B-Instruct-2507-NVFP4A16
-- Dataset de calibracion: `mlabonne/open-perfectblend`
-- Dataset de evaluacion KL en chat: `HuggingFaceH4/ultrachat_200k`
-- Referencias citadas en los tags: arxiv:2406.08155, arxiv:2605.23078, arxiv:2606.17118
+- Variante totalmente cuantizada del mismo autor: https://huggingface.co/PureTensorAI/Qwen3-30B-A3B-Instruct-2507-NVFP4A16
+- Dataset de calibracion: https://huggingface.co/datasets/mlabonne/open-perfectblend
+- Dataset de evaluacion KL: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Paper referenciado (arxiv:2406.08155): https://arxiv.org/abs/2406.08155
+- Paper referenciado (arxiv:2605.23078): https://arxiv.org/abs/2605.23078
+- Paper referenciado (arxiv:2606.17118): https://arxiv.org/abs/2606.17118

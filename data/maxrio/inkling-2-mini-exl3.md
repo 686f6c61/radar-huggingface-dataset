@@ -2,115 +2,126 @@
 
 ## Resumen
 
-Inkling-2-Mini-exl3 es una cuantización en formato EXL3 (ExLlamaV3) del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario Maxrio. Se trata de una conversión de pesos orientada a reducir el espacio en VRAM manteniendo la fidelidad respecto al checkpoint oficial, distribuida en varias ramas según el nivel de compresión (4,75, 4,0 y 3,3 bits por peso). El modelo subyacente es un MoE (mixture of experts) de Thinking Machines que incorpora una torre de visión y un drafter MTP (multi-token prediction) integrado, según indica la model card.
+Inkling-2-Mini-exl3 es una familia de cuantizaciones EXL3 del modelo thinkingmachines/Inkling-2-Mini, publicada por el usuario Maxrio. El modelo base es un transformer de tipo mezcla de expertos (MoE) desarrollado por Thinking Machines, con torre de visión integrada y un drafter MTP (multi-token prediction) incorporado para decodificación especulativa. Esta publicación no contiene pesos originales: ofrece tres ramas de cuantización (4.75, 4.0 y 3.3 bits por peso) pensadas para ejecutarse con el motor TensorFold mediante la librería exllamav3.
 
-La relevancia de esta ficha es doble: por un lado, documenta una cuantización de tercera generación (EXL3) pensada para el motor ExLlamaV3; por otro, advierte de una limitación crítica de disponibilidad. La propia model card indica que ningún motor de inferencia público carga todavía estos ficheros y que el soporte de ExLlamaV3 está en desarrollo, por lo que el artefacto no es actualmente utilizable en producción.
+La relevancia de esta ficha está en que permite ejecutar un modelo MoE con capacidades multimodales y de razonamiento en GPUs de consumo, algo que el checkpoint oficial en NVFP4/MXFP8 servido por vLLM no facilita. Las cuantizaciones van de 12,4 GB a 16,9 GB de pesos de texto, con una degradación medida en KL y acuerdo top-1 frente al modelo oficial, lo que permite elegir el equilibrio entre tamaño y fidelidad.
 
-No se dispone de información pública sobre el número de parámetros, la longitud de contexto ni los idiomas del modelo base en la información proporcionada; los datos técnicos disponibles se limitan a las métricas de fidelidad de la cuantización y a los tamaños de los pesos.
+El repositorio tiene 45,4 GB en total (incluye todas las ramas), licencia Apache-2.0 heredada del modelo base y 92 descargas en el momento de la consulta. La documentación del autor incluye tablas de planificación de memoria por GPU, resultados de benchmarks de tareas y comparaciones con cuantizaciones GGUF de Unsloth.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) según etiquetas del repositorio; detalles del modelo base no disponibles |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de vision y drafter MTP integrados; cuantizacion EXL3 sobre exllamav3 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 en 4,75 bpw, 4,0 bpw y 3,3 bpw (una rama por nivel) |
-| Idiomas soportados | no disponible (la evaluación de fidelidad cubre alemán, otros seis idiomas, código, chat, matemáticas, razonamiento, herramientas y entradas largas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | EXL3 (ExLlamaV3), una rama por cuantización; `main` solo contiene la model card y `.gitattributes` |
-| Modelo base | thinkingmachines/Inkling-2-Mini (revisión `ed40e7da`) |
-| Componentes incluidos | Torre de visión y drafter MTP integrados en cada rama (~0,64 GB adicionales cada uno) |
-| Tamaño de pesos de texto | 16,9 GB (4,75 bpw), 14,7 GB (4,0 bpw), 12,4 GB (3,3 bpw) |
-| Librería | exllamav3 |
+| Parametros activos | no disponible (el modelo base es MoE, pero no se publica el numero de expertos activos) |
+| Longitud de contexto | Hasta 1.048.576 tokens en DGX Spark con 4.0bpw; 76.800 tokens en 16 GB con rama 3.3bpw de contexto largo; 340.992 tokens en 24 GB con 4.0bpw |
+| Tipos de cuantizacion | EXL3 a 4.75 bpw, 4.0 bpw y 3.3 bpw (pesos de texto); vision y drafter anaden ~0,64 GB cada uno |
+| Idiomas soportados | No disponibles en la model card; las pruebas de KL incluyen aleman y otros seis idiomas ademas del ingles |
+| Licencia | Apache-2.0 (con Model Acceptable Use Policy del modelo base) |
+| Formato de pesos | EXL3 (exllamav3), organizados en ramas separadas por bpw; `main` solo contiene la model card |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Thinking Machines, según las etiquetas del repositorio. La model card de esta cuantización no detalla la arquitectura interna (número de expertos, capas, atención, etc.), los datos de entrenamiento ni el proceso de alineación (RLHF/DPO), por lo que esos datos deben consultarse en el repositorio del modelo original. Sí se confirma que el modelo incorpora una torre de visión y un drafter MTP (multi-token prediction) para decodificación especulativa, ambos preservados en cada rama de cuantización.
+El modelo base Inkling-2-Mini es un transformer con arquitectura de mezcla de expertos (MoE) que incorpora una torre de visión para entrada de imágenes y un drafter MTP (multi-token prediction) para decodificación especulativa. El checkpoint oficial se distribuye en formato mixto NVFP4/MXFP8 y se sirve con vLLM o SGLang. Esta publicación cuantiza únicamente los pesos de texto a EXL3, manteniendo la torre de visión y el drafter originales en cada rama.
 
-El trabajo técnico de esta ficha es la cuantización EXL3, evaluada mediante divergencia KL y acuerdo top-1 frente al checkpoint oficial servido por vLLM (formato mixto NVFP4/MXFP8). Las mediciones se realizaron sobre 228 conversaciones reservadas y aproximadamente 378.000 tokens, con thinking activado y esfuerzo alto, usando scoring teacher-forced top-64 sobre las respuestas del modelo oficial. La model card advierte de que el modelo oficial emplea activaciones de experto W4A4, comportamiento que los formatos weight-only no reproducen.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card de la cuantización tampoco detalla estos aspectos. La innovación técnica destacable de esta publicación es el uso del motor TensorFold con decodificación especulativa mediante el drafter DFlash2 de Inco AI (versión de 8 bits para Blackwell, 16 bits para RTX 30/40), KV en FP8, un pool de KV compartido entre peticiones y prefix caching dentro de ese pool. El autor reporta que las cuantizaciones EXL3 no reproducen el comportamiento W4A4 de las activaciones de expertos del modelo oficial, ya que son formatos weight-only.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (evaluado en el conjunto de fidelidad sobre conversaciones reservadas).
-- Razonamiento y matemáticas (cubiertos en la evaluación de fidelidad, aunque sin resultados de tarea publicados).
-- Generación de código (incluido en el conjunto de evaluación de la cuantización).
-- Uso de herramientas y function calling: se reporta BFCL multi-turn y IFBench prompt-loose sobre la variante 3,3 bpw.
-- Capacidades multilingües: la evaluación cubre alemán y otros seis idiomas, aunque no se especifica la lista completa ni el nivel de competencia.
-- Visión: el modelo base incorpora torre de visión, preservada en cada rama; la calidad de imagen no ha sido medida según el autor.
-- Decodificación especulativa mediante drafter MTP integrado.
-- Modo thinking con niveles de esfuerzo (la evaluación usa thinking on y esfuerzo alto/medio).
+- Generación de texto y razonamiento con modo thinking activable y niveles de esfuerzo (la model card menciona "thinking on" y "high effort").
+- Capacidades de código: la model card reporta velocidades de decodificación específicas para código y pruebas de KL sobre conversaciones de código.
+- Matemáticas: incluido en el conjunto de evaluación de KL (228 conversaciones, ~378K tokens).
+- Visión: entrada de imágenes disponible con el flag `--vision`; la torre de visión se incluye en cada rama.
+- Tool calling y function calling: evaluado con BFCL multi-turn (58/100 en referencia, 51/100 en 3.3bpw).
+- Razonamiento multi-paso y agentes: el modo thinking y el soporte de herramientas permiten flujos agénticos.
+- Multilingüe: las pruebas de KL cubren alemán y otros seis idiomas además del inglés.
+- Decodificación especulativa integrada mediante drafter MTP/DFlash2.
+- Servidor compatible con la API de OpenAI a través del motor TensorFold.
 
 ## Casos de uso
 
-- Despliegue en GPU de 24 GB: la rama `4.75bpw` (16,9 GB de pesos de texto) o `4.0bpw` (14,7 GB) está pensada para tarjetas de 24 GB, dejando margen para el contexto y las entradas de imagen, aunque el ajuste real no ha sido medido.
-- Despliegue en GPU de 16 GB: la rama `3.3bpw` (12,4 GB) apunta a este segmento, con la advertencia de que memoria de runtime, contexto e imágenes requieren espacio adicional.
-- Evaluación de cuantizaciones EXL3: útil para investigadores que quieran medir la degradación de un MoE multimodal bajo compresión agresiva, comparando KL y acuerdo top-1 con los GGUF de Unsloth publicados en la model card.
-- Experimentación con decodificación especulativa: al incluir el drafter MTP, sirve para estudiar el rendimiento de MTP en un MoE cuantizado una vez exista soporte de motor.
-- Prototipado de asistentes multimodales con tool calling: el modelo base cubre visión y function calling, y la rama 3,3 bpw mantiene un 73,5% en IFBench prompt-loose, por lo que es apta para pruebas de integración de agentes.
-- Archivado y reproducibilidad: al fijar la revisión `ed40e7da` del modelo base, la ficha permite reproducir exactamente el checkpoint cuantizado para auditorías.
-- No recomendado para producción actualmente: al no existir motor de inferencia que cargue los ficheros, cualquier caso de uso queda bloqueado hasta que ExLlamaV3 complete el soporte.
+- Asistente de código en estación de trabajo local: con la rama 4.0bpw en una RTX 4090 (24 GB) se obtienen ~310.000 tokens de pool KV, suficiente para mantener varios archivos abiertos y conversaciones multi-turno sobre un repositorio mediano, con una velocidad reportada de ~175 tok/s en código en una RTX PRO 4500 a 3.3bpw.
+- Agente autónomo con tool calling: el soporte de BFCL multi-turn y el servidor compatible con OpenAI permiten integrar el modelo en frameworks de agentes que encadenan llamadas a funciones, con un pool KV compartido que evita reasignar memoria entre pasos.
+- Procesamiento de documentos largos con visión: la rama 4.0bpw en 32 GB ofrece 683.776 tokens de pool KV con visión, adecuado para extraer información de PDFs escaneados o capturas y responder preguntas sobre ellos en una sola sesión.
+- Atención al cliente multilingüe: las pruebas de KL cubren siete idiomas además del inglés, y el contexto largo permite arrastrar historiales de conversación extensos sin truncar.
+- Razonamiento matemático y analítico por lotes: el modo thinking con esfuerzo alto y la decodificación especulativa permiten procesar problemas de matemáticas y reasoning en local, sin depender de APIs externas.
+- Despliegue en DGX Spark para equipos pequeños: la configuración de 4.0bpw en DGX Spark soporta 8 peticiones paralelas y hasta 1.048.576 tokens en una sola petición, útil para servir a un equipo de investigación con un único nodo.
+- Evaluación e investigación de cuantizaciones: las métricas de KL y acuerdo top-1 publicadas permiten comparar el impacto de distintas cuantizaciones sobre el mismo modelo base antes de comprometerse con un despliegue.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de la cuantización frente al checkpoint oficial (KL y acuerdo top-1, 228 conversaciones, ~378K tokens):
+Resultados de tareas reportados por el autor (una semilla, thinking on, esfuerzo medio; referencia = exportación de pesos oficiales con activaciones BF16 servida por SGLang):
 
-| Rama | bpw medio | Tamaño texto | KL vs oficial | Acuerdo top-1 |
+| Benchmark | Referencia | 3.3bpw |
+|---|---:|---:|
+| IFBench, prompt-loose (200) | 143/200 (71,5%) | 147/200 (73,5%) |
+| BFCL multi-turn (100) | 58/100 | 51/100 |
+
+Métricas de fidelidad frente al checkpoint oficial (vLLM, NVFP4/MXFP8, una secuencia):
+
+| Rama | bpw medio | Tamano texto | KL vs oficial | Acuerdo top-1 |
 |---|---:|---:|---:|---:|
-| `4.75bpw` | 4,75 | 16,9 GB | 0,0079 | 96,7% |
-| `4.0bpw` | 4,0 | 14,7 GB | 0,0084 | 96,7% |
-| `3.3bpw` | 3,3 | 12,4 GB | 0,0121 | 95,9% |
+| 4.75bpw | 4,75 | 16,9 GB | 0,0079 | 96,7% |
+| 4.0bpw | 4,0 | 14,7 GB | 0,0084 | 96,7% |
+| 3.3bpw | 3,3 | 12,4 GB | 0,0121 | 95,9% |
 
-Comparación con GGUF de Unsloth (mismo protocolo):
+Comparación con cuantizaciones GGUF de Unsloth:
 
-| GGUF | Tamaño texto | KL vs oficial | Acuerdo top-1 |
+| GGUF Unsloth | Tamano texto | KL vs oficial | Acuerdo top-1 |
 |---|---:|---:|---:|
 | UD-Q4_K_XL | 17,6 GB | 0,0089 | 96,5% |
 | UD-Q3_K_XL | 13,6 GB | 0,0120 | 96,0% |
 | UD-IQ3_XXS | 11,7 GB | 0,0179 | 95,1% |
 | UD-Q2_K_XL | 9,1 GB | 0,0409 | 92,6% |
 
-Resultados de tarea (una semilla, thinking on, esfuerzo medio; referencia: exportación de pesos oficiales con activaciones BF16 servida por SGLang):
-
-| Benchmark | Referencia | 3,3 bpw |
-|---|---:|---:|
-| IFBench, prompt-loose (200) | 143/200 (71,5%) | 147/200 (73,5%) |
-| BFCL multi-turn (100) | 58/100 | 51/100 |
+Velocidad con DFlash2, una petición y prompt de 8k: ~175 tok/s en código y ~98 tok/s en prosa en RTX PRO 4500 (3.3bpw); ~85 tok/s en código en DGX Spark (4.0bpw). No se han publicado resultados de benchmarks del modelo base en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,9 GB (4,75 bpw), 14,7 GB (4,0 bpw) y 12,4 GB (3,3 bpw) solo para pesos de texto; hay que sumar ~0,64 GB por la torre de visión y ~0,64 GB por el drafter, más memoria de runtime, contexto e imágenes.
-- GPU recomendadas: el autor orienta las ramas de 4,75 y 4,0 bpw a GPU de 24 GB (p. ej. RTX 3090/4090) y la de 3,3 bpw a GPU de 16 GB (p. ej. RTX 4080, A4000). El ajuste real no ha sido medido.
-- GPU de centro de datos (A100, H100): no se han publicado mediciones específicas; el formato EXL3 está orientado a ExLlamaV3, no a vLLM o TGI.
-- Opciones de despliegue: ExLlamaV3 (soporte en desarrollo según el autor). No hay soporte confirmado en vLLM, llama.cpp, Ollama ni TGI para estos ficheros.
-- Latencia y throughput: no medidos; la model card indica explícitamente que velocidad y ajuste de tarjeta no se han evaluado.
+- 12 GB de VRAM: ninguna rama actual cabe.
+- 16 GB: rama 3.3bpw, 1 petición paralela, 40.192 tokens de pool KV de texto (77.056 en variante de contexto largo).
+- 24 GB: rama 4.0bpw, 2 peticiones paralelas, 342.272 tokens de pool KV de texto (263.936 con visión); en RTX 4090 se obtienen ~310.000 tokens por el drafter de 16 bits.
+- 32 GB: rama 4.0bpw, 4 peticiones paralelas, 762.880 tokens de pool KV de texto.
+- DGX Spark: rama 4.0bpw, 8 peticiones paralelas, 5.348.608 tokens de pool KV, hasta 1.048.576 tokens en una sola petición.
+- GPU recomendadas: RTX 4090, RTX PRO 4500, DGX Spark; las series RTX 30 y 40 usan el drafter de 16 bits, las Blackwell el de 8 bits.
+- Despliegue: motor TensorFold (release `inkling2-mini-exl3-v2`) con scripts `./start.sh` que descargan motor, pesos y drafter, verifican archivos y arrancan un servidor compatible con OpenAI. Requiere exllamav3.
+- KV en FP8, pool compartido entre peticiones y prefix caching dentro del pool.
+- Throughput estimado: ~175 tok/s en código y ~98 tok/s en prosa en RTX PRO 4500 (3.3bpw); ~85 tok/s en código en DGX Spark (4.0bpw), con una petición y prompt de 8k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | bpw / cuantización | Tamaño texto | KL vs oficial | Acuerdo top-1 | Licencia |
-|---|---|---|---:|---:|---:|---|
-| Inkling-2-Mini-exl3 `4.75bpw` | EXL3 | 4,75 | 16,9 GB | 0,0079 | 96,7% | Apache-2.0 |
-| Inkling-2-Mini-exl3 `3.3bpw` | EXL3 | 3,3 | 12,4 GB | 0,0121 | 95,9% | Apache-2.0 |
-| Unsloth UD-Q4_K_XL | GGUF | Q4_K_XL | 17,6 GB | 0,0089 | 96,5% | Apache-2.0 (heredada) |
-| Unsloth UD-Q3_K_XL | GGUF | Q3_K_XL | 13,6 GB | 0,0120 | 96,0% | Apache-2.0 (heredada) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-exl3 4.0bpw | no disponible (MoE) | hasta 340.992 tokens en 24 GB | Apache-2.0 | EXL3 | Cuantizacion de Maxrio; ~175 tok/s en código en RTX PRO 4500 |
+| Inkling-2-Mini-exl3 3.3bpw | no disponible (MoE) | 76.800 tokens en 16 GB | Apache-2.0 | EXL3 | Mas pequena; KL 0,0121 |
+| Inkling-2-Mini oficial (NVFP4/MXFP8) | no disponible (MoE) | no disponible | Apache-2.0 | NVFP4/MXFP8 | Referencia de fidelidad; servido con vLLM/SGLang |
+| Inkling-2-Mini UD-Q4_K_XL (Unsloth) | no disponible (MoE) | no disponible | Apache-2.0 | GGUF | 17,6 GB; KL 0,0089; acuerdo top-1 96,5% |
+| Inkling-2-Mini UD-Q3_K_XL (Unsloth) | no disponible (MoE) | no disponible | Apache-2.0 | GGUF | 13,6 GB; KL 0,0120; acuerdo top-1 96,0% |
 
-No se dispone de datos para comparar con otras familias de modelos de tamaño o tarea equivalentes, ya que la información proporcionada no incluye especificaciones del modelo base.
+No se dispone de datos de benchmarks del modelo base ni de comparaciones con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ningún motor de inferencia público carga estos ficheros actualmente; el soporte de ExLlamaV3 está en desarrollo. El artefacto no es utilizable en producción hoy.
-- La KL mide proximidad al checkpoint oficial, no precisión en tareas; los resultados de tarea se limitan a dos benchmarks con una sola semilla.
-- El modelo oficial usa activaciones de experto W4A4; los formatos weight-only como EXL3 no reproducen ese comportamiento, lo que puede introducir divergencias no capturadas por la KL.
-- No se han medido el ajuste real en tarjeta, la velocidad ni la calidad de imagen.
-- Riesgo de alucinación, sesgos y limitaciones idiomáticas del modelo base: no documentados en la información disponible.
-- El repositorio `main` no contiene pesos; es necesario descargar la rama correspondiente al nivel de bpw deseado.
-- Licencia Apache-2.0 heredada del modelo base; el crédito del modelo corresponde a Thinking Machines y la cuantización a Maxrio9.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que reduce la validación comunitaria del artefacto.
+- El KL mide cercanía al checkpoint oficial, no precisión en tareas; una KL baja no garantiza el mismo rendimiento en benchmarks.
+- La calidad de imagen no ha sido evaluada con benchmarks, aunque la entrada de imágenes pasó el conjunto de comprobación del autor.
+- El modelo oficial usa activaciones W4A4 en los expertos; los formatos weight-only de EXL3 no reproducen ese comportamiento.
+- El modelo base está sujeto a la Model Acceptable Use Policy de Thinking Machines, que se aplica también a estas cuantizaciones.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en la model card.
+- Sesgos conocidos del modelo base no documentados en la información disponible.
+- El repositorio completo ocupa 45,4 GB; cada rama debe descargarse por separado desde su branch.
+- La rama 3.3bpw no cabe en GPUs de 12 GB y requiere al menos 16 GB.
+- El rendimiento en RTX 30/40 es inferior al de Blackwell por el drafter de 16 bits.
+- La fecha de creación del repositorio (2026-11-22) es posterior a la fecha habitual de consulta; verificar la vigencia de los enlaces del motor y las recetas antes de desplegar.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/Maxrio/Inkling-2-Mini-exl3
+- Repositorio Hugging Face: https://huggingface.co/Maxrio/Inkling-2-Mini-exl3
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de GGUF de Unsloth (referenciado en la model card, sin URL explícita): no disponible
-- Paper, blog o demo del modelo base: no disponible
+- Release del motor TensorFold: https://github.com/Maxrio9/TensorFold/releases/tag/inkling2-mini-exl3-v2
+- Recetas de despliegue: https://github.com/Maxrio9/inkling-2-mini-exl3-recipes
+- Drafter DFlash2 FP8 para Blackwell: https://huggingface.co/Maxrio/Inkling-2-Mini-DFlash2-FP8
+- Drafter DFlash2 original de Inco AI: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Blog de Inco AI sobre DFlash2: https://inco.ai/blog/dflash2/
+- Repositorio DFlash de z-lab: https://github.com/z-lab/dflash
+- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/

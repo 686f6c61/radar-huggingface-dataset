@@ -2,84 +2,88 @@
 
 ## Resumen
 
-Milyonus Optic Tracking 2.4 es un sistema de seguimiento óptico facial en tiempo real diseñado para ejecutarse completamente en el navegador, sin necesidad de servidores externos ni procesamiento en la nube. Desarrollado por Milyonus, una empresa centrada en agentes de IA y sistemas de entrevistas automatizadas, este modelo ofrece un mallado facial de 478 puntos, estimación de pose 3D de la cabeza, seguimiento de múltiples rostros con identificadores persistentes y un sistema de puntuación de atención que muestrea y reporta el nivel de enfoque una vez por segundo.
+Milyonus Optic Tracking 2.4 es un modelo de visión por computador orientado al seguimiento facial multi-tarea en tiempo real, desarrollado por el autor independiente Ayaz Elrico y publicado en Hugging Face bajo licencia MIT. Su objetivo es ofrecer una alternativa de pila completa a MediaPipe Face Landmarker, con control total sobre los pesos y el pipeline de entrenamiento e inferencia, algo que no permite la solución de Google al ser una librería cerrada en cuanto a modelos.
 
-El modelo se distribuye bajo licencia MIT, aunque el propio autor lo describe como "closed-source" en publicaciones de LinkedIn, lo que genera una contradicción que debería aclararse antes de su adopción en producción. A pesar de estar listado en Hugging Face, la ficha del modelo está prácticamente vacía y no se han publicado métricas de rendimiento, datos de entrenamiento ni especificaciones técnicas detalladas. Su relevancia radica en la promesa de llevar el seguimiento ocular y facial avanzado a dispositivos de gama baja y media sin depender de APIs externas, lo que abre casos de uso en educación, salud y atención al cliente.
+El modelo combina un tronco CNN multi-escala con un transformer espacial ViT de 12 capas, un transformer temporal y varias cabezas de salida especializadas. Con aproximadamente 116,7 millones de parámetros, cubre cinco tareas simultáneas: 478 puntos de referencia faciales en 3D, 52 blendshapes compatibles con ARKit, pose de cabeza en 3D, una puntuación continua de foco o atención y un embedding de seguimiento multi-rostro, además de clasificación de expresión en 8 clases.
 
-## Especificaciones técnicas
+Es relevante ahora porque el repositorio incluye no solo los pesos, sino también un stack completo de fine-tuning (carga de vídeo, generación automática de etiquetas con MediaPipe, bucle de entrenamiento multi-tarea y esqueleto de evaluación). Ahora bien, el propio autor advierte de que los pesos publicados están inicializados y no entrenados sobre datos reales, por lo que su uso en producción requiere un proceso de ajuste fino previo.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se describe como "closed-source con seguimiento de landmarks cuantizado") |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (no se especifica arquitectura MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; se refiere a ventana de procesamiento de imágenes) |
-| Tipos de cuantizacion | se menciona "quantized landmark tracking" pero sin detalles de precisión |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
-| Licencia | MIT (según Hugging Face); el autor indica "closed-source" en LinkedIn |
-| Formato de pesos | no disponible (no se publican pesos en el repositorio) |
+| Arquitectura | Hibrida: tronco CNN multi-escala + ViT espacial de 12 capas + transformer temporal + cabezas multi-tarea |
+| Parametros totales | 116.650.334 (~116,7 M) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de imagen RGB de 256x256 recomendada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiqueta de idioma del repositorio); el modelo no procesa texto |
+| Licencia | MIT |
+| Formato de pesos | safetensors (model.safetensors); requiere los ficheros configuration_optic_tracking.py y modeling_optic_tracking.py del repositorio |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un sistema de visión por computador orientado a navegador que produce una malla facial de 478 puntos, estimación de pose 3D y seguimiento multi-rostro con IDs persistentes. No se detalla la arquitectura interna (si es un modelo basado en redes neuronales convolucionales, transformers, o un enfoque híbrido), ni el conjunto de datos de entrenamiento, ni el número de parámetros. El autor menciona "cuantización" en el seguimiento de landmarks, lo que sugiere optimización para ejecución en dispositivos con recursos limitados, pero no se especifica el esquema de cuantización (por ejemplo, int8, fp16, etc.).
+La arquitectura es un diseno hibrido multi-tarea. Un tronco CNN multi-escala extrae caracteristicas de la imagen de entrada a varias resoluciones; sobre esas caracteristicas opera un transformer espacial de 12 capas que modela dependencias globales del rostro. A continuacion, un transformer temporal procesa la secuencia de fotogramas para dar coherencia al seguimiento a lo largo del tiempo. Finalmente, varias cabezas especializadas producen las salidas: 478 landmarks 3D, 52 blendshapes ARKit, pose de cabeza 3D, puntuacion de foco continua, clasificacion de expresion en 8 clases y un embedding de identidad para seguimiento multi-rostro.
 
-No se ha publicado información sobre el proceso de entrenamiento, la composición del dataset (si es propietario o público), ni si se aplicaron técnicas como RLHF o DPO. Tampoco se han documentado innovaciones técnicas más allá de la cuantización mencionada y la capacidad de ejecución en el navegador.
+El repositorio no documenta el volumen de tokens ni la composicion del dataset de entrenamiento, y el autor indica explicitamente que los pesos actuales estan inicializados y no entrenados sobre datos reales. El flujo previsto de entrenamiento consiste en generar etiquetas automaticamente con MediaPipe Face Landmarker a partir de videos MP4/MOV y capturas de pantalla, y ajustar el modelo con `scripts/train_finetune.py`, que implementa perdida multi-tarea, planificador coseno, recorte de gradiente y reanudacion desde checkpoint. No se menciona el uso de RLHF ni DPO, algo coherente con un modelo de vision supervisado.
 
 ## Capacidades
 
-- Seguimiento facial en tiempo real: malla de 478 puntos sobre el rostro, permitiendo capturar expresiones y micro-expresiones.
-- Estimación de pose 3D de la cabeza: orientación (yaw, pitch, roll) del rostro en el espacio tridimensional.
-- Seguimiento multi-rostro: detecta y rastrea múltiples caras simultáneamente, asignando identificadores persistentes para mantener la identidad entre frames.
-- Puntuación de confianza por rostro: proporciona un nivel de confianza para cada detección, útil para filtrar falsos positivos.
-- Sistema de seguimiento de atención: muestra y reporta el nivel de atención del usuario una vez por segundo, basado en la orientación de la cabeza y la mirada.
-- Ejecución 100% en el navegador: no requiere servidores externos ni conexión a internet para el procesamiento, lo que garantiza privacidad y baja latencia.
+- Deteccion y prediccion de 478 puntos de referencia faciales en 3D.
+- Estimacion de 52 blendshapes compatibles con el estandar ARKit, utiles para animacion facial y avatares.
+- Estimacion de pose de cabeza en 3D (orientacion del rostro).
+- Puntuacion continua de foco o atencion, pensada para analisis de concentracion.
+- Clasificacion de expresion facial en 8 clases.
+- Embedding de seguimiento para identificación y seguimiento de multiples rostros.
+- Procesamiento en tiempo real, disenado para ejecucion on-device o en servidor.
+- Entrada de imagen RGB, con resolucion recomendada de 256x256.
+- No incluye tool calling, razonamiento multi-paso ni capacidades de texto, vision general o audio.
 
 ## Casos de uso
 
-- Entrevistas de trabajo automatizadas: el sistema puede integrarse en plataformas de reclutamiento para analizar micro-expresiones y atención durante entrevistas remotas, ayudando a evaluar la idoneidad del candidato de forma objetiva.
-- Monitorización de atención en educación online: plataformas de e-learning pueden detectar si el estudiante está prestando atención a la clase, generando alertas para el docente cuando la atención decae.
-- Telemedicina y salud mental: terapeutas pueden usar la puntuación de atención y las expresiones faciales para evaluar el estado emocional del paciente durante sesiones remotas, complementando la evaluación clínica.
-- Análisis de usuarios en publicidad: empresas pueden medir la reacción de los usuarios a anuncios o contenidos mediante el seguimiento de expresiones y atención en tiempo real, sin enviar datos a la nube.
-- Seguridad y control de acceso: sistemas de verificación facial ligeros pueden ejecutarse en navegadores para autenticación de usuarios, aprovechando la detección multi-rostro y la estimación de pose.
-- Investigación en psicología: investigadores pueden utilizar el seguimiento de microexpresiones en estudios sobre emociones y comportamiento, con la ventaja de que los datos nunca salen del dispositivo del participante.
+- Seguimiento facial en tiempo real para avatares y filtros: el modelo entrega landmarks y blendshapes ARKit de forma simultanea, lo que permite animar un avatar directamente a partir de la camara sin post-procesado adicional.
+- Analisis de atencion en entrevistas o sesiones formativas: la puntuacion de foco continua y la pose de cabeza permiten estimar el grado de atencion del usuario a lo largo del tiempo, siempre que el modelo se haya ajustado antes con datos del dominio.
+- Control por gestos faciales en interfaces de accesibilidad: los blendshapes y la pose de cabeza pueden mapearse a acciones de la interfaz, con la ventaja de que el modelo es lo bastante pequeno (116,7 M de parametros) para ejecutarse en dispositivo.
+- Seguimiento multi-rostro en videoconferencias: el embedding de identidad permite mantener la asociacion entre detecciones a lo largo de los fotogramas en escenas con varias personas.
+- Investigacion en comprension facial multi-tarea: el repositorio incluye scripts de evaluacion (NME de landmarks, MAE de foco, correlacion de blendshapes) que facilitan la experimentacion academica.
+- Sustitucion de MediaPipe en productos con requisitos de propiedad de pesos: al estar bajo licencia MIT y con el codigo de modelado incluido, permite integrar y modificar el pipeline completo sin depender de una libreria externa.
+- Generacion de datos etiquetados a partir de video: el script `dataset_video.py` usa MediaPipe para etiquetar automaticamente MP4/MOV y capturas, lo que sirve para construir datasets propios de seguimiento facial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos públicos sobre precisión del modelo de landmarks, velocidad de inferencia, uso de CPU/GPU, ni comparación con otras soluciones como MediaPipe Face Mesh o Apple Vision.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `results` del model-index esta vacio y el autor no reporta metricas de NME, MAE ni correlacion en la model card.
 
 ## Requisitos de hardware
 
-- Al ser una solución en el navegador, no requiere GPU dedicada; funciona con el procesador integrado de cualquier dispositivo moderno.
-- Se recomienda un dispositivo con al menos 4 GB de RAM para manejar el seguimiento multi-rostro sin degradación notable.
-- Compatible con navegadores que soporten WebGL y WebAssembly (Chrome, Firefox, Safari, Edge).
-- Para un rendimiento fluido a 30 FPS, se recomienda un dispositivo de gama media (por ejemplo, un portátil con CPU Intel i5 o equivalente).
-- No hay información sobre despliegue en servidores (vLLM, TGI, Ollama) porque el modelo no es de tipo LLM; se despliega como una librería JavaScript en el navegador.
-- No se han publicado datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 116,7 M de parametros en precision FP32 el peso ronda los 0,47 GB, por lo que en FP16 cabria en menos de 0,3 GB, mas el coste de activaciones para lotes pequenos.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM deberia ser suficiente para inferencia en lotes pequenos; para fine-tuning se recomienda una GPU de 8 GB o superior.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas tipo RTX 3060, RTX 4060 o superiores, aunque no hay mediciones publicadas.
+- Opciones de despliegue: el repositorio proporciona `scripts/inference.py` con PyTorch y safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Puntos del rostro | Pose 3D | Multi-rostro | Ejecución | Licencia |
-|---|---|---|---|---|---|---|
-| Milyonus Optic Tracking 2.4 | Seguimiento facial en navegador | 478 | Sí | Sí | On-device (navegador) | MIT (según HF) |
-| MediaPipe Face Mesh | Seguimiento facial en navegador | 468 | Sí | Sí | On-device (navegador) | Apache 2.0 |
-| Apple Vision (Face) | Seguimiento facial en iOS | 68 puntos | Sí | Sí | On-device (iOS) | Propietaria |
+| Modelo | Parametros | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Milyonus Optic Tracking 2.4 | 116,7 M | 478 landmarks, 52 blendshapes, pose, foco, expresion, embedding multi-rostro | MIT | Pesos inicializados, requiere fine-tuning |
+| MediaPipe Face Landmarker | No disponible | Landmarks, blendshapes, matriz de transformacion facial | Apache 2.0 (libreria) | Modelo preentrenado listo para uso |
+| MediaPipe Face Mesh | No disponible | Malla facial de 468 puntos | Apache 2.0 (libreria) | Modelo preentrenado listo para uso |
 
-MediaPipe Face Mesh es la alternativa más comparable por su arquitectura y su ejecución en el navegador. Milyonus ofrece un mayor número de puntos (478 vs 468) y añade un sistema de puntuación de atención, pero carece de la documentación y el soporte de Google. Apple Vision es una alternativa robusta pero está limitada al ecosistema iOS y no es de código abierto.
+La comparacion directa con MediaPipe es la mas pertinente porque el propio autor lo cita como referencia. La diferencia clave es que Milyonus ofrece pesos y pipeline abiertos bajo MIT, mientras que MediaPipe distribuye tareas preentrenadas dentro de su ecosistema. En cambio, MediaPipe esta listo para produccion desde el primer momento, mientras que Milyonus requiere un proceso de ajuste fino. No se dispone de datos de benchmarks que permitan comparar precision entre ambos.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado documentación técnica detallada, ni especificaciones de entrenamiento, ni métricas de rendimiento; la fiabilidad del sistema no está verificada de forma independiente.
-- Contradicción de licencia: el repositorio de Hugging Face indica MIT, pero el autor declara "closed-source" en LinkedIn. Esto puede generar problemas legales si se usa el modelo en proyectos comerciales.
-- La descarga del modelo es 0 y tiene solo 1 like, lo que sugiere una adopción muy baja y una comunidad casi inexistente.
-- No se especifica el tratamiento de sesgos en el dataset de entrenamiento, ni el comportamiento con caras de diferentes etnias, edades o condiciones de iluminación.
-- El sistema de puntuación de atención puede ser impreciso y no debe usarse como herramienta de diagnóstico psicológico sin validación clínica.
-- Al ser una solución en el navegador, el rendimiento puede variar significativamente entre dispositivos y navegadores, y no hay garantías de estabilidad.
+- Los pesos publicados estan inicializados y no entrenados; el rendimiento sobre imagenes reales sera pobre hasta que se realice un fine-tuning.
+- El proceso de etiquetado automatico depende de MediaPipe Face Landmarker, lo que introduce una dependencia externa en el pipeline de entrenamiento.
+- El modelo no estima edad ni genero, por decision de diseno y en linea con MediaPipe.
+- No se documentan sesgos conocidos, pero al ser un modelo facial sin entrenamiento publicado, no hay garantias sobre equidad entre demografias.
+- Riesgo de alucinacion en el sentido de predicciones poco fiables fuera de la distribucion de entrenamiento, especialmente si el ajuste fino se hace con datos limitados.
+- No se especifican limitaciones de contexto ni de idioma porque el modelo no procesa texto.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias de rendimiento ni soporte.
+- El repositorio tiene un unico like y 83 descargas, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ayazelrico/Milyonus-Optic-Tracking-2.4
-- Sitio web oficial: https://www.milyonus.com/optic-tracking
-- GitHub (repositorio): https://github.com/milyonus/Milyonus-Optic-Tracking-2.4-Second-One
-- Página personal del autor: https://www.ayazelrico.com/
-- LinkedIn del autor: https://tr.linkedin.com/in/ayazelrico/tr
-- Publicación de LinkedIn sobre el modelo: https://www.linkedin.com/posts/ayazhamzaaltay_your-mind-can-now-be-read-from-your-eyes-activity-7495906217219743744-irSj
+- Modelo en Hugging Face: https://huggingface.co/ayazelrico/Milyonus-Optic-Tracking-2.4
+- MediaPipe Face Landmarker (referencia citada por el autor): https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos.

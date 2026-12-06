@@ -2,49 +2,55 @@
 
 ## Resumen
 
-glowtts-en_us-glados es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura Glow-TTS, desarrollado originalmente por Rhasspy como parte del proyecto Larynx y empaquetado en formato ONNX por Phoonnx para su uso con la librería `phoonnx`. El modelo genera espectrogramas a partir de fonemas IPA en inglés estadounidense (en-US), que posteriormente son convertidos a audio mediante el vocoder HiFi-GAN multi-VCTK small.
+GlowTTS-en_us-glados es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura Glow-TTS, desarrollado originalmente por Rhasspy dentro del proyecto Larynx y empaquetado en formato ONNX por Phoonnx para su uso con su libreria de inferencia TTS. El modelo genera espectrogramas mel a partir de fonemas IPA del ingles estadounidense (en-US) y delega la sintesis de forma de onda final en un vocoder HiFi-GAN independiente (hifigan-multi-vctk-small).
 
-El modelo resuelve el problema de la síntesis de voz local y ligera: al estar empaquetado en ONNX y con un tamaño de repositorio de 0,1 GB, está pensado para ejecutarse en entornos con recursos limitados, como asistentes de voz embebidos (OVOS/Mycroft) o aplicaciones de escritorio. La voz corresponde al personaje GLaDOS del videojuego Portal, lo que le confiere un carácter distintivo orientado a proyectos creativos o de demostración.
+La particularidad de esta variante es su voz: reproduce el timbre de GLaDOS, la inteligencia artificial antagonista del videojuego Portal. Se trata, por tanto, de un modelo de nicho orientado a proyectos creativos, prototipos de asistentes con personalidad marcada o demos de sintesis vocal, mas que a produccion generalista.
 
-Es relevante en el ecosistema de asistentes de voz open source porque se integra directamente con phoonnx y OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, ofreciendo una alternativa local a servicios TTS en la nube. No obstante, la información pública disponible es muy limitada: no se detallan parámetros, datos de entrenamiento ni benchmarks.
+El modelo es muy ligero (el repositorio completo ocupa 0,1 GB) y esta disenado para ejecutarse en CPU o GPU modesta mediante ONNX Runtime. Su licencia figura como "other" sin texto registrado, lo que introduce incertidumbre juridica relevante para uso comercial. La integracion se realiza a traves de la libreria phoonnx (Python) o del plugin ovos-tts-plugin-phoonnx en el ecosistema OVOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Glow-TTS (modelo acústico generativo basado en flujos normalizadores) |
+| Arquitectura | Glow-TTS (normalizing flow, no autoregresiva) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | en-US (inglés estadounidense) |
-| Licencia | other (sin licencia registrada; consultar upstream) |
+| Longitud de contexto | no disponible (entrada por frase; sin ventana de contexto definida) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; la model card no detalla variantes) |
+| Idiomas soportados | ingles estadounidense (en-US) |
+| Licencia | other (sin texto de licencia registrado) |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Vocoder | hifigan-multi-vctk-small (ONNX, descargado por phoonnx) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx (Python) / OVOS |
 
 ## Arquitectura y entrenamiento
 
-Glow-TTS es un modelo de síntesis de voz que emplea flujos normalizadores (normalizing flows) para modelar la distribución del espectrograma mel condicionada al texto, junto con un mecanismo de alineamiento monotónico basado en atención (MAS, Monotonic Alignment Search) que aprende la alineación entre fonemas y frames de audio sin supervisión explícita. El modelo recibe fonemas IPA generados por el fonemizador gruut y produce un espectrograma que el vocoder HiFi-GAN (variante multi-VCTK small) convierte en forma de onda.
+Glow-TTS es un modelo de sintesis no autoregresivo que emplea un normalizing flow condicionado por texto para mapear una distribucion latente a espectrogramas mel. A diferencia de los modelos autoregresivos tipo Tacotron, permite paralelizar la generacion del espectrograma completo, lo que reduce la latencia. La arquitectura incorpora un alineador monotono (MAS, Monotonic Alignment Search) que aprende la correspondencia entre fonemas y frames sin necesidad de alineaciones externas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. El modelo original proviene del release v1.0 de Larynx de Rhasspy; el empaquetado en ONNX para phoonnx es obra de Phoonnx. No se documentan innovaciones técnicas adicionales más allá de la propia arquitectura Glow-TTS y el pipeline de fonemización con gruut.
+El modelo procede del release v1.0 de Larynx (Rhasspy), entrenado sobre corpus de habla en ingles estadounidense. La model card no detalla el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o ajuste fino; estos datos deben considerarse no disponibles. La voz GLaDOS se obtuvo presumiblemente mediante ajuste sobre grabaciones de la actriz Ellen McLain para el personaje, aunque la model card no lo confirma. El front-end de texto utiliza el fonemizador gruut de scriptconv para normalizar y convertir el texto a IPA antes de la inferencia.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés estadounidense (en-US).
-- Conversión de texto a fonemas IPA mediante el fonemizador gruut (`GruutPhonemizer` de `scriptconv`).
-- Generación de espectrogramas mel que se convierten a audio con el vocoder HiFi-GAN multi-VCTK small.
-- Integración con la librería phoonnx en Python.
-- Integración con asistentes de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Voz con timbre característico basado en el personaje GLaDOS.
-- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso (es un modelo TTS puro).
+- Sintesis de voz a partir de texto en ingles estadounidense, con salida en fichero WAV.
+- Generacion de espectrogramas mel mediante Glow-TTS y conversion a audio con vocoder HiFi-GAN.
+- Entrada basada en fonemas IPA (gruut), lo que permite control fino de pronunciacion si se proporciona la transcripcion.
+- Normalizacion de texto y conversion de grafemas a fonemas via scriptconv.
+- Integracion con el ecosistema OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Voz con timbre caracteristico (GLaDOS) para aplicaciones creativas o de entretenimiento.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- No dispone de capacidades multilingues: solo en-US.
 
 ## Casos de uso
 
-- Asistentes de voz locales: integración en OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx`, configurando la voz `larynx/en-us-glados-glow_tts` en `mycroft.conf` para respuestas habladas sin depender de la nube.
-- Proyectos creativos y demos: la voz de GLaDOS resulta adecuada para prototipos, videojuegos, mods o instalaciones artísticas que busquen un timbre reconocible.
-- Síntesis offline en dispositivos embebidos: el tamaño reducido del repositorio (0,1 GB) y el formato ONNX permiten ejecución en hardware modesto sin conexión.
-- Generación de audiolibros o narraciones: para contenido en inglés estadounidense donde encaje el timbre del personaje.
-- Pruebas de pipelines TTS: útil como modelo de referencia para validar flujos de fonemización con gruut y vocoder HiFi-GAN.
-- Automatización de avisos o notificaciones por voz en aplicaciones de escritorio o domótica con OVOS.
+- Prototipos de asistentes con personalidad: usar la voz GLaDOS en demos de chatbots o asistentes de voz para dotarles de un caracter reconocible, aprovechando la ligereza del modelo para iterar rapido.
+- Videojuegos y mods: generar dialogos para personajes inspirados en Portal en proyectos amateur o mods, con sintesis local sin depender de servicios en la nube.
+- Contenido audiovisual creativo: producir narraciones o voces en off con un timbre distintivo para videos, podcasts o cortometrajes.
+- Pruebas de integracion TTS en OVOS: validar pipelines de voz en el asistente OVOS usando el plugin ovos-tts-plugin-phoonnx con esta voz como referencia.
+- Educacion y experimentacion: estudiar el funcionamiento de Glow-TTS y del front-end gruut en un caso practico con pesos ONNX ligeros.
+- Sistemas embebidos o de bajos recursos: desplegar sintesis de voz en CPU o dispositivos con poca memoria gracias al tamano reducido del modelo (0,1 GB) y a la inferencia ONNX.
+- Accesibilidad en aplicaciones en ingles: leer texto en pantalla con una voz alternativa en herramientas donde el timbre robotico sea aceptable o deseado.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repositorio (0,1 GB) sugiere un consumo muy bajo, apto para CPU.
-- GPU recomendadas: no se especifican; por el tamaño del modelo, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es más que suficiente, y probablemente también CPU.
-- Cabe en GPU consumer: sí, con amplio margen, dado el reducido tamaño del modelo.
-- Opciones de despliegue: phoonnx (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OVOS.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: muy baja; el modelo completo (TTS + vocoder) ocupa alrededor de 0,1 GB en disco, por lo que la inferencia cabe holgadamente en menos de 1 GB de memoria.
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1050 o superior, RTX 2060, RTX 3060, RTX 4090) acelera la inferencia, aunque no es necesaria.
+- Cabe en cualquier GPU consumer e incluso en dispositivos embebidos con CPU moderna (Raspberry Pi 4 en adelante, previsiblemente).
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx en OVOS, ONNX Runtime directamente.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un modelo no autoregresivo, se espera baja latencia por frase, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| glowtts-en_us-glados (este) | Glow-TTS + HiFi-GAN | en-US | other (sin registrar) | ONNX | Hugging Face (Phoonnx) |
-| Otras voces Larynx de Rhasspy | Glow-TTS + vocoder | varios | según release upstream | tarball / ONNX (empaquetadas por Phoonnx) | GitHub Rhasspy / Hugging Face |
-| Piper (rhasspy) | VITS | varios | MIT (según modelo) | ONNX | Hugging Face / GitHub |
+| glowtts-en_us-glados (este) | Glow-TTS + HiFi-GAN | en-US | 0,1 GB | other (sin texto) | ONNX |
+| Piper (Rhasspy) | VITS | Multiples | ~20-60 MB por voz | MIT (segun proyecto) | ONNX |
+| Coqui TTS (XTTS v2) | GPT condicionado + decoder | Multiples (clonacion) | ~1,8 GB | Coqui Public Model License (no comercial) | PyTorch |
+| Piper glow-tts (otras voces Larynx) | Glow-TTS + HiFi-GAN | en-US y otros | ~0,1 GB | other / MIT segun voz | ONNX |
 
-No se dispone de datos de rendimiento comparativo (benchmarks, MOS, latencia) en la información proporcionada.
+Nota: los datos de los modelos alternativos se incluyen a modo orientativo; no se dispone de benchmarks comparativos publicados en la informacion proporcionada para establecer una comparacion cuantitativa de calidad o latencia.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés estadounidense (en-US); no es multilingüe.
-- Es un modelo TTS puro: no realiza razonamiento, generación de texto ni otras tareas.
-- La licencia figura como "other" y no hay licencia registrada; es imprescindible verificar la licencia del release upstream de Larynx antes de cualquier uso, especialmente comercial.
-- El timbre está inspirado en un personaje con derechos de propiedad intelectual (GLaDOS, Portal); su uso comercial puede plantear riesgos legales adicionales.
-- No se documentan sesgos, tasas de alucinación (no aplica en el sentido habitual, pero puede producir pronunciaciones incorrectas) ni métricas de calidad.
-- La información técnica (parámetros, datos de entrenamiento, benchmarks) es muy escasa; no se recomienda para producción sin una evaluación propia.
-- Depende del fonemizador gruut y del vocoder HiFi-GAN multi-VCTK small, que deben estar disponibles en el pipeline.
+- Licencia "other" sin texto registrado: existe incertidumbre juridica sobre el uso comercial. Es imprescindible revisar el release upstream de Larynx antes de cualquier despliegue en produccion.
+- La voz imita a un personaje de videojuego (GLaDOS, Portal); su uso comercial o publico puede plantear problemas de derechos de imagen o de propiedad intelectual del personaje.
+- Solo soporta ingles estadounidense; no hay capacidades multilingues.
+- Al ser un modelo TTS pequeno y antiguo (Larynx v1.0), la naturalidad y prosodia seran inferiores a las de modelos neuronales modernos de mayor tamano.
+- Riesgo de errores de pronunciacion en palabras fuera del vocabulario o nombres propios; el front-end gruut mitiga parcialmente el problema pero no lo elimina.
+- No dispone de control de emocion ni de estilo; la expresividad esta fijada por la voz entrenada.
+- Requiere instalar dependencias especificas (phoonnx, scriptconv con extra gruut) y descargar el vocoder por separado, lo que anade pasos de configuracion.
+- No apta para tareas de razonamiento, codigo, vision ni agentes: es exclusivamente sintesis de voz.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-en_us-glados
-- Repositorio upstream (Larynx v1.0, Rhasspy): https://github.com/rhasspy/larynx/releases/download/v1.0/en-us_glados-glow_tts.tar.gz
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- Colección Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
-- Vocoder HiFi-GAN multi-VCTK small: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Release upstream (Larynx v1.0, voz en-us_glados): https://github.com/rhasspy/larynx/releases/download/v1.0/en-us_glados-glow_tts.tar.gz
+- Vocoder hifigan-multi-vctk-small: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Proyecto Larynx (Rhasspy): https://github.com/rhasspy/larynx

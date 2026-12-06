@@ -2,99 +2,83 @@
 
 ## Resumen
 
-`mixtral-healthcare-medical-sft` es un modelo de generacion de texto especializado en dominio medico y sanitario, publicado por el usuario sudhanshu42844 en Hugging Face. Se presenta como un ajuste fino supervisado (SFT) completo sobre un modelo base entrenado desde cero por el mismo autor (`sudhanshu42844/mixtral-healthcare-pretrained-from-scratch`), siguiendo un estilo arquitectonico inspirado en Mixtral (mixture-of-experts disperso). El modelo esta etiquetado para generacion de texto en ingles y se ha ajustado sobre el dataset `FreedomIntelligence/medical-o1-reasoning-SFT`.
+MedSparse Healthcare LLM es un modelo de lenguaje causal de tipo Mixture-of-Experts (MoE) disperso, desarrollado por el usuario sudhanshu42844 como un proyecto de investigación independiente. No contiene pesos de los modelos oficiales de Mistral AI ni de Mixtral; se trata de una arquitectura propia inspirada en Mixtral, entrenada desde inicialización aleatoria sobre documentos del dominio sanitario y posteriormente sometida a un ajuste supervisado (SFT) de parámetros completos con datos médicos de instrucciones. El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado exclusivamente para inglés.
 
-El dato mas relevante para evaluar su utilidad practica es el recuento real de parametros en los pesos safetensors: 38.779.008 parametros, es decir, aproximadamente 38,8 millones. Esto lo situa muy lejos de un Mixtral real (que ronda los 47.000 millones de parametros totales) y lo acerca mas al tamano de un modelo pequeno tipo GPT-2 o similar. El nombre "mixtral-style" debe interpretarse, por tanto, como una referencia a la topologia MoE, no al orden de magnitud del modelo.
+Con 38.779.008 parámetros totales, 4 capas transformer, dimensión oculta de 384 y 4 expertos dispersos con enrutamiento top-2 por token, se trata de un modelo de escala muy reducida, orientado a la experimentación técnica más que a la producción. Su relevancia actual reside en la demostración de linaje de checkpoints (preentrenamiento desde cero y SFT posterior) y en la especialización MoE dentro de un dominio concreto, no en su capacidad clínica.
 
-El modelo tiene acceso restringido (gated) en Hugging Face, no declara licencia y no registra descargas ni interacciones en el momento de la consulta. Es un artefacto experimental de un autor individual, sin documentacion tecnica publica asociada, lo que limita seriamente su evaluacion rigurosa y su uso en produccion.
+La model card es explícita: el modelo es solo para investigación y no es apto para decisiones clínicas, diagnóstico, tratamiento, triaje de pacientes ni dosificación de medicamentos. No es un checkpoint compatible con `AutoModelForCausalLM` de Transformers, sino que requiere el paquete propio del proyecto (`mixtral_lab.MixtralLM`) y el script `load_model.py` incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts disperso (estilo Mixtral), transformer; detalles de capas y dimensiones no disponibles |
-| Parametros totales | 38.779.008 (segun safetensors) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; sin GGUF publicado) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors, PyTorch |
-| Modelo base | sudhanshu42844/mixtral-healthcare-pretrained-from-scratch |
-| Dataset de ajuste | FreedomIntelligence/medical-o1-reasoning-SFT |
-| Tipo de ajuste | SFT completo (full fine-tuning) |
-| Acceso | restringido (gated) |
-| Tamano del repo | 0,2 GB |
+| Arquitectura | Transformer causal con Mixture-of-Experts disperso (inspirada en Mixtral), implementación propia en PyTorch |
+| Parametros totales | 38.779.008 |
+| Parametros activos | 4 expertos por bloque, top-2 por token (parámetros activos exactos no disponibles) |
+| Longitud de contexto | 2048 tokens configurados (no validado clínicamente a esa longitud); SFT entrenado con secuencias de 128 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, `config.json`, `tokenizer.json`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo sigue una arquitectura de mezcla de expertos dispersa (sparse MoE) al estilo de Mixtral, con pesos en formato safetensors y un total de 38.779.008 parametros. No se han publicado detalles sobre el numero de capas, la dimension del modelo, el numero de expertos, la estrategia de enrutamiento (top-k), la funcion de activacion ni la longitud de contexto nativa. Tampoco hay informacion sobre el volumen de tokens de preentrenamiento del modelo base ni sobre la composicion de su corpus.
+El modelo es un transformer causal con 4 capas, dimensión oculta de 384, 6 cabezas de consulta y 2 cabezas KV (atención con consultas agrupadas), y un bloque MoE disperso con 4 expertos por capa y enrutamiento top-2 por token. La dimensión intermedia de cada experto es 768. La longitud máxima de posición configurada es de 2048 tokens, aunque el SFT se realizó con secuencias de 128 tokens, por lo que la capacidad de contexto largo no está demostrada.
 
-El ajuste se ha realizado mediante SFT completo (no LoRA ni QLoRA) sobre el dataset `FreedomIntelligence/medical-o1-reasoning-SFT`, un conjunto orientado a razonamiento clinico en ingles. No consta el uso de RLHF, DPO u otras tecnicas de alineacion posteriores al SFT, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La ausencia de una model card detallada impide verificar hiperparametros de entrenamiento, regimen de precision o estrategia de empaquetado de secuencias.
+El entrenamiento se articula en dos etapas. La primera consistió en entrenar desde inicialización aleatoria sobre documentos del dominio sanitario (checkpoint `medsparse-healthcare-pretrained-from-scratch`). La segunda etapa, correspondiente a este checkpoint, es un ajuste supervisado de parámetros completos (sin LoRA ni QLoRA, sin pesos congelados) que actualiza embeddings, proyecciones de atención, routers, expertos, layer norms y la cabeza LM. Se inicializa un optimizador AdamW nuevo, con tasa de aprendizaje objetivo de 2e-5, warmup de 100 pasos, evaluación cada 200 pasos y guardado cada 500 pasos; el checkpoint exportado contiene 2000 pasos de optimizador, que es el objetivo configurado. Los datos de SFT provienen de `FreedomIntelligence/medical-o1-reasoning-SFT` (configuración en inglés), usando los campos `Question` y `Response`; el campo `Complex_CoT` no se emplea como objetivo de completación. El formato de muestra usa secciones `### System:`, `### User:` y `### Assistant:`, con pérdida solo sobre la completación (los tokens de sistema y usuario se enmascaran con -100). Se añade además un objetivo de balanceo de carga de expertos. La partición por hash de pregunta proporciona una validación retenida, aunque la card advierte que pueden existir duplicados y contaminación de las fuentes originales.
 
 ## Capacidades
 
-- Generacion de texto en ingles con enfasis en contenido medico y sanitario, derivado del dataset de ajuste.
-- Razonamiento clinico basico orientado a preguntas y respuestas del dominio sanitario (el dataset de SFT es de tipo reasoning).
-- Generacion de texto general en ingles, limitada por el reducido tamano del modelo.
+- Generación de texto causal en inglés, con formato de instrucciones conversacionales (system/user/assistant).
+- Razonamiento médico básico dentro del dominio sanitario, derivado del dataset de SFT medical-o1-reasoning.
+- Especialización MoE con enrutamiento top-2, que activa solo una fracción de los expertos por token.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad verificada.
-- Capacidades multilingues: no; solo ingles declarado.
-- Capacidades especiales (vision, audio, thinking mode explicito): no disponibles.
-- Capacidad de seguir instrucciones complejas: no verificada; el tamano del modelo sugiere un seguimiento de instrucciones limitado.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidad especial de thinking mode: no disponible (el campo `Complex_CoT` del dataset no se usa como objetivo).
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes de triaje clinico en ingles: el modelo puede generar respuestas preliminares a preguntas medicas sencillas en entornos de laboratorio, aunque su tamano (38,8 M de parametros) limita la profundidad del razonamiento y exige validacion por profesionales.
-- Experimentacion academica con arquitecturas MoE: sirve como banco de pruebas de bajo coste para estudiar enrutamiento de expertos y ajuste fino completo en dominios especializados, dado su reducido tamano y su formato safetensors.
-- Generacion de resumenes de notas clinicas breves en ingles: util como componente de un pipeline mas amplio donde otro modelo de mayor tamano realice la extraccion de entidades y la verificacion factual.
-- Educacion y simulacion de casos clinicos: puede generar escenarios y preguntas de practica en ingles para estudiantes, siempre con revision humana y sin uso como fuente de decision clinica.
-- Investigacion sobre sesgos en modelos medicos pequenos: su tamano permite ejecutar experimentos de evaluacion de sesgos y alucinacion con coste computacional minimo.
-- Base para ajuste adicional en subdominios sanitarios concretos: al ser un modelo pequeno con SFT completo, es viable reajustarlo en una unica GPU consumer para tareas acotadas como clasificacion de sintomas o extraccion de terminologia medica.
-- Despliegue en entornos con recursos muy limitados: el repo ocupa 0,2 GB y los pesos son de 38,8 M de parametros, por lo que cabe en CPU y en GPUs de gama baja para pruebas de concepto.
+- Investigación en ajuste de instrucciones médicas con pesos completos: sirve como caso de estudio reproducible de un pipeline de SFT sobre un modelo MoE de dominio, comparando el checkpoint preentrenado y el ajustado.
+- Demostración técnica de linaje de checkpoints: permite ilustrar cómo se inicializa un SFT desde un checkpoint preentrenado propio y se guarda un checkpoint separado con pesos distintos.
+- Evaluación offline de modelos de dominio sanitario: adecuado para probar metodologías de evaluación con ejemplos médicos no identificativos y revisados por expertos, sin implicar uso clínico.
+- Experimentación con arquitecturas MoE dispersas: su tamaño reducido (38,8 M de parámetros) permite iterar rápidamente sobre enrutamiento, balanceo de carga y especialización de expertos en hardware modesto.
+- Docencia y formación en NLP médico: útil para explicar formatos de instrucción con secciones system/user/assistant y enmascaramiento de pérdida solo en la completación.
+- Pruebas de inferencia nativa en PyTorch: sirve para validar el paquete `mixtral_lab` y el script `load_model.py` en entornos controlados, sin depender de Transformers.
+- Prototipado de pipelines de datos médicos: permite ensayar la partición por hash de preguntas y la detección de duplicados o contaminación en datasets de instrucciones sanitarias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona métricas de desarrollo (cross-entropy y perplejidad de validación con pérdida solo en completación), que no constituyen medidas de competencia clínica, y declara explícitamente que no se reclama ningún benchmark verificado de seguridad, precisión, robustez, equidad, privacidad o seguridad de medicamentos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 155 MB solo para pesos (38,8 M de parametros x 4 bytes), mas memoria para activaciones y cache KV.
-- VRAM estimada en FP16/BF16: aproximadamente 78 MB para pesos.
-- VRAM estimada en int8: aproximadamente 39 MB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; el modelo tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, con margen amplio, en practicamente cualquier GPU con al menos 1 GB de VRAM.
-- Opciones de despliegue: PyTorch nativo y `transformers` (libreria declarada); no se ha publicado formato GGUF, por lo que llama.cpp y Ollama requeririan conversion previa. No consta soporte verificado para vLLM o TGI.
-- Latencia y throughput: no disponibles; por el tamano del modelo se espera latencia muy baja en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: al tratarse de un modelo de 38,8 M de parámetros, los pesos en fp32 ocupan aproximadamente 155 MB y en fp16 unos 78 MB; la VRAM total depende del runtime y del tamaño de lote, pero cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en cualquier tarjeta moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: no es compatible con vLLM, TGI, llama.cpp ni Ollama de forma estándar, ya que no es un checkpoint `AutoModelForCausalLM`; requiere el paquete propio `mixtral_lab` y el script `load_model.py` con PyTorch, safetensors, tokenizers y huggingface_hub.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| mixtral-healthcare-medical-sft | 38,8 M | no disponible | no disponible | restringido (gated) | MoE estilo Mixtral, SFT medico en ingles |
-| Mistral 7B Instruct | 7.000 M | 32.768 tokens | Apache 2.0 | abierto | Referencia real de la familia Mistral; mucho mayor y con contexto documentado |
-| Mixtral 8x7B Instruct | 46.700 M (12,9 M activos) | 32.768 tokens | Apache 2.0 | abierto | MoE real de referencia; tres ordenes de magnitud mayor |
-| GPT-2 small | 124 M | 1.024 tokens | MIT | abierto | Modelo pequeno de generacion de texto, comparable en orden de magnitud |
-
-La comparativa debe interpretarse con cautela: el modelo evaluado es entre dos y tres ordenes de magnitud menor que Mistral 7B o Mixtral 8x7B, por lo que no es un sustituto funcional de estos en tareas de razonamiento medico complejo. Su interes es experimental y educativo, no competitivo.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (MoE médico de escala reducida entrenado desde cero) con datos verificables de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Tamano muy reducido (38,8 M de parametros): capacidad de razonamiento, conocimiento factual y seguimiento de instrucciones muy limitados en comparacion con modelos medicos de referencia.
-- Riesgo elevado de alucinacion en contenido clinico; no debe usarse para decisiones diagnosticas o terapeuticas sin supervision profesional.
-- Sesgos desconocidos: no se ha publicado ninguna evaluacion de sesgos demograficos, linguisticos o clinicos.
-- Solo ingles declarado; no hay soporte multilingue verificado.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribucion; el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Ausencia de model card detallada: sin informacion sobre datos de preentrenamiento, hiperparametros, contexto nativo ni evaluaciones.
-- Sin benchmarks publicados: imposible comparar su rendimiento real con alternativas.
-- Sin formato GGUF ni integracion verificada con vLLM, TGI u Ollama; el despliegue en produccion requeriria trabajo adicional de conversion y validacion.
-- Cero descargas y cero interacciones en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
-- El nombre "mixtral" puede inducir a error sobre el orden de magnitud del modelo; conviene verificar siempre el recuento real de parametros antes de integrarlo.
+- Modelo solo para investigación: no apto para decisiones clínicas, diagnóstico, tratamiento, triaje de pacientes ni dosificación de medicamentos; su corrección y seguridad médicas no están establecidas.
+- Riesgo de alucinación, exceso de confianza, omisiones y respuestas potencialmente dañinas.
+- Los datos de SFT pueden contener respuestas sintéticas, razonamientos no respaldados, errores o conocimiento sanitario desactualizado.
+- Limitaciones de escala y de longitud de secuencia: el máximo arquitectónico de 2048 tokens no prueba capacidad de contexto largo, y el SFT se entrenó con 128 tokens.
+- Idioma limitado al inglés; sin capacidades multilingües demostradas.
+- La partición de validación por hash de pregunta no descarta duplicados ni contaminación de las fuentes originales; deben auditarse licencias, privacidad e integridad factual del dataset y de sus fuentes.
+- Antes de cualquier uso más allá de investigación, deben verificarse benchmarks clínicos revisados por humanos, manejo de incertidumbre, prompting adversarial, fuga de PHI y riesgos de memorización.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la propia card desaconseja cualquier uso clínico o que implique aprobación regulatoria; el uso comercial fuera de investigación queda bajo responsabilidad del usuario.
+- No es un checkpoint estándar de Transformers: requiere el paquete `mixtral_lab` y `load_model.py`; no funciona con `AutoModelForCausalLM`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sudhanshu42844/mixtral-healthcare-medical-sft
-- Modelo base: https://huggingface.co/sudhanshu42844/mixtral-healthcare-pretrained-from-scratch
-- Dataset de ajuste: https://huggingface.co/datasets/FreedomIntelligence/medical-o1-reasoning-SFT
-- Paper de referencia de Mixtral (arquitectura estilo): https://arxiv.org/abs/2401.04088
-- Repositorio de Mistral AI: https://github.com/mistralai/mistral-src
+- Modelo base (Stage 1): https://huggingface.co/sudhanshu42844/medsparse-healthcare-pretrained-from-scratch
+- Repositorio del proyecto: https://github.com/su394611-del/MedSparse-Healthcare-LLM-From-Scratch
+- Dataset de SFT: https://huggingface.co/datasets/FreedomIntelligence/medical-o1-reasoning-SFT

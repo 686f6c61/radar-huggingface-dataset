@@ -2,86 +2,98 @@
 
 ## Resumen
 
-`calibron-d1-nano` es un modelo de decisión de tamano muy reducido publicado por el usuario Cyrax321 en Hugging Face, primer miembro visible de la familia Calibron (`calibron-d1`). No es un modelo de lenguaje: es un modelo de decisión orientado a *offline reinforcement learning*, entrenado para predecir acciones a partir de estados y *return-to-go* (RTG) en trayectorias de benchmarks offline. Su arquitectura propia, denominada Calibron (Calibrated Adaptive Decision Engine), se configura con `d_model=96`, 2 capas, 4 cabezas de atención y una longitud de contexto de 20 pasos.
+`calibron-d1-nano` es un modelo de decisión (no un modelo de lenguaje) desarrollado por Cyrax321 dentro de la familia Calibron (`calibron-d1`), construido sobre la arquitectura `CalibronModel` (Calibrated Adaptive Decision Engine). Resuelve el problema de la toma de decisiones secuenciales en entornos de control continuo mediante aprendizaje por refuerzo offline (offline RL), tomando como entrada estados y retornos objetivo (returns-to-go) para predecir acciones.
 
-Con 348.682 parámetros, el modelo es varios órdenes de magnitud menor que cualquier LLM actual; su interes no reside en capacidades generativas, sino en servir como pieza compacta de "decision intelligence" con conciencia de incertidumbre, pensada para experimentacion con RL offline y para integrarse en bucles de decisión de bajo coste computacional. El autor lo presenta como parte de una familia por niveles (tier `nano`), lo que sugiere la existencia prevista de variantes mayores.
+Con tan solo 348.682 parámetros, es la variante ultracompacta de la familia, pensada para despliegue en edge. A pesar de ser 5,1 veces más pequeño que un Decision Transformer (1.779.459 parámetros), conserva el 96,9 % del retorno en bucle cerrado sobre `Hopper-v5` y ofrece estimación de incertidumbre heterocedástica calibrada, algo que los baselines transformer no proporcionan.
 
-La relevancia actual es limitada pero concreta: el repo tiene 0 descargas y 0 likes en el momento de la consulta, no hay benchmarks publicados ni idiomas declarados, y la model card es escueta. Se trata, por tanto, de un artefacto de investigacion temprano y de nicho, no de un modelo listo para producción. Cualquier evaluacion debe hacerse con expectativas ajustadas y validación propia.
+Su relevancia actual radica en la combinación de un tamaño mínimo, latencia de 2,85 ms por paso y calibración probabilística superior (NLL de -1,2153 frente a -0,8458 del Decision Transformer), lo que lo hace atractivo para control en tiempo real con recursos limitados y para aplicaciones donde la cuantificación de incertidumbre es crítica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Calibron (Calibrated Adaptive Decision Engine), `d_model=96`, `n_layers=2`, `n_heads=4` |
+| Arquitectura | `CalibronModel` (transformer de decisión con `d_model=96, n_layers=2, n_heads=4, d_ff=256`) |
 | Parametros totales | 348.682 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 20 (pasos de trayectoria) |
+| Parametros activos | no disponible (no es MoE; usa capacity ratio MoD de 0,75) |
+| Longitud de contexto | 20 timesteps (1 token fusionado por paso) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Idiomas soportados | no disponible (modelo de control, no lingüístico) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (libreria `decision-model`) |
+| Formato de pesos | safetensors (librería `calibron`, PyTorch) |
+| Dimension de entrada / salida | `state_dim=11`, `action_dim=3` (control continuo) |
+| Dataset de entrenamiento | `mujoco/hopper/medium-v0` (802.038 train / 97.999 val / 99.367 test) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura Calibron se describe en la model card únicamente mediante sus hiperparámetros: `d_model=96`, `n_layers=2`, `n_heads=4` y `context_len=20`. Esto es consistente con un transformer pequeño que consume secuencias de estados (vectores de dimensión 11 en el ejemplo de uso) junto con un *return-to-go* y produce una predicción de decisión. El nombre "Calibrated Adaptive Decision Engine" y la etiqueta `decision-intelligence` apuntan a un diseño orientado a la calibración de incertidumbre, aunque la model card no detalla el mecanismo concreto (no se especifica si hay cabezas de varianza, ensembles, dropout calibrado u otro esquema).
+El modelo emplea `CalibronModel`, una variante de transformer de decisión con atención sobre una ventana de contexto de 20 timesteps y un único token fusionado por paso. Incorpora un mecanismo de Mixture-of-Depths (MoD) con capacity ratio de 0,75 y el token de decisión final fijado, lo que reduce el cómputo por paso. La cabeza de salida predice simultáneamente la acción continua (3 dimensiones) y una estimación de incertidumbre heterocedástica calibrada.
 
-El entrenamiento es de RL offline sobre trayectorias de benchmarks: se completaron 35.000 pasos y la mejor pérdida de validación registrada es -2,360720. No se indica el número de tokens ni el volumen de trayectorias, la composición del dataset, ni si hubo etapas de ajuste tipo RLHF o DPO (poco probables en un modelo de decisión). Tampoco se documenta ninguna innovación técnica adicional como decodificación especulativa o atención lineal. El espacio de acciones es continuo (`Discrete Action Space: False`), lo que condiciona el tipo de entornos para los que fue diseñado.
+El entrenamiento es de tipo offline RL sobre el dataset `mujoco/hopper/medium-v0`, con 802.038 ventanas de entrenamiento y 97.999 de validación. No se especifica en la información disponible el número total de tokens, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). La innovación destacable es la calibración probabilística de la incertidumbre, que supera a los baselines en NLL y en robustez frente a ruido (σ=0,1).
 
 ## Capacidades
 
-- Predicción de decisiones en entornos con espacio de acciones continuo a partir de pares (estado, return-to-go).
-- Modelado de retornos condicionados: el modelo recibe el RTG como entrada, lo que permite condicionar la política a un nivel de rendimiento objetivo (esquema habitual en RL offline tipo Decision Transformer).
-- Conciencia de incertidumbre declarada por el autor (familia "uncertainty-aware"), aunque sin detalles técnicos publicados sobre cómo se expone.
-- Procesamiento de trayectorias cortas: ventana de 20 pasos, adecuada para tareas con horizonte limitado.
-- Integración vía API Python (`calibron.inference.DecisionPredictor`) con arrays NumPy.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües: no es un modelo de lenguaje.
+- Predicción de acciones continuas (3 dimensiones) a partir de estados (11 dimensiones) y retornos objetivo.
+- Estimación de incertidumbre heterocedástica calibrada por paso, útil para detectar estados fuera de distribución.
+- Control en bucle cerrado sobre entornos MuJoCo (evaluado en `Hopper-v5`).
+- Razonamiento secuencial sobre ventanas de 20 timesteps.
+- Inferencia de baja latencia (2,85 ms por paso) apta para edge.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Experimentacion academica en RL offline: sirve como baseline minúsculo para comparar algoritmos de decisión condicionados por RTG en entornos de control continuo con horizontes de hasta 20 pasos.
-- Prototipado rapido de políticas en entornos simulados de bajo dimensionalidad (estados de 11 dimensiones en el ejemplo oficial): permite iterar sobre pipelines de datos y evaluación sin coste de GPU.
-- Control de sistemas embebidos o edge con presupuesto de memoria mínimo: con 348.682 parámetros, el modelo cabe en cualquier dispositivo y puede ejecutarse en CPU.
-- Pruebas de calibración de incertidumbre: útil para validar metodologías de estimación de confianza en decisiones antes de escalar a modelos mayores de la misma familia.
-- Generación de datos sintéticos de decisión: al condicionar por RTG, puede emplearse para muestrear trayectorias con retorno objetivo en estudios de *offline-to-online*.
-- Componente de un ensemble o de un sistema jerárquico: por su tamano, puede actuar como módulo rápido de decisión dentro de arquitecturas mayores que deleguen en modelos más grandes las decisiones de alto nivel.
-- Docencia: ejemplo compacto y legible para explicar Decision Transformers y RL offline en cursos o tutoriales.
+- Control de robótica en edge: el modelo puede ejecutarse en microcontroladores o SBCs (p. ej. Raspberry Pi, Jetson Nano) para generar acciones de control continuo con latencia inferior a 3 ms, gracias a sus 348.682 parámetros.
+- Detección de anomalías en sistemas físicos: la incertidumbre calibrada permite identificar estados fuera de la distribución del dataset de entrenamiento y activar protocolos de seguridad.
+- Simulación y entrenamiento de políticas en MuJoCo: sirve como política de referencia ligera para comparar algoritmos de offline RL o como baseline en experimentos académicos.
+- Prototipado rápido de agentes de decisión: su API `DecisionPredictor` y su reducido tamaño permiten iterar en local sin GPU dedicada.
+- Control con restricciones de memoria: en dispositivos con menos de 1 GB de RAM, el modelo cabe holgadamente y puede integrarse en pipelines de control en tiempo real.
+- Investigación en calibración de incertidumbre: útil para estudiar la relación entre tamaño de modelo y calidad de la calibración probabilística en tareas de decisión.
+- Sistemas de recomendación de acciones en entornos simulados: puede adaptarse a otros dominios con `state_dim` y `action_dim` similares mediante reentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento es la mejor pérdida de validación durante el entrenamiento (-2,360720), que no es comparable con métricas estandarizadas como MMLU, HumanEval o GSM8K (no aplicables a este tipo de modelo) ni con retornos normalizados en entornos D4RL u otros suites de RL offline, que no se reportan.
+Evaluación sobre `mujoco/hopper/medium-v0` y `Hopper-v5` (10 episodios en bucle cerrado, `target_return=3600.0`, seed=42):
+
+| Modelo | Params | Retorno (10 eps) | Long. media episodio | NLL | MSE limpio | MSE ruidoso (σ=0,1) | Latencia (ms) |
+|---|---|---|---|---|---|---|---|
+| `calibron-d1-small` | 2.265.228 | 3574,14 ± 14,35 | 1000,0 | -1,2817 | 0,0575 | 0,0773 | 4,83 |
+| **`calibron-d1-nano`** | **348.682** | **3462,99 ± 289,96** | **948,8** | **-1,2153** | **0,0659** | **0,0844** | **2,85** |
+| `decision_transformer` | 1.779.459 | 3570,09 ± 28,32 | 1000,0 | -0,8458 | 0,0417 | 0,0915 | 2,68 |
+| `transformer` | 1.778.691 | 3574,05 ± 23,96 | 1000,0 | -0,8448 | 0,0420 | 0,0797 | 2,62 |
+| `mlp` | 69.635 | 1439,06 ± 60,89 | 373,1 | -0,7938 | 0,0558 | 0,0882 | 0,24 |
+
+Conclusiones clave publicadas por el autor: el modelo es 5,1 veces más pequeño que el Decision Transformer y logra un retorno medio de 3462,99 (2,41 veces superior al MLP), y supera a los tres baselines no-Calibron en calibración probabilística (NLL de -1,2153 frente a -0,8458).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en FP32 (348.682 parámetros × 4 bytes ≈ 1,4 MB de pesos, más overhead de activaciones y runtime de PyTorch).
-- GPU recomendadas: ninguna en particular; el modelo es ejecutable en CPU sin problemas. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobradamente suficiente.
-- Cabe en cualquier GPU consumer e incluso en microcontroladores con suficiente RAM si se exporta a un runtime ligero.
-- Opciones de despliegue: la model card solo documenta la libreria `calibron` (`DecisionPredictor.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; por el tamano, se espera latencia de microsegundos a milisegundos en CPU para lotes pequeños, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 10 MB en FP32 (348.682 parámetros × 4 bytes ≈ 1,4 MB, más buffers de activación y contexto).
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090) es sobredimensionada.
+- Cabe en cualquier GPU consumer y en la mayoría de SBCs y microcontroladores con suficiente RAM.
+- Opciones de despliegue: librería `calibron` (PyTorch) mediante `DecisionPredictor.from_pretrained`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia: 2,85 ms por paso según el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| calibron-d1-nano | 348.682 | 20 pasos | Modelo de decisión (RL offline) | AGPL-3.0 | Hugging Face, 0 descargas |
-| Decision Transformer (referencia) | variable (del orden de 0,1-1 M en configuraciones pequenas) | 20-30 pasos | Modelo de decisión (RL offline) | MIT (implementación de referencia) | Repos públicos, ampliamente usado |
-| Trajectory Transformer (referencia) | variable (mayor, del orden de millones) | cientos de pasos | Modelo de decisión (RL offline) | MIT | Repos públicos |
-| Modelos de decisión de la familia Gato (referencia) | cientos de millones a miles de millones | cientos de tokens | Modelo generalista multi-tarea | no comercial | No público |
+| Modelo | Params | Contexto | Retorno Hopper-v5 | NLL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `calibron-d1-nano` | 348.682 | 20 timesteps | 3462,99 ± 289,96 | -1,2153 | AGPL-3.0 | Hugging Face |
+| `calibron-d1-small` | 2.265.228 | no disponible | 3574,14 ± 14,35 | -1,2817 | AGPL-3.0 | Hugging Face |
+| `decision_transformer` | 1.779.459 | no disponible | 3570,09 ± 28,32 | -0,8458 | no disponible | no disponible |
+| `mlp` | 69.635 | no disponible | 1439,06 ± 60,89 | -0,7938 | no disponible | no disponible |
 
-La comparación es aproximada: no hay datos de rendimiento de `calibron-d1-nano` frente a estas alternativas, y las cifras de los modelos de referencia varían según la implementación. La ventaja principal del modelo de Cyrax321 es su tamano extremo y su licencia AGPL-3.0 (copyleft fuerte, no apta para productos propietarios sin liberar el código).
+El modelo se posiciona como la opción más ligera de la familia Calibron, con un equilibrio favorable entre tamaño, retorno y calibración. Frente al MLP, es 5 veces más grande pero multiplica por 2,41 el retorno; frente al Decision Transformer, es 5,1 veces más pequeño y ofrece mejor calibración, aunque con mayor varianza en el retorno.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre benchmarks de trayectorias offline: la generalización fuera de la distribución depende por completo de la cobertura del dataset, que no se documenta.
-- El autor advierte explícitamente de que no debe desplegarse en bucles de seguridad crítica sin validación específica de dominio.
-- Ventana de contexto de solo 20 pasos, insuficiente para tareas con dependencias temporales largas.
-- Espacio de acciones continuo: no apto para entornos discretos sin adaptación.
-- Sin benchmarks publicados, sin idiomas declarados y con 0 descargas: no hay evidencia externa de calidad ni de robustez.
-- Riesgo de alucinación no aplica en el sentido de los LLM, pero sí existe riesgo de predicciones mal calibradas fuera de distribución.
-- Licencia AGPL-3.0: el uso comercial en servicios en red obliga a liberar el código fuente bajo la misma licencia; revisar implicaciones legales antes de integrarlo en productos.
-- La model card no documenta sesgos, composición del dataset ni procesos de validación de calibración, lo que dificulta una auditoría seria.
-- El pipeline en Hugging Face figura como "no disponible" y el repo tiene tamano 0.0 GB, lo que sugiere que los pesos pueden no estar efectivamente subidos o son de tamano despreciable; conviene verificar antes de depender del modelo.
+- Entrenado exclusivamente sobre `mujoco/hopper/medium-v0`; la generalización fuera de distribución depende de la cobertura estado-acción del dataset.
+- No está pensado para control físico en entornos de seguridad crítica sin validación específica de dominio.
+- La varianza del retorno es elevada (±289,96) en comparación con baselines transformer (±28,32), lo que indica menor estabilidad entre episodios.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso comercial en servicios en red requiere publicar el código fuente derivado.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
+- No se documentan sesgos conocidos ni riesgos de alucinación en el sentido lingüístico, pero la incertidumbre calibrada debe interpretarse con cautela fuera del dominio de entrenamiento.
+- No se dispone de información sobre cuantización, por lo que el despliegue en formatos optimizados (GGUF, ONNX) no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Cyrax321/calibron-d1-nano
-- No se han encontrado en la busqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.
+- Hugging Face: https://huggingface.co/Cyrax321/calibron-d1-nano
+- Repositorio GitHub: https://github.com/Cyrax321/calibron
+- Modelo flagship (`calibron-d1-small`): https://huggingface.co/Cyrax321/calibron-d1-small

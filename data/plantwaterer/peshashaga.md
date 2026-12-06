@@ -2,50 +2,50 @@
 
 ## Resumen
 
-peshashaga es un sistema de respuesta a preguntas de opción múltiple sobre imágenes desarrollado por el usuario `plantwaterer`. No se trata de un modelo único, sino de un conjunto de pesos derivados por promedio ponderado de ocho fine-tunes del modelo base Qwen/Qwen3.8-27B, más una cabeza lineal de 26 vías que produce directamente la respuesta. El repositorio no contiene los pesos base: publica únicamente una actualización de bajo rango (`peshashaga_update.safetensors`, 3,7 GB) y la cabeza (`peshashaga_head.safetensors`), junto con un motor de inferencia (`peshashaga.py`).
+peshashaga es un sistema de respuesta a preguntas de opción múltiple sobre imágenes desarrollado por el usuario plantwaterer. No se trata de un modelo único, sino de una composición de tres piezas: un promedio ponderado de ocho fine-tunes de Qwen/Qwen3.8-27B (almacenado como una actualización de bajo rango de 3,7 GB), una cabeza lineal de 26 vías que produce directamente la respuesta, y un motor de visión OCR basado en PP-OCRv5 de PaddlePaddle que lee el texto de las imágenes antes de pasarlo al modelo de lenguaje.
 
-El sistema integra además un modelo OCR externo (PP-OCRv5 en su variante mobile, de PaddlePaddle) que lee el texto presente en las imágenes y lo inserta en el prompt antes de la pregunta. Por tanto, en cada petición intervienen tres componentes: el modelo base Qwen, la actualización y cabeza propias del autor, y el OCR. El modelo está etiquetado con los tags `decision-making`, `multiple-choice` y `vision`, y su pipeline declarado es `image-text-to-text`.
+El modelo resuelve una tarea muy concreta: dada una pregunta con opciones etiquetadas y una o varias imágenes, devolver una probabilidad para cada opción en lugar de generar texto libre. Para ello emplea una disposición de prompt tipo sándwich (pregunta y opciones antes y después de las imágenes), atención bidireccional completa en las capas de atención del modelo base y una cabeza de clasificación que se aplica sobre el estado oculto del último token del prompt.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un experimento de ajuste fino orientado a una tarea muy concreta (elección entre opciones con distribución de probabilidad), con decisiones de diseño poco habituales como la atención bidireccional en las capas de atención completa y un formato de prompt en «sándwich». El repositorio presenta cero descargas y cero likes en el momento de la consulta, y no incluye resultados de benchmarks publicados.
+Es relevante por su enfoque poco habitual: en lugar de decodificar letras, utiliza una cabeza lineal de 26 salidas, y combina OCR externo con un LLM multimodal para tareas de decisión visual. El repositorio tiene 88 descargas y 0 likes, y la licencia es Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con capas de atención completa y capas recurrentes Gated DeltaNet (heredada de Qwen3.8-27B); el sistema añade una cabeza lineal de 26 vías y un OCR PP-OCRv5 |
-| Parametros totales | no disponible (los pesos base de Qwen3.8-27B no se incluyen en el repositorio; el tamaño del repo es de 3,7 GB, correspondiente solo a la actualización de bajo rango) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el motor usa bf16 en `cuda:0` por defecto) |
-| Idiomas soportados | no disponibles (el OCR de reconocimiento incluido es `en_PP-OCRv5_mobile_rec`, orientado a inglés) |
-| Licencia | Apache-2.0 (pesos y código del repositorio); el modelo base Qwen3.8-27B y los modelos PP-OCRv5 se descargan desde sus repositorios originales con sus propias licencias |
-| Formato de pesos | safetensors (`peshashaga_update.safetensors` y `peshashaga_head.safetensors`); el motor descarga el base y el OCR desde el Hub en revisiones fijadas |
+| Arquitectura | Transformer híbrido (capas de atención completa y capas recurrentes Gated DeltaNet) sobre Qwen/Qwen3.8-27B, con cabeza lineal de 26 vías y OCR PP-OCRv5 mobile |
+| Parametros totales | No disponible (el modelo base Qwen/Qwen3.8-27B no se copia en el repo; la actualización almacenada ocupa 3,7 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la inferencia se ejecuta en bf16 según la model card) |
+| Idiomas soportados | No disponible (el OCR de reconocimiento es el modelo inglés `en_PP-OCRv5_mobile_rec`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`peshashaga_update.safetensors`, `peshashaga_head.safetensors`) más código Python (`peshashaga.py`) |
 
 ## Arquitectura y entrenamiento
 
-peshashaga es el resultado de promediar con pesos ocho fine-tunes distintos del modelo base Qwen/Qwen3.8-27B. La actualización publicada conserva por separado las actualizaciones de los ocho fine-tunes, con pesos explícitos de 0,077, 0,231 y 0,231 para tres de ellos (el resto de pesos no se detalla en la información disponible). Sobre el modelo promediado se aplica una cabeza lineal de 26 salidas que se evalúa sobre el estado oculto del último token del prompt; la respuesta es directamente el índice de mayor probabilidad, sin decodificación autoregresiva ni uso de los logits de letras.
+peshashaga es un promedio ponderado de ocho fine-tunes del modelo base Qwen/Qwen3.8-27B. Las actualizaciones de los ocho fine-tunes se conservan por separado en un único fichero de bajo rango de 3,7 GB, y los pesos del promedio son 0,077, 0,231 y 0,231 para tres de ellos (los entrenados con texto OCR en el prompt); el resto de pesos no se detalla en la información disponible. Sobre el modelo promediado se aplica una cabeza lineal de 26 salidas cuyo resultado sobre el estado oculto del último token del prompt constituye la respuesta; no se decodifica texto ni se usan los logits de las letras.
 
-Tres de las innovaciones técnicas destacables son: (1) la atención bidireccional en las capas de atención completa del modelo base, de modo que cada token del prompt atiende a todos los demás, mientras que las capas recurrentes Gated DeltaNet permanecen causales; (2) un formato de prompt en «sándwich» en el que la pregunta y las opciones aparecen tanto antes como después de las imágenes; y (3) la integración obligatoria de texto OCR en el prompt, generado por PP-OCRv5 mobile (detección y reconocimiento), que lee cada imagen a tamaño original con un máximo de 960 píxeles en el lado largo, conserva líneas con puntuación de reconocimiento ≥ 0,5, las ordena en bandas de 12 píxeles y limita a 60 líneas y 1.200 caracteres por imagen. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+La arquitectura del modelo base combina capas de atención completa con capas recurrentes Gated DeltaNet. En las capas de atención completa, todos los tokens del prompt atienden a todos los tokens del prompt (atención bidireccional), mientras que las capas recurrentes permanecen causales. El motor registra la función de atención en la interfaz de transformers y la ejecuta sobre PyTorch SDPA. El sistema incorpora además un OCR PP-OCRv5 en tamaño mobile (detección `PP-OCRv5_mobile_det` y reconocimiento inglés `en_PP-OCRv5_mobile_rec`, unos 20 MB en total) que lee cada imagen a su tamaño original, con el detector trabajando hasta 960 píxeles en el lado largo, conserva líneas con puntuación de reconocimiento de al menos 0,5, las ordena de arriba abajo en bandas de 12 píxeles y de izquierda a derecha, con un máximo de 60 líneas y 1.200 caracteres por imagen. No se detalla el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Respuesta a preguntas de opción múltiple sobre imágenes, devolviendo una distribución de probabilidad sobre las opciones (hasta 26 clases en la cabeza).
-- Lectura de texto en imágenes mediante OCR integrado (PP-OCRv5 mobile), con incorporación del texto reconocido al prompt.
-- Razonamiento visual de elección única: el modelo no genera texto libre, sino que selecciona una opción.
-- Soporte de múltiples imágenes por petición, cada una con su propio bloque de texto OCR en el prompt.
-- Capacidad multilingüe: no disponible (el reconocimiento OCR incluido es en inglés; no se documentan idiomas del modelo base en esta ficha).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el diseño es de una sola pasada y una sola respuesta.
-- Modo «thinking» o decodificación extensa: no aplicable, ya que no se decodifica texto.
+- Respuesta a preguntas de opción múltiple sobre imágenes, devolviendo una distribución de probabilidad sobre las opciones etiquetadas (A, B, ...) hasta 26 vías.
+- Lectura de texto en imágenes mediante OCR integrado (PP-OCRv5 mobile), con el texto incorporado al prompt tras las imágenes.
+- Procesamiento de múltiples imágenes por petición, con el texto OCR de cada una etiquetado por índice.
+- Toma de decisiones visuales: comparación de objetos, atributos, posiciones relativas y otras cuestiones de elección múltiple.
+- Soporte de prompt con plantilla de chat del modelo base y disposición sándwich (pregunta y opciones antes y después de las imágenes).
+- Capacidades multilingües: no disponibles (el reconocimiento OCR incluido es específicamente inglés).
+- No se menciona soporte de tool calling, function calling, agentes ni modos de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Evaluación automática de imágenes en encuestas o formularios: el sistema recibe una imagen y una pregunta con opciones y devuelve la probabilidad de cada una, lo que permite umbralizar respuestas y derivar casos ambiguos a revisión humana.
-- Verificación de documentos con texto: gracias al OCR integrado, puede responder preguntas sobre el contenido textual de capturas, tickets o etiquetas, usando el texto extraído como contexto adicional en el prompt.
-- Clasificación visual con incertidumbre cuantificada: al devolver probabilidades por opción, es adecuado para pipelines que necesitan una medida de confianza en lugar de una etiqueta rígida.
-- Control de calidad en entornos industriales o logísticos: comparación entre imágenes de referencia y capturas nuevas mediante preguntas de elección (por ejemplo, qué objeto está más cerca de la cámara o qué etiqueta aparece en la imagen).
-- Investigación sobre prompts multimodales: el formato en «sándwich» y la atención bidireccional lo convierten en un banco de pruebas para estudiar el efecto de la colocación de imágenes y texto en tareas de elección.
-- Experimental para educación o accesibilidad: responder preguntas de opción múltiple sobre material visual, con la salvedad de que el sistema no genera explicaciones y solo emite una elección con probabilidades.
+- Evaluación automatizada de comprensión visual: el modelo puede emplearse como componente de un banco de pruebas que mide la capacidad de un LLM multimodal para elegir la respuesta correcta entre varias opciones sobre una imagen, devolviendo probabilidades calibradas en lugar de texto libre.
+- Clasificación de documentos escaneados: gracias al OCR integrado, puede responder preguntas de elección múltiple sobre formularios, facturas o tickets, usando el texto extraído como contexto adicional al prompt.
+- Control de calidad en líneas de inspección: dado un par de imágenes de producto, el modelo puede decidir qué opción describe mejor el defecto o la categoría, con una cabeza de 26 salidas que cubre etiquetas predefinidas.
+- Asistencia a personas con discapacidad visual: el sistema puede responder preguntas de elección múltiple sobre el entorno (por ejemplo, qué objeto está más cerca) usando la imagen de una cámara y devolviendo la opción más probable.
+- Moderación de contenido visual: clasificación de imágenes en categorías predefinidas mediante preguntas de opción múltiple, aprovechando la salida probabilística para fijar umbrales de decisión.
+- Investigación en alineación y evaluación de modelos: el diseño de promedio de fine-tunes y cabeza lineal permite estudiar cómo se combinan especializaciones y cómo se comporta la atención bidireccional en tareas de decisión.
+- Automatización de encuestas y tests visuales: integración en pipelines que presentan una imagen y varias respuestas posibles, registrando la distribución de probabilidad para análisis posterior.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +53,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el sistema carga el modelo base Qwen3.8-27B en bf16 por defecto, lo que sitúa el requisito en el orden de decenas de GB, pero no se proporciona una cifra concreta.
-- GPU recomendadas: no se especifican modelos concretos; el motor requiere Linux x86_64, una GPU con soporte CUDA y ejecuta el OCR en la misma GPU que el modelo (`cuda:0` por defecto, configurable con `--option device=cuda:1`).
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del modelo base hace improbable su ejecución en GPU de consumo sin cuantización, y no se documentan recetas de cuantización.
-- Opciones de despliegue: motor propio `peshashaga.py` basado en PyTorch SDPA y `transformers`, instalado con `uv` y `uv sync --frozen`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que el tiempo de OCR forma parte de todas las cifras de latencia, pero no publica valores.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base Qwen/Qwen3.8-27B se ejecuta en bf16 sobre `cuda:0` según la model card, lo que requiere una GPU con memoria suficiente para el modelo base completo más el OCR (unos 20 MB adicionales).
+- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU compatible con PaddlePaddle GPU y PyTorch SDPA en bf16.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el motor propio `decision_index` con el engine `peshashaga:Engine`, instalado mediante `uv` en Linux x86_64; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card indica que el tiempo de OCR forma parte de cada cifra de latencia, pero no proporciona valores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| peshashaga | no disponible (base Qwen3.8-27B + actualización de 3,7 GB) | no disponible | Elección múltiple sobre imágenes con OCR | Apache-2.0 | Hugging Face (`plantwaterer/peshashaga`) |
-| Qwen/Qwen3.8-27B (base) | 27B (según nombre) | no disponible | Multimodal image-text-to-text | según repositorio de Qwen | Hugging Face (`Qwen/Qwen3.8-27B`) |
-| PP-OCRv5 mobile | ~20 MB (det + rec) | no aplica | OCR | Apache-2.0 | Hugging Face (PaddlePaddle) |
-
-No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría (modelos de elección múltiple sobre imágenes); los datos de benchmarks no están publicados.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (respuesta a preguntas de opción múltiple sobre imágenes con cabeza de clasificación).
 
 ## Limitaciones y advertencias
 
-- El sistema depende de tres repositorios externos (Qwen3.8-27B y los dos modelos PP-OCRv5) en revisiones fijadas; si esos repositorios cambian o se retiran, la reproducibilidad se rompe.
-- La atención bidireccional en capas de atención completa es obligatoria: usar atención causal estándar produce respuestas distintas, según el autor.
-- El formato de prompt en «sándwich» y la inserción del texto OCR son obligatorios; el modelo se seleccionó y midió con ellos, y no se garantiza el comportamiento fuera de ese formato.
-- El OCR puede introducir errores en el prompt (el propio autor lo advierte con la frase «may contain errors»), lo que puede sesgar la respuesta en imágenes con texto denso o de baja calidad.
-- El reconocimiento OCR incluido es en inglés (`en_PP-OCRv5_mobile_rec`), lo que limita el uso con imágenes cuyo texto esté en otros idiomas.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de robustez; al no publicarse benchmarks, no es posible valorar su calidad frente a alternativas.
-- El modelo no genera explicaciones ni texto libre: solo emite una elección y probabilidades, lo que limita su uso en tareas que requieran justificación.
-- El repositorio tiene cero descargas y cero likes, y fue creado y actualizado el mismo día (17 de noviembre de 2026); se trata de una publicación sin validación externa conocida.
-- La licencia Apache-2.0 cubre los pesos y el código del repositorio, pero el uso comercial del modelo base Qwen3.8-27B y del OCR queda sujeto a las licencias de sus repositorios originales.
-- Requiere Linux x86_64, `uv` y una GPU CUDA; no se documenta soporte para CPU ni para otros sistemas operativos.
+- El sistema depende de cuatro componentes no opcionales (disposición sándwich del prompt, texto OCR en el prompt, atención bidireccional en las capas de atención completa y la cabeza lineal); usar el modelo base con atención causal estándar produce respuestas distintas.
+- El OCR incluido es el modelo de reconocimiento inglés (`en_PP-OCRv5_mobile_rec`), por lo que el texto en otros idiomas puede no reconocerse correctamente.
+- El texto OCR puede contener errores y se incorpora al prompt tal cual; la model card advierte explícitamente de esta posibilidad.
+- Solo se conservan líneas con puntuación de reconocimiento de al menos 0,5 y se truncan a 60 líneas y 1.200 caracteres por imagen, lo que puede perder información en imágenes con mucho texto.
+- El modelo base no se incluye en el repositorio: se descarga desde el Hub en una revisión fijada, lo que introduce dependencia de red y de disponibilidad del repositorio de Qwen.
+- El motor requiere Linux x86_64 y `uv`, y descarga la wheel GPU de PaddlePaddle; no se documenta soporte para otros sistemas operativos.
+- No se detallan sesgos conocidos, riesgos de alucinación específicos ni restricciones adicionales de licencia más allá de Apache-2.0.
+- El repositorio tiene muy poca tracción (88 descargas, 0 likes) y fue creado en noviembre de 2026, por lo que la validación comunitaria es limitada.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/plantwaterer/peshashaga
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Kit Decision Index: https://github.com/apolinario/decision-index
-- PP-OCRv5 (PaddleOCR): https://github.com/PaddlePaddle/PaddleOCR
-- Modelo OCR de detección: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det
-- Modelo OCR de reconocimiento: https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec
+- [Modelo en Hugging Face](https://huggingface.co/plantwaterer/peshashaga)
+- [Modelo base Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
+- [Decision Index (repositorio del motor)](https://github.com/apolinario/decision-index)
+- [PaddleOCR (PP-OCRv5)](https://github.com/PaddlePaddle/PaddleOCR)
+- [PP-OCRv5 mobile det](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det)
+- [en_PP-OCRv5_mobile_rec](https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec)

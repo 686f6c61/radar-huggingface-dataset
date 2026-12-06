@@ -2,103 +2,114 @@
 
 ## Resumen
 
-Decision 4B Preview es un modelo de decisión estructurada desarrollado por EpochEcho, obtenido mediante fine-tuning supervisado del modelo base Qwen/Qwen3.5-4B. Su propósito no es la generación libre de texto, sino la clasificación y el enrutamiento: recibe un estado (texto o valor compatible con JSON) y un conjunto de preguntas con criterios explícitos, y devuelve una opción seleccionada más una probabilidad por cada criterio. El modelo no genera explicaciones; emite decisiones con una distribución de probabilidad sobre el espacio de respuestas definido en cada petición.
+Decision 4B Preview es un modelo de decisión estructurada desarrollado por EpochEcho, obtenido mediante ajuste fino supervisado sobre el backbone Qwen/Qwen3.5-4B. Su función no es generar texto libre, sino recibir un estado (texto o JSON) junto con una o varias preguntas que incluyen criterios de respuesta explícitos, y devolver una opción seleccionada más una probabilidad por cada alternativa. Esto lo convierte en una herramienta orientada a clasificación de intención, enrutamiento de flujos de trabajo, selección de herramientas y juicios de evidencia, tareas todas ellas con un espacio de respuestas acotado y definido en cada petición.
 
-Con 4.659.865.088 parámetros totales y un contexto de 32.768 tokens, el modelo está pensado para tareas con un espacio de respuesta acotado: clasificación de intención, enrutamiento de flujos de trabajo, selección de herramientas y juicios de evidencia. Al recibir las etiquetas en cada solicitud, no queda restringido a un conjunto fijo de clases, lo que lo hace flexible para integrarse en pipelines de decisión heterogéneos.
+El modelo cuenta con 4.659.865.088 parámetros totales almacenados en safetensors (BF16 para el backbone y FP32 para la cabeza de decisión), una ventana de contexto de 32.768 tokens y soporte únicamente para inglés. A diferencia de un modelo conversacional, las etiquetas se suministran en cada solicitud, de modo que el modelo no está restringido a un conjunto fijo de clases: admite entre 1 y 255 criterios nombrados por pregunta, además de un tipo de pregunta `noul` que estima la probabilidad de que una proposición sea verdadera.
 
-La relevancia actual del modelo reside en su enfoque: en lugar de emplear un LLM generativo con prompting para tareas de clasificación, ofrece una interfaz dedicada (`choice` y `noul`) que devuelve probabilidades normalizadas sobre opciones válidas. La licencia Apache 2.0 y la publicación de un checkpoint completo fusionado (sin necesidad de cargar adaptadores) facilitan su evaluación, aunque se trata de una versión preview con un único idioma declarado (inglés) y sin resultados de benchmarks públicos más allá del índice propio del autor.
+La relevancia de esta publicación radica en su enfoque: sustituye la generación de explicaciones por una salida probabilística estructurada y calibrada, lo que facilita su integración en pipelines deterministas. Se distribuye bajo licencia Apache 2.0 con pesos ya fusionados (el adaptador LoRA de rango 64 y alpha 64 está incorporado en el checkpoint), por lo que no requiere descargar el modelo base ni cargar adaptadores PEFT. Es una versión preview, con 91 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido derivado de Qwen3.5-4B: capas de atención completa bidireccional sobre la entrada de cada pregunta y capas Gated DeltaNet con comportamiento causal nativo; cabeza de decisión lineal (255 filas de código de respuesta × 2.560 dimensiones ocultas, sin sesgo) |
+| Arquitectura | Transformer híbrido basado en Qwen3.5-4B: capas de atención completa bidireccional sobre la entrada completa de cada pregunta y capas Gated DeltaNet con comportamiento causal nativo; cabeza de decisión lineal (255 filas de código de respuesta × 2.560 dimensiones ocultas, sin sesgo) |
 | Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (incluye estado, pregunta, criterios y formato de una pregunta) |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos BF16 con cabeza de decisión en FP32) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (incluye estado, pregunta, criterios y formateo de una pregunta) |
+| Tipos de cuantizacion | No disponible (el repositorio publica pesos en BF16 para el backbone y FP32 para la cabeza de decisión; no se documentan cuantizaciones GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint completo fusionado, backbone BF16 y cabeza FP32; incluye `manifest.json` con sumas de verificación) |
+| Formato de pesos | Safetensors (checkpoint completo fusionado, con tokenizer, configuración y readout lineal; incluye manifest.json con sumas de verificación) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B y conserva su estructura híbrida, pero introduce modificaciones específicas para la tarea de decisión. Las capas de atención completa operan de forma bidireccional sobre la entrada completa de cada pregunta, mientras que las capas Gated DeltaNet mantienen su comportamiento causal nativo. Sobre el backbone se añade una cabeza de decisión lineal de 255 filas (códigos de respuesta) por 2.560 dimensiones ocultas, sin sesgo. El renderizador, la máscara bidireccional y la lectura por marcadores son componentes obligatorios: la generación de texto causal ordinaria no reproduce el comportamiento del modelo.
+El modelo parte del backbone Qwen3.5-4B, una arquitectura híbrida que combina capas de atención completa con capas Gated DeltaNet. EpochEcho modifica el comportamiento de las capas de atención completa para que sean bidireccionales sobre la entrada completa de cada pregunta, mientras que las capas Gated DeltaNet conservan su comportamiento causal nativo. Sobre la representación resultante se aplica una cabeza de decisión lineal de 255 filas por 2.560 dimensiones ocultas y sin sesgo, que produce una distribución de probabilidad sobre los códigos de respuesta válidos. El renderizado de la entrada, la máscara bidireccional y el readout por marcadores forman parte del código personalizado del repositorio y son imprescindibles: la generación de texto causal ordinaria no reproduce el comportamiento del modelo.
 
-El entrenamiento consistió en fine-tuning supervisado sobre 2 millones de registros de decisión, con adaptación LoRA de rango 64 y alpha 64 que se fusionó en los pesos publicados. Los datos cubren conocimiento y razonamiento, comprensión del lenguaje, recuperación y clasificación, herramientas y automatización, preferencias y decisiones basadas en esquemas; incluyen supervisión de tareas original y anotaciones sintéticas y de preferencia de origen upstream. La selección del modelo se realizó con un conjunto de desarrollo separado de 15.935 solicitudes. El repositorio contiene el checkpoint completo fusionado, el tokenizador, la configuración y la lectura lineal, sin necesidad de descargar el modelo base ni cargar adaptadores.
+El entrenamiento consistió en un ajuste fino supervisado sobre 2 millones de registros de decisión, con un adaptador LoRA de rango 64 y alpha 64 que posteriormente se fusionó en los pesos publicados. Los datos cubren conocimiento y razonamiento, comprensión del lenguaje, recuperación y clasificación, herramientas y automatización, preferencias y decisiones basadas en esquemas, e incluyen supervisión de tareas original junto con anotaciones sintéticas y de preferencia de origen. La selección del modelo se realizó con un conjunto de desarrollo separado de 15.935 solicitudes. No se documenta en la información disponible el uso de RLHF o DPO, ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de intención y enrutamiento: selección entre 1 y 255 criterios con nombre por pregunta de tipo `choice`, con una probabilidad por cada opción.
-- Estimación de probabilidad de proposiciones: preguntas de tipo `noul` que devuelven la probabilidad estimada de que una afirmación sea verdadera, con descripciones verdadero/falso opcionales.
-- Evaluación independiente de preguntas: cada pregunta se evalúa de forma aislada con el estado completo y las respuestas se combinan en una única respuesta.
-- Procesamiento por lotes: `model.decide_many(requests)` para entradas independientes.
-- Soporte de estado estructurado: el campo `state` admite texto o valores compatibles con JSON.
-- Criterios explícitos por opción: las etiquetas se proporcionan en cada solicitud, sin conjunto fijo de clases.
-- Sin generación libre de texto ni explicaciones: el modelo solo emite opciones y probabilidades.
-- Solo texto: no admite entrada de imagen o vídeo.
-- Idioma: inglés.
+- Clasificación de intención y enrutamiento: selecciona una opción entre 1 y 255 criterios nombrados por pregunta, con una probabilidad asociada a cada alternativa.
+- Estimación de probabilidad de proposiciones mediante preguntas de tipo `noul`, que devuelven el valor `noul` junto con la probabilidad estimada de que la proposición sea verdadera.
+- Evaluación independiente de múltiples preguntas: cada pregunta se evalúa de forma aislada con el estado completo y las respuestas se combinan en una única respuesta.
+- Procesamiento por lotes de solicitudes independientes mediante `model.decide_many(requests)`.
+- Aceptación de estado en texto plano o en cualquier valor compatible con JSON.
+- Criterios definidos por el usuario en cada petición, sin conjunto fijo de clases.
+- Temperatura fija de 1.0 y normalización de probabilidades únicamente sobre las opciones válidas.
+- Rechazo de entradas que superan el límite de 32.768 tokens en lugar de truncarlas.
+- No soporta generación libre de texto, entrada de imagen o vídeo, ni rúbricas de puntuación arbitrarias.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: con un estado que contenga el mensaje del cliente y preguntas de tipo `choice` con criterios como "billing", "technical" o "general", el modelo devuelve la opción más probable y su probabilidad, lo que permite dirigir automáticamente cada solicitud al equipo adecuado y aplicar umbrales de confianza.
-- Selección de herramientas en agentes: dado el estado de la conversación y una pregunta `choice` cuyos criterios son las herramientas disponibles, el modelo estima qué herramienta invocar, útil como paso de decisión previo a la ejecución en pipelines de agentes.
-- Clasificación de intención en asistentes conversacionales: con preguntas `noul` del tipo "¿el usuario solicita un reembolso?", el modelo estima la probabilidad de la proposición para activar flujos condicionales sin necesidad de generar texto.
-- Juicio de evidencia y verificación: para evaluar si un fragmento de contexto respalda una afirmación, se formula una pregunta `noul` con el estado compuesto por la afirmación y la evidencia; la probabilidad resultante puede usarse como señal en sistemas de recuperación aumentada.
-- Decisiones basadas en esquemas: el entrenamiento cubre decisiones con esquemas, de modo que el modelo puede validar o seleccionar opciones dentro de estructuras predefinidas en flujos de negocio, como la elección de una categoría de producto o un estado de pedido.
-- Moderación y filtrado por criterios: con preguntas `choice` que enumeran categorías de política, el modelo asigna probabilidades a cada categoría para priorizar la revisión humana según el umbral configurado.
-- Enrutamiento de correo o documentos: clasificación de mensajes entrantes según criterios definidos por el equipo, aprovechando el contexto de 32.768 tokens para incluir el documento completo en el estado.
+- Enrutamiento de tickets de soporte: dado el texto de una incidencia, el modelo decide a qué equipo asignarla (facturación, técnico, etc.) usando criterios explícitos con descripciones, y devuelve la probabilidad de cada equipo para aplicar umbrales de escalado.
+- Clasificación de intención en asistentes conversacionales: con un conjunto de intenciones definido por el desarrollador en cada petición, el modelo asigna la intención más probable sin necesidad de reentrenar cuando cambia el catálogo de clases.
+- Selección de herramientas en agentes: el modelo evalúa qué función o API debe invocarse a partir del estado de la conversación y de los criterios de cada herramienta, lo que encaja en pipelines de function calling deterministas.
+- Juicio de evidencia en sistemas de recuperación: mediante preguntas de tipo `noul`, estima si un fragmento recuperado respalda una afirmación concreta, útil para filtrado y verificación en pipelines RAG.
+- Validación de esquemas y decisiones de cumplimiento: comprueba si un registro o una solicitud cumple criterios definidos y devuelve la probabilidad de cada opción, lo que permite auditar decisiones con umbrales documentados.
+- Triaje de solicitudes en flujos de trabajo: clasifica entradas entrantes según prioridad, categoría o departamento con criterios versionados en cada petición, facilitando el mantenimiento sin reentrenamiento.
+- Procesamiento por lotes de grandes volúmenes: gracias a `decide_many` y a la evaluación independiente por pregunta, puede aplicarse a la clasificación masiva de registros donde cada elemento requiere el mismo conjunto de decisiones.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor corresponden a su propio índice, "Public Index 0.3", que no es una media simple de categorías ni el "Full Score" privado del leaderboard:
+Resultados publicados en la model card para el Official Decision Index 0.4.1:
 
-| Public Index 0.3 | Puntuación |
+| Metrica | Resultado |
 |---|---:|
-| Overall | 57,72 |
-| Knowledge & Reasoning | 42,12 |
-| Language Understanding | 65,04 |
-| Retrieval & Classification | 64,02 |
-| Tools & Automation | 73,38 |
-| Arts & Human Taste | 37,83 |
-| Successful requests | 140178 / 140178 |
+| Full Score | 49.17 |
+| Public Index 0.3 | 57.72 |
+| Private same-skills | 53.38 |
+| Private new domains | 33.09 |
+| Expected calibration error | 5.19% |
+| Latencia por solicitud (mediana / media / P95) | 89,8 / 159,8 / 378,1 ms |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor indica que los archivos completos de resultados se suministran por separado y que no se reclama el Full Score privado ni una cualificación oficial de latencia por solicitud individual.
+Desglose del run público enviado (Public Index 0.3):
+
+| Categoria publica | Puntuacion |
+|---|---:|
+| Knowledge & Reasoning | 42.12 |
+| Language Understanding | 65.04 |
+| Retrieval & Classification | 64.02 |
+| Tools & Automation | 73.38 |
+| Arts & Human Taste | 37.83 |
+
+El run público respondió con éxito las 140.178 solicitudes. La latencia indicada corresponde a la medición de solicitud única del leaderboard, realizada sobre una NVIDIA RTX PRO 6000; la medición temporal del run público se recogió con batching en cuatro GPU H800 NVL. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa aproximadamente 9 GiB (backbone BF16 y cabeza FP32); los contextos largos requieren memoria de trabajo adicional en GPU más allá de esa huella.
-- GPU recomendadas: el autor no especifica modelos concretos; la pila de referencia usa una GPU CUDA con PyTorch 2.14.1, CUDA 13.2 y Transformers 5.17.0, y Python 3.13.
-- Cabe en GPU de consumo: no disponible como dato explícito; la huella de ~9 GiB sugiere que podría caber en GPUs de consumo con 12 GB o más de VRAM, pero no se confirma en la información proporcionada.
-- Opciones de despliegue: la información solo documenta el uso mediante Transformers y PyTorch con el código incluido en el repositorio (`from model import DecisionModel`); no se mencionan vLLM, llama.cpp, Ollama ni TGI. El renderizador, la máscara bidireccional y la lectura por marcadores son obligatorios, por lo que la generación causal estándar no es válida.
-- Latencia y throughput: no disponibles; el autor no reclama ninguna cualificación oficial de latencia por solicitud.
+- VRAM estimada para inferencia: el checkpoint completo en BF16 ronda los 9,3 GB de tamaño de repositorio, por lo que se necesita al menos ese margen más overhead de activaciones y contexto; con contexto de 32.768 tokens el consumo aumenta de forma apreciable.
+- GPU recomendadas: NVIDIA RTX PRO 6000 (usada en la evaluación oficial), H800 NVL (usada en el run público con batching) y, en general, GPU con suficiente memoria para el checkpoint BF16.
+- Cabe en GPU de consumo: no disponible como dato confirmado; el requisito de CUDA y el tamaño del checkpoint BF16 lo sitúan en el límite de las GPU de consumo de gama alta, pero no se documenta una cuantización que lo reduzca.
+- Opciones de despliegue: la pila de referencia usa Python 3.13, PyTorch 2.14.1, CUDA 13.2 y Transformers 5.17.0, con código personalizado del repositorio (`model.py`, renderizador, máscara bidireccional y readout por marcadores). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia de solicitud única de 89,8 ms de mediana, 159,8 ms de media y 378,1 ms en P95 según el leaderboard; el throughput con batching no se detalla en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables ni de alternativas equivalentes de modelo de decisión en la información proporcionada. Como referencia estructural, el modelo se basa en Qwen3.5-4B:
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decision 4B Preview | 4.659.865.088 | 32.768 | Clasificación y decisión estructurada | Apache 2.0 | Hugging Face (preview) |
-| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | Generación de texto | no disponible | Hugging Face |
+| Decision 4B Preview (EpochEcho) | 4.659.865.088 | 32.768 tokens | Decisión estructurada con probabilidades por opción, basado en Qwen3.5-4B | Apache 2.0 | Hugging Face, pesos fusionados |
+| Qwen/Qwen3.5-4B (modelo base) | No disponible en la información proporcionada | No disponible en la información proporcionada | Generación de texto causal | No disponible en la información proporcionada | Hugging Face |
+| Alternativas de clasificación y enrutamiento de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se han identificado en la información disponible otros modelos de decisión comparables con los que contrastar parámetros, contexto, rendimiento y licencia.
+No se dispone en la información proporcionada de datos de rendimiento de modelos comparables de la misma categoría, por lo que la comparación cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no admite entrada de imagen o vídeo, generación libre ni rúbricas de puntuación arbitrarias.
-- Las probabilidades son estimaciones del modelo, no confianza calibrada garantizada; es necesario validar los umbrales con datos propios de validación.
-- Las solicitudes con varias preguntas repiten el estado para cada pregunta independiente, y el uso de tokens reportado incluye esa repetición.
-- El límite de 32.768 tokens incluye estado, pregunta, criterios y formato de una pregunta; las entradas que lo exceden se rechazan en lugar de truncarse.
-- La temperatura está fijada en 1.0 y las probabilidades solo se normalizan sobre las opciones válidas.
-- El idioma declarado es únicamente inglés, lo que limita su uso en otros idiomas.
-- Los contextos largos requieren memoria de trabajo adicional en GPU más allá de los aproximadamente 9 GiB del checkpoint.
-- El autor aplicó comprobaciones de solapamiento exacto y aproximado entre fuentes y grupos, pero no garantizan una descontaminación semántica exhaustiva.
-- Se trata de una versión preview; no se reclama el Full Score privado ni una cualificación oficial de latencia.
-- Licencia Apache 2.0, con avisos de copyright y licencia del modelo base conservados; los datasets upstream mantienen sus propios términos y no se redistribuyen en el repositorio.
-- Riesgo de alucinación y sesgos: no se documentan sesgos conocidos en la información disponible; al no generar texto libre, el riesgo se traslada a la calibración de las probabilidades y a la definición de los criterios.
+- Solo texto: no admite entrada de imagen o vídeo, generación libre de texto ni rúbricas de puntuación arbitrarias.
+- Las probabilidades son estimaciones del modelo y no una confianza calibrada garantizada; es necesario validar los umbrales sobre datos propios reservados. El error de calibración esperado publicado es del 5,19%.
+- El límite de 32.768 tokens incluye estado, pregunta, criterios y formateo de una sola pregunta; las entradas que lo superan se rechazan en lugar de truncarse.
+- El rendimiento en dominios nuevos es notablemente inferior al de habilidades conocidas (33,09 frente a 53,38 en la evaluación privada), lo que aconseja validar antes de desplegar en dominios alejados de los datos de entrenamiento.
+- Solo soporta inglés, lo que limita su uso en entornos en castellano u otros idiomas sin trabajo adicional.
+- Requiere el código personalizado del repositorio (renderizador, máscara bidireccional y readout por marcadores); la generación causal estándar no reproduce el comportamiento del modelo.
+- La temperatura está fijada en 1.0 y las probabilidades solo se normalizan sobre las opciones válidas, sin margen para ajustar la temperatura en inferencia.
+- Es una versión preview, con posible inestabilidad de API y cambios en futuras versiones.
+- No se documentan sesgos conocidos en la información disponible; al ser un ajuste sobre Qwen3.5-4B, hereda los sesgos del modelo base, que no se detallan.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte por parte del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EpochEcho/decision-4b-preview
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Leaderboard del Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Datos oficiales de puntuación: https://huggingface.co/spaces/multimodalart/jev-decision-index/blob/43c7f9b760d06fce7194575017c97ad8373b5e98/data/v03.json
+- Pull request de envío #437: https://github.com/apolinario/decision-index/pull/437
+- Archivos del run público: https://huggingface.co/datasets/EpochEcho/decision-index-results/tree/2a56f021a8d6ff7d291289055bd49a78a973385a/runs/decision-4b-preview

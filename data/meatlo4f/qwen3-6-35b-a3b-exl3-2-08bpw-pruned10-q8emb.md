@@ -2,119 +2,118 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-exl3-2.08bpw-pruned10-q8emb es una variante cuantizada y podada del modelo MoE Qwen3.6-35B-A3B de Alibaba Qwen, publicada por el usuario meatlo4f. Sobre la cuantizacion EXL3 a 2,08 bits por peso de UnstableLlama se aplican dos reducciones adicionales: la eliminacion de los 26 expertos menos utilizados en cada capa (de 256 a 230, es decir, 2.600 de 2.816 en total) y la conversion de la tabla de embeddings a int8 con una escala f16 por fila. El resultado es un checkpoint de 8,46 GiB en disco que, segun el autor, cabe en un Mac Apple Silicon de 16 GB.
+Jima-35B es una variante podada y cuantizada del modelo Qwen3.6-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen. La ficha corresponde al repositorio `meatlo4f/Qwen3.6-35B-A3B-exl3-2.08bpw-pruned10-q8emb`, publicado por el usuario meatlo4f bajo licencia Apache 2.0. El objetivo del autor es encajar un modelo de gran tamano en un Mac Apple Silicon de 16 GB de memoria unificada, eliminando los expertos menos utilizados de cada capa y comprimiendo la tabla de embeddings, sin recuantizar los tensores restantes.
 
-La relevancia de esta ficha es acotada: no es un modelo nuevo, sino un artefacto de compresion agresiva orientado a inferencia local en hardware de consumo. El repositorio declara 4.764.497.536 parametros reales en safetensors, muy por debajo de los 35B nominales del nombre, lo que refleja el efecto combinado del pruning de expertos y de la cuantizacion. La licencia es Apache 2.0, heredada del modelo base.
+El modelo parte de la cuantizacion EXL3 a 2,08 bits por peso de `UnstableLlama/Qwen3.6-35B-A3B-exl3-2.08bpw`, a su vez derivada de `Qwen/Qwen3.6-35B-A3B`. Sobre esa base se eliminan 26 de los 256 expertos de cada capa (se conservan 230), se suprime la torre de vision y se guarda la tabla de embeddings en int8 con una escala f16 por fila. El resultado ocupa 8,46 GiB en disco y alcanza un pico de 10,19 GiB a 8k de contexto.
 
-Requiere un fork no oficial de MLXL3 porque el MLXL3 estandar no lee los tensores de embedding de 8 bits. El autor aporta mediciones de perplejidad, KL frente a bf16 y tareas de codigo y agentes ejecutadas en un Apple M5 Max, pero advierte que no se ha probado en una maquina de 16 GB real ni en GPUs NVIDIA o AMD.
+La relevancia de esta ficha es doble: por un lado, demuestra una tecnica de poda guiada por frecuencia de enrutamiento que preserva buena parte de la calidad del modelo original; por otro, documenta con mediciones propias (perplejidad, KL, HumanEval, MMLU y AppWorld) el coste real de esa compresion. No obstante, requiere un fork especifico de MLXL3 y no carga en la version estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen3_5_moe`), derivada de Qwen3.6-35B-A3B; sin vision tower |
-| Parametros totales | 4.764.497.536 (safetensors del repo); el nombre comercial indica 35B-A3B sobre el modelo original |
-| Parametros activos | no disponible (el modelo base es A3B, pero no se detalla el recuento activo tras el pruning) |
-| Longitud de contexto | 65.536 tokens en el servidor MLXL3 (`--context-length 65536`); probado con exito a 32k y 64k |
-| Tipos de cuantizacion | EXL3 a 2,08 bits por peso; embeddings en int8 con escala f16 por fila; sin re-cuantizacion adicional |
+| Arquitectura | Transformer MoE (tag `qwen3_5_moe`), con torre de vision eliminada |
+| Parametros totales | 4.764.497.536 (pesos presentes en el repo; el modelo base se denomina 35B-A3B) |
+| Parametros activos | no disponible (el nombre del base sugiere ~3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | hasta 65.536 tokens en el servidor MLXL3 (flag `--context-length 65536`) |
+| Tipos de cuantizacion | EXL3 a 2,08 bits por peso; embeddings en int8 con escala f16 por fila |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (EXL3/MLXL3), 8,46 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen3.6-35B-A3B: 256 expertos por capa en la configuracion original, de los que este artefacto conserva 230. La seleccion de expertos se hizo por frecuencia de routing, contada sobre el split de entrenamiento de WikiText-2 mas una muestra de codigo (no el split de test usado en las mediciones); el fichero `pruning.json` documenta el indice original de cada experto conservado. Los tensores de los expertos eliminados y las filas correspondientes del router se borraron sin re-cuantizar. Adicionalmente se elimino por completo la torre de vision y se sustituyo la tabla de embeddings por codigos int8 (`model.language_model.embed_tokens.q8`) mas una escala f16 por fila (`.q8_scale`).
+El modelo base es un transformer de mezcla de expertos con 256 expertos por capa, del que se conservan 230 tras la poda. La seleccion de expertos se hizo por capa segun la frecuencia de enrutamiento, contabilizada sobre el split de entrenamiento de WikiText-2 mas una muestra de codigo (no el split de test usado en las mediciones). El archivo `pruning.json` del repositorio lista el indice original de cada experto conservado. No se recuantizaron los tensores: se eliminaron los tensores de expertos y las filas correspondientes del router.
 
-No hay informacion sobre el dataset de entrenamiento original, el numero de tokens, ni sobre si hubo RLHF o DPO; esos datos corresponden al modelo Qwen subyacente y no se detallan en la informacion disponible. La innovacion tecnica de este artefacto es exclusivamente de compresion: pruning guiado por frecuencia de routing, cuantizacion EXL3 a 2,08 bpw y embeddings de 8 bits, todo orientado a reducir la huella de memoria hasta 10,19 GiB en contexto de 8k. El autor senala que el pruning elimina casi por completo los bucles de "thinking" que afectaban a la cuantizacion fuente (31 problemas atascados en HumanEval frente a 2 y 5 en las versiones podadas), sin ofrecer explicacion.
+Sobre la cuantizacion EXL3 a 2,08 bits del modelo fuente se aplicaron dos transformaciones adicionales: la supresion de la torre de vision y el almacenamiento de la tabla de embeddings como `embed_tokens.q8` (codigos int8) mas `embed_tokens.q8_scale` (una escala f16 por fila). Los scripts `prune_experts.py` y `embed_q8.py` del repositorio trellis-fit reconstruyen estos pesos byte a byte desde la cuantizacion fuente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" activado en las pruebas del autor.
-- Generacion de codigo: 153/164 en HumanEval segun el harness propio del autor.
-- Recuperacion de codigo plantado en contexto largo: 64/64 a 32k y 64k tokens.
-- Copia exacta de codigo en contexto largo: 16/16 a 32k y 64k tokens.
-- Uso como agente ReAct con tool calling: evaluado en AppWorld `test_normal` con un agente de codigo ReAct estandar.
+- Generacion de texto y razonamiento con modo thinking (la plantilla incluye etiquetas think; el parametro `reasoning_effort` se acepta pero la plantilla lo ignora).
+- Generacion de codigo: el modelo base rinde en HumanEval (153/164 en esta variante) y en tareas de copia exacta de codigo a contextos largos.
+- Razonamiento multi-paso y uso como agente: evaluado con un agente ReAct de codigo sobre AppWorld.
+- Recuperacion de informacion en contexto largo: recall de codigo plantado al 100% a 32k y 64k tokens en las pruebas del autor.
+- Soporte de tool calling / function calling a traves de clientes compatibles con la API de OpenAI servida por MLXL3.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision: eliminada explicitamente (torre de vision borrada); el modelo es solo texto.
-- Servidor MLXL3 con soporte de `temperature`, `top_k` y `repetition_penalty`; rechaza `top_p`, `min_p` y `seed`.
+- Capacidades de vision: eliminadas en esta variante (torre de vision suprimida).
 
 ## Casos de uso
 
-- Inferencia local en Mac Apple Silicon de 16 GB: el objetivo declarado del artefacto; con 10,19 GiB de pico a 8k de contexto y 8,46 GiB en disco, deja margen para el sistema en una maquina de 16 GB, aunque el autor no lo ha verificado en hardware real de esa capacidad.
-- Asistente de codigo en local: los resultados de HumanEval (153/164) y la copia exacta de codigo a 64k lo hacen util para autocompletado y refactorizacion sobre repositorios con contexto largo, sin depender de la nube.
-- Agentes con tool calling en entornos de recursos limitados: el rendimiento en AppWorld (70,2% en la primera ronda, 65,5% en la segunda) permite ejecutar agentes ReAct locales, aceptando la perdida de unos pocos puntos frente a bf16.
-- Analisis de documentos largos: la ventana de 65.536 tokens y la recuperacion perfecta de codigos plantados a 64k lo habilitan para resumir o consultar ficheros extensos en una sola pasada.
-- Prototipado e investigacion de tecnicas de compresion: el repo incluye `pruning.json` y mediciones de KL y acuerdo top-1, lo que lo convierte en un caso de estudio reproducible de pruning de expertos y cuantizacion extrema.
-- Despliegue offline en portatiles: al no requerir GPU dedicada ni conexion, encaja en escenarios de campo o con requisitos de privacidad donde los datos no pueden salir del equipo.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir el coste en calidad de bajar a 2,08 bpw con embeddings int8 frente a bf16 (perplejidad 6,354 frente a 5,903).
+- Asistencia de codigo en local sobre Mac Apple Silicon: el modelo cabe en 16 GB de memoria unificada y sirve una API compatible con OpenAI, lo que permite integrarlo en editores o CLIs sin conexion a la nube.
+- Agentes de codigo con tool calling: la evaluacion AppWorld con un agente ReAct de codigo muestra un 67,9% de tareas resueltas en dos rondas, adecuado para automatizaciones de gestion de cuentas o APIs en entornos de desarrollo.
+- Analisis de repositorios y documentos largos: con contexto de hasta 65.536 tokens y buen recall a 32k y 64k, sirve para resumir o buscar informacion en bases de codigo extensas.
+- Prototipado de razonamiento con modo thinking: util para experimentar con cadenas de razonamiento en local, aunque el autor advierte de que el modelo fuente entra en bucles de redrafting en algunos problemas.
+- Educacion y experimentacion con tecnicas de poda: el repositorio incluye scripts reproducibles que permiten estudiar el impacto de eliminar expertos por frecuencia de enrutamiento.
+- Despliegue de bajo consumo en estaciones de trabajo: el pico de 10,19 GiB a 8k de contexto permite ejecutarlo junto a otras aplicaciones en equipos de 16 GB.
+- Evaluacion comparativa de cuantizaciones: las mediciones de perplejidad, KL y acuerdo top-1 frente al modelo bf16 permiten usarlo como referencia en estudios de compresion.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Apple M5 Max. WikiText-2 test, 16 ventanas de 2.048 tokens, segunda mitad puntuada (16.368 tokens), frente a las log-probabilidades guardadas del modelo bf16:
+Mediciones del autor sobre Apple M5 Max. WikiText-2 test, 16 ventanas de 2.048 tokens, segunda mitad puntuada (16.368 tokens), frente a las log-probabilidades guardadas del modelo bf16:
 
 | Modelo | Tamano en disco | Perplejidad | KL vs bf16 (media) | Acuerdo top-1 | Pico de memoria a 8k |
 |---|---|---|---|---|---|
 | bf16 referencia | 67 GB | 5,903 | 0 | 1 | - |
 | EXL3 2,08 bpw (fuente) | 10,57 GiB | 6,303 | 0,1141 | 85,9% | 11,48 GiB |
 | pruned10 | 8,94 GiB | 6,353 | 0,1261 | 85,4% | 10,68 GiB |
-| pruned10-q8emb (este modelo) | 8,46 GiB | 6,354 | 0,1264 | 85,5% | 10,19 GiB |
+| pruned10-q8emb | 8,46 GiB | 6,354 | 0,1264 | 85,5% | 10,19 GiB |
 
-Pruebas de tarea (harness propio, greedy, thinking on, limite de respuesta de 12.288 tokens):
+Pruebas de tarea (arnes propio, greedy, thinking activado, limite de 12.288 tokens de respuesta):
 
-| Prueba | bf16 | Cuant fuente 2,08 | pruned10 | pruned10-q8emb |
+| Prueba | bf16 | Cuantizacion fuente 2,08 | pruned10 | pruned10-q8emb |
 |---|---|---|---|---|
 | HumanEval (164) | 159 | 132 | 159 | 153 |
 | MMLU muestra (150) | no ejecutado | 124 | 121 | 124 |
-| Recuperacion de codigo plantado a 32k y 64k (64) | no ejecutado | 64 | 64 | 64 |
+| Recall de codigo plantado a 32k y 64k (64 codigos) | no ejecutado | 64 | 64 | 64 |
 | Copia exacta de codigo a 32k y 64k (16) | no ejecutado | 14 | 16 | 16 |
 
-AppWorld `test_normal` (168 tareas, agente ReAct de codigo, temperatura 1,0, top-k 20, sin semilla, una ejecucion por celda):
+AppWorld `test_normal` (168 tareas, agente ReAct de codigo estandar, temperatura 1,0, top-k 20, sin semilla, una ejecucion por celda):
 
 | Configuracion | bf16 (mlx-lm) | pruned10-q8emb (fork MLXL3) |
 |---|---|---|
-| Ronda uno: thinking previo descartado, limite 8.192 tokens | 121 (72,0%) | 118 (70,2%) |
-| Ronda dos: thinking previo conservado, limite 24.576 tokens | 123 (73,2%) | 110 (65,5%) |
+| Ronda uno: thinking previo descartado, limite de 8.192 tokens | 121 (72,0%) | 118 (70,2%) |
+| Ronda dos: thinking previo conservado, limite de 24.576 tokens | 123 (73,2%) | 110 (65,5%) |
 | Ambas rondas, de 336 | 244 (72,6%) | 228 (67,9%) |
 
-El autor advierte que el limite de la ronda uno trunco 125 respuestas del bf16 frente a 12 de este modelo, por lo que subestima la diferencia; ademas, repetir la misma ejecucion sobre las mismas tareas movio entre 36 y 50 tareas, de modo que una sola ejecucion no resuelve diferencias inferiores a unas 10 tareas.
+El autor senala que el limite de respuesta de la ronda uno trunco 125 respuestas del modelo bf16 y solo 12 de esta variante, por lo que subestima la diferencia. Ademas, repetir la misma ejecucion sobre las mismas tareas cambio entre 36 y 50 tareas, de modo que una sola ejecucion no resuelve diferencias inferiores a unas 10 tareas. La variante pruned10 sin embeddings de 8 bits no se probo en AppWorld.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 10,19 GiB de pico a 8k de contexto; 8,46 GiB en disco.
-- Hardware objetivo: Mac Apple Silicon de 16 GB, segun el autor; las mediciones se hicieron en un M5 Max de 128 GB.
-- GPUs NVIDIA/AMD: no probado; el autor indica explicitamente que no se ha testeado en exllamav3 sobre NVIDIA o AMD.
-- Cabe en GPU de consumo: no confirmado; el formato EXL3/MLXL3 esta orientado a Apple Silicon, no a CUDA.
-- Despliegue: fork de MLXL3 (`git clone -b fit-levers https://github.com/EnriqueGalindo/mlxl3`), compilado segun el README del proyecto y servido con `mlxl3 serve <ruta> --port 8000 --context-length 65536`. El MLXL3 estandar no lee los embeddings int8; para ese caso el autor remite a la variante sin embeddings cuantizados.
-- vLLM, llama.cpp, Ollama y TGI: no disponibles para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM / memoria unificada: 10,19 GiB de pico a 8k de contexto; 8,46 GiB en disco. Disenado para un Mac Apple Silicon de 16 GB.
+- GPU recomendadas: Apple Silicon (el autor lo probo en un M5 Max). No hay datos de ejecucion en GPU NVIDIA o AMD en la informacion disponible.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 16 GB de memoria unificada; no hay datos para GPUs de consumo tipo RTX 4090.
+- Opciones de despliegue: exclusivamente el fork de MLXL3 del autor (`EnriqueGalindo/mlxl3`), compilado con Rust 1.89 o superior y Python 3.12, con MLX 0.32.2. No carga en MLXL3 estandar (falla con `missing tensor model.language_model.embed_tokens.weight`). Para una version compatible con MLXL3 estandar existe `Jima-35B-stock`.
+- Servidor: `mlxl3-rs serve` expone una API compatible con OpenAI en el puerto indicado; acepta `temperature`, `top_k`, `repetition_penalty`, `reasoning_effort` y `chat_template_kwargs`, y rechaza `top_p`, `min_p` y `seed`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| pruned10-q8emb (este) | 4,76B en safetensors; 230 expertos/capa | 65.536 | PPL 6,354; HumanEval 153; AppWorld 67,9% | Apache 2.0 | Hugging Face, requiere fork MLXL3 |
-| Qwen3.6-35B-A3B-exl3-2.08bpw-pruned10 | mismo pruning, embeddings sin cuantizar | 65.536 | PPL 6,353; HumanEval 159; AppWorld no ejecutado | Apache 2.0 | Hugging Face, MLXL3 estandar |
-| Qwen3.6-35B-A3B-exl3-2.08bpw (fuente) | 256 expertos/capa | 65.536 | PPL 6,303; HumanEval 132; AppWorld no ejecutado | Apache 2.0 | Hugging Face |
-| Qwen3.6-35B-A3B bf16 | 35B nominales | 65.536 | PPL 5,903; HumanEval 159; AppWorld 72,6% | Apache 2.0 | Hugging Face |
-
-La variante pruned10 sin embeddings cuantizados es la alternativa directa si se necesita compatibilidad con MLXL3 estandar: ocupa 0,48 GiB mas y obtiene 6 puntos mas en HumanEval en el harness del autor, con perplejidad practicamente identica.
+| Modelo | Parametros | Contexto | Perplejidad (WikiText-2) | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Jima-35B (esta ficha) | 4,76B en repo (base 35B-A3B) | 65.536 | 6,354 | 153/164 | Apache 2.0 | Hugging Face, requiere fork MLXL3 |
+| EXL3 2,08 bpw (fuente) | 35B-A3B | no disponible | 6,303 | 132/164 | Apache 2.0 | Hugging Face, MLXL3 |
+| Jima-35B-stock | 35B-A3B podado | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face, MLXL3 estandar |
+| Jima-27B | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face; segun el autor, mas lento pero mejor en tareas de agente |
 
 ## Limitaciones y advertencias
 
-- Una sola ejecucion sin semilla por celda de AppWorld; sin top-p ni min-p porque MLXL3 las rechaza. La varianza entre ejecuciones (36-50 tareas) impide resolver diferencias pequenas.
-- No probado en una maquina de 16 GB real; las cifras de memoria provienen de un Mac de 128 GB.
-- Solo texto: la torre de vision fue eliminada, por lo que no admite entradas de imagen.
-- No testeado en exllamav3 sobre NVIDIA o AMD; el recuento de expertos por capa (230) difiere de los 256 de la configuracion base, lo que puede romper herramientas que asuman la config original.
-- Requiere un fork no oficial de MLXL3; el servidor rechaza `top_p`, `min_p` y `seed`, lo que limita la reproducibilidad y el ajuste fino de muestreo.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser una cuantizacion a 2,08 bpw con pruning, la degradacion frente a bf16 es medible (KL 0,1264, acuerdo top-1 85,5%) y previsiblemente mayor en tareas fuera de las evaluadas.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y la cuantizacion intermedia imponen sus propias condiciones; conviene verificar la cadena completa antes de produccion.
-- El nombre del repo sugiere 35B-A3B, pero el recuento real en safetensors es de 4,76B; no debe interpretarse como un modelo de 35B completos.
+- Requiere un fork especifico de MLXL3; no funciona en la version estandar ni en otras herramientas de inferencia como llama.cpp, vLLM u Ollama.
+- Una sola ejecucion sin semilla por celda en AppWorld; sin top-p ni min-p porque MLXL3 los rechaza. La variabilidad entre ejecuciones es alta (36 a 50 tareas cambiadas al repetir).
+- El modelo fuente pierde buena parte de su puntuacion en HumanEval por bucles de thinking (31 problemas atascados redrafting hasta el limite de tokens); las variantes podadas casi no entran en bucle (2 y 5 problemas), sin explicacion documentada.
+- La torre de vision esta eliminada: no admite entrada de imagenes.
+- El parametro `reasoning_effort` se acepta pero la plantilla del modelo lo ignora.
+- Si el cliente no reenvia el thinking de turnos anteriores, debe ajustarse `preserve_thinking` a `false`; de lo contrario cada turno previo se renderiza con un bloque de thinking vacio.
+- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no documenta garantias de calidad en produccion ni resultados de benchmarks estandarizados fuera de su propio arnes.
+- El autor advierte de que Jima-27B, aunque mas lento, puntua mucho mas alto en tareas de agente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/meatlo4f/Qwen3.6-35B-A3B-exl3-2.08bpw-pruned10-q8emb
-- Modelo base (cuantizacion fuente): https://huggingface.co/UnstableLlama/Qwen3.6-35B-A3B-exl3-2.08bpw
-- Variante sin embeddings cuantizados: https://huggingface.co/meatlo4f/Qwen3.6-35B-A3B-exl3-2.08bpw-pruned10
+- Repositorio del modelo: https://huggingface.co/meatlo4f/Qwen3.6-35B-A3B-exl3-2.08bpw-pruned10-q8emb
+- Modelo base cuantizado: https://huggingface.co/UnstableLlama/Qwen3.6-35B-A3B-exl3-2.08bpw
 - Modelo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Fork de MLXL3 usado: https://github.com/EnriqueGalindo/mlxl3
+- Variante compatible con MLXL3 estandar: https://huggingface.co/meatlo4f/Jima-35B-stock
+- Modelo hermano Jima-27B: https://huggingface.co/meatlo4f/Jima-27B
+- Nota tecnica del autor: https://enriquegalindo.github.io/trellis-fit/
+- Repositorio de scripts trellis-fit: https://github.com/EnriqueGalindo/trellis-fit
+- Fork de MLXL3: https://github.com/EnriqueGalindo/mlxl3

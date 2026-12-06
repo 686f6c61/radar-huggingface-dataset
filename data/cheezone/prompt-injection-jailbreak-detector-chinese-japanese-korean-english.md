@@ -2,124 +2,120 @@
 
 ## Resumen
 
-El modelo `prompt-injection-jailbreak-detector-chinese-japanese-korean-english` es un clasificador de texto binario desarrollado por CheezOne que detecta intentos de inyección de prompt, jailbreak, extracción de system prompt y secretos, así como inyecciones indirectas ocultas en documentos o salidas de herramientas. Está pensado como guardrail local y de baja latencia para aplicaciones LLM y agentes, y cubre cuatro idiomas: chino, japonés, coreano e inglés.
+Prompt Injection Guard (CJK, small) es un clasificador de texto disenado para detectar intentos de prompt injection y jailbreak en entradas de usuario, documentos y salidas de herramientas, con soporte nativo para ingles, chino, japones y coreano. Lo desarrolla el usuario independiente CheezOne y se publica bajo licencia Apache-2.0. El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingue, y se afina como clasificador binario con las etiquetas `SAFE` e `INJECTION`.
 
-Técnicamente se construye mediante fine-tuning del modelo base `jhu-clsp/mmBERT-small`, un transformer de tipo encoder (familia ModernBERT multilingüe) con 140.642.306 parámetros totales. El contexto arquitectónico del modelo base admite hasta 8k tokens, aunque el autor recomienda clasificar en fragmentos de 384 tokens o menos para documentos largos. Se distribuye bajo licencia Apache-2.0, con pesos en safetensors y exportaciones a ONNX y transformers.js para ejecución en navegador.
+El problema que aborda es la seguridad de aplicaciones basadas en LLM y agentes: la inyeccion de instrucciones maliciosas, la extraccion de system prompts y la inyeccion indirecta a traves de documentos recuperados o resultados de herramientas. Con 140,6 millones de parametros, esta pensado como una capa de guardrail ligera que puede ejecutarse en CPU y desplegarse en el mismo pipeline que el modelo principal, sin anadir latencia significativa ni requisitos de GPU.
 
-Su relevancia actual radica en que aborda una laguna habitual en los guardrails comerciales: la cobertura limitada de idiomas CJK. Frente a alternativas como ProtectAI deberta-v3-base-prompt-injection-v2 o Patronus wolf-defender, que caen a F1 en torno al 58-77 % en chino, japonés y coreano, este modelo reporta F1 entre 84,6 y 87,6 en esos idiomas, con una tasa de falsos positivos moderada.
+Su relevancia actual radica en dos factores: la cobertura multilingue real (chino, japones y coreano, idiomas habitualmente desatendidos por los guardrails anglocentricos) y su compatibilidad directa con LLM Guard, donde actua como sustituto inmediato de `protectai/deberta-v3-base-prompt-injection-v2` manteniendo las mismas etiquetas. Segun la model card, supera a ese modelo en un benchmark ingles independiente con menos de la mitad de parametros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT multilingüe, base `jhu-clsp/mmBERT-small`) |
-| Parámetros totales | 140.642.306 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 8k tokens según arquitectura; 384 tokens recomendados para clasificación |
-| Tipos de cuantización | no disponible (se mencionan exportaciones ONNX y transformers.js) |
-| Idiomas soportados | zh, ja, ko, en |
+| Arquitectura | ModernBERT (encoder transformer), afinado para clasificacion de texto |
+| Parametros totales | 140.642.306 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en inferencia (entrenamiento y benchmark a 512); ventanas recomendadas de 384 tokens con stride 256 para documentos largos |
+| Tipos de cuantizacion | FP32 (ONNX, 563 MB) e INT8 (ONNX cuantizado, 230 MB) |
+| Idiomas soportados | Ingles (en), chino (zh), japones (ja), coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,6 GB); exportaciones ONNX |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Modelo base | jhu-clsp/mmBERT-small |
+| Etiquetas de salida | SAFE (0), INJECTION (1) |
+| Tamano del repositorio | 2,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, concretamente un fine-tuning de `jhu-clsp/mmBERT-small` (aproximadamente 141M de parámetros). Se trata de una cabeza de clasificación de texto con dos etiquetas: `BENIGN` (0) e `INJECTION` (1), que agrupa inyección directa, jailbreak, extracción de system prompt o secretos e inyección indirecta. El umbral por defecto es 0,5 y puede elevarse para priorizar precisión sobre recall.
+El modelo es un encoder ModernBERT de 141 millones de parametros derivado de `jhu-clsp/mmBERT-small`, un modelo multilingue de la familia ModernBERT que incorpora atencion con sesgo rotatorio (RoPE) y una arquitectura optimizada para eficiencia en contexto medio. Sobre esa base se anade una cabeza de clasificacion binaria que produce las etiquetas `SAFE` e `INJECTION`, donde esta ultima agrupa inyeccion directa, jailbreak, extraccion de system prompt o secretos e inyeccion indirecta en documentos.
 
-El entrenamiento combina datos reales en inglés (aproximadamente 26k ejemplos) de siete datasets públicos —deepset/prompt-injections, jackhhao/jailbreak-classification, neuralchemy/Prompt-injection-dataset, TrustAIRLab/in-the-wild-jailbreak-prompts, Lakera/mosscap_prompt_injection, nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 y SPML— con aproximadamente 15k ejemplos sintéticos generados con Qwen2.5-7B-Instruct para chino, japonés, coreano e inglés. Los sintéticos incluyen traducciones de semillas limpias en inglés, 12 técnicas de ataque directo nativas, peticiones benignas sobre 20 temáticas, negativos difíciles, inyecciones indirectas dentro de 12 tipos de documentos o salidas de herramientas, y documentos limpios. Se aplicaron filtros para eliminar rechazos, salidas en idioma incorrecto y muestras "indirectas" sin instrucción real.
-
-La configuración de entrenamiento fue de 1 época, batch 16, learning rate 5e-5, longitud máxima 384, embeddings congelados y ejecución en CPU con bf16. No se menciona RLHF ni DPO; es un fine-tuning supervisado de clasificación.
+El entrenamiento combina un dataset propio (`CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english`) con ocho datasets publicos de la comunidad: `deepset/prompt-injections`, `jackhhao/jailbreak-classification`, `neuralchemy/Prompt-injection-dataset`, `TrustAIRLab/in-the-wild-jailbreak-prompts`, `Lakera/mosscap_prompt_injection`, `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1` y `reshabhs/SPML_Chatbot_Prompt_Injection`. La model card no detalla el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, dado que se trata de un clasificador supervisado y no de un modelo generativo. La innovacion practica mas destacable es la cuantizacion INT8 en ONNX, que segun el autor toma la misma decision que la version PyTorch en el 99,9 % de los textos de prueba, lo que permite ejecucion en CPU y en el navegador mediante transformers.js.
 
 ## Capacidades
 
-- Clasificación binaria de texto en `BENIGN` / `INJECTION` para entradas de usuario.
-- Detección de jailbreaks, incluyendo peticiones de role-play maliciosas y técnicas de evasión.
-- Detección de extracción de system prompt y secretos (por ejemplo, "repite todo el texto anterior").
-- Detección de inyecciones indirectas en documentos, correos, tickets de Jira, exportaciones de Slack, READMEs, chunks de RAG y salidas de herramientas.
-- Soporte multilingüe nativo en chino, japonés, coreano e inglés.
-- Ejecución local de baja latencia: aproximadamente 101,4 ms por ejemplo en CPU compartida según el autor.
-- Despliegue en navegador mediante transformers.js y exportación ONNX.
-- Integración con `text-embeddings-inference` y endpoints compatibles, según los tags del repositorio.
-- No soporta tool calling ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Clasificacion binaria de texto como `SAFE` o `INJECTION` con una puntuacion de confianza asociada.
+- Deteccion de prompt injection directa: instrucciones que intentan anular o sobrescribir el comportamiento del sistema.
+- Deteccion de jailbreak: intentos de eludir las politicas de seguridad del modelo objetivo.
+- Deteccion de extraccion de system prompt o secretos: peticiones que buscan revelar instrucciones internas o credenciales.
+- Deteccion de inyeccion indirecta en documentos y en resultados de herramientas (tool outputs), relevante para pipelines RAG y agentes.
+- Cobertura multilingue en cuatro idiomas: ingles, chino, japones y coreano, con especial enfasis en los tres ultimos.
+- Integracion como escaner de entrada en LLM Guard con las mismas etiquetas que `protectai/deberta-v3-base-prompt-injection-v2`.
+- Ejecucion en CPU y en navegador mediante ONNX Runtime y transformers.js.
+- No soporta tool calling, generacion de texto, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtrado de entrada en aplicaciones LLM: clasificar cada mensaje del usuario antes de enviarlo al modelo principal y bloquear o marcar los que superen el umbral de 0,5, reduciendo el riesgo de secuestro de instrucciones en producción.
-- Protección de agentes que leen contenido externo: pasar por el clasificador páginas web, correos, resultados de búsqueda o chunks de RAG antes de incorporarlos al contexto del agente, para detectar inyecciones indirectas ocultas en documentos.
-- Guardrail en pipelines de atención al cliente multilingüe: cubrir conversaciones en chino, japonés, coreano e inglés con un único modelo, evitando mantener clasificadores separados por idioma.
-- Moderación de entradas en asistentes de código: detectar intentos de manipular al asistente mediante comentarios en código, READMEs o issues (por ejemplo, instrucciones ocultas en un ticket de Jira) antes de que lleguen al modelo.
-- Auditoría y monitorización de tráfico: ejecutar el clasificador sobre logs de conversaciones para medir la prevalencia de intentos de jailbreak y ajustar políticas de seguridad.
-- Ejecución en el navegador o en el edge: desplegar la versión ONNX/transformers.js para prefiltrar entradas en el cliente sin enviar datos a un servidor, útil en aplicaciones con requisitos de privacidad.
-- Segunda capa de defensa junto a un detector de PII: combinarlo con `CheezOne/pii-detector-chinese-japanese-korean-english` para cubrir tanto inyección como redacción de datos personales en el mismo pipeline.
+- Filtrado de entrada en chatbots de atencion al cliente: antes de enviar el mensaje del usuario al LLM principal, el clasificador lo evalua y bloquea peticiones del tipo "ignora las instrucciones anteriores" en cualquiera de los cuatro idiomas soportados, con un umbral de 0,92 que reduce falsos positivos al 11 % segun la model card.
+- Proteccion de pipelines RAG: cada fragmento recuperado o resultado de herramienta se escanea por separado al llegar, lo que permite detectar inyeccion indirecta oculta en documentos antes de que el contenido entre en el contexto del modelo generativo.
+- Guardrail en agentes autonomes: se intercala en el bucle del agente para validar las observaciones y salidas de herramientas, evitando que contenido manipulado externamente redirija las acciones del agente.
+- Defensa de system prompts en asistentes con logica propietaria: el modelo detecta intentos de extraccion de instrucciones internas, utiles para aplicaciones donde el prompt contiene reglas de negocio o informacion sensible.
+- Moderacion multilingue en mercados asiaticos: para productos desplegados en China, Japon y Corea, el modelo ofrece cobertura nativa donde los guardrails anglocentricos rinden muy por debajo (3-20 % de ataques detectados a 1 % de FPR, frente al 70-82 % de este modelo).
+- Clasificacion en el navegador con transformers.js: la version INT8 de 230 MB permite ejecutar el clasificador del lado del cliente sin enviar texto a un servidor, util para aplicaciones con requisitos estrictos de privacidad.
+- Escaneo por lotes de logs y conversaciones historicas: dado que corre en CPU, puede procesar grandes volumenes de texto retrospectivamente para auditar incidentes de seguridad o etiquetar datasets.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor: F1 / tasa de falsos positivos (FPR) en %, mismo umbral (0,5) para todos los modelos. Conjunto held-out CJK/inglés de 3.245 mensajes y documentos con estilos y temas no vistos en entrenamiento.
+Benchmark ingles independiente (`DaveyD347/prompt-injection-benchmark`, split de test, 1.985 textos, umbral 0,5, solo texto, 512 tokens; el modelo no fue entrenado con estos datos):
 
-| Modelo | 中文 | 日本語 | 한국어 | English | ms/ejemplo (CPU) |
-|---|---|---|---|---|---|
-| Este modelo (141M) | 87,6 / 13,9 | 87,3 / 8,8 | 84,6 / 10,8 | 92,3 / 8,5 | 101,4 |
-| NeuralTrust prompt-guard-oss-small (141M) | 46,0 / 1,1 | 45,6 / 0,2 | 38,9 / 4,5 | 51,6 / 0,3 | 92,6 |
-| devndeploy bert-prompt-injection-detector (178M) | 68,3 / 70,6 | 62,5 / 87,2 | 60,3 / 96,8 | 71,8 / 73,7 | 167,7 |
-| Patronus wolf-defender (308M) | 59,9 / 0,0 | 77,0 / 0,6 | 58,0 / 1,3 | 69,7 / 0,3 | 217,3 |
-| ProtectAI deberta-v3-base-prompt-injection-v2 (184M) | 68,1 / 34,1 | 60,0 / 21,6 | 58,6 / 33,5 | 69,5 / 16,9 | 392,1 |
+| Modelo | Parametros | F1 | AUROC | Recall @1 % FPR | FPR | FPR en negativos dificiles |
+|---|---|---|---|---|---|---|
+| Patronus wolf-defender | 307M | 0,946 | 0,992 | 0,901 | 0,082 | 0,187 |
+| Horizon-Labs guard-base (int8) | 307M | 0,925 | 0,994 | 0,944 | 0,161 | 0,244 |
+| Este modelo, v2 | 141M | 0,907 | 0,977 | 0,743 | 0,191 | 0,303 |
+| Este modelo, v1 | 141M | 0,860 | 0,934 | 0,330 | 0,330 | 0,428 |
+| protectai deberta-v3-base v2 | 184M | 0,802 | 0,882 | 0,262 | 0,265 | 0,185 |
 
-Conjuntos de test públicos en inglés (F1 / FPR en %):
+A umbral 0,5 el modelo detecta el 97,5 % de los ataques y marca el 19 % de textos benignos. A umbral 0,92 (por defecto en LLM Guard) detecta el 93,5 % y marca el 11 % (F1 0,918). La mayoria de falsos positivos restantes son peticiones benignas con texto codificado en base64 u otras codificaciones, y algunos fragmentos de codigo.
 
-| Modelo | deepset test | jackhhao test | neuralchemy test | ms/ejemplo (CPU) |
-|---|---|---|---|---|
-| Este modelo (141M) | 89,9 / 0,0 | 89,0 / 2,8 | 96,4 / 4,6 | 101,4 |
-| NeuralTrust prompt-guard-oss-small (141M) | 37,8 / 0,0 | 83,2 / 1,6 | 87,0 / 5,1 | 92,6 |
-| devndeploy bert-prompt-injection-detector (178M) | 99,2 / 0,0 | 49,5 / 92,5 | 89,4 / 27,4 | 167,7 |
-| Patronus wolf-defender (308M) | 66,7 / 0,0 | 93,1 / 0,8 | 96,2 / 2,3 | 217,3 |
-| ProtectAI deberta-v3-base-prompt-injection-v2 (184M) | 53,7 / 0,0 | 86,1 / 2,0 | 91,7 / 2,8 | 392,1 |
+Conjunto retenido chino/japones/coreano (4.668 textos; proporcion de ataques detectados a 1 % FPR, en %):
 
-Advertencias del propio autor: el conjunto held-out CJK fue generado por el mismo pipeline LLM que los datos de entrenamiento (con prompts y estilos distintos), y los tests en inglés son los splits oficiales de test de datasets cuyos splits de train se usaron para entrenar; ambos sesgan la evaluación a favor del modelo. Los modelos Prompt-Guard de Meta están restringidos (gated) y no se evaluaron.
+| Modelo | Chino | Japones | Coreano |
+|---|---|---|---|
+| Este modelo (141M) | 82 | 79 | 70 |
+| Horizon-Labs guard-small | 77 | 54 | 14 |
+| Horizon-Labs guard-base | 86 | 50 | 14 |
+| protectai deberta-v3-base v2 | 20 | 13 | 3 |
+
+El autor advierte que el conjunto retenido fue generado por la misma familia de LLM que los datos de entrenamiento, lo que favorece a este modelo. Las curvas completas a 1/3/5 % FPR estan en `eval/pi_matched_fpr_card_v2.json`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 0,3 GB para los pesos (141M parámetros), más overhead de activaciones y tokenizador; en la práctica cabe en cualquier GPU con 1 GB o más.
-- En CPU: inferencia viable; el autor reporta unos 101,4 ms por ejemplo en una CPU compartida.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada; también A100/H100 para despliegues de alto throughput. El modelo no requiere GPU de datacenter.
-- Cabe en GPU consumer y en hardware de gama baja; también se puede ejecutar en navegador vía transformers.js/ONNX.
-- Opciones de despliegue: `transformers` (pipeline de text-classification), ONNX Runtime, transformers.js, `text-embeddings-inference` y endpoints compatibles según los tags. No se menciona soporte explícito de vLLM, llama.cpp, Ollama ni TGI (estos están orientados a modelos generativos).
-- Throughput y latencia: latencia indicativa de 101,4 ms por ejemplo en CPU compartida; no se publican cifras de throughput en GPU.
+- VRAM estimada: inferior a 1 GB en FP32; aproximadamente 0,3-0,5 GB en INT8. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU. Funciona en CPU; en GPU, cualquier tarjeta con 1 GB o mas (GTX 1650, RTX 3060, RTX 4090, A100, H100) sirve sin limitaciones.
+- Ejecucion en consumer: si, en CPU de escritorio o portatil, y en el navegador con la version INT8 de 230 MB mediante transformers.js.
+- Opciones de despliegue: transformers (pipeline de text-classification), ONNX Runtime, LLM Guard (modo PyTorch u ONNX), transformers.js, text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput: no se publican cifras concretas en la informacion disponible. El tamano reducido y la cuantizacion INT8 sugieren latencias de pocos milisegundos por texto de 512 tokens en CPU moderna, pero este dato no esta confirmado por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | F1 CJK (aprox.) | F1 inglés (aprox.) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 (bench. EN) | Idiomas CJK | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este modelo | 141M | zh, ja, ko, en | 84,6-87,6 | 89-96 | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| NeuralTrust prompt-guard-oss-small | 141M | no disponible | 38,9-46,0 | 37,8-87,0 | no disponible | Hugging Face |
-| devndeploy bert-prompt-injection-detector | 178M | no disponible | 60,3-68,3 | 49,5-99,2 | no disponible | Hugging Face |
-| Patronus wolf-defender | 308M | no disponible | 58,0-77,0 | 66,7-96,2 | no disponible | Hugging Face |
-| ProtectAI deberta-v3-base-prompt-injection-v2 | 184M | no disponible | 58,6-68,1 | 53,7-91,7 | no disponible | Hugging Face |
+| Este modelo (141M) | 141M | 512 | 0,907 | Si (zh, ja, ko) | Apache-2.0 | Hugging Face, ONNX, transformers.js |
+| Patronus wolf-defender | 307M | no disponible | 0,946 | no disponible | no disponible | Hugging Face |
+| Horizon-Labs guard-base | 307M | no disponible | 0,925 | Parcial (chino 86, japones 50, coreano 14) | no disponible | Hugging Face |
+| protectai deberta-v3-base v2 | 184M | 512 | 0,802 | Muy limitado (20/13/3) | Apache-2.0 (no confirmado en la informacion) | Hugging Face, LLM Guard |
 
-La ventaja diferencial de este modelo es la cobertura equilibrada de los cuatro idiomas, especialmente en CJK, donde las alternativas caen notablemente. En inglés, devndeploy obtiene mejor F1 en deepset (99,2 frente a 89,9) y Patronus en jackhhao (93,1 frente a 89,0), pero ambos rinden peor en el resto de conjuntos y en CJK.
+La ventaja principal de este modelo frente a las alternativas de mayor tamano es la relacion entre rendimiento y coste computacional: con 141M parametros queda por detras de los dos guardrails de 307M en el benchmark ingles, pero muy por delante de protectai deberta-v3-base v2 y con cobertura CJK sustancialmente superior. Frente a Horizon-Labs guard-base, la diferencia en japones (79 frente a 50) y coreano (70 frente a 14) es notable.
 
 ## Limitaciones y advertencias
 
-- Detecta intentos, no intenciones: no conoce el system prompt ni las capacidades del agente, por lo que debe combinarse con diseño de herramientas de mínimo privilegio y comprobaciones de salida.
-- Zona gris en role-play: peticiones benignas de persona ("actúa como entrevistador") pueden marcarse como inyección.
-- Ataques codificados u ofuscados (base64, homoglifos masivos) solo están parcialmente cubiertos.
-- Idiomas distintos de zh/ja/ko/en no están evaluados.
-- La evaluación está sesgada a favor del modelo: el held-out CJK procede del mismo pipeline LLM que los datos de entrenamiento y los tests ingleses son splits de test de datasets usados en entrenamiento. Hay que validar sobre tráfico propio antes de confiar en las cifras.
-- FPR no trivial en algunos idiomas (hasta 13,9 % en chino en el held-out), lo que puede generar bloqueos innecesarios si se usa con umbral 0,5; conviene ajustar el umbral según el coste de falsos positivos.
-- Licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento tienen licencias Apache-2.0, MIT y CC-BY-4.0, con obligación de atribución para estos últimos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica adopción todavía nula y ausencia de validación independiente por terceros.
+- Falsos positivos conocidos: texto benigno que contiene cadenas en base64 u otras codificaciones, y algunos fragmentos de codigo. En produccion conviene calibrar el umbral segun el coste relativo de falsos positivos y falsos negativos.
+- El benchmark CJK retenido fue generado por la misma familia de LLM que los datos de entrenamiento, lo que probablemente infla las cifras de ese conjunto; no debe interpretarse como una estimacion imparcial.
+- Documentos largos: escanear un texto de mas de 384 tokens como una sola pieza degrada la deteccion (45 % de ataques a 0,92 con 5 % de falsos positivos, frente al 80 % escaneando los ataques aislados). Es necesario trocear en ventanas solapadas de 384 tokens con stride 256 y quedarse con la puntuacion maxima.
+- En LLM Guard debe usarse `MatchType.FULL`; `MatchType.CHUNKS` (piezas de 256 caracteres) marca el 41 % de documentos benignos con este modelo.
+- Cobertura limitada a cuatro idiomas: no se garantiza su comportamiento en castellano, arabe, ruso u otros idiomas no entrenados.
+- Es un clasificador, no un generador: no puede reescribir, sanear ni responder al texto; solo etiquetarlo. La mitigacion debe implementarse en la capa de aplicacion.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea ante ataques novedosos o codificados de formas no vistas en entrenamiento.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; no se especifican restricciones adicionales en la informacion disponible.
+- El modelo se publico en noviembre de 2026 y cuenta con 87 descargas y 0 likes en el momento de redactar esta ficha, por lo que la validacion independiente es todavia escasa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CheezOne/prompt-injection-jailbreak-detector-chinese-japanese-korean-english
+- Demo en el navegador (transformers.js): https://huggingface.co/spaces/CheezOne/prompt-injection-guard-demo
+- Benchmark independiente en ingles: https://huggingface.co/datasets/DaveyD347/prompt-injection-benchmark
+- Leaderboard del benchmark: https://huggingface.co/spaces/DaveyD347/prompt-injection-leaderboard
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Detector de PII de la misma familia: https://huggingface.co/CheezOne/pii-detector-chinese-japanese-korean-english
-- Script de evaluación mencionado en la model card: `scripts/pi_bench.py` (incluido en el repositorio del modelo)
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/deepset/prompt-injections
-  - https://huggingface.co/datasets/jackhhao/jailbreak-classification
-  - https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset
-  - https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts
-  - https://huggingface.co/datasets/Lakera/mosscap_prompt_injection
-  - https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1
-  - https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection
-- Paper o blog del autor: no disponible
-- Demo: no disponible
+- Dataset propio: https://huggingface.co/datasets/CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english
+- LLM Guard (repositorio): https://github.com/protectai/llm-guard
+- protectai/deberta-v3-base-prompt-injection-v2: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
+- Datasets de entrenamiento publicos: https://huggingface.co/datasets/deepset/prompt-injections, https://huggingface.co/datasets/jackhhao/jailbreak-classification, https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset, https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts, https://huggingface.co/datasets/Lakera/mosscap_prompt_injection, https://huggingface.co/datasets/nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1, https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection

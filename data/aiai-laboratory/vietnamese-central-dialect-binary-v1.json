@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "aiai-laboratory/vietnamese-central-dialect-binary-v1",
+  "slug": "aiai-laboratory-vietnamese-central-dialect-binary-v1",
+  "author": "aiai-laboratory",
+  "url": "https://huggingface.co/aiai-laboratory/vietnamese-central-dialect-binary-v1",
+  "created_at": "2026-12-06T10:03:07.000Z",
+  "updated_at": "2026-12-06T10:03:26.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "pytorch",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "vietnamese",
+    "dialect-classification",
+    "audio-classification",
+    "binary-classification",
+    "vi",
+    "dataset:nguyendv02/ViMD_Dataset",
+    "base_model:hynt/Zipformer-30M-RNNT-6000h",
+    "base_model:finetune:hynt/Zipformer-30M-RNNT-6000h",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22056584,
+  "parameters_human": "22.1M",
+  "storage_bytes": 88307372,
+  "storage_human": "88 MB",
+  "context_length": null,
+  "base_model": "hynt/Zipformer-30M-RNNT-6000h",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,87 +2,94 @@
 
 ## Resumen
 
-mixertts-ar-mixer128 es un modelo de síntesis de voz (text-to-speech) para árabe, empaquetado por Phoonnx a partir del modelo original de nipponjo (nipponjo/tts-arabic-onnx). Utiliza la arquitectura MixerTTS, un modelo acústico que genera espectrogramas a partir de fonemas, que posteriormente son convertidos en audio por el vocoder HiFi-GAN hifigan-ar-nipponjo. El paquete está diseñado para funcionar con la librería ONNX phoonnx, lo que facilita su integración en pipelines de TTS en Python y en el asistente de voz OVOS.
+mixertts-ar-mixer128 es un modelo de sintesis de voz (text-to-speech) para arabe, empaquetado por Phoonnx a partir del modelo original de nipponjo (tts-arabic-onnx). El modelo emplea la arquitectura MixerTTS y se distribuye en formato ONNX, lo que permite su ejecucion en entornos de inferencia ligeros sin dependencias de frameworks de deep learning pesados. Esta pensado para integrarse en la libreria phoonnx y en el ecosistema OVOS (Open Voice OS) mediante el plugin ovos-tts-plugin-phoonnx.
 
-El modelo trabaja exclusivamente con árabe y recibe como entrada fonemas en el alfabeto Buckwalter, generados por el fonemizador MantoqPhonemizer de la librería scriptconv. Su relevancia radica en que ofrece una alternativa ligera y desplegable en formato ONNX para TTS en árabe, un idioma con menor cobertura en el ecosistema open source que el inglés o el español. El repositorio tiene un tamaño de 0,0 GB, lo que sugiere que los pesos están alojados externamente o que el paquete es mínimo y descarga los artefactos necesarios en tiempo de ejecución.
+El modelo no genera audio directamente: produce un espectrograma que posteriormente es convertido a onda de audio por el vocoder hifigan-ar-nipponjo, descargado automaticamente por phoonnx junto con la voz. La entrada de texto no es texto plano en arabe estandar, sino fonemas en el alfabeto Buckwalter producidos por el fonemizador MantoqPhonemizer del paquete scriptconv_nonfree, lo que condiciona tanto el pipeline de uso como las dependencias de instalacion.
 
-La licencia figura como "other" y la model card indica explícitamente que no hay licencia registrada para este modelo, por lo que se recomienda consultar la release upstream antes de cualquier uso, especialmente comercial. El modelo acumula 33 descargas y ningún "like" en Hugging Face, lo que indica una adopción todavía muy limitada.
+La relevancia de este modelo es acotada pero practica: cubre el hueco de TTS en arabe dentro del ecosistema phoonnx/OVOS con un artefacto ONNX de repo practicamente vacio (0.0 GB reportados) y 83 descargas. No hay datos publicados de tamano de parametros, contexto ni benchmarks, y la licencia figura como "other" sin texto registrado, lo que exige verificar la licencia upstream antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MixerTTS (modelo acústico generador de espectrogramas) + vocoder HiFi-GAN |
+| Arquitectura | MixerTTS (modelo acustico) + vocoder HiFi-GAN (hifigan-ar-nipponjo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX) |
-| Idiomas soportados | árabe (`ar`) |
-| Licencia | other (sin licencia registrada; consultar upstream) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no aplica en TTS; la unidad de entrada es la frase a sintetizar) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | arabe (ar) |
+| Licencia | other (sin texto de licencia registrado; verificar upstream) |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas mantoq, alfabeto Buckwalter |
-| Vocoder asociado | hifigan-ar-nipponjo |
-| Librería | phoonnx |
-| Pipeline | text-to-speech |
-| Tamaño del repositorio | 0,0 GB |
+| Entrada de texto | fonemas mantoq en alfabeto Buckwalter |
+| Vocoder | hifigan-ar-nipponjo |
+| Libreria | phoonnx |
+| Autor original | nipponjo |
+| Repo | 0.0 GB reportados, 83 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es MixerTTS, un modelo acústico que transforma secuencias de fonemas en espectrogramas. El proceso de síntesis se divide en dos etapas: primero el modelo MixerTTS genera el espectrograma a partir de los fonemas de entrada, y después el vocoder HiFi-GAN (hifigan-ar-nipponjo) convierte ese espectrograma en una forma de onda de audio. El modelo se distribuye en formato ONNX, lo que permite inferencia optimizada sin depender de frameworks de deep learning completos.
+MixerTTS es una arquitectura de sintesis de voz basada en mezcla de expertos o mezcla de capas (mixer) aplicada al modelado acustico, que transforma secuencias de fonemas en representaciones espectrales. En este caso concreto, el modelo empaquetado es un artefacto ONNX derivado de nipponjo/tts-arabic-onnx; la model card no documenta el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens de audio ni si se emplearon tecnicas de alineamiento forzado, RLHF o ajuste fino perceptual. Tampoco se detalla la innovacion concreta del bloque mixer ni la configuracion de atencion.
 
-La información disponible no detalla el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras optimizaciones posteriores. El modelo original procede de nipponjo/tts-arabic-onnx y ha sido reempaquetado por Phoonnx para su integración con su librería. El front-end de texto delega en scriptconv, que normaliza el texto y lo convierte a fonemas mantoq mediante MantoqPhonemizer (extra `scriptconv[ar-phonemizers]`).
+El pipeline completo consta de dos etapas: el modelo acustico MixerTTS genera un espectrograma a partir de fonemas mantoq, y el vocoder HiFi-GAN (hifigan-ar-nipponjo) convierte ese espectrograma en audio muestreado. La normalizacion de texto y la conversion a fonemas las realiza scriptconv mediante MantoqPhonemizer, incluido en el extra scriptconv[ar-phonemizers]. No hay informacion sobre tasa de muestreo de salida, tamano de ventana ni configuracion de entrenamiento del vocoder.
 
 ## Capacidades
 
-- Síntesis de voz en árabe a partir de texto, con salida en formato WAV.
-- Conversión de texto a fonemas mantoq en alfabeto Buckwalter mediante scriptconv.
-- Generación de espectrogramas con MixerTTS y conversión a audio con el vocoder HiFi-GAN.
-- Integración con la librería phoonnx mediante `TTSModelManager` y el método `synthesize_wav`.
-- Soporte como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), configurable en `mycroft.conf`.
-- Gestión de voces mediante el sistema de voces de phoonnx (`manager.voices["nipponjo/tts-arabic-mixer128"]`).
-- Descarga automática del vocoder asociado al cargar la voz.
+- Sintesis de voz en arabe a partir de texto normalizado y convertido a fonemas mantoq en alfabeto Buckwalter.
+- Generacion de espectrogramas mediante el modelo acustico MixerTTS y conversion a audio mediante vocoder HiFi-GAN.
+- Integracion nativa con la libreria phoonnx en Python mediante TTSModelManager y la API voice.synthesize_wav.
+- Integracion con OVOS a traves del plugin ovos-tts-plugin-phoonnx, configurable en mycroft.conf.
+- Gestion de voces multiples dentro de phoonnx (merge_default_voices y seleccion por identificador de voz).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
+- No se documentan capacidades multilingues: el unico idioma declarado es ar.
 
 ## Casos de uso
 
-- Asistentes de voz en árabe sobre OVOS: el modelo se integra como plugin de TTS y permite configurar la voz en `mycroft.conf`, de modo que el asistente sintetice respuestas habladas en árabe sin infraestructura adicional.
-- Lectura de contenido en árabe: conversión de artículos, noticias o documentación a audio mediante la API de phoonnx, útil para accesibilidad o consumo en movilidad.
-- Generación de avisos y notificaciones habladas: síntesis de mensajes cortos en aplicaciones de domótica o sistemas de alerta que operen en árabe.
-- Pruebas de integración de TTS en pipelines Python: al estar en ONNX y empaquetado en phoonnx, sirve para validar flujos de texto a voz en entornos con dependencias mínimas.
-- Prototipado de interfaces conversacionales en árabe: generación de respuestas de voz en bots o demos antes de invertir en soluciones comerciales.
-- Investigación en TTS para árabe: el paquete permite reproducir la inferencia del modelo de nipponjo en formato ONNX y comparar con otras alternativas del ecosistema.
+- Asistentes de voz en arabe sobre OVOS: el modelo se selecciona como voz en mycroft.conf y sintetiza las respuestas del asistente en tiempo de ejecucion, con el vocoder descargado automaticamente por phoonnx.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio o domotica: la API synthesize_wav permite volcar el audio a un fichero WAV que se reproduce en el cliente, adecuado para mensajes cortos en arabe.
+- Accesibilidad para personas con discapacidad visual: conversion de texto en arabe a voz para lectores de pantalla o interfaces de linea de comandos, aprovechando la integracion ligera vía ONNX.
+- Prototipado rapido de interfaces conversacionales en arabe: al instalarse con pip install --pre phoonnx y el extra de fonemizadores, permite validar flujos TTS sin montar infraestructura de GPU ni servidores de inferencia.
+- Generacion de audiolibros o contenido narrado de frases sueltas: el pipeline texto-fonema-espectrograma-audio es apropiado para sintesis por lotes de oraciones independientes.
+- Pruebas de regresion de calidad TTS en arabe dentro de pipelines de CI: al ser un artefacto ONNX determinista y pequeno, se puede invocar en tests automatizados que comparan la salida espectral o el WAV generado.
+- Evaluacion comparativa de vocoders: al estar el vocoder desacoplado del modelo acustico, permite sustituir hifigan-ar-nipponjo por otros vocoders compatibles para medir diferencias de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas MOS, MCD, WER de sintesis ni comparaciones objetivas con otros sistemas TTS en arabe.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del repositorio es 0,0 GB y no se detallan los pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; al ser un modelo ONNX de TTS, es probable que quepa en GPUs de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; el formato ONNX permite usar ONNX Runtime.
+- VRAM estimada para inferencia: no disponible; al ser un artefacto ONNX de repo reportado como 0.0 GB, es probable que quepa en CPU y en GPUs de gama baja, pero no hay cifras oficiales.
+- GPU recomendadas: no disponible. Por el formato ONNX, puede ejecutarse en CPU con ONNX Runtime y potencialmente en GPU con los execution providers correspondientes.
+- Cabe en GPU de consumo: no confirmado, pero el tamano reportado del repo sugiere que si; verificar con el artefacto real descargado.
+- Opciones de despliegue: phoonnx (Python) y OVOS mediante ovos-tts-plugin-phoonnx; al ser ONNX, tambien podria ejecutarse con ONNX Runtime de forma directa, aunque no se documenta.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia cualitativa, el modelo original nipponjo/tts-arabic-onnx es la fuente directa de este paquete, y el vocoder hifigan-ar-nipponjo es el componente asociado. No se conocen alternativas comparables con datos verificables en la información disponible.
+| Modelo | Idioma | Arquitectura | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Phoonnx/mixertts-ar-mixer128 | ar | MixerTTS + HiFi-GAN | ONNX | other (sin texto) | Hugging Face, 83 descargas |
+| nipponjo/tts-arabic-onnx (upstream) | ar | TTS arabe ONNX | ONNX | no disponible | Hugging Face |
+| Otros modelos MixerTTS de la coleccion Phoonnx | varios | MixerTTS | ONNX | other | Hugging Face (coleccion mixertts) |
+
+No se dispone de datos de parametros, contexto ni rendimiento de las alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin licencia registrada: la model card advierte explícitamente de que hay que consultar la release upstream antes de usarlo, especialmente en producción o con fines comerciales.
-- Cobertura lingüística limitada exclusivamente al árabe.
-- Dependencia de un front-end específico (scriptconv con MantoqPhonemizer) para generar los fonemas de entrada; un texto mal normalizado puede degradar la síntesis.
-- El modelo requiere un vocoder externo (hifigan-ar-nipponjo) para producir audio; sin él solo se obtiene el espectrograma.
-- Riesgo de alucinación y artefactos de audio inherente a los modelos TTS; no hay datos publicados sobre su tasa de error.
-- Sin información sobre sesgos, datos de entrenamiento ni evaluación de calidad.
-- Adopción muy baja (33 descargas, 0 likes), lo que reduce la validación comunitaria.
-- No hay datos de benchmarks que permitan comparar su calidad con otras soluciones TTS en árabe.
+- Licencia "other" sin texto registrado: es imprescindible verificar la licencia del modelo upstream nipponjo/tts-arabic-onnx antes de cualquier uso comercial o redistribucion.
+- Dependencia de un fonemizador no libre: MantoqPhonemizer se distribuye en scriptconv_nonfree mediante el extra scriptconv[ar-phonemizers], lo que puede condicionar el uso comercial.
+- Entrada restringida a fonemas mantoq en alfabeto Buckwalter: no acepta texto arabe plano directamente; requiere el pipeline de normalizacion de scriptconv.
+- Unico idioma soportado: arabe; no hay soporte multilingue declarado.
+- Sin datos de sesgos, calidad subjetiva ni robustez ante texto ruidoso, dialectos o transliteraciones.
+- Riesgo de alucinacion acustica: como todo TTS, puede producir pronunciaciones incorrectas o artefactos ante fonemas fuera de distribucion.
+- Repo reportado como 0.0 GB y 0 likes: senal de empaquetado reciente o incompleto; conviene validar la integridad del artefacto descargado.
+- No hay informacion sobre tasa de muestreo, latencia ni comportamiento en produccion; se recomienda evaluacion propia antes de desplegar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/mixertts-ar-mixer128
 - Modelo upstream: https://huggingface.co/nipponjo/tts-arabic-onnx
 - Vocoder: https://huggingface.co/Phoonnx/hifigan-ar-nipponjo
-- Colección MixerTTS: https://huggingface.co/collections/Phoonnx/mixertts-6af8ea927256661d4786e3a8
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion MixerTTS: https://huggingface.co/collections/Phoonnx/mixertts-6af8ea927256661d4786e3a8
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv

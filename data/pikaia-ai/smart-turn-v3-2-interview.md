@@ -2,101 +2,99 @@
 
 ## Resumen
 
-Smart Turn v3.2-Interview es un clasificador de audio de 8.000.386 parámetros desarrollado por pikaia-ai que detecta el final de turno (end-of-utterance, EOU) y la disponibilidad de respuesta en entrevistas habladas bilingües (mandarín e inglés). Se trata de un fine-tuning del checkpoint pipecat-ai/smart-turn-v3, sobre el que se preserva la arquitectura exacta: un encoder Whisper-Tiny con un clasificador de pooling por atención. El modelo se publica junto al artículo *Pikaia Interview EOU Benchmark: Evaluating Response Readiness in Bilingual Spoken Interviews*.
+Smart Turn v3.2-Interview es un detector de fin de turno (end-of-utterance, EOU) para agentes de voz, publicado por pikaia-ai como checkpoint abierto de 8.000.386 parámetros. Su función no es generar texto, sino estimar la probabilidad de que un hablante haya terminado su intervención y esté listo para recibir respuesta, una decisión crítica en sistemas de atención al cliente, entrevistas habladas y asistentes conversacionales por voz. Se trata de un clasificador de audio puro, sin componente de lenguaje: recibe audio de 16 kHz mono y devuelve una probabilidad de "response-ready".
 
-El problema que resuelve es concreto: en un agente de voz, decidir cuándo el interlocutor ha terminado de hablar y el sistema puede responder sin interrumpir ni esperar de más. El modelo emite una probabilidad de "response-ready" a partir de una ventana de audio de 16 kHz mono, y está pensado para integrarse como drop-in en pipelines de ONNX Runtime y Pipecat.
+El modelo parte de pipecat-ai/smart-turn-v3 y conserva exactamente su arquitectura, extractor de características y interfaz ONNX Runtime, de modo que sustituye al modelo base sin cambios en el pipeline. La adaptación consiste en un ajuste fino de una sola época sobre 3.891 puntos de decisión bilingües (mandarín e inglés) procedentes de 262 participantes en 264 entrevistas. El resultado es una mejora medible en detección de turno en dominio de entrevista, con incrementos de hasta +20,98 puntos porcentuales en recall a un 5 % de falsos positivos.
 
-Su relevancia actual radica en que demuestra que un encoder de 8 millones de parámetros, sin cambios estructurales, mejora de forma medible mediante un fine-tuning de una sola época sobre 3.891 puntos de decisión de entrevistas reales: +0,0575 de ROC-AUC en el split de test Tier 2 y una reducción de 161,4 ms en la latencia de espera en cascada. Es, por tanto, una pieza ligera y desplegable en CPU para sistemas de voz conversacionales.
+Es relevante ahora porque los agentes de voz desplegados en producción necesitan latencia baja y decisiones de turno fiables, y este checkpoint demuestra que un modelo compacto de 8 millones de parámetros, ajustado en dominio, puede acercarse a detectores basados en LLM de voz mucho más grandes. El repositorio incluye tres semillas reproducibles, pesos ONNX y safetensors, script de inferencia y sumas SHA256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Whisper-Tiny + clasificador con attention pooling (audio-classification) |
+| Arquitectura | Encoder Whisper-Tiny con clasificador de attention-pooling (audio-classification) |
 | Parametros totales | 8.000.386 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; ventana de decisión evaluada a 300 ms de pausa) |
-| Tipos de cuantizacion | No disponible (checkpoint publicado en FP32 ONNX) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa ventanas de audio; evaluación centrada en 300 ms) |
+| Tipos de cuantizacion | FP32 ONNX en el checkpoint principal; pesos safetensors en FP32; no se documentan otras cuantizaciones |
 | Idiomas soportados | zh, en |
 | Licencia | BSD-2-Clause |
-| Formato de pesos | ONNX (FP32) y safetensors (79 tensores) |
+| Formato de pesos | ONNX (smart-turn-v3.2-interview.onnx) y safetensors (model.safetensors, 79 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de pipecat-ai/smart-turn-v3 sin modificaciones: un encoder Whisper-Tiny que extrae características del audio y un clasificador con attention pooling que produce una probabilidad binaria de final de turno. El checkpoint base se restauró de forma lossless desde `smart-turn-v3.2-gpu.onnx` (rev. `f766f81d`), sin reinicio de la cabeza ni cambios estructurales, lo que aísla el efecto del fine-tuning.
+La arquitectura replica sin modificaciones la de pipecat-ai/smart-turn-v3: un encoder Whisper-Tiny seguido de un clasificador con attention-pooling que produce una probabilidad binaria de fin de turno. El checkpoint base se restauró de forma sin pérdida (rev. f766f81d, SHA256 ab8dc64b...) sin reinicio de cabeza ni cambios estructurales, lo que garantiza compatibilidad directa con los pipelines de Pipecat y ONNX Runtime.
 
-El entrenamiento consistió en una sola época con AdamW (lr=1e-5, weight_decay=0.01, batch efectivo de 8, gradient norm clip de 1.0) y entropía cruzada binaria con pesos inversos a la frecuencia de clase dentro de cada idioma. El corpus son 3.891 puntos de decisión de entrevistas habladas: 2.757 en mandarín (2.047 EOT / 710 HOLD) y 1.134 en inglés (773 EOT / 361 HOLD), distribuidos en 291 grupos de hablante/entrevista y sin solapamiento verificado con los splits del benchmark ni con LiveKit eot-bench. Las etiquetas combinan 238 pausas revisadas manualmente, 2.483 revisadas mediante transcripciones asistidas por ASR con consenso de tres LLM y 1.170 retenidas bajo consenso unánime de tres LLM. Se publican tres semillas (7, 17 y 29) para reproducir los resultados de media ± desviación estándar y del ensemble.
+El ajuste fino se realizó durante una época (487 actualizaciones) con AdamW, lr=1e-5, weight_decay=0.01, acumulación de gradiente 8, recorte de norma 1.0 y entropía cruzada binaria con frecuencia de clase inversa por idioma. El corpus consta de 3.891 puntos de decisión causalmente truncados: 2.757 en mandarín (2.047 EOT / 710 HOLD) y 1.134 en inglés (773 EOT / 361 HOLD). La procedencia de etiquetas se desglosa en 238 pausas revisadas manualmente, 129 pausas de consenso heredado con re-juicio causal, 2.354 pausas de consenso heredado con continuación visible y 1.170 pausas en mandarín retenidas por voto unánime de tres LLM. El audio de entrenamiento se mantiene privado y se verificó solapamiento cero con los conjuntos de evaluación Pikaia Interview EOU Benchmark v1.0.0 y LiveKit eot-bench.
 
 ## Capacidades
 
-- Detección de final de turno (EOU) y de disponibilidad de respuesta sobre audio de 16 kHz mono.
-- Clasificación binaria EOT / HOLD con salida de probabilidad calibrada.
-- Funcionamiento bilingüe en mandarín e inglés, incluyendo entrevistas con cambio de idioma.
-- Interfaz drop-in compatible con pipelines de Pipecat y ONNX Runtime para Smart Turn v3.
-- Inferencia en CPU sin dependencias de GPU gracias al checkpoint ONNX FP32.
-- Ensemble de tres semillas disponible para reducir varianza en producción.
-- No soporta tool calling, agentes, visión ni generación de texto: es exclusivamente un clasificador de audio.
+- Detección de fin de turno (EOU) y estimación de "response readiness" sobre audio de 16 kHz mono.
+- Clasificación binaria EOT/HOLD con probabilidad calibrada para umbrales configurables.
+- Funcionamiento bilingüe en mandarín e inglés.
+- Interfaz drop-in con ONNX Runtime, compatible con pipelines Pipecat Smart Turn v3.
+- Inferencia de audio puro, sin ASR ni componente de lenguaje, lo que reduce latencia y dependencias.
+- Soporte de evaluación causal con truncado a 300 ms, adecuado para decisiones en tiempo real.
+- No incluye tool calling, function calling, agentes multi-paso, visión ni audio generativo; es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Turn-taking en agentes de voz: el modelo decide si el usuario ha terminado de hablar antes de que el sistema responda, reduciendo interrupciones en conversaciones multi-turno.
-- Entrevistas habladas automatizadas: permite detectar cuándo el entrevistado ha completado su respuesta y avanzar a la siguiente pregunta con una latencia de espera en cascada de 555,1 ms en el split Tier 2.
-- Atención al cliente telefónica: sustituye heurísticas de silencio por un clasificador entrenado, con una tasa de recall del 62,07 % a un 5 % de falsos positivos en el conjunto de test.
-- Transcripción y diarización en tiempo real: al marcar los límites de turno, facilita el corte de segmentos para ASR y la atribución de hablantes.
-- Voicebots bilingües mandarín-inglés: cubre escenarios de atención en los que el interlocutor alterna idiomas dentro de la misma conversación.
-- Evaluación de pipelines de voz: sirve como referencia reproducible (tres semillas y umbrales congelados) para comparar estrategias de detección de fin de turno.
-- Despliegue en dispositivos con recursos limitados: con 8 millones de parámetros y formato ONNX, cabe en entornos de CPU sin GPU dedicada.
+- Entrevistas habladas automatizadas: el modelo decide si el candidato ha terminado de responder antes de que el agente formule la siguiente pregunta, reduciendo interrupciones en conversaciones de varios turnos con audio bilingüe.
+- Atención al cliente por voz: integrado en un pipeline Pipecat, sustituye al detector de turno genérico y mejora la precisión de fin de intervención en llamadas en inglés y mandarín.
+- Agentes de voz de baja latencia: al ser un clasificador de 8 M de parámetros en ONNX, se ejecuta en CPU o GPU modesta y permite decisiones de turno en milisegundos sin depender de un LLM de voz.
+- Moderación de turnos en plataformas de reuniones: detección de pausas reales frente a pausas de duda para gestionar el paso de palabra en transcripciones en directo.
+- Investigación en evaluación de EOU: el repositorio incluye tres semillas y artefactos de benchmark que permiten reproducir comparativas controladas de misma arquitectura.
+- Sistemas de encuestas telefónicas: identificación de respuestas completas en mandarín e inglés para avanzar de pregunta sin esperas artificiales.
+- Preprocesado de datasets de voz: etiquetado automático de puntos de decisión EOT/HOLD en corpus de entrevistas para entrenamiento posterior.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Upstream v3.2 (zero-shot) | v3.2-Interview (seed29) | Media ± SD 3 semillas | Ensemble 3 semillas |
+| Evaluacion | Upstream v3.2 zero-shot | v3.2-Interview (seed29) | Media 3 semillas ± SD | Ensemble 3 semillas |
 |---|---|---|---|---|
-| Tier 2 test, ROC-AUC a 300 ms (N=1.100) | 0,8414 | 0,8989 (+0,0575, p=0,0010) | 0,8918 ± 0,0071 | 0,8976 |
-| Tier 2 test, R@5 % a 300 ms (N=1.100) | 40,23 % | 62,07 % (+21,84 pp) | 58,48 % ± 3,25 % | 63,36 % |
-| Tier 2 cascade Wait@5 % (N=788) | 716,5 ms | 555,1 ms (-161,4 ms, p=0,0030) | 594,7 ± 35,4 ms | 578,9 ms |
-| Dual-human blind Agreed Gold, AUC (N=42) | 0,8639 | 0,9705 (+0,1066, p=0,021) | 0,9592 ± 0,0099 | 0,9637 |
-| Strict Causal-243, AUC (N=243) | 0,6905 | 0,8012 (+0,1107, p=0,0010) | 0,7593 ± 0,0393 | 0,7770 |
-| LiveKit eot-bench, AUC a 300 ms (N=1.058) | 0,7998 | 0,8391 (+0,0394, p=0,0010) | 0,8425 ± 0,0054 | 0,8474 |
-| LiveKit eot-bench, cascade Wait@5 % | 780,4 ms | 734,5 ms (-45,9 ms, p=0,44) | 761,2 ± 28,0 ms | 766,2 ms |
+| Tier 2 test 300 ms ROC-AUC (N=1.100) | 0.8414 | 0.8989 (+0.0575) | 0.8918 ± 0.0071 | 0.8976 |
+| Tier 2 test 300 ms R@5% (N=1.100) | 41,09 % | 62,07 % (+20,98 pp) | 58,48 % ± 3,25 % | 63,36 % |
+| Tier 2 Cascade R@5% (N=788) | 41,43 % | 64,56 % (+23,13 pp) | 60,18 % ± 3,84 % | 60,73 % |
+| Tier 2 Cascade Wait@5% (N=788) | 713,0 ms | 555,1 ms (−157,9 ms) | 594,7 ± 35,4 ms | 578,9 ms |
+| Pre-Cutoff Strict Causal-243 AUC (N=243) | 0.6930 | 0.8012 (+0.1082) | 0.7593 ± 0.0393 | 0.7770 |
+| Dual-Human Agreed Gold AUC (N=42) | 0.8707 | 0.9705 (+0.0998) | 0.9592 ± 0.0099 | 0.9637 |
+| LiveKit eot-bench 300 ms AUC (N=1.058) | 0.7998 | 0.8391 (+0.0394) | 0.8425 ± 0.0054 | 0.8474 |
+| LiveKit eot-bench Cascade Wait@5% | 780,4 ms | 734,5 ms (−45,9 ms) | 761,2 ± 28,0 ms | 766,2 ms |
 
-En el split de desarrollo Tier 1 (N=100), la semilla seleccionada (seed29) alcanzó un ROC-AUC a 300 ms de 0,8892, frente a 0,8844 de seed17 y 0,8738 de seed7.
+Los valores p indicados en la model card son p=0.0010 (p_Holm=0.0080) para la mayoría de comparaciones primarias, p=0.0020 (p_Holm=0.0080) y p=0.0040 (p_Holm=0.0120) para las cascadas, y p=0.0325 (p_Holm=0.0650) para el conjunto Dual-Human Agreed Gold. La comparación externa en LiveKit eot-bench Cascade Wait@5% no alcanza significación (p=0.44).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ONNX FP32 ocupa aproximadamente 32 MB de pesos (8,0 M de parámetros), por lo que la inferencia en CPU es viable sin GPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte de ONNX Runtime (por ejemplo, A100, H100 o RTX 4090) puede ejecutar el modelo, pero está diseñado para cargas ligeras.
-- Cabe en cualquier GPU de consumo e incluso en CPU de un solo núcleo; el tamaño del repositorio completo es de 0,2 GB.
-- Opciones de despliegue: ONNX Runtime (interfaz drop-in de Smart Turn v3), pipelines de Pipecat y el script `inference.py` incluido en el repositorio.
-- Latencia y throughput: la card reporta latencias de espera en cascada (555,1 ms en Tier 2 y 734,5 ms en LiveKit eot-bench a un 5 % de falsos positivos), pero no publica métricas de throughput ni de latencia por inferencia.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el checkpoint ONNX de 8 M de parámetros; el repo completo ocupa 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; A100, H100, RTX 4090 o superiores no son necesarias y aportan poco margen sobre CPU para este tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU dedicada.
+- Opciones de despliegue: ONNX Runtime (interfaz nativa del checkpoint), integración con Pipecat Smart Turn v3; llama.cpp, Ollama y TGI no aplican porque no es un modelo generativo.
+- Latencia y throughput: no se publican cifras absolutas de latencia por inferencia; los benchmarks reportan latencias de espera en cascada (Wait@5% de 555,1 ms en Tier 2 y 734,5 ms en LiveKit eot-bench) que dependen del pipeline completo, no solo del clasificador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | ROC-AUC 300 ms (Tier 2 test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | ROC-AUC 300 ms (Tier 2 test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Smart Turn v3.2-Interview | 8,0 M | zh, en | 0,8989 | BSD-2-Clause | Hugging Face (pikaia-ai) |
-| Smart Turn v3.2 (upstream, zero-shot) | 8,0 M | zh, en | 0,8414 | BSD-2-Clause | Hugging Face (pipecat-ai) |
-| LiveKit eot-bench (referencia externa) | No disponible | No disponible | 0,7998 (evaluado con upstream) | No disponible | No disponible |
+| pikaia-ai/smart-turn-v3.2-interview | 8,0 M | ventanas de audio, evaluación a 300 ms | 0.8989 | BSD-2-Clause | Hugging Face, ONNX y safetensors |
+| pipecat-ai/smart-turn-v3 (base) | 8,0 M | ventanas de audio, evaluación a 300 ms | 0.8414 | no disponible en la informacion | Hugging Face |
+| Detectores basados en Speech-LLM | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas de la misma categoría (clasificadores de fin de turno) no está disponible en la información proporcionada más allá del modelo base y del conjunto de evaluación externo de LiveKit.
+La comparación directa disponible es únicamente contra el modelo base, ya que la model card no incluye cifras de otros detectores de turno de la misma categoría. Los datos de Speech-LLM se mencionan cualitativamente como referencia de la brecha que el ajuste en dominio pretende cerrar, pero sin valores numéricos publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es exclusivamente un clasificador de audio: no genera texto, no soporta tool calling ni razonamiento multi-paso.
-- Solo cubre mandarín e inglés; no hay evidencia de rendimiento en otras lenguas.
-- El fine-tuning se hizo sobre entrevistas habladas, por lo que el dominio de aplicación está acotado a ese tipo de conversación; el rendimiento en otros dominios no está documentado.
-- El conjunto de entrenamiento es privado y no se publica el audio, lo que limita la reproducibilidad completa del entrenamiento (aunque se publican las tres semillas).
-- Las etiquetas se generaron en parte con asistencia de LLM y consenso automático, lo que introduce un posible sesgo de anotación; los autores lo mitigan con el subconjunto de oro ciego dual-humano de 42 ítems.
-- La mejora en LiveKit eot-bench en latencia de cascada (-45,9 ms) no es estadísticamente significativa (p=0,44).
-- No se han publicado datos sobre sesgos demográficos, acentos o calidad de audio degradada.
-- Licencia BSD-2-Clause: permite uso comercial con atribución y sin garantías; conviene conservar el aviso de copyright.
-- El modelo base y la atribución corresponden a Pipecat / Daily; cualquier redistribución debe mantener dicha atribución.
+- Dominio restringido: el ajuste se realizó sobre entrevistas habladas bilingües; el rendimiento puede degradarse en otros dominios conversacionales no representados.
+- Idiomas limitados a mandarín e inglés; no hay soporte documentado para castellano ni otras lenguas.
+- Solo audio: no procesa texto, no genera respuestas y no sustituye a un ASR ni a un LLM conversacional.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y falsos negativos en la detección de fin de turno, con impacto directo en interrupciones o esperas.
+- El ajuste fino usó etiquetas parcialmente generadas por consenso de LLM, lo que puede introducir sesgos de anotación automática.
+- La comparación en LiveKit eot-bench Cascade Wait@5% no es estadísticamente significativa (p=0.44), por lo que la mejora de latencia en ese conjunto no está confirmada.
+- La cronología de selección de checkpoint no quedó bloqueada con marca temporal previa, según reconoce la propia model card.
+- Licencia BSD-2-Clause: permite uso comercial con atribución y sin garantías; conviene revisar los términos exactos antes de desplegar.
+- El audio de entrenamiento es privado y no redistribuible, lo que limita la reproducibilidad completa del ajuste fino.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pikaia-ai/smart-turn-v3.2-interview
+- Modelo en Hugging Face: https://huggingface.co/pikaia-ai/smart-turn-v3.2-interview
 - Modelo base: https://huggingface.co/pipecat-ai/smart-turn-v3
-- Dataset del benchmark: https://huggingface.co/datasets/pikaia-ai/interview-eou-benchmark
+- Dataset de benchmark: https://huggingface.co/datasets/pikaia-ai/interview-eou-benchmark
 - Dataset de investigación: https://huggingface.co/datasets/pikaia-ai/interview-eou-benchmark-research
-- Artículo (arXiv preprint, Lin 2026): https://huggingface.co/datasets/pikaia-ai/interview-eou-benchmark
-- Repositorio de Pipecat: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada

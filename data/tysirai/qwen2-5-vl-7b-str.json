@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Qwen2.5-VL-7B-STR",
   "created_at": "2026-12-04T06:39:46.000Z",
-  "updated_at": "2026-12-05T09:20:10.000Z",
+  "updated_at": "2026-12-05T18:26:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,

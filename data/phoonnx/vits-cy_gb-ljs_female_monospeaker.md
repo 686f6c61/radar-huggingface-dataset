@@ -2,53 +2,55 @@
 
 ## Resumen
 
-vits-cy_gb-ljs_female_monospeaker es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por ylacombe y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo esta especializado en galés (cy-GB) con una voz femenina de un solo hablante y deriva del modelo upstream ylacombe/vits_ljs_welsh_female_monospeaker, entrenado sobre el corpus LJSpeech en galés.
+vits-cy_gb-ljs_female_monospeaker es un modelo de sintesis de voz (text-to-speech) de una sola hablante femenina para gales (cy-GB), empaquetado en formato ONNX por el proyecto Phoonnx a partir del modelo original de ylacombe (vits_ljs_welsh_female_monospeaker). Emplea la arquitectura VITS, un modelo generativo end-to-end que combina un encoder de texto, un predictor de duraciones y un decodificador basado en flujos normalizadores y un vocoder HiFi-GAN integrado, lo que permite generar audio de forma directa sin etapas separadas de alineamiento.
 
-El modelo resuelve la necesidad de sintesis de voz en galés dentro del ecosistema phoonnx, una libreria TTS basada en ONNX que permite ejecutar modelos VITS en Python y en el asistente OVOS. Su relevancia radica en que el galés es un idioma con recursos limitados en TTS, y este empaquetado ofrece una via practica para integrar una voz galesa en aplicaciones de asistente de voz y pipelines de sintesis.
+El modelo no trabaja sobre texto plano: espera fonemas en alfabeto IPA generados por espeak-ng (o su port espyak), y la libreria phoonnx se encarga de la normalizacion y conversion mediante scriptconv. Esta pensado para integrarse en asistentes de voz y sistemas OVOS, donde el plugin ovos-tts-plugin-phoonnx permite seleccionar la voz desde la configuracion.
 
-El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia MIT. La entrada de texto se realiza mediante fonemas espeak-ng en alfabeto IPA, lo que requiere instalar espeak-ng o el extra de phoonnx con soporte espeak.
+Su relevancia actual radica en que ofrece una voz galesa ligera (repositorio de 0,1 GB), con licencia MIT y ejecutable en CPU mediante ONNX Runtime, lo que cubre un idioma con escasa representacion en TTS neuronal y facilita su despliegue en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS |
+| Arquitectura | VITS (end-to-end, flujos normalizadores + vocoder HiFi-GAN) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, entrada por frase) |
-| Tipos de cuantizacion | no disponible (pesos ONNX) |
+| Longitud de contexto | no disponible (TTS, sin ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
 | Idiomas soportados | gales (cy-GB) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
 | Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Hablantes | una, femenina |
 | Tamano del repositorio | 0,1 GB |
-| Tipo de hablante | femenino, monospeaker |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial para generar formas de onda directamente a partir de fonemas. El modelo se distribuye en formato ONNX, lo que permite inferencia sin dependencia de PyTorch.
+VITS es una arquitectura de sintesis neuronal end-to-end que integra en un unico modelo el encoder de texto, el predictor de duraciones (con alineamiento monotono), el decodificador generativo basado en flujos normalizadores y un vocoder HiFi-GAN. El resultado es audio crudo generado directamente a partir de la secuencia de fonemas, sin necesidad de un modelo acustico y un vocoder separados. La condicion de hablante unica hace que el modelo no requiera embeddings de hablante.
 
-El modelo deriva del checkpoint upstream ylacombe/vits_ljs_welsh_female_monospeaker, entrenado sobre el corpus LJSpeech en galés. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o fine-tuning adicional. La conversion a ONNX fue realizada por BricksDisplay (vits-eng-welsh-female/onnx).
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus, el numero de pasos ni si se aplicaron tecnicas de RLHF o ajuste fino. El autor original es ylacombe y el modelo deriva de vits_ljs_welsh_female_monospeaker; la conversion a ONNX la realizo BricksDisplay (vits-eng-welsh-female/onnx) y Phoonnx lo empaqueta junto con su front-end de texto. La innovacion practica de este empaquetado es la integracion del fonemizador espeak-ng y la normalizacion de texto mediante scriptconv, que abstrae al usuario de la conversion de texto a fonemas.
 
 ## Capacidades
 
-- Sintesis de voz end-to-end en galés (cy-GB) a partir de texto.
-- Voz femenina de un solo hablante.
-- Entrada basada en fonemas espeak-ng en alfabeto IPA, con normalizacion de texto mediante scriptconv.
-- Ejecucion en Python mediante phoonnx y en navegador mediante phoonnx.js.
-- Integracion con el asistente OVOS a traves del plugin ovos-tts-plugin-phoonnx.
-- Generacion de audio WAV directamente desde la API de phoonnx.
+- Sintesis de voz a partir de texto en gales (cy-GB), con salida en WAV.
+- Voz femenina de una sola hablante.
+- Conversion de texto a fonemas IPA mediante espeak-ng (o espyak como alternativa).
+- Normalizacion y conversion de texto a traves de scriptconv.
+- Ejecucion en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Integracion con OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Ejecucion en navegador mediante phoonnx.js, con demo en linea.
 - No soporta tool calling, agentes, vision ni audio de entrada; es exclusivamente TTS.
 
 ## Casos de uso
 
-- Asistente de voz en galés para OVOS: el modelo se integra mediante el plugin ovos-tts-plugin-phoonnx y permite que un asistente domestico responda en galés con una voz femenina, seleccionando la voz en mycroft.conf.
-- Lectura de contenido web en galés: integrado en pipelines de accesibilidad para convertir articulos o documentos en audio, usando la normalizacion de texto de scriptconv antes de la fonemizacion.
-- Aplicaciones de aprendizaje de idiomas: generacion de pronunciacion sintetica en galés para herramientas de estudio, aprovechando la entrada por fonemas IPA para controlar la pronunciacion.
-- Sistemas de navegacion o anuncios publicos localizados: sintesis de avisos breves en galés en entornos donde se requiere una voz consistente y ligera (0,1 GB).
-- Prototipado de interfaces conversacionales en gales: al ser un modelo ONNX pequeno, permite iterar rapidamente en entornos con recursos limitados sin GPU dedicada.
-- Demos web de TTS: mediante phoonnx.js se puede ejecutar la voz en el navegador con entrada espeak o unicode, util para demostraciones interactivas en la demo de TigreGotico.
-- Generacion de audiolibros o podcasts en galés: sintesis por frases con salida WAV para posterior post-procesado y montaje.
+- Asistentes de voz en gales: el modelo se integra en OVOS seleccionando la voz en mycroft.conf, de modo que el asistente responde en cy-GB con una voz femenina natural y ligera.
+- Lectura de contenido en gales: conversion de articulos, noticias o documentacion a audio para accesibilidad o consumo en movilidad, aprovechando que el modelo corre en CPU y no exige infraestructura GPU.
+- Interfaces de voz para aplicaciones web: mediante phoonnx.js y su demo, se puede sintetizar texto galés en el navegador, util para sitios bilingues o servicios publicos que requieran atencion en gales.
+- Sistemas de informacion publica y transporte: anuncios pregrabados o dinamicos en gales para estaciones, aeropuertos o paneles, donde el bajo coste computacional permite desplegar en dispositivos empotrados.
+- Prototipado de productos de voz para mercados minoritarios: al tener licencia MIT y pesos ONNX, equipos pequenos pueden validar experiencias de voz en gales sin depender de APIs comerciales.
+- Investigacion en TTS de bajos recursos: sirve como linea base reproducible para comparar tecnicas de sintesis en lenguas celtas, con un pipeline documentado de fonemizacion y evaluacion.
+- Educacion y aprendizaje de idiomas: generacion de pronunciaciones de ejemplo en gales a partir de texto, integrable en aplicaciones de aprendizaje.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en CPU y en GPUs de gama baja, pero no se proporcionan cifras oficiales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el tamano del repositorio sugiere que puede ejecutarse en CPU.
-- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin ovos-tts-plugin-phoonnx para OVOS, y ejecucion ONNX Runtime.
-- Latencia y throughput: no disponibles.
-- Dependencias: espeak-ng (o el extra phoonnx[espeak] con espyak) y scriptconv con el extra scriptconv[espeak].
+- VRAM estimada: no aplica para inferencia en CPU; en GPU, el modelo cabe holgadamente en cualquier GPU con al menos 1 GB de memoria, dado el tamano de 0,1 GB del repositorio.
+- GPU recomendadas: no requiere GPU; cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no aporta ventaja sustancial frente a CPU para este tamano.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual e incluso en dispositivos empotrados con CPU.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS), phoonnx.js (navegador); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Hablante | Licencia | Formato | Tamano |
+| Modelo | Arquitectura | Idioma | Hablantes | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| vits-cy_gb-ljs_female_monospeaker (este) | VITS | cy-GB | femenino, monospeaker | MIT | ONNX | 0,1 GB |
-| ylacombe/vits_ljs_welsh_female_monospeaker | VITS | cy-GB | femenino, monospeaker | no disponible | no disponible | no disponible |
-| BricksDisplay/vits-eng-welsh-female | VITS | eng-welsh | femenino | no disponible | ONNX | no disponible |
+| vits-cy_gb-ljs_female_monospeaker (este) | VITS | cy-GB | 1 femenina | MIT | ONNX | Hugging Face (Phoonnx) |
+| ylacombe/vits_ljs_welsh_female_monospeaker | VITS | cy-GB | 1 femenina | no disponible en la informacion | no disponible | Hugging Face (upstream) |
+| BricksDisplay/vits-eng-welsh-female | VITS | ingles-gales | 1 femenina | no disponible en la informacion | ONNX | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks ni de otros modelos TTS en gales para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo monospeaker: solo genera una voz femenina; no permite seleccion de hablante.
-- Idioma unico: exclusivamente gales (cy-GB); no soporta otros idiomas.
-- Dependencia de espeak-ng: la fonemizacion requiere espeak-ng instalado; el uso de espyak puede producir pronunciaciones incorrectas en algunas palabras, segun advierte el autor.
-- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar artefactos o pronunciaciones erroneas en textos fuera de dominio o con caracteres no normalizados.
-- Sin datos de benchmarks: no hay evaluaciones objetivas publicadas (MOS, WER) en la informacion disponible.
-- Licencia MIT: permite uso comercial, pero el autor remite a los terminos del release upstream, cuyos terminos no se detallan.
-- Contexto de entrada limitado a frases: no es un modelo de contexto largo; la sintesis se realiza por fragmentos de texto.
-- Sin soporte de tool calling, agentes ni otras capacidades multimodales.
+- Solo soporta gales (cy-GB); el texto en otros idiomas producira pronunciaciones incorrectas.
+- Requiere espeak-ng instalado; con espyak algunos fonemas difieren y ciertas palabras pueden pronunciarse mal.
+- Al ser una voz de una sola hablante, no permite cambiar de voz ni de estilo sin reentrenar o sustituir el modelo.
+- Riesgo de prosodia limitada y de errores en palabras fuera del dominio de entrenamiento o en neologismos.
+- No se documentan sesgos especificos, pero al derivar de un corpus no descrito no puede evaluarse su representatividad.
+- Licencia MIT: permite uso comercial, pero el autor remite a los terminos de la release upstream, que no se detallan en la informacion disponible.
+- No apta para clonacion de voz ni para sintesis multihablante.
+- El rendimiento en produccion depende del front-end de fonemizacion; cambios en espeak-ng pueden alterar la salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-cy_gb-ljs_female_monospeaker
 - Modelo upstream: https://huggingface.co/ylacombe/vits_ljs_welsh_female_monospeaker
 - Conversion ONNX: https://huggingface.co/BricksDisplay/vits-eng-welsh-female/tree/main/onnx
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
-- Demo en navegador: https://tigregotico.pt/demo
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en linea: https://tigregotico.pt/demo
 - Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-NVFP4-W4A16 es una cuantizacion weight-only del modelo Qwen3.8-Flash-Next, desarrollada por MESHIVEAI. El modelo base, creado por el equipo Qwen, es una arquitectura experimental Qwen4 con 125 000 millones de parametros principales, complementados por 51 000 millones de embeddings n-grama, de los cuales se activan 6 000 millones por token. Esta version cuantizada aplica el esquema NVFP4 (pesos de 4 bits con activaciones BF16) exclusivamente a los expertos enrutados de las 48 capas MoE de texto, que representan 120 800 millones de los 125 000 millones de parametros totales. El resto de componentes —atencion, atencion lineal, expertos compartidos, routers, hyper-connections, tablas PLE n-grama, MTP, torre de vision y lm_head— se mantienen en BF16.
+Qwen3.8-Flash-Next-NVFP4-W4A16 es una cuantizacion weight-only en NVFP4 de los expertos enrutados del modelo Qwen/Qwen3.8-Flash-Next, publicada por MESHIVEAI. El checkpoint original es un modelo multimodal image-text-to-text de aproximadamente 177.400 millones de parametros totales (segun los tensores safetensors del repo), con 48 capas de texto y una arquitectura MoE de 512 expertos por capa con enrutamiento top-10. La cuantizacion reduce el peso de los expertos de 336 GiB en BF16 a 169 GiB, manteniendo las activaciones en 16 bits.
 
-La cuantizacion reduce el tamano de los pesos de 336 GB (BF16) a 169 GB, lo que permite un despliegue mas eficiente en memoria. Sin embargo, el soporte de vLLM para la arquitectura `qwen4_exp` aun no esta integrado (PR vllm-project/vllm#53896), por lo que el serving no ha sido validado de extremo a extremo. Las tablas PLE n-grama, que ocupan 97,7 GiB, permanecen en BF16 y requieren descarga a RAM del host si se utiliza una unica GPU de 96 GB. Esta ficha describe las caracteristicas tecnicas y limitaciones de esta cuantizacion concreta, basandose exclusivamente en la informacion publicada por el autor y el equipo Qwen.
+El interes de esta ficha es practico: se trata de un checkpoint empaquetado para servir en hardware Blackwell con soporte de FP4 nativo, usando NVIDIA TensorRT Model Optimizer 0.46.0 y un esquema de calibracion sin datos (`algorithm: max`). El autor declara soporte en SGLang desde el primer dia para la arquitectura `qwen4_exp` y en vLLM a partir de la version 0.29.0.
+
+La relevancia actual reside en que permite ejecutar un MoE de gran tamano con expertos en 4 bits sobre una unica GPU de 96 GB, siempre que se descargue a RAM de host la tabla PLE (per-layer embedding) de 97,7 GiB. El autor advierte explicitamente de que el serving no se ha validado de extremo a extremo, por lo que las cifras de rendimiento en produccion deben tratarse como pendientes de confirmacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (Qwen4 experimental) con atencion lineal, hyper-connections, tablas PLE n-grama, MTP y torre de vision |
-| Parametros totales | 116 994 853 011 (modelo base: 125 000 000 000) |
-| Parametros activos | 6 000 000 000 por token |
-| Longitud de contexto | 1 000 000 tokens (modelo base) |
-| Tipos de cuantizacion | NVFP4, pesos de 4 bits, group size 16, activaciones BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | qwen |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer MoE con atencion hibrida (atencion + Gated DeltaNet linear attention), indexador QSA, hyper-connections y cabecera MTP; torre de vision incluida |
+| Parametros totales | 177.392.830.611 (segun safetensors); el autor indica que el recuento del sidebar subestima el total real por el empaquetado de tensores |
+| Parametros activos | No disponible (top-10 de 512 expertos por capa, `moe_intermediate_size` 640) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 weight-only (4 bits, group size 16) con activaciones BF16 (W4A16); resto del modelo en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`) |
+| Formato de pesos | safetensors (transformers); tamano del repo 181,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura MoE hibrida con atencion lineal y mecanismos innovadores como hyper-connections y tablas PLE n-grama. La cuantizacion aqui descrita, realizada con NVIDIA TensorRT Model Optimizer 0.46.0, aplica el esquema NVFP4 con group size 16 y calibracion data-free (algoritmo `max`) unicamente a los expertos enrutados de las 48 capas MoE de texto. El resto de componentes permanece en BF16, lo que preserva la precision de las activaciones y evita el error de cuantizacion de activaciones que presentan las variantes W4A4.
+El modelo base es un transformer de 48 capas de texto con hidden size 2560 y 512 expertos por capa, enrutamiento top-10 y `moe_intermediate_size` de 640. Los expertos enrutados se almacenan como tensores 3-D fusionados (`mlp.experts.gate_up_proj` de forma `(512, 1280, 2560)` y `mlp.experts.down_proj` de forma `(512, 2560, 640)`) y suman 120,8B parametros, el 96,6% del modelo principal de aproximadamente 125B. Ademas de la atencion clasica, incorpora Gated DeltaNet (atencion lineal), un indexador QSA, expertos compartidos, routers, hyper-connections, una cabecera MTP y una torre de vision. Las tablas PLE (n-gram) son 128 shards de forma `(2500012, 160)`, es decir, 51,2B parametros o 97,7 GiB en BF16.
 
-Esta version se diferencia de otros checkpoints NVFP4 del mismo modelo en que mantiene las activaciones en 16 bits (W4A16), mientras que aquellos son W4A4 (activaciones tambien de 4 bits) y estan validados para SGLang en GPUs datacenter Blackwell (GB300/B300). El modelo base fue entrenado con un coste aproximado de 1/9 respecto a Qwen3.7-Plus, segun el repositorio oficial, con capacidades superiores en tareas de codificacion y ofimatica. No se dispone de informacion detallada sobre el dataset de entrenamiento ni sobre el uso de RLHF o DPO.
+Esta publicacion no entrena el modelo: solo aplica cuantizacion. El proceso usa `modelopt` con `NVFP4_EXPERTS_ONLY_CFG`, modificado para desactivar los cuantizadores de entrada de los expertos y mantener las activaciones en 16 bits. La calibracion es data-free (`algorithm: max`). El checkpoint se carga con offload de accelerate para que `export_hf_checkpoint` use el escritor en streaming de modelopt, se aplica `mtq.compress` antes de la exportacion y las tablas PLE se excluyen y se restauran despues desde los shards originales. Todo el trabajo se ejecuto en un nodo con una RTX PRO 6000 Blackwell (96 GB) y 160 GB de RAM. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento complejo, heredadas del modelo base Qwen3.8-Flash-Next.
-- Capacidades multimodales: incluye torre de vision, por lo que puede procesar imagenes junto con texto.
-- Codificacion y tareas de ofimatica, segun la descripcion oficial del modelo base.
-- Ventana de contexto nativa de 1 000 000 de tokens, lo que permite procesar documentos extensos, repositorios de codigo completos y conversaciones largas en una sola pasada.
-- Soporte de atencion lineal, que reduce el coste computacional en contextos muy largos.
-- Mecanismo MTP (multi-token prediction) para acelerar la decodificacion.
-
-No se ha confirmado el soporte de tool calling o function calling en la informacion disponible para esta cuantizacion concreta.
+- Generacion de texto y razonamiento conversacional multi-turno, heredados del modelo base.
+- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), con torre de vision mantenida en BF16.
+- Razonamiento multi-paso y soporte de agentes, segun las capacidades del modelo base (no verificadas en esta cuantizacion).
+- Tool calling y function calling: no confirmado en la informacion disponible para este checkpoint.
+- Capacidades multilingues: no disponibles en la model card.
+- Modo thinking: no confirmado; la model card no menciona etiquetas think para este checkpoint.
+- Despliegue optimizado para FP4 en GPUs Blackwell mediante SGLang y vLLM.
 
 ## Casos de uso
 
-- Procesamiento de documentos legales extensos: la ventana de 1 millon de tokens permite analizar contratos, expedientes o normativas completas en una sola pasada, con la ventaja de un footprint de memoria reducido frente al modelo BF16.
-- Analisis de repositorios de codigo: gracias al contexto largo y las capacidades de codificacion, puede revisar un proyecto entero, detectar errores o generar documentacion, desplegado en entornos con multiples GPUs donde la cuantizacion reduce el coste de VRAM.
-- Asistencia ofimatica automatizada: generacion de informes, resumenes y presentaciones a partir de grandes volumenes de datos textuales, aprovechando las capacidades mejoradas del modelo base en tareas de oficina.
-- Sistemas de preguntas y respuestas sobre documentacion interna: integrado en un pipeline de RAG, puede manejar bases de conocimiento amplias sin perder el hilo de la conversacion gracias al contexto largo.
-- Investigacion academica: analisis de articulos cientificos y libros completos, con la posibilidad de extraer conclusiones y generar resumenes estructurados.
-- Prototipado de aplicaciones multimodales: al conservar la torre de vision en BF16, puede combinarse con entradas de imagen y texto para tareas como descripcion de diagramas o capturas de pantalla en entornos de desarrollo.
-
-Es importante senalar que, dado que el serving no ha sido validado de extremo a extremo, estos casos de uso son teoricos hasta que el soporte de vLLM se integre y se compruebe el rendimiento en produccion.
+- Serving de un MoE de gran tamano en una unica GPU Blackwell de 96 GB: con la tabla PLE descargada a RAM de host (`VLLM_PLE_CPU_OFFLOAD=1` o `cpu_offload=true` en `--engram-config`), los pesos en GPU bajan a unos 60 GiB, lo que permite levantar el modelo en un solo nodo sin tensor parallelism.
+- Experimentacion con cuantizacion NVFP4 en produccion: util para equipos que evaluan el impacto de W4A16 sobre expertos MoE frente a BF16, comparando calidad y throughput en tareas reales antes de adoptar FP4 de forma general.
+- Inferencia multimodal en entornos con presupuesto de VRAM ajustado: la torre de vision permanece en BF16, por lo que tareas de image-text-to-text conservan precision en la parte visual mientras los expertos de texto ocupan menos memoria.
+- Despliegue en la nube por minutos: el checkpoint se genero en un Meshive GPU Pod con una RTX PRO 6000 Blackwell, un patron replicable para trabajos de cuantizacion o inferencia puntual sin adquirir hardware.
+- Pipelines de evaluacion comparativa de checkpoints cuantizados: al estar en formato transformers/safetensors con soporte en vLLM y SGLang, se puede integrar en arneses de benchmark existentes para medir perplejidad y calidad frente al BF16.
+- Prototipado de asistentes conversacionales de contexto largo: adecuado si se confirma la ventana de contexto del modelo base, con la salvedad de que el autor no ha validado el serving de extremo a extremo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible para esta cuantizacion. El modelo base Qwen3.8-Flash-Next no incluye cifras de MMLU, HumanEval u otros tests en los materiales consultados, por lo que no es posible presentar una tabla comparativa con datos verificables.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad (MMLU, HumanEval, GSM8K u otras) ni cifras de latencia o throughput, y el autor indica explicitamente que las configuraciones medidas (GPU, tensor-parallel size, `max-model-len` alcanzable y flags necesarios) se publicaran cuando se hayan ejecutado.
 
 ## Requisitos de hardware
 
-- Tamano de los pesos cuantizados: 169 GB (frente a 336 GB en BF16).
-- Tablas PLE n-grama: 97,7 GiB en BF16, que requieren descarga a RAM del host si se utiliza una unica GPU de 96 GB (vllm-project/vllm#53899).
-- VRAM estimada: al menos 169 GB para los pesos, mas overhead de activaciones, KV cache y buffers. Con descarga de PLE a RAM del host, una GPU de 96 GB podria servir el modelo, pero no esta validado.
-- GPUs recomendadas: datacenter Blackwell (GB300/B300) para el esquema W4A4; esta variante W4A16 no ha sido probada en ningun hardware especifico segun la informacion disponible.
-- No cabe en GPUs de consumo (RTX 4090, 3090, etc.) debido al tamano minimo de 169 GB de pesos.
-- Opciones de despliegue: vLLM (soporte pendiente de merge, PR #53896), SGLang (validado solo para la variante W4A4). No se menciona compatibilidad con llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 169 GiB de pesos cuantizados en total, pero con la tabla PLE (97,7 GiB) descargada a RAM de host los pesos en GPU quedan en aproximadamente 60 GiB.
+- RAM de host: al menos 97,7 GiB para alojar las tablas PLE; el proceso de cuantizacion original se ejecuto con 160 GB de RAM.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB) o superior; el checkpoint se produjo en una de ellas. No se han validado otras configuraciones.
+- GPU de consumo: no cabe en GPUs consumer de 24 o 32 GB por el volumen de pesos, incluso con PLE fuera de GPU.
+- Opciones de despliegue: SGLang (soporte day-0 de `qwen4_exp`) y vLLM desde v0.29.0 para la arquitectura; vLLM v0.30.0 anade el offload UVA de la tabla PLE. No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; pendientes de validacion por el autor.
+- Almacenamiento: 181,2 GB de repo, con pesos de 169 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Tamano pesos | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (BF16) | 125B + 51B n-grama | 1M | Sin cuantizar | 336 GB | qwen |
-| Qwen3.8-Flash-Next-NVFP4-W4A16 (este) | 125B + 51B n-grama | 1M | NVFP4 W4A16 | 169 GB | qwen |
-| Qwen3.8-Flash-Next-W4A16-NVFP4-GGUF (axiomofmind) | 125B + 51B n-grama | 1M | NVFP4 W4A16 (GGUF) | no disponible | qwen |
+| MESHIVEAI/Qwen3.8-Flash-Next-NVFP4-W4A16 | 177,4B totales | No disponible | NVFP4 W4A16 (expertos) | Qwen Community 1.0 | Hugging Face, SGLang, vLLM >= 0.29.0 |
+| Qwen/Qwen3.8-Flash-Next (base) | ~125B principal + 51,2B PLE | No disponible | BF16 (336 GiB) | Qwen Community 1.0 | Hugging Face |
+| Otras cuantizaciones del mismo base | No disponible | No disponible | No disponible | Qwen Community 1.0 | No disponible |
 
-La principal diferencia con la variante GGUF es el formato de pesos (safetensors frente a GGUF) y la herramienta de cuantizacion. No se dispone de datos de rendimiento comparativo entre estas versiones.
+No se dispone de datos de rendimiento comparado entre estas variantes, por lo que la comparativa se limita a parametros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El soporte de vLLM para la arquitectura `qwen4_exp` no esta integrado (PR #53896), por lo que el serving no ha sido validado de extremo a extremo. Publicar este checkpoint antes de la integracion implica un riesgo operativo.
-- Las tablas PLE n-grama (97,7 GiB) permanecen en BF16 y no se cuantizan; en una GPU de 96 GB es obligatoria la descarga a RAM del host, lo que anade latencia y complejidad al despliegue.
-- La cuantizacion NVFP4 de los expertos enrutados puede introducir errores de redondeo que afecten a la calidad de las respuestas, especialmente en tareas de razonamiento aritmetico o logico, aunque no se han publicado evaluaciones al respecto.
-- La licencia `qwen` es una licencia propietaria con restricciones de uso comercial; es necesario revisar los terminos exactos antes de desplegar el modelo en produccion.
-- No se dispone de informacion sobre los idiomas soportados ni sobre sesgos especificos del modelo cuantizado.
-- El tamano del repositorio (181,2 GB) implica un coste de descarga y almacenamiento considerable, y la ausencia de descargas y valoraciones en Hugging Face sugiere que no ha sido probado por la comunidad.
+- Serving no validado: el autor afirma explicitamente que no ha probado el checkpoint de extremo a extremo; las configuraciones de GPU, tensor parallelism y longitud de contexto maxima estan pendientes de publicacion.
+- Calibracion data-free: el esquema `algorithm: max` sin datos de calibracion puede degradar la calidad frente a una calibracion con muestras representativas; no se aportan metricas de perplejidad ni de calidad.
+- Requisito de offload de PLE: sin descargar la tabla de 97,7 GiB a RAM de host no cabe en una GPU de 96 GB; esto anade dependencia de ancho de banda PCIe y de RAM del sistema.
+- Recuento de parametros confuso: el valor del sidebar (177,4B) deriva de tensores empaquetados y, segun el autor, subestima el total real; conviene no usarlo como referencia de tamano efectivo.
+- Idiomas no declarados: la model card no especifica cobertura linguistica, lo que impide garantizar calidad multilingue.
+- Riesgo de alucinacion y sesgos: no documentados para este checkpoint; se heredan los del modelo base, sin evaluacion publicada.
+- Licencia: Qwen Community License 1.0, no es una licencia de codigo abierto permisiva; deben revisarse las restricciones de uso comercial antes de desplegar en produccion.
+- Dependencia de versiones concretas: vLLM >= 0.29.0 y vLLM 0.30.0 para el offload UVA; versiones anteriores no soportan la arquitectura `qwen4_exp`.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/MESHIVEAI/Qwen3.8-Flash-Next-NVFP4-W4A16
+- Modelo en Hugging Face: https://huggingface.co/MESHIVEAI/Qwen3.8-Flash-Next-NVFP4-W4A16
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio oficial del modelo base: https://github.com/QwenLM/Qwen3.8-Flash-Next
-- Receta vLLM para el modelo base: https://recipes.vllm.ai/Qwen/Qwen3.8-Flash-Next
-- Variante GGUF del mismo esquema: https://huggingface.co/axiomofmind/Qwen3.8-Flash-Next-W4A16-NVFP4-GGUF
-- PR de vLLM para soporte de `qwen4_exp`: https://github.com/vllm-project/vllm/pull/53896
+- Pull request de soporte en vLLM: https://github.com/vllm-project/vllm/pull/53896
+- Pull request de offload UVA de PLE en vLLM: https://github.com/vllm-project/vllm/pull/54371
+- Meshive GPU Pods: https://meshive.ai/pods?utm_source=huggingface&utm_medium=model_card&utm_campaign=Qwen3.8-Flash-Next-NVFP4-W4A16

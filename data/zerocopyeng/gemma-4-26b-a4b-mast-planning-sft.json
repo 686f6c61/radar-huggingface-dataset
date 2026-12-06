@@ -5,7 +5,7 @@
   "author": "zerocopyeng",
   "url": "https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-sft",
   "created_at": "2026-12-03T18:45:02.000Z",
-  "updated_at": "2026-12-04T16:08:44.000Z",
+  "updated_at": "2026-12-05T13:11:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 203,
+  "downloads_30d": 379,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",

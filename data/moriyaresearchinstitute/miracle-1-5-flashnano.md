@@ -2,82 +2,115 @@
 
 ## Resumen
 
-Miracle 1.5 FlashNano BaseLine es un modelo lingüístico denso de tamaño reducido (108 millones de parámetros según la model card; los pesos en safetensors suman aproximadamente 123,3 millones) desarrollado por MoriyaResearchInstitute. Se trata de un modelo base que solo ha pasado por preentrenamiento, es decir, no ha recibido ajuste por instrucciones ni alineación con preferencias humanas, por lo que no está pensado para uso conversacional directo sino como punto de partida para investigación, fine-tuning y experimentación con modelos de escala muy pequeña.
+Miracle-1.5-FlashNano es un modelo de lenguaje de tipo transformer denso desarrollado por MoriyaResearchInstitute, publicado en Hugging Face bajo el identificador `MoriyaResearchInstitute/Miracle-1.5-FlashNano`. Con 123.305.600 parametros totales (aproximadamente 123 millones), se situa en la categoria de modelos ultraligeros, disenados para inferencia en hardware modesto o entornos con fuertes restricciones de memoria.
 
-Su arquitectura es un transformer de 16 capas con agrupación de consultas (GQA), ventanas deslizantes de atención causal de 8.192 tokens en la mayoría de capas y atención causal global en las capas 8 y 16, un diseño híbrido que busca equilibrar eficiencia en contextos largos con capacidad de razonamiento a distancia. El modelo está publicado en Hugging Face en formato safetensors bajo licencia GPL-3.0 y su idioma principal es el inglés.
+El modelo se distribuye como un checkpoint base de generacion de texto, sin ajuste por instrucciones ni alineamiento RLHF declarado en la informacion disponible. Emplea un tokenizador SentencePiece propio (denominado "FlashNano SentencePiece" en la model card) y pesos en formato safetensors con la etiqueta de arquitectura `miracle_flashnano_tpu`, lo que sugiere un diseno orientado a aceleradores TPU.
 
-Su relevancia actual radica en la tendencia a estudiar modelos diminutos y eficientes que puedan ejecutarse en hardware de consumo o en dispositivos con recursos limitados, así como su utilidad como baseline reproducible para investigación en arquitecturas con atención híbrida local/global.
+Su relevancia actual radica en su tamano reducido y su licencia CC BY-NC-SA 4.0, que lo hacen util para experimentacion academica, prototipado rapido y evaluacion de pipelines de inferencia en entornos con recursos limitados. No obstante, sus resultados en benchmarks estandar (MMLU 22,8 %, ARC-Challenge 21,3 %) indican un rendimiento claramente por debajo de modelos de mayor escala, por lo que su uso en produccion seria muy limitado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 16 capas con GQA y atención híbrida (sliding window + global) |
-| Parámetros totales | 123.305.600 (según safetensors); 108M declarados en la model card |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (ventana deslizante de 8.192 tokens en 14 capas; atención global en capas 8 y 16) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés |
-| Licencia | GPL-3.0 |
+| Arquitectura | Transformer denso (etiqueta `miracle_flashnano_tpu`; detalles internos no disponibles) |
+| Parametros totales | 123.305.600 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (los benchmarks usan ventanas de 1024 tokens) |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | CC BY-NC-SA 4.0 (no comercial, compartir igual) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,5 GB |
+| Tokenizador | FlashNano SentencePiece |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de 16 capas con hidden size 768 y grouped-query attention: 12 cabezas de consulta y 4 cabezas de clave/valor, con dimensión de cabeza de 64. La capa feed-forward utiliza una activación SwiGLU de 1.536 dimensiones. Las embeddings de entrada y salida están atadas (tied embeddings), lo que reduce el número de parámetros totales en modelos de este tamaño.
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta `miracle_flashnano_tpu` y del hecho de que se trata de un modelo denso de 123 millones de parametros. No se especifica el numero de capas, dimensiones ocultas, cabezas de atencion ni si emplea tecnicas como atencion lineal, decodificacion especulativa o mezcla de expertos. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste por instrucciones.
 
-En cuanto a la atención, 14 de las 16 capas emplean una ventana deslizante causal de 8.192 tokens, mientras que las capas 8 y 16 usan atención causal global. Este patrón híbrido local/global es una técnica habitual para reducir el coste computacional en secuencias largas manteniendo cierta capacidad de acceder a todo el contexto en capas seleccionadas. Sobre los datos de entrenamiento (número de tokens, composición del corpus) y sobre la posible aplicación de RLHF o DPO, la model card no ofrece detalles; únicamente indica que se trata de un modelo baseline con preentrenamiento exclusivo.
+Los unicos datos verificables sobre el entrenamiento y la evaluacion provienen del bloque `model-index` de la model card, que describe un protocolo de evaluacion denominado `release-v1` con evaluacion zero-shot (num_fewshot: 0) y puntuacion mediante log-verosimilitud condicional de cada continuacion, con y sin normalizacion por bytes UTF-8. Este nivel de detalle en el protocolo sugiere un esfuerzo de reproducibilidad, pero no aporta informacion sobre los datos de preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto en inglés como modelo base (completado de texto, no instrucciones).
-- Gestión de secuencias largas gracias a la ventana deslizante de 8.192 tokens en la mayoría de capas, con acceso global al contexto en las capas 8 y 16.
-- Punto de partida para fine-tuning supervisado (SFT), ajuste por preferencias (DPO/RLHF) o destilación, dado su carácter de baseline.
-- Ejecución en hardware muy limitado por su tamaño de ~108-123M de parámetros.
-- No dispone de capacidades declaradas de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
-- No ha sido alineado por instrucciones, por lo que no sigue órdenes de forma fiable sin ajuste previo.
+- Generacion de texto autoregresiva en ingles, con un checkpoint base sin ajuste por instrucciones.
+- Razonamiento basico de sentido comun y respuesta a preguntas de opcion multiple (evaluado en ARC, HellaSwag, WinoGrande, BoolQ, PIQA).
+- Capacidad diagnostica limitada en chino (evaluado en CMMLU), aunque el modelo solo declara soporte para ingles.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, vision, audio ni capacidades multimodales.
+- Capacidades multilingues: solo ingles declarado; el rendimiento en chino es meramente diagnostico.
 
 ## Casos de uso
 
-- Investigación en arquitecturas de atención híbrida: al combinar ventanas deslizantes con capas globales, sirve como baseline para ablations y comparaciones de eficiencia en contextos largos a escala pequeña.
-- Fine-tuning por dominio: puede ajustarse con LoRA o full fine-tuning sobre corpus específicos (legal, médico, técnico) para obtener clasificadores o extractores ligeros.
-- Completado de texto en editores: como modelo base en inglés, puede adaptarse para autocompletado en entornos con recursos muy limitados.
-- Experimentación en dispositivos edge: su tamaño permite ejecutarlo en CPU o en GPUs de consumo con VRAM mínima, útil para prototipos embebidos.
-- Docencia y formación: modelo de tamaño manejable para enseñar preentrenamiento, tokenización y evaluación de LLMs sin coste computacional elevado.
-- Destilación y poda: puede usarse como estudiante en procesos de destilación desde modelos mayores, o como base para estudiar técnicas de compresión.
-- Generación sintética de datos de bajo nivel: tras un ajuste ligero, puede emplearse para tareas simples de reescritura o limpieza de texto en inglés en pipelines automatizados.
+- Experimentacion academica con modelos ultraligeros: el checkpoint de 123 M de parametros cabe en cualquier GPU consumer y permite estudiar dinamicas de preentrenamiento, tokenizacion SentencePiece o protocolos de evaluacion zero-shot sin grandes costes de computo.
+- Prototipado rapido de pipelines de generacion de texto: util para validar infraestructura (servidores de inferencia, tokenizacion, formateo de prompts) antes de migrar a modelos mayores.
+- Evaluacion comparativa de protocolos de benchmark: el `model-index` documenta con detalle el protocolo `release-v1`, lo que permite reproducir y comparar metodologias de evaluacion.
+- Educacion y docencia: su tamano reducido facilita demostraciones en aula sobre funcionamiento de transformers y generacion autoregresiva.
+- Investigacion sobre calibracion y perplexity: los valores reportados en WikiText-2 (perplexity 61,45; NLL 4,118 nats/token) sirven como referencia para estudios de calibracion en modelos pequenos.
+- Filtrado o clasificacion ligera de texto en entornos con restricciones de memoria: aunque no esta ajustado para ello, su tamano permite desplegarlo en dispositivos edge para tareas auxiliares.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni tareas que requieran instrucciones, dado que es un modelo base sin alineamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor en la model card (no verificados de forma independiente; `verified: false` en todos los casos). Evaluacion zero-shot con puntuacion por log-verosimilitud condicional.
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| WikiText-2 raw (test) | Perplexity | 61,45 |
+| WikiText-2 raw (test) | Token NLL | 4,118 nats/token |
+| ARC-Easy (test) | Raw accuracy | 48,86 % |
+| ARC-Easy (test) | Byte-normalized accuracy | 42,76 % |
+| ARC-Challenge (test) | Raw accuracy | 21,33 % |
+| ARC-Challenge (test) | Byte-normalized accuracy | 24,49 % |
+| HellaSwag (validation) | Raw accuracy | 29,34 % |
+| HellaSwag (validation) | Byte-normalized accuracy | 32,51 % |
+| WinoGrande XL (validation) | Raw accuracy | 51,22 % |
+| WinoGrande XL (validation) | Byte-normalized accuracy | 51,22 % |
+| BoolQ (validation) | Raw accuracy | 50,28 % |
+| BoolQ (validation) | Byte-normalized accuracy | 61,28 % |
+| PIQA (validation) | Raw accuracy | 61,97 % |
+| PIQA (validation) | Byte-normalized accuracy | 61,04 % |
+| MMLU (English, test) | Accuracy | 22,81 % |
+| CMMLU (Chinese, test) | Accuracy | No disponible (truncado en la informacion) |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MT-Bench) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~123M de parámetros en fp16, aproximadamente 0,3 GB de VRAM solo para pesos; incluso en fp32 el modelo cabe con holgura en cualquier GPU moderna (menos de 0,5 GB, coherente con el tamaño del repo de 0,5 GB).
-- GPU recomendadas: cualquier GPU de consumo es suficiente (RTX 3060, RTX 4060 o superiores); no se requiere hardware de centro de datos. También es viable su ejecución en CPU.
-- Consumer GPUs: cabe sin problemas en prácticamente cualquier GPU con 2 GB de VRAM o más, incluidas integradas y portátiles.
-- Opciones de despliegue: cargable con transformers de Hugging Face (formato safetensors); no hay información sobre soporte oficial en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible; por su tamaño, cabe esperar inferencia muy rápida, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB para los pesos (123 M de parametros x 4 bytes), mas overhead de activaciones y cache KV.
+- VRAM estimada en fp16/bf16: aproximadamente 0,25 GB para los pesos.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs integradas o CPUs modernas.
+- GPU recomendadas para produccion: no aplica; el modelo es demasiado pequeno para justificar GPUs de datacenter (A100, H100). Cualquier GPU consumer es suficiente.
+- Opciones de despliegue: al no distribuirse en GGUF, las opciones mas directas son `transformers` (PyTorch) y `safetensors`. La conversion a GGUF para llama.cpp u Ollama requeriria un proceso manual no documentado. vLLM y TGI no estan documentados para esta arquitectura.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Dado el tamano, se espera una latencia muy baja en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Miracle 1.5 FlashNano BaseLine | ~108-123M | Ventana de 8.192 tokens (14 capas) + global (2 capas) | GPL-3.0 | Base, solo preentrenamiento, inglés |
-| Qwen3-0.6B (base) | 600M | 32.768 tokens | Apache 2.0 | Mayor tamaño, licencia más permisiva, multilingüe |
-| SmolLM2-135M | 135M | 2.048 tokens | Apache 2.0 | Tamaño similar, contexto más corto, con variantes instruct |
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada para establecer una comparativa rigurosa. A continuacion se ofrece una comparacion estructural basada en caracteristicas conocidas de la categoria de modelos ultraligeros (los datos de alternativas son de conocimiento general y no provienen de la informacion proporcionada; se marcan como referencia).
 
-Comparado con alternativas de su categoría, Miracle 1.5 FlashNano destaca por su atención híbrida con ventana de 8.192 tokens, poco habitual en modelos tan pequeños, aunque la licencia GPL-3.0 es más restrictiva para integración en productos propietarios que las licencias Apache 2.0 típicas de la competencia.
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato |
+|---|---|---|---|---|---|
+| Miracle-1.5-FlashNano | 123 M | No disponible (evaluado a 1024) | CC BY-NC-SA 4.0 | Ingles | safetensors |
+| GPT-2 small (referencia) | 124 M | 1024 | MIT | Ingles | safetensors, GGUF |
+| SmolLM-135M (referencia) | 135 M | 2048 | Apache 2.0 | Ingles | safetensors, GGUF |
+| Qwen2.5-0.5B (referencia) | 494 M | 32768 | Apache 2.0 | Multilingue | safetensors, GGUF |
+
+Nota: los datos de GPT-2 small, SmolLM-135M y Qwen2.5-0.5B corresponden a conocimiento general y no han sido verificados en la informacion proporcionada; se incluyen solo como orientacion de categoria. La comparativa de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineación: no sigue instrucciones de forma fiable y puede generar texto incoherente o ofensivo sin ajuste previo.
-- Idioma limitado al inglés; no hay soporte declarado para castellano ni otros idiomas.
-- Riesgo de alucinación elevado, agravado por la ausencia de RLHF/DPO y por el tamaño reducido del modelo.
-- Licencia GPL-3.0: cualquier obra derivada distribuida debe mantener la misma licencia, lo que restringe su uso en productos propietarios de código cerrado.
-- La discrepancia entre los 108M declarados y los 123,3M reales de los pesos sugiere documentación incompleta; conviene verificar la configuración exacta al cargar el modelo.
-- El repositorio apenas tiene adopción (0 descargas registradas), por lo que no existe comunidad ni soporte consolidado.
-- No hay datos de benchmarks ni de calidad publicados, lo que impide evaluar su rendimiento real antes de usarlo.
+- Modelo base sin ajuste por instrucciones ni alineamiento: no sigue instrucciones de forma fiable y puede generar contenido incoherente o inapropiado.
+- Rendimiento bajo en benchmarks estandar: MMLU 22,81 %, ARC-Challenge 21,33 %, HellaSwag 29,34 %, lo que limita su utilidad en tareas de razonamiento.
+- Riesgo elevado de alucinacion: al ser un modelo pequeno y sin alineamiento, la generacion de hechos incorrectos es probable.
+- Solo soporta ingles declarado; el rendimiento en chino (CMMLU) es meramente diagnostico y no debe interpretarse como capacidad multilingue.
+- Longitud de contexto no documentada; los benchmarks usan ventanas de 1024 tokens, por lo que no se garantiza un contexto mayor.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir igual (ShareAlike) en obras derivadas.
+- Resultados de benchmarks no verificados (`verified: false`): deben tratarse como declaraciones del autor, no como mediciones independientes.
+- No hay informacion sobre sesgos, composicion del dataset de entrenamiento ni filtros de seguridad aplicados.
+- No se documentan opciones de cuantizacion ni formatos GGUF, lo que limita el despliegue en herramientas como llama.cpp u Ollama sin conversion manual.
+- El repositorio tiene muy baja traccion (80 descargas, 0 likes), lo que sugiere escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MoriyaResearchInstitute/Miracle-1.5-FlashNano
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

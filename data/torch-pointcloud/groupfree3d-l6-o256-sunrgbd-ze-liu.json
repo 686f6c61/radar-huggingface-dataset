@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 14384672,
   "parameters_human": "14.4M",
@@ -50,13 +50,13 @@
       "task": null,
       "dataset": "SUN RGB-D",
       "metric": "mAP@0.25",
-      "value": 64.1
+      "value": 63.86
     },
     {
       "task": null,
       "dataset": "SUN RGB-D",
       "metric": "mAP@0.5",
-      "value": 45.65
+      "value": 46.38
     }
   ],
   "sources": []

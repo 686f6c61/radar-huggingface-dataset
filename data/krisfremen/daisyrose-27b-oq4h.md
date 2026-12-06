@@ -2,82 +2,83 @@
 
 ## Resumen
 
-DaisyRose-27B-oQ4h es una publicacion de krisfremen en Hugging Face que consiste en una version cuantizada del modelo base Qwen3.5-27B, aunque la informacion disponible presenta una discrepancia significativa: el nombre del repositorio indica "27B" mientras que los pesos reales en safetensors suman 6.788.059.888 parametros (aproximadamente 6,8 mil millones). Esta ficha documenta ambos datos tal como aparecen en la informacion proporcionada.
+DaisyRose-27B-oQ4h es una cuantización mixta del modelo RadixArk/DaisyRose-27B, publicada por el usuario krisfremen. El resultado se distribuye en formato MLX (Apple Silicon) y emplea la herramienta oQ de oMLX v0.8.0 para aplicar precisión mixta por tensor. A pesar de la nomenclatura "27B" y "4-bit" en el identificador, el checkpoint real contiene 6.788.059.888 parámetros lógicos y un promedio efectivo de 20,263 bits por peso, lo que refleja una estrategia de cuantización muy conservadora en la que la mitad de los pesos permanece en U32.
 
-La publicacion utiliza oQ (oMLX v0.8.0), una herramienta de cuantizacion de precision mixta del proyecto oMLX, que combina distintos formatos de almacenamiento (Affine 5-bit y 6-bit con grupo 64, BF16 y U32) para producir un checkpoint con un promedio efectivo de 20,263 bits por peso. El resultado es un repositorio de 17,2 GB en formato MLX, orientado a la inferencia en hardware Apple Silicon.
+El modelo base es de tipo multimodal (Qwen 3.5 según el tag `qwen3_5`), con un submódulo de visión de 0,461B parámetros y un lenguaje de 6,327B. La ficha del checkpoint no documenta licencia, idiomas ni pipeline, y el autor no ha publicado resultados de evaluación. Su relevancia es fundamentalmente práctica: permite ejecutar un modelo multimodal de la familia Qwen 3.5 en hardware Apple Silicon mediante MLX, con un peso en disco de 17,2 GB.
 
-El modelo incluye un componente de vision (0,461B parametros, 0,921 GB) ademas del modelo de lenguaje (6,327B parametros, 16,272 GB), lo que sugiere capacidades multimodales. La publicacion no incluye pipeline declarado, licencia, idiomas ni datos de benchmarks, y registra cero descargas y cero likes en el momento de la consulta.
+La información disponible es escasa y proviene casi exclusivamente de la model card del cuantizador y de los metadatos de Hugging Face. Los datos sobre arquitectura, entrenamiento y capacidades del modelo base no se detallan en la documentación proporcionada, por lo que se indican como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag del modelo: qwen3_5; transformer multimodal inferido por presencia de modulo de vision) |
-| Parametros totales | 6.788.059.888 (segun safetensors); el nombre del repo indica 27B |
+| Arquitectura | Transformer multimodal (familia Qwen 3.5), con submódulo de visión; detalles no disponibles |
+| Parametros totales | 6.788.059.888 (6,788B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ mixed-precision: Affine 5-bit grupo 64, Affine 6-bit grupo 64, BF16, U32; promedio efectivo 20,263 bits/peso |
+| Tipos de cuantizacion | Mixta: affine 5-bit grupo 64, affine 6-bit grupo 64, BF16 y U32; promedio efectivo 20,263 bits/peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria mlx); repo de 17,2 GB |
+| Formato de pesos | safetensors en formato MLX (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. El tag `qwen3_5` sugiere que deriva de la familia Qwen3.5, y la presencia de un modulo de vision de 0,461B parametros indica una arquitectura multimodal. No se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO.
+El checkpoint es una cuantización, no un modelo entrenado desde cero. La model card indica que se generó con oQ (oMLX v0.8.0) aplicando precisión mixta por tensor. La distribución es la siguiente: 1,271B parámetros en affine 5-bit (grupo 64, 0,814 GiB), 1,271B en affine 6-bit (grupo 64, 0,962 GiB), 0,847B en BF16 (1,578 GiB) y 3,398B en U32 (12,659 GiB). El desglose por componente muestra 6,327B parámetros de lenguaje (16,272 GB) y 0,461B de visión (0,921 GB), lo que confirma que el modelo base es multimodal.
 
-La innovacion tecnica documentada es el esquema de cuantizacion oQ de oMLX v0.8.0, que aplica precision mixta por tensor: 1,271B parametros en Affine 5-bit (5,50 bits/peso efectivos), 1,271B en Affine 6-bit (6,50 bits/peso), 0,847B en BF16 (16 bits/peso) y 3,398B en U32 (32 bits/peso). Esta distribucion busca preservar capas sensibles en mayor precision mientras comprime el grueso de los pesos. El checkpoint resultante ocupa 16,013 GiB (17,194 GB) en disco.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas del modelo base. El tag `qwen3_5` sugiere que RadixArk/DaisyRose-27B deriva de la familia Qwen 3.5, pero la model card no lo confirma explícitamente ni aporta detalles arquitectónicos adicionales.
 
 ## Capacidades
 
-- Generacion de texto y modelado de lenguaje, segun el componente de LM de 6,327B parametros.
-- Procesamiento de vision, gracias al modulo visual de 0,461B parametros incluido en el checkpoint.
-- Capacidades especificas de tool calling, agentes, matematicas, codigo o modo thinking: no disponibles en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
-- Inferencia optimizada para el framework MLX (Apple Silicon).
+- Generación de texto y razonamiento: capacidades inferidas de la familia Qwen 3.5; sin confirmación documental en la información disponible.
+- Procesamiento de visión: el checkpoint incluye un submódulo de visión de 0,461B parámetros, por lo que se espera soporte de entrada de imágenes.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y el esquema de cuantizacion mixta permiten ejecutar el modelo en equipos con memoria unificada, aprovechando la aceleracion nativa de MLX en chips M-series.
-- Prototipado de aplicaciones multimodales en local: la inclusion del modulo de vision permite experimentar con tareas imagen-texto sin depender de infraestructura en la nube.
-- Evaluacion de tecnicas de cuantizacion: el desglose detallado por formato (5-bit, 6-bit, BF16, U32) lo convierte en un caso de estudio util para investigar el impacto de la precision mixta en calidad y tamano.
-- Despliegue en entornos con memoria limitada: al ocupar 16,013 GiB, encaja en configuraciones de memoria unificada de 24-32 GB, a diferencia de un checkpoint de 27B en BF16.
-- Experimentacion con modelos derivados de Qwen3.5: util para comparar comportamiento frente al modelo base sin cuantizar.
-- Pruebas de integracion con oMLX: sirve como referencia para validar el pipeline de cuantizacion oQ v0.8.0 en flujos de trabajo propios.
+- Inferencia local en Apple Silicon: el formato MLX y el peso de 17,2 GB permiten cargar el modelo en equipos Mac con memoria unificada suficiente (32 GB o más), sin necesidad de GPU dedicada.
+- Prototipado de aplicaciones multimodales: al incluir un codificador de visión, sirve para experimentar con tareas imagen-texto en local antes de desplegar en infraestructura mayor.
+- Evaluación de cuantizaciones: útil para comparar la calidad de oQ frente a otras técnicas (GPTQ, AWQ, GGUF) sobre el mismo modelo base.
+- Investigación sobre precisión mixta: la distribución por capas (5-bit, 6-bit, BF16, U32) permite estudiar el impacto de la cuantización selectiva en la calidad de salida.
+- Asistentes conversacionales de escritorio: integrable en aplicaciones macOS nativas mediante la librería MLX.
+- Desarrollo y pruebas sin conexión: al ejecutarse en local, es adecuado para entornos con requisitos de privacidad o sin acceso a red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 16,013 GiB para los pesos; se requiere memoria adicional para el contexto KV cache (no cuantificado en este checkpoint).
-- Hardware objetivo: Apple Silicon con memoria unificada; el formato MLX no esta pensado para GPU NVIDIA/AMD.
-- Cabe en consumer hardware: si, en equipos Apple con 24 GB o 32 GB de memoria unificada (M-series Pro/Max), segun el tamano de 16,013 GiB del checkpoint.
-- Opciones de despliegue: MLX (libreria declarada) y oMLX; vLLM, llama.cpp, Ollama o TGI no estan indicados para este formato.
+- VRAM/memoria unificada estimada: el checkpoint ocupa 17,2 GB en disco y 16,013 GiB en pesos; se recomienda al menos 24 GB de memoria unificada para inferencia con margen para el contexto y el estado de activaciones.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 Pro, Max o Ultra) por el formato MLX; no es compatible de forma nativa con CUDA.
+- Cabe en GPU de consumo: sí, en Mac con memoria unificada de 32 GB o superior; no aplica a GPU NVIDIA de consumo sin conversión previa.
+- Opciones de despliegue: MLX (librería nativa), oMLX; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DaisyRose-27B-oQ4h | 6,788B (segun safetensors) | no disponible | MLX safetensors (oQ mixto) | no disponible | Hugging Face (0 descargas) |
-| Qwen3.5-27B (base presumible) | 27B (segun nombre) | no disponible | no disponible | no disponible | no disponible en esta informacion |
-| Alternativas de 6-7B en MLX | no disponible | no disponible | MLX | no disponible | no disponible |
+| DaisyRose-27B-oQ4h | 6,788B | no disponible | MLX safetensors | no disponible | Hugging Face |
+| RadixArk/DaisyRose-27B (base) | no disponible | no disponible | safetensors | no disponible | Hugging Face |
+| Alternativas de la familia Qwen 3.5 | no disponible | no disponible | varios | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas concretas; la informacion proporcionada no incluye modelos comparables verificables.
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Discrepancia critica de nomenclatura: el nombre indica 27B pero los pesos suman 6,788B; conviene verificar el modelo base real antes de usarlo en produccion.
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; tratar como restringido hasta verificacion.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni validacion externa de calidad.
-- Ausencia de benchmarks: no hay datos que respalden el rendimiento tras la cuantizacion mixta.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas y contexto maximo no declarados: imposible planificar despliegues multilingues o de contexto largo con garantias.
-- Dependencia de MLX: no es portable a stacks CUDA/ROCm sin reconversion.
-- La cuantizacion mixta con componentes en U32 y BF16 puede degradar la calidad de forma no uniforme; no hay evaluacion publicada al respecto.
+- La nomenclatura "27B" y "4-bit" del identificador no refleja el contenido real: el checkpoint tiene 6,788B parámetros y 20,263 bits/peso efectivos, por lo que el tamaño nominal puede inducir a error.
+- La licencia no está declarada; no se puede garantizar el uso comercial sin consultar la licencia del modelo base RadixArk/DaisyRose-27B.
+- No se documentan idiomas soportados ni evaluación de sesgos.
+- El riesgo de alucinación es inherente a los modelos generativos; no hay datos específicos de evaluación.
+- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente portable a CUDA sin conversión.
+- La model card no documenta el pipeline, los benchmarks ni las capacidades del modelo base, lo que dificulta validar su calidad en producción.
+- El número de descargas (80) y de likes (0) es muy bajo, lo que sugiere poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/krisfremen/DaisyRose-27B-oQ4h
-- Repositorio de la herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- [Hugging Face: krisfremen/DaisyRose-27B-oQ4h](https://huggingface.co/krisfremen/DaisyRose-27B-oQ4h)
+- [Modelo base: RadixArk/DaisyRose-27B](https://huggingface.co/RadixArk/DaisyRose-27B)
+- [oQ / oMLX (herramienta de cuantización)](https://github.com/jundot/omlx)

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Qwen3.5-4B-LookAtMyQuant-1.2GB es una cuantización extrema del modelo Qwen3.5-4B de Alibaba Qwen, publicada por el usuario independiente shinmegamiboson bajo el método de compresión LookAtMyQuant 2. El resultado empaqueta los pesos del modelo original en un único fichero `weights.bin` de 1,23 GB, lo que equivale a aproximadamente 2,3 bits por peso, una ratio de compresión muy agresiva para un transformer denso de 4.000 millones de parámetros.
+Qwen3.5-4B-LookAtMyQuant-1.2GB es una cuantizacion post-entrenamiento del modelo Qwen3.5-4B, publicada por el usuario shinmegamiboson bajo la receta LookAtMyQuant 2. Comprime los pesos originales en BF16 (8,41 GB) hasta 1,23 GB, lo que equivale a aproximadamente 2,3 bits por peso, y los empaqueta para el runtime MLX de Apple Silicon. El modelo base Qwen3.5-4B lo desarrolla el equipo Qwen de Alibaba; esta version es un derivado de terceros centrado en reducir el coste de memoria al extremo.
 
-El modelo no es un modelo nuevo: es el mismo Qwen3.5-4B con los pesos cuantizados en un formato propietario llamado `opgraph-packed-1`, que solo puede leerse mediante el runtime `runtime_mlx/fast_q35.py` del repositorio LookAtMyQuant. No se distribuye en GGUF, safetensors ni ningún formato estándar, por lo que su uso queda restringido al ecosistema MLX sobre Apple Silicon.
+La relevancia de esta ficha no esta en el modelo base, sino en la tecnica de compresion: demuestra que un transformer denso de 4B puede ejecutarse en 1,36 GB de memoria en un Apple M5 Max a 88-110 tokens por segundo, con una perdida moderada de calidad en matematicas (330 de 540 problemas resueltos frente a 359 del original). El autor reporta tambien una mejora de KL en texto retenido (0,45 nats) frente a una alternativa ternaria de tamano similar (0,59 nats).
 
-Su relevancia es acotada pero interesante para investigación en cuantización: demuestra que es posible mantener un rendimiento razonable (330 de 540 problemas matemáticos con respuesta exacta, según el autor) con una divergencia KL de 0,45 nats respecto al modelo original en texto retenido, a un coste de memoria muy inferior al de las cuantizaciones convencionales de 4 bits.
+Se trata, por tanto, de un artefacto experimental orientado a inferencia local en hardware Apple, no de un modelo generalista listo para produccion: omite la torre de vision, solo declara ingles y su calibracion esta sesgada hacia soluciones matematicas. La licencia no esta declarada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3.5-4B); pesos empaquetados en formato `opgraph-packed-1` |
-| Parametros totales | 4.000 millones (modelo base Qwen3.5-4B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Cuantizacion LookAtMyQuant 2 a ~2,3 bits por peso (unica variante publicada) |
-| Idiomas soportados | en (segun la model card y los tags) |
-| Licencia | no disponible |
-| Formato de pesos | `weights.bin` + `artifact.json` (formato propietario `opgraph-packed-1`); tokenizer y config en JSON/Jinja estandar |
+| Arquitectura | Transformer denso (Qwen3.5-4B), pesos empaquetados en formato trellis row-wise |
+| Parametros totales | 4B (heredados del modelo base Qwen3.5-4B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Trellis de 1 a 4 bits por grupo de fila, ~2,3 bits por peso de media; drafter opcional de 4 bits (DSpine, 464 MB) |
+| Idiomas soportados | Ingles (unico idioma declarado) |
+| Licencia | No disponible |
+| Formato de pesos | `weights.bin` + `artifact.json` en formato `opgraph-packed-1`; runtime MLX (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Qwen3.5-4B original, un transformer denso de aproximadamente 4.000 millones de parámetros desarrollado por Alibaba Qwen. Esta publicación no entrena ni afina el modelo: únicamente aplica una receta de compresión de pesos denominada LookAtMyQuant 2, que empaqueta las matrices en un grafo de operaciones (`opgraph-packed-1`) y guarda en `recovery.json` el registro del empaquetador para cada matriz, generado por `runtime_mlx/pack_dense.py`.
+El modelo base es un transformer denso de 4B parametros de la familia Qwen3.5. Sobre el se aplica una cuantizacion post-entrenamiento con codigos trellis por filas: entre 1 y 4 bits por cada uno de los 1.520 grupos de fila, asignados segun la informacion de Fisher por fila. La calibracion se hizo sobre soluciones matematicas del modelo original, ponderando 10 veces los tokens de digitos, con codebooks e-means y QEP a alfa = 0,5.
 
-El detalle técnico diferencial es la ratio de compresión: 2,3 bits por peso, lo que reduce el modelo a 1,23 GB. El autor reporta dos métricas de calidad: 330 de 540 problemas matemáticos con respuesta exacta y una divergencia KL de 0,45 nats frente al original en texto retenido. No se especifican en la información disponible los datos de entrenamiento del modelo base, ni si hubo RLHF/DPO, ni la composición del dataset. El runtime incluye soporte de decodificación especulativa mediante un drafter separado (Qwen3.5-4B-LookAtMyQuant-1.2GB-drafter), que según el autor acelera la generación entre 1,5 y 2 veces manteniendo el mismo texto de salida.
+Tras la cuantizacion se ejecutaron 4.000 pasos de destilacion proximal, en los que cada capa se recuantiza una vez desde los pesos originales. El coste total de entrenamiento reportado es de 5,4 horas de GPU: 2,5 horas de H100, 0,2 horas de L40S y 2,7 horas de B200. El paquete incluye un drafter DSpine de 4 bits (464 MB) que permite decodificacion especulativa con salida greedy identica y una aceleracion de 1,5 a 2,0 veces.
 
 ## Capacidades
 
-- Generación de texto conversacional, con plantilla de chat propia de Qwen3.5-4B (`chat_template.jinja`).
-- Razonamiento matemático de varios pasos, con modo thinking activable o desactivable (`enable_thinking` en la plantilla de chat).
-- Resolución de problemas aritméticos y de respuesta exacta, con una tasa reportada de 330/540 en el conjunto de evaluación del autor.
-- Generación de código y texto general, heredada del modelo base (no se detalla en la información disponible).
-- Capacidades multilingües: limitadas a inglés según los metadatos del repositorio.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la información proporcionada.
-- Decodificación especulativa con drafter dedicado para acelerar la inferencia.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento matematico con respuesta exacta: resuelve 330 de 540 problemas en la evaluacion del autor.
+- Generacion de codigo: no evaluada de forma separada segun la model card, aunque el modelo base la soporta.
+- Tool calling y function calling: heredados del modelo base, no verificados en esta cuantizacion.
+- Razonamiento multi-paso y uso como agente: no evaluado en esta build.
+- Capacidades multilingues: limitadas al ingles declarado; el modelo base Qwen3.5-4B es multilingue, pero esta ficha solo declara `en`.
+- Vision: no soportada; la torre de vision de 0,67 GB se omite deliberadamente.
+- Decodificacion especulativa mediante el drafter DSpine de 4 bits.
 
 ## Casos de uso
 
-- Experimentación en cuantización extrema sobre Apple Silicon: el modelo sirve como banco de pruebas para medir la degradación de calidad a 2,3 bits por peso frente al Qwen3.5-4B original, usando la métrica de divergencia KL y el conjunto de 540 problemas matemáticos del autor.
-- Inferencia local en Macs con memoria unificada limitada: con 1,23 GB de pesos, el modelo cabe holgadamente en cualquier Mac con Apple Silicon de 8 GB o más, permitiendo ejecutar un modelo de 4B en equipos donde una cuantización de 4 bits (unos 2,3 GB) dejaría menos margen para el contexto y el sistema.
-- Evaluación de decodificación especulativa: el par modelo + drafter permite reproducir el benchmark `bench_drafted.py` y medir la aceleración de 1,5 a 2 veces reportada, útil para investigar técnicas de inferencia acelerada en MLX.
-- Prototipado de asistentes conversacionales en inglés sobre macOS: la plantilla de chat y el modo thinking permiten montar un chatbot local de razonamiento sin depender de servicios en la nube, siempre que el caso de uso tolere la pérdida de precisión inherente a la compresión.
-- Reproducción de investigación en compresión de pesos: el repositorio LookAtMyQuant incluye la receta y las herramientas (`pack_dense.py`, `fast_q35.py`), lo que permite aplicar el mismo método a otros modelos densos y comparar resultados.
-- Docencia y demostraciones de cuantización: el tamaño reducido y el formato empaquetado facilitan explicar en un portátil cómo se degrada un modelo con la compresión y cómo funciona un runtime de decodificación especulativa.
+- Inferencia local en Mac con memoria unificada limitada: el modelo ocupa 1,36 GB en el M5 Max, por lo que cabe holgadamente en equipos de 16 GB y permite ejecutar otras tareas en paralelo.
+- Asistente de matematicas paso a paso en local: la calibracion esta orientada a soluciones matematicas trabajadas, de modo que es adecuado para resolver y explicar problemas aritmeticos y algebraicos sin conexion.
+- Prototipado rapido de aplicaciones de chat en Apple Silicon: el runtime `lamq` ofrece CLI (`generate`, `chat`) y API Python con streaming, lo que simplifica la integracion en demos.
+- Evaluacion de tecnicas de cuantizacion extrema: sirve como referencia reproducible (KL, tasa de acierto en matematicas) para comparar recetas de compresion a ~2,3 bits por peso.
+- Despliegue en entornos con restricciones de ancho de banda o almacenamiento: 1,23 GB frente a 8,41 GB facilita la distribucion del artefacto.
+- Generacion de texto en ingles con latencia baja: 88-110 tok/s en solitario y 176 tok/s con drafter permiten respuestas interactivas en local.
+- Banquito de pruebas para decodificacion especulativa: el par modelo+drafter permite medir el impacto de la decodificacion especulativa con salida greedy identica.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| Problemas matematicos con respuesta exacta | 330 de 540 | Conjunto de evaluacion del autor (LookAtMyQuant 2) |
-| Divergencia KL respecto al original | 0,45 nats | Texto retenido (held-out) |
-| Aceleracion con drafter | 1,5 a 2 veces | Mismo texto de salida, segun el autor |
-| MMLU, HumanEval, GSM8K | no disponible | No publicados en la informacion proporcionada |
+| Modelo | Texto (GB) | Matematicas (de 540) | KL, 13 fuentes | KL, WikiText-2 |
+|---|---:|---:|---:|---:|
+| Qwen3.5-4B original (BF16) | 8,41 | 359 | 0,00 | 0,00 |
+| Esta build (trellis 2,3 bpp) | 1,23 | 330 | 0,45 | 0,42 |
+| Bonsai 2 Ternary 4B (Prism ML) | 1,20 | 328 | 0,59 | 0,50 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos son las métricas internas del autor, que no son directamente comparables con evaluaciones convencionales.
+Rendimiento en Apple M5 Max: 88-110 tok/s en solitario con 1,36 GB de memoria; 176 tok/s con el drafter DSpine de 4 bits en 30 prompts retenidos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 1,23 GB solo para los pesos; hay que sumar la caché KV y el overhead del runtime MLX, por lo que en la práctica se recomienda un mínimo de 4-8 GB de memoria unificada.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX; no hay soporte para GPU NVIDIA ni AMD en la información disponible.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no aplica a GPUs discretas convencionales (RTX 4090, etc.) porque el formato `opgraph-packed-1` solo lo lee el runtime MLX del repositorio.
-- Opciones de despliegue: `mlx` + `mlx_lm` con `runtime_mlx/fast_q35.py`; no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma absoluta; el autor reporta una aceleración relativa de 1,5 a 2 veces al usar el drafter.
+- VRAM/memoria estimada: 1,36 GB en inferencia (pesos empaquetados de 1,23 GB mas overhead del runtime).
+- Hardware objetivo: Apple Silicon con runtime MLX; el autor reporta cifras en un M5 Max.
+- GPU CUDA: no soportadas por el runtime `lamq` segun la informacion disponible; el empaquetado es especifico de MLX.
+- Cabe en cualquier Mac con memoria unificada de 8 GB o superior; en consumer GPU NVIDIA no hay soporte declarado.
+- Opciones de despliegue: runtime LookAtMyQuant (`lamq` CLI y API Python `runtime_mlx`); no compatible con vLLM, llama.cpp, Ollama ni TGI en el formato actual.
+- Latencia y throughput: 88-110 tok/s en solitario y 176 tok/s con drafter en M5 Max; no hay datos para otros equipos.
+- Drafter opcional: 464 MB adicionales en formato de 4 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-LookAtMyQuant-1.2GB | 4B | no disponible | `opgraph-packed-1` (MLX) | no disponible | 32 descargas, solo Apple Silicon |
-| Qwen3.5-4B (original) | 4B | no disponible | safetensors | no disponible | Modelo base oficial de Alibaba Qwen |
-| Cuantizaciones GGUF de 4 bits de modelos 4B | 4B | depende del modelo | GGUF | depende del modelo | Amplia, compatible con llama.cpp/Ollama |
-| Cuantizaciones MLX de 4 bits de modelos 4B | 4B | depende del modelo | safetensors MLX | depende del modelo | Ecosistema MLX estandar |
+| Modelo | Parametros | Tamano en disco | Matematicas (de 540) | KL (13 fuentes) | Licencia | Runtime |
+|---|---|---:|---:|---:|---|---|
+| Esta build (Qwen3.5-4B trellis) | 4B | 1,23 GB | 330 | 0,45 | No disponible | MLX (`lamq`) |
+| Bonsai 2 Ternary 4B (Prism ML) | 4B | 1,20 GB | 328 | 0,59 | No disponible | No disponible |
+| Qwen3.5-4B original (BF16) | 4B | 8,41 GB | 359 | 0,00 | No disponible | Multiples |
 
-La comparación directa con cuantizaciones convencionales es difícil porque este modelo usa un formato propietario y un runtime específico. Frente a una cuantización MLX de 4 bits típica (unos 2,3 GB para 4B), este modelo ocupa aproximadamente la mitad, a costa de un formato no estándar y de una degradación mayor (0,45 nats de KL).
+La comparativa se limita a los datos publicados por el autor. No hay informacion sobre otros modelos cuantizados a ~2 bits del mismo tamano ni sobre el rendimiento en tareas de codigo o instrucciones.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos solo se pueden cargar con el runtime `runtime_mlx/fast_q35.py` del repositorio LookAtMyQuant; no funcionan con llama.cpp, Ollama, vLLM ni transformers estándar.
-- Plataforma restringida: requiere macOS con Apple Silicon y las librerías `mlx` y `mlx_lm`; no hay soporte para Linux, Windows ni GPUs NVIDIA.
-- Licencia no disponible: no se especifica la licencia del modelo ni la del modelo base en la información proporcionada, lo que impide confirmar si el uso comercial está permitido. Verificar antes de cualquier despliegue en producción.
-- Idiomas: solo inglés según los metadatos; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
-- Degradación de calidad: 0,45 nats de KL y 330/540 en matemáticas indican una pérdida medible frente al modelo original; no es adecuado para tareas que exijan precisión alta sin validación adicional.
-- Riesgo de alucinación: inherente a los modelos de 4B y acentuado por la compresión extrema a 2,3 bits; requiere verificación de salidas en producción.
-- Sesgos: no documentados en la información disponible; se heredan los del modelo base Qwen3.5-4B, no analizados aquí.
-- Contexto: la longitud de contexto no se especifica en la información disponible; el formato empaquetado podría imponer límites adicionales no documentados.
-- Madurez: repositorio con 32 descargas, 0 likes y mantenido por un autor individual; sin garantías de soporte ni mantenimiento a largo plazo.
-- Dependencia del drafter: la aceleración reportada requiere descargar un segundo modelo (el drafter de 4 bits) y usar el script `bench_drafted.py`.
+- Calibracion centrada en matematicas: la destilacion y la calibracion priorizan soluciones matematicas; codigo, tool use y seguimiento de instrucciones no se evaluaron por separado.
+- Solo pesos de texto: se omite la torre de vision de 0,67 GB, por lo que no admite entradas de imagen.
+- Idioma: solo se declara ingles; el comportamiento en castellano no esta verificado.
+- Licencia no declarada: no se puede confirmar el uso comercial; conviene consultar la licencia del modelo base Qwen3.5-4B antes de desplegar.
+- Dependencia de runtime propietario: el formato `opgraph-packed-1` solo lo lee el runtime `lamq`; no es portable a vLLM, llama.cpp u Ollama.
+- Plataforma: orientado a Apple Silicon (MLX); sin soporte CUDA declarado.
+- Riesgo de alucinacion: inherente al modelo base y potencialmente amplificado por la cuantizacion agresiva a 2,3 bits por peso.
+- Perdida de calidad medible: 29 problemas matematicos menos que el original (330 frente a 359) y KL de 0,45 nats frente a 0.
+- Sesgos: no documentados en la model card; heredados del corpus de entrenamiento del modelo base.
+- Contexto: la longitud de contexto no se especifica en la informacion disponible; no se debe asumir la del modelo base sin verificacion.
+- Madurez: 86 descargas y 0 likes en el momento de la consulta; artefacto experimental sin validacion comunitaria amplia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shinmegamiboson/Qwen3.5-4B-LookAtMyQuant-1.2GB
-- Drafter asociado: https://huggingface.co/shinmegamiboson/Qwen3.5-4B-LookAtMyQuant-1.2GB-drafter
-- Repositorio LookAtMyQuant: https://github.com/ShinMegamiBoson/lookatmyquant
-- Página de la receta y resultados: https://lookatmyquant.pages.dev/2/
+- Drafter DSpine 4-bit: https://huggingface.co/shinmegamiboson/Qwen3.5-4B-LookAtMyQuant-1.2GB-drafter
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Receta LookAtMyQuant 2: https://lookatmyquant.com/2/
+- Runtime LookAtMyQuant (GitHub): https://github.com/ShinMegamiBoson/lookatmyquant

@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 17,
-  "downloads_30d": 187,
+  "downloads_30d": 189,
   "trending_score": 8,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Qwen3.8-27B-CIRU-ActiveFPX-PromptForge",
+  "renamed_at": "2026-12-06T08:37:19.458Z",
   "benchmarks": [],
   "sources": []
 }

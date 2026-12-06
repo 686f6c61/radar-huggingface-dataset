@@ -2,100 +2,112 @@
 
 ## Resumen
 
-ThaOCR-models es el repositorio índice de una familia de cinco modelos ONNX que, en conjunto, implementan una canalización completa de OCR para documentos en jemer (khmer) e inglés. Lo desarrolla el usuario Thareah y se publica bajo una licencia mixta que remite al README. El problema que resuelve es concreto: digitalizar documentos camboyanos y bilingües (facturas, formularios, cartas, carnés, exámenes) con un pipeline ligero que corre en CPU, en navegador mediante ONNX Runtime Web y en teléfono mediante ORT Mobile, sin depender de GPU.
+ThaOCR es una coleccion de seis modelos ONNX pequenos que convierten una foto o escaneo de un documento en un documento editable, con soporte nativo para jemer (khmer) e ingles. Lo desarrolla el usuario Thareah y se publica bajo una licencia mixta. El problema que resuelve es el OCR de documentos jemer, un idioma con poca cobertura en las herramientas OCR comerciales y de codigo abierto, incluyendo escritura a mano y texto bajo sellos oficiales.
 
-La propuesta no es un modelo único de lenguaje, sino un sistema por etapas: detección de layout (YOLO11n, 22 clases), detección de líneas de texto (DB con backbone PP-OCRv5 mobile), reconocimiento de línea (CRNN-CTC, jemer e inglés, 195 símbolos), clasificación tipográfica (familia, peso, inclinación y tamaño) y un pequeño Transformer de estructura que asigna rol, orden de lectura y nivel de lista a cada línea. Todos los pesos son ONNX de opset 17 y el manifiesto `models.json` de este repositorio enlaza las rutas relativas de las cinco etapas.
+La coleccion cubre todo el pipeline: dos detectores (regiones de pagina con YOLO11 nano de 2,61 M de parametros y lineas de texto con DB/PP-OCRv5 mobile de 1,17 M), un reconocedor CRNN+CTC de 4,76 M de parametros, y tres modelos auxiliares que reconstruyen tipografia, estructura y tablas. El conjunto completo pesa 55,7 MB (41,4 MB con el reconocedor int8) y esta pensado para ejecutarse en CPU de portatil, en navegador con ONNX Runtime Web o en telefono, sin GPU.
 
-Su relevancia ahora es la de un OCR de nicho idiomático: el jemer tiene poca cobertura en los OCR comerciales y este conjunto ofrece pesos pequeños (de 1,9 MB a 19 MB por etapa), entrenados con datos sintéticos y reales, y pensados para despliegue en el borde. No es un modelo generativo ni un LLM: es una cadena de visión por computador especializada en documentos.
+Es relevante ahora porque demuestra que un OCR de calidad para un idioma de bajos recursos puede desplegarse en hardware modesto con modelos de menos de 5 M de parametros, y porque publica cifras concretas de error (CER 0,23 % en jemer impreso, 0,84 % en ingles real, 12,8 % en escritura a mano real) sobre datos reales, no solo de laboratorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de cinco etapas: YOLO11n (layout), DB con backbone PP-OCRv5 mobile (detección de texto), CRNN-CTC (reconocimiento), CNN (tipografía) y Transformer pequeño (estructura) |
-| Parámetros totales | No disponible como cifra única; por etapa: layout YOLO11n 2,6 M; textdet 1,16 M; rec CRNN 4,76 M; font y structure no disponibles |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; el reconocedor procesa líneas de altura 48 y anchura dinámica `[N,1,48,W]` |
-| Tipos de cuantización | ONNX float y variante `_int8` para el reconocedor (19 MB frente a 4,8 MB) |
-| Idiomas soportados | Jemer (km) e inglés (en) |
-| Licencia | Mixta, ver README del repositorio (`license: other`, `license_name: mixed-see-readme`) |
-| Formato de pesos | ONNX (opset 17); el reconocedor incluye `.vocab.json`; versiones antiguas de layout en `.onnx` y `.pt` |
+| Arquitectura | Pipeline de 6 modelos ONNX: YOLO11 nano (layout), DB/PP-OCRv5 mobile (deteccion de lineas), CRNN+CTC (reconocimiento), mas clasificador de fuente, modelo de estructura y detector de tablas |
+| Parametros totales | 2,61 M (layout) + 1,17 M (deteccion) + 4,76 M (reconocimiento) + modelos auxiliares (parametros no disponibles individualmente) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto; entrada por lineas de altura 48 px) |
+| Tipos de cuantizacion | int8 disponible para el reconocedor (4,8 MB frente a 19,1 MB) |
+| Idiomas soportados | jemer (km), ingles (en), digitos y puntuacion |
+| Licencia | mixta (other / mixed); detalle en la seccion de licencia del README |
+| Formato de pesos | ONNX (opset 17) |
+| Tamano del repo | 0,4 GB |
+| Opset | 17 |
+| Descargas | 77 |
 
 ## Arquitectura y entrenamiento
 
-El layout se entrena con Ultralytics YOLO11 a resolución 1024, optimizador AdamW, programación coseno, mosaic 0,6 y sin volteo horizontal. La versión por defecto (`layout_yolo11n_v3_22cls`, 10,9 MB) parte de YOLO11n preentrenado en COCO y se afina sobre 18.000 páginas de entrenamiento y 1.100 de validación (10.000 nuevas del generador docgen v3 con la clase `decoration` y 8.000 de replay de la ronda 2), durante 37 épocas con lr0 6e-4; alcanza mAP50 0,972 y mAP50-95 0,842. Los datos mezclan páginas sintéticas camboyanas y estadounidenses, DocLayNet v2, PDFs reales en jemer con etiquetas heurísticas, firmas SignverOD, escaneos D4LA, CommonForms y hojas de examen generadas.
+El sistema es un pipeline modular de seis etapas, no un modelo unico. La deteccion de regiones de pagina usa YOLO11 nano afinado a 22 clases (texto, titulo, lista, tabla, sello, logo y 16 mas). La deteccion de lineas de texto usa una red DB basada en PP-OCRv5 mobile, afinada para jemer. El reconocimiento es una CRNN con decodificacion CTC sobre lineas de altura fija 48 px y anchura variable, con vocabulario propio en `crnn_m_v3_owner.vocab.json`. Los tres modelos restantes clasifican tipografia y tamano por linea, asignan rol y orden de lectura, y detectan filas y columnas de tablas.
 
-El detector de líneas (`db_ppocrv5_khmer_v2`, 4,8 MB) convierte el ONNX original de PP-OCRv5 mobile a PyTorch y afina el mapa de probabilidad con kernels DB encogidos (r = 0,4) para conservar el postprocesado unclip. Se entrena 20.000 iteraciones con batch 16 y aumento `--robust`, con pesos de pérdida 0,45 sintético / 0,20 PDF jemer / 0,35 DocLayNet; F1 final de 0,894 en sintético, 0,880 en DocLayNet y 0,697 en PDF jemer (0,690 en baja resolución). El reconocedor es un CRNN-CTC de arquitectura "M" (convoluciones 48-96-192-256, proyección 320, BiLSTM 2x256, 4,76 M de parámetros) que trabaja con líneas de altura 48, vocabulario de 195 símbolos y decodificación CTC voraz; se entrena con aumento fuerte (warp en GPU, inclinación, baja resolución, polaridad). La etapa de tipografía es una CNN sobre imagen gris de 32x256 que predice familia (29 familias jemer y latinas), peso, inclinación y tamaño em; la de estructura es un Transformer pequeño sobre las líneas de la página que asigna rol, inicio de párrafo, nivel de lista, viñeta y orden de lectura.
+Los datos de entrenamiento combinan datasets publicos y propios: `Thareah/khmer-handwriting`, `SoyVitou/khmer-handwritten-dataset-4.2k`, `bsmock/pubtables-1m` y `jbarrow/CommonForms`, ademas de paginas PDF jemer reales. El reconocedor se entreno sobre impreso, escritura a mano y texto bajo sellos oficiales. No se especifica en la informacion disponible el numero total de tokens ni si hubo RLHF/DPO (no aplica a un modelo de vision). La innovacion principal es la compresion extrema: todo el pipeline cabe en decenas de MB y corre en CPU, con pre y post-procesado en NumPy/OpenCV (letterbox + NMS, DB unclip, width bucketing + CTC).
 
 ## Capacidades
 
-- Detección de layout documental con 22 clases de región: texto, título, cabecera de sección, lista, tabla, figura, pie de figura, encabezado, pie de página, número de página, nota al pie, fórmula, firma, sello, logotipo, código QR, código de barras, fotografía, escritura manual, casilla, campo de formulario y decoración.
-- Detección de líneas de texto con entrada de altura y anchura variables (múltiplos de 32).
-- Reconocimiento de texto impreso en jemer e inglés, incluidos dígitos y puntuación, con 195 símbolos en el vocabulario.
-- Clasificación tipográfica por línea: familia (29 familias jemer y latinas), peso, inclinación y tamaño em.
-- Reconstrucción de estructura de página: rol de línea, inicio de párrafo, nivel de lista, viñeta y orden de lectura.
-- Ejecución en CPU, en navegador (ONNX Runtime Web) y en teléfono (ORT Mobile).
-- No dispone de tool calling, razonamiento multi-paso, agentes ni modo de pensamiento: es un pipeline de visión, no un modelo generativo.
+- Reconocimiento de texto jemer e ingles en el mismo modelo, incluyendo digitos y puntuacion.
+- Lectura de texto impreso y manuscrito, tambien bajo sellos oficiales.
+- Deteccion de regiones de pagina con 22 clases (texto, titulo, lista, tabla, sello, logo, etc.).
+- Deteccion de lineas de texto individuales.
+- Clasificacion de tipografia y tamano por linea.
+- Asignacion de rol y orden de lectura por linea.
+- Deteccion de estructura de tablas (filas y columnas).
+- Reconstruccion de documento editable a partir de la foto o escaneo.
+- Ejecucion en CPU, navegador (ONNX Runtime Web) y telefono, sin GPU.
+- No soporta tool calling ni agentes: es un pipeline de vision, no un LLM.
 
 ## Casos de uso
 
-- Digitalización de facturas y recibos camboyanos: el detector de layout localiza tablas, importes y sellos, y el reconocedor extrae el texto jemer e inglés línea a línea para volcarlo a un sistema contable.
-- Procesamiento de formularios y carnés de identidad: las clases `form_field`, `checkbox`, `qr_code` y `barcode` permiten segmentar campos y validar su contenido con el OCR de línea.
-- Archivado de PDFs escaneados en jemer: el pipeline completo convierte páginas escaneadas en texto estructurado con orden de lectura, útil para bibliotecas y administraciones públicas.
-- Digitalización de hojas de examen: el layout incluye la clase de hoja de examen y la etapa de estructura marca el orden de lectura, lo que facilita la corrección asistida.
-- Extracción de datos en el navegador: al ser ONNX y ejecutarse con ONNX Runtime Web, permite OCR en cliente sin enviar documentos a un servidor, útil para aplicaciones de privacidad.
-- OCR en dispositivos móviles sin conectividad: con ORT Mobile y pesos de 1,9 a 19 MB, se puede integrar en aplicaciones de campo para leer documentos en zonas con red limitada.
-- Análisis de maquetación para edición: la etapa de tipografía (familia, peso, inclinación, tamaño) permite reconstruir el estilo de un documento para reeditarlo o generar versiones accesibles.
+- Digitalizacion de documentos oficiales jemer: el pipeline detecta regiones, lineas y sellos, y reconstruye el documento editable; adecuado para administraciones que manejan comunicados del Ministerio de Asuntos Exteriores de Camboya, como el ejemplo del README (905x1280 px, 13 bloques, 28 lineas, 1,71 s en CPU de portatil).
+- Conversion de formularios escaneados a datos estructurados: el detector de tablas y el modelo de estructura permiten extraer filas y columnas de tablas escaneadas, como el ejemplo del ICDAR 2013 table competition incluido en el README.
+- OCR en navegador sin instalacion: la app web descarga los modelos una vez, los cachea y ejecuta todo en el dispositivo con ONNX Runtime Web, util para usuarios que no pueden subir documentos a un servidor por privacidad.
+- Digitalizacion en telefono: con 55,7 MB (41,4 MB int8) el conjunto cabe en un dispositivo movil y permite capturar documentos con la camara y obtener texto editable al instante.
+- Procesamiento por lotes en servidor modesto: el backend expone un endpoint `/process` que devuelve bloques, documento y tiempos por etapa, util para pipelines de digitalizacion masiva sin GPU.
+- Preservacion de patrimonio documental jemer: el reconocimiento de escritura a mano (CER 12,8 % en datos reales) permite transcribir manuscritos y archivos historicos que las herramientas comerciales no cubren.
+- Extraccion de texto bajo sellos: el reconocedor lee texto bajo sellos oficiales, escenario frecuente en documentos administrativos de Camboya.
 
 ## Benchmarks y rendimiento
 
-| Etapa / modelo | Métrica | Valor |
+| Modelo / etapa | Metrica | Resultado |
 |---|---|---|
-| Layout v2 round 1 (YOLO11s, 21 clases) | mAP50 / mAP50-95 | 0,964 / 0,834 |
-| Layout v2 round 2 (YOLO11s, 21 clases) | mAP50 / mAP50-95 | 0,962 / 0,834 |
-| Layout v2 nano (YOLO11n, 21 clases) | mAP50 / mAP50-95 | 0,956 / 0,798 |
-| Layout v3 nano (YOLO11n, 22 clases, por defecto) | mAP50 / mAP50-95 | 0,972 / 0,842 |
-| Textdet v2 (DB, PP-OCRv5 mobile) | F1 sintético | 0,894 |
-| Textdet v2 | F1 DocLayNet | 0,880 |
-| Textdet v2 | F1 PDF jemer | 0,697 (0,690 en baja resolución) |
-
-No se han publicado resultados de benchmarks del reconocedor CRNN ni de las etapas de tipografía y estructura en la información disponible.
+| Layout (YOLO11 nano, 22 clases) | mAP50-95 | 0,843 |
+| Deteccion de lineas (DB, PP-OCRv5 mobile) | F1 en paginas PDF jemer reales | 0,877 |
+| Reconocedor (CRNN+CTC) | CER jemer impreso | 0,23 % |
+| Reconocedor (CRNN+CTC) | CER ingles real | 0,84 % |
+| Reconocedor (CRNN+CTC) | CER escritura a mano real | 12,8 % |
+| Pipeline completo (ejemplo README) | Tiempo en CPU de portatil | 1,71 s por pagina |
+| Pipeline completo (ejemplo README) | Confianza media de lectura | 97,9 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ejecutarse en ONNX Runtime sobre CPU, no requiere VRAM; en GPU el conjunto completo ocupa menos de 100 MB de memoria (suma de pesos de 10,9 + 4,8 + 19 + 1,9 + 4,0 MB, aproximadamente 41 MB en float y menos con la variante `_int8` del reconocedor).
-- GPU recomendadas: no necesarias; cualquier GPU con soporte CUDA para onnxruntime-gpu acelera la inferencia, pero el diseño apunta a CPU.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles; el reconocedor `_int8` de 4,8 MB está pensado para ese escenario.
-- Opciones de despliegue: onnxruntime (CPU y GPU), ONNX Runtime Web en navegador, ORT Mobile en teléfono; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: no aplica; los modelos estan disenados para CPU y no requieren GPU.
+- GPU recomendadas: no necesarias; cualquier GPU puede acelerar ONNX Runtime, pero no es requisito.
+- Cabe en GPU consumer: si, aunque el diseno objetivo es CPU, navegador y telefono.
+- Tamano en disco: 55,7 MB el conjunto completo; 41,4 MB con el reconocedor int8.
+- Opciones de despliegue: `onnxruntime` en Python, ONNX Runtime Web en navegador, backend propio con endpoint `/process`, y descarga via `huggingface_hub`.
+- Latencia: 1,71 s por pagina de 905x1280 px en CPU de portatil (ejemplo del README); throughput no disponible.
+- Memoria: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThaOCR-models | Pipeline OCR por etapas (ONNX) | Jemer, inglés | Imagen de página; líneas de altura 48 y anchura dinámica | Mixta, ver README | Hugging Face, cinco repos de etapa |
-| PaddleOCR (PP-OCRv5) | Pipeline OCR (detección + reconocimiento) | Multilingüe, incluido jemer en variantes | Imagen de página | Apache 2.0 (según versión) | Hugging Face y GitHub |
-| Tesseract | OCR clásico | Multilingüe con paquetes de idioma | Imagen de página | Apache 2.0 | GitHub y distribuciones |
-| DocTR | Pipeline OCR (detección + reconocimiento) | Principalmente latino | Imagen de página | Apache 2.0 | GitHub y Hugging Face |
+| ThaOCR | 2,61 M + 1,17 M + 4,76 M (+ auxiliares) | jemer, ingles | lineas de 48 px de alto | mixta | Hugging Face, ONNX |
+| PP-OCRv5 mobile (base de deteccion) | 1,17 M (detector) | multilingue | variable | Apache 2.0 (PaddlePaddle) | Hugging Face / PaddleOCR |
+| Tesseract | no disponible | multilingue | variable | Apache 2.0 | open source |
+| EasyOCR | no disponible | multilingue | variable | Apache 2.0 | open source |
 
-La comparación es orientativa: ThaOCR se especializa en jemer con un layout de 22 clases y etapas de tipografía y estructura que PaddleOCR, Tesseract y DocTR no ofrecen de serie; a cambio, su comunidad es mínima (0 descargas y 0 likes en el momento de la consulta) y su licencia mixta exige revisión legal antes de uso comercial.
+No se dispone de datos de benchmarks comparativos directos con Tesseract o EasyOCR en la informacion proporcionada; las cifras de ThaOCR son sobre sus propios conjuntos de evaluacion.
 
 ## Limitaciones y advertencias
 
-- El reconocedor y el detector están entrenados para jemer e inglés; no se documenta soporte de otros idiomas.
-- El F1 del detector de líneas en PDFs jemer reales es de 0,697, notablemente inferior al de datos sintéticos (0,894) y DocLayNet (0,880): cabe esperar errores en escaneos reales de baja calidad.
-- El reconocedor usa decodificación CTC voraz, sin modelo de lenguaje de corrección; es probable que aparezcan errores en texto manuscrito y en líneas muy degradadas.
-- La licencia es mixta y remite al README (`license: other`, `license_name: mixed-see-readme`); es imprescindible revisar los términos de cada etapa antes de un uso comercial.
-- El repositorio no tiene descargas ni likes y se creó en noviembre de 2026 según los metadatos; la validación externa es inexistente.
-- No es un modelo generativo: no razona, no responde preguntas ni admite tool calling; cualquier uso conversacional requiere un LLM adicional.
-- Riesgo de alucinación no aplicable en el sentido de un LLM, pero sí de falsos positivos en la detección de regiones y en la transcripción de caracteres.
-- La etapa de estructura es un Transformer pequeño sobre las líneas de la página; su calidad depende de que la detección de líneas previa sea correcta.
+- El CER en escritura a mano real es alto (12,8 %), muy superior al de impreso (0,23 %); no es fiable para manuscritos sin revision humana.
+- El reconocimiento esta limitado a jemer e ingles; no cubre otros idiomas.
+- La licencia es mixta y requiere revisar la seccion de licencia del README antes de uso comercial; no es una licencia estandar como Apache o MIT.
+- El pipeline depende de varios modelos y de codigo de pre/post-procesado del backend (`backend/app/services/stages/`); no es un unico modelo autonomo.
+- Riesgo de alucinacion en el sentido de errores de reconocimiento (caracteres mal leidos), especialmente en imagenes de baja calidad o bajo sellos.
+- Los benchmarks publicados son sobre conjuntos propios y ejemplos concretos; no hay evaluacion independiente disponible.
+- El modelo de layout tiene 22 clases; clases no representadas en entrenamiento pueden clasificarse mal.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es exclusivamente un pipeline OCR.
 
 ## Enlaces
 
-- Repositorio índice en Hugging Face: https://huggingface.co/Thareah/ThaOCR-models
-- Etapa de layout: https://huggingface.co/Thareah/ThaOCR-layout
-- Etapa de detección de texto: https://huggingface.co/Thareah/ThaOCR-textdet
-- Etapa de reconocimiento: https://huggingface.co/Thareah/ThaOCR-rec
-- Etapa de tipografía: https://huggingface.co/Thareah/ThaOCR-font
-- Etapa de estructura: https://huggingface.co/Thareah/ThaOCR-structure
+- Hugging Face: https://huggingface.co/Thareah/ThaOCR-models
+- Ejemplo visual del pipeline: https://huggingface.co/Thareah/ThaOCR-models/resolve/main/docs/hero.webp
+- Modelo de layout: https://huggingface.co/Thareah/ThaOCR-models/blob/main/layout/layout_v3_n_22cls.onnx
+- Detector de lineas: https://huggingface.co/Thareah/ThaOCR-models/blob/main/textdet/db_v2.onnx
+- Reconocedor: https://huggingface.co/Thareah/ThaOCR-models/blob/main/rec/crnn_m_v3_owner.onnx
+- Reconocedor int8: https://huggingface.co/Thareah/ThaOCR-models/blob/main/rec/crnn_m_v3_owner_int8.onnx
+- Modelo base de deteccion: https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det
+- Modelo base de layout: https://huggingface.co/Ultralytics/YOLO11
+- Dataset de escritura a mano: https://huggingface.co/datasets/Thareah/khmer-handwriting
+- Dataset de escritura a mano 4.2k: https://huggingface.co/datasets/SoyVitou/khmer-handwritten-dataset-4.2k
+- Dataset de tablas: https://huggingface.co/datasets/bsmock/pubtables-1m
+- Dataset de formularios: https://huggingface.co/datasets/jbarrow/CommonForms

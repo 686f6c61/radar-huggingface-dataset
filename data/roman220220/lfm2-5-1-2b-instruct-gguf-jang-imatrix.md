@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF del modelo LFM2.5-1.2B-Instruct de Liquid AI, publicada por el usuario roman220220 (IPSupport LLC). No se trata de un modelo nuevo, sino de una conversión a formato GGUF para llama.cpp y Ollama del modelo base de 1,17 mil millones de parámetros, con una asignación de bits no uniforme bautizada como "JANG-mixed" y una importance matrix calculada sobre un corpus real amplio. El objetivo es reducir el peso de 2,34 GB (F16) a 0,84 GB manteniendo la perplexity prácticamente intacta (+1,1 % sobre wikitext-2).
+LFM2.5-1.2B-Instruct-GGUF-jang-imatrix es una cuantizacion GGUF del modelo LFM2.5-1.2B-Instruct desarrollado por Liquid AI, publicada por el usuario roman220220 (IPSupport LLC). El modelo base es un modelo de chat de 1.2B parametros disenado para ejecucion en dispositivo ("on-device") que emplea una arquitectura hibrida: 10 de sus 16 capas usan convoluciones cortas con compuerta ("gated short convolutions") y las 6 restantes usan atencion completa GQA con QK-layernorm. Esta version cuantizada aplica una asignacion de bits mixta (JANG-mixed) junto con una importance matrix (imatrix) calculada sobre un corpus amplio, con el objetivo de preservar la calidad del modelo original reduciendo drasticamente el tamano del archivo.
 
-El modelo base es un transformer híbrido: 10 de sus 16 capas usan convoluciones cortas con puerta (gated short convolutions) y las 6 restantes emplean atención GQA completa con QK-layernorm. Está pensado para inferencia en dispositivo (on-device) y para entornos con recursos limitados, lo que explica el interés de una cuantización tan agresiva en tamaño pero selectiva en precisión.
+El resultado es un unico archivo GGUF de 0.84 GB frente a los 2.34 GB del modelo en F16, con un incremento de perplejidad en wikitext-2 de solo el 1.1% (de 17.87 a 18.07). Esta pensado para su uso con llama.cpp, Ollama y el runtime LLMTray en Windows y macOS, lo que lo convierte en una opcion practica para desplegar un modelo conversacional de 1.2B en hardware de consumo, CPU o GPUs modestas.
 
-Su relevancia actual es doble: por un lado, demuestra una receta de cuantización reproducible (imatrix + tipos por tensor) aplicable a modelos pequeños; por otro, ofrece una vía práctica para ejecutar un chat de 1,2 B en CPU, GPU de gama baja o Apple Silicon sin renunciar apenas a calidad respecto al original en F16.
+La relevancia de esta ficha radica en que muestra una tecnica de cuantizacion selectiva que va mas alla del `Q4_K_M` estandar: asigna mayor precision a las capas de atencion y a los embeddings, y menor a las proyecciones feed-forward, manteniendo las convoluciones en un punto intermedio. Es un ejemplo util de como la asignacion de bits por tipo de tensor puede mejorar la relacion calidad/tamano en modelos hibridos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 10 de 16 capas con convoluciones cortas con puerta; 6 capas con atención GQA completa y QK-layernorm |
-| Parametros totales | 1.170.340.608 (~1,17 B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con mezcla JANG: Q8_0 (atención completa q/k/v/output y token_embd), Q6_K (shortconv.in_proj/out_proj), Q4_K_M (ffn_gate/up/down), F32 (shortconv.conv y normas) |
-| Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (llama.cpp / Ollama) |
+| Arquitectura | Transformer hibrido: 10 capas de convolucion corta con compuerta + 6 capas de atencion completa GQA con QK-layernorm |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF con mezcla JANG: Q8_0 (atencion y embeddings), Q6_K (proyecciones de convolucion), Q4_K_M (feed-forward), F32 (kernels de convolucion y normas) |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | GGUF (llama.cpp), con Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer híbrido de 16 capas. Diez de ellas sustituyen la atención por convoluciones cortas con puerta (gated short convolutions) de 3 taps, mientras que las seis restantes mantienen atención completa con Grouped Query Attention (GQA) y QK-layernorm. Esta combinación busca reducir el coste computacional y de memoria de la atención en modelos pequeños sin perder capacidad de modelado de contexto. Los embeddings de tokens están atados (tied) a la cabeza de salida.
+El modelo base LFM2.5-1.2B-Instruct de Liquid AI emplea una arquitectura hibrida que combina dos mecanismos: 10 de las 16 capas utilizan convoluciones cortas con compuerta (gated short convolutions), mientras que las 6 restantes emplean atencion completa con Grouped Query Attention (GQA) y QK-layernorm. Esta combinacion busca reducir el coste computacional de la atencion en la mayoria de capas manteniendo capacidad de modelado global en una minoria. Los detalles sobre el numero de tokens de entrenamiento, la composicion del dataset y si se aplicaron tecnicas de RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-Sobre el proceso de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO, etc.) no se proporciona información en la documentación disponible. Lo que sí se documenta es la receta de cuantización aplicada aquí: se calculó una importance matrix con `llama-imatrix` sobre 200 fragmentos del corpus `calibration_datav3` de bartowski (código, prosa, datos factuales y multilingüe), ejecutado en una única RTX 4090. La asignación de bits es selectiva: los tensores más sensibles (atención completa y embeddings) se mantienen en Q8_0, las proyecciones de entrada/salida de las convoluciones en Q6_K, el feed-forward en Q4_K_M y los kernels de convolución y las normas en F32 sin tocar. El resultado son 0,84 GB frente a los 2,34 GB del F16.
+La cuantizacion realizada por roman220220 introduce dos innovaciones sobre un `Q4_K_M` estandar. Primero, calcula una importance matrix con `llama-imatrix` sobre 200 fragmentos del corpus `calibration_datav3` de bartowski (codigo, prosa, datos factuales y contenido multilingue), ejecutado en una RTX 4090. Segundo, aplica una asignacion de precision por tipo de tensor: las 6 capas de atencion completa y los embeddings (atados a la cabeza de salida) se mantienen en Q8_0; las proyecciones de entrada y salida de las convoluciones cortas pasan a Q6_K; las proyecciones feed-forward (gate, up, down) de las 16 capas usan el preset base Q4_K_M; y los kernels de convolucion (3 taps) y las normas se mantienen en F32 sin tocar. El pipeline utilizado esta documentado en el repositorio `rromenskyi/quant-ternary`, en el script `lfm2-quant/poc/lfm2_gguf_pipeline.sh`.
 
 ## Capacidades
 
-- Generación de texto conversacional: el repositorio incluye un `Modelfile` de Ollama con los parámetros de muestreo recomendados por Liquid AI (temperature 0,1, top_k 50, top_p 0,1, repetition penalty 1,05).
-- Conversación multi-turno: el GGUF conserva la plantilla de chat jinja de LFM2, aplicable con `--jinja` en llama.cpp o directamente en versiones recientes de Ollama.
-- Tool calling / function calling: la model card advierte de que no hay un `RENDERER`/`PARSER` dedicado de LFM2 en Ollama y que, si los tokens de llamada a herramientas se filtran como texto plano, conviene recurrir a llama.cpp con `--jinja`.
-- Capacidades multilingües: no disponibles en la información proporcionada (aunque el corpus de calibración de la imatrix incluía material multilingüe, eso no implica capacidades del modelo).
-- Ejecución local en CPU, GPU de gama baja y Apple Silicon: es la capacidad principal que habilita esta cuantización, dado su tamaño de 0,84 GB.
+- Generacion de texto conversacional multi-turno, orientada a chat.
+- Razonamiento basico y respuesta a instrucciones, segun el modelo base Instruct.
+- Generacion de codigo y procesamiento de prosa, dado que el corpus de calibracion incluye codigo.
+- Soporte de tool calling / function calling a traves de la plantilla de chat jinja del modelo (se recomienda usar `--jinja` en llama.cpp para evitar que los tokens de herramienta se filtren como texto plano).
+- Capacidades multilingues: el corpus de calibracion incluye contenido multilingue, aunque los idiomas concretos soportados no estan disponibles.
+- Ejecucion local en CPU, GPU y ARM64 mediante llama.cpp, Ollama y LLMTray.
+- Compatibilidad con endpoints compatibles con OpenAI a traves de LLMTray.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido ("thinking mode") en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de chat locales en portátil: con 0,84 GB de pesos, el modelo se ejecuta íntegramente en RAM o VRAM de un portátil corriente mediante Ollama o llama.cpp, sin necesidad de conexión a internet, lo que lo hace adecuado para aplicaciones que requieren privacidad de datos.
-- Clasificación y etiquetado de texto en pipelines batch: por su tamaño reducido permite procesar grandes volúmenes de documentos en CPU con un coste por token muy bajo, usando prompts de clasificación.
-- Generación de texto asistida en editores y herramientas de escritorio: integrable como backend local de autocompletado o reescritura, sin depender de APIs externas.
-- Prototipado rápido de agentes conversacionales: sirve como modelo de pruebas para validar plantillas de chat, flujos multi-turno y esquemas de tool calling antes de escalar a modelos mayores.
-- Despliegue en entornos embebidos o edge con hardware modesto: la combinación de cuantización Q4_K_M con capas sensibles en Q8_0 permite ejecutarlo en dispositivos con poca memoria.
-- Evaluación comparativa de recetas de cuantización: este repositorio es útil como referencia para medir el impacto de una mezcla JANG + imatrix frente a un Q4_K_M estándar, usando la tabla de perplexity incluida.
-- Servicio de API compatible con OpenAI en local: mediante LLMTray o llama-server, se puede exponer el modelo como endpoint local para herramientas que esperan la interfaz de OpenAI.
+- Chat local en dispositivos de consumo: el archivo de 0.84 GB permite ejecutar un modelo conversacional en portatiles sin GPU dedicada o con GPUs integradas, usando llama.cpp u Ollama, manteniendo la conversacion en el dispositivo sin enviar datos a la nube.
+- Asistente de codigo en el editor: al soportar tool calling mediante la plantilla jinja, puede integrarse en flujos de autocompletado o explicacion de fragmentos de codigo, con la ventaja de que el corpus de calibracion incluye codigo y preserva mejor ese dominio.
+- Prototipado rapido de aplicaciones de IA: al exponer una API compatible con OpenAI a traves de LLMTray, sirve como backend local para probar integraciones antes de migrar a modelos mayores o a servicios en la nube.
+- Despliegue en entornos con recursos limitados: su tamano reducido y la posibilidad de ejecucion en CPU lo hacen adecuado para dispositivos edge, Raspberry Pi o contenedores con poca memoria, donde un modelo de 7B no cabria.
+- Generacion de respuestas en asistentes de atencion al cliente de bajo volumen: el modelo puede gestionar conversaciones multi-turno simples; sin embargo, la longitud de contexto no esta documentada, por lo que conviene validar el limite real antes de usarlo en produccion.
+- Educacion y experimentacion con cuantizacion: el repositorio documenta la receta exacta de asignacion de bits e imatrix, lo que lo convierte en un caso de estudio practico para investigadores que quieran replicar la tecnica en otros modelos hibridos.
+- Traduccion y procesamiento de texto multilingue ligero: aunque los idiomas no estan listados, el corpus de calibracion multilingue sugiere cierta cobertura; es recomendable evaluar el rendimiento por idioma antes de usarlo en este escenario.
 
 ## Benchmarks y rendimiento
 
-La única medición publicada en la información disponible es la perplexity sobre wikitext-2 (test), calculada con `llama-perplexity` sobre 40 fragmentos de 512 tokens:
+La model card proporciona unicamente mediciones de perplejidad en wikitext-2 (40 fragmentos de 512 tokens, `llama-perplexity`), comparando F16 frente a esta cuantizacion con la misma cadena de herramientas GGUF:
 
-| Version | Tamano | PPL (wikitext-2) |
+| Modelo | Tamano | Perplejidad (wikitext-2) |
 |---|---|---|
-| F16 | 2,34 GB | 17,87 ± 0,55 |
-| Q4_K_M jang (este modelo) | 0,84 GB | 18,07 ± 0,55 (+1,1 %) |
+| F16 | 2.34 GB | 17.87 ± 0.55 |
+| Esta cuantizacion (Q4_K_M jang) | 0.84 GB | 18.07 ± 0.55 (+1.1%) |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-1,5 GB para los pesos en Q4_K_M/JANG, más el overhead de la ventana de contexto. El archivo ocupa 0,84 GB en disco.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre. Funciona en RTX 3060/4060 y superiores, así como en GPUs integradas modernas. La cuantización se generó en una RTX 4090, pero no es necesario ese hardware para la inferencia.
-- Compatibilidad con GPU de consumo: sí, cabe holgadamente en cualquier GPU de consumo actual e incluso en CPU pura o Apple Silicon.
-- Opciones de despliegue: llama.cpp (`llama-server -m ... -ngl 99 --jinja`), Ollama mediante el `Modelfile` incluido, y LLMTray en macOS (aunque para Apple Silicon el autor recomienda la variante MLX, `roman220220/LFM2.5-1.2B-Instruct-gptq-mlx-jang`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: al tratarse de un archivo de 0.84 GB, la VRAM necesaria es de aproximadamente 1 GB para los pesos, mas el espacio para el contexto KV; en la practica, entre 1.5 y 2.5 GB dependiendo de la longitud de contexto y del backend.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; se ha validado el proceso de cuantizacion en una RTX 4090, aunque para inferencia basta con GPUs mucho menores.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1050 Ti en adelante, RTX 3050, RTX 4060, etc.) e incluso en GPUs integradas con suficiente memoria compartida.
+- Ejecucion en CPU: si, mediante llama.cpp y Ollama; el modelo esta pensado para ejecucion on-device y soporta x64 y ARM64.
+- Opciones de despliegue: llama.cpp (`llama-server -m ... -ngl 99 --jinja`), Ollama (mediante el Modelfile incluido), LLMTray para Windows y macOS, y el runtime MLX a traves del hermano `LFM2.5-1.2B-Instruct-gptq-mlx-jang` para macOS.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks para establecer una comparativa cuantitativa con alternativas de la misma categoría (modelos de ~1-2 B orientados a ejecución local, como la familia Qwen2.5-1.5B, Llama-3.2-1B o Gemma-2-2B). Lo único comparable de forma fiable con la información disponible es la propia variante F16 del mismo modelo:
-
-| Modelo | Parametros | Tamano en disco | PPL wikitext-2 | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM2.5-1.2B-Instruct F16 (base) | 1,17 B | 2,34 GB | 17,87 ± 0,55 | LFM Open License v1.0 | safetensors (bf16) |
-| Este modelo (GGUF JANG + imatrix) | 1,17 B | 0,84 GB | 18,07 ± 0,55 | LFM Open License v1.0 | GGUF |
+| LFM2.5-1.2B-Instruct-GGUF-jang-imatrix (este) | 1.17B | No disponible | lfm1.0 | GGUF (0.84 GB) | Cuantizacion JANG + imatrix, PPL 18.07 en wikitext-2 |
+| LFM2.5-1.2B-Instruct (base, F16) | 1.17B | No disponible | lfm1.0 | safetensors/bf16 (2.34 GB) | Modelo original de Liquid AI, PPL 17.87 en wikitext-2 |
+| LFM2.5-1.2B-Instruct-gptq-mlx-jang | 1.17B | No disponible | lfm1.0 | GPTQ/MLX | Version para macOS con GPTQ, mismo principio de asignacion de bits |
+| Modelos comparables de ~1B (p. ej. Llama 3.2 1B, Qwen2.5 1.5B) | ~1-1.5B | No disponible | varía | varía | No se dispone de datos de rendimiento comparativo en la informacion proporcionada |
 
-Comparativa con otras familias de modelos: no disponible.
+La comparativa con modelos de otras familias no puede completarse con datos de rendimiento porque no se han publicado benchmarks estandar en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Este repositorio es una conversión cuantizada de un modelo de terceros: IPSupport LLC no entrenó el modelo y declina toda responsabilidad sobre sus salidas o comportamiento.
-- La cuantización introduce una degradación medible de calidad: +1,1 % de perplexity sobre wikitext-2 respecto al F16. En tareas sensibles a la precisión numérica (matemáticas, razonamiento complejo) el efecto podría ser mayor.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se documentan mitigaciones específicas.
-- Posible fuga de tokens de tool calling como texto plano en Ollama, por la ausencia de un `RENDERER`/`PARSER` dedicado para LFM2. El autor recomienda usar llama.cpp con `--jinja` como alternativa.
-- Longitud de contexto e idiomas soportados: no documentados en la información disponible, lo que dificulta planificar despliegues con requisitos concretos de ventana o cobertura lingüística.
-- Licencia: LFM Open License v1.0 (etiquetada como "other"). Conviene revisar el archivo `LICENSE` del repositorio antes de un uso comercial, ya que la model card no detalla las condiciones específicas.
-- El repositorio tiene 0 descargas y 0 "likes", por lo que no cuenta con validación de la comunidad ni métricas de uso independientes.
-- No se ha verificado el rendimiento en producción más allá de la medición de perplexity reportada por el autor.
+- Es una cuantizacion de terceros: IPSupport LLC no entreno el modelo y no se responsabiliza de sus salidas ni del contenido generado; se distribuye "tal cual", sin garantia de ningun tipo.
+- La licencia lfm1.0 (etiquetada como "other") puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE del modelo base antes de desplegarlo en produccion.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que limita la planificacion de aplicaciones que dependan de ventanas largas.
+- Los idiomas soportados no estan listados; el rendimiento fuera del ingles (y posiblemente de otros idiomas del corpus de calibracion) es incierto.
+- Riesgo de alucinacion inherente a un modelo de 1.2B: su capacidad de razonamiento y de mantener precision factual es limitada en comparacion con modelos mayores.
+- En Ollama no se conoce un RENDERER/PARSER dedicado para LFM2; si los tokens de tool calling se filtran como texto plano, se recomienda usar llama.cpp con `--jinja` como alternativa.
+- Esta cuantizacion no incorpora la correccion de Hessian de GPTQ; es una asignacion de bits JANG sobre la rejilla k-quant de llama.cpp, por lo que no debe compararse directamente con la version GPTQ/MLX.
+- El modelo base esta disenado para ejecucion on-device y chat; no se documentan capacidades de vision, audio ni agentes complejos de multiples pasos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/roman220220/LFM2.5-1.2B-Instruct-GGUF-jang-imatrix
-- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
-- Variante MLX/GPTQ del mismo autor: https://huggingface.co/roman220220/LFM2.5-1.2B-Instruct-gptq-mlx-jang
-- LLMTray (aplicación local de IA para macOS): https://www.ipsupport.us/llmtray/
+- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/roman220220/LFM2.5-1.2B-Instruct-GGUF-jang-imatrix
+- Modelo base en Hugging Face: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Version GPTQ/MLX para macOS: https://huggingface.co/roman220220/LFM2.5-1.2B-Instruct-gptq-mlx-jang
+- LLMTray para Windows (repositorio): https://github.com/ipsupport-llc/llmtray-windows
+- LLMTray (sitio web): https://www.ipsupport.us/llmtray/
 - IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/
-- Repositorio del pipeline de cuantización: https://github.com/rromenskyi/quant-ternary
-- Licencia del modelo base: LFM Open License v1.0 (archivo `LICENSE` en el repositorio)
+- Pipeline de cuantizacion: https://github.com/rromenskyi/quant-ternary
+- LLMTray en Microsoft Store: https://apps.microsoft.com/detail/9NPT1456KS29

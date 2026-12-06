@@ -2,94 +2,91 @@
 
 ## Resumen
 
-H3 Larry Battle JOKER es un adaptador LoRA experimental publicado por el usuario moe-kill sobre el modelo base MiniMaxAI/MiniMax-H3, un modelo orientado a la generación de vídeo (etiqueta «video-generation»). El adaptador está diseñado específicamente para producir movimiento de combate más rápido y denso, así como secuencias de acción encadenadas. El repositorio fue creado el 4 de octubre de 2026 y ocupa 1,1 GB.
+H3 Larry Battle JOKER es un LoRA fusionado de caracter experimental para el modelo base MiniMaxAI/MiniMax-H3, orientado a la generacion de video con movimiento de combate rapido y secuencias de accion encadenadas. Lo publica el usuario moe-kill en Hugging Face y no se trata de un modelo fundacional, sino de un adaptador que modifica el comportamiento del modelo base en la sintesis de movimiento. Su relevancia es acotada: sirve como ejemplo de composicion de LoRAs de terceros (merge) sobre un modelo de video, no como modelo de proposito general.
 
-No se trata de un modelo de lenguaje, sino de un «merge» (fusión) de tres LoRA preexistentes: Larry Turbo LoRA (peso 1.0, autoría de larryvrh), JOKER141 Combat Base V2 (peso 1.0) y JOKER141 Motion Repair V2 (peso 0.3). El autor recomienda aplicar el adaptador con una fuerza de 1.0. El propósito declarado es acelerar y densificar el movimiento marcial en las animaciones generadas.
+El repositorio ocupa 1.1 GB, coherente con un adaptador LoRA mas que con un modelo completo. La model card documenta la receta de fusion: Larry Turbo LoRA a intensidad 1.0, JOKER141 Combat Base V2 a 1.0 y JOKER141 Motion Repair V2 a 0.3, con fuerza de LoRA recomendada de 1.0. No se publican especificaciones de arquitectura, contexto ni idiomas.
 
-Su relevancia ahora es limitada y sobre todo experimental: en el momento de la consulta acumula 0 descargas y 0 «likes», la model card es muy escueta y no publica arquitectura del modelo base, número de parámetros, datos de entrenamiento ni resultados de evaluación. Sirve, por tanto, como ejemplo práctico de encadenamiento de LoRA para control de movimiento en vídeo generativo, pero no como componente listo para producción.
+La informacion disponible es escasa y de naturaleza experimental, por lo que muchos campos de esta ficha se marcan como no disponibles. El uso previsto es la generacion de video de combate dentro del ecosistema MiniMax H3, y su licencia es "other", heredando las condiciones de los modelos y LoRAs originales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (adaptador LoRA sobre MiniMaxAI/MiniMax-H3; la arquitectura del modelo base no está documentada en la información disponible) |
-| Parámetros totales | No disponible (el repositorio ocupa 1,1 GB, pero no se indica el número de parámetros) |
-| Parámetros activos | No aplica / no disponible (no se declara que el modelo base sea MoE) |
-| Longitud de contexto | No aplica / no disponible (modelo de generación de vídeo, no de texto) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | other (licencia personalizada; deben respetarse además las licencias de los LoRA originales y del modelo base) |
-| Formato de pesos | No disponible |
+| Arquitectura | LoRA fusionado sobre MiniMaxAI/MiniMax-H3 (arquitectura del modelo base no disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (sujeta a las licencias de los modelos y LoRAs originales) |
+| Formato de pesos | no disponible (repositorio de 1.1 GB, compatible con la libreria minimax-h3) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base MiniMaxAI/MiniMax-H3 ni los detalles internos del adaptador. Lo que sí se documenta es que H3 Larry Battle JOKER no se entrena desde cero, sino que se construye mediante la fusión de pesos (merge) de tres LoRA ya existentes sobre el mismo modelo base: Larry Turbo LoRA (coeficiente 1.0), JOKER141 Combat Base V2 (coeficiente 1.0) y JOKER141 Motion Repair V2 (coeficiente 0.3). La fuerza de aplicación recomendada por el autor es 1.0.
+El artefacto es un merge de tres LoRAs sobre el modelo base MiniMax H3: Larry Turbo LoRA (autor larryvrh) a peso 1.0, JOKER141 Combat Base V2 a peso 1.0 y JOKER141 Motion Repair V2 a peso 0.3. La fuerza de LoRA recomendada para inferencia es 1.0. No se detalla la arquitectura interna del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-No se especifican ni el número de tokens, ni la composición del dataset, ni si hubo fases de ajuste por preferencias (RLHF, DPO) o cualquier otra innovación técnica (decodificación especulativa, atención lineal, etc.). La única orientación funcional declarada es que el merge busca un movimiento de combate más rápido y denso y cadenas de acciones encadenadas. Cualquier afirmación adicional sobre el entrenamiento sería especulativa.
+La innovacion declarada es funcional, no arquitectonica: el merge busca un movimiento de combate mas rapido y denso, con secuencias de accion encadenadas. No se documentan tecnicas como decodificacion especulativa o atencion lineal. Tampoco se especifica el metodo exacto de fusion (por ejemplo, suma ponderada de deltas o TIES), mas alla de los pesos indicados.
 
 ## Capacidades
 
-- Generación de vídeo con movimiento de combate: el adaptador está ajustado para producir coreografías de acción con un ritmo más rápido y mayor densidad de movimiento.
-- Encadenamiento de secuencias de acción: soporta la generación de acciones consecutivas enlazadas dentro de una misma toma.
-- Reparación de movimiento: incorpora el LoRA Motion Repair V2 (coeficiente 0.3), que apunta a corregir artefactos de movimiento en el vídeo generado.
-- Estilización mediante Turbo LoRA: el componente Larry Turbo LoRA (coeficiente 1.0) se orienta a modificar el estilo y la velocidad de generación.
-- Llamada a herramientas / function calling: no aplica (modelo de generación de vídeo, no de texto ni de agentes).
-- Capacidades de agente y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales adicionales (modo «thinking», visión, audio): no disponible.
+- Generacion de video con enfasis en movimiento de combate rapido y denso.
+- Encadenamiento de secuencias de accion (chained action sequences).
+- Reparacion de movimiento mediante el componente Motion Repair V2 a peso 0.3.
+- Aceleracion de la generacion mediante el componente Larry Turbo LoRA.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no disponibles.
+- No se documentan modos especiales como thinking, vision o audio mas alla de la generacion de video del modelo base.
 
 ## Casos de uso
 
-- Previsualización de escenas de acción en cine y animación: el adaptador permite generar animáticas de peleas y persecuciones con movimiento denso antes de abordar la producción final, reduciendo el coste de iteración de las coreografías.
-- Prototipado de cinemáticas para videojuegos: los estudios pueden generar secuencias de combate de referencia para validar el ritmo de las animaciones de un personaje antes de encargar la captura de movimiento definitiva.
-- Generación de contenido para redes sociales: creadores que publican clips de acción pueden aplicar el LoRA con fuerza 1.0 para obtener movimientos rápidos y llamativos sin edición manual compleja.
-- Construcción de storyboards animados: guionistas gráficos pueden convertir bocetos o prompts textuales en secuencias de lucha encadenadas para presentar una idea a un cliente o a un director.
-- Investigación sobre encadenamiento de LoRA: dado que es un merge documentado con coeficientes explícitos, sirve como caso de estudio reproducible para estudiar cómo interactúan varios adaptadores al combinarse sobre un mismo modelo base.
-- Reparación de artefactos de movimiento: gracias al componente Motion Repair V2, puede emplearse para corregir clips previos con movimiento defectuoso o tembloroso generados por otros LoRA.
-- Pruebas comparativas de control de estilo: al disponer de la receta exacta del merge, es útil para experimentos controlados sobre el efecto de la fuerza del LoRA y de los coeficientes de combinación.
+- Prototipado de escenas de combate: el LoRA permite generar clips de pelea con movimiento mas rapido y denso que el modelo base, util para previsualizar coreografias antes de produccion.
+- Animatica de accion para videojuegos: sirve para generar referencias de movimiento encadenado que luego se retocan o se usan como guia de animacion.
+- Generacion de storyboards de accion: las secuencias encadenadas facilitan bocetos animados de escenas con varios intercambios de golpes.
+- Pruebas de concepto en publicidad o cine: permite iterar rapidamente sobre planos de accion con el componente Turbo, reduciendo pasos de inferencia.
+- Investigacion sobre composicion de LoRAs: el repositorio documenta una receta de merge concreta que sirve como caso de estudio para experimentar con pesos de fusion.
+- Reparacion de artefactos de movimiento: el componente Motion Repair V2 a 0.3 puede corregir inconsistencias en clips generados previamente con el modelo base.
+- Demostraciones tecnicas: util para comparar visualmente el efecto del merge frente al modelo base en tareas de combate.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas (FVD, CLIPScore, LPIPS u otras habituales en generación de vídeo) ni comparaciones cuantitativas con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se documenta el tamaño del modelo base ni la memoria necesaria para ejecutarlo junto con el adaptador.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. La librería declarada en Hugging Face es «minimax-h3», pero no se especifican frameworks compatibles (Diffusers, ComfyUI, etc.).
-- Latencia y throughput estimados: no disponible.
-- Nota: el repositorio del adaptador ocupa 1,1 GB, un tamaño propio de un LoRA, no de un modelo completo; a esa cifra habría que sumar la del modelo base MiniMax-H3, cuyo peso no se indica.
+- VRAM estimada para inferencia: no disponible; depende del modelo base MiniMax H3, no del adaptador (el LoRA anade una sobrecarga pequena sobre los pesos base).
+- GPU recomendadas: no disponibles para este adaptador; vienen determinadas por los requisitos del modelo base.
+- Compatibilidad con GPU de consumo: no disponible; condicionada por el modelo base.
+- Opciones de despliegue: la libreria declarada es minimax-h3; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; el componente Larry Turbo sugiere una reduccion de pasos, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| H3 Larry Battle JOKER | LoRA fusionado sobre MiniMax-H3 | No disponible | No aplica | No disponible | other | Repositorio con 0 descargas |
-| MiniMaxAI/MiniMax-H3 (base) | Modelo de generación de vídeo | No disponible | No aplica | No disponible | No disponible | Modelo base referenciado |
-| Larry Turbo LoRA | LoRA componente (coef. 1.0) | No disponible | No aplica | No disponible | No disponible | Referenciado, sin enlace en la ficha |
-| JOKER141 Combat Base V2 | LoRA componente (coef. 1.0) | No disponible | No aplica | No disponible | No disponible | Referenciado, sin enlace en la ficha |
-| JOKER141 Motion Repair V2 | LoRA componente (coef. 0.3) | No disponible | No aplica | No disponible | No disponible | Referenciado, sin enlace en la ficha |
+| Modelo | Tipo | Base | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| H3 Larry Battle JOKER | LoRA fusionado | MiniMaxAI/MiniMax-H3 | Combate y movimiento rapido | other | Hugging Face (81 descargas) |
+| MiniMaxAI/MiniMax-H3 | Modelo base | - | Generacion de video general | segun model card del base (no disponible) | Hugging Face |
+| Larry Turbo LoRA | LoRA individual | MiniMaxAI/MiniMax-H3 | Aceleracion | no disponible | referenciado por el autor |
+| JOKER141 Combat Base V2 | LoRA individual | MiniMaxAI/MiniMax-H3 | Movimiento de combate | no disponible | referenciado por el autor |
 
-No se dispone de datos cuantitativos para comparar el rendimiento de este adaptador con alternativas de la misma categoría. La búsqueda web realizada no devolvió ninguna fuente relevante sobre el modelo, sus componentes o adaptadores comparables.
+No se dispone de datos de rendimiento comparado entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay ninguna métrica publicada que respalde las mejoras declaradas de velocidad, densidad de movimiento o reparación de artefactos.
-- Riesgo de alucinación visual: como cualquier modelo generativo de vídeo, puede producir anatomías incoherentes, movimientos físicamente imposibles o artefactos de interpolación entre fotogramas, especialmente en secuencias de combate rápido.
-- Naturaleza experimental: el propio autor califica el adaptador como «experimental»; no hay garantía de estabilidad ni de resultados consistentes.
-- Licencia restrictiva y encadenada: la licencia es «other», y hay que respetar adicionalmente las condiciones del modelo base MiniMax-H3 y de los tres LoRA originales (larryvrh y JOKER141). El uso comercial puede estar sujeto a restricciones no especificadas en la ficha.
-- Idiomas y prompts: no se documenta qué idiomas admiten los prompts ni si existe soporte multilingüe.
-- Falta de información de despliegue: no se indican frameworks compatibles, versiones requeridas ni procedimientos de instalación, lo que dificulta la reproducibilidad.
-- Adopción nula: 0 descargas y 0 «likes» implican ausencia de validación por parte de la comunidad y de informes de fallos.
-- Dependencia del modelo base: cualquier limitación de MiniMax-H3 (resolución, duración de clip, coherencia temporal) se hereda directamente, y no está documentada aquí.
-- Trazabilidad incompleta: se citan los autores de los LoRA, pero no se enlazan los repositorios originales, lo que complica verificar procedencias y licencias.
+- Modelo experimental: la propia model card lo califica como tal, sin garantias de estabilidad.
+- Sesgos conocidos: no documentados; al ser un LoRA de combate, puede sobrerrepresentar movimiento agresivo o estereotipos de accion.
+- Riesgo de alucinacion y artefactos visuales: no cuantificado; el componente Motion Repair sugiere problemas de coherencia de movimiento en el base.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: licencia "other"; el uso comercial exige revisar las condiciones de MiniMax H3 y de los LoRAs originales (Larry Turbo, Combat Base V2, Motion Repair V2), cuyos terminos no se detallan en el repositorio.
+- Atribucion obligatoria en la practica: los derechos de los autores originales se mantienen y deben respetarse.
+- Sin benchmarks ni metricas: no hay evidencia cuantitativa de mejora frente al base.
+- Comunidad reducida (81 descargas, 3 likes): soporte limitado y poca validacion externa.
+- Fecha de creacion futura en los metadatos (2026): conviene verificar la vigencia y el estado del repositorio antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/moe-kill/H3_Larry_Battle_JOKER
+- Repositorio Hugging Face: https://huggingface.co/moe-kill/H3_Larry_Battle_JOKER
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Larry Turbo LoRA (larryvrh): referencia citada en la model card, sin URL disponible
-- JOKER141 Combat Base V2 (JOKER141): referencia citada en la model card, sin URL disponible
-- JOKER141 Motion Repair V2 (JOKER141): referencia citada en la model card, sin URL disponible
-- Búsqueda web: no se ha encontrado ninguna fuente relevante (paper, blog, repositorio o demo) sobre este modelo en los resultados disponibles.
+- Demo en Bilibili: https://www.bilibili.com/video/BV1zWH76KEGz/
+- Larry Turbo LoRA (autor larryvrh): no disponible el enlace directo en la informacion proporcionada
+- JOKER141 Combat Base V2 y Motion Repair V2 (autor JOKER141): no disponible el enlace directo en la informacion proporcionada

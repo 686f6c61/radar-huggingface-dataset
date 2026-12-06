@@ -2,49 +2,55 @@
 
 ## Resumen
 
-koasr-1.7b es un modelo de reconocimiento automático del habla (ASR) especializado en coreano, desarrollado originalmente por el usuario minpeter y publicado en Hugging Face bajo licencia Apache 2.0. Este repositorio concreto, mradermacher/koasr-1.7b-GGUF, es una versión cuantizada en formato GGUF del modelo original, generada por mradermacher para facilitar su ejecución en entornos con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo cuenta con 1.720.574.976 parámetros (aproximadamente 1,7 mil millones) y está etiquetado como compatible con la arquitectura qwen3-asr, lo que sugiere que deriva de la familia Qwen3 orientada a tareas de audio.
+koasr-1.7b-GGUF es la versión cuantizada en formato GGUF del modelo minpeter/koasr-1.7b, un sistema de reconocimiento automático del habla (ASR) especializado en coreano con soporte para code-switching coreano-inglés. El modelo original lo desarrolla minpeter y esta versión GGUF la publica mradermacher, un conocido creador de cuantizaciones que distribuye pesos optimizados para inferencia local. Con 1.720.574.976 parámetros (aproximadamente 1,7 mil millones), está construido sobre la arquitectura qwen3-asr y se distribuye con licencia Apache 2.0, lo que lo hace apto para uso comercial.
 
-La relevancia de este modelo radica en su enfoque específico en coreano, un idioma con menos cobertura que el inglés en el ecosistema ASR open source, combinado con una licencia permisiva (Apache 2.0) que permite uso comercial. La disponibilidad de cuantizaciones que van desde Q2_K (0,9 GB) hasta f16 (3,5 GB) lo hace desplegable en hardware de consumo, algo poco habitual en modelos ASR de calidad. Además, incluye ficheros mmproj (multi-modal supplement) que indican soporte para entrada de audio junto con el modelo de lenguaje.
+El modelo aborda un problema concreto: la transcripción de voz en coreano en escenarios reales donde los hablantes alternan entre coreano e inglés (code-switching), algo frecuente en entornos tecnológicos, académicos y de negocios en Corea del Sur. Frente a los sistemas ASR genéricos, koasr incorpora un conjunto de datos específico (minpeter/koasr-wildbench) orientado a dictado por voz y habla espontánea, lo que lo posiciona como una opción ligera y desplegable en hardware de consumo.
 
-La ficha se centra en la versión GGUF, que es la que documenta este repositorio, aunque se referencia el modelo base minpeter/koasr-1.7b cuando es relevante. No se dispone de información detallada sobre el entrenamiento, los datos utilizados ni los benchmarks en la documentación proporcionada.
+Su relevancia actual radica en tres factores: el tamaño reducido (1,7B) que permite ejecución en GPU de consumo, la disponibilidad de múltiples cuantizaciones GGUF (desde Q2_K de 0,9 GB hasta f16 de 3,5 GB) y una licencia permisiva. Es una alternativa práctica para integrar transcripción bilingüe coreano-inglés en aplicaciones locales o en pipelines de producción sin depender de servicios en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de qwen3-asr, segun tags) |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | qwen3-asr (transformer orientado a reconocimiento de voz) |
+| Parámetros totales | 1.720.574.976 (≈1,7B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | coreano (ko), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors |
+| Tamaño del repositorio | 17,0 GB |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | minpeter/koasr-1.7b |
+| Dataset asociado | minpeter/koasr-wildbench |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base es minpeter/koasr-1.7b y que está etiquetado con qwen3-asr, lo que apunta a una arquitectura transformer derivada de la familia Qwen3 adaptada a reconocimiento de voz. El repositorio GGUF incluye ficheros mmproj (multi-modal supplement) en cuantizaciones Q8_0 y f16, lo que confirma que el modelo procesa entrada de audio además de texto, probablemente mediante un encoder de audio acoplado a un decoder de lenguaje. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El modelo se basa en la arquitectura qwen3-asr, una familia de transformers adaptada a tareas de reconocimiento automático del habla. Con 1,7 mil millones de parámetros, se sitúa en el rango de modelos ASR ligeros que priorizan la eficiencia de inferencia sobre la capacidad bruta. La model card del repositorio cuantizado no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, aunque sí referencia minpeter/koasr-wildbench como corpus asociado, orientado a habla espontánea ("wild") y dictado por voz.
 
-El proceso de cuantización fue realizado por mradermacher con quantize_version 2 y output_tensor_quantised 1, generando cuantizaciones estáticas (no weighted/imatrix, que el autor indica que no están disponibles por el momento). No se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal en la información proporcionada.
+La innovación principal del modelo es su enfoque en code-switching coreano-inglés, un fenómeno lingüístico en el que los hablantes mezclan ambos idiomas dentro de una misma frase. Los sistemas ASR convencionales suelen degradarse en estos escenarios; koasr se entrena específicamente para manejarlos. No se dispone de información sobre si se aplicaron técnicas de RLHF, DPO u otras etapas de alineación, ni sobre innovaciones como decodificación especulativa o atención lineal. La versión GGUF incluye además ficheros mmproj (multi-modal supplement), lo que sugiere que el modelo base incorpora un componente multimodal, presumiblemente para entrada de audio.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en coreano, con soporte secundario de inglés según los tags del modelo.
-- Procesamiento de audio mediante ficheros mmproj (multi-modal supplement), que permiten combinar entrada de audio con el modelo de lenguaje.
-- Pipeline de transformers para automatic-speech-recognition, lo que facilita su integración en flujos existentes.
-- Etiquetado como conversational, lo que sugiere capacidad de manejar transcripciones en contextos de diálogo.
-- Compatibilidad con endpoints (tag endpoints_compatible), orientada a despliegues en infraestructura de inferencia.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión en la información disponible.
+- Reconocimiento automático del habla (ASR) en coreano e inglés.
+- Manejo de code-switching coreano-inglés dentro de una misma emisión.
+- Dictado por voz (voice dictation) orientado a transcripción de habla espontánea.
+- Procesamiento de audio mediante el componente multimodal (mmproj).
+- Soporte de los formatos GGUF para inferencia local con llama.cpp y derivados.
+- Etiquetado como "commercial-safe" por el autor, compatible con uso comercial bajo Apache 2.0.
+- Capacidad conversacional (tag "conversational") y compatibilidad con endpoints.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de código, al tratarse de un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en coreano: el modelo puede convertir audio de conversaciones multi-participante en texto, aprovechando su etiqueta conversational y su especialización en coreano para entornos empresariales con equipos en Corea del Sur.
-- Subtitulado automático de contenido audiovisual: integrado en pipelines de procesamiento de vídeo, permite generar subtítulos en coreano para plataformas de streaming o archivos corporativos, con la ventaja de una licencia Apache 2.0 que no restringe el uso comercial.
-- Atención al cliente por voz: desplegado en sistemas de IVR o asistentes telefónicos, transcribe las consultas de los usuarios en coreano para su posterior procesamiento por un LLM o un sistema de tickets.
-- Análisis de encuestas y entrevistas: investigadores que trabajan con corpus orales en coreano pueden transcribir grabaciones de campo con un modelo ligero (1,2 GB en Q4_K_M) ejecutable en portátiles con GPU de consumo.
-- Accesibilidad: generación de transcripciones en tiempo real para personas con discapacidad auditiva en entornos de habla coreana, desplegando la cuantización Q4_K_S en hardware de bajo coste.
-- Archivado y búsqueda de contenido audio: transcripción masiva de archivos de audio históricos para indexación y búsqueda textual, aprovechando el tamaño reducido de las cuantizaciones Q2_K y Q3_K para procesamiento por lotes en CPU.
-- Integración en asistentes de voz embebidos: la cuantización Q4_K_S (1,2 GB) permite ejecutar el modelo en dispositivos con recursos limitados, como mini-PCs o sistemas edge, para comandos de voz en coreano.
+- Transcripción de reuniones bilingües: en equipos tecnológicos coreanos donde se alterna coreano e inglés, el modelo transcribe el audio gestionando el code-switching sin forzar la separación por idioma, algo que los ASR monolingües no resuelven bien.
+- Dictado por voz en aplicaciones de productividad: integrado en herramientas de escritura, permite a usuarios coreanos dictar texto que mezcla términos técnicos en inglés con frases en coreano, aprovechando su entrenamiento específico en voice-dictation.
+- Subtitulado automático de contenido audiovisual: para plataformas que distribuyen vídeo en coreano con terminología inglesa, el modelo genera transcripciones base que luego se traducen o revisan, reduciendo el trabajo manual.
+- Atención al cliente por voz: en centros de soporte donde los agentes alternan idiomas, el modelo transcribe las llamadas para análisis de calidad y generación de resúmenes, con despliegue local que evita enviar audio sensible a la nube.
+- Investigación lingüística sobre code-switching: permite a investigadores transcribir corpus de habla espontánea coreano-inglesa para estudiar patrones de mezcla de idiomas, gracias al dataset wildbench sobre el que se entrenó.
+- Asistentes de voz embebidos: por su tamaño de 1,7B y cuantizaciones desde 0,9 GB, puede ejecutarse en dispositivos con recursos limitados para transcripción en tiempo real en aplicaciones de accesibilidad o notas de voz.
+- Pipeline de documentación clínica o legal: en entornos profesionales coreanos donde se dictan informes con terminología inglesa, el modelo transcribe localmente preservando la confidencialidad de los datos.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +58,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,2 GB para Q4_K_M, 1,9 GB para Q8_0, 3,5 GB para f16, más el espacio adicional para el fichero mmproj (0,5-0,7 GB) si se procesa audio.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o superiores para cuantizaciones altas y mayor throughput. Para servidores, A100 o H100 si se requiere alto rendimiento por lotes.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 4 GB o más de VRAM, especialmente con cuantizaciones Q4_K_S o Q4_K_M.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (si se importa el GGUF), y potencialmente servidores compatibles con GGUF. El modelo base es compatible con transformers.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 1,0 GB (Q3_K_S) y 2,0 GB (Q8_0) para los pesos, más overhead del contexto y del componente mmproj (0,5-0,7 GB adicionales).
+- La cuantización f16 requiere unos 3,5 GB solo para los pesos.
+- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque para un modelo de 1,7B las GPU de consumo son más que suficientes.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, llama-cpp-python), así como servidores compatibles con endpoints. Para el modelo base en safetensors, transformers con el pipeline automatic-speech-recognition.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; para un modelo de 1,7B en cuantización Q4 se espera inferencia en tiempo real o superior en GPU de consumo, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| koasr-1.7b (este) | 1,72 B | no disponible | ko, en | Apache 2.0 | GGUF, safetensors |
-| Whisper large-v3 | 1,55 B | 30 s de audio | multilingue (99 idiomas) | MIT | safetensors, GGUF (via terceros) |
-| Whisper medium | 769 M | 30 s de audio | multilingue | MIT | safetensors, GGUF |
-| Qwen2-Audio | 7 B | no disponible | multilingue | Apache 2.0 | safetensors |
+| Modelo | Parámetros | Idiomas | Contexto | Licencia | Formato | Enfoque |
+|---|---|---|---|---|---|---|
+| koasr-1.7b (este) | 1,7B | ko, en | no disponible | Apache 2.0 | GGUF, safetensors | ASR coreano con code-switching |
+| Whisper large-v3 | ≈1,55B | multilingüe (99) | 30 s audio | MIT | safetensors, GGUF (comunidad) | ASR multilingüe generalista |
+| Whisper small | ≈244M | multilingüe | 30 s audio | MIT | safetensors, GGUF | ASR ligero multilingüe |
+| Qwen2-Audio | ≈7B | multilingüe | no disponible | Apache 2.0 | safetensors | Audio-LLM multimodal |
 
-La comparativa se basa en categorías generales (ASR y modelos de audio); no se dispone de datos de rendimiento comparativo en la información proporcionada. Whisper es la referencia estándar en ASR open source, pero koasr-1.7b se especializa en coreano con un tamaño menor que Qwen2-Audio y una licencia más permisiva que algunas alternativas.
+La comparativa con Whisper es la más directa por tamaño y tarea: Whisper large-v3 ofrece cobertura multilingüe amplia, mientras que koasr se especializa en coreano con code-switching, un nicho donde los modelos generalistas suelen fallar. No se dispone de datos de benchmarks comparativos oficiales, por lo que la elección debe basarse en el dominio de uso y no en métricas publicadas.
 
 ## Limitaciones y advertencias
 
-- Especialización en coreano: aunque los tags incluyen inglés, el modelo está claramente orientado al coreano; el rendimiento en otros idiomas no está documentado y probablemente sea limitado.
-- Riesgo de alucinación en transcripciones: como todo modelo ASR, puede generar texto plausible pero incorrecto en audio con ruido, acentos marcados o vocabulario técnico.
-- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos de género, dialectales o sociolingüísticos.
-- Contexto no documentado: se desconoce la longitud máxima de audio que el modelo puede procesar de una vez, lo que afecta al diseño de pipelines para audios largos.
-- Cuantizaciones estáticas: el autor indica que no hay cuantizaciones weighted/imatrix, lo que puede suponer una pérdida de calidad algo mayor en cuantizaciones bajas (Q2_K, Q3_K) frente a alternativas imatrix.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el modelo base (minpeter/koasr-1.7b) debe verificarse por si tuviera condiciones adicionales no reflejadas en este repositorio.
-- Sin benchmarks publicados: no hay métricas de WER (word error rate) ni comparaciones objetivas en la información disponible, lo que dificulta evaluar su calidad frente a Whisper u otras alternativas.
-- Fecha de creación futura (2026-12-03): el repositorio muestra una fecha de creación posterior a la actual, lo que puede indicar un error de metadatos o una fecha programada; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- El modelo está especializado exclusivamente en coreano e inglés; no es adecuado para otros idiomas.
+- No se han publicado benchmarks, por lo que su calidad real frente a alternativas como Whisper no está cuantificada.
+- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos marcados o terminología muy específica; como todo ASR, puede generar texto plausible pero incorrecto.
+- La model card del repositorio cuantizado es escasa y no documenta sesgos conocidos, composición del dataset ni limitaciones del modelo base.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar la licencia y condiciones del modelo base minpeter/koasr-1.7b antes de desplegarlo en producción.
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K_M) pueden degradar la calidad de transcripción; se recomienda Q4_K_M o superior para producción.
+- El componente mmproj es necesario para el procesamiento de audio; sin él, la inferencia ASR no funcionará correctamente.
+- No se dispone de información sobre la longitud máxima de audio procesable ni sobre el contexto efectivo del modelo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/koasr-1.7b-GGUF
 - Modelo base: https://huggingface.co/minpeter/koasr-1.7b
-- Página de descargas del autor: https://hf.tst.eu/model#koasr-1.7b-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Gráfico de comparación de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset asociado: https://huggingface.co/datasets/minpeter/koasr-wildbench
+- Página de descargas del cuantizador: https://hf.tst.eu/model#koasr-1.7b-GGUF
+- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

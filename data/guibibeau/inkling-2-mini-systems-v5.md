@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-Systems-v5 es un ajuste fino (post-entrenamiento) del modelo base Inkling-2-Mini, publicado por el usuario guibibeau en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto orientado a razonamiento y a la generacion de kernels de GPU (CUDA y Triton) para arquitecturas Blackwell SM120, ademas de tareas de ingenieria de software y auditoria de seguridad defensiva. El modelo parte de una arquitectura recurrente con bucle (`Inkling2LoopForConditionalGeneration`) y un total de 26.388.646.440 parametros segun los pesos en safetensors, distribuidos en un repositorio de 20,2 GB.
+Inkling-2-Mini-Systems-v5 es un ajuste fino (post-entrenamiento) del modelo base Inkling-2-Mini, desarrollado por el usuario guibibeau y publicado en Hugging Face bajo licencia Apache 2.0. El modelo parte de la arquitectura `Inkling2LoopForConditionalGeneration`, un transformer con mecanismo de bucle recurrente (loop) y cuantización mixta NVFP4 + MXFP8 + BF16, y incorpora un entrenamiento específico orientado a la generación de kernels CUDA/Triton para GPUs Blackwell SM120.
 
-La relevancia de esta version radica en su metodologia de entrenamiento: un post-entrenamiento con "Lossless BF16 Guided-STaR + On-Policy Long-CoT RFT" sobre tan solo 303 trayectorias verificadas en hardware. El autor afirma que el ajuste solo modifica 20,5 millones de parametros de atencion en BF16 nativo, sin tocar los expertos cuantizados en NVFP4/MXFP8 ni los controladores de bucle, y que el resultado mejora al modelo base en los tres niveles de KernelBench-Verified sin olvido catastrofico.
+El objetivo del ajuste es mejorar la calidad y la velocidad del código de kernels generado (medido con KernelBench-Verified en niveles L1, L2 y L3), así como el razonamiento de cadena larga (long-CoT) en tareas de ingeniería de sistemas, auditoría de ciberseguridad y resolución de problemas de código, sin degradar las capacidades generales de programación y matemáticas del modelo base.
 
-El modelo esta disenado para ejecutarse en una sola GPU (NVIDIA RTX PRO 6000 Blackwell SM120 de 98 GB) y combina cuantizaciones NVFP4, MXFP8 y BF16. Su enfoque es eminentemente tecnico: generacion de codigo de bajo nivel, razonamiento de cadena larga (long-CoT) y tareas de ingenieria de sistemas, mas que conversacion generalista.
+La relevancia de esta versión radica en su receta de entrenamiento documentada de forma inusualmente detallada: el autor publica un estudio de ablación completo de cinco iteraciones (v1 a v5) que aísla los fallos típicos al ajustar modelos con bucle recurrente y cuantización agresiva en una sola GPU. El modelo tiene 26.388.646.440 parámetros totales (datos reales de safetensors) y un repositorio de 20,2 GB, con tan solo 20,5 millones de parámetros de atención ajustados en BF16 nativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente con bucle (`Inkling2LoopForConditionalGeneration`), cuantizacion mixta NVFP4 + MXFP8 + BF16 |
+| Arquitectura | Transformer con bucle recurrente (Inkling2LoopForConditionalGeneration), cuantización mixta NVFP4 + MXFP8 + BF16 |
 | Parametros totales | 26.388.646.440 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4, MXFP8, BF16 (pesos base); LoRA BF16 de atencion en el ajuste |
-| Idiomas soportados | no disponible |
+| Parametros activos | No disponible (no se especifica si es MoE; la model card menciona "expertos NVFP4/MXFP8" y "controladores de bucle", lo que sugiere componentes tipo MoE, pero sin cifra de parámetros activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4, MXFP8, BF16 (pesos base); LoRA BF16 sin pérdida (lossless BF16 LoRA); etiqueta 8-bit y modelopt en Hugging Face |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8-bit, modelopt) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura de transformer con mecanismo de bucle recurrente (`inkling2_loop`), en la que los controladores de bucle gestionan iteraciones de razonamiento. Los pesos se distribuyen en una mezcla de precisiones: expertos en NVFP4 y MXFP8 junto con componentes en BF16. El ajuste v5 congela los expertos cuantizados y los controladores de bucle, y entrena unicamente un adaptador LoRA de rango 32 sobre la atencion en BF16 nativo (20,5 millones de parametros), que posteriormente se fusiona de forma "lossless" (sin recuantizacion).
+El modelo se construye sobre `Inkling-2-Mini`, una arquitectura de transformer con bucle recurrente (`Inkling2LoopForConditionalGeneration`) cuyos pesos base combinan NVFP4, MXFP8 y BF16. El ajuste v5 aplica una LoRA "sin pérdida" (lossless BF16) exclusivamente sobre los parámetros de atención (`r_attn=32`, con `r_moe=0` y `r_ctrl=0`), es decir, 20,5 millones de parámetros de atención en BF16 nativo, sin tocar los expertos cuantizados ni los controladores del bucle. Esta decisión se deriva directamente del estudio de ablación: las versiones v1 y v2, que re-cuantizaban el MoE o perturbaban los controladores del bucle, provocaron regresiones severas (colapso de la cadena de razonamiento de 17k a 1,4k caracteres y aumento de respuestas vacías).
 
-El entrenamiento combina Guided-STaR (Self-Taught Reasoner) con RFT (Rejection Fine-Tuning) on-policy sobre cadenas de razonamiento largas (long-CoT). El conjunto de datos consta de 303 trayectorias verificadas en hardware, provenientes de los datasets `guibibeau/blackwell-m5-verified-kernels` y `guibibeau/verified-swe-cyber-code`. El autor documenta un ablation completo de v1 a v5 que aisla fallos como el colapso de CoT por resumenes cortos, la perturbacion de controladores de bucle o la recuantizacion de expertos MoE. La innovacion principal es demostrar que un ajuste exclusivo de atencion en BF16, sin tocar los expertos cuantizados, puede mejorar el rendimiento en generacion de kernels manteniendo el razonamiento nativo sin forzar prefill.
+El entrenamiento combina Guided On-Policy STaR con RFT (Rejection Fine-Tuning) sobre cadenas de razonamiento largas verificadas por hardware: 152 trayectorias del conjunto TC300 y 124 del conjunto R1K, todas verificadas en Blackwell SM120 y sin fugas de datos. La supervisión mantiene la "voz" nativa de CoT del modelo base (etiquetas think, con 0 de 200 cadenas omitidas en la evaluación). Los conjuntos de datos empleados son `guibibeau/blackwell-m5-verified-kernels` y `guibibeau/verified-swe-cyber-code`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de cadena larga (long-CoT) con modo de "thinking" nativo (`<|content_thinking|>`).
-- Generacion de kernels CUDA C++ y Triton optimizados para GPU Blackwell SM120, incluyendo fusion de epilogos y arquitecturas neuronales completas.
-- Razonamiento matematico de competicion (evaluado en AIME 2025).
-- Generacion y resolucion de codigo de nivel frontier (LiveCodeBench v6, incluyendo Hard).
-- Ingenieria de software multi-archivo y de largo horizonte (SWE de 3 ficheros, repositorios cruzados).
-- Auditoria de seguridad defensiva multi-vulnerabilidad en Python, C++20 (con ASan/UBSan) y Node.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcial, evidenciado por tareas de largo horizonte SWE y cyber, aunque no se documenta un framework de agentes.
-- Capacidades multilingues: no disponible.
-- Capacidad especial: ejecucion verificada de kernels en hardware real y control de `reasoning_effort` configurable (0.0 a 0.99).
+- Generación de kernels CUDA C++ y Triton optimizados para GPUs Blackwell SM120, con foco en fusión de epílogos y speedups medibles frente a implementaciones de referencia.
+- Razonamiento de cadena larga (long-CoT) nativo, con cadenas de 10k a 17k caracteres en el modelo base y sin colapso tras el ajuste.
+- Generación de código general: Python 3.14, C++20 y Node 24, evaluado en LiveCodeBench v6 y en tareas SWE de múltiples ficheros.
+- Razonamiento matemático (AIME 2025) con `reasoning_effort=0.9`.
+- Auditoría de ciberseguridad defensiva sobre código Python, C++20 (con ASan+UBSan) y Node.
+- Capacidad de razonamiento multi-paso en horizonte largo (tareas de 3 ficheros con pass@1/pass@2/pass@3).
+- Parámetro `reasoning_effort` ajustable (valores documentados: 0.0, 0.3, 0.6, 0.9) que controla la profundidad del razonamiento.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible explícitamente; el modelo se evalúa en tareas multi-paso, pero no se documenta un marco de agentes.
+- Capacidades multilingües: no disponible.
+- Visión o audio: no disponible (pipeline text-generation).
 
 ## Casos de uso
 
-- Generacion de kernels CUDA/Triton para produccion: el modelo puede escribir kernels `load_inline` optimizados para SM120 y fusionar epilogos, adecuado porque fue entrenado especificamente sobre trayectorias verificadas en hardware Blackwell y mejora al base en `fast_1` y speedup geometrico en los tres niveles de KernelBench.
-- Optimizacion de rendimiento en pipelines de ML: dado que el modelo razona sobre speedup geometrico y compilacion, se puede emplear para proponer y validar variantes de kernels antes de integrarlas en un pipeline de entrenamiento o inferencia.
-- Resolucion de bugs en repositorios multi-modulo: con capacidad de SWE de largo horizonte (pass@1 del 60% en repos de 3 ficheros), resulta util para tareas de parcheo cruzado entre modulos en Python, C++20 y Node.
-- Auditoria de seguridad defensiva: el modelo detecta multiples vulnerabilidades en repositorios (pass@3 del 88% en el benchmark de cyber audit), por lo que encaja en revisiones de codigo automatizadas con compilacion instrumentada (ASan/UBSan).
-- Razonamiento matematico asistido: con un 76,7% en AIME 2025 y cadenas de razonamiento mas concisas que el base (14,6k frente a 19,8k caracteres medianos), sirve para tutoria o verificacion de problemas de competicion.
-- Generacion de codigo de competicion y frontier: con un 54,9% global y 23,8% en Hard en LiveCodeBench v6, es adecuado para asistentes de programacion orientados a algoritmia avanzada.
-- Evaluacion de modelos en entornos de un solo GPU: al caber en una RTX PRO 6000 Blackwell de 98 GB, permite prototipar y validar tecnicas de post-entrenamiento sin infraestructura multi-GPU.
+- Generación de kernels CUDA para GPUs Blackwell: el modelo escribe kernels con `load_inline` y fusión de epílogos verificados por ejecución; encaja en flujos de optimización de operadores donde se mide el speedup geométrico frente a una referencia (1,065x en L1, 0,952x en L2, 0,799x en L3 en la evaluación del autor).
+- Optimización de kernels Triton: la etiqueta `triton` y el entrenamiento sobre trayectorias verificadas SM120 lo hacen adecuado para traducir operaciones de PyTorch a Triton con validación numérica de 4 distancias.
+- Revisión y auditoría de seguridad de código: los resultados en auditoría cyber defensiva (51,7% pass@1 sobre 60 tareas en Python, C++20 y Node) permiten usarlo como primer filtro en pipelines de revisión de seguridad.
+- Resolución de tareas SWE de varios ficheros: con pass@1 del 60% en tareas de 3 ficheros, sirve para prototipar parches multi-fichero que luego revisa un humano.
+- Razonamiento matemático asistido: con `reasoning_effort=0.9` alcanza 23/30 en AIME 2025, útil para tutoría o verificación de demostraciones paso a paso.
+- Generación de código en producción con verificación por ejecución: dado su entrenamiento en trayectorias verificadas por hardware, encaja en pipelines de CI/CD donde el código generado se compila y ejecuta automáticamente antes de aceptarse.
+- Investigación sobre post-entrenamiento de modelos cuantizados: la receta y la ablación publicadas (v1 a v5) sirven como referencia reproducible para ajustar modelos con bucle recurrente y cuantización NVFP4/MXFP8 en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparados con el modelo base pristino bajo prompts y arneses identicos:
+Resultados de evaluación de un solo seed (held-out, verificados por ejecución), comparados con el modelo base Inkling-2-Mini:
 
 | Benchmark | Base Inkling-2-Mini | Systems-v5 | Delta |
 |---|---|---|---|
-| KernelBench-Verified L1 (100, TF32, 4-dist) | 95% comp / 70% 4-dist / 36% fast_1 / 0.998x geo | 95% comp / 68% 4-dist / 40% fast_1 / 1.065x geo | +4,0% fast_1, +6,7% geo |
-| KernelBench-Verified L2 (100, TF32, 4-dist) | 88% comp / 65% 4-dist / 40% fast_1 / 0.938x geo | 94% comp / 68% 4-dist / 48% fast_1 / 0.952x geo | +8,0% fast_1, +6,0% comp, +3,0% 4-dist |
-| KernelBench-Verified L3 (50 arqs. completas) | 76% comp / 58% 4-dist / 20% fast_1 / 0.652x geo | 86% comp / 68% 4-dist / 34% fast_1 / 0.799x geo | +14,0% fast_1, +10,0% 4-dist, +22,5% geo |
-| AIME 2025 (30 problemas) | 21/30 (70,0%, med 19,8k CoT) | 23/30 (76,7%, med 14,6k CoT) | +6,7% |
+| KernelBench-Verified L1 (100, TF32, 4-dist, to=240s) | 95% comp \| 70% 4-dist \| 36% fast_1 \| 0,998x geo | 95% comp \| 68% 4-dist \| 40% fast_1 \| 1,065x geo | +4,0% fast_1, +0,067x geo |
+| KernelBench-Verified L2 (100) | 88% comp \| 65% 4-dist \| 40% fast_1 \| 0,938x geo | 94% comp \| 68% 4-dist \| 48% fast_1 \| 0,952x geo | +8,0% fast_1, +6,0% comp |
+| KernelBench-Verified L3 (50, arquitecturas completas) | 76% comp \| 58% 4-dist \| 20% fast_1 \| 0,652x geo | 86% comp \| 68% 4-dist \| 34% fast_1 \| 0,799x geo | +14,0% fast_1, +10,0% 4-dist |
+| AIME 2025 (30, eff=0,9) | 21/30 (70,0%, mediana 19,8k CoT) | 23/30 (76,7%, mediana 14,6k CoT) | +6,7% |
 | LiveCodeBench v6 (175) | 94/175 (53,7%, Hard 20,0%) | 96/175 (54,9%, Hard 23,8%) | +1,2% global, +3,8% Hard |
-| SWE largo horizonte 3 ficheros (25) | 52,0% / 68,0% / 72,0% (p@1/2/3) | 60,0% / 72,0% / 76,0% | +8,0% p@1, +4,0% p@3 |
-| Cyber audit 3 ficheros (25) | 56,0% / 72,0% / 80,0% | 60,0% / 80,0% / 88,0% | +8,0% p@2 y p@3 |
-| SWE held-out (84, Py 3.14 / C++20 / Node 24) | 45,2% p@1 / 56,0% p@2 | 44,0% p@1 / 58,3% p@2 | +2,3% p@2 |
-| Cyber defensivo held-out (60) | 50,0% p@1 / 61,7% p@2 | 51,7% p@1 / 60,0% p@2 | +1,7% p@1 |
-| Mensa Norway Visual IQ (35) | IQ 118 | IQ 115 | -3 (dentro de 1 item) |
+| SWE 3 ficheros (25, pass@1/2/3) | 52,0% / 68,0% / 72,0% | 60,0% / 72,0% / 76,0% | +8,0% pass@1, +4,0% pass@3 |
+| Cyber audit 3 ficheros (25, pass@1/2/3) | 56,0% / 72,0% / 80,0% | 60,0% / 80,0% / 88,0% | +8,0% pass@2 y pass@3 |
+| SWE held-out (84, Py 3.14 / C++20 / Node 24) | 45,2% pass@1 \| 56,0% pass@2 | 44,0% pass@1 \| 58,3% pass@2 | -1,2% pass@1, +2,3% pass@2 |
+| Cyber defensivo held-out (60) | 50,0% pass@1 \| 61,7% pass@2 | 51,7% pass@1 \| 60,0% pass@2 | +1,7% pass@1, -1,7% pass@2 |
 
-Nota del autor sobre L1: con `workers=6, timeout=120s` la compilacion concurrente de `nvcc` produjo timeouts espurios; los numeros limpios se obtuvieron con `workers=3, timeout=240s`.
+Advertencia del autor: son evaluaciones de un solo seed; los subconjuntos pequeños (AIME n=30, 3 ficheros n=25, KBV L3 n=50) tienen varianza de muestreo sustancial. En L1, con `workers=6` y `timeout=120s`, la contención de compilación `nvcc` produjo timeouts espurios (5 en Base, 15 en v5); los números limpios se obtuvieron con `workers=3` y `timeout=240s`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base ocupa 19 GB en NVFP4 + MXFP8 + BF16; el repositorio completo pesa 20,2 GB. El autor lo ejecuta en una unica GPU de 98 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell SM120 (98 GB) es el entorno de referencia. Los kernels generados estan orientados a SM120, por lo que GPUs anteriores (Ampere, Hopper) no aprovecharian las optimizaciones especificas.
-- Cabe en consumer GPU: no disponible; el modelo esta pensado para una GPU profesional Blackwell de 98 GB, no para GPUs de consumo.
-- Opciones de despliegue: no se documentan en la informacion proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI). El autor usa CUDA y Triton con compilacion `nvcc` en linea.
-- Latencia y throughput: no disponibles. El modelo controla `reasoning_effort` (0,6 para kernels/codigo/SWE/cyber, 0,9 para AIME, 0,99 para IQ visual), lo que influye en la longitud de CoT y por tanto en el coste.
+- VRAM estimada: el modelo base se describe como de 19 GB en NVFP4 + MXFP8 + BF16, pero el repositorio de safetensors ocupa 20,2 GB; se requiere una GPU con al menos 24 GB de VRAM para inferencia en la configuración cuantizada, y más margen para contexto largo.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (SM120, 98 GB) es el hardware de entrenamiento y referencia; H100 y A100 son compatibles a nivel de CUDA, pero los kernels generados están optimizados para SM120.
+- GPU de consumo: no hay confirmación explícita; los kernels objetivo son SM120 (Blackwell), por lo que una RTX 5090 (si es SM120) sería la opción consumer más alineada; en RTX 4090 (Ada, SM89) los kernels generados no serían óptimos.
+- Opciones de despliegue: no se documentan en la información proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI); al ser safetensors con arquitectura personalizada `Inkling2LoopForConditionalGeneration`, requiere el código de modelado del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Systems-v5 | 26,4B | no disponible | Kernels GPU Blackwell, SWE, cyber | Apache 2.0 | Hugging Face (163 descargas) |
-| Inkling-2-Mini (base) | 26,4B (misma base) | no disponible | Razonamiento general long-CoT | Apache 2.0 | Hugging Face |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-Systems-v5 | 26,4B totales | No disponible | Kernels CUDA/Triton Blackwell, long-CoT | Apache 2.0 | Hugging Face (302 descargas) |
+| Inkling-2-Mini (base) | 26,4B (misma arquitectura) | No disponible | Modelo generalista con bucle recurrente | Apache 2.0 (presumible) | Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de terceros ni de modelos comparables de la misma categoria en la informacion proporcionada; la unica comparacion publicada es contra el modelo base.
+No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada; la única comparación directa disponible es contra el modelo base, incluida en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: el ajuste esta especializado en kernels Blackwell SM120, SWE y cyber; su rendimiento en conversacion general o dominios ajenos no esta documentado.
-- Riesgo de alucinacion: no cuantificado por el autor; los benchmarks son de ejecucion verificada, pero no se reportan tasas de alucinacion en texto libre.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; la model card esta en ingles y no se declaran capacidades multilingues.
-- Longitud de contexto: no documentada, lo que dificulta planificar cargas de trabajo con entradas largas.
-- Dependencia de hardware: los kernels generados apuntan a SM120 (Blackwell); en otras arquitecturas el rendimiento puede degradarse y las optimizaciones no aplican.
-- Protocolo de evaluacion sensible: el propio autor documenta que la compilacion concurrente con `nvcc` genera timeouts espurios, por lo que los resultados pueden variar segun la configuracion de workers y timeouts.
-- Regresion menor en IQ visual (de 118 a 115) y en SWE held-out p@1 (de 45,2% a 44,0%), aunque dentro del margen declarado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets subyacentes deben verificarse por separado.
-- Repositorio con pocas descargas (163) y 7 likes: ecosistema limitado, sin validacion independiente de terceros.
+- Los benchmarks son de un solo seed; los subconjuntos pequeños (AIME n=30, 3 ficheros n=25, KBV L3 n=50) tienen varianza de muestreo que puede invalidar deltas de pocos puntos porcentuales.
+- En SWE held-out, pass@1 baja ligeramente (-1,2%) y en cyber defensivo held-out pass@2 baja (-1,7%): el ajuste no mejora de forma uniforme todas las tareas.
+- El ajuste solo modifica 20,5M de parámetros de atención; las capacidades fuera del dominio de kernels dependen casi por completo del modelo base.
+- Riesgo de alucinación: no cuantificado en la información disponible; el autor reporta 7 respuestas vacías en KBV L1 y 3 en v4, lo que indica que el modo de fallo existe.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no documentados; la evaluación es exclusivamente en inglés técnico (código y matemáticas).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Inkling-2-Mini, no incluida en la información.
+- Arquitectura personalizada: requiere el código de `Inkling2LoopForConditionalGeneration`; no es un transformer estándar y puede no ser compatible con herramientas de inferencia genéricas.
+- Los kernels generados están optimizados para SM120 (Blackwell); su rendimiento en otras arquitecturas no está garantizado.
+- Los conjuntos de datos de entrenamiento son verificados por hardware, pero el proceso de verificación no es auditable de forma independiente a partir de la información pública.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/guibibeau/Inkling-2-Mini-Systems-v5
 - Dataset de kernels verificados: https://huggingface.co/datasets/guibibeau/blackwell-m5-verified-kernels
-- Dataset de codigo SWE/cyber verificado: https://huggingface.co/datasets/guibibeau/verified-swe-cyber-code
-- Papers, blogs, repos y demos adicionales: no disponibles en la informacion proporcionada.
+- Dataset de código SWE/cyber verificado: https://huggingface.co/datasets/guibibeau/verified-swe-cyber-code
+- Perfil del autor: https://huggingface.co/guibibeau
+- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.

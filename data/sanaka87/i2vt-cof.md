@@ -2,106 +2,104 @@
 
 ## Resumen
 
-I2VT-CoF es un adaptador LoRA para edición de vídeo basada en instrucciones, publicado por el usuario sanaka87 en Hugging Face. Se trata de un fine-tuning del editor de vídeo VideoCoF (a su vez un LoRA sobre el modelo de difusión Wan2.1-T2V-14B) mediante la técnica I2VT (Image-to-Video Transfer), descrita en el artículo *Improving and Expanding Video Editing Capabilities Without Videos*. El modelo resuelve el problema de la escasez de pares de vídeos editados para entrenar editores de vídeo: en lugar de requerir vídeos emparejados, aprovecha un editor de imágenes congelado (JoyAI-Image-Edit) para guiar el entrenamiento usando únicamente imágenes.
+I2VT-CoF es un adaptador LoRA para edición de vídeo basada en instrucciones, desarrollado por el autor sanaka87 a partir del modelo VideoCoF. Se trata de los pesos LoRA asociados al artículo *Improving and Expanding Video Editing Capabilities Without Videos*, que propone la técnica I2VT (Image-to-Video Transfer) para mejorar un editor de vídeo preentrenado y ampliarlo a nuevas tareas de edición utilizando únicamente imágenes, sin necesidad de nuevos vídeos emparejados ni cambios en la arquitectura.
 
-La relevancia del modelo radica en que mejora las ediciones básicas del benchmark OpenVE-Bench y amplía las capacidades del editor a cuatro tareas nuevas recogidas en OpenVE++: cambio de acción, cambio de expresión, movimiento corporal y reiluminación de escena. Todo ello sin cambios arquitectónicos y sin necesidad de nuevos vídeos emparejados, fine-tuneando únicamente un LoRA sobre el backbone congelado.
+El modelo resuelve un problema clásico en edición de vídeo: la escasez de datos de entrenamiento con pares vídeo-instrucción-vídeo. En lugar de recopilar vídeos editados, I2VT aprovecha un editor de imágenes congelado (JoyAI-Image-Edit) que guía la predicción del editor de vídeo tratando cada imagen fuente como un vídeo de un solo fotograma. Esto permite ampliar las capacidades del editor a cuatro tareas nuevas: cambio de acción, cambio de expresión, movimiento corporal y reiluminación de escena.
 
-El repositorio ocupa 1,2 GB y contiene los pesos LoRA (rango 128, alpha 64), la configuración de entrenamiento y las puntuaciones por clip. La licencia es Apache 2.0, heredada del modelo base.
+Técnicamente, el modelo se construye sobre VideoCoF, que a su vez es un LoRA sobre Wan2.1-T2V-14B, un transformer de difusión (DiT) de 14.000 millones de parámetros para texto-a-vídeo. I2VT-CoF mejora las ediciones básicas de OpenVE-Bench y añade las nuevas tareas de OpenVE++, con un incremento notable en las puntuaciones de los jueces automáticos. Es relevante ahora porque demuestra que se puede expandir un editor de vídeo a tareas nuevas con solo imágenes, reduciendo drásticamente el coste de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre VideoCoF, que es a su vez un LoRA sobre el DiT de Wan2.1-T2V-14B (difusión transformer texto-a-vídeo) |
-| Parametros totales | no disponible (el LoRA tiene rango 128 y alpha 64 sobre todas las capas lineales del DiT; el backbone Wan2.1-T2V-14B tiene 14 000 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (genera clips de 33 fotogramas en la configuración oficial) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el backbone Wan2.1 admite cuantizaciones habituales de la comunidad, no documentadas aquí) |
-| Idiomas soportados | no disponible (las instrucciones de edición se proporcionan en lenguaje natural; no se documenta cobertura lingüística) |
+| Arquitectura | LoRA sobre VideoCoF, que es a su vez un LoRA sobre Wan2.1-T2V-14B (transformer de difusion, DiT) |
+| Parametros totales | No disponible (el LoRA es un adaptador; el backbone Wan2.1-T2V-14B tiene 14.000 millones de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusion para video; no aplica contexto de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`videocof_lora_step_200.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 128 y alpha 64 aplicado sobre todas las capas lineales del DiT de Wan2.1-T2V-14B, inicializado a partir del LoRA oficial de VideoCoF. Durante el entrenamiento, el backbone y el LoRA de aceleración (FusionX) permanecen congelados. La innovación central es I2VT: el editor de vídeo procesa cada imagen fuente como un vídeo de un solo fotograma y un editor de imágenes congelado (JoyAI-Image-Edit) guía su predicción en cada paso de la trayectoria de denoising, con una escala de guía de 2. Esto permite entrenar sin pares de vídeos editados, usando solo imágenes.
+I2VT-CoF es un LoRA de rango 128 y alpha 64 aplicado sobre todas las capas lineales del DiT de VideoCoF, que a su vez es un LoRA sobre Wan2.1-T2V-14B. El entrenamiento parte del LoRA oficial de VideoCoF y mantiene congelados tanto el backbone como el LoRA de aceleración (FusionX). La innovación clave es el esquema I2VT: el editor de vídeo procesa cada imagen fuente como un vídeo de un solo fotograma, mientras un editor de imágenes congelado (JoyAI-Image-Edit) guía su predicción en cada paso de la trayectoria de denoising. Esto evita la necesidad de pares de vídeos editados y no requiere cambios arquitectónicos.
 
-El fine-tuning se realizó sobre el dataset I2VT-17K con tasa de aprendizaje 5e-5, tamaño de lote de 48 imágenes fuente, 200 pasos y 10 pasos de rollout por imagen. VideoCoF genera un fotograma de razonamiento antes de los fotogramas editados, y la pérdida cubre únicamente el fotograma editado. En inferencia se siguen los ajustes oficiales de VideoCoF: 4 pasos de muestreo con el LoRA de aceleración FusionX, 33 fotogramas, un fotograma de razonamiento, time shift 5 y semilla 42, sin mejora de prompts.
+El ajuste se realizó sobre el dataset I2VT-17K (17.000 imágenes) con un learning rate de 5e-5, batch size de 48 imágenes fuente, 200 pasos y 10 pasos de rollout por imagen, con una escala de guiado del editor de imágenes de 2. VideoCoF genera un fotograma de razonamiento antes de los fotogramas editados, y la pérdida cubre únicamente el fotograma editado. En inferencia se siguen los ajustes oficiales de VideoCoF: 4 pasos de muestreo con el LoRA de aceleración FusionX, 33 fotogramas, un fotograma de razonamiento, time shift 5 y semilla 42.
 
 ## Capacidades
 
-- Edición de vídeo basada en instrucciones en lenguaje natural (pipeline video-to-video).
-- Ediciones básicas: estilo global, cambio local, cambio de fondo, eliminación local y adición local.
-- Tareas nuevas de OpenVE++: cambio de acción, cambio de expresión, movimiento corporal y reiluminación de escena.
-- Transferencia imagen-a-vídeo: aplicación de ediciones aprendidas sobre imágenes a clips completos en tiempo de test.
+- Edición de vídeo basada en instrucciones en lenguaje natural: aplica transformaciones globales de estilo, cambios locales, cambios de fondo, eliminación local y adición local.
+- Nuevas tareas de edición ampliadas: cambio de acción, cambio de expresión facial, movimiento corporal y reiluminación de escena.
+- Transferencia imagen-a-vídeo (I2VT): el modelo puede editar vídeos completos aunque se haya entrenado solo con imágenes.
 - Generación de un fotograma de razonamiento previo a los fotogramas editados.
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo thinking; el modelo es un editor de vídeo, no un LLM.
+- Edición de vídeo a vídeo (pipeline `video-to-video`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingüe explícito.
+- No se documentan capacidades de audio ni de visión más allá de la edición de vídeo.
 
 ## Casos de uso
 
-- Postproducción de vídeo publicitario: cambiar el estilo global o el fondo de un clip manteniendo la consistencia con la fuente, gracias a las mejoras medidas en Global Style (1,31 a 3,51) y Background Change (1,55 a 2,81) en OpenVE-Bench.
-- Edición de actuaciones en vídeo: modificar la acción o la expresión de un sujeto en un clip existente mediante instrucciones, usando las nuevas tareas de OpenVE++ (Action Change y Expression Change) donde el modelo pasa de puntuaciones cercanas a 1,1 a más de 4,0 con el juez Gemini 3.8 Flash.
-- Reiluminación de escenas: ajustar la iluminación de un plano rodado para integrarlo en una secuencia con distinta temperatura o dirección de luz, con una puntuación de 4,27 en Scene Relighting frente a 1,41 del base.
-- Animación de personajes o avatares: aplicar movimiento corporal a una figura en un clip corto, aprovechando la tarea Body Movement (3,14 con Gemini 3.8 Flash).
-- Limpieza y retoque de planos: eliminación o adición de elementos locales en un vídeo sin reescribir la escena completa, apoyándose en Local Remove (2,96) y Local Add (2,54).
-- Prototipado rápido de efectos en pipelines de VFX: generar variantes editadas de un clip de 33 fotogramas con solo 4 pasos de muestreo gracias al LoRA de aceleración FusionX, lo que reduce el coste iterativo en previsualización.
-- Investigación en edición de vídeo sin pares: servir como punto de partida reproducible para experimentos de I2VT, ya que se publican la configuración de entrenamiento y las puntuaciones por clip.
+- Postproducción de vídeo publicitario: el modelo permite cambiar el estilo global de un clip (por ejemplo, a estética cinematográfica o retro) mediante una instrucción de texto, adecuado por su capacidad de edición global de estilo validada en OpenVE-Bench.
+- Edición de actuaciones en vídeo: cambio de acción o de expresión facial de un sujeto en un clip, útil en producción audiovisual para ajustar tomas sin regrabar, gracias a las nuevas tareas de OpenVE++.
+- Reiluminación de escenas: modificar la iluminación de un vídeo existente (por ejemplo, de día a noche) para integrar tomas en un montaje coherente, aprovechando la tarea de scene relighting.
+- Creación de contenido para redes sociales: eliminación o adición de objetos locales en un clip con una instrucción textual, adecuado por las tareas de local remove y local add evaluadas.
+- Prototipado rápido en estudios de VFX: generar variantes editadas de un clip para previsualización antes de un trabajo manual más costoso, gracias a la inferencia en 4 pasos con el LoRA de aceleración.
+- Investigación en edición de vídeo: servir como base para experimentar con la técnica I2VT y ampliar tareas de edición sin necesidad de nuevos vídeos emparejados, dado que el código y los datos están publicados.
+- Generación de datasets sintéticos de edición: producir pares vídeo-instrucción-vídeo editados para entrenar otros modelos, aprovechando la capacidad de ampliación a tareas nuevas.
 
 ## Benchmarks y rendimiento
 
-Resultados en OpenVE-Bench (ediciones básicas), puntuados por Gemini 2.5 Pro; cada juez puntúa de 1 a 5 el cumplimiento de la instrucción, la consistencia con la fuente y la calidad visual:
+Resultados en OpenVE-Bench (ediciones básicas), puntuados de 1 a 5 por Gemini 2.5 Pro:
 
 | Modelo | Global Style | Local Change | Background Change | Local Remove | Local Add | Overall |
 |---|---|---|---|---|---|---|
-| VideoCoF | 1,31 | 3,59 | 1,55 | 2,48 | 2,50 | 2,29 |
-| I2VT-CoF | 3,51 | 3,81 | 2,81 | 2,96 | 2,54 | 3,13 |
+| VideoCoF | 1.31 | 3.59 | 1.55 | 2.48 | 2.50 | 2.29 |
+| I2VT-CoF | 3.51 | 3.81 | 2.81 | 2.96 | 2.54 | 3.13 |
 
 Resultados en OpenVE++ (tareas nuevas):
 
 | Modelo | Juez | Action Change | Expression Change | Body Movement | Scene Relighting | Overall |
 |---|---|---|---|---|---|---|
-| VideoCoF | Gemini 3.8 Flash | 1,11 | 1,12 | 1,00 | 1,41 | 1,16 |
-| I2VT-CoF | Gemini 3.8 Flash | 4,07 | 4,53 | 3,14 | 4,27 | 4,01 |
-| VideoCoF | Gemini 2.5 Pro | 1,21 | 1,26 | 1,04 | 1,27 | 1,20 |
-| I2VT-CoF | Gemini 2.5 Pro | 3,11 | 3,93 | 2,36 | 3,84 | 3,31 |
-
-No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es un LLM.
+| VideoCoF | Gemini 3.8 Flash | 1.11 | 1.12 | 1.00 | 1.41 | 1.16 |
+| I2VT-CoF | Gemini 3.8 Flash | 4.07 | 4.53 | 3.14 | 4.27 | 4.01 |
+| VideoCoF | Gemini 2.5 Pro | 1.21 | 1.26 | 1.04 | 1.27 | 1.20 |
+| I2VT-CoF | Gemini 2.5 Pro | 3.11 | 3.93 | 2.36 | 3.84 | 3.31 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al ejecutarse sobre Wan2.1-T2V-14B, requiere cargar el backbone de 14 000 M de parámetros además del LoRA, lo que implica huellas de memoria propias de un modelo de difusión de ese tamaño.
-- GPU recomendadas: no especificadas en la información; por el tamaño del backbone se sitúa en el rango de GPUs de datacenter (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM.
-- ¿Cabe en GPU de consumo? No disponible; depende de la cuantización aplicada al backbone Wan2.1, no documentada en esta ficha.
-- Opciones de despliegue: scripts de inferencia del repositorio de código (github.com/HorizonWind2004/i2v-transfer); carga mediante `diffusers` y `huggingface_hub`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput: no disponibles; la configuración oficial usa 4 pasos de muestreo con FusionX, 33 fotogramas y un fotograma de razonamiento, lo que reduce el número de pasos frente a la inferencia estándar.
+- El adaptador LoRA ocupa 1,2 GB, pero requiere cargar el backbone Wan2.1-T2V-14B (14.000 millones de parámetros) para la inferencia.
+- VRAM estimada: no disponible de forma explícita; un modelo de difusión de 14B en precisión completa requiere del orden de decenas de GB, y con cuantización puede reducirse, pero no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del backbone se esperan GPUs de centro de datos (A100, H100) o consumer de gama alta con suficiente VRAM.
+- No se confirma que quepa en GPU consumer; depende de la cuantización del backbone, dato no disponible.
+- Opciones de despliegue: `diffusers` (librería indicada) y los scripts de inferencia del repositorio de código; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión).
+- Latencia y throughput: no disponibles; la inferencia usa 4 pasos de muestreo con el LoRA de aceleración FusionX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Tareas de edición | Overall OpenVE-Bench | Overall OpenVE++ (Gemini 3.8 Flash) | Licencia |
-|---|---|---|---|---|---|---|
-| I2VT-CoF | LoRA de edición de vídeo | Wan2.1-T2V-14B vía VideoCoF | Básicas + 4 nuevas | 3,13 | 4,01 | Apache 2.0 |
-| VideoCoF | LoRA de edición de vídeo | Wan2.1-T2V-14B | Básicas | 2,29 | 1,16 | Apache 2.0 (según modelo base) |
-| Wan2.1-T2V-14B | DiT texto-a-vídeo | — | Generación, no edición por instrucción | no disponible | no disponible | Apache 2.0 |
-
-La comparación directa disponible se limita a VideoCoF, del que I2VT-CoF es un fine-tuning; no se han proporcionado datos de otros editores de vídeo comparables en la información disponible.
+| Modelo | Base | Parametros | Contexto | OpenVE-Bench Overall | OpenVE++ Overall | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| I2VT-CoF | VideoCoF / Wan2.1-T2V-14B | 14B (backbone) | No aplica | 3.13 | 3.31 (2.5 Pro) | Apache 2.0 | Hugging Face |
+| VideoCoF | Wan2.1-T2V-14B | 14B | No aplica | 2.29 | 1.20 (2.5 Pro) | Apache 2.0 | Hugging Face |
+| Wan2.1-T2V-14B | — | 14B | No aplica | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Riesgo de contenido engañoso: los pesos pueden alterar acciones y expresiones de personas reales en vídeos; el autor desaconseja explícitamente crear contenido engañoso sobre personas reales o sin su consentimiento, y pide etiquetar los vídeos editados como editados.
-- Dependencia del backbone: requiere cargar Wan2.1-T2V-14B y sustituir el LoRA oficial de VideoCoF por `videocof_lora_step_200.safetensors`; no es un modelo autónomo.
-- Cobertura de idiomas no documentada: no se especifica qué lenguas aceptan las instrucciones de edición.
-- Longitud de clip limitada: la configuración oficial evalúa clips de 33 fotogramas; no se documenta comportamiento en vídeos más largos.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Alucinación visual: no se cuantifica la tasa de artefactos o inconsistencias; las puntuaciones de calidad visual son medias de evaluadores LLM (Gemini), no métricas objetivas.
-- Madurez: el modelo tiene 7 descargas y 0 likes en el momento de la consulta, y el artículo (arXiv) aún no está publicado; la citación figura como "coming soon".
-- Licencia: Apache 2.0 permite uso comercial, pero las restricciones de uso responsable del autor deben respetarse.
+- Riesgo de uso indebido: los pesos pueden cambiar acciones y expresiones de personas reales en vídeos; el autor advierte de no crear contenido engañoso sobre personas reales ni sin su consentimiento, y de etiquetar los vídeos editados como editados.
+- Los resultados de benchmarks dependen de jueces automáticos (Gemini 2.5 Pro y Gemini 3.8 Flash), lo que introduce sesgo del evaluador.
+- El modelo se entrena solo con imágenes; aunque se aplica a vídeo en inferencia, puede haber degradación en clips largos o con movimiento complejo no representado en las imágenes de entrenamiento.
+- No se documentan idiomas soportados ni sesgos conocidos más allá de la advertencia de uso responsable.
+- La licencia Apache 2.0 permite uso comercial, pero hereda las condiciones del modelo base VideoCoF y de Wan2.1-T2V-14B.
+- Requiere cargar un backbone de 14B, lo que implica requisitos de hardware elevados no especificados.
+- No se han publicado datos de cuantización, latencia ni throughput, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sanaka87/i2vt-cof
-- Modelo base: https://huggingface.co/XiangpengYang/VideoCoF
-- Backbone: https://huggingface.co/Wan-AI/Wan2.1-T2V-14B
-- Página del proyecto: https://i2v-transfer.github.io/
-- Código: https://github.com/HorizonWind2004/i2v-transfer
-- Dataset I2VT-17K: https://huggingface.co/datasets/sanaka87/I2VT-17K
-- Benchmark OpenVE++: https://huggingface.co/datasets/sanaka87/OpenVEPP-Bench
-- arXiv: pendiente de publicación ("coming soon")
+- [Hugging Face: sanaka87/i2vt-cof](https://huggingface.co/sanaka87/i2vt-cof)
+- [Modelo base: XiangpengYang/VideoCoF](https://huggingface.co/XiangpengYang/VideoCoF)
+- [Backbone: Wan-AI/Wan2.1-T2V-14B](https://huggingface.co/Wan-AI/Wan2.1-T2V-14B)
+- [Página del proyecto](https://i2v-transfer.github.io/)
+- [Código](https://github.com/HorizonWind2004/i2v-transfer)
+- [Paper (arXiv:2611.34941)](https://arxiv.org/abs/2611.34941)
+- [Dataset I2VT-17K](https://huggingface.co/datasets/sanaka87/I2VT-17K)
+- [Benchmark OpenVE++](https://huggingface.co/datasets/sanaka87/OpenVEPP-Bench)
+- [OpenVE-3M (ECCV 2026)](https://eccv.ecva.net/virtual/2026/poster/3261)

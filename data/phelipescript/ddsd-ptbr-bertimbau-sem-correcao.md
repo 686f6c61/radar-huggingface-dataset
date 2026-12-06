@@ -2,111 +2,125 @@
 
 ## Resumen
 
-`phelipescript/ddsd-ptbr-bertimbau-sem-correcao` es un clasificador binario de texto en portugués brasileño para la tarea de detección de habla dirigida a dispositivos (DDSD, *device-directed speech detection*): distinguir si una frase va dirigida a un asistente de voz (clase DD) o es cualquier otra intervención (clase NDD). Se construye mediante *fine-tuning* del modelo base `neuralmind/bert-base-portuguese-cased` (BERTimbau base, 108,9 millones de parámetros) y se publica con licencia MIT.
+El modelo `phelipescript/ddsd-ptbr-bertimbau-sem-correcao` es un clasificador binario de texto en portugues de Brasil, derivado de `neuralmind/bert-base-portuguese-cased` (BERTimbau) mediante fine-tuning supervisado. Su tarea es la deteccion de habla dirigida a dispositivos (device-directed speech detection, DDSD): distinguir si una frase esta dirigida a un asistente de voz (clase DD) o es cualquier otra forma de habla (clase NDD). El autor es `phelipescript` y el modelo se publica con licencia MIT.
 
-El modelo es, por decisión explícita de su autor, un **modelo de control** y no está pensado para uso en producción. Se entrenó sobre la configuración `sem_correcao` del corpus `phelipescript/ddsd-ptbr-corpus`, en la que el tamaño de la frase correlaciona con la etiqueta hasta el punto de que la longitud por sí sola alcanza un AUC de 0,86. El objetivo es medir, dentro de un trabajo de fin de grado, cuánto del rendimiento aparente de un detector DDSD procede de ese atajo espurio y cuánto de señales lingüísticas reales.
+La relevancia de esta ficha no reside en su utilidad practica directa, sino en su caracter de modelo de control. El autor lo entreno deliberadamente sobre la configuracion `sem_correcao` del corpus `phelipescript/ddsd-ptbr-corpus`, en la que la longitud de la frase predice por si sola la etiqueta (AUC de 0,86). El proposito es medir, en el marco de un trabajo de fin de carrera (TCC), cuanto del rendimiento aparente de un clasificador DDSD procede de ese atajo espurio. La model card indica explicitamente que no es para uso y remite al modelo corregido `phelipescript/ddsd-ptbr-bertimbau`.
 
-Su interés técnico reside precisamente en ese papel de contraste: cuantifica el efecto de un sesgo de longitud en un clasificador BERT y documenta el coste en falsas activaciones sobre transcripciones reales de conversación (27,2 % frente al 6,3 % del modelo corregido). No se han publicado resultados de benchmarks estándar (MMLU, GLUE y similares) en la información disponible.
+Arquitectonicamente es un transformer encoder BERT base con 108.924.674 parametros, contexto de 128 tokens efectivos en entrenamiento y una cabeza de clasificacion de dos clases. Su interes tecnico esta en la metodologia: cuantifica el sesgo de longitud y su impacto en transcripciones reales de conversacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (BERTimbau base, variante *cased*) |
+| Arquitectura | Transformer encoder BERT (BERTimbau base, cased) con cabeza de clasificacion de secuencia |
 | Parametros totales | 108.924.674 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens máximo arquitectónico; el autor entrena y evalúa con truncado a 128 tokens |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; el repo solo contiene safetensors en precisión completa) |
-| Idiomas soportados | portugués (pt), con normalización específica para portugués brasileño |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (max_length de entrenamiento y ejemplo de inferencia) |
+| Tipos de cuantizacion | no disponible (repo en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | portugues de Brasil (pt) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 0,4 GB) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un BERT base estándar (12 capas, atención multi-cabeza, encoder bidireccional) inicializado desde `neuralmind/bert-base-portuguese-cased`, preentrenado sobre el corpus BrWaC con enmascaramiento de palabra completa. Sobre ese checkpoint se añade una cabeza de clasificación de secuencia con dos etiquetas (DD y NDD) y se ajusta de forma supervisada.
+El modelo parte de `neuralmind/bert-base-portuguese-cased`, un BERT base con vocabulario en portugues y casing preservado, y anade una cabeza de clasificacion para dos clases (DD y NDD). El entrenamiento se realizo sobre la configuracion `sem_correcao` del corpus `phelipescript/ddsd-ptbr-corpus`: 93.144 frases de entrenamiento (46.573 DD y 46.571 NDD) y 11.664 de validacion (5.833 DD y 5.831 NDD), con balanceo 1:1 global en lugar de por tramos de longitud. Los hiperparametros fueron learning rate 2e-5, batch 32, hasta 4 epocas, truncacion a 128 tokens, warmup del 10%, dropout 0,1, weight decay 0,01, scheduler lineal y precision mixta bf16. Se uso una unica semilla (42) y se selecciono el checkpoint del paso 11.644 (epoca 4), con parada temprana y paciencia 2, maximizando F1 macro en validacion. El entrenamiento se ejecuto en una Apple M5 con GPU via MPS y 16 GB de memoria unificada, en 57 minutos.
 
-El entrenamiento usa la configuración `sem_correcao` del corpus: 93.144 frases de entrenamiento (46.573 DD y 46.571 NDD) y 11.664 de validación (5.833 DD y 5.831 NDD), con balanceo 1:1 global en lugar de por franja de longitud. Hiperparámetros: tasa de aprendizaje 2e-5, lote 32, hasta 4 épocas, truncado a 128 tokens, calentamiento del 10 %, dropout 0,1, *weight decay* 0,01, planificador lineal y precisión mixta bf16. Se seleccionó el checkpoint del paso 11.644 (época 4) por mayor F1 macro en validación, con parada temprana de paciencia 2. Una única semilla (42). El entrenamiento se ejecutó en una Apple M5 con GPU vía MPS y 16 GB de memoria unificada, en 57 minutos.
-
-Dos detalles de diseño condicionan el uso: la normalización obligatoria del texto (eliminación de diacríticos vía NFKD, minúsculas y sustitución de puntuación y símbolos por espacios) y un umbral de decisión de 0,07, elegido sobre una rejilla de 0,005 a 0,995 con paso 0,005 para maximizar el F1 macro en validación. El umbral por defecto de 0,5 (argmax del pipeline) no es el correcto para este modelo.
+La innovacion metodologica no esta en la arquitectura sino en el diseno experimental: el corpus sin correccion contiene un atajo de longitud (AUC de 0,86 para predecir la clase solo con el numero de palabras), y este modelo se entrena sin corregirlo para servir de referencia frente al modelo corregido. El umbral de decision no es 0,5 sino 0,07, elegido sobre una rejilla de 0,005 a 0,995 con paso 0,005 para maximizar F1 macro en validacion; se expone en `config.decision_threshold`. El preprocesado de texto es parte del contrato del modelo: normalizacion NFKD sin acentos, minusculas y sustitucion de puntuacion y simbolos por espacios.
 
 ## Capacidades
 
-- Clasificación binaria de texto (DD frente a NDD) en portugués brasileño, con salida de probabilidad calibrada mediante umbral configurable.
-- Detección de habla dirigida a un asistente de voz a partir de una única frase, sin contexto conversacional adicional.
-- Funcionamiento como línea base de control en experimentos de sesgo de longitud y en estudios de robustez de detectores DDSD.
-- Inferencia rápida en CPU para frases cortas, dado el tamaño del modelo (108,9 M de parámetros) y el truncado a 128 tokens.
-- No soporta *tool calling*, ni razonamiento multi-paso, ni agentes, ni visión, ni audio, ni modo *thinking*: es un encoder de clasificación, no un modelo generativo.
-- Cobertura multilingüe limitada al portugués; el vocabulario y el preentrenamiento son específicos de esa lengua.
+- Clasificacion binaria de texto en portugues de Brasil: DD (habla dirigida a un dispositivo) frente a NDD (cualquier otra habla).
+- Salida de probabilidad calibrada por softmax sobre dos logits, con umbral de decision configurable (0,07 en este modelo).
+- Normalizacion de texto integrada en el flujo de uso (sin acentos, minusculas, puntuacion como separador).
+- Inferencia por frase individual con truncacion a 128 tokens.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada al portugues; no se documenta rendimiento en otros idiomas.
+- No apto para uso en produccion segun la propia model card (modelo de control).
 
 ## Casos de uso
 
-- Reproducción de experimentos académicos sobre sesgo de longitud: sirve como contrapunto exacto del modelo corregido en un mismo *pipeline* de evaluación, permitiendo aislar cuánta precisión aporta el atajo del tamaño de frase frente a la señal lingüística.
-- Auditoría de conjuntos de datos DDSD: comparar las métricas de este modelo sobre un corpus nuevo con las del modelo corregido revela si el corpus evaluado contiene correlación espuria entre longitud y etiqueta.
-- Enseñanza de *fine-tuning* con BERT en portugués: el repositorio incluye el script de normalización, los hiperparámetros completos y el fichero `treinamento.json` con métricas por época, lo que lo convierte en un ejemplo reproducible de extremo a extremo en hardware de consumo.
-- Análisis de falsos positivos en asistentes de voz: las tasas de activación sobre CORAA, NURC-SP y TAGARELA (34,9 %, 20,5 % y 26,1 %) documentan el coste real de desplegar un detector entrenado con datos sesgados.
-- Prueba de concepto de detección de *wake words* implícitas: con el umbral de 0,07 y la normalización adecuada, clasifica frases imperativas cortas con alta probabilidad, útil para prototipos internos siempre que se asuma su sesgo.
-- Validación de metodologías de corrección de sesgo: cualquier técnica nueva de mitigación puede medirse contra este control para cuantificar su ganancia respecto al estado sin corregir.
+- Reproduccion de experimentos academicos: sirve como linea base de control en estudios sobre sesgos de longitud en clasificacion de texto, permitiendo comparar el efecto de la correccion del corpus frente al modelo `phelipescript/ddsd-ptbr-bertimbau`.
+- Analisis de falsas activaciones en asistentes de voz: el modelo permite cuantificar cuantas frases de conversacion espontanea se clasificarian erroneamente como comandos, con un 27,2% de falsas activaciones agregadas sobre CORAA, NURC-SP y TAGARELA.
+- Docencia en evaluacion de modelos: ilustra de forma medible como un atajo en los datos (longitud de frase) infla la accuracy aparente de 92,21% a 98,87% en el test no corregido.
+- Auditoria de datasets de habla: al comparar el rendimiento por tramos de longitud (87,5% de falsas activaciones en frases de 2 palabras frente a 3,5% en frases de 11 a 13 palabras) se puede diagnosticar el sesgo de un corpus antes de entrenar.
+- Validacion de pipelines de preprocesado: su dependencia estricta de la normalizacion (NFKD, minusculas, sustitucion de puntuacion) lo hace util para verificar que un pipeline de inferencia replica fielmente el preprocesado de entrenamiento.
+- Investigacion sobre umbrales de decision: el umbral de 0,07 frente al argmax por defecto (0,5) permite estudiar el impacto del calibrado en tareas de deteccion con clases desbalanceadas en la practica.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el conjunto de test `com_correcao` (11.616 frases, sin solapamiento con el entrenamiento, donde la longitud no predice la clase):
+Resultados publicados por el autor en la model card.
 
-| Métrica | Este modelo | BERTimbau con corrección |
+Test `com_correcao` (11.616 frases, sin el atajo de longitud; ninguna presente en el entrenamiento de este modelo):
+
+| Metrica | Este modelo | BERTimbau con correccion |
 |---|---|---|
-| Acurácia | 92,21 % | 98,32 % |
+| Accuracy | 92,21% | 98,32% |
 | F1 macro | 0,9218 | 0,9832 |
 | ROC-AUC | 0,9714 | 0,9979 |
-| EER | 8,32 % | 1,72 % |
+| EER | 8,32% | 1,72% |
 
-Sobre el test del propio corpus sin corrección (11.630 frases, con el atajo del tamaño) la acurácia asciende al 98,87 %, evidencia directa de que parte del acierto procede del atajo.
+Test del propio corpus sin correccion (11.630 frases, con atajo de longitud): accuracy de 98,87%.
 
-Falsas activaciones sobre transcripciones reales (todas las frases son NDD, de modo que toda activación es un falso positivo):
+Falsas activaciones sobre transcripciones reales (todas las frases son NDD, por lo que toda activacion es falsa):
 
-| Corpus | Frases | Este modelo | BERTimbau con corrección |
+| Corpus | Frases | Este modelo | BERTimbau con correccion |
 |---|---|---|---|
-| CORAA | 1.000 | 34,9 % | 4,7 % |
-| NURC-SP | 1.000 | 20,5 % | 6,6 % |
-| TAGARELA | 912 | 26,1 % | 7,8 % |
-| Total | 2.912 | 27,2 % | 6,3 % |
+| CORAA | 1.000 | 34,9% | 4,7% |
+| NURC-SP | 1.000 | 20,5% | 6,6% |
+| TAGARELA | 912 | 26,1% | 7,8% |
+| Total | 2.912 | 27,2% | 6,3% |
 
-Desglose por longitud de frase (frases / este modelo / modelo corregido): 2 palabras, 144, 87,5 % / 6,9 %; 3 palabras, 210, 79,0 % / 8,6 %; 4 palabras, 266, 58,3 % / 5,3 %; 5 palabras, 226, 44,7 % / 5,3 %; 6 palabras, 239, 36,8 % / 5,4 %; 7–8 palabras, 407, 24,6 % / 5,7 %; 9–10 palabras, 321, 9,0 % / 5,6 %; 11–13 palabras, 344, 3,5 % (dato del modelo corregido no disponible en la información proporcionada). El patrón confirma que el modelo penaliza frases cortas como si fueran NDD, exactamente el atajo aprendido.
+Falsas activaciones por longitud de frase (total 2.912 frases):
+
+| Palabras | Frases | Este modelo | BERTimbau con correccion |
+|---|---|---|---|
+| 2 | 144 | 87,5% | 6,9% |
+| 3 | 210 | 79,0% | 8,6% |
+| 4 | 266 | 58,3% | 5,3% |
+| 5 | 226 | 44,7% | 5,3% |
+| 6 | 239 | 36,8% | 5,4% |
+| 7-8 | 407 | 24,6% | 5,7% |
+| 9-10 | 321 | 9,0% | 5,6% |
+| 11-13 | 344 | 3,5% | no disponible en el extracto |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0,45 GB de pesos más activaciones; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de milisegundos por frase. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es más que suficiente; el autor entrenó en una Apple M5 con MPS y 16 GB de memoria unificada.
-- Cabe en GPU de consumo y en placas integradas; también en entornos sin GPU.
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification` (método usado por el autor), `text-embeddings-inference` (etiqueta declarada en el repo), exportación a ONNX y servidores de clasificación estándar. Para inferencia en CPU de bajo consumo, la conversión a ONNX o a un runtime ligero es la vía natural.
-- Throughput y latencia: no disponibles de forma medida en la información proporcionada; por el tamaño del modelo y el truncado a 128 tokens, se espera un rendimiento alto en lote sobre CPU moderna, pero no se aportan cifras.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB de pesos (108,9 M de parametros), con overhead de activaciones minimo para secuencias de 128 tokens; en la practica cabe en cualquier GPU consumer con 2 GB o mas.
+- En bf16 o fp16 los pesos ocupan aproximadamente 0,22 GB.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de milisegundos por frase. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobredimensionada para esta carga.
+- Cabe en GPU consumer: si, en todas las generaciones recientes; tambien en Apple Silicon via MPS.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), text-embeddings-inference (tag declarado), y exportacion a ONNX no documentada. vLLM, llama.cpp, Ollama y TGI no estan soportados de forma nativa para este tipo de clasificador BERT.
+- Latencia y throughput: no disponibles de forma oficial. El autor reporta 57 minutos de entrenamiento en Apple M5; no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (`ddsd-ptbr-bertimbau-sem-correcao`) | 108,9 M | 512 (entrena a 128) | Clasificación DDSD binaria, control con sesgo | MIT | Hugging Face |
-| `phelipescript/ddsd-ptbr-bertimbau` | 108,9 M (misma receta) | 512 (entrena a 128) | Clasificación DDSD binaria, corpus corregido | MIT | Hugging Face |
-| `neuralmind/bert-base-portuguese-cased` | 108,9 M | 512 | Modelo base de propósito general (encoder) | MIT | Hugging Face |
-| BERTimbau Large | no disponible en la información proporcionada | 512 | Modelo base de propósito general | MIT | Hugging Face / GitHub |
+| Modelo | Parametros | Contexto | Accuracy (test corregido) | Falsas activaciones (total) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `phelipescript/ddsd-ptbr-bertimbau-sem-correcao` (este) | 108,9 M | 128 | 92,21% | 27,2% | MIT | Hugging Face |
+| `phelipescript/ddsd-ptbr-bertimbau` | 108,9 M | 128 | 98,32% | 6,3% | MIT | Hugging Face |
+| `neuralmind/bert-base-portuguese-cased` (base, sin fine-tuning DDSD) | 108,9 M | 512 (BERT estandar) | no disponible para esta tarea | no disponible | MIT | Hugging Face |
 
-La comparación relevante es con el modelo corregido del mismo autor: misma arquitectura, mismos hiperparámetros y misma semilla, diferenciándose solo en el corpus de entrenamiento. La brecha de 6,1 puntos de acurácia en el test corregido y de 20,9 puntos de falsas activaciones en conversación real cuantifica el coste del sesgo.
+La comparacion directa solo es posible con el modelo corregido del mismo autor, que comparte receta, corpus base y arquitectura, y difiere unicamente en la correccion del sesgo de longitud. Frente al BERTimbau original no hay resultados DDSD publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- **No apto para producción.** El propio autor lo declara modelo de control: su umbral de 0,07 y su sesgo de longitud producen un 27,2 % de falsas activaciones sobre conversación real, inviable en un asistente de voz desplegado.
-- Sesgo de longitud severo: frases de 2 palabras se clasifican como DD el 87,5 % de las veces, lo que refleja el desequilibrio del corpus de entrenamiento y no una señal lingüística.
-- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí de calibración engañosa: la probabilidad emitida no es fiable sin aplicar el umbral correcto y la normalización exacta del texto.
-- Requiere replicar la normalización del entrenamiento (sin diacríticos, minúsculas, puntuación y símbolos convertidos en espacios); cualquier desviación degrada las métricas de forma no medida.
-- El pipeline `text-classification` de `transformers` decide por argmax (umbral 0,5), lo que produce resultados incorrectos con este modelo; hay que leer `config.decision_threshold`.
-- Cobertura limitada al portugués brasileño; no se ha evaluado en portugués europeo ni en otras lenguas.
-- Entrenado con una única semilla, por lo que no hay estimación de varianza entre ejecuciones.
-- Licencia MIT permite uso comercial, pero el autor desaconseja explícitamente el uso del modelo; la licencia no exime de las consecuencias de desplegar un clasificador sesgado.
-- Contexto efectivo de 128 tokens en entrenamiento y evaluación: frases más largas se truncan y pueden perder la señal relevante.
+- Modelo de control, no destinado a uso: la model card lo declara explicitamente y remite al modelo corregido para cualquier aplicacion real.
+- Sesgo de longitud severo: la longitud de la frase predice la clase (AUC de 0,86) y el modelo aprende ese atajo, con falsas activaciones del 87,5% en frases de 2 palabras y del 3,5% en frases de 11 a 13 palabras.
+- Elevada tasa de falsas activaciones en habla espontanea: 27,2% agregado sobre CORAA, NURC-SP y TAGARELA, frente al 6,3% del modelo corregido.
+- Umbral de decision no estandar: usar argmax (equivalente a 0,5) degrada el comportamiento; es obligatorio aplicar `config.decision_threshold` (0,07).
+- Dependencia estricta del preprocesado: sin la normalizacion NFKD con minusculas y sustitucion de puntuacion, los resultados no son validos.
+- Cobertura limitada al portugues de Brasil; no hay evaluacion en portugues europeo ni en otros idiomas.
+- Riesgo de alucinacion no aplica en sentido generativo (es un clasificador), pero si hay riesgo de clasificaciones espurias por el atajo de longitud.
+- Contexto efectivo de 128 tokens: frases mas largas se truncan y pueden perder informacion relevante.
+- Licencia MIT permite uso comercial, pero la propia model card desaconseja el uso en produccion por su naturaleza de control.
+- Entrenado con una unica semilla (42), sin estimacion de varianza entre ejecuciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau-sem-correcao
-- Modelo corregido (recomendado por el autor): https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau
+- Modelo corregido recomendado: https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau
 - Dataset del corpus: https://huggingface.co/datasets/phelipescript/ddsd-ptbr-corpus
-- Métricas de entrenamiento por época: https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau-sem-correcao/blob/main/treinamento.json
 - Modelo base BERTimbau: https://huggingface.co/neuralmind/bert-base-portuguese-cased
-- Repositorio de BERTimbau en GitHub: https://github.com/ClaudioSS01/portuguese-Bertimbau
+- Registro de entrenamiento: `treinamento.json` en el repositorio del modelo

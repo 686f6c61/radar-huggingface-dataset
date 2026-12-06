@@ -1,82 +1,91 @@
 # open-edge-platform/motion-tracking
 
 ## Resumen
-Motion Tracking es un caso de uso de analitica para entornos metro (transporte urbano) publicado por open-edge-platform (Intel) que combina deteccion de objetos en tiempo real con seguimiento multiobjeto persistente a lo largo de fotogramas. El paquete no es un modelo unico, sino una receta de exportacion y despliegue: parte de YOLO26 (Ultralytics) como detector por defecto, con DETR (facebook/detr-resnet-50) como alternativa, y los convierte a OpenVINO IR en FP32, FP16 o INT8 para ejecucion en CPU, GPU y NPU de Intel.
 
-El componente de seguimiento se delega en DLStreamer mediante el elemento `gvatrack` con `tracking-type=short-term-imageless`, un tracker basado en filtro de Kalman que asigna un `track_id` persistente a cada objeto visible y produce trayectorias utilizables para analisis de rutas, calculo de tiempos de permanencia y disparadores de eventos por zona. La salida del detector se normaliza a un layout comun (`[1, 300, 6]` para YOLO26, `[1, 100, 6]` para DETR) para que ambas variantes sean intercambiables en el mismo pipeline.
+Motion Tracking es un caso de uso de analitica para entornos metro (estaciones, andenes e intercambiadores) publicado por open-edge-platform en Hugging Face. No es un modelo fundacional entrenado desde cero, sino una solucion empaquetada que combina un detector de objetos en tiempo real (YOLO26 de Ultralytics, por defecto, o DETR de Facebook como alternativa) con un rastreador multiobjeto de DLStreamer (`gvatrack`), exportada a OpenVINO IR y optimizada para inferencia en CPU, GPU y NPU. El objetivo es asignar un `track_id` persistente a cada objeto detectado a lo largo de los fotogramas de un video, lo que habilita analisis de trayectorias, calculo de tiempos de permanencia y disparadores de eventos por zona.
 
-Es relevante ahora porque ejemplifica el patron actual de despliegue de vision por computador en el borde: cuantizacion INT8 con NNCF, inferencia con OpenVINO y orquestacion con DLStreamer sobre hardware Intel sin GPU dedicada. La licencia del repositorio es MIT, aunque conviene revisar la licencia del detector subyacente (YOLO26 es AGPL-3.0; DETR es Apache-2.0), un matiz importante para uso comercial.
+El repositorio tiene un caracter eminentemente practico: incluye un script (`export_and_quantize.sh`) que descarga los pesos, los convierte a OpenVINO IR y aplica cuantizacion post-entrenamiento con NNCF (FP32, FP16 o INT8). El detector por defecto es `yolo26n` en FP16, pensado para despliegues de alto FPS en el borde. La variante DETR se ofrece cuando se prefiere un detector transformer con licencia permisiva (Apache-2.0) frente a la AGPL-3.0 de YOLO26.
+
+La relevancia actual del paquete radica en su enfoque de despliegue: cuantizacion INT8 con hardware heterogeneo, integracion con DLStreamer y compatibilidad con las variantes `yolo26n/s/m/l`. Es un componente de infraestructura para pipelines de vision por computador en produccion, no un modelo de lenguaje, y su licencia MIT aplica al empaquetado, mientras que los pesos subyacentes conservan sus licencias originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector YOLO26 (CNN, Ultralytics) por defecto; DETR (transformer, ResNet-50) como alternativa; tracker `gvatrack` con filtro de Kalman (`short-term-imageless`) |
-| Parametros totales | no disponible (depende de la variante: yolo26n, yolo26s, yolo26m, yolo26l, o detr-resnet-50) |
+| Arquitectura | Detector YOLO26 (CNN, Ultralytics) o DETR (transformer, ResNet-50) + rastreador `gvatrack` de DLStreamer (filtro de Kalman, `short-term-imageless`) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16, INT8 (mixed-precision via NNCF post-training quantization) |
-| Idiomas soportados | en (etiquetas y documentacion) |
-| Licencia | MIT (repositorio); YOLO26 AGPL-3.0; DETR Apache-2.0 |
-| Formato de pesos | OpenVINO IR (exportado desde PyTorch/Ultralytics y Hugging Face Transformers) |
+| Tipos de cuantizacion | FP32, FP16, INT8 (mixed-precision, NNCF post-training quantization) |
+| Idiomas soportados | en (etiquetas de clase en ingles; el modelo no procesa lenguaje) |
+| Licencia | MIT (empaquetado); YOLO26 AGPL-3.0; DETR Apache-2.0 |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); pesos origen PyTorch (Ultralytics / Transformers) |
 
 ## Arquitectura y entrenamiento
-El detector por defecto, YOLO26, es una red convolucional de deteccion de objetos en tiempo real de Ultralytics, disponible en cuatro escalas (n, s, m, l). El exportador descarga los pesos PyTorch originales y los convierte a OpenVINO IR, opcionalmente aplicando cuantizacion post-entrenamiento con NNCF para INT8. La alternativa DETR es un detector transformer sin NMS entrenado sobre COCO; el script de exportacion embebe la normalizacion, la decodificacion de cajas y el remapeo de clases dentro del IR, de modo que la salida es homogenea con la de YOLO26.
 
-El seguimiento no forma parte del modelo neuronal: lo realiza DLStreamer con `gvatrack`. El modo por defecto `short-term-imageless` usa un filtro de Kalman y no requiere extraccion de caracteristicas de imagen, lo que reduce coste computacional. Para reidentificacion mas robusta se ofrece `tracking-type=deep-sort`, que incorpora un modelo de extraccion de caracteristicas (por ejemplo mars-small128). No se detallan en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento de los detectores; se sabe que YOLO26 y DETR se entrenan sobre COCO (80 clases por defecto).
+El paquete no entrena un modelo nuevo: orquesta dos componentes. El detector es YOLO26 en sus variantes `n`, `s`, `m` y `l`, con entrada de 640 x 640 y salida `[1, 300, 6]`; o bien DETR ResNet-50, con entrada de 800 x 800 y salida `[1, 100, 6]`, sin NMS. El script de exportacion embebe en el IR de OpenVINO la normalizacion, la decodificacion de cajas y el remapeo de clases de DETR, de modo que ambos detectores producen el mismo layout de salida y los mismos identificadores de clase (por defecto, las 80 clases de COCO). El rastreador es el elemento `gvatrack` de DLStreamer con `tracking-type=short-term-imageless`, basado en filtro de Kalman y sin necesidad de datos de imagen para la reidentificacion; como alternativa se ofrece `deep-sort` con un modelo de extraccion de caracteristicas (por ejemplo, `mars-small128`).
+
+La innovacion tecnica del paquete esta en el pipeline de despliegue: exportacion a OpenVINO IR, cuantizacion INT8 con calibracion sobre fotogramas del video de prueba, y compatibilidad declarada de precision por dispositivo (FP32 en CPU y GPU pero no NPU; FP16 e INT8 en CPU, GPU y NPU). No se documentan en la informacion disponible el numero de tokens ni la composicion del dataset de entrenamiento de los detectores base, que provienen de sus respectivos proyectos originales.
 
 ## Capacidades
-- Deteccion de objetos en imagenes y video con 80 clases COCO configurables por defecto.
-- Seguimiento multiobjeto con asignacion de `track_id` persistente entre fotogramas.
-- Generacion de trayectorias por objeto para analisis de rutas y tiempos de permanencia.
-- Disparadores de eventos basados en zonas (entrada/salida de areas definidas).
-- Ejecucion en CPU, GPU y NPU de Intel mediante OpenVINO.
-- Cuantizacion INT8 con NNCF para maximizar throughput en el borde.
-- Intercambiabilidad de detectores (YOLO26 o DETR) en el mismo pipeline DLStreamer.
-- Soporte de reidentificacion opcional mediante `deep-sort` con modelo de features.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+
+- Deteccion de objetos en tiempo real sobre las 80 clases de COCO (configurable).
+- Seguimiento multiobjeto con asignacion de `track_id` persistente entre fotogramas mientras el objeto permanece visible.
+- Generacion de trayectorias por objeto, aptas para analisis de caminos y calculo de dwell-time.
+- Disparadores de eventos por zona (entrada o salida de areas definidas).
+- Dos modos de rastreo: `short-term-imageless` (Kalman) y `deep-sort` con reidentificacion por caracteristicas.
+- Inferencia en CPU, GPU y NPU mediante OpenVINO, con precisiones FP32, FP16 e INT8.
+- Integracion con pipelines DLStreamer (`gvadetect` + `gvatrack`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un componente de vision, no un modelo generativo.
 
 ## Casos de uso
-- Analisis de trayectorias de peatones en estaciones: el pipeline detecta personas y asigna `track_id` persistente, permitiendo reconstruir rutas de caminantes y optimizar flujos dentro de la estacion.
-- Medicion de tiempos de permanencia: combinando las trayectorias con zonas definidas se calcula cuanto tiempo pasa cada individuo en un area concreta, util para estudios de ocupacion.
-- Deteccion de eventos por zona: se disparan alertas cuando un objeto rastreado entra o sale de un area delimitada, aplicable a control de accesos o seguridad.
-- Analitica de flujo de trafico: seguimiento de vehiculos en intersecciones para ajustar tiempos de semaforo y estudiar patrones de congestion.
-- Reproduccion forense de incidentes: reconstruccion de las trayectorias de objetos tras un evento para revision posterior.
-- Despliegue en borde sin GPU dedicada: gracias a la cuantizacion INT8 y a OpenVINO, el pipeline corre en CPU y NPU de Intel, adecuado para dispositivos empotrados en estaciones.
-- Prototipado rapido de pipelines de vision: el script de exportacion y cuantizacion permite cambiar entre variantes de YOLO26 y DETR con un solo argumento.
+
+- Analisis de trayectorias de peatones en estaciones: el modelo asigna un `track_id` a cada persona y registra su recorrido, lo que permite mapear flujos de circulacion y optimizar la disposicion de accesos y senalizacion.
+- Medicion de tiempos de permanencia: calculando el intervalo entre la primera y la ultima aparicion de un mismo `track_id` en una zona delimitada se obtiene el dwell-time, util para evaluar saturacion de andenes.
+- Deteccion de eventos por zona: con disparadores sobre areas definidas, el pipeline emite alertas cuando un objeto rastreado entra o sale, aplicable a control de aforo o seguridad.
+- Analitica de flujo de trafico: el seguimiento de vehiculos en intersecciones permite ajustar la temporizacion semaforica a partir de las trayectorias observadas.
+- Reconstruccion forense de incidentes: las trayectorias persistidas por objeto permiten reproducir el recorrido de implicados tras un evento.
+- Despliegue en el borde de alto FPS: las variantes `yolo26n` y `yolo26s` en FP16 o INT8 sobre NPU permiten procesar video en tiempo real en dispositivos de bajo consumo.
+- Integracion en pipelines de videovigilancia existentes: al usar DLStreamer y OpenVINO, el componente se inserta en infraestructuras ya basadas en GStreamer sin reescribir el stack.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una matriz de validacion de dispositivos (`DEVICE_SUPPORT_MATRIX.md`) con resultados medidos en CPU, GPU y NPU, pero no se incluyen cifras concretas en el material proporcionado.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el stack esta orientado a CPU, GPU integrada y NPU de Intel, no exclusivamente a GPU dedicada.
-- GPU recomendadas: no se especifican modelos concretos; se soportan GPU y NPU de Intel via OpenVINO.
-- Compatibilidad con GPU de consumo: no se detalla; el enfasis esta en hardware Intel y despliegue en el borde.
-- Opciones de despliegue: OpenVINO Runtime, Intel DLStreamer 2026.3.0 RC1, OpenVINO GenAI 2026.5.0.0.dev20261030, con exportacion via Ultralytics o Hugging Face Transformers.
-- Requisitos de software: Python 3.11+, ffmpeg, OpenVINO y DLStreamer instalados; se recomienda un entorno virtual con `--system-site-packages`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al ser modelos de deteccion pequenos (`yolo26n` es la variante minima), la huella es reducida, pero no se documentan cifras.
+- GPU recomendadas: no se especifican modelos concretos; el paquete declara compatibilidad con GPU genericas via OpenVINO, ademas de CPU y NPU.
+- Compatibilidad de precision por dispositivo: FP32 en CPU y GPU (no NPU); FP16 e INT8 en CPU, GPU y NPU.
+- Cabe en GPU de consumo: previsiblemente si para las variantes `n` y `s`, aunque no se aportan cifras de memoria que lo confirmen.
+- Opciones de despliegue: OpenVINO Runtime, DLStreamer (`gvadetect` + `gvatrack`), con exportacion desde Ultralytics o Hugging Face Transformers y cuantizacion via NNCF.
+- Latencia y throughput estimados: no disponibles; la model card solo indica que las variantes pequenas se recomiendan para despliegue de alto FPS en el borde y que DETR es mas pesado y corre a menor tasa de fotogramas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Entrada | Salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLO26 (default) | CNN detector | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Maximo throughput en el borde; variantes n, s, m, l |
-| DETR (detr-resnet-50) | Transformer detector | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Mas pesado, menor frame rate, licencia permisiva |
-| Motion Tracking (este paquete) | Pipeline deteccion + tracking | segun detector | trayectorias con `track_id` | MIT (repo) | Combina detector OpenVINO + `gvatrack` de DLStreamer |
+| YOLO26 (este paquete, por defecto) | Detector CNN + tracker Kalman | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Maximo throughput en el borde; variantes n/s/m/l |
+| DETR ResNet-50 (alternativa en este paquete) | Detector transformer sin NMS | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Mas pesado, menor FPS; licencia permisiva |
+| Rastreadores deep-sort (opcion de tracker) | Reidentificacion por caracteristicas | no aplica | no aplica | no disponible | Mas robusto que Kalman, requiere modelo de extraccion (p. ej. `mars-small128`) |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numerico con otras soluciones de deteccion y seguimiento.
 
 ## Limitaciones y advertencias
-- El stack objetivo es una version de desarrollo (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev), no una release estable; puede haber cambios incompatibles.
-- La licencia MIT del repositorio no cubre los pesos del detector: YOLO26 es AGPL-3.0, lo que impone obligaciones de copyleft para uso comercial; DETR (Apache-2.0) es la opcion permisiva.
-- El tracker por defecto `short-term-imageless` no realiza reidentificacion tras oclusiones prolongadas; para escenarios con reapariciones conviene `deep-sort`.
-- Riesgo de fallos de deteccion y confusion de clases inherente a los detectores COCO, especialmente en condiciones de baja iluminacion u oclusion.
-- La informacion disponible esta en ingles y no se documentan sesgos especificos ni evaluaciones de equidad.
-- No se proporcionan cifras de precision, latencia ni throughput; es necesario validar en el hardware objetivo antes de produccion.
-- Requiere ffmpeg y dependencias del sistema; el uso de `--system-site-packages` es obligatorio para acceder a OpenVINO y DLStreamer.
+
+- El rastreador por defecto (`short-term-imageless`) no realiza reidentificacion: si un objeto sale de cuadro y vuelve, recibe un `track_id` nuevo.
+- La variante DETR es mas lenta que YOLO26 y puede no alcanzar tasas de fotogramas propias de tiempo real en el borde.
+- La cuantizacion INT8 requiere calibracion con fotogramas; la calidad de esa calibracion condiciona la precision del detector.
+- El modelo solo procesa vision: no admite lenguaje natural, tool calling ni razonamiento; las etiquetas de clase estan en ingles.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si hay riesgo de falsos positivos y de perdida de seguimiento en oclusiones o escenas densas.
+- Restricciones de licencia: el empaquetado es MIT, pero YOLO26 esta bajo AGPL-3.0, lo que puede condicionar el uso comercial si se distribuye el modelo o un servicio basado en el; DETR (Apache-2.0) evita esa restriccion.
+- El paquete depende de DLStreamer y OpenVINO instalados en el sistema; el entorno virtual debe crearse con `--system-site-packages`.
+- No se documentan sesgos demograficos ni limitaciones de contexto o idioma mas alla de lo indicado.
+- La validacion previa se realizo con un stack de desarrollo RC1, segun la model card.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/open-edge-platform/motion-tracking
 - YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
 - DETR ResNet-50: https://huggingface.co/facebook/detr-resnet-50
 - Paper DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872
-- Instalacion de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Instalacion de Intel DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html

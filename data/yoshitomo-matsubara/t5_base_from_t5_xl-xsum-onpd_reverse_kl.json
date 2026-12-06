@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd_reverse_kl",
+  "slug": "yoshitomo-matsubara-t5_base_from_t5_xl-xsum-onpd_reverse_kl",
+  "author": "yoshitomo-matsubara",
+  "url": "https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd_reverse_kl",
+  "created_at": "2026-12-06T05:44:06.000Z",
+  "updated_at": "2026-12-06T05:48:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "summarization",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "torchdistill",
+    "xsum",
+    "summarization",
+    "knowledge-distillation",
+    "on-policy-distillation",
+    "gkd",
+    "reverse-kl",
+    "en",
+    "dataset:EdinburghNLP/xsum",
+    "arxiv:2306.13649",
+    "base_model:yoshitomo-matsubara/t5_base-xsum",
+    "base_model:finetune:yoshitomo-matsubara/t5_base-xsum",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 247577856,
+  "parameters_human": "247.6M",
+  "storage_bytes": 990345064,
+  "storage_human": "990 MB",
+  "context_length": null,
+  "base_model": "yoshitomo-matsubara/t5_base-xsum",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Abstractive summarization",
+      "dataset": "XSum (test split)",
+      "metric": "ROUGE-1",
+      "value": 42.39
+    },
+    {
+      "task": "Abstractive summarization",
+      "dataset": "XSum (test split)",
+      "metric": "ROUGE-2",
+      "value": 18.99
+    },
+    {
+      "task": "Abstractive summarization",
+      "dataset": "XSum (test split)",
+      "metric": "ROUGE-L",
+      "value": 34.32
+    },
+    {
+      "task": "Abstractive summarization",
+      "dataset": "XSum (validation split)",
+      "metric": "ROUGE-1",
+      "value": 42.33
+    },
+    {
+      "task": "Abstractive summarization",
+      "dataset": "XSum (validation split)",
+      "metric": "ROUGE-2",
+      "value": 18.93
+    },
+    {
+      "task": "Abstractive summarization",
+      "dataset": "XSum (validation split)",
+      "metric": "ROUGE-L",
+      "value": 34.24
+    }
+  ],
+  "sources": []
+}

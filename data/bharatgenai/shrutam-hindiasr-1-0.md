@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Shrutam-HindiASR-1.0 es un modelo de reconocimiento automatico del habla (ASR) especializado en hindi, desarrollado por bharatgenai y publicado en Hugging Face bajo el identificador `bharatgenai/Shrutam-HindiASR-1.0`. El modelo esta construido sobre la libreria ESPnet y emplea una arquitectura E-Branchformer, una variante del transformer que combina atencion global con convoluciones locales para capturar dependencias de corto y largo alcance en la senal de audio.
+Shrutam-HindiASR-1.0 es un modelo de reconocimiento automatico del habla (ASR) especializado en hindi, desarrollado por bharatgenai. Se distribuye a traves de la libreria ESPnet y esta construido sobre la arquitectura E-Branchformer, un diseno de red neuronal que combina mecanismos de atencion global con convoluciones locales para capturar dependencias tanto a corto como a largo plazo en secuencias de audio. El modelo resuelve la tarea de transcripcion de voz a texto en hindi, un idioma con mas de 500 millones de hablantes y una presencia relativamente limitada en herramientas ASR de codigo abierto de calidad.
 
-El modelo resuelve la tarea de transcripcion de audio a texto en hindi, un idioma con mas de 600 millones de hablantes y una presencia relativamente limitada de modelos ASR open source de calidad. Su publicacion en junio de 2025 lo convierte en una opcion reciente dentro del ecosistema ESPnet para lenguas indoarias, aunque la informacion publica disponible sobre el mismo es muy limitada: el repositorio ocupa aproximadamente 0,1 GB, no se declara licencia y la model card se centra casi exclusivamente en las instrucciones de instalacion e inferencia.
+El modelo se publica bajo licencia Apache 2.0, lo que facilita su integracion en productos comerciales y proyectos de investigacion sin restricciones de uso. Con un tamano de repositorio de aproximadamente 0,6 GB, es un modelo de dimensiones moderadas, adecuado para despliegue en infraestructura estandar. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-La relevancia del modelo radica en su especializacion linguistica y en su integracion con el ecosistema ESPnet, lo que facilita su uso en pipelines de investigacion ya existentes. Sin embargo, la ausencia de datos sobre el corpus de entrenamiento, los resultados de benchmarks y la licencia condicionan seriamente su adopcion en produccion.
+Su relevancia actual radica en la escasez de modelos ASR open source de calidad para idiomas del subcontinente indio. La mayoria de los sistemas ASR disponibles estan optimizados para ingles o lenguas europeas, y las alternativas para hindi suelen ser propietarias o de menor precision. Shrutam-HindiASR-1.0 ofrece una base entrenada especificamente para hindi con una licencia permisiva, lo que lo convierte en una opcion practica para desarrolladores que necesiten transcripcion en ese idioma.
 
 ## Especificaciones tecnicas
 
@@ -18,33 +18,34 @@ La relevancia del modelo radica en su especializacion linguistica y en su integr
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | hindi (hi) |
-| Licencia | no disponible |
-| Formato de pesos | pesos ESPnet (no se especifica safetensors ni GGUF) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio ESPnet, ~0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea E-Branchformer, una arquitectura propuesta en el ambito de ESPnet que combina dos ramas paralelas: una basada en atencion multi-cabeza (self-attention) y otra basada en convoluciones depthwise, cuyas salidas se fusionan mediante concatenacion. Este diseno permite capturar tanto dependencias globales como patrones locales en las representaciones acusticas, lo que resulta especialmente util en ASR para modelar coarticulaciones y contextos foneticos proximos. La model card menciona que la rama personalizada de ESPnet (`lazy-infer`) incluye modificaciones para compatibilidad con RNNTLoss, lo que sugiere que el modelo fue entrenado con una funcion de perdida de tipo RNN-T (transducer), habitual en sistemas ASR de streaming y offline.
+El modelo emplea la arquitectura E-Branchformer, una evolucion del Branchformer que integra modulos de atencion global (self-attention) con modulos convolucionales locales en ramas paralelas, fusionando sus salidas mediante concatenacion. Este diseno ha demostrado mejoras consistentes frente a transformers convencionales y conformers en tareas de reconocimiento de voz, especialmente en la captura de patrones foneticos locales sin sacrificar el modelado de dependencias de largo alcance. El modelo se distribuye como un sistema completo de ESPnet, lo que incluye la configuracion de inferencia y los pesos entrenados.
 
-No se dispone de informacion sobre el numero de tokens de audio utilizados, la composicion del corpus de entrenamiento, si se aplicaron tecnicas de aumento de datos (SpecAugment, speed perturbation), ni si hubo etapas de ajuste fino con RLHF o DPO (poco habituales en ASR). Tampoco se detalla si el modelo incorpora decodificacion especulativa, attention linear u otras innovaciones de eficiencia. Toda esta informacion deberia considerarse no disponible a partir de la documentacion publicada.
+No se dispone de informacion detallada sobre el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de aumento de datos, regularizacion o ajuste fino con RLHF. Tampoco se especifica si el modelo incluye un modelo de lenguaje externo para el reescoring de hipotesis, una practica habitual en sistemas ESPnet. El repositorio incluye la etiqueta "eval-results", lo que sugiere que se han publicado resultados de evaluacion, aunque los detalles numericos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en hindi: transcripcion de audio a texto en hindi estandar.
-- Modelado acustico basado en E-Branchformer con posible decodificacion transducer (RNN-T), segun la referencia a RNNTLoss en la model card.
-- Integracion con el ecosistema ESPnet, lo que permite reutilizar herramientas de decodificacion, extraccion de caracteristicas (Fbank, MFCC) y pipelines de evaluacion existentes.
-- Soporte de inferencia mediante un script propio (`inference.py`) incluido en el repositorio.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio multimodal ni modo de pensamiento (thinking mode).
-- Capacidad multilingue limitada al hindi; no se declaran otros idiomas.
+- Transcripcion de voz a texto en hindi: conversion de audio en formato estandar (WAV, FLAC) a texto escrito en devanagari.
+- Reconocimiento continuo del habla: adecuado para audio de duracion variable, incluyendo conversaciones y discursos.
+- Integracion con el ecosistema ESPnet: compatible con las herramientas de inferencia, evaluacion y despliegue de ESPnet.
+- Procesamiento por lotes: puede transcribir multiples archivos de audio en un solo paso mediante scripts de ESPnet.
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-step, ya que es un modelo puramente ASR.
+- Capacidad multilingue limitada al hindi; no se ha documentado soporte para otros idiomas.
+- No incluye capacidades de vision, audio generativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas en hindi: el modelo puede convertir grabaciones de reuniones en texto para su posterior indexacion o resumen, aprovechando su especializacion en hindi y su integracion con ESPnet para procesar lotes de audio.
-- Subtitulado automatico de contenido audiovisual en hindi: util para plataformas de video que necesiten generar subtitulos en hindi a partir de pistas de audio, siempre que se valide la calidad en dominios concretos (accentos, ruido de fondo).
-- Investigacion en ASR para lenguas indoarias: el modelo sirve como linea base o punto de partida para experimentos de ajuste fino, comparacion de arquitecturas E-Branchformer frente a Conformer o Transformer clasico, y estudios de transferencia entre lenguas indoarias.
-- Asistentes de voz para atencion al cliente en hindi: integrado en un pipeline ASR + NLU, podria transcribir consultas de usuarios en hindi para su clasificacion y enrutamiento, aunque requeriria validacion previa de latencia y tasa de error.
-- Accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en tiempo casi real de conversaciones o clases en hindi, desplegando el modelo en servidores con GPU y conectandolo a una interfaz de subtitulado.
-- Digitalizacion de archivos orales en hindi: transcripcion de entrevistas, archivos historicos o grabaciones de campo para su inclusion en bases de datos textuales o corpus linguisticos.
-- Evaluacion comparativa de sistemas ASR en hindi: uso del modelo como referencia dentro de benchmarks internos para medir la calidad de otros sistemas ASR en hindi.
+- Transcripcion de reuniones y actas en hindi: el modelo convierte grabaciones de reuniones o sesiones de formacion en texto editable, facilitando la generacion de actas y la busqueda posterior en el contenido hablado. Es adecuado por su especializacion en hindi y su licencia permisiva.
+- Subtitulado automatico de contenido audiovisual: plataformas de video o creadores de contenido en hindi pueden generar subtitulos automaticos para sus publicaciones, reduciendo el trabajo manual de transcripcion.
+- Atencion al cliente basada en voz: integracion en sistemas IVR o centros de contacto para transcribir las llamadas de clientes en hindi y alimentar sistemas de analisis de sentimiento o busqueda en transcripciones.
+- Documentacion clinica y legal: profesionales que trabajan en hindi pueden dictar notas o declaraciones y obtener un borrador de texto que luego revisan, agilizando la documentacion en entornos donde el idioma principal es el hindi.
+- Investigacion linguistica y sociolinguistica: corpus de audio en hindi pueden transcribirse de forma masiva para estudios de variacion dialectal, analisis de discurso o construccion de datasets anotados.
+- Accesibilidad: personas con discapacidad auditiva pueden beneficiarse de la transcripcion en tiempo cuasi real de conversaciones o contenido multimedia en hindi, especialmente en aplicaciones de asistencia.
+- Preprocesamiento para pipelines de NLP: las transcripciones generadas pueden alimentar sistemas de traduccion automatica, resumen o analisis de opinion, actuando como primer eslabon de una cadena de procesamiento de voz a texto y posterior analisis semantico.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,1 GB) sugiere un modelo de pequenas dimensiones, probablemente inferior a 100 millones de parametros, lo que permitiria inferencia en CPU o en GPUs de gama baja, pero no se confirma en la documentacion.
-- GPU recomendadas: no disponible. Por el tamano del repositorio, es plausible que quepa en GPUs consumer como RTX 3060, RTX 4060 o superiores, pero no hay confirmacion oficial.
-- Cabe en consumer GPU: probablemente si, dado el tamano del repositorio, aunque no se especifica.
-- Opciones de despliegue: ESPnet con la rama personalizada `lazy-infer` del repositorio de GitHub del autor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a ASR).
+- VRAM estimada para inferencia: no disponible. Con un repositorio de ~0,6 GB, es probable que el modelo quepa en GPUs de consumo, pero no se especifica el consumo exacto de memoria.
+- GPU recomendadas: no disponible. Por el tamano del modelo, es plausible que funcione en GPUs como RTX 3060, RTX 4090, A100 o H100, pero no se confirma en la documentacion proporcionada.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio, pero no confirmado.
+- Opciones de despliegue: ESPnet (inferencia nativa), posible exportacion a otros runtimes no documentada.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Shrutam-HindiASR-1.0 | E-Branchformer (ESPnet) | hindi | no disponible | no disponible | Hugging Face, ESPnet |
-| Whisper (OpenAI) | Transformer encoder-decoder | multilingue (incluye hindi) | 30 s de audio por segmento | MIT | Hugging Face, OpenAI |
-| IndicWav2Vec / IndicASR | Wav2Vec2 / Conformer | varias lenguas indias | no disponible | variable segun modelo | Hugging Face, AI4Bharat |
-| Vosk Hindi | Kaldi-based | hindi | no disponible | Apache 2.0 | Vosk, GitHub |
+| Shrutam-HindiASR-1.0 | E-Branchformer | no disponible | no disponible | Apache 2.0 | Hugging Face (gated) |
+| Whisper (OpenAI) | Transformer encoder-decoder | 39M–1.55B (segun variante) | 30 s de audio | MIT | Abierto |
+| IndicWav2Vec (AI4Bharat) | Wav2Vec 2.0 | no disponible | no disponible | MIT | Abierto |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo Shrutam que permitan una comparacion cuantitativa con Whisper, IndicWav2Vec o Vosk. La principal ventaja diferencial de Shrutam es su especializacion en hindi y su integracion con ESPnet; sus principales desventajas son la falta de licencia declarada y la ausencia de benchmarks publicos.
+Whisper, en sus variantes multilingues, cubre hindi entre sus idiomas soportados y ofrece una licencia MIT, pero su rendimiento especifico en hindi puede ser inferior al de un modelo especializado. IndicWav2Vec esta disenado para idiomas indios, incluido el hindi, y es una alternativa directa en el ecosistema open source. No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de desplegarlo en produccion.
-- Ausencia de benchmarks publicos: no hay datos de WER (word error rate) ni de CER (character error rate) que permitan evaluar su calidad frente a alternativas.
-- Informacion de entrenamiento no documentada: se desconoce el corpus, el dominio y las condiciones acusticas de entrenamiento, lo que dificulta estimar su robustez ante ruido, acentos o audio telefónico.
-- Especializacion mono-idioma: solo soporta hindi; no es adecuado para escenarios multilingues sin un sistema de deteccion de idioma previo.
-- Dependencia de una rama personalizada de ESPnet: la instalacion requiere `pip install git+https://github.com/Adhikari-Ashutosh/espnet.git@lazy-infer`, lo que introduce un riesgo de mantenimiento y de reproducibilidad a largo plazo.
-- Riesgo de alucinacion en ASR: como todo sistema de reconocimiento, puede generar transcripciones plausibles pero incorrectas en segmentos con audio degradado o fuera de dominio.
-- Sesgos potenciales: no documentados; al desconocerse el corpus, no se puede evaluar el sesgo por genero, region o variedad dialectal del hindi.
-- Modelo con muy pocas descargas y likes (0 descargas, 8 likes en el momento de la consulta): comunidad limitada, lo que reduce el soporte y la validacion independiente.
+- Acceso restringido: el modelo es gated en Hugging Face; es necesario aceptar las condiciones de uso antes de descargarlo, lo que puede anadir friccion en pipelines automatizados.
+- Idioma unico: solo soporta hindi; no es adecuado para otros idiomas sin un modelo adicional.
+- Sin datos de rendimiento publicos: no se dispone de metricas como WER (Word Error Rate) o CER (Character Error Rate) en la informacion proporcionada, lo que dificulta evaluar su calidad frente a alternativas.
+- Riesgo de alucinacion: como todo sistema ASR, puede generar transcripciones incorrectas en audio con ruido, acentos marcados o vocabulario especializado.
+- Sesgos desconocidos: no se ha documentado la composicion del corpus de entrenamiento, por lo que se desconoce si el modelo esta sesgado hacia determinados dialectos, generos o registros del hindi.
+- Limitaciones de contexto: no se especifica la duracion maxima de audio que el modelo puede procesar en una sola pasada; en ESPnet es habitual segmentar audios largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated puede implicar condiciones adicionales que deben revisarse antes de su uso en produccion.
+- Sin soporte documentado para cuantizacion: no se indica si existen versiones GGUF u otros formatos optimizados para despliegue en CPU o GPUs de baja memoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bharatgenai/Shrutam-HindiASR-1.0
-- Rama personalizada de ESPnet para inferencia: https://github.com/Adhikari-Ashutosh/espnet/tree/lazy-infer
-- ESPnet (repositorio oficial): https://github.com/espnet/espnet
-- Documentacion de ESPnet: https://espnet.github.io/espnet/
+- ESPnet (framework): https://github.com/espnet/espnet
+- Paper E-Branchformer: https://arxiv.org/abs/2210.00077
+- Open ASR Leaderboard (referencia de evaluacion): https://huggingface.co/spaces/hf-audio/open_asr_leaderboard

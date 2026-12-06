@@ -2,96 +2,92 @@
 
 ## Resumen
 
-Ingmar (nombre de voz en la API de Berget: `sten`) es un modelo de síntesis de voz (text-to-speech) en sueco desarrollado por Berget AI. Se trata de un ajuste fino de `openbmb/VoxCPM2`, un modelo de difusión autorregresivo de 2B parámetros sin tokenizador, sobre el que se ha aplicado un adaptador LoRA posteriormente fusionado en los pesos base. El resultado es un reemplazo directo del modelo original —misma arquitectura y mismos cargadores— que produce habla natural en sueco, con la vibrante alveolar correcta, prosodia sueca y acentuación de palabras compuestas que el modelo base no generaba de forma fiable.
+Ingmar es un modelo de síntesis de voz (text-to-speech) especializado en sueco, desarrollado por Berget AI. Se trata de un ajuste fino del modelo base openbmb/VoxCPM2, un modelo de difusión autorregresivo de 2B parámetros sin tokenizador, sobre el que se ha fusionado un adaptador LoRA entrenado con un audiolibro sueco narrado profesionalmente por un único hablante. El resultado es un reemplazo directo del modelo base: misma arquitectura y mismos cargadores, pero con prosodia sueca natural, incluyendo la erre alveolar y el acento en palabras compuestas que el modelo original no reproduce correctamente.
 
-El modelo resuelve un problema concreto: el sueco está mal cubierto en los sistemas TTS multilingües habituales. Según el autor, la evaluación del modelo base frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco no produjo habla natural en ninguno de los casos. Ingmar cubre esa carencia para una única voz de hablante, entrenada sobre un audiolibro narrado profesionalmente.
+El modelo resuelve un problema concreto: la mayoría de sistemas TTS multilingües no generan sueco natural. Según la model card, el modelo base fue evaluado frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco sin obtener resultados satisfactorios, y Ingmar cubre esa carencia para una voz concreta. La salida es audio mono a 48 kHz mediante el decodificador AudioVAE V2.
 
-Es relevante ahora porque ofrece una vía práctica (Apache-2.0, pesos safetensors, integración con la librería `voxcpm`) para obtener TTS de calidad en sueco sin depender de servicios propietarios, y porque Berget AI lo expone también como API alojada en la UE con cumplimiento GDPR y DPA.
+Con 2.290.004.544 parámetros y un repositorio de 5 GB, Ingmar se distribuye bajo licencia Apache 2.0 y está disponible tanto en Hugging Face como en la API alojada de Berget AI (servidores en la UE, cumplimiento GDPR y DPA). Está probado en calidad para sueco e inglés; otros idiomas no están oficialmente soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VoxCPM2: difusión autorregresiva sin tokenizador (tokenizer-free diffusion AR) con decodificador AudioVAE V2 |
-| Parametros totales | 2.290.004.544 (≈2,29B) |
+| Arquitectura | Difusión autorregresiva sin tokenizador (VoxCPM2) con decodificador AudioVAE V2 |
+| Parametros totales | 2.290.004.544 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible; `max_len` por defecto de 4096 en la generación |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | sueco (sv) e inglés (en); otros idiomas no soportados oficialmente |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 5,0 GB) |
-| Frecuencia de muestreo de salida | 48 kHz mono (WAV) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | sueco (sv) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Frecuencia de muestreo de salida | 48 kHz mono |
 | Modelo base | openbmb/VoxCPM2 |
-| Librería | voxcpm (Python 3.12, torch ≥ 2.5) |
+| Libreria | voxcpm (Python 3.12, torch >= 2.5) |
 
 ## Arquitectura y entrenamiento
 
-Ingmar hereda la arquitectura completa de VoxCPM2: un modelo de difusión autorregresivo sin tokenizador, con un decodificador de audio AudioVAE V2 que produce audio a 48 kHz en mono. El ajuste fino se realizó mediante un adaptador LoRA sobre el modelo base, entrenado con un audiolibro sueco narrado profesionalmente por un único hablante. El adaptador se fusionó posteriormente en los pesos base, de modo que el artefacto publicado es un modelo completo que se carga con los mismos cargadores que VoxCPM2 y no requiere pasos adicionales de fusión.
+Ingmar hereda la arquitectura de openbmb/VoxCPM2: un modelo de difusión autorregresivo sin tokenizador de 2B parámetros, que genera audio directamente sin una etapa intermedia de tokens discretos, apoyado en el decodificador AudioVAE V2 para producir la forma de onda a 48 kHz. Sobre los pesos del modelo base se ha fusionado un adaptador LoRA entrenado con un audiolibro sueco narrado profesionalmente por un único hablante; el adaptador por separado está publicado en bergetai/ingmar-lora, junto con los detalles de entrenamiento y notas sobre ROCm.
 
-Los datos de entrenamiento (el audiolibro) se mantienen privados, y la narración fue cedida para entrenamiento de ML sin compensación según acuerdo con Berget AI de noviembre de 2026. El adaptador LoRA por separado está publicado en `bergetai/ingmar-lora`, donde se documentan los detalles de entrenamiento y notas sobre ROCm. No se especifica en la información disponible el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO adicionales sobre el ajuste.
+Los datos de entrenamiento (el audiolibro) se mantienen privados, y la narración fue cedida para entrenamiento de ML sin compensación mediante acuerdo con Berget AI en noviembre de 2026. No se especifican en la información disponible el número de tokens de audio, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación principal es la adaptación de una arquitectura de difusión AR sin tokenizador a un idioma y una voz concretos mediante LoRA fusionado, manteniendo la compatibilidad total con los cargadores del modelo base.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en sueco con prosodia natural, vibrante alveolar correcta y acentuación de compuestos suecos.
-- Síntesis de voz en inglés con calidad verificada por el autor.
-- Generación de audio a 48 kHz mono mediante el decodificador AudioVAE V2.
-- Control de calidad de generación mediante parámetros de inferencia (`cfg_value`, `inference_timesteps`).
-- Control de pausas mediante saltos de línea a nivel de frase en el texto de entrada.
-- Integración como reemplazo directo de VoxCPM2: misma API de carga (`VoxCPM.from_pretrained`) y misma firma de generación.
-- Disponibilidad como API alojada con metadatos de procedencia IA (RIFF `LIST`/`INFO` y cabecera `X-Berget-AI-Generated`).
-- No se documentan capacidades de clonación de voz, tool calling, agentes, visión ni audio de entrada.
+- Síntesis de voz (text-to-speech) en sueco con prosodia natural: erre alveolar, acento de palabras compuestas y pausas naturales.
+- Síntesis de voz en inglés con calidad probada.
+- Control de generación mediante parámetros como `cfg_value` (valor 2.0 en el ejemplo de uso) e `inference_timesteps` (10 en el ejemplo).
+- Salida de audio mono a 48 kHz mediante el decodificador AudioVAE V2.
+- Voz única de hablante (single speaker), correspondiente al narrador del audiolibro.
+- Manejo de pausas mediante saltos de línea a nivel de frase en el texto de entrada.
+- Disponibilidad como API alojada con metadatos de procedencia de IA (RIFF `LIST`/`INFO` y cabecera `X-Berget-AI-Generated: true`).
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- **Locución de audiolibros en sueco**: el modelo se entrenó precisamente sobre narración de audiolibros de un único hablante, por lo que es adecuado para narrar textos largos dividiendo la entrada por frases y ajustando `max_len` cuando sea necesario.
-- **Accesibilidad y lectura de pantalla**: integración en aplicaciones que conviertan texto a voz para usuarios suecohablantes, con salida a 48 kHz que mejora la inteligibilidad frente a voces TTS de menor muestreo.
-- **Asistentes de voz y atención al cliente**: la API alojada en la UE con DPA y cumplimiento GDPR permite desplegar respuestas habladas en sueco dentro de flujos de atención automatizada sin enviar datos fuera del Espacio Económico Europeo.
-- **Contenido educativo y formativo**: generación de material didáctico narrado en sueco e inglés, aprovechando el control de pausas mediante saltos de línea para estructurar explicaciones.
-- **Sistemas de anuncios y avisos públicos**: síntesis de mensajes pregrabados o dinámicos para transporte, comercio o administración pública en Suecia, con la ventaja de una licencia Apache-2.0 que permite uso comercial.
-- **Prototipado de productos de voz**: al ser un reemplazo directo de VoxCPM2, un equipo puede desarrollar con el modelo base y cambiar a Ingmar sin modificar el código de integración, gracias a la misma API de carga y generación.
-- **Generación de audio para pruebas de QA**: creación de corpus de voz sintética en sueco para validar sistemas de reconocimiento de voz o pipelines de audio.
+- Audiolibros y narración: el modelo se entrenó precisamente con un audiolibro narrado profesionalmente, por lo que es adecuado para narrar textos largos en sueco; conviene sintetizar por frases o elevar `max_len` para pasajes extensos.
+- Locución para medios y pódcasts: permite generar voces en off en sueco con prosodia natural para vídeos, anuncios o pódcasts, manteniendo una voz consistente de hablante único.
+- Accesibilidad y lectura de pantalla: integración en aplicaciones de lectura que necesiten una voz sueca de calidad, con salida a 48 kHz para reproducción clara.
+- Asistentes de voz y atención al cliente: la API alojada de Berget AI (UE, GDPR, DPA) permite incorporar la síntesis en flujos conversacionales con requisitos de residencia de datos en Europa.
+- Sistemas de megafonía y avisos automatizados: generación de avisos y anuncios en sueco e inglés para transporte, comercio o espacios públicos.
+- Localización de contenido: doblaje y sustitución de voz en material audiovisual para las versiones sueca e inglesa, con etiquetado de contenido generado por IA.
+- Prototipado de productos de voz: al ser un reemplazo directo del modelo base con los mismos cargadores, permite sustituir VoxCPM2 por Ingmar sin cambios en el código de integración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación cualitativa del modelo base frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco, con el resultado de que ninguno producía habla natural, pero no se aportan métricas numéricas (MOS, WER ni similares) ni para el modelo base ni para Ingmar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación cualitativa del modelo base frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco, sin cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con 2,29B parámetros en safetensors, los pesos ocupan aproximadamente 4,6 GB en FP16/BF16; en FP32 serían unos 9,2 GB. No se documentan cuantizaciones oficiales.
-- **GPU recomendadas**: no especificadas por el autor. Por tamaño, una GPU con 8-12 GB de VRAM debería alojar los pesos en precisión reducida; para producción con concurrencia se recomiendan GPU de centro de datos (A100, H100, L40S) sin que haya cifras publicadas de throughput.
-- **GPU de consumo**: el modelo (≈2,3B parámetros) es compatible en principio con tarjetas de consumo de 8 GB o más en FP16, aunque no se han publicado pruebas específicas en RTX 4090, RTX 3090 u otras.
-- **Opciones de despliegue**: librería `voxcpm` (Python 3.12, torch ≥ 2.5) para inferencia local; API REST alojada de Berget AI (`/v1/audio/speech`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles. Los parámetros `cfg_value` (2.0 en el ejemplo) e `inference_timesteps` (10 en el ejemplo) influyen directamente en la calidad y el coste de cómputo de la generación.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2.290.004.544 parámetros en precisión de 16 bits los pesos ocupan aproximadamente 4,6 GB, por lo que se requiere margen adicional para activaciones y el decodificador.
+- GPU recomendadas: no especificadas en la información disponible.
+- ¿Cabe en GPU de consumo?: no confirmado; el tamaño del repositorio (5 GB) y el número de parámetros sugieren que podría caber en GPU de consumo con suficiente VRAM, pero no hay confirmación oficial.
+- Opciones de despliegue: librería `voxcpm` (`pip install voxcpm soundfile`, Python 3.12, torch >= 2.5) con `VoxCPM.from_pretrained`; API alojada de Berget AI mediante endpoint compatible con `/v1/audio/speech`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ingmar (bergetai) | ≈2,29B | no disponible (`max_len` 4096) | sv, en | Apache-2.0 | Hugging Face y API Berget AI |
-| VoxCPM2 (openbmb) | 2B | no disponible | multilingüe (sin sueco natural según el autor) | Apache-2.0 | Hugging Face |
-| Piper | no disponible | no disponible | multilingüe | no disponible | no disponible |
-| Qwen3-TTS | no disponible | no disponible | multilingüe | no disponible | no disponible |
-| Zonos 3 Mini | no disponible | no disponible | multilingüe | no disponible | no disponible |
-| KugelAudio | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información disponible solo permite comparar el recuento de parámetros y la licencia con el modelo base; para Piper, Qwen3-TTS, Zonos 3 Mini y KugelAudio no se aportan especificaciones técnicas, únicamente que fueron evaluados en sueco sin producir habla natural según el autor.
+| Ingmar (bergetai) | 2.290.004.544 | sv, en | Apache 2.0 | Hugging Face y API Berget AI | Voz única sueca, LoRA fusionado sobre VoxCPM2 |
+| openbmb/VoxCPM2 | 2B (según model card) | multilingüe (no detallado) | Apache 2.0 | Hugging Face | Modelo base; no produce sueco natural según la evaluación citada |
+| Zonos 3 Mini | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
+| Qwen3-TTS | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
+| Piper | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
 
 ## Limitaciones y advertencias
 
-- **Números y cifras**: el autor recomienda escribir los números con letras en el texto de entrada («fyrtiotre» en lugar de «43») para evitar una pronunciación incorrecta.
-- **Textos largos**: hay que aumentar `max_len` (por defecto 4096) o sintetizar frase por frase; de lo contrario la generación puede truncarse.
-- **Cobertura de idiomas**: solo sueco e inglés están probados en calidad; otros idiomas no están soportados oficialmente.
-- **Voz única**: el ajuste se hizo sobre un único hablante; no se documentan capacidades de clonación ni de cambio de voz.
-- **Suplantación de identidad**: la licencia y la model card prohíben expresamente usar el modelo para suplantar al narrador original, fraude o desinformación; el contenido generado debe etiquetarse claramente como sintético.
-- **Riesgo de alucinación acústica**: no se documenta explícitamente, pero como modelo generativo de audio puede producir artefactos o pronunciaciones erróneas en texto atípico (nombres propios, siglas, extranjerismos).
-- **Licencia**: Apache-2.0 permite uso comercial, pero las restricciones de uso ético del modelo base (prohibición de suplantación, fraude y desinformación) se mantienen según la model card de VoxCPM2.
-- **Metadatos de procedencia**: solo la API alojada añade metadatos de procedencia IA; las generaciones locales con la librería `voxcpm` no los incluyen por defecto, por lo que el etiquetado corre a cargo del integrador.
-- **Datos de entrenamiento privados**: al no publicarse el corpus, no es posible auditar sesgos del hablante ni la distribución fonética cubierta.
+- Los números deben escribirse con letras en el texto de entrada ("fyrtiotre" en lugar de "43") para una pronunciación correcta.
+- Los saltos de línea a nivel de frase en el texto producen pausas naturales; un formateo inadecuado puede afectar a la prosodia.
+- Para textos largos hay que elevar `max_len` (por defecto 4096) o sintetizar frase por frase.
+- Solo sueco e inglés están probados en calidad; otros idiomas no están oficialmente soportados.
+- Voz única de hablante: no permite seleccionar otras voces.
+- Riesgo de uso indebido: no debe emplearse para suplantar al narrador; la model card prohíbe el uso para suplantación de identidad, fraude o desinformación, y exige etiquetar el contenido generado por IA.
+- El contenido generado por la API incluye metadatos de procedencia de IA, lo que puede afectar a flujos que requieran audio sin marcas.
+- No se dispone de información sobre sesgos, tasas de alucinación o comportamiento fuera de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero las restricciones éticas de la model card del modelo base siguen aplicando.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bergetai/ingmar
 - Adaptador LoRA: https://huggingface.co/bergetai/ingmar-lora
-- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
-- API de Berget AI: https://api.berget.ai/v1/audio/speech
-- Blog de Berget AI con la evaluación completa: no disponible (enlace no incluido en la información proporcionada)
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Blog de Berget AI con la evaluación: no disponible (enlace no incluido en la información proporcionada)

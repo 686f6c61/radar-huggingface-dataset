@@ -2,56 +2,52 @@
 
 ## Resumen
 
-`vits-ne_np-seto_bagh` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Wiseyak dentro de su proyecto `piper_tts` y empaquetado por Phoonnx para su libreria de inferencia ONNX `phoonnx`. El modelo convierte texto en nepalí (`ne-NP`) en audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA.
+`vits-ne_np-seto_bagh` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Wiseyak a partir de su proyecto `piper_tts` y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo está especializado en nepalí (`ne-NP`) y convierte fonemas generados por espeak-ng (en alfabeto IPA) en audio de voz sintética. Con un tamaño de repositorio de aproximadamente 0,1 GB, es un modelo compacto orientado a despliegue ligero, incluso en entornos de bajos recursos.
 
-Se trata de un modelo de dominio muy acotado: una unica voz (`seto_bagh`) para un unico idioma, distribuido en formato ONNX con un tamano de repositorio de 0,1 GB. No es un modelo de lenguaje general ni un sistema TTS multilingue, sino un componente especializado pensado para integrarse en pipelines de sintesis de voz, particularmente en el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
+El modelo resuelve el problema de la síntesis de voz en nepalí dentro del ecosistema OVOS (Open Voice OS), permitiendo integrar una voz nepalí en asistentes de voz y aplicaciones de lectura en ese idioma. Su empaquetado en formato ONNX y su integración con la librería `phoonnx` (y su plugin `ovos-tts-plugin-phoonnx`) lo hacen directamente utilizable en Python y en el asistente OVOS sin necesidad de infraestructura GPU dedicada.
 
-Su relevancia es limitada pero concreta: cubre una lengua de bajos recursos (nepalí) con una licencia permisiva (`openrail`) y un formato de despliegue ligero (ONNX), lo que facilita su ejecucion en entornos con pocos recursos o en el navegador a traves de `phoonnx.js`. La informacion publica disponible es escasa y no incluye detalles sobre datos de entrenamiento ni metricas de calidad.
+Es relevante ahora porque amplía la cobertura lingüística de las voces VITS disponibles en el ecosistema open source, ofreciendo una opción para nepalí con licencia openrail y un pipeline de texto (normalización y fonemización vía `scriptconv` y espeak-ng) claramente documentado. No se dispone de información sobre el número de parámetros, la longitud de contexto ni el volumen de datos de entrenamiento en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, variacional con decoder adversarial) |
+| Arquitectura | VITS (text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada limitada por la frase a sintetizar) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Longitud de contexto | no disponible (modelo TTS; la entrada es texto/fonemas, no contexto de tokens de LLM) |
+| Tipos de cuantizacion | no disponible (pesos en formato ONNX) |
 | Idiomas soportados | nepalí (`ne-NP`) |
 | Licencia | openrail |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak (alfabeto IPA) |
-| Autor original | Wiseyak (`Wiseyak/piper_tts`) |
-| Empaquetado | Phoonnx |
-| Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx |
+| Libreria de inferencia | `phoonnx` (Python), `phoonnx.js` (navegador) |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Tamano del repositorio | ~0,1 GB |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado de forma conjunta. VITS produce audio de forma directa a partir de fonemas, sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. En este caso, los pesos se exportan a ONNX para su ejecucion con `phoonnx`.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujo normalizador y un discriminador adversarial para generar waveforms directamente a partir de fonemas. Es la misma familia arquitectónica utilizada por Piper, lo que explica su reducido tamaño y su idoneidad para inferencia en tiempo real en CPU.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus, el numero de pasos de entrenamiento ni si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables de forma tipica en TTS). La model card unicamente indica la procedencia del modelo (`Wiseyak/piper_tts`) y el front-end de texto: fonemizacion mediante espeak-ng y conversion/normalizacion con la libreria `scriptconv`. No se documentan innovaciones tecnicas adicionales mas alla del propio diseno VITS.
+El modelo se distribuye empaquetado en formato ONNX para su ejecución con `phoonnx`. La entrada no es texto crudo, sino fonemas generados por espeak-ng en alfabeto IPA; la normalización y conversión del texto la realiza la librería `scriptconv` mediante `EspeakPhonemizer`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o fine-tuning adicionales. El modelo procede del proyecto `Wiseyak/piper_tts`, del que se hereda el trabajo de entrenamiento original.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en nepalí (`ne-NP`) a partir de texto plano.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Fonemizacion de entrada mediante espeak-ng (alfabeto IPA); requiere espeak-ng instalado o el extra `phoonnx[espeak]`.
-- Integracion con el ecosistema OVOS/Mycroft a traves de `ovos-tts-plugin-phoonnx`.
-- Ejecucion en navegador mediante `phoonnx.js` (con entrada espeak o unicode).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
-- No es un modelo multilingue: unicamente nepalí.
+- Síntesis de voz (text-to-speech) en nepalí (`ne-NP`) a partir de fonemas espeak-ng en alfabeto IPA.
+- Generación de audio WAV mediante `voice.synthesize_wav(text, wav_file)` en Python.
+- Integración con el asistente OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante `phoonnx.js` (con entrada espeak o unicode) y demo en vivo.
+- Conversión y normalización de texto a fonemas mediante `scriptconv` y `EspeakPhonemizer`.
+- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni modo thinking; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- **Lectura de contenido en nepalí**: convertir articulos, noticias o documentacion a audio para accesibilidad o consumo pasivo, usando la API de phoonnx para generar ficheros WAV por frase.
-- **Asistentes de voz en OVOS/Mycroft**: configurar la voz `piper_community/Wiseyak/ne-NP_seto_bagh` en `mycroft.conf` para dotar a un asistente domestico de respuesta hablada en nepalí.
-- **Sistemas de anuncios y avisos automatizados**: generar mensajes de voz pregrabados o dinamicos (transporte, comercio, administracion) en nepalí sin depender de un servicio TTS en la nube.
-- **Aplicaciones web de aprendizaje de idiomas**: reproducir pronunciaciones en nepalí en el navegador mediante `phoonnx.js`, sin backend, gracias al formato ONNX ligero.
-- **Prototipado de interfaces de voz**: integrar rapidamente una voz nepalí en un prototipo de IVR o chatbot telefonico usando la libreria `phoonnx` en Python.
-- **Generacion de audiolibros o podcasts de bajo coste**: sintetizar textos largos por fragmentos con un modelo de 0,1 GB que puede ejecutarse en hardware modesto.
-- **Investigacion en TTS de bajos recursos**: usar el modelo como linea base o componente en estudios sobre sintesis para lenguas con pocos datos, dado su licencia permisiva y su formato abierto.
+- Asistente de voz en nepalí con OVOS: el modelo se selecciona en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx` y proporciona respuestas habladas en nepalí a consultas del usuario, gracias a su reducido tamaño y su inferencia ONNX en CPU.
+- Lectura de textos en nepalí: integración en aplicaciones de accesibilidad o de lectura de documentos que conviertan texto nepalí a fonemas con espeak-ng y sinteticen el audio con `phoonnx`.
+- Síntesis de voz en el navegador: mediante `phoonnx.js` se puede ofrecer lectura en voz alta de contenido web en nepalí sin backend, usando la demo de TigreGotico como referencia.
+- Generación de audiolibros o contenido educativo en nepalí: el modelo permite sintetizar pasajes largos por fragmentos, dado que la entrada es texto fonemizado y no requiere ventanas de contexto extensas.
+- Prototipado de interfaces de voz para mercados nepalíes: al ser un modelo de 0,1 GB y licencia openrail, se puede desplegar en servidores modestos o dispositivos edge para validar productos de voz antes de invertir en modelos mayores.
+- Investigación en TTS de bajos recursos: sirve como punto de partida para comparar la calidad de VITS frente a otras arquitecturas en nepalí, y para estudiar el impacto del front-end de espeak-ng frente a espyak en la pronunciación.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,1 GB) el modelo es muy ligero y cabe holgadamente en GPUs de consumo e incluso en CPU.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o inferiores sobran para este modelo.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer y en CPU.
-- Opciones de despliegue: `phoonnx` (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft), `phoonnx.js` (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS VITS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de ~0,1 GB, es previsible que funcione en CPU sin GPU dedicada, aunque no se confirman cifras oficiales.
+- GPU recomendadas: no disponible; no se documentan requisitos de GPU.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no se confirma en la documentación.
+- Opciones de despliegue: `phoonnx` (Python) con `TTSModelManager`, plugin `ovos-tts-plugin-phoonnx` para OVOS, y `phoonnx.js` en el navegador. Requiere espeak-ng instalado (`apt install espeak-ng`) o el extra `phoonnx[espeak]` (espyak).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `Phoonnx/vits-ne_np-seto_bagh` | VITS | nepalí (`ne-NP`) | ONNX | openrail | Objeto de esta ficha |
-| `Wiseyak/piper_tts` (upstream) | VITS (Piper) | nepalí y otras | no disponible | openrail | Modelo original del que deriva este empaquetado |
-| Otras voces de la coleccion VITS de Phoonnx | VITS | varios idiomas | ONNX | openrail (segun cada modelo) | Mismo pipeline de empaquetado e inferencia |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `Phoonnx/vits-ne_np-seto_bagh` | VITS | nepalí (`ne-NP`) | ~0,1 GB | openrail | ONNX | Hugging Face, vía phoonnx |
+| `Wiseyak/piper_tts` (upstream) | VITS / Piper | múltiples (incluye nepalí) | no disponible | openrail | no disponible | Hugging Face |
+| Otras voces de la colección VITS de Phoonnx | VITS | varios idiomas | variable | openrail | ONNX | Hugging Face, vía phoonnx |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo sintetiza nepalí (`ne-NP`); no admite otros idiomas.
-- Una unica voz (`seto_bagh`); no hay variedad de hablantes.
-- La calidad de pronunciacion depende de espeak-ng; con el port `espyak` algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
-- No se documentan sesgos especificos, pero al ser un modelo entrenado con un corpus limitado y no documentado, puede presentar sesgos de dominio y una cobertura lexica reducida.
-- Riesgo de artefactos o pronunciaciones incorrectas en palabras fuera del vocabulario o en texto no normalizado correctamente.
-- La licencia `openrail` permite uso comercial con condiciones; conviene revisar los terminos completos antes de desplegar en produccion.
-- No hay informacion publica sobre datos de entrenamiento, metricas de calidad ni evaluacion subjetiva (MOS), lo que dificulta estimar su idoneidad en produccion.
-- No soporta funcionalidades de modelos de lenguaje (razonamiento, codigo, tool calling); su uso esta restringido a sintesis de voz.
+- La calidad de pronunciación depende del front-end de fonemización: con espeak-ng puede diferir de espyak, y el propio autor advierte que algunas palabras pueden pronunciarse mal con espyak.
+- Requiere instalar espeak-ng de forma explícita; sin él, la síntesis no funciona correctamente.
+- El modelo solo soporta nepalí (`ne-NP`); no es multilingüe.
+- No se documentan sesgos específicos, pero al ser un modelo entrenado con un corpus concreto, puede presentar sesgos de pronunciación o prosodia no evaluados.
+- Riesgo de alucinación en el sentido de prosodia o pronunciación incorrecta de palabras fuera del dominio de entrenamiento; no se han publicado evaluaciones de calidad.
+- La licencia openrail puede imponer restricciones de uso comercial; conviene revisar los términos exactos de la licencia openrail antes de un despliegue en producción.
+- No se dispone de información sobre parámetros, datos de entrenamiento ni benchmarks, lo que limita la evaluación rigurosa previa a producción.
+- El modelo está pensado para inferencia vía `phoonnx`; no se documenta compatibilidad directa con otros runners TTS como Piper o Coqui.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ne_np-seto_bagh
-- Modelo upstream: https://huggingface.co/Wiseyak/piper_tts
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- phoonnx.js (navegador): https://github.com/TigreGotico/phoonnx.js
+- Upstream `Wiseyak/piper_tts`: https://huggingface.co/Wiseyak/piper_tts
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en vivo: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

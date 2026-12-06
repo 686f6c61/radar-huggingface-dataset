@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 198,
+  "downloads_30d": 219,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Tess-4.5-26B-A3B-CIRU-Halo-Agent-gfx1151",
+  "renamed_at": "2026-12-06T08:37:22.415Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,91 +2,85 @@
 
 ## Resumen
 
-jepa-cpp-umaze-parity es un repositorio de artefactos de prueba publicado por agentic-learning-ai-lab, un laboratorio de investigación con sede en la Universidad de Nueva York (NYU). No se trata de un modelo de lenguaje, sino de un modelo de mundo (world model) basado en la arquitectura JEPA (Joint Embedding Predictive Architecture), condicionado por acciones, y empaquetado en formato GGUF para su uso con jepa.cpp, un runtime de inferencia sobre ggml.
+`jepa-cpp-umaze-parity` es un conjunto de artefactos de prueba publicado por el laboratorio agentic-learning-ai-lab para validar jepa.cpp, un runtime de inferencia escrito sobre ggml para modelos de mundo JEPA condicionados por accion. No es un modelo de lenguaje ni un checkpoint de referencia para resultados de planificacion: es un modelo de mundo pequeno, entrenado por el propio autor, cuyo unico proposito es comprobar la paridad numerica entre la implementacion en PyTorch y la implementacion en C++/ggml.
 
-El modelo es un `dino_wm` de tipo `dino_channel` que combina un codificador DINOv2 ViT-S/14, un proyector de canal y un predictor ViT, entrenado con una pérdida de rectificación temporal (temporal-straightening loss) sobre el entorno PointMaze umaze. Cuenta con 24.821.912 parámetros (~24,8 M) y un tamaño de repositorio de 0,3 GB.
+El modelo subyacente es un `dino_wm` de tipo `dino_channel`, compuesto por un codificador DINOv2 ViT-S/14, un proyector de canales y un predictor ViT. Se entreno con una perdida de enderezamiento temporal (temporal-straightening loss) sobre el entorno PointMaze umaze, un laberinto en forma de U con observaciones visuales. El repositorio incluye los pesos en tres precisiones (F16, F32 y BF16) en formato GGUF con esquema v2, ademas de activaciones de referencia y estadisticas de normalizacion.
 
-Su relevancia es instrumental: sirve como banco de pruebas para verificar la paridad numérica entre la implementación en PyTorch y la implementación en ggml/jepa.cpp, y para medir la latencia de rollout. El propio autor advierte que es un modelo de prueba pequeño, entrenado por ellos mismos, y que no debe tomarse como checkpoint de referencia para resultados de planificación.
+Su relevancia es acotada pero clara: sirve como banco de pruebas reproducible para quien desarrolle o audite runtimes de modelos de mundo en ggml, y permite verificar que la inferencia en C++ produce resultados equivalentes a los de PyTorch dentro de tolerancias numericas. Con 24,8 millones de parametros y 0,4 GB de repositorio, es un artefacto ligero orientado a tests, no a produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA de mundo condicionada por acciones; codificador DINOv2 ViT-S/14 + proyector de canal + predictor ViT |
-| Parametros totales | 24.821.912 (~24,8 M) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de mundo, no modelo de lenguaje) |
-| Tipos de cuantizacion | F16 y F32 (GGUF); no se incluyen cuantizaciones de menor precision |
-| Idiomas soportados | no aplicable / no disponible |
+| Arquitectura | JEPA de mundo condicionado por accion: DINOv2 ViT-S/14 (codificador) + proyector de canales + predictor ViT |
+| Parametros totales | 24.821.912 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16, F32 y BF16 (pesos GGUF); no se documentan cuantizaciones de menor precision |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (schema v2) para los pesos; NPZ para las activaciones de referencia |
+| Formato de pesos | GGUF (esquema v2), mas NPZ para activaciones de referencia y JSON para estadisticas |
+| Entorno de entrenamiento | PointMaze umaze |
+| Perdida de entrenamiento | Temporal-straightening loss |
+| Runtime de inferencia | jepa.cpp sobre ggml |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia de modelos de mundo `jepa-agent` y a la variante `dino_channel`. Su composición es la siguiente: un codificador de visión DINOv2 ViT-S/14 que convierte observaciones de alta dimensión en representaciones latentes, un proyector de canal y un predictor ViT que opera en el espacio latente para predecir estados futuros a partir de las acciones. Se trata de una arquitectura JEPA, es decir, la predicción se realiza en un espacio latente compacto y no en el espacio de píxeles, lo que reduce el coste computacional de la planificación.
+La arquitectura sigue el patron de los modelos de mundo JEPA condicionados por accion: un codificador visual DINOv2 ViT-S/14 procesa la observacion, un proyector de canales transforma la representacion latente y un predictor ViT modela la transicion hacia el siguiente estado latente dada una accion. El entrenamiento se realizo sobre PointMaze umaze con una perdida de enderezamiento temporal, que penaliza la curvatura de las trayectorias en el espacio latente para favorecer representaciones con dinamica mas lineal y predecible.
 
-El entrenamiento se realizó sobre el entorno PointMaze (variante umaze) y utilizó una pérdida de rectificación temporal (temporal-straightening loss). El repositorio incluye también un fichero de estadísticas (`umaze_stats.json`) con la normalización de acciones y propiocepción que los GGUF incorporan de forma embebida, y un fichero `umaze_ref_gn.npz` con activaciones de referencia del modelo PyTorch, que incluye trazas de los planificadores CEM y Gauss-Newton. No se especifican en la información disponible ni el número de tokens/pasos de entrenamiento ni la composición detallada del dataset, y tampoco se indica si hubo fases de RLHF o DPO (no aplicables en este contexto).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; en un modelo de mundo de este tipo esas etapas no serian el mecanismo habitual. La innovacion tecnica relevante no esta en el modelo sino en el ecosistema que lo acompana: el esquema GGUF v2 documentado en `docs/gguf-schema.md`, las herramientas `tools/dump_reference.py` y `tools/dataset_stats.py` para extraer activaciones de referencia y estadisticas de normalizacion, y el benchmark de latencia de rollout `bench/rollout_metric.sh`. El modelo incluye trazas del planificador CEM y del planificador Gauss-Newton en el fichero de referencia, lo que permite comparar no solo la salida del modelo sino tambien el comportamiento del bucle de planificacion.
 
 ## Capacidades
 
-- Predicción de estados futuros en espacio latente a partir de observaciones visuales y acciones (modelo de mundo condicionado por acciones).
-- Codificación de observaciones de alta dimensión mediante un codificador DINOv2 ViT-S/14.
-- Soporte de planificación dentro del bucle de control predictivo, con trazas de referencia para los planificadores CEM y Gauss-Newton.
-- Verificación de paridad numérica entre la implementación de referencia en PyTorch y la implementación en ggml/jepa.cpp.
-- Ejecución de benchmarks de latencia de rollout a través de `bench/rollout_metric.sh`.
-- Inferencia sobre ggml/GGUF, lo que permite despliegue ligero sin dependencia de PyTorch.
-- No dispone de generación de texto, razonamiento lingüístico, visión descriptiva, tool calling ni capacidades multilingües, ya que no es un modelo de lenguaje.
+- Prediccion de estados latentes futuros condicionada por acciones en un entorno de laberinto 2D (PointMaze umaze).
+- Codificacion visual de observaciones mediante DINOv2 ViT-S/14.
+- Soporte de planificacion con CEM (cross-entropy method) y con Gauss-Newton, segun las trazas de referencia incluidas.
+- Verificacion de paridad numerica entre PyTorch y ggml en tres precisiones de pesos.
+- Normalizacion de acciones y propiocepcion mediante estadisticas embebidas en los GGUF.
+- No soporta generacion de texto, codigo, matematicas, tool calling, agentes conversacionales, vision general ni capacidades multilingues.
+- No dispone de modo de razonamiento explicito ni de etiquetas think.
 
 ## Casos de uso
 
-- Verificación de paridad numérica en runtimes: el repositorio incluye activaciones de referencia en NPZ que permiten comprobar que una implementación en ggml reproduce fielmente las salidas del modelo original en PyTorch.
-- Benchmarking de latencia de rollout: mediante `bench/rollout_metric.sh` se puede medir el coste temporal de las predicciones del modelo de mundo, útil para optimizar el runtime.
-- Desarrollo de planificadores MPC: las trazas de CEM y Gauss-Newton incluidas sirven como referencia para validar planificadores que operen sobre el espacio latente del modelo.
-- Integración continua de jepa.cpp: los artefactos funcionan como casos de prueba reproducibles dentro de pipelines de CI para detectar regresiones de precisión entre versiones del runtime.
-- Validación de esquemas GGUF: el uso del esquema v2 (`docs/gguf-schema.md`) convierte estos ficheros en material de prueba para herramientas que serializan y deserializan modelos en GGUF.
-- Estudio de modelos de mundo JEPA: investigadores que quieran inspeccionar la estructura de un `dino_wm` pequeño pueden usar este checkpoint para experimentar con la arquitectura sin necesidad de un entrenamiento completo.
-- Pruebas de normalización de datos: el fichero `umaze_stats.json` permite reproducir la normalización de acciones y propiocepción y verificar que los GGUF embeben correctamente esos estadísticos.
+- Validacion de paridad de un runtime ggml: comparar las activaciones de `umaze_ref_gn.npz` con las producidas por jepa.cpp para detectar desviaciones numericas en capas concretas.
+- Desarrollo de kernels ggml: usar los tres ficheros GGUF (F16, F32, BF16) para aislar errores de redondeo y de implementacion en operaciones de atencion y convolucion.
+- Benchmark de latencia de rollout: ejecutar `bench/rollout_metric.sh` para medir el coste de planificacion multi-paso en un modelo pequeno antes de escalar a checkpoints mayores.
+- Pruebas de integracion continua: incorporar el modelo al pipeline de CI del runtime para detectar regresiones en el esquema GGUF v2 o en la carga de pesos.
+- Docencia e investigacion sobre modelos de mundo: servir como ejemplo minimo y reproducible de un `dino_wm` con planificador CEM y Gauss-Newton.
+- Depuracion de normalizacion: validar que las estadisticas de acciones y propiocepcion embebidas coinciden con las generadas por `tools/dataset_stats.py`.
+- Evaluacion de portabilidad: comprobar el comportamiento del mismo modelo en distintas plataformas y backends de ggml sin depender de un checkpoint grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un benchmark de latencia de rollout (`bench/rollout_metric.sh`), pero no incluye cifras de latencia ni de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 50 MB en pesos F16 y unos 100 MB en pesos F32, sin contar el overhead de activaciones (no especificado en la información disponible).
-- GPU recomendadas: no se especifican; dado el tamaño (~24,8 M de parámetros), el modelo no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: sí, cabe con holgura en cualquier GPU de consumo e incluso en CPU, ya que el tamaño de pesos en F16 ronda las decenas de megabytes.
-- Opciones de despliegue: jepa.cpp sobre ggml (runtime oficial de estos artefactos). No se mencionan vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles; el repositorio incluye un script de medición de latencia de rollout, pero no se publican cifras concretas en la información proporcionada.
+- VRAM estimada: inferior a 1 GB para cualquiera de las tres variantes, dado el tamano de 24,8 millones de parametros (unos 50 MB en F16 y BF16, unos 100 MB en F32, mas overhead de activaciones).
+- Cabe en cualquier GPU consumer, incluida una GTX 1650 o una iGPU con soporte ggml; tambien es viable en CPU.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ejecutarse en CPU y en GPU de gama baja.
+- Opciones de despliegue: jepa.cpp sobre ggml; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| jepa-cpp-umaze-parity (este modelo) | Modelo de mundo JEPA condicionado por acciones | ~24,8 M | GGUF (F16/F32), NPZ | MIT | Hugging Face |
-| AdaJEPA | Modelo de mundo latente adaptativo (adaptación en el bucle de MPC) | no disponible | no disponible | no disponible | Repositorio GitHub del mismo laboratorio |
-| DINO-WM | Modelo de mundo basado en DINOv2 | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables de parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de prueba autoconsiderado "pequeño y autoentrenado": el propio autor indica explícitamente que no debe usarse como checkpoint de referencia para resultados de planificación.
-- Entrenado únicamente sobre el entorno PointMaze umaze, por lo que su generalización a otros entornos o tareas no está garantizada.
-- No es un modelo de lenguaje: carece de capacidades de generación de texto, razonamiento lingüístico, tool calling o multilingüismo.
-- Ausencia de benchmarks publicados que permitan evaluar su calidad predictiva más allá de las pruebas de paridad numérica.
-- Las activaciones de referencia y el modelo son artefactos de test, sujetos a cambios entre versiones del runtime.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no aplicable en el sentido lingüístico; el modelo predice estados latentes y su error se mide como desviación respecto a la referencia.
-- Licencia MIT, que permite uso comercial, modificación y redistribución con la única obligación de conservar el aviso de copyright y la licencia.
-- No se especifican limitaciones de contexto idioma, ya que no aplican a este tipo de modelo.
+- El propio autor indica que es un modelo de prueba autentrenado para comprobar paridad numerica y que no es un checkpoint de referencia para resultados de planificacion.
+- Entrenado unicamente en PointMaze umaze; no se espera generalizacion a otros entornos, tareas o dominios visuales.
+- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta tool calling ni agentes conversacionales.
+- No se documentan sesgos, pero al ser un modelo visual entrenado en un entorno sintetico, cualquier uso fuera de ese entorno carece de garantias.
+- Riesgo de alucinacion no aplicable en el sentido habitual; el riesgo real es de divergencia numerica entre implementaciones, que es precisamente lo que el artefacto pretende detectar.
+- La licencia MIT permite uso comercial, pero el modelo no esta pensado para produccion y su valor comercial es practicamente nulo.
+- Las trazas de planificacion incluidas corresponden a una unica configuracion (Gauss-Newton y CEM) y no cubren otros planificadores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/agentic-learning-ai-lab/jepa-cpp-umaze-parity
-- jepa.cpp (repositorio del runtime): https://github.com/agentic-learning-ai-lab/jepa.cpp
-- AdaJEPA (GitHub): https://github.com/agentic-learning-ai-lab/adajepa
-- AdaJEPA (DeepWiki): https://deepwiki.com/agentic-learning-ai-lab/adajepa
-- Página del proyecto AdaJEPA: https://agenticlearning.ai/adajepa/
-- Laboratorio Agentic Learning AI Lab (research): https://agenticlearning.ai/research/
-- Organización en GitHub: https://github.com/Agentic-Learning-AI-Lab
+- Modelo en Hugging Face: https://huggingface.co/agentic-learning-ai-lab/jepa-cpp-umaze-parity
+- Repositorio jepa.cpp: https://github.com/agentic-learning-ai-lab/jepa.cpp
+- Esquema GGUF v2: docs/gguf-schema.md dentro del repositorio jepa.cpp
+- Herramienta de volcado de referencia: tools/dump_reference.py dentro del repositorio jepa.cpp
+- Herramienta de estadisticas de dataset: tools/dataset_stats.py dentro del repositorio jepa.cpp
+- Benchmark de latencia de rollout: bench/rollout_metric.sh dentro del repositorio jepa.cpp

@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`Phoonnx/coqui-vits-yor-openbible-vits` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, derivado del modelo `coqui/yor-openbible-vits` del ecosistema Coqui TTS. Lo publica el usuario Phoonnx como parte de la colección `Phoonnx/phoonnx-coqui-vits`, una serie de conversiones a ONNX pensadas para el motor de inferencia [phoonnx](https://github.com/TigreGotico/phoonnx). El modelo está especializado en yoruba (`yo`) y se ha entrenado con el corpus OpenBible, un conjunto de grabaciones de lectura bíblica en ese idioma.
+`coqui-vits-yor-openbible-vits` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado en formato ONNX por Phoonnx para su uso con la libreria `phoonnx` y el ecosistema OVOS. El modelo esta especializado en yoruba (`yo`), una lengua nigero-congolesa hablada principalmente en Nigeria y Benin, y se entrena a partir del corpus OpenBible. Su relevancia actual reside en que cubre un idioma de bajos recursos dentro del ecosistema de TTS open source, donde la mayoria de modelos comerciales no ofrecen cobertura.
 
-Se trata de un modelo VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura de síntesis neuronal end-to-end que combina un codificador de texto, un predictor de duración, un flujo normalizador y un decodificador vocacional basado en HiFi-GAN. VITS es conocida por generar audio de alta calidad en una sola pasada, sin necesidad de un vocoder externo, y por su relativa ligereza en comparación con modelos de difusión o autoregresivos.
+El modelo no es un LLM: es un sistema TTS end-to-end que convierte texto en audio. La entrada de texto se procesa a nivel de grafemas mediante el `GraphemePhonemizer` de la libreria `scriptconv`, lo que simplifica el pipeline al no requerir un fonemizador especifico para yoruba. El repositorio pesa aproximadamente 0,1 GB, lo que refleja un modelo compacto orientado a inferencia ligera.
 
-La relevancia de esta ficha es doble: por un lado, documenta un recurso de TTS para un idioma de bajos recursos como el yoruba; por otro, ejemplifica el patrón de distribución de modelos Coqui TTS convertidos a ONNX para su uso en producción con motores ligeros. El repositorio ocupa aproximadamente 0,1 GB, lo que sugiere un modelo compacto adecuado para despliegues en CPU o GPU de gama baja.
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto (no aplica en el sentido de LLM) ni datos de entrenamiento detallados mas alla de la referencia al corpus OpenBible. La ficha se completa con los datos disponibles y se indica explicitamente cuando un dato no esta disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS), exportado a ONNX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; la longitud de entrada depende del texto) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS; la entrada es texto a nivel de grafema) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX) |
 | Idiomas soportados | yoruba (`yo`) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
-| Pipeline | text-to-speech |
-| Librería | phoonnx |
-| Voice ID | `coqui/yor-openbible-vits` |
-| Dataset de entrenamiento | OpenBible (yoruba) |
+| Licencia | CC-BY-SA 4.0 |
+| Formato de pesos | ONNX (empaquetado para `phoonnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS original, un sistema de síntesis end-to-end que integra en un único modelo el codificador de texto, el predictor de duración, el flujo normalizador y el decodificador de audio. Esta integración permite generar formas de onda directamente a partir de la secuencia de texto sin un vocoder separado, lo que simplifica el despliegue y reduce la latencia. La variante concreta corresponde a la implementación de Coqui TTS, que añade capas de normalización y un diseño de entrenamiento adversarial con una discriminadora multiperiodo.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo basado en normalizing flows y un discriminador adversarial entrenado con perdidas de dominio temporal y espectral. El modelo original fue entrenado por Coqui y distribuido en la release `v0.6.2_models` del repositorio `coqui-ai/TTS`. La version de Phoonnx es un reempaquetado en ONNX del checkpoint original, sin cambios en la arquitectura ni en los pesos.
 
-Los datos de entrenamiento provienen del corpus OpenBible en yoruba, un conjunto de grabaciones de lectura bíblica. No se dispone de información sobre el número de horas de audio, la composición exacta del dataset, ni sobre si se aplicaron técnicas de fine-tuning adicionales, RLHF o ajuste por hablante. Tampoco se documentan innovaciones técnicas específicas más allá de la propia arquitectura VITS y de la conversión a ONNX para su uso con el motor phoonnx.
+El corpus de entrenamiento es OpenBible, un conjunto de grabaciones de lectura biblica en yoruba. No se dispone de informacion sobre el numero de horas de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o fine-tuning adicional. El front-end de texto utiliza grafemas directamente (sin fonemizacion especifica para yoruba), lo que implica que la calidad de sintesis depende de la correspondencia entre grafia y pronunciacion en el corpus de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en yoruba a partir de texto escrito.
-- Generación de audio en una sola pasada gracias a la arquitectura VITS end-to-end.
-- Ejecución mediante ONNX Runtime, lo que permite despliegue en CPU y GPU sin dependencias de PyTorch.
-- Integración con el motor phoonnx a través del voice ID `coqui/yor-openbible-vits`.
-- No se documentan capacidades de clonación de voz, control de emoción, tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües más allá del yoruba.
-- No se documentan modos especiales como thinking mode, visión o audio de entrada.
+- Sintesis de voz a partir de texto en yoruba (`yo`).
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de `phoonnx`.
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Normalizacion y conversion de texto de entrada a traves de `scriptconv` (fonemizador de grafemas).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un LLM).
+- No soporta vision, audio de entrada ni modo thinking.
+- Capacidad multilingue limitada al yoruba; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- **Lectura automatizada de textos en yoruba**: el modelo puede convertir artículos, noticias o documentación escrita en yoruba a audio, lo que resulta útil para medios de comunicación o instituciones que quieran ofrecer versiones accesibles de sus contenidos en este idioma.
-- **Accesibilidad para personas con discapacidad visual**: integrado en lectores de pantalla o aplicaciones de accesibilidad, permite que hablantes de yoruba escuchen contenido digital que de otro modo solo estaría disponible en texto.
-- **Asistentes de voz para atención al cliente**: dado su tamaño compacto (~0,1 GB) y su formato ONNX, puede desplegarse en servidores modestos para responder consultas en yoruba en aplicaciones de banca, telecomunicaciones o administración pública.
-- **Locución para contenido educativo**: escuelas y plataformas de e-learning pueden generar narraciones en yoruba para cursos, cuentos infantiles o materiales didácticos sin necesidad de un locutor humano.
-- **Sistemas de megafonía y avisos públicos**: en entornos donde se requiere anunciar información en yoruba (transporte, aeropuertos, edificios públicos), el modelo puede generar avisos pregrabados o dinámicos.
-- **Prototipado de aplicaciones de voz en idiomas de bajos recursos**: investigadores y desarrolladores pueden usar este modelo como base para experimentar con TTS en yoruba, evaluar la calidad de la conversión ONNX o comparar con otras aproximaciones.
-- **Integración en pipelines de datos**: el formato ONNX y el voice ID facilitan su inclusión en flujos automatizados de generación de audio por lotes, por ejemplo para doblar vídeos o generar audiolibros.
+- **Accesibilidad para hablantes de yoruba**: conversion de texto a voz para lectores de pantalla y aplicaciones de accesibilidad en yoruba, aprovechando que el modelo cubre un idioma con poca representacion en TTS comercial.
+- **Asistentes de voz en OVOS**: integracion como voz de sintesis en asistentes domesticos basados en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- **Lectura automatizada de contenido biblico y religioso**: el modelo se entreno con OpenBible, por lo que es adecuado para narrar pasajes y textos de dominio religioso en yoruba.
+- **Locucion de contenido educativo**: generacion de audio para materiales de aprendizaje del yoruba, dado que el front-end de grafemas facilita la entrada de texto sin transcripcion fonetica manual.
+- **Prototipado de aplicaciones de voz en idiomas de bajos recursos**: al ser un modelo compacto (~0,1 GB) y ONNX, permite desplegar TTS en entornos con recursos limitados para experimentacion e investigacion.
+- **Generacion de avisos y notificaciones habladas**: sintesis de mensajes cortos en yoruba para sistemas de megafonia, aplicaciones moviles o dispositivos IoT con capacidad de computo reducida.
+- **Investigacion en TTS multilingue**: uso como baseline para comparar tecnicas de sintesis en yoruba frente a otros enfoques (por ejemplo, modelos multilingues o fine-tuning sobre VITS).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: al tratarse de un modelo VITS compacto (~0,1 GB en disco), la inferencia puede ejecutarse en CPU sin GPU dedicada. En GPU, el consumo de VRAM es mínimo (por debajo de 1 GB en la mayoría de configuraciones).
-- **GPU recomendadas**: cualquier GPU moderna es suficiente; no se requiere una A100 ni H100. Una GTX 1650, RTX 3060 o incluso una GPU integrada pueden manejar la inferencia.
-- **¿Cabe en GPU de consumo?**: sí, en cualquier GPU de consumo actual e incluso en CPU.
-- **Opciones de despliegue**: ONNX Runtime (CPU o GPU), el motor phoonnx, y potencialmente otros runners compatibles con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- **Latencia y throughput estimados**: no disponibles en la información proporcionada. Dado el tamaño del modelo, se espera una latencia baja en CPU, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa ~0,1 GB, por lo que el modelo es muy ligero y probablemente quepa en GPUs consumer de gama baja e incluso en CPU.
+- GPU recomendadas: no se especifican; por el tamano del modelo, cualquier GPU con al menos 2 GB de VRAM deberia ser suficiente (estimacion orientativa, no confirmada por el autor).
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU moderna (GTX 1050 o superior) e incluso en CPU.
+- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y en general cualquier runtime compatible con ONNX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Tamaño |
-|---|---|---|---|---|---|
-| Phoonnx/coqui-vits-yor-openbible-vits | VITS (ONNX) | Yoruba | CC-BY-SA-4.0 | ONNX | ~0,1 GB |
-| coqui/yor-openbible-vits (original) | VITS | Yoruba | CC-BY-SA-4.0 | PyTorch | no disponible |
-| Otros modelos Coqui TTS para yoruba | VITS | Yoruba | variable | PyTorch | no disponible |
+| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `coqui-vits-yor-openbible-vits` (este modelo) | VITS | yoruba (`yo`) | no disponible | no aplica | CC-BY-SA 4.0 | ONNX via phoonnx |
+| VITS original de Coqui (`tts_models--yor--openbible--vits`) | VITS | yoruba (`yo`) | no disponible | no aplica | CC-BY-SA 4.0 | Checkpoint Coqui TTS |
+| Otros modelos VITS de Coqui para idiomas de bajos recursos | VITS | varios | no disponible | no aplica | variable | Coqui TTS / phoonnx |
+| Modelos TTS multilingues comerciales | variable | multilingue | no disponible | no aplica | propietaria | APIs comerciales |
 
-No se dispone de información suficiente para comparar rendimiento (MOS, latencia, throughput) con alternativas. La comparativa se limita a aspectos de formato, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo (MOS, WER, etc.) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: el modelo está entrenado exclusivamente para yoruba; no se debe esperar un rendimiento aceptable en otros idiomas.
-- **Dominio restringido**: el corpus OpenBible consiste en lectura bíblica, por lo que el modelo puede presentar un estilo prosódico poco natural para otros tipos de texto (conversacional, técnico, etc.).
-- **Riesgo de alucinación y artefactos**: como todo modelo TTS, puede generar pronunciaciones incorrectas, omisiones o artefactos acústicos ante texto fuera de distribución o con ortografía atípica.
-- **Sesgos**: al entrenarse con un corpus religioso, el modelo puede reflejar sesgos de estilo y vocabulario propios de ese dominio.
-- **Licencia CC-BY-SA-4.0**: permite uso comercial, pero exige atribución y compartir las obras derivadas bajo la misma licencia. Es importante revisar las implicaciones para productos que integren el modelo.
-- **Sin datos de evaluación**: no se han publicado métricas objetivas (MOS, WER) ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
-- **Documentación escasa**: no se detallan parámetros, cuantizaciones disponibles ni requisitos exactos de hardware, lo que limita la planificación de producción.
-- **Formato ONNX**: aunque facilita el despliegue, puede requerir herramientas específicas para inspeccionar o modificar el modelo.
+- **Cobertura limitada a un solo idioma**: el modelo solo sintetiza yoruba; no es adecuado para otros idiomas.
+- **Sesgo de dominio**: entrenado con OpenBible, por lo que el estilo y la prosodia pueden estar sesgados hacia el registro religioso y la lectura biblica.
+- **Riesgo de alucinacion en pronunciacion**: al usar grafemas sin fonemizacion especifica, palabras con ortografia ambigua o prestamos pueden pronunciarse incorrectamente.
+- **Licencia CC-BY-SA 4.0**: permite uso comercial, pero exige atribucion y que las obras derivadas se distribuyan bajo la misma licencia (share-alike). Es importante revisar las implicaciones para productos propietarios.
+- **Sin datos de calidad objetivos**: no se han publicado metricas de MOS, inteligibilidad o naturalidad en la informacion disponible.
+- **Dependencia del ecosistema phoonnx**: el uso esta orientado a la libreria `phoonnx` y OVOS; fuera de ese ecosistema requiere conversion o carga manual del ONNX.
+- **Sin soporte de control de prosodia avanzado**: no se documentan parametros de estilo, emocion ni velocidad mas alla de los que exponga la API de `phoonnx`.
+- **Fecha de creacion futura en los metadatos**: el repositorio indica fecha de creacion 2026-11-14, lo que puede deberse a un error de metadatos; conviene verificar la version y procedencia del checkpoint.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/coqui-vits-yor-openbible-vits)
-- [Colección Phoonnx/phoonnx-coqui-vits](https://huggingface.co/Phoonnx/phoonnx-coqui-vits)
-- [Repositorio phoonnx en GitHub](https://github.com/TigreGotico/phoonnx)
-- [Modelo original coqui/yor-openbible-vits](https://huggingface.co/coqui/yor-openbible-vits) (referenciado en la model card)
+- [Hugging Face: Phoonnx/coqui-vits-yor-openbible-vits](https://huggingface.co/Phoonnx/coqui-vits-yor-openbible-vits)
+- [Checkpoint original de Coqui TTS (v0.6.2_models)](https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--yor--openbible--vits.zip)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Coleccion VITS de Phoonnx en Hugging Face](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- [Repositorio Coqui TTS](https://github.com/coqui-ai/TTS)

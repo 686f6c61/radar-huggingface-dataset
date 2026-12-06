@@ -5,7 +5,7 @@
   "author": "drrockso72",
   "url": "https://huggingface.co/drrockso72/rockso1.85b_checkpoints",
   "created_at": "2026-10-21T06:13:23.000Z",
-  "updated_at": "2026-12-05T07:02:28.000Z",
+  "updated_at": "2026-12-06T03:55:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,7 +16,9 @@
     "prefixlm",
     "checkpoint-soup",
     "dataset:sapientinc/hrm-text-rsi-sampled-20260923",
+    "dataset:reasoning-core/procedural-pile",
     "arxiv:2605.20613",
+    "arxiv:2608.05148",
     "region:us"
   ],
   "likes": 0,

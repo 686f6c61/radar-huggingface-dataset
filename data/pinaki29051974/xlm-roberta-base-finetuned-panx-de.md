@@ -2,101 +2,97 @@
 
 ## Resumen
 
-`xlm-roberta-base-finetuned-panx-de` es un modelo de clasificación de tokens (token classification) obtenido mediante fine-tuning de `FacebookAI/xlm-roberta-base` sobre un conjunto de datos no especificado, presumiblemente relacionado con el corpus PAN-X en alemán (etiquetado de entidades nombradas multilingüe del proyecto PanX). Lo publica el usuario de Hugging Face `pinaki29051974` y se distribuye con licencia MIT.
+xlm-roberta-base-finetuned-panx-de es un ajuste fino de XLM-RoBERTa base publicado por el usuario pinaki29051974 en Hugging Face. El modelo resultante es un clasificador de tokens (token-classification) orientado a tareas de etiquetado a nivel de token, presumiblemente reconocimiento de entidades nombradas (NER) sobre el corpus PAN-X en aleman, a juzgar por el sufijo "panx-de" del identificador. El autor no documenta el conjunto de datos de entrenamiento ni el uso previsto, y la model card se genero automaticamente por el Trainer de Hugging Face.
 
-El modelo conserva la arquitectura transformer encoder de XLM-RoBERTa base, con 277.458.439 parámetros y un tokenizador SentencePiece multilingüe heredado del modelo original. Su propósito es la anotación secuencial, típicamente reconocimiento de entidades nombradas (NER), sobre texto en alemán.
+Se trata de un modelo encoder-only con 277.459.208 parametros, derivado de la arquitectura XLM-RoBERTa (transformer multilingue con atencion bidireccional). No dispone de ventana generativa ni de capacidades de razonamiento o generacion de texto: su unica funcion es asignar una etiqueta a cada token de entrada. El repositorio ocupa 2,2 GB y se distribuye bajo licencia MIT.
 
-La relevancia es limitada: se trata de un artefacto derivado de un entrenamiento automático (tag `generated_from_trainer`), con cero descargas y cero likes en el momento de la consulta, sin model card completada y sin resultados de benchmarks declarados en el `model-index`. Es útil como referencia de fine-tuning reproductible, no como modelo de producción.
+Su relevancia es limitada y practica: sirve como ejemplo de ajuste fino multilingue para NER y como punto de partida para tareas de etiquetado secuencial en aleman, pero carece de documentacion, de evaluacion publicada mas alla de la perdida y F1 de validacion, y de cualquier garantia de calidad en produccion. Con 89 descargas y cero likes, es un artefacto de bajo perfil dentro del ecosistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) |
-| Parametros totales | 277.458.439 |
+| Arquitectura | Transformer encoder-only (XLM-RoBERTa base) |
+| Parametros totales | 277.459.208 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base XLM-RoBERTa soporta hasta 512 tokens; el autor no lo declara) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base es multilingüe con 100 idiomas; el fine-tuning parece orientado a alemán por el sufijo `-de`) |
+| Longitud de contexto | no disponible (XLM-RoBERTa base admite hasta 512 tokens de entrada; el autor no lo declara) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; compatible con cuantizacion dinamica via PyTorch, no documentada por el autor) |
+| Idiomas soportados | no disponible (el identificador sugiere aleman; el modelo base es multilingue con 100 idiomas) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa base, un transformer encoder de tipo RoBERTa preentrenado de forma multilingüe sobre corpus filtrados de CommonCrawl en 100 idiomas. La cabeza de clasificación de tokens se añade sobre la representación del token `[CLS]`/representaciones contextuales y se entrena para etiquetado secuencial (BIO u otro esquema, no declarado).
+El modelo parte de FacebookAI/xlm-roberta-base, un transformer encoder-only con 12 capas, atencion multi-cabeza bidireccional y embeddings multilingues compartidos. Sobre esa base se anade una cabeza de clasificacion de tokens para resolver una tarea de etiquetado secuencial. El ajuste fino se realizo con el Trainer de Hugging Face usando AdamW con betas (0,9; 0,999) y epsilon 1e-8, learning rate 5e-5, scheduler lineal, batch de entrenamiento y evaluacion de 24, semilla 42 y 3 epocas (1.575 pasos totales).
 
-El fine-tuning se realizó con los siguientes hiperparámetros declarados en la model card: learning rate 5e-05, batch size de entrenamiento y evaluación de 24, semilla 42, optimizador AdamW (variante `ADAMW_TORCH_FUSED`, betas 0.9/0.999, epsilon 1e-08), scheduler lineal y 3 épocas. El conjunto de datos de entrenamiento no se especifica ("unknown dataset"). La evolución reportada es: época 1 con pérdida de validación 0.1526 y F1 0.8238; época 2 con 0.1426 y 0.8520; época 3 con 0.1426 y 0.8602. No se documenta RLHF, DPO ni innovaciones arquitectónicas adicionales.
+El autor no especifica el conjunto de datos, la composicion del corpus ni si hubo aumentacion de datos. La evolucion de la perdida y el F1 en validacion es la siguiente: epoca 1, perdida 0,2556 y F1 0,8177; epoca 2, perdida 0,1271 y F1 0,8466; epoca 3, perdida 0,0810 y F1 0,8623. No se documenta ninguna innovacion tecnica adicional (sin decodificacion especulativa, sin atencion lineal, sin RLHF ni DPO).
 
 ## Capacidades
 
-- Clasificación de tokens a nivel de token (token classification), orientada a etiquetado secuencial como NER.
-- Etiquetado de entidades nombradas en texto alemán (inferido del sufijo `-de` y del nombre `panx-de`; no confirmado explícitamente por el autor).
-- Herencia del tokenizador multilingüe de XLM-RoBERTa, lo que permite procesar texto en múltiples idiomas aunque el fine-tuning esté orientado a uno.
-- No soporta generación de texto, razonamiento, código ni matemáticas: es un encoder discriminativo.
+- Clasificacion de tokens: asigna una etiqueta a cada token de la secuencia de entrada, tipicamente en esquemas BIO para NER.
+- Etiquetado secuencial en aleman (presumiblemente, segun el identificador panx-de), aunque el autor no lo confirma.
+- Herencia multilingue del modelo base: XLM-RoBERTa fue preentrenado en 100 idiomas, por lo que el encoder conserva representaciones multilingues, si bien el ajuste fino puede haber degradado el rendimiento fuera del dominio de entrenamiento.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
 - No soporta tool calling ni function calling.
 - No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
+- No dispone de modo thinking ni de etiquetas think.
 
 ## Casos de uso
 
-- Extracción de entidades nombradas en documentos alemanes: el modelo etiqueta tokens con categorías como persona, organización o localización, adecuado para pipelines de extracción de información sobre textos en alemán.
-- Anonimización de datos personales (PII): detección de nombres y organizaciones en textos antes de su publicación o compartición, usando la salida de clasificación de tokens para enmascarar entidades.
-- Enriquecimiento de bases de datos documentales: indexación de entidades extraídas de contratos, informes o artículos en alemán para búsqueda facetada.
-- Preprocesado para sistemas de retrieval aumentado (RAG): etiquetado de entidades en los chunks antes de la indexación para mejorar filtros y metadatos.
-- Evaluación comparativa de fine-tunings de XLM-R: sirve como referencia reproducible (hiperparámetros y semilla documentados) para comparar variantes de entrenamiento sobre el mismo corpus.
-- Docencia y experimentación: ejemplo de pipeline `Trainer` de Hugging Face con métricas F1 por época, útil para demostrar flujos de fine-tuning en clasificación de tokens.
-- Clasificación de secuencias cortas en alemán (si el esquema de etiquetas lo permite): moderación o triaje de textos con categorías a nivel de token, siempre que se valide el esquema real de etiquetas.
+- Extraccion de entidades nombradas en textos alemanes: el modelo etiqueta tokens para identificar personas, organizaciones y localizaciones en documentos, adecuado por su cabeza de token-classification y su ajuste sobre un corpus tipo PAN-X.
+- Anonimizacion de datos personales: integrado en un pipeline previo a la publicacion de documentos, permite localizar menciones de personas y lugares para su redaccion o seudonimizacion.
+- Enriquecimiento de bases documentales: etiquetar articulos o informes en aleman para construir indices de entidades y facilitar busquedas facetadas.
+- Preprocesamiento para sistemas de extraccion de relaciones: la salida BIO del modelo sirve como entrada a un modulo posterior que enlaza entidades y relaciones.
+- Prototipado academico de NER multilingue: al derivar de XLM-RoBERTa, sirve como linea base para comparar estrategias de ajuste fino en tareas de etiquetado.
+- Clasificacion de menciones en moderacion de contenido: detectar entidades en textos de usuario para aplicar reglas de politica o revision manual.
+- Evaluacion de pipelines de tokenizacion y alineacion de etiquetas: util para validar el tratamiento de subpalabras y offsets en herramientas de etiquetado.
 
 ## Benchmarks y rendimiento
 
-El `model-index` del autor no declara resultados (`results: []`). La model card sí reporta métricas del conjunto de evaluación durante el entrenamiento:
+El model-index de la model card no contiene resultados. El autor solo declara metricas de validacion durante el entrenamiento:
 
-| Metrica | Epoca 1 | Epoca 2 | Epoca 3 |
-|---|---|---|---|
-| Training loss | 0.2570 | 0.1278 | 0.0801 |
-| Validation loss | 0.1526 | 0.1426 | 0.1426 |
-| F1 (validacion) | 0.8238 | 0.8520 | 0.8602 |
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion (epoca 3) | 0,1373 |
+| F1 de validacion (epoca 3) | 0,8623 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni equivalentes de NER como CoNLL-2003) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo de pesos (277 M parámetros × 4 bytes), más activaciones y overhead del runtime; en la práctica, 2-3 GB para lotes pequeños.
-- VRAM estimada en fp16/bf16: alrededor de 0,6 GB de pesos; 1-2 GB con overhead.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en fp16 con lotes pequeños; A100, H100, RTX 4090, RTX 3090, RTX 3060 o T4 son suficientes y sobradas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1660 6 GB en adelante) e incluso en CPU para inferencia de baja latencia.
-- Opciones de despliegue: `transformers` con `pipeline("token-classification")`, TorchServe, FastAPI + `transformers`, ONNX Runtime, o `text-embeddings-inference` no aplica (no es embedding). vLLM y TGI no están orientados a este tipo de modelo encoder de clasificación.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB para los pesos (277 millones de parametros a 4 bytes), mas overhead de activaciones y del tokenizador; en la practica, entre 1,5 y 2,5 GB segun el tamano de lote y la longitud de secuencia.
+- VRAM estimada con cuantizacion dinamica int8: en torno a 0,3-0,6 GB de pesos, adecuada para CPU y GPUs de gama baja.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, T4) es suficiente; para lotes grandes, A100 o H100 no aportan ventaja significativa por el reducido tamano del modelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers con pipeline de token-classification, TorchServe, ONNX Runtime, TGI (soporte limitado para encoder-only), y exportacion a ONNX para inferencia en CPU.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pinaki29051974/xlm-roberta-base-finetuned-panx-de` | 277 M | no disponible (base: 512) | Token classification (NER de) | MIT | Hugging Face, 0 descargas |
-| `FacebookAI/xlm-roberta-base` | 278 M | 512 | Modelo base multilingüe | MIT | Hugging Face, ampliamente usado |
-| `Davlan/xlm-roberta-base-ner-hrl` | ~278 M | 512 | NER multilingüe (10 idiomas) | AFL-3.0 | Hugging Face, muy usado |
-| `FacebookAI/xlm-roberta-large` | 559 M | 512 | Modelo base multilingüe | MIT | Hugging Face |
+| xlm-roberta-base-finetuned-panx-de | 277 M | no disponible | Token classification (NER) | MIT | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 tokens | Modelo base multilingue | MIT | Hugging Face |
+| Davlan/xlm-roberta-base-ner-hrl | 278 M | 512 tokens | NER multilingue (10 idiomas) | MIT | Hugging Face |
+| Babelscape/wikineural-multilingual-ner | 278 M | 512 tokens | NER multilingue | MIT | Hugging Face |
 
-La comparación con `Davlan/xlm-roberta-base-ner-hrl` es la más directa por tarea, aunque este último cubre diez idiomas de alto recursos y está ampliamente validado; el modelo de `pinaki29051974` no declara idiomas ni esquema de etiquetas. Los datos de rendimiento comparativo no están disponibles.
+No se dispone de datos de rendimiento comparativo del modelo evaluado frente a estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: el autor indica "More information needed" en descripción, usos previstos, limitaciones y datos de entrenamiento; no se puede verificar el corpus ni el esquema de etiquetas.
-- El conjunto de entrenamiento se declara como "unknown dataset"; el nombre sugiere PAN-X alemán, pero no está confirmado.
-- Sin resultados de benchmarks estándar ni comparaciones publicadas; el F1 de 0.8602 corresponde al conjunto de validación del propio autor y no es extrapolable.
-- Cero descargas y cero likes: sin validación por parte de la comunidad, mayor riesgo de errores no detectados.
-- Riesgo de sesgos heredados de XLM-RoBERTa base (corpus CommonCrawl) y del corpus de fine-tuning no documentado.
-- Riesgo de alucinación de etiquetas: en clasificación de tokens el modelo puede asignar entidades espurias en texto fuera de dominio.
-- Idiomas soportados no declarados: aunque el tokenizador es multilingüe, el fine-tuning parece orientado a alemán y el rendimiento en otros idiomas no está garantizado.
-- Licencia MIT permite uso comercial, pero la ausencia de documentación sobre el dataset de entrenamiento impide verificar la procedencia de los datos y posibles restricciones subyacentes.
-- No apto para generación de texto, razonamiento ni tareas generativas: es un encoder de clasificación.
-- Fecha de creación declarada en 2026-11-10, posterior a la fecha habitual de consulta; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Documentacion practicamente inexistente: la model card es autogenerada y el autor no describe el dataset, el esquema de etiquetas ni el uso previsto.
+- No se especifica el conjunto de etiquetas, por lo que la salida del clasificador no es interpretable sin inspeccionar la configuracion del modelo.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos y negativos en la asignacion de etiquetas, especialmente en dominios distintos al de entrenamiento.
+- Sesgos: el modelo base XLM-RoBERTa presenta sesgos de genero, origen y representacion linguistica; el ajuste fino no los corrige y puede amplificarlos segun el corpus usado.
+- Cobertura idiomatica incierta: aunque el identificador sugiere aleman, no se confirma el alcance multilingue tras el ajuste fino.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el integrador.
+- Fecha de creacion y actualizacion en 2026 y versiones de framework (Transformers 5.22.1, PyTorch 2.14.1) que conviene verificar antes de reproducir el entrenamiento.
+- No apto para tareas generativas, de razonamiento o de codigo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pinaki29051974/xlm-roberta-base-finetuned-panx-de
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Paper de XLM-RoBERTa (Conneau et al., 2019): https://arxiv.org/abs/1911.02116
-- Proyecto PanX (Amazon Science): https://github.com/amazon-science/panx
-- Documentación de `Trainer` de Hugging Face: https://huggingface.co/docs/transformers/main_classes/trainer
-- Documentación de `pipeline` para token classification: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.TokenClassificationPipeline
+- Paper de XLM-RoBERTa: https://arxiv.org/abs/1911.02116
+- Corpus PAN-X (referencia del identificador): https://github.com/afshinrahimi/mmner
+- Documentacion de token-classification en Transformers: https://huggingface.co/docs/transformers/tasks/token_classification

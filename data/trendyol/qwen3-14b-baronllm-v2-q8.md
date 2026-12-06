@@ -2,91 +2,88 @@
 
 ## Resumen
 
-BaronLLM-v2-Q8 es una cuantización en formato GGUF de 8 bits del modelo Qwen3-14B, publicada por Trendyol bajo el identificador `Trendyol/Qwen3-14B-BaronLLM-v2-Q8`. Se trata de un ajuste fino especializado en ciberseguridad, entrenado sobre el modelo base Qwen3-14B de Alibaba, y posteriormente cuantizado con la herramienta `gguf-my-repo` para su uso con llama.cpp. El modelo cuenta con 14.768.307.200 parámetros y un repositorio de 15,7 GB, coherente con una cuantización Q8 de un transformer denso de 14B.
+BaronLLM-v2-Q8 es una cuantización GGUF de 8 bits del modelo Qwen3-14B, ajustada por Trendyol (la plataforma de comercio electrónico turca) para tareas de ciberseguridad. El modelo parte de la base densa Qwen3-14B de Alibaba y se ha afinado con dos datasets propios de Trendyol: un conjunto de instrucciones de ciberseguridad y un corpus multiturno de conversaciones sobre CVE que abarca desde 1999 hasta 2025. El resultado es un modelo especializado en análisis de vulnerabilidades, consultas técnicas de seguridad y diálogo multi-turno sobre incidentes.
 
-La relevancia de esta ficha radica en que cubre un nicho concreto: asistentes de ciberseguridad orientados a análisis de vulnerabilidades (CVE) y conversaciones multi-turno sobre seguridad. El ajuste se ha realizado sobre dos datasets propios de Trendyol: `Trendyol-Cybersecurity-Instruction-Tuning-Dataset` y `All-CVE-Chat-MultiTurn-1999-2025-Dataset`, lo que sugiere una especialización en el dominio de vulnerabilidades documentadas entre 1999 y 2025.
+La relevancia de esta ficha radica en que combina una base generalista de 14.768 millones de parámetros con un dominio vertical muy concreto (ciberseguridad y CVE), empaquetado en formato GGUF para inferencia con llama.cpp. Al estar cuantizado a Q8, mantiene una calidad cercana al modelo original en precisión completa mientras reduce el peso del repositorio a 15,7 GB, lo que permite desplegarlo en hardware más modesto que el necesario para los pesos en safetensors.
 
-El acceso al repositorio está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, heredada del modelo base Qwen3-14B. No se dispone de información publicada sobre benchmarks específicos de esta variante.
+El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, heredada del modelo base Qwen3-14B, aunque la información disponible no detalla condiciones adicionales específicas del ajuste fino.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Qwen3-14B) |
-| Parámetros totales | 14.768.307.200 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8 (GGUF); el modelo base admite otras cuantizaciones no publicadas en este repo |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (derivado de Qwen3-14B) |
+| Parametros totales | 14.768.307.200 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-14B soporta contexto largo, pero no se confirma para este ajuste) |
+| Tipos de cuantizacion | Q8 (GGUF); el repositorio contiene únicamente la variante Q8 |
+| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización Q8 del ajuste fino BaronLLM-v2 sobre Qwen3-14B. La arquitectura subyacente es la de Qwen3-14B, un transformer denso con 14.768.307.200 parámetros. La cuantización a 8 bits se realizó con el pipeline `gguf-my-repo` de Hugging Face, que produce pesos GGUF compatibles con llama.cpp y con endpoints compatibles con la API de inferencia.
+El modelo es un transformer denso de 14.768 millones de parámetros, construido sobre Qwen3-14B. La arquitectura subyacente es la de la familia Qwen3, aunque la información proporcionada no detalla configuraciones específicas como número de capas, dimensiones ocultas o mecanismos de atención. Al tratarse de una cuantización Q8 en GGUF, la arquitectura no se modifica respecto al modelo base; solo cambia la precisión numérica de los pesos para facilitar la inferencia en CPU y GPU con llama.cpp.
 
-El ajuste fino se orientó a ciberseguridad mediante instrucciones y conversaciones multi-turno. Los datasets declarados son `Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset` y `Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset`, este último centrado en vulnerabilidades CVE documentadas entre 1999 y 2025. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron fases de RLHF o DPO posteriores al ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales más allá de la herencia del modelo base.
+El ajuste fino se realizó con dos datasets propios de Trendyol: Trendyol-Cybersecurity-Instruction-Tuning-Dataset y All-CVE-Chat-MultiTurn-1999-2025-Dataset. El primero aporta instrucciones y pares pregunta-respuesta sobre ciberseguridad; el segundo contiene conversaciones multi-turno centradas en vulnerabilidades CVE publicadas entre 1999 y 2025. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del ajuste de dominio y la cuantización.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados de Qwen3-14B.
-- Especialización en ciberseguridad: análisis de vulnerabilidades, interpretación de CVE y discusión técnica de amenazas.
-- Conversación multi-turno sobre temas de seguridad, gracias al dataset de chat multi-turno CVE 1999-2025.
-- Respuesta a instrucciones técnicas en el dominio de seguridad (instrucciones de mitigación, clasificación de riesgos, explicación de vectores de ataque).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada para esta variante.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no están declarados en la ficha del repositorio.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generación de texto y razonamiento general, heredados de la base Qwen3-14B.
+- Análisis y explicación de vulnerabilidades CVE, incluyendo contexto histórico desde 1999 hasta 2025.
+- Conversación multi-turno sobre incidentes de ciberseguridad y consultas técnicas.
+- Respuesta a instrucciones especializadas en seguridad (el dataset de instrucciones sugiere capacidad de seguir formatos y directrices del dominio).
+- Soporte de tool calling / function calling: no confirmado en la información disponible para este ajuste concreto (el base Qwen3 lo soporta, pero no se verifica aquí).
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
+- Capacidades especiales (visión, audio, modo thinking): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje de vulnerabilidades en un SOC: el modelo puede recibir descripciones de CVE y generar un resumen del vector de ataque, el impacto potencial y las mitigaciones recomendadas, aprovechando su entrenamiento específico sobre el dataset CVE 1999-2025.
-- Asistente de análisis de alertas: integrado en un pipeline de gestión de incidentes, el modelo puede mantener conversaciones multi-turno con el analista para contextualizar alertas y proponer pasos de investigación, gracias a su ajuste sobre diálogos de ciberseguridad.
-- Generación de informes de seguridad: a partir de notas técnicas o resultados de escaneo, el modelo puede redactar borradores de informes estructurados con hallazgos, severidad y recomendaciones.
-- Formación y concienciación: despliegue como chatbot interno que responda preguntas de empleados sobre buenas prácticas de seguridad, phishing o gestión de contraseñas, usando el conocimiento del ajuste en instrucciones de ciberseguridad.
-- Enriquecimiento de bases de conocimiento: el modelo puede resumir y clasificar descripciones de CVE para poblar una base de datos interna de vulnerabilidades, facilitando búsquedas y correlaciones.
-- Despliegue local con llama.cpp: al estar en formato GGUF Q8, puede ejecutarse en estaciones de trabajo con GPU de consumo para entornos con requisitos de confidencialidad, sin enviar datos de incidentes a servicios en la nube.
-- Soporte a la respuesta a incidentes: el modelo puede ayudar a redactar guías de contención y erradicación para familias de malware o vulnerabilidades conocidas, siempre con revisión humana.
+- Triaje de vulnerabilidades en un SOC: el modelo puede recibir un identificador CVE y devolver una explicación del fallo, el vector de ataque y el impacto potencial, apoyándose en el corpus multiturno de CVE 1999-2025 con el que fue ajustado.
+- Asistente de respuesta a incidentes: dado un conjunto de alertas y logs resumidos, el modelo puede generar hipótesis de causa raíz y pasos de contención, manteniendo el contexto de la conversación en múltiples turnos.
+- Generación de informes de seguridad: a partir de notas técnicas, el modelo redacta borradores de informes con estructura de hallazgo, severidad y recomendación, adecuado por su ajuste en instrucciones de ciberseguridad.
+- Formación y concienciación: el modelo puede mantener diálogos simulados sobre phishing, malware o malas prácticas, usando el corpus de instrucciones para responder con terminología correcta.
+- Consulta técnica para desarrolladores: integrado en un chatbot interno, responde dudas sobre parcheo, configuración segura y análisis de dependencias vulnerables, con la ventaja de ejecutarse en local vía llama.cpp.
+- Análisis de texto de threat intelligence: el modelo puede resumir y clasificar informes de amenazas, extrayendo TTPs y CVEs relevantes, gracias a su especialización en el dominio y a la cuantización Q8 que permite despliegue en infraestructura propia.
+- Despliegue en entornos con requisitos de privacidad: al ser GGUF y ejecutable con llama.cpp, permite inferencia offline sin enviar datos sensibles a APIs externas, lo que encaja en equipos de seguridad que manejan información confidencial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 15,7 GB en Q8, por lo que se necesita aproximadamente 16 GB de VRAM para cargar los pesos completos en GPU, más overhead de contexto y KV cache.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para Q8 completo con contexto moderado. Para GPUs con menos VRAM, sería necesario recurrir a cuantizaciones menores no publicadas en este repositorio.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y RTX 3090 (24 GB) con Q8; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) el margen es ajustado y puede requerir offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importación del GGUF), endpoints compatibles con la API de inferencia de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa para este formato, por lo que requerirían los pesos originales en safetensors del modelo base ajustado.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio GGUF Q8 pesa 15,7 GB, por lo que se necesitan aproximadamente 16 GB de VRAM para cargar los pesos en GPU, más overhead de contexto y KV cache (típicamente 2-6 GB adicionales según longitud de contexto).
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para Q8 con contexto moderado; en GPUs de 16 GB (RTX 4080, A4000) puede requerir descarga parcial de capas a CPU.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con margen para contexto; en RTX 3090 (24 GB) igualmente; en GPUs de 16 GB solo con contexto reducido o offloading parcial.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), y servidores compatibles con llama.cpp; vLLM y TGI no soportan GGUF de forma nativa, por lo que requerirían convertir a safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Especializacion |
 |---|---|---|---|---|---|
-| Trendyol/Qwen3-14B-BaronLLM-v2-Q8 | 14,77B | no disponible | Ciberseguridad (CVE, instrucciones) | Apache 2.0 | GGUF Q8 |
-| Qwen/Qwen3-14B | 14,77B | no disponible | Generalista | Apache 2.0 | safetensors, GGUF |
-| Trendyol BaronLLM (versión base sin cuantizar) | no disponible | no disponible | Ciberseguridad | no disponible | no disponible |
-| Modelos de ciberseguridad de 7B-13B (por ejemplo, variantes ajustadas sobre Llama) | no disponible | no disponible | Ciberseguridad | variable | variable |
+| Trendyol/Qwen3-14B-BaronLLM-v2-Q8 | 14,77 B | no disponible | GGUF Q8 | Apache 2.0 | Ciberseguridad y CVE |
+| Qwen/Qwen3-14B (base) | 14,77 B | contexto largo (según model card del base) | safetensors, GGUF | Apache 2.0 | Generalista |
+| Modelos de seguridad de 7-13 B (p. ej. ajustes sobre Llama o Mistral) | 7-13 B | variable | safetensors, GGUF | variable | Ciberseguridad |
 
-La comparativa se limita a lo declarado en la información disponible; no se han encontrado datos de rendimiento comparado entre estas alternativas.
+La comparación directa con alternativas especializadas en ciberseguridad no está disponible en la información proporcionada; los datos de rendimiento del base Qwen3-14B no se incluyen aquí y no deben extrapolarse sin verificación.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar referencias a CVE inexistentes, mitigaciones incorrectas o detalles técnicos inventados; es imprescindible la validación humana en contextos de seguridad.
-- Sesgos: no se documentan sesgos específicos, pero el ajuste sobre un dataset propietario de Trendyol puede introducir sesgos de dominio y de distribución temporal (CVE hasta 2025).
-- Limitaciones de idioma: los idiomas soportados no están declarados; no se garantiza un rendimiento uniforme fuera del inglés o del turco.
-- Contexto: la longitud de contexto no está declarada en la ficha del repositorio; conviene verificar la configuración de llama.cpp antes de usarlo con documentos largos.
-- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen3-14B conviene revisar las condiciones del modelo base y del acceso gated.
-- Producción: al ser una cuantización Q8, puede haber una ligera degradación de calidad frente a los pesos originales en safetensors; para tareas críticas de seguridad se recomienda evaluar ambas versiones.
-- Fecha de actualización del repositorio (2026-11-21) posterior a la creación (2025-08-16): verificar la versión de los pesos descargados.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3-14B, puede heredar sesgos del corpus original, pero no se confirma.
+- Riesgo de alucinación: presente como en cualquier modelo generativo; en dominio CVE es especialmente crítico, ya que una explicación errónea de una vulnerabilidad puede llevar a decisiones de parcheo incorrectas. Verificar siempre contra fuentes oficiales (NVD, MITRE).
+- Limitaciones de contexto o idioma: la longitud de contexto no está confirmada para este ajuste; la lista de idiomas no está declarada, por lo que no se garantiza un rendimiento multilingüe homogéneo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos del modelo base Qwen3-14B y de los datasets de Trendyol.
+- Caveat para producción: al ser una cuantización Q8, puede haber una ligera degradación frente a los pesos originales en precisión completa; además, el formato GGUF limita el uso con frameworks de alto throughput como vLLM sin conversión previa.
+- El ajuste está centrado en ciberseguridad; para tareas generales puede rendir por debajo del base Qwen3-14B si el ajuste ha estrechado su distribución.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Trendyol/Qwen3-14B-BaronLLM-v2-Q8
+- Hugging Face: https://huggingface.co/Trendyol/Qwen3-14B-BaronLLM-v2-Q8
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Dataset de instrucciones de ciberseguridad: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
-- Dataset de chat multi-turno CVE: https://huggingface.co/datasets/Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset
-- Herramienta de cuantización gguf-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de instrucciones: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
+- Dataset CVE multi-turno: https://huggingface.co/datasets/Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset
+- llama.cpp (runtime GGUF): https://github.com/ggml-org/llama.cpp
+- No se han encontrado papers, blogs o demos adicionales en la búsqueda web proporcionada.

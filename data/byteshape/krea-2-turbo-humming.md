@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Krea-2-Turbo Humming es una versión cuantizada del modelo de generación de imágenes Krea-2-Turbo, desarrollado por ByteShape. Krea-2-Turbo es un modelo de difusión basado en transformador (DiT) de 12 800 millones de parámetros, creado por Krea AI, que ha sido destilado en pasos para generar imágenes en solo 8 pasos sin guía clasificadora. La versión Humming utiliza la técnica de cuantización ShapeLearn de ByteShape, que aprende el tipo de datos óptimo para cada tensor, y está optimizada para el backend vLLM-Omni con kernels Humming, logrando una generación de imagen 1024×1024 en aproximadamente 4 segundos en una RTX 5090.
+Krea-2-Turbo Humming es una versión cuantizada del modelo de difusión texto-a-imagen Krea-2-Turbo, publicada por ByteShape para el backend vLLM-Omni con kernels Humming optimizados. El modelo original lo desarrolla Krea y está destilado por pasos: genera imágenes con 8 pasos de muestreo y sin classifier-free guidance, lo que reduce drásticamente el coste de inferencia frente a modelos de difusión convencionales. Esta variante empaqueta el text encoder, el VAE, el scheduler y el tokenizer en un único paquete, de modo que no hay que descargar componentes por separado.
 
-Este repositorio ofrece cinco tamaños cuantizados, desde 8,92 bits por peso (14,30 GB de transformador) hasta 3,83 bits por peso (6,14 GB), todos incluidos en un único paquete que ya contiene el codificador de texto, VAE, scheduler y tokenizador. La motivación principal es reducir el consumo de VRAM manteniendo una calidad visual alta, lo que permite ejecutar el modelo en GPUs de consumo con menos memoria. Es una opción relevante para desarrolladores que necesitan desplegar generación de imágenes de alta calidad en entornos con recursos limitados, especialmente en servidores Linux con NVIDIA.
+La cuantización se ha producido con ShapeLearn, la técnica de ByteShape que aprende el tipo de dato óptimo por tensor para preservar calidad a bitlengths muy bajos. Se ofrecen cinco tamaños de transformer, desde 8,92 bpw (14,30 GB) hasta 3,83 bpw (6,14 GB), todos incluidos en un repo de 56,4 GB. Según el autor, la compresión no acelera la difusión porque esta no está limitada por ancho de banda de memoria; el beneficio es el ahorro de VRAM, mientras que el rendimiento lo aportan los kernels del backend.
 
-La cuantización no acelera la inferencia (la difusión no está limitada por ancho de banda de memoria), pero libera VRAM. El backend Humming sí ofrece una mejora de velocidad de aproximadamente 1,6× por paso frente a la ruta GGUF del mismo modelo. Se considera una versión experimental y requiere una pila de software muy específica (vLLM 0.26.0, vLLM-Omni 0.26.0 y el plugin vllm-omni-humming 0.3.0).
+El modelo es relevante para quienes necesitan servir generación de imágenes en producción sobre GPU NVIDIA con vLLM-Omni, con una latencia de aproximadamente 4 segundos por imagen de 1024 x 1024 en una RTX 5090. Es una versión experimental, solo para Linux y NVIDIA (SM75 en adelante), y su uso está sujeto a la Krea 2 Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) destilado en pasos |
-| Parametros totales | 12 800 millones (modelo base Krea-2-Turbo) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de difusion, no autoregresivo) |
-| Tipos de cuantizacion | 8,92 / 7,26 / 5,06 / 4,27 / 3,83 bits por peso (ShapeLearn) |
-| Idiomas soportados | No disponible (el prompt se procesa mediante un codificador de texto, probablemente ingles, pero no se especifica) |
-| Licencia | Krea-2 Community License (otra) |
-| Formato de pesos | safetensors (tambien se publican versiones GGUF en otro repositorio) |
+| Arquitectura | Modelo de difusion texto-a-imagen (transformer de difusion con text encoder, VAE, scheduler y tokenizer empaquetados); pipeline Krea 2 en vLLM-Omni |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de LLM) |
+| Tipos de cuantizacion | Cinco variantes ShapeLearn: 3,83 bpw, 4,27 bpw, 5,06 bpw, 7,26 bpw y 8,92 bpw; text encoder en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Krea 2 Community License (license: other) |
+| Formato de pesos | safetensors (libreria diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-Krea-2-Turbo es un modelo de difusión basado en transformador (DiT) de 12 800 millones de parámetros, entrenado desde cero por Krea AI para exploración creativa y estilística. El modelo ha sido destilado en pasos (step-distillation) para generar imágenes en solo 8 pasos de muestreo sin necesidad de clasificador-free guidance, lo que reduce drásticamente el coste computacional en inferencia. El repositorio oficial de Krea 2 indica que el modelo está diseñado para generación de imágenes de alta resolución (hasta 2K) y se centra en la diversidad estilística.
+El modelo base Krea-2-Turbo es un modelo de difusión texto-a-imagen destilado por pasos: genera con 8 pasos de muestreo y sin classifier-free guidance, lo que elimina la duplicación de cómputo típica de la guidance convencional. El paquete distribuido por ByteShape contiene un "shell" compartido con text encoder, VAE, scheduler y tokenizer, más un pool de transformers cuantizados, uno por cada tamaño. Esta separación permite descargar el shell una sola vez e intercambiar el transformer según la VRAM disponible.
 
-La versión Humming de ByteShape aplica una cuantización post-entrenamiento mediante la técnica ShapeLearn, que determina automáticamente el tipo de datos óptimo (por ejemplo, int8, int4, fp8) para cada tensor individual, minimizando la pérdida de calidad incluso a bit-lengths muy bajos. El paquete incluye el "shell" del pipeline (codificador de texto, VAE, scheduler y tokenizador) junto con cinco transformadores cuantizados de diferentes tamaños. No se han publicado detalles sobre el dataset de entrenamiento del modelo base ni sobre el proceso de destilación en la información disponible.
+La innovación técnica principal es la cuantización ShapeLearn, que aprende el tipo de dato óptimo por tensor en lugar de aplicar un esquema uniforme, manteniendo calidad a bitlengths bajos. La inferencia se apoya en kernels Humming con compilación JIT de las GEMM contra el CUDA del entorno, con caché en `~/.humming/cache`. El autor advierte que la cuantización no acelera la difusión, ya que esta no está limitada por ancho de banda de memoria: el beneficio es VRAM, y la ganancia de velocidad proviene del backend (aproximadamente 1,6 veces más rápido por paso que la ruta GGUF). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas y artisticas a partir de prompts de texto, con resoluciones de 1024×1024 y superiores (hasta 2K).
-- Generacion en 8 pasos sin clasificador-free guidance, lo que reduce el tiempo de inferencia.
-- Cinco niveles de cuantizacion que permiten ajustar el equilibrio entre calidad y uso de VRAM.
-- Compatible con el backend vLLM-Omni mediante kernels Humming optimizados para NVIDIA (SM75+).
-- Publicacion adicional en formato GGUF para uso con ComfyUI y otras herramientas que soporten este formato.
-- El paquete incluye todos los componentes (text encoder, VAE, scheduler, tokenizador), sin descargas adicionales.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de texto a imagen.
+- Generación de imágenes a partir de prompts de texto (text-to-image) con resolución de 1024 x 1024.
+- Muestreo en 8 pasos sin classifier-free guidance, lo que reduce el coste por imagen.
+- Cinco niveles de cuantización que permiten ajustar el consumo de VRAM manteniendo, según el autor, alta calidad en todas las variantes.
+- Paquete autocontenido: text encoder, VAE, scheduler y tokenizer incluidos, sin descargas separadas de componentes.
+- Servido mediante vLLM-Omni con kernels Humming optimizados.
+- Integración con ComfyUI mediante el servidor vLLM-Omni.
+- Compatibilidad con GPUs NVIDIA de las series 30, 40 y 50 y RTX Pro 6000 (SM75 en adelante).
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo thinking.
 
 ## Casos de uso
 
-- Generacion de imagenes para prototipado de diseno: un equipo de producto puede generar variaciones rapidas de conceptos visuales (interfaces, packaging, logotipos) en 4 segundos por imagen, acelerando la exploracion de ideas antes de pasar a herramientas profesionales.
-- Ilustracion y arte conceptual: artistas pueden usar el modelo para crear bocetos iniciales o fondos de alta calidad, aprovechando la capacidad de generar imagenes de 2K en 8 pasos, y luego refinar el resultado en software de edicion.
-- Produccion de contenido para marketing: generar imagenes personalizadas para campanas publicitarias o redes sociales, con la posibilidad de ajustar el nivel de cuantizacion para ejecutar en GPUs de consumo (por ejemplo, una RTX 4060 con 8 GB de VRAM usando el tamaño de 3,83 bpw).
-- Entornos de desarrollo con recursos limitados: al poder elegir entre cinco tamaños, un desarrollador puede desplegar el modelo en una GPU de 16 GB (por ejemplo, RTX 4080) usando la variante de 5,06 bpw, manteniendo buena calidad sin necesidad de hardware profesional.
-- Integracion en pipelines de generacion masiva: gracias a la compatibilidad con vLLM-Omni, el modelo puede servir como endpoint HTTP para generar imagenes bajo demanda, ideal para aplicaciones web o servicios de API interna.
-- Comparacion y control de calidad visual: el explorador interactivo de ByteShape permite comparar cualquier par de variantes cuantizadas sobre 24 prompts curados, lo que resulta util para validar la degradacion visual antes de elegir un tamaño para produccion.
+- Generación de imágenes en producción con vLLM-Omni: el modelo se sirve como endpoint de text-to-image y responde en torno a 4 segundos por imagen de 1024 x 1024 en una RTX 5090, adecuado para flujos interactivos o por lotes.
+- Ajuste a presupuestos de VRAM ajustados: con la variante de 3,83 bpw el transformer ocupa 6,14 GB y el paquete completo 15,5 GB en disco, lo que permite desplegar en GPUs de gama consumer con memoria limitada.
+- Prototipado rápido de conceptos visuales: los 8 pasos y la ausencia de guidance permiten iterar sobre prompts con baja latencia, útil en equipos de diseño que necesitan explorar variaciones.
+- Integración en ComfyUI: el repositorio permite manejar el servidor desde ComfyUI, de modo que se puede incorporar el modelo a grafos de generación existentes sin reescribir el pipeline.
+- Generación por lotes en infraestructura NVIDIA: al ser compatible con GPUs de las series 30, 40 y 50, se puede desplegar en flotas heterogéneas eligiendo la variante de cuantización según la tarjeta de cada nodo.
+- Comparación y validación de calidad: el explorador interactivo del autor permite comparar dos variantes sobre 24 prompts a resolución completa, útil para decidir qué tamaño usar antes de fijar la configuración de producción.
+- Entornos de investigación sobre cuantización de modelos de difusión: las cinco variantes con distintos bpw permiten estudiar el compromiso entre compresión y calidad visual con un mismo pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (como FID, CLIP score o evaluaciones humanas) en la informacion disponible. La unica comparacion numerica proporcionada es la velocidad de inferencia entre el backend Humming y la ruta GGUF, medida en una RTX 5090 a 1024×1024 con 8 pasos:
+Los datos publicados por el autor miden latencia, no calidad objetiva en benchmarks estándar. Se comparan dos backends con la misma receta de ByteShape (transformer Humming de 5,06 bpw frente a GGUF de 4,93 bpw), ambos con text encoder en BF16, sobre RTX 5090 a 1024 x 1024 y 8 pasos:
 
-| Backend | Tiempo por paso | Tiempo para 8 pasos | Fin a fin |
+| Backend | Tiempo por paso | Tiempo para 8 pasos | Extremo a extremo |
 |---|---|---|---|
-| vLLM-Omni (Humming) | ~0,41 s | ~3,3 s | ~4,0 s |
-| GGUF (misma receta ByteShape) | ~0,67 s | ~5,4 s | ~5,9 s |
+| vLLM-Omni (este repo) | ~0,41 s | ~3,3 s | ~4,0 s |
+| GGUF | ~0,67 s | ~5,4 s | ~5,9 s |
 
-La velocidad es casi plana entre los distintos niveles de cuantizacion; la eleccion del tamaño debe basarse en la VRAM disponible, no en la velocidad. Se recomienda consultar el explorador de comparacion visual de ByteShape para evaluar la calidad de cada variante.
+El autor indica que la velocidad es prácticamente plana entre bitlengths, por lo que la elección de tamaño debe hacerse por VRAM y no por rendimiento. No se han publicado resultados de benchmarks de calidad (FID, CLIP score u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el transformador mas pequeño (3,83 bpw) ocupa 6,14 GB en disco y el paquete completo (transformador + shell) 15,5 GB; el mas grande (8,92 bpw) ocupa 14,30 GB de transformador y 23,7 GB en total. La VRAM necesaria sera similar al tamaño del paquete mas un overhead de ejecucion, por lo que se recomienda una GPU con al menos 16 GB para el tamaño mas pequeño y 24 GB para el mas grande.
-- GPUs recomendadas: NVIDIA de las series 30, 40 y 50 (SM75 o superior), incluidas las RTX Pro 6000. Se requiere Linux; no hay soporte para Windows o macOS.
-- Si cabe en GPU de consumo: si, la variante de 3,83 bpw puede ejecutarse en una RTX 4060 Ti de 16 GB, y la de 5,06 bpw en una RTX 4080 de 16 GB. La variante de 8,92 bpw requiere una GPU de 24 GB como la RTX 4090.
-- Opciones de despliegue: vLLM-Omni con el plugin vllm-omni-humming para servir como API; tambien se publican versiones GGUF para ComfyUI y otras herramientas compatibles con GGUF.
-- Latencia y throughput: ~4 segundos por imagen 1024×1024 en RTX 5090 con el backend Humming; ~5,9 segundos con GGUF. El throughput depende del numero de peticiones concurrentes y de la GPU utilizada.
+- VRAM estimada: no se publica una cifra explícita de VRAM; el autor indica que se elija el mayor transformer que quepa cómodamente en la tarjeta. Como referencia de tamaño en disco, el transformer va de 6,14 GB (3,83 bpw) a 14,30 GB (8,92 bpw), y el paquete completo de 15,5 GB a 23,7 GB.
+- GPUs verificadas: NVIDIA series 30, 40 y 50 y RTX Pro 6000, con SM75 o superior. Solo Linux y NVIDIA.
+- Cabe en GPU consumer: sí, según el autor, que probó el flujo en GPUs de las series 30, 40 y 50; la variante de 3,83 bpw es la más indicada para tarjetas con menos memoria.
+- Despliegue: vLLM 0.26.0, vLLM-Omni 0.26.0 y vllm-omni-humming 0.3.0 (instalado con `--no-deps`), sobre Python 3.12. Para entornos no Linux/NVIDIA existe la build GGUF en byteshape/Krea-2-Turbo-GGUF.
+- Latencia y throughput: aproximadamente 0,41 s por paso y 4,0 s extremo a extremo para 1024 x 1024 con 8 pasos en RTX 5090, con todo residente en GPU. No se publica throughput agregado por lote.
+- Notas de entorno: no instalar torch ni humming-kernels por separado; los kernels Humming se compilan en JIT al primer uso y se cachean en `~/.humming/cache` o en `HUMMING_CACHE_DIR`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Pasos de inferencia | Velocidad (1024×1024, RTX 5090) | Formato | Licencia |
-|---|---|---|---|---|---|
-| Krea-2-Turbo (base, BF16) | 12,8B | 8 | No disponible | safetensors | Krea-2 Community |
-| Krea-2-Turbo Humming (este repo) | 12,8B (cuantizado) | 8 | ~4,0 s | safetensors (Humming) | Krea-2 Community |
-| Krea-2-Turbo GGUF (byteshape) | 12,8B (cuantizado) | 8 | ~5,9 s | GGUF | Krea-2 Community |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Krea-2-Turbo Humming (este repo) | Difusion texto-a-imagen cuantizada, vLLM-Omni | no disponible | no aplica | ~4,0 s por imagen 1024x1024, 8 pasos (RTX 5090) | Krea 2 Community License | Hugging Face, 5 variantes de bpw |
+| Krea-2-Turbo GGUF (byteshape) | Difusion texto-a-imagen cuantizada, GGUF | no disponible | no aplica | ~5,9 s por imagen 1024x1024, 8 pasos (RTX 5090) | Krea 2 Community License | Hugging Face; compatible con entornos no Linux/NVIDIA |
+| Krea-2-Turbo (modelo base) | Difusion texto-a-imagen | no disponible | no aplica | no disponible | Krea 2 Community License | Hugging Face (krea/Krea-2-Turbo) |
 
-No se dispone de comparativas con otros modelos de difusion populares (SDXL, Flux, etc.) en la informacion proporcionada. La comparacion principal se establece entre el modelo base sin cuantizar y las dos rutas cuantizadas de ByteShape. La version Humming ofrece mayor velocidad que la GGUF al mismo nivel de cuantizacion, pero requiere la pila vLLM-Omni especifica.
+No se dispone en la información proporcionada de comparaciones con otros modelos de difusión de la misma categoría (por ejemplo, familias SDXL o Flux), por lo que no se incluyen datos de parámetros ni benchmarks frente a ellos.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: la integracion con vLLM-Omni y Humming se ha probado solo con versiones muy concretas (vLLM 0.26.0, vLLM-Omni 0.26.0, vllm-omni-humming 0.3.0) y en hardware NVIDIA con Linux. Cualquier cambio de version puede romper el flujo.
-- Solo Linux y NVIDIA: no hay soporte para Windows, macOS ni GPUs AMD o Intel.
-- La cuantizacion puede introducir degradacion visual, especialmente en las variantes de menor bit-length (3,83 y 4,27 bpw). Se recomienda evaluar visualmente cada tamaño antes de elegirlo para produccion.
-- La licencia Krea-2 Community License puede imponer restricciones de uso comercial; es necesario revisar los terminos en el enlace proporcionado antes de desplegar el modelo en un producto.
-- No se han publicado estudios de sesgos o alucinaciones visuales. Como cualquier modelo de generacion de imagenes, puede producir contenido inapropiado, inexacto o estereotipado, especialmente con prompts ambiguos.
-- El repositorio no incluye informacion sobre los idiomas soportados para los prompts; el codificador de texto puede tener un rendimiento desigual en idiomas distintos del ingles.
-- No se proporcionan benchmarks de calidad (FID, CLIP score, evaluacion humana), por lo que la afirmacion de "alta calidad" se basa en comparaciones visuales subjetivas publicadas por el autor.
+- Versión experimental: el flujo se ha verificado solo con vLLM 0.26.0, vLLM-Omni 0.26.0 y vllm-omni-humming 0.3.0; cambios de versión pueden romper la compatibilidad.
+- Plataforma restringida: solo Linux y NVIDIA con SM75 o superior. Para otros entornos hay que usar la build GGUF.
+- La cuantización no acelera la generación; solo reduce el uso de VRAM. No debe esperarse más throughput por elegir una variante de menor bpw.
+- La instalación de vllm-omni-humming requiere `--no-deps` para evitar que pip degrade el stack a vllm-omni 0.24.*; no deben instalarse torch ni humming-kernels por separado.
+- Licencia Krea 2 Community License: el uso está sujeto a dicha licencia y a la Acceptable Use Policy de Krea; es necesario revisar las condiciones antes de un uso comercial.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas en la información disponible; al ser un modelo texto-a-imagen, el riesgo principal es la generación de contenido no deseado o inexacto respecto al prompt.
+- Calidad por variante: el autor afirma que todas las variantes generan imágenes de alta calidad, pero no publica métricas objetivas que lo respalden; se recomienda validar con el explorador de comparación antes de fijar una variante en producción.
+- No se dispone de datos sobre número de parámetros, dataset de entrenamiento ni evaluación en benchmarks de calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/byteshape/Krea-2-Turbo-Humming
-- Version GGUF del mismo modelo: https://huggingface.co/byteshape/Krea-2-Turbo-GGUF
-- Blog de ByteShape sobre Krea-2-Turbo: https://byteshape.com/blogs/Krea-2-Turbo/
-- Explorador de comparacion visual: https://byteshape.com/blogs/Krea-2-Turbo/comparison/
-- Repositorio oficial de Krea 2 (inferencia): https://github.com/krea-ai/krea-2
-- Proyecto vLLM-Omni: https://github.com/vllm-project/vllm-omni
-- Licencia Krea-2 Community: https://www.krea.ai/krea-2-licensing
+- Modelo en Hugging Face: https://huggingface.co/byteshape/Krea-2-Turbo-Humming
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Build GGUF: https://huggingface.co/byteshape/Krea-2-Turbo-GGUF
+- Repositorio vLLM-Omni: https://github.com/vllm-project/vllm-omni
+- Blog de ByteShape sobre el modelo: https://byteshape.com/blogs/Krea-2-Turbo/
+- Explorador de comparación interactivo: https://byteshape.com/blogs/Krea-2-Turbo/comparison/
+- Licencia Krea 2: https://www.krea.ai/krea-2-licensing
+- Política de uso aceptable de Krea: https://www.krea.ai/krea-2-use-policy
+- Comunidad en Reddit: https://www.reddit.com/r/ByteShape/

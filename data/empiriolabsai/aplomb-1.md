@@ -1,87 +1,95 @@
 # empiriolabsai/aplomb-1
 
 ## Resumen
-Aplomb 1 es un modelo de decisión multimodal desarrollado por EmpirioLabs AI y publicado en Hugging Face bajo un acceso restringido (gated). No es un modelo generativo de propósito general, sino un clasificador especializado: responde preguntas de tipo sí/no, elección entre opciones, puntuación numérica y selección de herramientas, devolviendo probabilidades calibradas en lugar de texto libre. Está construido como fine-tuning del modelo base Qwen/Qwen3.6-35B-A3B, una arquitectura de mezcla de expertos (MoE) de aproximadamente 35.950 millones de parámetros totales.
 
-El modelo se distribuye mediante la librería transformers con pesos en safetensors, ocupa 71,9 GB en el repositorio y está etiquetado como image-text-to-text, multimodal, vision y video, además de clasificación zero-shot. La información pública indica que la variante alojada como API ("Aplomb 1 Omni") añade capacidad de audio (llamadas, notas de voz, sonidos y música), aunque las etiquetas del repositorio de Hugging Face solo declaran texto, imagen y vídeo.
+Aplomb-1 es un modelo de decisión multimodal desarrollado por Empirio Labs AI, construido sobre el modelo base Qwen/Qwen3.5-4B y especializado en clasificación zero-shot con probabilidades calibradas. A diferencia de un LLM generativo convencional, su propósito es emitir decisiones discretas acompañadas de una distribución de probabilidad calibrada, lo que lo hace adecuado para tareas de enrutamiento, selección de herramientas y clasificación de contenido en pipelines de producción.
 
-Su relevancia radica en cubrir un nicho poco frecuente: modelos que toman decisiones discretas o scores calibrados sobre entradas multimodales, útiles como enrutadores, verificadores o selectores de herramientas dentro de pipelines de agentes. El repositorio no incluye tarjeta de modelo detallada, datos de entrenamiento ni resultados de benchmarks publicados, por lo que parte de sus especificaciones no están disponibles.
+El modelo integra entradas multimodales (texto, imagen, vídeo y audio) y declara soporte para un amplio conjunto de idiomas, aunque la model card solo etiqueta el inglés como idioma oficial. Con 5.295.891.968 parámetros totales según los safetensors del repositorio y un tamaño de repo de 14,0 GB, se posiciona en la franja de modelos de tamaño medio que pueden desplegarse en infraestructura de inferencia estándar.
+
+Su relevancia actual radica en la combinación de tres factores poco habituales: clasificación zero-shot con calibración explícita, soporte multimodal y una arquitectura derivada de Qwen3.5, lo que facilita su integración en stacks existentes basados en transformers. El acceso está restringido (gated) y sujeto a la licencia propietaria empiriolabs-model-license-1.0.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), etiqueta qwen3_5_moe; multimodal image-text-to-text |
-| Parametros totales | 35.952.084.848 (~35,95 B) |
-| Parametros activos | Aproximadamente 3 B (inferido de la nomenclatura "A3B" del modelo base Qwen/Qwen3.6-35B-A3B; no confirmado en la ficha) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en safetensors; no se listan GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | en (inglés) |
-| Licencia | empiriolabs-model-license-1.0 (licencia "other", propietaria) |
+| Arquitectura | Transformer multimodal derivada de Qwen3.5 (tag qwen3_5); detalles internos no disponibles |
+| Parametros totales | 5.295.891.968 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (tag long-context, sin cifra publicada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (oficial); tags de idioma adicionales: af, am, ar, az, bn, cy, da, de, el, es, fa, fi, fr, he, hi, hu, hy, id, is, it, ja, jv, ka, km, kn, ko, lv, ml, mn, ms, my, nb, nl, pl, pt, ro, ru, sl, sq, sv, sw, ta, te, th, tl, tr, ur, vi, zh |
+| Licencia | empiriolabs-model-license-1.0 (acceso gated) |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3.6-35B-A3B |
+| Libreria | transformers |
 | Pipeline | zero-shot-classification |
-| Acceso | restringido (gated) |
-| Tamaño del repositorio | 71,9 GB |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tamano del repo | 14,0 GB |
+| Modalidades de entrada | texto, imagen, video, audio |
 
 ## Arquitectura y entrenamiento
-Aplomb 1 hereda la arquitectura del modelo base Qwen/Qwen3.6-35B-A3B: un transformer con mezcla de expertos (MoE) de tipo sparse, en el que solo una fracción de los parámetros se activa por token (nomenclatura "A3B", que apunta a unos 3.000 millones de parámetros activos sobre 35.950 millones totales). Esta configuración reduce el coste computacional por token respecto a un modelo denso del mismo tamaño. El modelo es multimodal: procesa texto, imágenes y vídeo según las etiquetas del repositorio (image-text-to-text, vision, video).
 
-Sobre esa base, EmpirioLabs AI ha realizado un fine-tuning orientado a tareas de decisión y clasificación, con énfasis en probabilidades calibradas y selección de herramientas (tool-selection). Esto lo desvía de un uso conversacional: la salida esperada es una respuesta discreta (sí/no, una opción, un score o una herramienta). No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF/DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia arquitectura MoE heredada.
+Aplomb-1 se presenta como un modelo de decisión construido sobre Qwen/Qwen3.5-4B, un transformer de la familia Qwen3.5. Los tags del repositorio confirman soporte para image-text-to-text, vision, video y audio, lo que implica componentes de codificación multimodal además del backbone lingüístico. El recuento de parámetros en safetensors (5,30 mil millones) supera ligeramente los 4B del modelo base declarado, lo que sugiere la incorporación de cabeceras o módulos adicionales para la tarea de clasificación y calibración.
+
+No se dispone de información publicada sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). La model card solo indica que el modelo está orientado a classification y calibrated-probabilities, lo que apunta a un entrenamiento supervisado específico para producir distribuciones de probabilidad bien calibradas en lugar de texto libre. Cualquier detalle adicional sobre el proceso de entrenamiento debe considerarse no disponible.
 
 ## Capacidades
-- Clasificación zero-shot sobre entradas de texto, imagen y vídeo.
-- Respuestas de decisión: preguntas binarias (sí/no), elección entre opciones (choice), puntuación numérica (score) y selección de herramientas (tool-selection).
-- Salida de probabilidades calibradas, orientada a umbrales y decisiones automatizadas en producción.
-- Capacidad multimodal: procesamiento de imágenes y vídeo (según etiquetas del repositorio).
-- Capacidad de audio declarada para la variante alojada "Aplomb 1 Omni" (llamadas, notas de voz, sonidos y música); no consta como etiqueta en el repositorio de Hugging Face.
-- Uso como enrutador o verificador dentro de pipelines de agentes, por su función de tool-selection.
-- Soporte de tool calling/function calling no confirmado explícitamente en la información disponible, aunque la tarea de tool-selection apunta a un uso relacionado.
-- Idioma: inglés (no se declaran capacidades multilingües).
+
+- Clasificación zero-shot: asigna etiquetas a entradas sin ejemplos previos, devolviendo probabilidades calibradas.
+- Modelo de decisión: diseñado para seleccionar acciones o categorías discretas (decision-model, tool-selection).
+- Entrada multimodal: procesa texto, imagen, vídeo y audio (tags vision, video, audio).
+- Selección de herramientas: tag tool-selection, orientado a enrutamiento en pipelines de agentes.
+- Contexto largo: tag long-context, aunque sin cifra publicada de ventana.
+- Multilingüe: etiquetas para más de 40 idiomas, si bien el único idioma declarado oficialmente es el inglés.
+- Salida con probabilidades calibradas: apta para umbrales de confianza y abstención.
+- No se documentan capacidades de generación de texto libre, razonamiento multi-paso ni function calling generativo.
 
 ## Casos de uso
-- Enrutamiento de herramientas en agentes: dado un mensaje del usuario y un catálogo de funciones disponibles, Aplomb 1 selecciona la herramienta adecuada y devuelve una probabilidad asociada, lo que permite al orquestador decidir si invoca la función o pide aclaración.
-- Moderación y verificación automatizada: clasificación binaria (sí/no) sobre texto, imágenes o vídeo para decidir si un contenido cumple una política, aprovechando las probabilidades calibradas y un umbral configurable.
-- Control de calidad en pipelines de vídeo: puntuación automática (score) de fotogramas o clips para decidir si un segmento supera un criterio de calidad sin necesidad de un modelo generativo.
-- Triaje de soporte al cliente: clasificación zero-shot de tickets o conversaciones en categorías predefinidas, devolviendo la opción más probable y su confianza para enrutar cada caso al equipo correspondiente.
-- Filtrado de datos para entrenamiento: uso como clasificador para decidir si un par texto-imagen o un clip de vídeo es apto para un dataset, con puntuación de idoneidad.
-- Análisis de audio en la variante Omni: respuesta a preguntas de tipo sí/no, elección o score sobre llamadas, notas de voz o música, útil para control de calidad o detección de eventos en centros de contacto.
-- Decisiones de moderación de imágenes en tiempo de ingesta: verificación multimodal (imagen + texto) para aceptar o rechazar contenido antes de su publicación.
-- Enrutamiento de consultas entre varios modelos: actuar como clasificador previo que decide qué modelo especializado debe resolver una petición según el tipo de entrada.
+
+- Enrutamiento de consultas en atención al cliente: el modelo clasifica el mensaje entrante en categorías (facturación, soporte técnico, cancelación) con probabilidad calibrada, permitiendo derivar al agente o cola adecuada y activar abstención cuando la confianza es baja.
+- Selección de herramientas en agentes: dado un objetivo del usuario y un catálogo de herramientas, el modelo emite la herramienta más probable con su confianza, integrándose como paso de decisión previo a la ejecución.
+- Moderación de contenido multimodal: clasificación de imágenes, vídeo o audio junto a texto asociado en categorías de riesgo, con umbrales ajustables gracias a la calibración.
+- Triaje de documentos en pipelines RAG: clasificación zero-shot de documentos entrantes por temática o sensibilidad antes de indexarlos, sin necesidad de reentrenar el clasificador.
+- Control de calidad en producción de vídeo: etiquetado automático de clips por categoría o defecto, usando la entrada de vídeo y las probabilidades para priorizar revisión humana.
+- Filtrado de audio en centros de contacto: clasificación de grabaciones por tipo de incidencia o sentimiento operativo, con salida probabilística para decidir escalado.
+- Enrutamiento multilingüe: aunque el inglés es el idioma oficial, las etiquetas multilingües permiten experimentar con clasificación en otros idiomas, validando siempre la calibración por idioma.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye el tag eval-results, pero no se han proporcionado las cifras asociadas.
 
 ## Requisitos de hardware
-- El repositorio ocupa 71,9 GB y los pesos están en safetensors, lo que corresponde aproximadamente a precisión bf16/fp16; la inferencia completa requiere del orden de 72-80 GB de VRAM (estimación basada en el tamaño de los pesos).
-- GPU recomendadas para precisión completa: NVIDIA H100 80 GB, A100 80 GB o configuraciones multi-GPU equivalentes.
-- Para despliegue en una sola GPU de 40-48 GB sería necesaria cuantización a 8 bits (no se publican pesos cuantizados oficiales); en 4 bits el modelo podría situarse en el rango de 20-24 GB, aunque no hay ficheros de cuantización disponibles en el repositorio.
-- No cabe en GPU de consumo en precisión completa; en GPU de consumo (por ejemplo, RTX 4090 de 24 GB) solo sería viable con cuantización agresiva a 4 bits, no publicada oficialmente.
-- Opciones de despliegue: transformers (librería declarada), y previsiblemente vLLM o TGI para servir el modelo, aunque no se confirma compatibilidad explícita en la información disponible.
-- Latencia y throughput: no disponibles. La arquitectura MoE con ~3 B de parámetros activos debería ofrecer un coste por token inferior al de un modelo denso de 35 B, pero no hay cifras publicadas.
+
+- VRAM estimada para inferencia: con 5,30 mil millones de parámetros, en FP16 se requieren aproximadamente 10,6 GB solo para pesos; en BF16, similar. En cuantización de 8 bits, unos 5,3 GB; en 4 bits, unos 2,7 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo y lote amplio; L40S o A10G para despliegues de producción en FP16 con lotes moderados.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con margen para lotes pequeños; en RTX 3090/4080 (16-24 GB) en cuantización de 8 bits; en GPUs de 8-12 GB solo con cuantización de 4 bits, si está disponible.
+- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados por el autor y requerirían validación, especialmente por las entradas multimodales.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No hay modelos directamente comparables publicados en la información disponible, ya que Aplomb 1 es un clasificador de decisión multimodal especializado. La referencia más próxima es su propio modelo base.
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Aplomb 1 (empiriolabsai/aplomb-1) | ~35,95 B totales / ~3 B activos (MoE) | no disponible | Clasificación/decisión multimodal (fine-tune) | empiriolabs-model-license-1.0 | Gated |
-| Qwen/Qwen3.6-35B-A3B (base) | ~35 B totales / ~3 B activos (MoE) | no disponible | Modelo generativo multimodal | Según licencia de Qwen | Público |
-| Otros clasificadores multimodales de decisión | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aplomb-1 | 5,30 B | no disponible (tag long-context) | texto, imagen, video, audio | empiriolabs-model-license-1.0 | gated |
+| Qwen3.5-4B (base) | ~4 B | no disponible en esta ficha | texto (segun modelo base) | segun Qwen | publico |
+| Clasificadores zero-shot tipo NLI (p. ej. DeBERTa NLI) | ~0,1-0,4 B | 512 tokens tipicamente | texto | MIT/Apache en muchos casos | publico |
+
+La comparación con clasificadores zero-shot clásicos es relevante porque Aplomb-1 ofrece multimodalidad y calibración explícita a costa de un tamaño mucho mayor y una licencia propietaria. No se dispone de datos de rendimiento comparativo para establecer una ventaja cuantitativa.
 
 ## Limitaciones y advertencias
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Licencia propietaria (empiriolabs-model-license-1.0, categoría "other"): es imprescindible revisar los términos antes de cualquier uso comercial; no es una licencia de código abierto.
-- Idioma limitado al inglés: no se declaran capacidades multilingües, por lo que su uso en castellano u otros idiomas no está respaldado por la ficha.
-- Ausencia de benchmarks publicados: no hay métricas verificables de precisión, calibración o rendimiento que permitan estimar su comportamiento en producción.
-- Naturaleza de decisión: al devolver clasificaciones y scores, existe riesgo de falsos positivos/negativos en función del umbral; las probabilidades calibradas solo son fiables dentro de la distribución de entrenamiento, que no está documentada.
-- La capacidad de audio solo se anuncia para la variante alojada "Aplomb 1 Omni" vía API; no está confirmada en el repositorio de pesos de Hugging Face.
-- La información sobre datos de entrenamiento, contexto máximo y proceso de alineación (RLHF/DPO) no está disponible, lo que dificulta evaluar sesgos y robustez.
-- El repositorio no incluye tarjeta de modelo detallada; conviene contactar con el proveedor para obtener garantías antes de un despliegue crítico.
+
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable de forma anónima.
+- Licencia propietaria empiriolabs-model-license-1.0: es imprescindible revisar los términos antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
+- Idioma oficial solo inglés: el resto de idiomas aparecen como etiquetas, sin evidencia publicada de calidad o calibración.
+- Riesgo de calibración deficiente fuera de la distribución de entrenamiento, especialmente en dominios especializados o idiomas no ingleses.
+- Riesgo de alucinación en la asignación de etiquetas cuando las categorías son ambiguas o solapadas.
+- Sin datos publicados de benchmarks: no es posible verificar el rendimiento frente a alternativas.
+- Contexto máximo no documentado: el tag long-context no sustituye una cifra verificable.
+- Soporte de cuantización no confirmado: las estimaciones de VRAM en 4/8 bits son teóricas.
+- Modelo de decisión, no generativo: no debe emplearse como LLM conversacional general.
+- Fecha de creación y actualización del repositorio (2026) y métricas de adopción bajas (85 descargas, 8 likes): madurez limitada y poca validación comunitaria.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/empiriolabsai/aplomb-1
-- Organización en Hugging Face: https://huggingface.co/empiriolabsai/models
-- Página de producto Aplomb 1 Omni: https://empiriolabs.ai/models/aplomb-1-omni
-- Documentación Aplomb 1 Omni: https://docs.empiriolabs.ai/models/aplomb-1-omni
-- Playground de la API: https://platform.empiriolabs.ai/dashboard/playground?model=aplomb-1-omni
-- Sitio de EmpirioLabs AI: https://empiriolabs.ai/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos.

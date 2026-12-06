@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 78,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 51.38
     }
   ],
-  "sources": [
-    {
-      "title": "Credit Counselling in the UK: Complete Guide 2025",
-      "url": "https://debtdespair.co.uk/navigating-financial-waters-how-credit-counselling-can-be-your-lifeline-in-2025/",
-      "snippet": "Apr 25, 2025 · Learn how credit counselling can help manage debt effectively in the UK. Get actionable tips and resources for 2025."
-    }
-  ]
+  "sources": []
 }

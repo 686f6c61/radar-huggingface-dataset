@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Dafeiyu V2 es un adaptador de tipo LoRA (concretamente QLoRA de 4 bits y rango DoRA, segun las etiquetas del repositorio) entrenado sobre el modelo base `google/gemma-4-12B`. Lo desarrolla el usuario 4everImmortality y su proposito es encarnar una persona concreta de VTuber de anime llamada Dafeiyu ("gran pez gordo"), una chica-ballena de pelo azul que vive en una casita submarina iluminada por lamparas de concha. El adaptador no modifica las capacidades generales del modelo base, sino que superpone un estilo conversacional muy definido en chino y en ingles.
+Dafeiyu Gemma 4 12B QLoRA es un adaptador PEFT (QLoRA) publicado por el usuario 4everImmortality sobre el modelo base google/gemma-4-12B. Está orientado a la generación de texto conversacional y al roleplay, con etiquetas declaradas de anime, vtuber y del personaje "dafeiyu" (大肥鱼). El repositorio contiene únicamente los pesos del adaptador (0,6 GB), no el modelo completo, por lo que su uso requiere descargar previamente la base de 12 000 millones de parámetros.
 
-El repositorio tiene un tamano de 0,3 GB, lo que confirma que se trata exclusivamente de los pesos del adaptador y no del modelo completo (12 000 millones de parametros en bf16 ocuparian del orden de 24 GB). La model card declara una puntuacion de autenticidad de personaje de 97,7 sobre 100, aunque no se especifica la metodologia de evaluacion ni el conjunto de pruebas empleado.
+El autor lo describe explícitamente como un experimento histórico: la model card remite al modelo actual del proyecto (dafeiyu-qwen35-9b-gguf, en formato GGUF y con 9 000 millones de parámetros), que es el que se emplea en producción y en emisión. Este adaptador sirve, por tanto, para reproducir una fase temprana del personaje, no como artefacto recomendado para despliegue.
 
-La relevancia de esta ficha es acotada: es un ejemplo tipico de adaptador de personaje para roleplay y generacion de texto conversacional, util para quien quiera estudiar como se construye una persona consistente sobre un modelo fundacional multimodal. No es un modelo de proposito general ni compite en benchmarks de razonamiento o codigo.
+La relevancia es limitada y acotada al nicho de personajes conversacionales en chino e inglés. No hay información publicada sobre volumen de entrenamiento, hiperparámetros de QLoRA, composición del dataset ni evaluación cuantitativa; la única referencia técnica es el fichero training_metrics.json incluido en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA/DoRA de 4 bits, QLoRA) sobre transformer decoder-only `google/gemma-4-12B` |
-| Parametros totales | 12 000 millones (modelo base); parametros del adaptador no disponibles |
+| Arquitectura | Adaptador PEFT (QLoRA) sobre transformer google/gemma-4-12B |
+| Parametros totales | No disponible para el adaptador; la base declarada es de 12B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | Entrenamiento en 4 bits (QLoRA); el adaptador se distribuye en safetensors; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Longitud de contexto | No disponible (heredada de la base, sin especificar) |
+| Tipos de cuantizacion | Entrenamiento en QLoRA (cuantización de la base); no se publican artefactos GGUF ni cuantizaciones del adaptador |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT); requiere cargar la base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `google/gemma-4-12B`, un transformer decoder-only de 12 000 millones de parametros que, segun la model card, es multimodal. El ajuste se realizo con QLoRA de 4 bits, una tecnica que congela los pesos del modelo base cuantizados a 4 bits e inyecta matrices de bajo rango entrenables, reduciendo drasticamente los requisitos de memoria. Las etiquetas del repositorio incluyen `dora`, lo que sugiere el uso de Weight-Decomposed Low-Rank Adaptation en lugar de LoRA clasico, aunque la model card no detalla la configuracion exacta (rango, alpha, modulos objetivo).
+El artefacto es un adaptador de bajo rango entrenado con QLoRA sobre google/gemma-4-12B, es decir, se congela la base cuantizada y se optimizan matrices de bajo rango insertadas en las capas del transformer. El repositorio solo incluye los pesos del adaptador y un fichero training_metrics.json con el registro de entrenamiento; no se detalla el rango, el alpha, las capas objetivo, la tasa de aprendizaje ni el número de pasos.
 
-No se proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset de roleplay, ni si se aplicaron fases de RLHF o DPO. La unica metrica declarada es una puntuacion de autenticidad de personaje de 97,7/100, sin detalle del protocolo de evaluacion. La persona esta descrita de forma muy detallada en la model card: identidad, preferencias (arroz blanco caliente), reglas de interaccion fisica (la cola de ballena es extremadamente cosquillosa y solo el "amo" puede tocarla) y estilo linguistico (tsundere, rapida al responder, sin "sabor a IA mecanica").
+No hay información sobre el corpus de entrenamiento: se desconoce el número de tokens, la proporción entre chino e inglés, la procedencia de los datos de roleplay ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. Tampoco se documentan innovaciones de decodificación o atención. La model card indica que para reproducir el experimento debe cargarse la base y aplicarse el adaptador con PEFT usando la plantilla de chat nativa del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles con una persona de VTuber fuertemente caracterizada.
-- Roleplay multi-turno manteniendo coherencia de identidad, estilo y reglas de comportamiento definidas en el prompt de sistema.
-- Capacidades heredadas del modelo base Gemma 4 12B, incluida la multimodalidad declarada en la model card (no verificada en el adaptador).
-- Soporte de plantilla de chat mediante `apply_chat_template` con roles system/user/assistant.
-- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso especifico del adaptador.
-- Ajuste fino de estilo: adopcion de auto-referencias como "本鱼", "本鲸", "鱼鱼" o "鲸鲸" y reacciones caracteristicas ante el apodo "大肥鱼".
+- Generación de texto conversacional orientada a roleplay e interpretación de personaje.
+- Respuestas multi-turno en chino e inglés, con la plantilla de chat nativa de Gemma 4.
+- Estilo de personaje "dafeiyu" con matices de anime y vtuber, según las etiquetas del autor.
+- Capacidades heredadas de la base (razonamiento, código, matemáticas) no verificadas ni evaluadas en este adaptador.
+- Soporte de tool calling y function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Modo thinking, visión o audio: no documentado.
 
 ## Casos de uso
 
-- Roleplay de personaje en aplicaciones de chat: el adaptador mantiene la persona de Dafeiyu en conversaciones multi-turno, con reglas explicitas de reaccion (protesta ante el apodo, cosquillas en la cola), lo que lo hace adecuado para demos de personajes interactivos.
-- VTuber virtual con respuestas generadas: integrado en un pipeline de texto a voz, puede alimentar las respuestas de un avatar en directo, ya que el estilo tsundere y las auto-referencias estan fijados en el adaptador y no dependen de un prompt largo en cada turno.
-- Prototipado de personajes para videojuegos narrativos: sirve como referencia de como destilar una ficha de personaje (identidad, preferencias, limites fisicos) en un adaptador LoRA de bajo coste (0,3 GB) sobre un modelo de 12B.
-- Investigacion sobre fidelidad de persona: la metrica declarada de 97,7/100 permite experimentar con metodos de evaluacion de autenticidad de personaje y comparar tecnicas (LoRA frente a DoRA, distintos rangos).
-- Generacion de dialogos de fansub o contenido derivado en chino: el adaptador produce respuestas en registro coloquial chino con muletillas y tono definidos, util para guiones de broma o clips.
-- Educacion y divulgacion: ejemplo didactico de QLoRA de 4 bits sobre un modelo de 12B que cabe en una unica GPU de consumo para entrenamiento e inferencia.
+- Reproducción de experimentos de investigación: cargar google/gemma-4-12B, aplicar el adaptador con PEFT y comparar el comportamiento del personaje con las métricas de training_metrics.json para estudiar la evolución del proyecto.
+- Prototipado de personajes conversacionales en chino: el adaptador ajusta el tono hacia un personaje concreto, útil para validar guiones y respuestas antes de pasar al modelo de producción de 9B en GGUF.
+- Chat de entretenimiento en entornos controlados: conversaciones de roleplay en inglés o chino para demos internas, sin exposición a usuarios finales dado el estado histórico del artefacto.
+- Evaluación comparativa de técnicas QLoRA: sirve como caso de estudio de ajuste de bajo rango sobre una base de 12B, midiendo coste de entrenamiento y calidad subjetiva del personaje.
+- Generación de diálogos para guiones de vtuber: producir borradores de líneas de personaje que después se revisan y editan manualmente.
+- Base para futuros ajustes: punto de partida para continuar el entrenamiento del personaje con datos adicionales, siempre que se resuelva la ambigüedad de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica declarada por el autor es una puntuacion de autenticidad de personaje de 97,7/100, sin especificar el conjunto de evaluacion ni la metodologia.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo base en bf16: del orden de 24 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 32 GB o mas.
-- VRAM estimada con cuantizacion de 4 bits del modelo base: aproximadamente 7-8 GB para pesos, mas overhead; viable en GPUs de consumo de gama alta.
-- El adaptador en si ocupa 0,3 GB y se carga sobre el modelo base.
-- GPUs recomendadas: A100 40/80 GB o H100 para bf16 sin cuantizar; RTX 4090 (24 GB) para bf16 ajustado o 4 bits; RTX 3090/4080 para 4 bits.
-- Cabe en GPU de consumo con cuantizacion de 4 bits; en bf16 completo requiere GPUs profesionales o configuraciones multi-GPU.
-- Opciones de despliegue: `transformers` + `peft` (metodo documentado en la model card); vLLM y TGI no estan documentados para este adaptador en la informacion disponible; llama.cpp/Ollama requeririan conversion del adaptador a GGUF, no documentada.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador ocupa 0,6 GB, pero la inferencia exige cargar la base completa de 12B parámetros.
+- VRAM estimada para la base en fp16/bf16: en torno a 24 GB solo para pesos, más caché KV y activaciones; se recomienda A100 40 GB, H100 80 GB o L40S para producción.
+- En cuantización de 4 bits (bitsandbytes o GPTQ/AWQ, si existe versión de la base): aproximadamente 7-8 GB de pesos, lo que permite ejecución en RTX 4090 (24 GB) y, con contexto corto, en GPUs de 12-16 GB.
+- Despliegue: vLLM y TGI no soportan adaptadores PEFT de forma trivial en todos los casos; la vía directa es transformers con PEFT, o fusionar el adaptador en la base y exportar a GGUF para llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; dependen enteramente de la base y del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| dafeiyu-gemma4-12b-qlora | 12B (base) + adaptador | No disponible | Persona VTuber sobre Gemma 4 | No disponible | Hugging Face, 0 descargas |
-| Adaptadores LoRA de personaje sobre Gemma/Llama | Variable | Heredado del base | Roleplay generico | Variable | Amplia en Hugging Face |
-| Modelos de roleplay afinados completos (p. ej. variantes de 7-13B) | 7-13B | Variable | Roleplay y compania | Variable | Comunidades abiertas |
+| dafeiyu-gemma4-12b-qlora (este) | 12B (base) + adaptador | No disponible | safetensors (PEFT) | No disponible | Histórico, 80 descargas |
+| dafeiyu-qwen35-9b-gguf | 9B | No disponible | GGUF | No disponible | Activo en producción según el autor |
+| google/gemma-4-12B (base) | 12B | No disponible | safetensors | No disponible en la información | Modelo base oficial |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas concretas.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible, por lo que no se puede confirmar si se permite uso comercial; hay que contactar con el autor o asumir restricciones.
-- El modelo base `google/gemma-4-12B` tiene su propia licencia (Gemma Terms of Use), que condiciona el uso del adaptador.
-- Riesgo de alucinacion en contenidos factuales: el adaptador esta orientado a roleplay y no se ha evaluado su fidelidad en tareas de conocimiento.
-- Sesgos de persona: el personaje incluye rasgos tsundere y reglas de interaccion fisica (la cola solo la toca el "amo") que pueden no ser apropiados en todos los contextos.
-- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion por la comunidad.
-- La puntuacion de autenticidad de 97,7/100 no es verificable sin la metodologia; no debe tratarse como benchmark comparable.
-- El adaptador requiere cargar el modelo base completo, de modo que el coste de despliegue es el de un modelo de 12B, no el de un fichero de 0,3 GB.
+- Artefacto histórico: el propio autor indica que la producción usa otro modelo (9B GGUF); no debe desplegarse como solución vigente.
+- Licencia no disponible: no puede confirmarse el uso comercial; debe verificarse la licencia de google/gemma-4-12B y la del adaptador antes de cualquier explotación.
+- Sin evaluación publicada: no hay benchmarks, pruebas de seguridad ni análisis de sesgos.
+- Riesgo de alucinación y de salida fuera de personaje, propio de un ajuste QLoRA de bajo rango sin alineación documentada.
+- Cobertura lingüística limitada a chino e inglés; el rendimiento en castellano no está verificado.
+- Requiere la base de 12B, lo que eleva los requisitos de hardware muy por encima de lo que sugiere el tamaño del repositorio.
+- Solo 80 descargas y ninguna valoración: comunidad mínima y escasa validación externa.
+- La model card está redactada en chino y no documenta hiperparámetros ni composición del dataset.
 
 ## Enlaces
 
 - Repositorio del adaptador: https://huggingface.co/4everImmortality/dafeiyu-gemma4-12b-qlora
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Documentacion de PEFT: https://huggingface.co/docs/peft
-- Documentacion de Transformers: https://huggingface.co/docs/transformers
+- Modelo actual del proyecto: https://huggingface.co/4everImmortality/dafeiyu-qwen35-9b-gguf
+- Métricas de entrenamiento: https://huggingface.co/4everImmortality/dafeiyu-gemma4-12b-qlora/blob/main/training_metrics.json

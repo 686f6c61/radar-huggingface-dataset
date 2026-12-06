@@ -2,89 +2,107 @@
 
 ## Resumen
 
-GPT T1 Max es el modelo de lenguaje asociado al dispositivo Tawkeed T1 Max, desarrollado por Tawkeed (tawkeed-sa) como parte de la familia GPT T1. Segun la model card, se trata de una adaptacion del modelo base Qwen/Qwen3.5-397B-A17B, un transformer con arquitectura de mezcla de expertos (MoE) de 403.000 millones de parametros totales y aproximadamente 17.000 millones de parametros activos por token, con 512 expertos y 10 activos por token. El modelo acepta texto e imagenes como entrada (pipeline image-text-to-text) y declara una longitud de contexto de 262.144 tokens.
+GPT T1 Max es un modelo de lenguaje multimodal (texto e imagen) publicado por Tawkeed como parte de la familia GPT T1, destinada a su dispositivo T1 Max. No es un modelo entrenado desde cero: se trata de la build NVFP4 de NVIDIA del modelo DeepSeek-V4.1-Flash-1017, copiada sin modificaciones (todos los ficheros, salvo la model card, son idénticos byte a byte a la revisión `3ae9c0d3fbbea5370bd06e679d22044db15883f1` del repositorio de NVIDIA). Tawkeed lo redistribuye bajo licencia MIT para su hardware de cuatro GPU RTX PRO 6000 Blackwell.
 
-El repositorio publica actualmente los pesos originales BF16 del modelo base Qwen3.5-397B-A17B sin modificar, con un tamano aproximado de 807 GB. Segun el autor, estos pesos superan la memoria GPU del dispositivo T1 Max (cuatro NVIDIA RTX PRO 6000 Blackwell, 384 GB en total) y seran sustituidos por una compilacion cuantizada a 4 bits preparada por Tawkeed. Hasta entonces, los pesos sirven como fuente para cuantizacion o para ejecutarse en hardware con memoria suficiente.
+El modelo combina un backbone transformer de mezcla de expertos (MoE) de 552.000 millones de parámetros —384 expertos enrutados, 6 activos por token, unos 16.000 millones de parámetros activos durante la generación— con 196.000 millones de parámetros adicionales de tablas de búsqueda Engram, lo que da un total de 664.898.390.994 parámetros según los safetensors. Soporta entradas de texto e imagen y una longitud de contexto de hasta 1 millón de tokens.
 
-La relevancia del modelo es limitada por su estado actual: no hay pesos especificos del dispositivo, no hay benchmarks publicados y el repositorio registra cero descargas. Su interes tecnico radica en la arquitectura MoE subyacente (Qwen3.5-397B-A17B) y en el planteamiento de despliegue en hardware Blackwell de cuatro GPU, pero la ficha debe interpretarse como la de un artefacto en transicion.
+Su relevancia es doble: por un lado, demuestra un patrón de despliegue de modelos MoE de gran tamaño en hardware de workstation con cuantización NVFP4 de 4 bits; por otro, sirve como base para el post-entrenamiento en árabe dialectal saudí que Tawkeed planea publicar en el mismo repositorio. A fecha de la información disponible no se han publicado mediciones del modelo en el dispositivo T1 Max.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), 512 expertos, 10 activos por token |
-| Parametros totales | 403.397.928.944 (403B) |
-| Parametros activos | Aproximadamente 17B por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BF16 en el repositorio; build a 4 bits anunciada por Tawkeed (no publicada) |
-| Idiomas soportados | Arabe (ar) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, aproximadamente 807 GB) |
+| Arquitectura | Transformer MoE con tablas de búsqueda Engram (modelo base: DeepSeek-V4.1-Flash-1017) |
+| Parametros totales | 664.898.390.994 (552B backbone MoE + 196B tablas Engram) |
+| Parametros activos | Aproximadamente 16B por token (6 de 384 expertos enrutados activos) |
+| Longitud de contexto | Hasta 1.000.000 tokens |
+| Tipos de cuantizacion | NVFP4 (4 bits) en expertos enrutados; MXFP4 (4 bits) en tablas Engram; tags del repo indican 8-bit y fp8 |
+| Idiomas soportados | Árabe (ar) e inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (repo de 429,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos heredado del modelo base Qwen/Qwen3.5-397B-A17B: 512 expertos con 10 activos por token, lo que da un total de 403B parametros y unos 17B activos por inferencia. El modelo es multimodal de entrada, ya que acepta texto e imagenes (pipeline image-text-to-text). La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF o DPO; esa informacion corresponderia al modelo base y no se reproduce en el repositorio de Tawkeed.
+La arquitectura es un transformer de mezcla de expertos con 552.000 millones de parámetros en el backbone, de los cuales solo unos 16.000 millones se activan por token al enrutar 6 de los 384 expertos. A esto se añade una capa de 196.000 millones de parámetros en tablas de búsqueda Engram (lookup tables), un mecanismo de memoria explícita que en este despliegue se sirve desde memoria de sistema (unos 97 GiB) en lugar de la VRAM de las GPU. El modelo acepta texto e imágenes como entrada.
 
-No se documentan innovaciones tecnicas adicionales propias de Tawkeed mas alla del empaquetado para el dispositivo T1 Max. El repositorio contiene los pesos BF16 originales de Qwen sin cambios, por lo que las caracteristicas de entrenamiento y alineacion son las del modelo base, no verificadas de forma independiente en esta publicacion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) del modelo base DeepSeek-V4.1-Flash-1017 en la información proporcionada. Tawkeed declara que planea hacer post-entrenamiento en árabe dialectal saudí sobre esta base y publicar la versión resultante en el mismo repositorio; esa versión aún no está disponible. La cuantización NVFP4/MXFP4 es obra de NVIDIA, no de Tawkeed, y según la model card no altera los pesos más allá del formato numérico.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe e ingles.
-- Procesamiento de entrada multimodal texto-imagen (image-text-to-text).
-- Razonamiento y generacion de codigo y matematicas, segun las capacidades heredadas del modelo base Qwen3.5-397B-A17B.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal: acepta entradas de texto e imagen (pipeline `image-text-to-text`).
+- Razonamiento matemático y científico: los benchmarks reportados por NVIDIA incluyen GPQA Diamond, SciCode y AA-LCR, lo que indica capacidad de razonamiento experto y de contexto largo.
+- Generación y ejecución de código: evaluado en Terminal-Bench 2.1 e IFBench, orientados a tareas agénticas de terminal y seguimiento de instrucciones.
+- Seguimiento de instrucciones complejas: puntuación en IFBench reportada por NVIDIA.
+- Contexto largo: ventana de hasta 1 millón de tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
+- Capacidades multilingües limitadas declaradas a árabe e inglés.
+- Soporte de tool calling y agentes: no confirmado explícitamente en la información disponible, aunque los benchmarks de terminal sugieren orientación agéntica.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional bilingue arabe-ingles: el modelo puede mantener dialogos multi-turno con contexto de hasta 262.144 tokens, lo que permite conservar historiales largos sin truncamiento en aplicaciones de atencion al cliente.
-- Analisis de documentos extensos con imagenes: al aceptar texto e imagenes, puede procesar informes, facturas escaneadas o capturas junto con su texto asociado en una misma ventana de contexto.
-- Despliegue en el dispositivo Tawkeed T1 Max: una vez publicada la build a 4 bits, el modelo esta pensado para ejecutarse en cuatro NVIDIA RTX PRO 6000 Blackwell con 384 GB de memoria total, en entornos on-premise.
-- Generacion de codigo asistida: hereda las capacidades del modelo base Qwen3.5 en tareas de programacion, util para autocompletado y revision en IDE, aunque requiere hardware de alta gama.
-- Investigacion sobre MoE a gran escala: el repositorio sirve como fuente de pesos BF16 para estudiar tecnicas de cuantizacion y enrutamiento de expertos en modelos de 403B parametros.
-- Procesamiento de documentacion tecnica en arabe: el soporte nativo del arabe permite resumir y extraer informacion de corpus tecnicos y legales en ese idioma con contexto largo.
+- Análisis de documentos extensos: con 1M tokens de contexto, el modelo puede procesar informes completos, expedientes o bases de código en una sola pasada sin fragmentación, lo que reduce la pérdida de contexto entre trozos.
+- Asistencia en tareas de terminal y automatización: los resultados en Terminal-Bench 2.1 indican que puede operar en entornos de línea de comandos para tareas de administración de sistemas o pipelines de CI/CD, siempre que se integre con un framework agéntico.
+- Razonamiento científico y técnico: sus puntuaciones en GPQA Diamond y SciCode lo hacen adecuado para asistencia en investigación, revisión de cálculos y generación de código científico en entornos controlados.
+- Procesamiento de documentos con imágenes: al aceptar imagen y texto, puede extraer información de capturas, diagramas o formularios escaneados junto con el texto asociado.
+- Atención al cliente en árabe e inglés: el modelo soporta ambos idiomas, y la versión post-entrenada en árabe saudí (anunciada pero no publicada) sería la indicada para mercados del Golfo.
+- Despliegue on-premise en hardware de workstation: al caber en cuatro RTX PRO 6000 Blackwell (384 GB) con las tablas Engram en memoria de sistema, es viable en entornos con requisitos de soberanía de datos sin depender de la nube.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para estudiar el impacto de NVFP4 frente a MXFP4 en modelos MoE de gran tamaño, dado que NVIDIA publica ambas puntuaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+NVIDIA reporta las siguientes puntuaciones para esta build NVFP4 frente a la release de DeepSeek (expertos enrutados en MXFP4), según la model card:
+
+| Benchmark | Release de DeepSeek (MXFP4) | Estos pesos (NVFP4) |
+|---|---|---|
+| GPQA Diamond | 92,77 | 92,93 |
+| AA-LCR | 80,41 | 80,19 |
+| SciCode | 57,58 | 57,32 |
+| IFBench | 76,33 | 76,47 |
+| MMMU-Pro | 78,38 | 78,73 |
+| Terminal-Bench 2.1 | 81,81 | 81,11 |
+
+No se han publicado mediciones del modelo en el dispositivo T1 Max ni resultados de latencia o throughput en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos BF16 del repositorio: aproximadamente 807 GB, requieren hardware con memoria agregada muy superior a la del dispositivo objetivo.
-- Dispositivo de referencia T1 Max: cuatro NVIDIA RTX PRO 6000 Blackwell Server Edition, 384 GB en total.
-- Build a 4 bits anunciada por Tawkeed: no publicada; no se dispone de estimacion de VRAM verificada.
-- Viabilidad en GPU de consumo: no disponible para los pesos BF16; la build cuantizada a 4 bits podria reducir el requisito, pero no hay datos publicados.
-- Opciones de despliegue: el autor remite a las instrucciones de serving de Qwen/Qwen3.5-397B-A17B; no se especifican frameworks concretos (vLLM, llama.cpp, TGI, Ollama) en la informacion proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo ocupa unos 429 GB en total; de ellos, aproximadamente 97 GiB de tablas Engram se sirven desde memoria de sistema, por lo que el resto (unos 330 GB) debe residir en GPU.
+- GPU recomendadas: cuatro NVIDIA RTX PRO 6000 Blackwell Server Edition (384 GB en total) para el dispositivo T1 Max; NVIDIA probó la build original en 4x NVIDIA GB300.
+- Memoria de sistema: 512 GB en la configuración de referencia.
+- ¿Cabe en GPU de consumo? No. El tamaño y el número de GPU requeridos quedan fuera del alcance de tarjetas consumer.
+- Opciones de despliegue: vLLM con la build que incluya el PR vllm-project/vllm#61530, o SGLang en una build del 2026-11-04 o posterior (PR sgl-project/sglang#47935), con las tablas Engram colocadas en memoria de sistema.
+- Latencia y throughput: no disponibles; la model card indica que el modelo aún no se ha medido en un T1 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| gpt-t1-max (Tawkeed) | 403B | ~17B | 262.144 | Apache-2.0 | Pesos BF16 del base; build 4 bits pendiente |
-| Qwen/Qwen3.5-397B-A17B | 397B | ~17B | no disponible | Apache-2.0 | Modelo base de referencia |
-| gpt-t1 (Tawkeed) | no disponible | no disponible | no disponible | Apache-2.0 | Basado en Qwen3.5-122B-A10B |
-| gpt-t1-mini (Tawkeed) | no disponible | no disponible | no disponible | Apache-2.0 | Basado en Qwen3.8-27B |
+| Modelo | Parámetros | Contexto | Licencia | Hardware de referencia |
+|---|---|---|---|---|
+| GPT T1 Max (este) | 664,9B totales / ~16B activos | 1M | MIT | 4x RTX PRO 6000 Blackwell (384 GB) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | No disponible en la información | No disponible | MIT | No disponible |
+| nvidia/DeepSeek-V4.1-Flash-1017-NVFP4 | No disponible en la información | No disponible | MIT | 4x NVIDIA GB300 |
+| tawkeed-sa/gpt-t1 | No disponible en la información | No disponible | No disponible | 2 GPU, 192 GB (base GLM-5.3-Flash) |
+| tawkeed-sa/gpt-t1-mini | No disponible en la información | No disponible | No disponible | 1 GPU, 32 o 48 GB (base Qwen3.8-27B) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+Los datos de parámetros y contexto de los modelos comparables no figuran en la información proporcionada; solo se dispone de los de GPT T1 Max.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene los pesos BF16 originales del modelo base sin modificaciones; no hay adaptacion especifica al dispositivo T1 Max todavia.
-- Los pesos BF16 (aproximadamente 807 GB) no caben en los 384 GB de GPU del dispositivo T1 Max; la build a 4 bits esta anunciada pero no publicada.
-- Solo se declaran arabe e ingles; el rendimiento en otros idiomas no esta garantizado.
-- No hay benchmarks publicados, por lo que el rendimiento real no puede verificarse.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; heredados del modelo base Qwen3.5-397B-A17B.
-- Licencia Apache-2.0: permite uso comercial, pero deben conservarse el texto de licencia y los avisos de atribucion a Qwen incluidos en `LICENSE`.
-- Estado del repositorio: cero descargas y cero likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Soporte de tool calling, agentes y modo thinking no confirmado para esta publicacion.
+- Es una copia sin modificaciones de una build de NVIDIA: Tawkeed no ha entrenado ni ajustado estos pesos, por lo que los sesgos y limitaciones son los del modelo base DeepSeek-V4.1-Flash-1017.
+- El post-entrenamiento en árabe saudí está anunciado pero no publicado; el soporte de árabe actual es el del modelo base y puede no cubrir dialectos.
+- Idiomas declarados limitados a árabe e inglés; el rendimiento en otros idiomas no está documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se han publicado evaluaciones específicas de factualidad en la información disponible.
+- La model card advierte de que el modelo no se ha medido en el dispositivo T1 Max, por lo que el rendimiento real en ese hardware es desconocido.
+- Requiere builds específicas de vLLM o SGLang con soporte para las tablas Engram; no funcionará con versiones estándar sin esos parches.
+- La licencia MIT permite uso comercial, pero conviene revisar el fichero `LICENSE` incluido y las condiciones del modelo base de DeepSeek.
+- El tamaño del repo (429 GB) y los requisitos de memoria de sistema (512 GB) limitan el despliegue a infraestructura especializada.
+- No se dispone de información sobre tool calling, modo de razonamiento explícito ni otras capacidades avanzadas más allá de lo indicado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tawkeed-sa/gpt-t1-max
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-397B-A17B
-- gpt-t1 (variante T1): https://huggingface.co/tawkeed-sa/gpt-t1
-- gpt-t1-mini (variante T1 Mini): https://huggingface.co/tawkeed-sa/gpt-t1-mini
-- Sitio del autor: https://tawkeed.ai
+- Modelo en Hugging Face: https://huggingface.co/tawkeed-sa/gpt-t1-max
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Build NVFP4 de NVIDIA: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-1017-NVFP4
+- Repositorio gpt-t1: https://huggingface.co/tawkeed-sa/gpt-t1
+- Repositorio gpt-t1-mini: https://huggingface.co/tawkeed-sa/gpt-t1-mini
+- Sitio de Tawkeed: https://tawkeed.ai
+- PR de vLLM: https://github.com/vllm-project/vllm/pull/61530
+- PR de SGLang: https://github.com/sgl-project/sglang/pull/47935

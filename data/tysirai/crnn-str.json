@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/CRNN-STR",
   "created_at": "2026-12-02T22:24:17.000Z",
-  "updated_at": "2026-12-05T09:20:28.000Z",
+  "updated_at": "2026-12-05T18:27:12.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": 8333861,
   "parameters_human": "8.3M",

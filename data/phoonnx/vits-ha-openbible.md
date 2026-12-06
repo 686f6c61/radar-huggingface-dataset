@@ -2,87 +2,87 @@
 
 ## Resumen
 
-vits-ha-openbible es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui a partir del corpus OpenBible en hausa (código ISO `ha`). El modelo se distribuye empaquetado en formato ONNX por Phoonnx, una biblioteca de TTS en Python orientada a entornos OVOS (Open Voice OS). Su propósito es convertir texto en hausa en audio inteligible, cubriendo una lengua con recursos limitados dentro del ecosistema TTS.
+vits-ha-openbible es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su librería de inferencia ONNX del mismo nombre. El modelo convierte texto en hausa (código ISO `ha`) en audio inteligible, partiendo de una entrada a nivel de carácter (grafemática) sin fonemización intermedia. Su origen es el modelo `tts_models--hau--openbible--vits` publicado en las releases de Coqui TTS v0.6.2, entrenado presumiblemente con datos del corpus OpenBible en hausa.
 
-El modelo no es una novedad arquitectónica: se trata de un VITS estándar de Coqui, extraído del release v0.6.2 de Coqui TTS y reconvertido a ONNX para su uso con la librería phoonnx. El front-end de texto es puramente grafémico (`GraphemePhonemizer` de scriptconv), es decir, no dispone de fonemizador específico para hausa, lo que limita la calidad de pronunciación en casos ambiguos.
+La relevancia de este modelo reside en su carácter de recurso de código abierto para una lengua de bajos recursos como el hausa (más de 80 millones de hablantes, principalmente en Nigeria y Níger), donde las opciones TTS comerciales son escasas. Al estar empaquetado en ONNX y distribuido vía la librería phoonnx, se integra en el ecosistema OVOS (Open Voice OS) como plugin de voz, lo que facilita su despliegue en asistentes de voz locales sin dependencia de servicios en la nube.
 
-Su relevancia es acotada: cubre una necesidad concreta (TTS en hausa para asistentes de voz y aplicaciones de accesibilidad) dentro de un ecosistema muy específico (OVOS/phoonnx), con un tamaño de repositorio de 0,1 GB y una licencia CC-BY-SA-4.0 que condiciona su uso comercial.
+El repositorio es de pequeño tamaño (0,1 GB), coherente con un modelo VITS de una sola hablante y vocabulario de caracteres. No se dispone de datos sobre número de parámetros ni longitud de contexto en la información proporcionada. La licencia es CC-BY-SA 4.0, lo que permite uso comercial con atribución y compartir-al-igual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Arquitectura | VITS (Variational Inference for Text-to-Speech, Coqui) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; entrada por caracteres, sin ventana declarada) |
+| Tipos de cuantización | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
 | Idiomas soportados | hausa (`ha`) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX (repo de 0,1 GB) |
+| Licencia | CC-BY-SA 4.0 |
+| Formato de pesos | ONNX (empaquetado para phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-VITS es un modelo generativo end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial (GAN) para el entrenamiento. La inferencia produce directamente la forma de onda, sin necesidad de vocoder separado. El modelo aquí distribuido procede del release `v0.6.2` de Coqui TTS, correspondiente al checkpoint `tts_models--hau--openbible--vits`, entrenado sobre el corpus OpenBible en hausa.
+VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional condicionado por texto, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo para el entrenamiento. Permite generar audio de forma no autorregresiva, lo que se traduce en inferencia rápida y estable. En esta variante, la entrada de texto se procesa a nivel de grafemas mediante `GraphemePhonemizer` de la librería scriptconv, sin conversión a fonemas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron etapas de RLHF/DPO (no aplicable en TTS). El autor del empaquetado (Phoonnx) no documenta detalles adicionales de entrenamiento; únicamente indica la procedencia upstream y el front-end grafémico utilizado en inferencia.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o ajuste fino. El nombre `openbible` sugiere que los datos provienen del corpus OpenBible en hausa, un conjunto de dominio público frecuentemente utilizado para lenguas de bajos recursos. No se documentan innovaciones técnicas adicionales más allá de las propias de VITS.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en hausa (grafemas, sin fonemización específica).
-- Generación de audio en formato WAV mediante `voice.synthesize_wav(text, wav_file)`.
-- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), seleccionable en `mycroft.conf`.
-- Uso en Python mediante `phoonnx.model_manager.TTSModelManager` y la voz `coqui/hau-openbible-vits`.
-- Normalización y conversión de texto delegadas a `scriptconv` (front-end grafémico `GraphemePhonemizer`).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada: es exclusivamente TTS.
+- Síntesis de voz a partir de texto en hausa, con salida en formato WAV.
+- Entrada a nivel de carácter (grafemas), sin necesidad de fonemización manual.
+- Integración con la librería phoonnx para inferencia ONNX en Python.
+- Disponibilidad como plugin de voz OVOS (`ovos-tts-plugin-phoonnx`) para asistentes locales.
+- Voz única (el modelo declara una sola voz: `coqui/hau-openbible-vits`).
+- No se documentan capacidades de clonación de voz, control de prosodia, tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz en OVOS para hablantes de hausa: el modelo se integra como plugin `ovos-tts-plugin-phoonnx` y permite respuestas habladas en hausa en un asistente doméstico, aprovechando la infraestructura existente de OVOS.
-- Accesibilidad para lectores de pantalla en hausa: síntesis de texto de documentos o interfaces para usuarios con discapacidad visual, dado que el modelo es ligero (0,1 GB) y puede ejecutarse en local.
-- Locución automatizada de contenidos religiosos o educativos: el corpus de origen (OpenBible) hace que el modelo sea adecuado para lectura de textos bíblicos y material formativo en hausa.
-- Generación de audiolibros o notas de voz en hausa: conversión de texto plano a WAV mediante la API de phoonnx, adecuada para pipelines batch de bajo coste.
-- Prototipado de aplicaciones de voz en lenguas de bajos recursos: sirve como línea base para evaluar TTS en hausa antes de invertir en modelos propietarios o de mayor tamaño.
-- Integración en sistemas embebidos o de bajo consumo: al ser ONNX y de tamaño reducido, puede desplegarse en dispositivos con recursos limitados donde otros modelos TTS no caben.
-- Investigación comparativa en TTS multilingüe: permite contrastar la calidad de un VITS entrenado en OpenBible frente a otros checkpoints de la colección VITS de Phoonnx.
+- Asistentes de voz locales en hausa: el modelo se integra en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas en dispositivos sin conexión a servicios en la nube.
+- Lectura de textos y noticias en hausa: dado que acepta entrada a nivel de carácter, puede sintetizar frases arbitrarias del dominio general sin un lexicón fonético previo.
+- Accesibilidad para personas con discapacidad visual: conversión de contenido escrito en hausa a audio para lectores de pantalla o aplicaciones de accesibilidad.
+- Sistemas de información pública: anuncios automatizados en hausa en contextos de salud, agricultura o servicios ciudadanos, donde el despliegue en hardware modesto es viable por el tamaño reducido del modelo (0,1 GB).
+- Investigación en TTS para lenguas de bajos recursos: sirve como línea base reproducible y de código abierto para comparar con modelos entrenados con corpus mayores.
+- Prototipado de aplicaciones de voz en Python: la API de phoonnx permite generar archivos WAV en pocas líneas de código, útil para demos y validación de producto.
+- Educación y aprendizaje de hausa: generación de audio de apoyo para materiales didácticos, siempre que se respete la licencia CC-BY-SA 4.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,1 GB) se trata de un modelo ligero que cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no documentadas por el autor. Un modelo VITS de este tamaño es ejecutable en CPU y en GPUs de gama baja; no requiere A100/H100.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM; también en CPU.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,1 GB, por lo que la huella en memoria es muy reducida y cabe en GPUs de gama baja o incluso en CPU.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime; no se requieren aceleradores de gama alta. Una RTX 3060 o superior es más que suficiente; también es viable en CPU.
+- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño del modelo.
+- Opciones de despliegue: phoonnx (Python y OVOS), ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Tamaño | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Phoonnx/vits-ha-openbible | VITS (ONNX) | hausa | no aplica | CC-BY-SA-4.0 | Hugging Face (25 descargas) |
-| Otros VITS de la colección Phoonnx | VITS (ONNX) | varios | no aplica | variable por checkpoint | Hugging Face |
-| Coqui TTS `tts_models--hau--openbible--vits` | VITS | hausa | no aplica | CC-BY-SA-4.0 | Release de Coqui TTS (upstream) |
+| vits-ha-openbible (este) | VITS | hausa | 0,1 GB (repo) | CC-BY-SA 4.0 | Hugging Face, phoonnx |
+| Coqui TTS hau-openbible (upstream) | VITS | hausa | no disponible | CC-BY-SA 4.0 | Releases de Coqui TTS v0.6.2 |
+| Otros TTS multilingües (p. ej. MMS-TTS de Meta) | VITS | multilingüe (incluye hausa) | no disponible | CC-BY-NC 4.0 (según variante) | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparación con MMS-TTS se ofrece como referencia de categoría (TTS para lenguas de bajos recursos); no se dispone de datos de rendimiento comparativo en la información proporcionada. El modelo upstream de Coqui es funcionalmente equivalente a este empaquetado, diferenciándose solo en el formato de distribución (ONNX para phoonnx frente a checkpoint original).
 
 ## Limitaciones y advertencias
 
-- Front-end puramente grafémico: sin fonemizador específico para hausa, la pronunciación puede ser imprecisa en palabras con ortografía ambigua.
-- Idioma único: solo soporta hausa (`ha`); no es multilingüe.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero obliga a atribución y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Riesgo de alucinación acústica: como todo modelo generativo de audio, puede producir artefactos o pronunciaciones erróneas en entradas fuera de distribución.
-- Sesgos: el corpus OpenBible condiciona el dominio y el registro; el modelo puede rendir peor en vocabulario coloquial, técnico o moderno no presente en el corpus.
-- Sin datos públicos de benchmarks ni evaluación de calidad (MOS, WER) en la información disponible.
-- Ecosistema restringido: el uso documentado se limita a phoonnx y OVOS; no hay integración oficial con frameworks TTS más extendidos.
-- Repositorio con muy poca tracción (25 descargas, 0 likes): menor garantía de mantenimiento o soporte comunitario.
+- Sesgos conocidos: al entrenarse presumiblemente con OpenBible, el dominio y el estilo pueden estar sesgados hacia registro religioso y formal; el rendimiento en lenguaje coloquial o dominios técnicos puede degradarse.
+- Riesgo de alucinación: en TTS se traduce en pronunciaciones incorrectas o artefactos de audio ante texto fuera del dominio de entrenamiento, especialmente con números, siglas o préstamos lingüísticos.
+- Limitaciones de idioma: solo soporta hausa (`ha`); no se documenta cobertura de dialectos ni de otras lenguas.
+- Limitaciones de contexto: no se declara una ventana máxima; entradas muy largas pueden requerir segmentación manual en frases.
+- Restricciones de licencia: CC-BY-SA 4.0 obliga a atribuir al autor y a compartir las obras derivadas bajo la misma licencia; verificar compatibilidad en productos comerciales cerrados.
+- Caveat para producción: el modelo tiene 84 descargas y 0 likes, lo que sugiere escasa validación comunitaria; conviene evaluar la calidad de audio en el dominio objetivo antes de desplegarlo.
+- No se documentan métricas de calidad (MOS, WER) ni pruebas de robustez.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/vits-ha-openbible
-- Upstream Coqui TTS (checkpoint): https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--hau--openbible--vits.zip
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ha-openbible
+- Modelo upstream (Coqui TTS v0.6.2): https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--hau--openbible--vits.zip
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
 - Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

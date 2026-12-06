@@ -1,104 +1,93 @@
 # phelipescript/ddsd-ptbr-albertina
 
 ## Resumen
+El modelo `phelipescript/ddsd-ptbr-albertina` es un clasificador de texto en portugués brasileño especializado en la detección de habla dirigida al dispositivo (DDSD, *device-directed speech detection*). Dado el transcript de una locución, predice si esta se dirigió al ordenador (DD) o no (NDD), lo que permite construir asistentes de voz sin palabra de activación. Lo desarrolla phelipescript como parte de su trabajo de fin de grado en el SENAC Santo Amaro (2026) y se publica con licencia MIT.
 
-El modelo `phelipescript/ddsd-ptbr-albertina` es un clasificador de texto en portugués brasileño especializado en la detección de habla dirigida al ordenador (DDSD, por sus siglas en inglés). Dado el transcript de una frase, predice si fue dirigida al sistema (DD) o no (NDD), lo que permite construir asistentes de voz sin palabra de activación. Se trata de un fine-tuning del encoder `PORTULAN/albertina-100m-portuguese-ptbr-encoder` sobre un corpus sintético en el que se corrigió el sesgo de longitud de las frases.
+Se trata de un ajuste fino del encoder `PORTULAN/albertina-100m-portuguese-ptbr-encoder` sobre el corpus sintético `phelipescript/ddsd-ptbr-corpus`, en su configuración `com_correcao`, que corrige el sesgo de longitud de frase presente en versiones anteriores del corpus. El modelo tiene 139,2 millones de parámetros en los pesos (el sufijo "100m" del nombre base cuenta solo el codificador, sin las embeddings) y una ventana de entrada de 128 tokens.
 
-El modelo resuelve un problema concreto de los asistentes de voz: distinguir entre una orden y una conversación ajena, algo crítico cuando no existe una wake word que active el sistema. Con 139,2 millones de parámetros y una ventana de 128 tokens, es un modelo compacto pensado para integrarse en un pipeline en tiempo real (micrófono, detector de voz, Whisper large-v3-turbo, clasificador, decisión). Forma parte de un trabajo de fin de grado en el SENAC Santo Amaro (2026) y se publica con licencia MIT.
-
-Su relevancia radica en la combinación de un rendimiento alto en test interno (98,00% de accuracy) con una tasa de falsas activaciones del 5,4% sobre transcripciones de conversación real, un dato poco habitual en modelos de esta categoría y tamaño. No obstante, el propio autor advierte de que el modelo debe usarse con la normalización de texto del entrenamiento y con el umbral de decisión almacenado en `config.json` (0,62), no con argmax.
+Su relevancia práctica radica en que resuelve un problema concreto de los asistentes de voz: distinguir una orden dirigida al sistema de una conversación ajena o de un comentario al aire. Frente al Albertina sin corrección, reduce de forma sustancial las falsas activaciones sobre transcripciones de conversación real, y lo hace con un modelo lo bastante pequeño como para ejecutarse en CPU o en hardware de consumo dentro de una cadena de inferencia en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa, familia Albertina) |
+| Arquitectura | Transformer encoder (DeBERTa/Albertina), clasificación de secuencias con cabeza de 2 clases |
 | Parametros totales | 139.193.858 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 tokens (longitud de entrenamiento y evaluación) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | pt (portugués brasileño) |
+| Tipos de cuantizacion | No disponible (repo en safetensors fp32; no se documentan variantes GGUF/ONNX) |
+| Idiomas soportados | Portugués (pt), con foco en portugués brasileño |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder transformer bidireccional de la familia DeBERTa, en la variante Albertina de PORTULAN preentrenada para portugués. Sobre el encoder se añade una cabeza de clasificación de secuencias con dos etiquetas (DD y NDD). La entrada se trunca a 128 tokens y se normaliza antes de la tokenización: se eliminan diacríticos, se pasa a minúsculas y se sustituyen signos de puntuación y símbolos por espacios.
 
-El modelo es un transformer encoder de la familia DeBERTa, concretamente el checkpoint `PORTULAN/albertina-100m-portuguese-ptbr-encoder`. Aunque el nombre comercial indica "100m", los pesos contienen 139,2 millones de parámetros, ya que la cifra de 100 millones se refiere solo al codificador sin las embeddings. La tarea se formula como clasificación de secuencias con dos etiquetas (DD y NDD).
+El ajuste fino se realizó sobre la configuración `com_correcao` del corpus sintético `phelipescript/ddsd-ptbr-corpus`, con 93.150 frases de entrenamiento (mitad DD, mitad NDD) y 11.672 de validación (también balanceadas). Los hiperparámetros fueron: tasa de aprendizaje 2e-5, lote de 32, hasta 4 épocas, truncado a 128 tokens, calentamiento del 10 %, dropout 0,1, weight decay 0,01, scheduler lineal y precisión mixta fp32. Se seleccionó la semilla 42 entre las semillas 42, 43 y 44 por obtener el mayor F1 macro en validación, y el checkpoint final corresponde al paso 11.644 (época 4), con parada temprana de paciencia 2. El entrenamiento se ejecutó en una Apple M5 con GPU vía MPS y 16 GB de memoria unificada, con una duración de 2 h 24 min.
 
-El fine-tuning se realizó sobre el corpus sintético `phelipescript/ddsd-ptbr-corpus`, en la configuración `com_correcao`, que corrige el sesgo de longitud de las frases. El conjunto de entrenamiento contiene 93.150 frases (mitad DD, mitad NDD) y el de validación 11.672 (también equilibrado). Se usó la semilla 42, learning rate 2e-5, batch de 32, hasta 4 épocas, truncamiento a 128 tokens, warmup del 10%, dropout 0,1, weight decay 0,01, scheduler lineal y precisión mixta fp32. El checkpoint final corresponde al paso 11.644 (época 4) y se eligió por el mayor F1 macro en validación, con parada temprana de paciencia 2. El umbral de decisión de 0,62 se seleccionó sobre una rejilla de 0,005 a 0,995 con paso 0,005, maximizando el F1 macro en validación. El entrenamiento se llevó a cabo en una Apple M5 con GPU vía MPS y 16 GB de memoria unificada, con una duración de 2 horas y 24 minutos.
+La innovación metodológica destacable no está en la arquitectura sino en el corpus: la configuración `com_correcao` corrige el sesgo de longitud de frase del corpus sintético, un artefacto que hacía que el modelo aprendiera a asociar la longitud de la frase con la clase. Además, el umbral de decisión no se fija en 0,5 (argmax) sino en 0,62, valor elegido sobre una rejilla de 0,005 a 0,995 con paso 0,005 que maximiza el F1 macro en validación; el umbral se almacena en `config.json` como `decision_threshold`.
 
 ## Capacidades
-
-- Clasificación binaria de texto: distingue entre habla dirigida al ordenador (DD) y habla no dirigida (NDD).
-- Detección de habla dirigida al ordenador sin palabra de activación, a partir del transcript.
-- Funciona sobre texto ya transcrito, por lo que se integra detrás de un sistema ASR (por ejemplo, Whisper large-v3-turbo).
-- Soporte de umbral de decisión configurable mediante `config.decision_threshold` (0,62), lo que permite ajustar el punto de operación.
-- Normalización de entrada específica: sin acentos, en minúsculas y con puntuación y símbolos sustituidos por espacios.
-- Capacidad multilingüe: no disponible; el modelo está entrenado y evaluado únicamente en portugués brasileño.
-- Tool calling / function calling: no disponible; es un clasificador, no un modelo generativo.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Clasificación binaria de texto: distingue habla dirigida al ordenador (DD) de habla no dirigida (NDD) a partir del transcript.
+- Detección de intención de activación sin palabra clave, pensada para asistentes de voz.
+- Funcionamiento sobre texto ya transcrito, por lo que se integra aguas abajo de un sistema ASR (en el TCC, Whisper large-v3-turbo).
+- Manejo de portugués brasileño coloquial, incluyendo frases de conversación espontánea de corpus como CORAA, NURC-SP y TAGARELA.
+- Normalización de entrada robusta a acentos, mayúsculas y puntuación mediante la función de normalización documentada.
+- Umbral de decisión calibrado y expuesto en la configuración para ajustar el compromiso entre falsos positivos y falsos negativos.
+- No soporta tool calling, function calling, razonamiento multi-paso, visión ni audio; es un clasificador de texto, no un modelo generativo.
 
 ## Casos de uso
-
-- Asistentes de voz sin wake word: el modelo recibe la transcripción de cada frase y decide si va dirigida al sistema, permitiendo activar el asistente solo cuando corresponde. Es adecuado por su bajo coste computacional y su umbral calibrado para reducir falsos positivos.
-- Filtrado previo en pipelines de ASR: colocado después de Whisper large-v3-turbo, descarta las frases que no son órdenes antes de pasarlas al motor de intenciones, reduciendo el consumo de recursos en las etapas posteriores.
-- Sistemas de dictado y notas de voz: distingue entre lo que el usuario dicta al sistema y lo que comenta a otra persona, evitando transcribir conversaciones ajenas como si fueran dictado.
-- Domótica y control por voz en el hogar: integrado en un asistente local, permite que el sistema ignore conversaciones de fondo y solo reaccione a peticiones explícitas, con un umbral ajustable según la tolerancia a falsos positivos.
-- Atención al cliente telefónica automatizada: en un IVR con transcripción en tiempo real, clasifica si el usuario se dirige al sistema o habla con otra persona, mejorando la segmentación de turnos.
-- Investigación en interacción persona-máquina: sirve como línea base reproducible (semilla 42, corpus público, hiperparámetros documentados) para estudiar DDSD textual en portugués brasileño.
-- Moderación y análisis de conversaciones: permite etiquetar automáticamente transcripciones para separar intervenciones dirigidas a un dispositivo de las dirigidas a personas.
+- Asistentes de voz sin palabra de activación: el clasificador recibe cada transcript del ASR y decide si la locución va dirigida al sistema; con un umbral de 0,62 y un 5,4 % de falsas activaciones sobre conversación real, permite activar el asistente solo cuando el usuario habla al ordenador.
+- Filtrado previo en pipelines de comandos por voz: antes de enviar una orden a un motor de intenciones, se descartan las locuciones NDD para evitar ejecuciones accidentales de comandos.
+- Moderación de activaciones en entornos domésticos o de oficina compartidos: al distinguir conversación entre personas de peticiones al sistema, reduce interrupciones y activaciones espurias cuando hay varias personas hablando.
+- Etiquetado y curación de corpus de voz: el modelo puede preanotar transcripciones como DD/NDD para acelerar la construcción de datasets de entrenamiento de asistentes, con revisión humana posterior.
+- Investigación en interacción persona-ordenador: sirve como línea base reproducible (semilla 42, hiperparámetros y umbral documentados) para comparar enfoques textuales de DDSD en portugués.
+- Despliegue en hardware modesto: con 139 millones de parámetros y una ventana de 128 tokens, cabe en CPU o en GPU de consumo dentro de una cadena en tiempo real junto al ASR, sin necesidad de infraestructura de gran escala.
+- Evaluación de sesgos de corpus sintéticos: la comparación entre la variante `com_correcao` y el Albertina sin corrección permite estudiar cómo el sesgo de longitud afecta a las falsas activaciones en conversación real.
 
 ## Benchmarks y rendimiento
-
-Test interno sobre 11.616 frases sintéticas del conjunto `com_correcao` (mitad DD, mitad NDD), evaluado una sola vez con el umbral congelado:
+Test interno sobre 11.616 frases sintéticas del conjunto de test `com_correcao` (mitad DD, mitad NDD), evaluado una única vez con el umbral congelado:
 
 | Metrica | Este modelo (semilla 42) | Media de 3 semillas ± desviacion |
 |---|---|---|
-| Accuracy | 98,00% | 97,88% ± 0,12 p.p. |
+| Exactitud | 98,00 % | 97,88 % ± 0,12 p.p. |
 | F1 macro | 0,9800 | 0,9788 ± 0,0012 |
 | ROC-AUC | 0,9971 | 0,9969 ± 0,0002 |
-| EER | 2,10% | 2,19% ± 0,09 p.p. |
+| EER | 2,10 % | 2,19 % ± 0,09 p.p. |
 
-Falsas activaciones sobre transcripciones de conversaciones reales (CORAA, NURC-SP y TAGARELA), todas ellas NDD, por lo que toda activación es falsa:
-
-| Corpus | Frases | Este modelo | Albertina sin correccion |
-|---|---|---|---|
-| CORAA, NURC-SP, TAGARELA | no disponible en el extracto | 5,4% de falsas activaciones | no disponible en el extracto |
+Sobre transcripciones de conversación real (CORAA, NURC-SP y TAGARELA), todas ellas NDD, la model card reporta un 5,4 % de falsas activaciones para este modelo. La tabla comparativa con el Albertina sin corrección aparece truncada en la información disponible, por lo que no se puede reproducir aquí.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo tiene 139,2 millones de parámetros; en fp32 ocupa aproximadamente 0,56 GB y en fp16 alrededor de 0,28 GB, sin contar activaciones ni overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; A100, H100, RTX 4090 o RTX 3090 quedan sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.) e incluso en CPU para inferencia por lotes.
-- Opciones de despliegue: transformers (librería nativa), vLLM, TGI y llama.cpp no aplican de forma directa por ser un clasificador; para producción conviene exportar a ONNX o usar TorchScript. El autor documenta el uso con `transformers` 5.20.1 y `torch` 2.14.1.
-- Latencia y throughput estimados: no disponible en la información proporcionada; el entrenamiento se realizó en una Apple M5 con MPS en 2 h 24 min, pero no se publican cifras de inferencia.
+- VRAM estimada para inferencia: en fp32, en torno a 0,6 GB de pesos; en fp16, aproximadamente 0,3 GB. Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo con al menos 2 GB de VRAM es suficiente (RTX 3050, RTX 4090, A100, H100). El entrenamiento documentado se hizo en una Apple M5 con MPS y 16 GB de memoria unificada.
+- Cabe en GPU de consumo: sí, en todas las gamas actuales, y también en CPU.
+- Opciones de despliegue: transformers con `AutoModelForSequenceClassification` (documentado). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un encoder de clasificación, el despliegue habitual sería transformers o una exportación a ONNX no incluida en el repo.
+- Latencia y throughput: no disponibles en la información proporcionada. El coste por inferencia es bajo por el tamaño del modelo y la ventana de 128 tokens, pero no se publican medidas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | phelipescript/ddsd-ptbr-albertina | 139,2 M | 128 tokens | Clasificacion DDSD (pt-BR) | MIT | Hugging Face |
-| phelipescript/ddsd-ptbr-bertimbau | no disponible | no disponible | Clasificacion DDSD (pt-BR), opcion por defecto del sistema del TCC | no disponible | Hugging Face |
-| PORTULAN/albertina-100m-portuguese-ptbr-encoder | 139,2 M (pesos) | no disponible | Encoder base (pt) | no disponible | Hugging Face |
-| Albertina sin correccion (variante del mismo autor) | 139,2 M | 128 tokens | Clasificacion DDSD (pt-BR) sin correccion de sesgo de longitud | no disponible | Referenciada en la model card |
+| phelipescript/ddsd-ptbr-bertimbau | No disponible | No disponible | Clasificacion DDSD (pt-BR) | No disponible | Hugging Face (clasificador por defecto del sistema del TCC) |
+| PORTULAN/albertina-100m-portuguese-ptbr-encoder | 139,2 M (pesos) | No disponible | Encoder base (pt) | No disponible | Hugging Face |
+
+La comparación con el Albertina sin corrección se menciona en la model card para falsas activaciones sobre conversación real, pero los valores concretos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: el corpus de entrenamiento es sintético y el autor corrige explícitamente un sesgo de longitud de frase; aun así, el modelo puede comportarse de forma distinta con frases muy cortas o muy largas.
-- Riesgo de falsas activaciones: sobre conversaciones reales se observa un 5,4% de falsas activaciones, lo que en producción puede traducirse en activaciones no deseadas del asistente.
-- Normalización obligatoria: si no se aplica la función `normalizar` del entrenamiento (sin acentos, minúsculas, puntuación y símbolos a espacios), el rendimiento puede degradarse de forma significativa.
-- Umbral de decisión: no debe usarse argmax (equivalente a 0,5); hay que leer `config.decision_threshold` (0,62). El pipeline `text-classification` de transformers usa argmax por defecto, lo que introduce un error silencioso.
-- Limitación de contexto: ventana de 128 tokens; frases más largas se truncan, lo que puede perder información relevante.
-- Limitación de idioma: solo portugués brasileño; no se ha evaluado en otras variantes del portugués ni en otros idiomas.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base Albertina puede tener condiciones propias que conviene revisar antes de un despliegue comercial.
-- Caveat de producción: es un clasificador, no un generador; no soporta tool calling ni razonamiento multi-paso. Además, las métricas publicadas son internas y sobre corpus sintético, por lo que la generalización a dominios reales debe validarse.
-- El modelo se publica como parte de un TCC y con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- El modelo clasifica texto ya transcrito; no procesa audio directamente y depende de la calidad del ASR aguas arriba.
+- Requiere la normalización exacta del entrenamiento (sin acentos, minúsculas, puntuación y símbolos como espacios). Omitirla degrada el rendimiento.
+- La decisión debe tomarse con el umbral `decision_threshold` = 0,62, no con argmax. El pipeline `text-classification` de transformers usa argmax (equivalente a umbral 0,5), lo que produce decisiones distintas a las evaluadas.
+- Entrenado y evaluado principalmente sobre corpus sintético; el 5,4 % de falsas activaciones sobre conversación real indica que el dominio real sigue siendo más difícil que el sintético.
+- Sesgos conocidos: la model card documenta el sesgo de longitud de frase del corpus original, corregido en la configuración `com_correcao`; no se detallan otros sesgos demográficos o dialectales.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en frases ambiguas o en registros alejados del corpus de entrenamiento.
+- Cobertura limitada al portugués, con foco en portugués brasileño; no se garantiza su comportamiento en otras variantes.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base Albertina de PORTULAN, cuya licencia no se detalla en la información disponible.
+- Ventana de 128 tokens: las locuciones más largas se truncan, lo que puede perder contexto relevante para la decisión.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/phelipescript/ddsd-ptbr-albertina
 - Corpus de entrenamiento: https://huggingface.co/datasets/phelipescript/ddsd-ptbr-corpus
-- Modelo base: https://huggingface.co/PORTULAN/albertina-100m-portuguese-ptbr-encoder
-- Clasificador por defecto del sistema del TCC: https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau
-- Métricas de entrenamiento: https://huggingface.co/phelipescript/ddsd-ptbr-albertina/blob/main/treinamento.json
+- Modelo base Albertina: https://huggingface.co/PORTULAN/albertina-100m-portuguese-ptbr-encoder
+- Clasificador por defecto del sistema del TCC (Bertimbau): https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau
+- Métricas de entrenamiento: `treinamento.json` en el repositorio del modelo

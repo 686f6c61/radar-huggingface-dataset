@@ -2,53 +2,58 @@
 
 ## Resumen
 
-InkSpark-Mini-2DGX es una cuantización EXL3 del modelo multimodal Inkling-2-Mini de Thinking Machines, publicada por el usuario ajensenwaud. El modelo base es un transformer de mezcla de expertos (MoE) con 26,4 mil millones de parámetros totales y 3,4 mil millones activos por token, que incorpora una arquitectura con capas intermedias en bucle ("looped middle") y una torre de visión para entrada image-text-to-text. Esta versión cuantizada reduce los pesos a 15,6 GB distribuidos en tres shards, lo que permite ejecutar el modelo completo en dos NVIDIA DGX Spark (GB10) con paralelismo tensorial.
+InkSpark-Mini-2DGX es una cuantizacion EXL3 del modelo Thinking Machines Inkling-2-Mini, un transformer de mezcla de expertos (MoE) con 26.400 millones de parametros totales y 3.400 millones activos, al que se anade un bloque intermedio con estructura de bucle (looped middle). El autor de la cuantizacion es ajensenwaud, que la ha publicado bajo licencia Apache-2.0 y la ha empaquetado especificamente para ejecutarse sobre dos estaciones NVIDIA DGX Spark (GB10) con paralelismo tensorial, manteniendo la ventana de contexto completa de 1 millon de tokens, la torre de vision y el drafter DSpark originales.
 
-La relevancia de esta ficha reside en que demuestra la viabilidad de servir un MoE multimodal de 26B con contexto de 1 millón de tokens en hardware de sobremesa de gama alta (dos GB10), manteniendo una degradación de calidad mínima respecto al release original en NVFP4/MXFP8. El pack incluye además el drafter DSpark del propio modelo (decodificación especulativa) y la torre de visión, ambos en bf16 tal como se publicaron.
+El pack resuelve un problema muy concreto: el modelo original se distribuye en NVFP4/MXFP8 y no cabe en una sola maquina de gama prosumer. Esta version reduce los pesos a unos 15,6 GB (3 shards de 14,3 GB, mas 0,64 GB de drafter y 0,64 GB de torre de vision), lo que deja unos 11,6 GiB por Spark a TP=2. La cuantizacion es selectiva: expertos a 4 bits por peso (gate, up, down), atencion a 6 bpw, cabeza de salida a 8 bpw, con una media de 4,05 bpw sobre las capas; router, normas, convoluciones, puertas del bucle, mensajes y embeddings se conservan en bf16 tal como se publicaron.
 
-La cuantización se realizó con exllamav3 1.6.6 y un overlay de arquitectura específico para Inkling 2 Mini, con calibración de 250 muestras de 2048 tokens y códec mul1. El resultado es un pack de ~4,05 bits por peso en las capas, con expertos a 4 bpw, atención a 6 bpw y cabeza a 8 bpw.
+La relevancia actual del modelo esta en que demuestra que un MoE de 26B con vision, contexto de 1M y decodificacion especulativa puede servirse en hardware de escritorio de gama alta (dos GB10) con una degradacion medible muy baja: la perplexity en wikitext-2 pasa de 6,4448 a 6,4536 (+0,14 %) y la de codigo de 2,0634 a 2,0649 (+0,07 %) respecto al release original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas en bucle (looped middle) y torre de visión |
-| Parametros totales | 26,4 B |
-| Parametros activos | 3,4 B |
-| Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | EXL3 (~4,05 bpw en capas; expertos 4 bpw, atención 6 bpw, cabeza 8 bpw); router, normas, convoluciones, gates y mensajes del bucle y embeddings en bf16 |
-| Idiomas soportados | no disponible (evaluado en Global-MMLU-Lite con 23 idiomas) |
+| Arquitectura | Transformer MoE con bloque intermedio en bucle (looped middle), torre de vision y drafter DSpark integrados |
+| Parametros totales | 7.123.103.872 (segun safetensors del repo); el modelo base declara 26,4B totales y 3,4B activos |
+| Parametros activos | 3,4B (modelo base) |
+| Longitud de contexto | 1.000.000 tokens (contexto completo del modelo base) |
+| Tipos de cuantizacion | EXL3 a ~4 bpw: expertos 4 bpw, atencion 6 bpw, cabeza 8 bpw, media 4,05 bpw sobre las capas; router, normas, convoluciones, puertas del bucle, mensajes y embeddings en bf16 |
+| Idiomas soportados | no disponible (la model card no los enumera; los benchmarks cubren 23 idiomas via Global-MMLU-Lite) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | EXL3 (exllamav3); drafter y torre de visión en bf16 (safetensors) |
+| Formato de pesos | safetensors (EXL3), 3 shards; drafter en `mtp.safetensors` (bf16); vision en `vision.safetensors` (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer de mezcla de expertos con 26,4B parámetros totales y 3,4B activos, que incorpora una innovación estructural denominada "looped middle": capas intermedias que se ejecutan en bucle, con gates y mensajes propios que se preservan en bf16 durante la cuantización. Dispone de torre de visión para entrada multimodal y de un drafter DSpark (`mtp.safetensors`) para decodificación especulativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+El modelo base es un transformer de mezcla de expertos con 26,4B parametros totales y 3,4B activos, que incorpora un bloque intermedio con estructura de bucle (looped middle): las capas de ese tramo se ejecutan en varias pasadas, y la cuantizacion ha tenido en cuenta las tres pasadas del bucle en la calibracion de cada matriz. El pack anade ademas una torre de vision en bf16 y un drafter DSpark (`mtp.safetensors`, tambien bf16) para decodificacion especulativa; opcionalmente puede usarse el drafter DFlash2 de Inco AI, que se descarga por separado y es el que se emplea por defecto en las mediciones de velocidad.
 
-La cuantización se realizó con exllamav3 1.6.6 y un overlay de arquitectura para Inkling 2 Mini (familia `inkling2` con el bucle de Mini), calibrando las tres pasadas de las capas en bucle en cada matriz, con 250 muestras de 2048 tokens y códec mul1, partiendo del release NVFP4/MXFP8 en el commit `ed40e7da`. El pack requiere los parches TensorFold de InkSpark-Mini; ni TensorFold upstream ni exllamav3 upstream pueden cargarlo todavía.
+La conversion se realizo con exllamav3 1.6.6 y un overlay de arquitectura especifico para Inkling 2 Mini, con calibracion de 250 filas de 2048 tokens y codebook `mul1`, sobre el commit `ed40e7da` del modelo fuente. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo RLHF o DPO; la model card del pack solo documenta el proceso de cuantizacion y evaluacion, no el preentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (reasoning effort configurable; el modelo razona antes de responder incluso en el nivel mínimo).
-- Entrada multimodal image-text-to-text mediante torre de visión en bf16.
-- Generación de código y matemáticas (evaluado en GSM8K, MMLU-Pro).
-- Capacidades multilingües (evaluado en Global-MMLU-Lite con 23 idiomas).
-- Decodificación especulativa mediante el drafter DSpark del propio modelo.
-- Contexto largo de hasta 1M tokens, con reanudación desde caché de prompt en turnos de seguimiento.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: mencionado en los benchmarks de velocidad (escenario "agent"), pero sin detalles técnicos adicionales.
+- Generacion de texto y razonamiento: el modelo razona antes de responder incluso con el esfuerzo minimo, por lo que necesita presupuestos de respuesta de miles de tokens.
+- Procesamiento de imagen y texto (`image-text-to-text`): incorpora torre de vision en bf16, lo que permite entrada multimodal.
+- Codigo: evaluado en tareas de codigo con perplexity de 2,06 en el release original y con una tasa de coincidencia de token top-1 del 98,1 % tras la cuantizacion.
+- Matematicas: 97,0 % en GSM8K (500 items) segun la evaluacion del pack.
+- Multilingue: 82,2 % en Global-MMLU-Lite sobre 23 idiomas, aunque la lista concreta de idiomas soportados no esta publicada.
+- Contexto largo: ventana de 1M tokens con cache KV en fp8, con decodificacion a 59,2 tok/s a 128K y 49,9 tok/s a 512K.
+- Decodificacion especulativa: soporta el drafter DSpark incluido y el DFlash2 de Inco AI como opcion por defecto.
+- Modo de razonamiento configurable por esfuerzo (reasoning effort), con esfuerzo alto en las evaluaciones publicadas.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: no disponible como capacidad declarada, aunque la model card incluye mediciones etiquetadas como "agent" en velocidad.
 
 ## Casos de uso
 
-- Asistencia conversacional con contexto largo: el modelo puede mantener conversaciones multi-turno sobre documentos extensos gracias a su ventana de 1M tokens, con reanudación desde caché de prompt en segundos en turnos de seguimiento.
-- Análisis de documentación técnica y codebases: con 1M de contexto y buen rendimiento en código (perplejidad de 2,06 en el conjunto de código evaluado), puede procesar repositorios completos o manuales extensos en una sola pasada.
-- Procesamiento de imágenes con texto asociado: la torre de visión permite tareas image-text-to-text como descripción de figuras, extracción de información de capturas o análisis de documentos escaneados.
-- Razonamiento matemático y resolución de problemas: GSM8K al 97,0 % en este pack lo hace adecuado para tutoría o verificación de cálculos, configurando reasoning effort alto.
-- Despliegue en hardware de sobremesa de gama alta: dos DGX Spark (GB10) permiten servir el modelo a 77-94 tok/s por stream, viable para prototipos y entornos de investigación con presupuesto de hardware limitado.
-- Servicio multiusuario ligero: con ocho streams concurrentes (ventanas de 128K) alcanza 232 tok/s agregados, adecuado para equipos pequeños o demos internas.
-- Evaluación multilingüe: Global-MMLU-Lite al 82,2 % en 23 idiomas lo hace útil para tareas de comprensión lectora multilingüe.
+- Analisis de repositorios completos: con 1M tokens de contexto y lectura de prompt frio a 2.397 tok/s (130K tokens en 54 s) y 1.763 tok/s (522K tokens en 4,9 min), puede ingerir un arbol de codigo entero y responder preguntas cruzadas entre ficheros sin trocear.
+- Asistencia sobre documentacion multimodal: la torre de vision permite procesar capturas de pantalla, diagramas o PDFs escaneados junto con texto, util para soporte tecnico sobre manuales.
+- Razonamiento matematico y verificacion: con 97,0 % en GSM8K, es adecuado para pipelines de resolucion de problemas paso a paso donde se necesita traza de razonamiento auditable.
+- Evaluacion multilingue de contenido: los 82,2 % en Global-MMLU-Lite sobre 23 idiomas lo hacen util para clasificacion y respuesta en entornos con usuarios de varios idiomas, siempre que se valide el idioma concreto.
+- Servicio de chat con cache de prompt: los turnos de seguimiento reanudan desde la cache en segundos, lo que abarata conversaciones multi-turno largas en atencion al cliente tecnico.
+- Despliegue en laboratorio con hardware de escritorio: dos DGX Spark (GB10) sostienen 95 tok/s en chat, 128 tok/s en codigo y 106 tok/s en flujos de agente en un solo stream, y 262 tok/s agregados con ocho streams de 128K, suficiente para un equipo pequeno.
+- Generacion de codigo en produccion: 128 tok/s en modo codigo con el drafter DFlash2 permite integrarlo en bucles de edicion y test dentro de CI, aunque requiere validar la salida antes de aplicarla.
+- Prototipado de agentes con contexto largo: ventanas de 128K por stream y ocho streams concurrentes permiten ejecutar varios agentes en paralelo sobre el mismo servidor.
 
 ## Benchmarks y rendimiento
+
+Calidad medida por el autor del pack sobre dos DGX Spark, cache KV en fp8, temperatura 1,0, esfuerzo de razonamiento alto y 64K tokens por respuesta:
 
 | Tarea | Este pack | Model card de Thinking Machines |
 |---|---|---|
@@ -56,50 +61,56 @@ La cuantización se realizó con exllamav3 1.6.6 y un overlay de arquitectura pa
 | Global-MMLU-Lite (500 items, 23 idiomas) | 82,2 % | no reportado |
 | MMLU-Pro (500) | 81,4 % | no reportado |
 
-Calidad de la cuantización frente al release NVFP4/MXFP8 (mismas filas, vía exllamav3):
+Fidelidad respecto al release original (NVFP4/MXFP8), en las mismas filas y con exllamav3:
 
-| Texto (filas de 2.048 tokens) | KL media | Mismo token top | Perplejidad, release / este pack |
+| Texto (filas de 2.048 tokens) | KL media | Mismo token top | Perplexity release / este pack |
 |---|---|---|---|
 | wikitext-2 (64) | 0,0069 | 96,5 % | 6,4448 / 6,4536 (+0,14 %) |
-| código (16) | 0,0058 | 98,1 % | 2,0634 / 2,0649 (+0,07 %) |
+| codigo (16) | 0,0058 | 98,1 % | 2,0634 / 2,0649 (+0,07 %) |
 
 Velocidad en dos DGX Spark:
 
 | Escenario | Rendimiento |
 |---|---|
-| Un stream, prompt corto, greedy (chat / código / agente) | 77 / 89 / 70 tok/s con drafter |
-| Un stream a temperatura 1,0 (chat / código / agente) | 68 / 94 / 79 tok/s |
-| Dos streams simultáneos, greedy | 116 tok/s totales con drafter |
-| Ocho streams simultáneos (8 x 128K) | 232 tok/s totales |
-| Decode a 128K / 512K / 1M de contexto | 59,0 / 25,1 / 16,7 tok/s |
-| Lectura de prompt frío, 128K / 1M | 1.638 tok/s (80 s) / 899 tok/s (19 min) |
+| Un stream, prompt corto, greedy (chat / codigo / agente) | 95 / 128 / 106 tok/s con drafter DFlash2 |
+| Un stream a temperatura 1,0 (chat / codigo / agente) | 82 / 120 / 101 tok/s |
+| Dos streams simultaneos, greedy | 152 tok/s en total con drafter |
+| Ocho streams simultaneos (8 x 128K), greedy | 262 tok/s en total |
+| Decodificacion a 128K / 512K de contexto | 59,2 / 49,9 tok/s |
+| Lectura de prompt frio, 130K / 522K tokens | 2.397 tok/s (54 s) / 1.763 tok/s (4,9 min) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~11,6 GiB por Spark a TP=2 (dos GPUs), con pesos totales de 15,6 GB (3 shards de 14,3 GB, drafter de 0,64 GB, torre de visión de 0,64 GB).
-- GPU recomendadas: dos NVIDIA DGX Spark (GB10) con paralelismo tensorial; es el hardware objetivo del pack.
-- Cabe en consumer GPU: no en una sola GPU de consumo convencional por el tamaño del pack y la necesidad de TP=2; requiere el par de GB10.
-- Opciones de despliegue: InkSpark-Mini (motor con parches TensorFold para la familia `inkling2` con el bucle de Mini) sobre exllamav3; ni TensorFold upstream ni exllamav3 upstream cargan el pack todavía.
-- Latencia y throughput: ver tabla de velocidad; decode degrada de 59,0 tok/s a 128K hasta 16,7 tok/s a 1M de contexto; prompt frío de 1M tarda unos 19 minutos en leerse.
-- Caché KV en fp8.
+- VRAM estimada: unos 11,6 GiB por Spark a TP=2, con un total de 15,6 GB de pesos (14,3 GB en tres shards, 0,64 GB de drafter y 0,64 GB de torre de vision). La cache KV en fp8 anade consumo adicional proporcional al contexto; no se publica la cifra exacta.
+- GPU recomendadas: dos NVIDIA DGX Spark (GB10) con paralelismo tensorial, que es la configuracion validada por el autor.
+- Cabe en GPU consumer: el pack esta pensado para GB10, no para RTX 4090 ni similares; no hay datos de ejecucion en GPUs consumer convencionales.
+- Opciones de despliegue: exllamav3 1.6.6 o superior con el overlay de arquitectura Inkling 2 Mini, y el motor InkSpark-Mini con los parches TensorFold de la familia `inkling2` (incluido el bucle de Mini). El TensorFold upstream y el exllamav3 sin parches no pueden cargar este pack.
+- Puesta en marcha: `scripts/prepare.sh`, `scripts/fetch_pack.sh` y `./start.sh` desde el repositorio del proyecto.
+- Latencia y throughput: ver tabla de velocidad; los turnos de seguimiento reanudan desde cache de prompt en segundos, mientras que los prompts largos en frio pueden tardar minutos.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE multimodal de ~26B con contexto de 1M) para establecer una comparativa con parámetros, contexto, rendimiento y licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| InkSpark-Mini-2DGX (este pack) | 26,4B totales / 3,4B activos (7,12B en safetensors del repo) | 1M | Apache-2.0 | EXL3 safetensors, ~4 bpw | Optimizado para 2x DGX Spark, con vision y drafter |
+| thinkingmachines/Inkling-2-Mini | 26,4B totales / 3,4B activos | 1M | Apache-2.0 | NVFP4/MXFP8 | Modelo base sin cuantizar a EXL3; requiere mas memoria |
+| incoai/Inkling-2-Mini-DFlash2 | no disponible | no disponible | no disponible | no disponible | Drafter de decodificacion especulativa para el mismo modelo base, no un modelo completo |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El pack solo es cargable con los parches TensorFold de InkSpark-Mini; ni TensorFold upstream ni exllamav3 upstream lo soportan todavía, lo que limita la portabilidad.
-- El modelo razona antes de responder incluso con el mínimo esfuerzo de razonamiento, por lo que hay que reservar miles de tokens por respuesta; esto incrementa latencia y coste.
-- El rendimiento en prompts largos en frío es bajo: 1M de contexto tarda unos 19 minutos en leerse y el decode cae a 16,7 tok/s.
-- Los benchmarks de calidad (GSM8K, Global-MMLU-Lite, MMLU-Pro) miden este pack, no la distancia respecto al release original; la model card de Thinking Machines no reporta esas tareas.
-- La degradación respecto al release es pequeña pero medible (KL media 0,0069 en wikitext-2, 0,0058 en código; +0,14 % y +0,07 % de perplejidad).
-- Idiomas soportados no documentados explícitamente; solo se conoce la evaluación en 23 idiomas vía Global-MMLU-Lite.
-- Riesgo de alucinación, sesgos conocidos y restricciones adicionales de uso comercial: no disponibles en la información proporcionada; la licencia es Apache-2.0, igual que el modelo fuente.
-- El autor reporta 0 descargas y 0 likes en el momento de la consulta, lo que indica que el pack es reciente y poco validado por la comunidad.
+- El pack solo es cargable con los parches TensorFold de InkSpark-Mini y el overlay de arquitectura; el exllamav3 y el TensorFold upstream no lo soportan, lo que ata el despliegue a un fork concreto.
+- La evaluacion de calidad (GSM8K, Global-MMLU-Lite, MMLU-Pro) la ha realizado el autor del pack, no Thinking Machines, y no hay cifras equivalentes del modelo original para comparar; la unica medida de fidelidad es la tabla de KL y perplexity.
+- El modelo razona antes de responder incluso con esfuerzo minimo, de modo que respuestas cortas no son fiables y hay que reservar miles de tokens por turno, con el coste de latencia asociado.
+- Los prompts largos en frio son lentos: 4,9 minutos para 522K tokens; el rendimiento depende de la cache de prompt y decae con la longitud (49,9 tok/s a 512K frente a 59,2 tok/s a 128K).
+- No se publica la lista de idiomas soportados; el resultado multilingue agregado del 82,2 % no garantiza calidad uniforme en todos los idiomas.
+- No hay informacion sobre sesgos, tasa de alucinacion ni datos de entrenamiento del modelo base en la documentacion disponible.
+- El uso comercial esta permitido por la licencia Apache-2.0, pero el rendimiento medido corresponde a una configuracion de hardware muy concreta (2x DGX Spark, TP=2, fp8 KV); extrapolar a otros entornos no esta respaldado por datos.
+- El modelo tiene solo 81 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ajensenwaud/inkspark-mini-2dgx
+- Pack en Hugging Face: https://huggingface.co/ajensenwaud/inkspark-mini-2dgx
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio del proyecto: https://github.com/ajensenwaud/inkspark-mini-2dgx
+- Drafter DFlash2 de Inco AI: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Repositorio del proyecto de servicio: https://github.com/ajensenwaud/inkspark-mini-2dgx

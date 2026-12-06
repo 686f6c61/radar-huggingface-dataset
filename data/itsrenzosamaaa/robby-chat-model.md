@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Robby es un ajuste fino de carácter personal del modelo Qwen2.5-3B-Instruct, publicado por el usuario itsrenzosamaaa en Hugging Face. No es un modelo entrenado desde cero, sino una adaptación mediante LoRA/QLoRA sobre la versión cuantizada a 4 bits del modelo base, orientada a reproducir un estilo de comunicación casual concreto: humor, patrones conversacionales y preferencias lingüísticas del autor.
+Robby Chat Model es un ajuste fino (fine-tune) experimental del modelo Qwen2.5-3B-Instruct, publicado por el usuario itsrenzosamaaa en Hugging Face. Su objetivo declarado no es competir en capacidades generales, sino explorar cómo un modelo pequeno puede imitar un estilo conversacional concreto: humor, informalidad, jerga y patrones de habla cotidianos de una persona. El autor lo presenta como parte de su aprendizaje en ingenieria de IA, cubriendo preparacion de datos, ajuste fino e inferencia con modelos de pesos abiertos.
 
-El modelo tiene 3.085.938.688 parámetros (unos 3,09 mil millones) y se distribuye en formato safetensors bajo licencia Apache 2.0. Los idiomas declarados son inglés (en) y tagalo (tl). El repositorio ocupa 6,2 GB y, en el momento de la consulta, acumula 0 descargas y 1 like.
+Tecnicamente hereda la arquitectura transformer decoder-only de Qwen2.5-3B-Instruct, con 3.085.938.688 parametros totales (unos 3.090 millones) y pesos en formato safetensors. El ajuste se realizo con el ecosistema Unsloth y Hugging Face TRL sobre un dataset conversacional privado que no se distribuye en el repositorio. Los idiomas declarados son ingles (en) y tagalo/taglish (tl).
 
-Su relevancia es limitada en términos de investigación: es un proyecto experimental y personal, sin benchmarks publicados, sin dataset de entrenamiento disponible y sin documentación de hiperparámetros. Como caso de estudio resulta útil para observar un flujo completo de fine-tuning QLoRA con Unsloth y TRL orientado a personalidad, y como punto de partida para experimentos de destilación de estilo conversacional en inglés y tagalo.
+Su relevancia es limitada y muy acotada: sirve como ejemplo reproducible de adaptacion de estilo mediante fine-tuning ligero y como banco de pruebas para bots conversacionales de prototipo (por ejemplo, en Discord). No es un modelo de proposito general ni esta pensado para produccion. El repositorio ocupa 12,4 GB, lo que sugiere que se conservan pesos en precision alta (fp32/bf16) ademas de posibles checkpoints intermedios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, heredada de Qwen2.5-3B-Instruct) |
-| Parámetros totales | 3.085.938.688 (≈3,09 mil millones) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No especificada en la model card de esta variante; el modelo base Qwen2.5-3B-Instruct declara 32.768 tokens |
-| Tipos de cuantización | No se publican versiones cuantizadas propias. El entrenamiento partió del checkpoint bnb-4bit del modelo base; el repositorio contiene safetensors |
-| Idiomas soportados | Inglés (en) y tagalo (tl) declarados; el modelo base cubre más idiomas, pero el ajuste fino se orientó a estos dos |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers). El tamaño del repositorio, 6,2 GB, es coherente con pesos fusionados en precisión de 16 bits, aunque la model card no lo confirma explícitamente |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (~3,09 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens, pero el autor no lo confirma para este fine-tune) |
+| Tipos de cuantizacion | No disponible (no se publican versiones GGUF/AWQ/GPTQ en el repo; el formato nativo es safetensors en precision completa o bf16) |
+| Idiomas soportados | Ingles (en) y tagalo/taglish (tl) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compatible con transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-3B: un transformer decoder-only con normalización RMSNorm, activación SwiGLU, embeddings rotatorios (RoPE) y atención con consultas agrupadas (GQA). La model card de Robby no detalla estos elementos ni publica el archivo de configuración, por lo que los datos concretos de capas, dimensiones ocultas o número de cabezas deben consultarse en la ficha del modelo base.
+El modelo es un fine-tune supervisado (SFT) del checkpoint instruct de Qwen2.5-3B, que emplea un transformer decoder-only con atencion causal estandar, RoPE y normalizacion RMSNorm, junto con tokenizador BPE multilingue. No se documenta ningun cambio arquitectonico respecto al modelo base: el ajuste modifica unicamente los pesos mediante entrenamiento sobre ejemplos conversacionales.
 
-El entrenamiento consistió en un ajuste LoRA/QLoRA ejecutado con Unsloth y Hugging Face TRL sobre un dataset conversacional personal, construido a partir de datos de chat exportados. El preprocesado descrito incluye la extracción de ejemplos conversacionales, la separación de prompts y respuestas, la preservación de patrones de conversación casual, la eliminación de mensajes inválidos y la creación de particiones de entrenamiento y validación. No se documentan el número de tokens de entrenamiento, la composición exacta del dataset, la configuración de LoRA (rango, alpha, target modules), la duración del entrenamiento ni el uso de técnicas de alineación adicionales como RLHF o DPO. El dataset es privado y no está incluido en el repositorio.
+El proceso descrito por el autor consta de cuatro pasos: preparacion de ejemplos conversacionales, limpieza y organizacion del dataset, ajuste fino con Unsloth y Hugging Face TRL, y guardado del checkpoint. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la duracion del entrenamiento, los hiperparametros (LR, epochs, LoRA vs. full fine-tune) ni si se aplico RLHF o DPO. El dataset subyacente no se incluye en el repositorio por motivos de privacidad. El enfasis esta en ensenar patrones de estilo a traves de ejemplos, en lugar de depender de un system prompt largo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y tagalo, con un registro marcadamente informal.
-- Reproducción de un estilo personal concreto: humor, muletillas y patrones de respuesta del autor del modelo.
-- Mantenimiento de conversaciones multiturno sencillas, siempre dentro de los límites de contexto del modelo base.
-- Generación de respuestas breves y coloquiales, en lugar de salidas formateadas o estructuradas.
-- Capacidad multilingüe limitada a los dos idiomas declarados; el resto de idiomas del modelo base puede degradarse tras el ajuste.
-- Soporte de tool calling / function calling: no documentado en la model card. Aunque Qwen2.5-3B-Instruct lo soporta de serie, un ajuste LoRA sobre un dataset casual puede haber reducido esta capacidad.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Modo thinking, visión, audio u otras modalidades: no disponibles.
-- Uso como punto de partida para nuevos ajustes LoRA sobre un estilo ya definido.
+- Generacion de texto conversacional en ingles y taglish, con registro informal.
+- Imitacion de estilo personal: humor, bromas, jerga y expresiones coloquiales.
+- Conversacion multi-turno mediante plantilla de chat (chat template) de Qwen.
+- Capacidades heredadas del modelo base en razonamiento basico, codigo y matematicas, aunque no validadas ni garantizadas tras el fine-tune.
+- Soporte de tool calling / function calling: no documentado para este fine-tune; el modelo base Qwen2.5-Instruct lo soporta, pero el ajuste de estilo puede degradarlo.
+- Capacidades de agente y razonamiento multi-paso: no documentadas ni evaluadas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes con personalidad: sirve para construir un chatbot de demo cuyo tono sea casual y con humor, sin necesidad de diseñar todo el prompt de sistema desde cero.
-- Investigación sobre destilación de estilo: permite estudiar hasta qué punto un LoRA de 3B puede capturar rasgos idiosincrásicos de escritura a partir de un corpus personal reducido.
-- Generación de diálogos de ejemplo: útil para crear corpus sintéticos de conversaciones informales en inglés y tagalo con fines de prueba.
-- Atención al cliente informal en mercados filipinos: podría emplearse como base para un asistente en tagalo de registro coloquial, siempre que se reentrene con datos corporativos y se validen sesgos y calidad.
-- Base para ajustes posteriores: al estar publicado en safetensors y con licencia Apache 2.0, se puede reutilizar como checkpoint inicial de un LoRA específico de dominio.
-- Pruebas de pipelines de despliegue: por su tamaño reducido resulta cómodo para validar infraestructura de inferencia (vLLM, TGI, llama.cpp, Ollama) antes de escalar a modelos mayores.
-- Reproducción de flujos Unsloth + TRL: el repositorio sirve como referencia práctica de un ciclo completo de QLoRA, desde el preprocesado de chats hasta la publicación del modelo fusionado.
+- Prototipo de bot de Discord: el modelo esta pensado explicitamente para este escenario; su estilo casual y su tono humoristico encajan con comunidades informales, cargandolo con transformers y un prompt de sistema minimo.
+- Experimentacion con personalidad conversacional: util para investigadores que quieran medir cuanto estilo se transfiere con un SFT ligero sobre un modelo de 3 B, comparando respuestas antes y despues del ajuste.
+- Chat informal en ingles y taglish: para demos dirigidas a usuarios filipinos o bilingues, donde el registro coloquial importa mas que la precision factual.
+- Banco de pruebas de pipelines de fine-tuning: sirve como caso de estudio reproducible del flujo Unsloth + TRL (preparacion de datos, entrenamiento, guardado e inferencia) para quien aprende a adaptar modelos.
+- Generacion de dialogos sinteticos con tono informal: para aumentar datasets de estilo conversacional en tareas de aumentacion de datos, siempre con revision humana.
+- Evaluacion de deriva (drift) estilistica: comparar el modelo ajustado con Qwen2.5-3B-Instruct para estudiar como el SFT sobre datos personales afecta a la coherencia y a la factualidad.
+- Demo educativa de inferencia local: con 3 B de parametros, puede ejecutarse en GPUs de consumo para talleres o tutoriales sobre despliegue de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ningún otro conjunto, y tampoco se ofrecen comparaciones con el modelo base. No se han inventado cifras en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el modelo no ha sido evaluado de forma independiente y que el rendimiento en benchmarks estandar puede no reflejar su capacidad para imitar una personalidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16/bf16: alrededor de 6,2 GB solo para los pesos, más caché KV y overhead; en la práctica conviene disponer de 10-12 GB para inferencia cómoda con contextos largos.
-- VRAM estimada en 8 bits: aproximadamente 3,5-4 GB de pesos.
-- VRAM estimada en 4 bits (GGUF Q4_K_M o similar): alrededor de 2 GB de pesos, lo que permite ejecución en GPU de gama de entrada con 4-6 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y tarjetas profesionales como A100 o H100 para despliegues con batching alto. En el extremo bajo, una T4 de 16 GB o una RTX 3050 de 6 GB con cuantización de 4 bits son suficientes para pruebas.
-- Compatibilidad con GPU de consumo: sí. Es un modelo de 3B, por lo que cabe sin problema en GPU de consumo recientes con cuantización de 4 u 8 bits, y en fp16 en tarjetas de 12 GB o más.
-- Opciones de despliegue: transformers (librería declarada en el repositorio), vLLM, TGI, llama.cpp y Ollama tras convertir los pesos a GGUF, además de LM Studio. El tag endpoints_compatible sugiere compatibilidad con Inference Endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de tokens por segundo ni de latencia en la información proporcionada.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 6,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 8-10 GB para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: unos 3,5-4 GB de pesos; en 4 bits (si se genera una version GGUF/AWQ, no publicada): unos 2 GB de pesos.
+- GPU recomendadas: A100 40/80 GB o H100 para servir en produccion con batching; L40S o RTX A6000 como alternativas de gama profesional.
+- GPU de consumo: cabe en RTX 4090 (24 GB), RTX 4080 (16 GB), RTX 3090 (24 GB) e incluso en GPUs de 8 GB con cuantizacion de 4 u 8 bits.
+- Opciones de despliegue: transformers (ruta documentada por el autor), text-generation-inference (el repo incluye el tag endpoints_compatible), vLLM y llama.cpp/Ollama previa conversion a GGUF (no se distribuye GGUF oficial).
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-Los datos de las alternativas proceden de sus respectivas fichas oficiales; no se dispone de evaluaciones comparativas directas con Robby.
-
-| Modelo | Parámetros | Contexto | Licencia | Benchmarks publicados | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Robby (itsrenzosamaaa/robby-chat-model) | 3,09 mil millones | No especificado en la model card (base Qwen2.5-3B: 32.768 tokens) | Apache 2.0 | No | Hugging Face, safetensors |
-| Qwen2.5-3B-Instruct | 3,09 mil millones | 32.768 tokens (ampliable con YaRN) | Apache 2.0 | Sí, en su ficha oficial | Hugging Face, múltiples cuantizaciones |
-| Llama-3.2-3B-Instruct | 3,21 mil millones | 128.000 tokens | Llama 3.2 Community License | Sí, en su ficha oficial | Hugging Face, gated |
-| Phi-3.5-mini-instruct | 3,8 mil millones | 128.000 tokens | MIT | Sí, en su ficha oficial | Hugging Face |
+| Robby Chat Model | ~3,09 B | No disponible | Fine-tune de estilo/personalidad | Apache-2.0 | Hugging Face (81 descargas) |
+| Qwen2.5-3B-Instruct (base) | ~3,09 B | 32.768 tokens (segun el modelo base) | Asistente general instruido | Apache-2.0 | Hugging Face, ampliamente adoptado |
+| Qwen2.5-1.5B-Instruct | ~1,5 B | 32.768 tokens (segun el modelo base) | Asistente general mas ligero | Apache-2.0 | Hugging Face |
+| Llama-3.2-3B-Instruct | ~3,2 B | 128.000 tokens (segun el modelo base) | Asistente general instruido | Llama 3.2 Community License | Hugging Face (requiere aceptar licencia) |
 
-La diferencia principal de Robby frente a estas alternativas no es de rendimiento bruto, sino de propósito: es un ajuste de estilo sobre Qwen2.5-3B, sin evaluación pública, mientras que los tres modelos comparados son checkpoints instruct generalistas con documentación extensa y benchmarks publicados.
+La comparacion relevante es contra el propio modelo base: Robby sacrifica generalidad y factualidad a cambio de estilo conversacional, sin mejoras medibles en razonamiento ni en contexto. Frente a Llama-3.2-3B-Instruct, ofrece una licencia mas permisiva (Apache-2.0 frente a la licencia comunitaria de Meta), pero carece de evaluaciones publicadas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y personal: el propio autor advierte de que no representa necesariamente su forma de actuar en cualquier situación y que las respuestas son generadas por IA.
-- Sin benchmarks: no existe ninguna evaluación objetiva de calidad, razonamiento, código o matemáticas para este checkpoint.
-- Dataset privado: no se puede auditar la composición de los datos de entrenamiento, lo que impide estimar sesgos o evaluar riesgos de fuga de información personal procedente de los chats exportados.
-- Riesgo de sobreajuste al estilo: un LoRA entrenado sobre conversaciones personales puede degradar capacidades generales del modelo base (olvido catastrófico), especialmente en razonamiento y seguimiento de instrucciones estructuradas.
-- Tool calling, agentes y modos de razonamiento: no documentados; no se debe asumir que funcionan aunque el modelo base los soporte.
-- Idiomas: el ajuste se limita a inglés y tagalo, con posible degradación en otros idiomas que Qwen2.5-3B sí cubre.
-- Contexto: no se especifica en esta variante; conviene verificar experimentalmente el comportamiento más allá de los 32.768 tokens del modelo base.
-- Alucinaciones: no hay ninguna medida de mitigación documentada, por lo que el riesgo de generar información falsa con seguridad es alto.
-- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5 conviene revisar los términos del modelo base y citar correctamente la procedencia.
-- Adopción nula: 0 descargas y 1 like en el momento de la consulta, sin issues ni discusiones públicas que permitan contrastar experiencias de uso.
+- Modelo experimental de uso personal: el autor lo describe como no apto como asistente de produccion de proposito general.
+- Riesgo alto de respuestas repetitivas, inconsistentes, inexactas o contextualmente inapropiadas.
+- La imitacion de estilo no garantiza precision factual ni razonamiento solido; el fine-tune puede degradar capacidades del modelo base.
+- Sesgos: el dataset proviene de conversaciones personales y no se distribuye; no hay analisis de sesgos ni de toxicidad. Es probable que el modelo reproduzca sesgos, jerga y opiniones del autor.
+- Riesgo de memorizacion: el autor advierte que no se garantiza que las salidas excluyan informacion memorizada durante el entrenamiento, lo que plantea riesgos de privacidad si se publica como servicio.
+- Cobertura idiomatica limitada a ingles y taglish; el rendimiento en castellano no esta evaluado ni se declara soportado.
+- Licencia Apache-2.0 declarada, pero el autor recomienda revisar la licencia del modelo base y los derechos sobre los datos de entrenamiento antes de redistribuir o usar comercialmente.
+- No se publican versiones cuantizadas, benchmarks ni mediciones de latencia; cualquier uso en produccion requeriria evaluacion propia.
+- El repositorio de 12,4 GB puede contener checkpoints intermedios o pesos en precision completa, lo que incrementa los requisitos de almacenamiento y transferencia.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/itsrenzosamaaa/robby-chat-model
-- Modelo base utilizado: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit
-- Qwen2.5-3B-Instruct (modelo original de Qwen): https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Repositorio de Hugging Face TRL: https://github.com/huggingface/trl
-- Informe técnico de Qwen2.5: https://arxiv.org/abs/2412.15115
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante para este modelo. Los resultados devueltos correspondían a páginas sin relación alguna (PotPlayer, Yandex, caracteres franceses, plataformas de segunda mano y 7-Zip), por lo que no se incluyen.
+- Modelo en Hugging Face: https://huggingface.co/itsrenzosamaaa/robby-chat-model
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct
+- Organizacion Qwen: https://huggingface.co/Qwen
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Hugging Face TRL: https://github.com/huggingface/trl
+- Hugging Face (plataforma): https://huggingface.co/

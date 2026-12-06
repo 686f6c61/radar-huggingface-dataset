@@ -2,97 +2,91 @@
 
 ## Resumen
 
-Cortex-ai es un repositorio publicado en Hugging Face por la organizacion Frankenstein-Labs bajo el identificador `Frankenstein-Labs/Cortex-ai`. En el momento de la consulta, la model card asociada esta practicamente vacia: su unico contenido es el bloque de metadatos con `license: apache-2.0`, sin cuerpo de texto, sin descripcion del modelo, sin arquitectura declarada y sin pipeline asignado. El repositorio acumula 0 descargas y 0 likes, y sus unicos tags son `license:apache-2.0` y `region:us`.
+Cortex-ai es un checkpoint de generación de texto publicado por Frankenstein-Labs bajo arquitectura `deepseek_v4` y distribuido en formato safetensors a través de Hugging Face. El modelo declara 1,65 billones de parámetros totales (1.650.497.936.906 según los metadatos de safetensors) y un tamaño de repositorio de 892,8 GB, lo que lo sitúa en la categoría de modelos frontera de gran escala. Su model card lo presenta como una herramienta orientada al aprendizaje, la generación de código, el desarrollo web y la asistencia técnica para estudiantes, desarrolladores noveles e investigadores.
 
-Esto significa que no hay informacion publica verificable sobre el problema que resuelve, su arquitectura, su tamano, su ventana de contexto, sus idiomas o el formato de sus pesos. La fecha de creacion y de ultima actualizacion registradas son identicas (2026-09-16T14:27:58Z), lo que indica que no ha habido actividad posterior a la publicacion inicial, y ademas esa marca temporal es posterior a la fecha habitual de referencia, un indicio de posible repositorio de prueba, placeholder o metadato anomalo.
+El modelo se apoya en el checkpoint `deepseek-ai/DeepSeek-V4-Pro-0813` como base declarada, y la model card indica que el autor está construyendo pesos propios de CORTEX en paralelo, con una arquitectura descrita como RMSNorm, RoPE, GQA y SwiGLU, y un pipeline de entrenamiento separado del checkpoint distribuido. Es relevante ahora porque combina una licencia permisiva (MIT) con etiquetas de compatibilidad con endpoints y cuantización FP8 de 8 bits, lo que facilita su despliegue en infraestructuras propias, aunque el tamaño real exige hardware de varios aceleradores.
 
-Por tanto, esta ficha no puede evaluar el modelo en terminos tecnicos: se limita a documentar de forma explicita que los datos necesarios para una evaluacion (parametros, contexto, cuantizaciones, benchmarks, requisitos de hardware) no estan disponibles en la informacion proporcionada. Cualquier afirmacion sobre sus capacidades seria especulativa y no debe usarse para decidir su adopcion en produccion.
+La información pública disponible es limitada: 85 descargas y 2 likes en el momento de la consulta, sin resultados de benchmarks publicados ni detalles sobre el dataset de entrenamiento del checkpoint principal. La model card mezcla la descripción del modelo distribuido con la hoja de ruta de un ecosistema (CORTEX Engine, CORTEX IDE, CORTEX Cloud) que aún está en diseño, por lo que conviene distinguir entre lo publicado y lo planificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se confirma que sea un modelo MoE) |
+| Arquitectura | deepseek_v4 (transformer con atención, según tags); componentes declarados: RMSNorm, RoPE, GQA, SwiGLU |
+| Parametros totales | 1.650.497.936.906 (~1,65 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-
-Datos adicionales del repositorio: autor `Frankenstein-Labs`, ID `Cortex-ai`, URL publica `https://huggingface.co/Frankenstein-Labs/Cortex-ai`, 0 descargas, 0 likes, pipeline sin definir, tags `license:apache-2.0` y `region:us`, creado y actualizado el 2026-09-16T14:27:58Z.
+| Tipos de cuantizacion | 8-bit, FP8 (según tags) |
+| Idiomas soportados | fr, en, zh (según model card y tags) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (66 shards según la model card) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe arquitectura (transformer, MoE, SSM o hibrida), no indica numero de parametros, no menciona volumen de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares. Tampoco se declara ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, modos de razonamiento extendido, etc.).
+La arquitectura declarada es `deepseek_v4`, con atención multi-cabeza con consultas agrupadas (GQA), normalización RMSNorm, codificación posicional rotatoria (RoPE) y activación SwiGLU. La model card menciona que el repositorio incluye un pipeline propio de construcción de pesos CORTEX con módulos de modelo, tokenizer, entrenamiento, datasets y evaluación, validado con 28 tests, y un modelo de desarrollo `cortex-dev-1` de aproximadamente 175 millones de parámetros. Ese pipeline se describe como completamente separado del checkpoint distribuido y no lee ni modifica los 66 shards.
 
-Los resultados de la busqueda web realizada no aportan informacion tecnica sobre este repositorio: todas las referencias devueltas corresponden a la novela *Frankenstein; or, The Modern Prometheus* de Mary Shelley, a la figura del monstruo de Frankenstein o a adaptaciones cinematograficas, y no guardan relacion con el modelo. No existe, por tanto, documentacion externa contrastable.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o decodificación especulativa sobre el checkpoint principal. La model card indica que el modelo base es `deepseek-ai/DeepSeek-V4-Pro-0813`, pero no detalla el proceso de ajuste o destilación que produce este checkpoint. Tampoco se documentan innovaciones técnicas adicionales más allá de las mencionadas.
 
 ## Capacidades
 
-No hay evidencia publicada de ninguna capacidad. A continuacion se enumeran las capacidades cuya presencia no puede confirmarse ni descartarse con la informacion disponible:
-
-- Generacion de texto: no confirmada; no hay ejemplos, demos ni descripcion de tareas.
-- Razonamiento, matematicas y generacion de codigo: no confirmadas.
-- Capacidades de vision o audio: no confirmadas; no se declara modalidad de entrada o salida.
-- Soporte de tool calling o function calling: no confirmado; la model card no menciona plantillas de chat ni formato de herramientas.
-- Soporte de agentes o razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no confirmadas; el campo de idiomas no esta definido en el repositorio.
-- Modo de razonamiento explicito (*thinking mode*): no confirmado.
-- Longitud de contexto utilizable: no confirmada; se desconoce incluso si el artefacto contiene pesos entrenados.
+- Generación de texto general y razonamiento técnico.
+- Generación de código: funciones, módulos y programas completos a partir de descripciones.
+- Desarrollo web: HTML, CSS, JavaScript, APIs y aplicaciones web.
+- Ingeniería de software: diseño de estructura, selección de componentes y documentación de bases de código.
+- Análisis de código: lectura de proyectos, mapeo de arquitectura y explicación de componentes.
+- Depuración: localización de causas de errores, explicación y corrección.
+- Asistencia al aprendizaje: enseñanza paso a paso de programación.
+- Preparación de exámenes y material de repaso.
+- Soporte para proyectos personales, académicos y de estudiante.
+- Codificación de mensajes con modos de pensamiento (`thinking_mode="thinking"`) mediante el módulo `encoding_dsv4`.
+- Soporte multilingüe declarado en francés, inglés y chino.
+- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas, porque se desconocen el tamano, la modalidad, el contexto, el rendimiento y la propia naturaleza del artefacto (los pesos podrian no estar subidos). Los escenarios siguientes son condicionales y solo tendrian sentido si se verificase previamente que el repositorio contiene un modelo de lenguaje funcional; se incluyen unicamente para orientar la evaluacion posterior y no deben interpretarse como recomendaciones de uso.
-
-- Atencion al cliente automatizada: solo seria viable si se confirmase una ventana de contexto suficiente para conversaciones multi-turno y una licencia compatible; la licencia apache-2.0 permitiria uso comercial, pero la ausencia de datos de contexto impide estimar la calidad en dialogos largos.
-- Asistente de codigo integrado en IDE: requeriria verificar soporte de instrucciones, calidad en lenguajes concretos y un formato de pesos cargable por servidores de inferencia; ninguno de estos extremos esta documentado.
-- Clasificacion y extraccion de informacion en documentos: exigiria conocer la longitud de contexto y el comportamiento en idiomas distintos del ingles; el campo de idiomas esta vacio.
-- Generacion de resumenes en pipelines de datos: dependeria del throughput real del modelo, dato no publicado.
-- Prototipado en cuadernos locales: solo seria posible si existiesen pesos en formatos eficientes (GGUF, AWQ, GPTQ); no se declara ningun formato de pesos.
-- Evaluacion comparativa interna frente a modelos de referencia: imposible sin resultados de benchmarks ni especificacion de parametros.
-- Uso como componente de un agente con tool calling: no confirmado; no hay plantilla de chat ni documentacion de formato de herramientas.
+- Asistencia a estudiantes de programación: el modelo puede explicar conceptos paso a paso y adaptarse al ritmo del alumno, según declara la model card, lo que lo hace adecuado para plataformas educativas con conversaciones multi-turno.
+- Generación de código en proyectos académicos: a partir de una descripción funcional, el modelo escribe funciones y módulos completos, útil en entornos de aprendizaje y prototipado rápido.
+- Desarrollo web: construcción y mantenimiento de HTML, CSS, JavaScript y APIs, adecuado para equipos pequeños que necesitan acelerar la creación de aplicaciones web.
+- Análisis y documentación de bases de código: el modelo puede leer un proyecto, mapear su arquitectura y explicar cómo encajan las partes, lo que facilita la incorporación de nuevos desarrolladores.
+- Depuración asistida: localización de la causa raíz de errores y propuesta de correcciones, útil en flujos de revisión de código y soporte técnico.
+- Preparación de material de repaso y exámenes: generación de resúmenes, preguntas y explicaciones a partir de material de curso, orientado a estudiantes y docentes.
+- Asistencia técnica en soporte al desarrollador: respuesta a preguntas de ingeniería cotidianas para desbloquear a programadores en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion, y tampoco se dispone de cifras de latencia o throughput que permitan situar el modelo frente a alternativas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Sin conocer el numero de parametros ni la arquitectura, no es posible estimar la VRAM necesaria, el numero de GPU requeridas ni el encaje en tarjetas de consumo:
-
-- VRAM estimada para inferencia: no disponible (depende de un tamano de modelo desconocido).
-- GPU recomendadas (A100, H100, RTX 4090 u otras): no disponible.
-- Viabilidad en GPU de consumo: no determinable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM): no confirmadas; no se declara formato de pesos compatible con ninguno de estos servidores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio ocupa 892,8 GB en disco y el checkpoint completo requiere varios aceleradores según la model card.
+- GPU recomendadas: la model card indica que se necesitan varios aceleradores y una pila de software reciente; no se especifican modelos concretos (A100, H100, etc.).
+- Compatibilidad con GPU de consumo: no es viable cargar el checkpoint completo en una GPU de consumo; la model card no menciona opciones de cuantización para este fin.
+- Opciones de despliegue: Transformers con `device_map="auto"`; descarga mediante `huggingface_hub` con `hf_xet`; etiqueta `endpoints_compatible`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el numero de parametros, la arquitectura, la modalidad y la tarea del modelo, no es posible identificar alternativas de la misma categoria ni establecer una comparacion significativa.
-
-| Criterio | Cortex-ai | Alternativa 1 | Alternativa 2 | Alternativa 3 |
+| Modelo | Parámetros totales | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Parametros | no disponible | no disponible | no disponible | no disponible |
-| Longitud de contexto | no disponible | no disponible | no disponible | no disponible |
-| Rendimiento en benchmarks | no disponible | no disponible | no disponible | no disponible |
-| Licencia | apache-2.0 | no disponible | no disponible | no disponible |
-| Disponibilidad de pesos | no confirmada | no disponible | no disponible | no disponible |
+| Cortex-ai (Frankenstein-Labs) | ~1,65 B | no disponible | MIT | Hugging Face, 85 descargas |
+| DeepSeek-V4-Pro-0813 (modelo base declarado) | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: el repositorio no contiene mas que el bloque de licencia, por lo que no existe documentacion de uso, limitaciones, sesgos ni datos de entrenamiento. No se puede auditar el origen de los datos ni el proceso de alineacion.
-- Sesgos conocidos: no disponibles; no se han publicado evaluaciones de sesgo, toxicidad o equidad.
-- Riesgo de alucinacion: no evaluable; no hay benchmarks ni evaluaciones humanas publicadas.
-- Limitaciones de contexto o idioma: no disponibles; el campo de idiomas no esta definido y se desconoce la ventana de contexto.
-- Licencia: apache-2.0 permite uso comercial y modificacion, siempre que se conserven los avisos de copyright y licencia y se documenten los cambios; la licencia no incluye garantias. Debe verificarse ademas que el repositorio no incorpore materiales de terceros con condiciones distintas, algo que no puede comprobarse sin pesos ni documentacion.
-- Ausencia de validacion por la comunidad: 0 descargas y 0 likes implican que no hay retroalimentacion, informes de errores ni casos de exito documentados.
-- Marca temporal anomala: la fecha registrada (2026-09-16) es posterior a las fechas habituales de referencia, lo que refuerza la hipotesis de repositorio de prueba, plantilla o metadato incorrecto.
-- No apto para produccion sin verificacion previa: no se debe integrar en ningun sistema critico hasta confirmar que contiene pesos funcionales, conocer su tamano y ejecutar evaluaciones propias.
+- La model card no documenta sesgos conocidos del modelo; al ser un modelo de gran escala, es previsible que herede sesgos de sus datos de entrenamiento, pero no se aporta evidencia concreta.
+- Riesgo de alucinación: no cuantificado en la información disponible; la model card no incluye evaluaciones de fidelidad factual.
+- Limitaciones de contexto e idioma: la longitud de contexto no está especificada; los idiomas declarados son francés, inglés y chino, sin datos sobre cobertura o calidad en otros idiomas.
+- Restricciones de licencia: la licencia es MIT, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base `deepseek-ai/DeepSeek-V4-Pro-0813`, cuyos términos no se detallan en la información disponible.
+- El checkpoint completo ocupa 892,8 GB y requiere varios aceleradores; no es desplegable en hardware de consumo.
+- La model card mezcla el modelo publicado con componentes en diseño (CORTEX Engine, CORTEX IDE, CORTEX Cloud) y con un pipeline de pesos propios de ~175 M de parámetros que no ha completado entrenamientos largos; no debe confundirse el rendimiento de ese pipeline con el del checkpoint distribuido.
+- No se han publicado benchmarks ni evaluaciones de calidad de generación de código para este checkpoint.
+- El número de descargas (85) y likes (2) es bajo, lo que limita la validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Frankenstein-Labs/Cortex-ai
-- Pagina de la organizacion: https://huggingface.co/Frankenstein-Labs (no verificada en la informacion proporcionada)
-- Resultados de la busqueda web: no se ha encontrado ningun enlace relevante sobre el modelo. Las referencias devueltas corresponden a la novela de Mary Shelley y a adaptaciones audiovisuales (Wikipedia en frances e ingles, resumenes literarios y ficha de Netflix), sin relacion con el repositorio.
+- Hugging Face: https://huggingface.co/Frankenstein-Labs/Cortex-ai
+- Modelo base declarado: https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813
+- Paper referenciado en tags: arXiv 2606.19348 (no verificado en la información disponible)

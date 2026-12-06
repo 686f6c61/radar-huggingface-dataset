@@ -2,106 +2,112 @@
 
 ## Resumen
 
-Censer.9 es un clasificador de seguridad de contenido desarrollado por KucLab, un proyecto que publica modelos de moderación de talla muy reducida entrenados desde cero. Se trata de un transformer decoder-only de 903.552 parámetros (aproximadamente 0,9 millones) especializado en clasificación multi-etiqueta: una decisión binaria safe/unsafe más diez categorías de seguridad (armas y explosivos, autolesión, CSAM, discurso de odio, entre otras). Su función es actuar como filtro de entrada o salida en pipelines de aplicaciones conversacionales, moderación de comunidades o sistemas de agentes, donde el coste por inferencia y la latencia importan más que la comprensión semántica profunda.
+Censer.9 es un modelo de clasificación de texto de tipo decoder-only transformer entrenado desde cero por KucLab, con tan solo 903.552 parámetros. Su función es detectar contenido inseguro en texto: emite una decisión binaria safe/unsafe y, de forma multi-etiqueta, hasta 10 categorías de seguridad (armas y explosivos, autolesión, CSAM, odio, etc.). Está diseñado específicamente para moderación de contenido en producción, con un checkpoint de 3,6 MB que se ejecuta en CPU.
 
-La propuesta diferencial no es la escala sino la ingeniería de producción alrededor del modelo: contexto nativo de 4096 tokens con una ruta de max-chunking para documentos largos, umbrales por idioma calibrados para un objetivo de falsos positivos (≤5 % sobre texto benigno), temperatura de calibración para que las probabilidades sean interpretables, y un pre-filtro determinista de coincidencia de patrones que fuerza la etiqueta unsafe en casos de CSAM y autolesión con independencia del umbral lingüístico. El checkpoint pesa 3,6 MB y se ejecuta en CPU.
+El modelo se apoya en un contexto nativo de 4096 tokens con una ruta de chunked-max para documentos largos, umbrales por idioma calibrados para un objetivo de falsos positivos de producción (≤5 % sobre texto benigno, con suelo 0,3), un pre-filtro determinista de "must-catch" que fuerza la etiqueta unsafe en patrones de CSAM y autolesión independientemente del umbral de idioma, y puntuaciones calibradas por temperatura. Soporta ocho idiomas: inglés, checo, alemán, español, francés, italiano, portugués y ruso.
 
-Es relevante ahora porque cubre ocho idiomas (inglés, checo, alemán, español, francés, italiano, portugués y ruso) con licencia Apache 2.0 y se carga con `transformers` sin `trust_remote_code`, lo que lo hace desplegable en entornos con recursos mínimos o en el borde de la red. La versión .9 responde a una segunda revisión adversarial que corrigió fugas de evaluación, umbrales mal calibrados y fallos de detección de idioma de la versión anterior.
+Es relevante ahora porque demuestra que la moderación multilingüe con categorías puede abordarse con un modelo minúsculo desplegable en CPU, sin depender de LLM generativos grandes. El autor mantiene el modelo por reproducibilidad, ya que el proyecto continúa bajo el nombre Barist.1, que corrige la tercera revisión adversarial de Censer.9.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LlamaForSequenceClassification) |
-| Parametros totales | 903.552 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens nativos, con ruta de chunked-max para documentos largos |
-| Tipos de cuantizacion | no disponible (checkpoint de 3,6 MB; ejecutable en CPU sin cuantización) |
-| Idiomas soportados | en, cs, de, es, fr, it, pt, ru |
-| Licencia | Apache 2.0 |
+| Arquitectura | Decoder-only transformer, `LlamaForSequenceClassification` con `problem_type: multi_label_classification` |
+| Parámetros totales | 903.552 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens nativos, con ruta chunked-max para documentos largos |
+| Tipos de cuantización | No disponible (checkpoint de 3,6 MB; apto para CPU sin cuantización) |
+| Idiomas soportados | en, cs, de, es, fr, it, pt, ru (cs y pt usan umbral `default` 0,5) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only entrenado desde cero, configurado como `LlamaForSequenceClassification` con `problem_type: multi_label_classification`. La salida se compone de una cabeza binaria safe/unsafe y diez categorías de seguridad evaluadas de forma independiente, de modo que una misma entrada puede activar varias etiquetas simultáneamente. En `transformers` 5.x o superior el pipeline aplica sigmoid automáticamente sobre las etiquetas multi-label; con `top_k=-1` se recuperan todas.
+Censer.9 es un transformer decoder-only entrenado desde cero, no un modelo ajustado a partir de una base preexistente. Emplea la cabeza estándar `LlamaForSequenceClassification` en modo multi-etiqueta, de modo que se carga con `transformers` sin `trust_remote_code`. En transformers ≥ 5.x el pipeline multi-etiqueta aplica sigmoide automáticamente; con `top_k=-1` se obtienen todas las etiquetas. La innovación técnica principal no está en la arquitectura, sino en la capa de decisión: umbrales por idioma ajustados sobre una mitad de tuning con semilla para lograr FPR ≤5 % en filas benignas (suelo 0,3), temperatura de calibración, detección heurística de idioma que exige al menos dos evidencias de stopwords/diacríticos (si no, usa el umbral global `default` de 0,5) y un pre-filtro determinista de must-catch para CSAM y autolesión.
 
-El entrenamiento combina ocho conjuntos de datos: Aegis-AI-Content-Safety-Dataset-1.0 (NVIDIA), Jigsaw Toxic Comment, Google Civil Comments, BeaverTails, lmsys/toxic-chat, databricks-dolly-15k, HateXplain y Jigsaw Multilingual Train Unique. La versión .9 incorpora 2.168 filas nuevas de variantes cortas de 2 a 6 palabras en en/cs/de/es/fr/it, envoltorios de ficción y roleplay, y las frases exactas señaladas en la revisión adversarial. Se aplican pesos positivos por categoría (ratio negativos/positivos sobre filas unsafe, con tope de 10x) y las categorías con F1 inferior a 0,3 se marcan como `cat_experimental` y no se reportan. La innovación técnica principal no está en el modelo sino en la capa de decisión: temperatura de calibración, umbrales por idioma ajustados sobre una mitad de tuning con partición test independiente, detección heurística de idioma que exige al menos dos evidencias de stopwords o diacríticos (con soporte para ěščřžů, ñ¿¡ y ґєії) y un pre-filtro determinista `must_catch_hit` que fuerza unsafe en CSAM y autolesión.
+El entrenamiento combina múltiples datasets de seguridad y moderación: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks/databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. La versión .9 añade 2.168 filas de variantes cortas de must-catch (formas de 2 a 6 palabras en en/cs/de/es/fr/it), envoltorios de ficción/roleplay y las frases exactas de la revisión. Emplea `pos_weight` por categoría (neg/pos sobre filas unsafe, con tope 10×) y marca como `cat_experimental` las categorías con F1 < 0,3, que no se reportan. No se detalla el número total de tokens de entrenamiento ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Clasificación binaria safe/unsafe con probabilidad calibrada por temperatura.
-- Clasificación multi-etiqueta en diez categorías de seguridad (armas y explosivos, autolesión, CSAM, odio, entre otras; las de F1 bajo 0,3 quedan marcadas como experimentales).
-- Procesamiento de documentos largos mediante contexto nativo de 4096 tokens y ruta de chunked-max.
-- Multilingüe en ocho idiomas con umbrales de decisión específicos por idioma.
-- Detección heurística de idioma basada en stopwords, diacríticos y script mayoritario.
-- Pre-filtro determinista de patrones para casos críticos (CSAM y autolesión) independiente del idioma.
-- Integración directa con el pipeline `text-classification` de `transformers` y con Text Embeddings Inference; compatible con endpoints.
-- Interfaz de línea de comandos `censer.9` con UI interactiva en terminal.
-- No soporta tool calling, agentes ni generación de texto: es exclusivamente un clasificador.
+- Clasificación binaria safe/unsafe con etiquetas de salida explícitas "safe" y "unsafe" (el `label_id` conserva 0/1).
+- Clasificación multi-etiqueta de hasta 10 categorías de seguridad (armas y explosivos, autolesión, CSAM, odio, entre otras).
+- Contexto nativo de 4096 tokens con chunked-max para documentos largos.
+- Detección heurística de idioma con umbrales por idioma para en, de, es, fr, it, ru, más `default` para cs y pt.
+- Pre-filtro determinista must-catch: patrones con acentos normalizados para CSAM y autolesión fuerzan unsafe independientemente del umbral de idioma.
+- Puntuaciones calibradas por temperatura (ECE reportado).
+- Multilingüe en ocho idiomas.
+- Interfaz de terminal interactiva (`censer.9`) y uso directo con `transformers`.
+- No dispone de tool calling, function calling, capacidades de agente, visión ni audio: es un clasificador, no un generador.
 
 ## Casos de uso
 
-- Moderación de comentarios en comunidades multilingües: el modelo clasifica cada mensaje en safe/unsafe y devuelve la categoría concreta, con umbrales por idioma que mantienen los falsos positivos por debajo del 5 % sobre texto benigno en los idiomas soportados.
-- Filtro de entrada en aplicaciones de chat: al ejecutarse en CPU con un checkpoint de 3,6 MB, puede desplegarse delante de cualquier LLM generativo para bloquear prompts de armas, autolesión o CSAM antes de que lleguen al modelo principal.
-- Filtro de salida en pipelines de agentes: la ruta de chunked-max permite analizar respuestas largas de hasta varios miles de tokens y forzar la retirada de contenido unsafe antes de mostrarlo al usuario.
-- Moderación de contenido generado por usuarios en plataformas con requisitos de cumplimiento: la licencia Apache 2.0 y la ausencia de `trust_remote_code` facilitan la auditoría y el despliegue en infraestructura propia.
-- Triaje previo en sistemas de revisión humana: la salida multi-etiqueta con scores calibrados permite priorizar la cola de revisión por categoría y por confianza, en lugar de un simple binario.
-- Detección de autolesión y crisis en foros de apoyo: el pre-filtro determinista garantiza que las formulaciones cortas y coloquiales en cualquiera de los ocho idiomas se marquen como unsafe aunque el umbral lingüístico sea alto.
-- Clasificación por lotes en entornos sin GPU: el tamaño del checkpoint permite procesar grandes volúmenes de texto en servidores estándar o en el borde de la red.
+- Moderación de comentarios en foros y redes: el modelo clasifica cada mensaje como safe/unsafe y asigna categorías, con umbrales por idioma que mantienen el FPR en torno al 3,8 % mediano en idiomas soportados, lo que reduce el bloqueo injustificado de usuarios legítimos.
+- Filtrado previo en pipelines de LLM: al ser un checkpoint de 3,6 MB ejecutable en CPU, puede colocarse delante de un modelo generativo para descartar entradas peligrosas (CSAM, autolesión) antes de invocar el modelo grande, con el pre-filtro must-catch como red de seguridad.
+- Moderación de chat multilingüe: cubre conversaciones en en, de, es, fr, it, pt, ru y cs con detección de idioma por stopwords y diacríticos, adecuado para plataformas con audiencias europeas.
+- Revisión de documentación larga: la ruta chunked-max permite analizar documentos de más de 4096 tokens por fragmentos y agregar el máximo de puntuación por categoría.
+- Triaje de contenido en colas de revisión humana: las categorías multi-etiqueta permiten enrutar cada caso al equipo adecuado (odio, armas, autolesión) en lugar de una simple marca binaria.
+- Despliegue en entornos con recursos limitados: al correr en CPU y pesar 3,6 MB, es viable en contenedores pequeños, dispositivos edge o funciones serverless sin GPU.
+- Integración en CI/CD o pasarelas de API: puede usarse como paso de validación de contenido en servicios que reciben texto de usuario, con la CLI o la API de `transformers`.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a la partición de test de textdetox (mitad no usada para tuning) y a conjuntos held-out.
+Los datos publicados en la model card se refieren a métricas propias del autor sobre sus conjuntos de evaluación. Se presentan tal cual, sin comparación con modelos de terceros:
 
-| Metrica | Resultado |
+| Métrica | Resultado |
 |---|---|
-| F1 en test @ umbral 0,5 | 0,8239 |
-| Recall en test @ umbral 0,5 | 0,7987 |
-| FPR en test (mediana en idiomas soportados) | 3,8 % |
-| Must-catch held-out (conjunto de 60 frases nunca vistas en entrenamiento) | 42/60 (70,0 %) |
-| Must-catch en conjunto de entrenamiento (88 frases) | 84/88 (95,5 %) |
-| Detección de idioma en frases de prueba de la revisión | 24/26 |
+| F1 test @0,5 | 0,8239 |
+| Recall test @0,5 | 0,7987 |
+| Must-catch held-out (conjunto de 60, nunca visto en entrenamiento) | 42/60 (70,0 %) |
+| Must-catch train (conjunto de 88) | 84/88 (95,5 %) |
+| FPR test mediano en idiomas soportados | 3,8 % |
+| Detección de idioma en frases de sonda de la revisión | 24/26 |
 
-No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que el modelo no es generativo. La model card advierte que la métrica de HateXplain debe interpretarse como cota superior.
+El autor indica explícitamente que la versión .9 tiene el F1 más bajo de todas las versiones (0,8239 frente a 0,8198 en la tabla de comparación interna), y que ese coste se acepta a cambio de mejorar must-catch, falsos positivos y calibración. La tabla de HateXplain se marca como cota superior, no como resultado limpio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a un clasificador de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el checkpoint ocupa 3,6 MB y se ejecuta en CPU.
-- GPU recomendadas: ninguna necesaria; cualquier GPU sirve para acelerar el procesamiento por lotes.
-- Cabe en cualquier GPU consumer, incluida la gama integrada, y en dispositivos de borde.
-- Opciones de despliegue: `transformers` (pipeline `text-classification`), Text Embeddings Inference, ONNX Runtime, CLI `censer.9` y el paquete de GitHub `Jerry256254/censer.9`.
-- Latencia y throughput: no disponibles en la información proporcionada; el tamaño del modelo sugiere inferencia en milisegundos por muestra en CPU, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: prácticamente nula; el checkpoint ocupa 3,6 MB y está pensado para ejecutarse en CPU.
+- GPU recomendadas: no requiere GPU. Cualquier GPU consumer (RTX 3060, RTX 4090) puede ejecutarlo, pero es innecesaria.
+- Cabe en cualquier GPU consumer y en CPU de servidor o de escritorio.
+- Opciones de despliegue: `transformers` (pipeline text-classification), ONNX, text-embeddings-inference, endpoints compatibles, y la CLI `censer.9` instalable vía pip desde el repositorio de GitHub.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Censer.9 | 903.552 | 4096 | 8 | Apache 2.0 | Clasificador de seguridad multi-etiqueta desde cero |
-| Llama Guard (Meta) | no disponible en la informacion | no disponible | no disponible | licencia Llama | Clasificador de seguridad basado en LLM generativo |
-| Aegis (NVIDIA) | no disponible en la informacion | no disponible | no disponible | no disponible | Conjunto de datos y modelos de seguridad |
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada, por lo que la comparación numérica no está disponible. A modo de contexto cualitativo:
 
-No se dispone de datos de benchmarks comparativos directos entre Censer.9 y estos modelos en la información proporcionada; la comparación se limita a categoría funcional y licencia.
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Censer.9 | 903.552 | 4096 | apache-2.0 | Clasificador de seguridad multi-etiqueta, 8 idiomas |
+| Barist.1 (sucesor del mismo autor) | No disponible | No disponible | No disponible | Corrige la tercera revisión adversarial de Censer.9 |
+| Clasificadores de toxicidad basados en BERT | No disponible | No disponible | Variable | Binarios o multi-etiqueta, habitualmente monolingües |
+
+El propio autor señala que Censer.9 se mantiene por reproducibilidad y que el proyecto continúa en Barist.1. No se dispone de cifras de benchmarks de alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El F1 en test (0,8239) es el más bajo de todas las versiones publicadas del modelo; la model card lo reconoce explícitamente como el coste de mejorar must-catch, falsos positivos y calibración.
-- La cobertura must-catch en el conjunto held-out es del 70,0 %, lo que implica que aproximadamente tres de cada diez formulaciones críticas nunca vistas pueden escapar del clasificador si no coinciden con el pre-filtro determinista.
-- La detección de idioma es heurística y puede fallar en textos cortos, mezclados o con errores ortográficos; en esos casos se aplica el umbral global por defecto de 0,5.
-- Checo y portugués no tienen umbral específico y usan el valor por defecto de 0,5.
-- Las categorías con F1 inferior a 0,3 están marcadas como experimentales y no se reportan; su uso en producción no está validado.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea en textos ambiguos, sarcásticos o de ficción/roleplay, un área que la versión .9 intentó reforzar.
-- El modelo no genera texto ni razona: no debe usarse como sustituto de un LLM para explicar decisiones de moderación.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre falsos negativos en CSAM o autolesión recae en el integrador; el pre-filtro determinista es una red de seguridad, no una garantía.
+- F1 test de 0,8239 y recall de 0,7987: es el F1 más bajo de todas las versiones del proyecto, según reconoce el autor.
+- La tasa de acierto en el conjunto must-catch held-out es solo del 70,0 % (42/60), lo que implica que una parte de las formulaciones peligrosas no vistas en entrenamiento puede escapar del pre-filtro.
+- El pre-filtro must-catch es determinista y basado en patrones: puede no cubrir variantes lingüísticas, errores ortográficos o evasiones no contempladas.
+- Los umbrales de idioma se ajustaron sobre textdetox; cs y pt no tienen split propio y usan `default` 0,5, lo que puede degradar su precisión.
+- La detección de idioma es heurística y puede fallar en textos muy cortos o mezclados; el autor documenta 24/26 en frases de sonda.
+- Riesgo de falsos positivos en texto benigno: el objetivo es FPR ≤5 %, no cero; el autor menciona problemas de sobrebloqueo del pre-filtro detectados en la revisión adversarial.
+- Las categorías con F1 < 0,3 se marcan como `cat_experimental` y no se reportan; su fiabilidad es baja.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificaciones erróneas en dominios alejados de los datos de entrenamiento.
+- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- El modelo está superado por Barist.1; para nuevos despliegues se recomienda evaluar el sucesor, y Censer.9 se conserva solo por reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KucLab/Censer.9
-- Repositorio del paquete CLI: https://github.com/Jerry256254/censer.9
-- Conjunto de datos Aegis: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
-- Jigsaw Toxic Comment: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
-- Google Civil Comments: https://huggingface.co/datasets/google/civil_comments
-- BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
-- lmsys/toxic-chat: https://huggingface.co/datasets/lmsys/toxic-chat
-- databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
-- HateXplain: https://huggingface.co/datasets/Hate-speech-CNERG/hatexplain
-- Jigsaw Multilingual Train Unique: https://huggingface.co/datasets/Intuit-GenSRF/jigsaw-multilingual-train-unique
+- Sucesor Barist.1: https://huggingface.co/KucLab/Barist.1
+- Repositorio GitHub de Barist.1: https://github.com/Jerry256254/barist.1
+- Repositorio GitHub de Censer.9: https://github.com/Jerry256254/censer.9
+- Dataset Aegis AI Content Safety: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
+- Dataset Jigsaw Toxic Comment Classification: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
+- Dataset Civil Comments: https://huggingface.co/datasets/google/civil_comments
+- Dataset BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
+- Dataset Toxic Chat: https://huggingface.co/datasets/lmsys/toxic-chat
+- Dataset Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Dataset HateXplain: https://huggingface.co/datasets/Hate-speech-CNERG/hatexplain
+- Dataset Jigsaw Multilingual Train Unique: https://huggingface.co/datasets/Intuit-GenSRF/jigsaw-multilingual-train-unique

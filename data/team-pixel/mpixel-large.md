@@ -2,91 +2,86 @@
 
 ## Resumen
 
-MPIXEL-large es un modelo de lenguaje de dominio visual (pixel language model) desarrollado por Team-PIXEL, presentado en el artículo "Scaling Multilingual Pretraining of Pixel Language Models" (Kesen, Kunz, Malihi y Elliott, 2026). En lugar de tokenizar el texto en subpalabras, el modelo renderiza el texto como imagen y lo procesa con un Vision Transformer (ViT) con enmascaramiento tipo MAE. Esto elimina la dependencia de un vocabulario de tokens y permite tratar de forma homogénea lenguajes con sistemas de escritura muy distintos.
+MPIXEL-large es un modelo de lenguaje de dominio visual (pixel language model) desarrollado por Team-PIXEL que procesa texto renderizado como imagen en lugar de tokens discretos. Forma parte de la familia MPIXEL, presentada en el articulo "Scaling Multilingual Pretraining of Pixel Language Models" (arXiv 2610.29681), junto con la variante `mpixel-base` de 86M de parametros. El modelo resuelve el problema del preentrenamiento multilingue sin tokenizador, cubriendo dieciseis idiomas que abarcan diez sistemas de escritura distintos.
 
-El modelo forma parte de una familia de dos miembros: `mpixel-base` (86M parámetros) y `mpixel-large` (307M parámetros, 329.239.296 según los pesos en safetensors). Está preentrenado en dieciséis idiomas que abarcan diez sistemas de escritura, incluido el castellano. Su innovación principal es el renderizado adaptativo: bigramas de grafemas por defecto, un carácter por parche para chino, japonés y coreano, y palabra por palabra para árabe y hebreo.
+La innovacion central es el renderizado adaptativo: el texto se representa visualmente como bigramas de grafemas por defecto, pero el chino, japones y coreano se renderizan un caracter por parche, y el arabe y el hebreo palabra por palabra. Esto elimina la dependencia de vocabularios especificos por idioma y permite compartir una unica arquitectura entre escrituras muy dispares.
 
-Es relevante ahora porque propone una alternativa sin tokenizador a los modelos multilingües clásicos, con licencia Apache 2.0 y pesos abiertos. No obstante, conviene señalar que es un modelo base (encoder) sin cabeza generativa publicada y con cero descargas en Hugging Face en el momento de la ficha, lo que limita su uso directo en producción.
+Con 329 millones de parametros totales segun los pesos en safetensors (307M segun la model card), MPIXEL-large se posiciona como un encoder de representaciones textuales sin tokenizador, util para tareas de comprension y como base para fine-tuning. Es relevante ahora porque explora una via alternativa al tokenizador subword para el multilingue, un cuello de botella clasico en modelos que cubren escrituras no latinas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con preentrenamiento tipo MAE sobre texto renderizado como imagen |
-| Parametros totales | 329.239.296 (la model card indica 307M) |
+| Arquitectura | Vision Transformer (ViT) con preentrenamiento tipo MAE sobre texto renderizado (pixel language model) |
+| Parametros totales | 329.239.296 (307M segun model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de la model card devuelve 513 parches para dos frases) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras) |
+| Longitud de contexto | 513 parches de entrada en el ejemplo de la model card; longitud en caracteres depende del renderizado adaptativo |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en, uk, zh, hi, da, tr, fi, es, ko, ar, th, el, bn, vi, he, fa |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-MPIXEL-large es un encoder basado en Vision Transformer que opera sobre representaciones visuales del texto en lugar de secuencias de tokens. El texto se renderiza como imagen y se divide en parches; el modelo se preentrena con un objetivo de autoenmascaramiento tipo MAE (masked autoencoder), de forma análoga a los pixel language models previos de Team-PIXEL. La dimensión oculta es 768, según la forma de salida del ejemplo de la model card (`[2, 513, 768]`).
+MPIXEL-large es un transformer de vision entrenado con un objetivo de autoencoder enmascarado (MAE) sobre imagenes de texto renderizado. La entrada no son tokens sino parches visuales: el texto se dibuja en una imagen y se divide en parches que el ViT procesa. La dimension oculta es 768, coherente con la salida `torch.Size([2, 513, 768])` del ejemplo de uso. El modelo emplea renderizado adaptativo segun la escritura: bigramas de grafemas por defecto, un caracter por parche para CJK y palabra por palabra para arabe y hebreo.
 
-El preentrenamiento utiliza los corpus HuggingFaceFW/fineweb y HuggingFaceFW/fineweb-2, es decir, datos web multilingües a gran escala. La innovación técnica central es el renderizado adaptativo: bigramas de grafemas por defecto, un carácter por parche para chino, japonés y coreano, y segmentación por palabras para árabe y hebreo. No se detalla en la información disponible el número exacto de tokens de entrenamiento, la composición por idioma ni si se aplicaron etapas de RLHF o DPO; al tratarse de un modelo base, es previsible que no las incluya.
+El preentrenamiento se realizo sobre los datasets HuggingFaceFW/fineweb y HuggingFaceFW/fineweb-2, cubriendo los dieciseis idiomas declarados. La model card no especifica el numero exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO; al tratarse de un encoder con objetivo MAE, es esperable que no incluya alineamiento por preferencias, pero este dato no se confirma en la informacion disponible. La innovacion destacable es la tokenizacion libre (tokenization-free) con renderizado adaptativo por sistema de escritura.
 
 ## Capacidades
 
-- Codificación de texto multilingüe sin tokenizador, mediante representaciones visuales.
-- Extracción de representaciones contextuales (`last_hidden_state`) aptas para tareas downstream de clasificación, similitud o recuperación.
-- Cobertura de dieciséis idiomas y diez sistemas de escritura, incluidos alfabetos latino, cirílico, árabe, hebreo, devanagari, bengalí, griego, tailandés, hangul y hanzi.
-- Manejo adaptativo de escrituras sin separadores de palabra evidentes (chino, japonés, coreano) y de escrituras con direccionalidad derecha-a-izquierda (árabe, hebreo).
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta modo de pensamiento (thinking), visión general, audio ni generación de texto autónoma.
-- No se documenta una cabeza de modelado de lenguaje ni pipeline de generación en Hugging Face.
+- Codificacion de texto renderizado como imagen para obtener representaciones (`last_hidden_state`) utilizables en tareas posteriores.
+- Procesamiento multilingue en dieciseis idiomas y diez sistemas de escritura sin tokenizador especifico.
+- Manejo adaptativo de escrituras CJK (un caracter por parche) y semiticas como arabe y hebreo (palabra por palabra).
+- Base para fine-tuning en tareas de clasificacion, regresion o retrieval sobre representaciones.
+- No es un modelo generativo: no produce texto, por lo que no soporta generacion, tool calling ni agentes de forma nativa.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multimodales de vision general: no disponibles (la vision se usa solo para renderizar texto).
 
 ## Casos de uso
 
-- Clasificación de texto multilingüe: usar las representaciones del encoder como entrada a un clasificador ligero para detección de idioma, moderación o categorización de documentos en los dieciséis idiomas cubiertos, sin necesidad de mantener tokenizadores por lengua.
-- Similitud semántica y búsqueda: generar embeddings de frases para sistemas de recuperación (retrieval) multilingües donde consultas y documentos pueden estar en escrituras distintas.
-- Investigación en modelos sin tokenizador: servir de base para experimentos sobre robustness frente a erratas, ruido ortográfico y variaciones de escritura, al no depender de un vocabulario fijo.
-- Procesamiento de lenguas de bajos recursos con escrituras no latinas: aprovechar el renderizado adaptativo para bengalí, tailandés, griego o hebreo en tareas de etiquetado y análisis.
-- Análisis de documentos escaneados o capturas de texto: al operar sobre píxeles, el modelo es conceptualmente afín a pipelines donde el texto ya llega como imagen, aunque requiere validación empírica.
-- Extracción de características para modelos downstream: congelar el encoder y entrenar cabezas específicas (NER, análisis de sentimiento, detección de tópicos) sobre `last_hidden_state`.
-- Evaluación comparativa de representaciones visuales frente a modelos basados en subpalabras en entornos académicos.
+- Clasificacion de textos multilingues: usar las representaciones del encoder como features para un clasificador ligero, aprovechando la cobertura de dieciseis idiomas sin vocabularios separados.
+- Retrieval y busqueda semantica entre idiomas con escrituras distintas: el renderizado adaptativo permite indexar y comparar textos en arabe, chino o bengali con la misma arquitectura.
+- Investigacion en tokenizacion libre: servir de base para estudiar el impacto de eliminar el tokenizador subword en tareas descendentes.
+- Deteccion de idioma y escritura: las representaciones visuales pueden alimentar clasificadores de script o idioma en pipelines de preprocesado.
+- Moderacion de contenido en plataformas multilingues: fine-tuning sobre las representaciones para detectar contenido nocivo en idiomas de escritura no latina donde los tokenizadores estandar rinden peor.
+- Analisis de robustez ante ruido visual: evaluar como afectan perturbaciones de renderizado (fuentes, resolucion) a las representaciones, util en investigacion de robustez.
+- Base para modelos de traduccion o emparejamiento bilingue: combinar el encoder con cabeceras especificas para tareas de alineamiento entre idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de tareas downstream, y el artículo asociado no se ha podido consultar en detalle a partir de los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos (329M parámetros × 4 bytes), más activaciones y memoria del renderizador de imágenes.
-- VRAM estimada en fp16/bf16: en torno a 0,7 GB para pesos, con overhead adicional por las imágenes renderizadas de entrada.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente por tamaño; para lotes grandes o entrenamiento conviene A100 o H100.
-- Cabe holgadamente en GPU consumer, incluidas tarjetas de 8 GB, siempre que se ajuste el tamaño de lote.
-- Opciones de despliegue: `transformers` con el paquete `mpixel` (registro vía `mpixel.models.auto_register`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El coste incluye el renderizado de texto a imagen, que puede dominar el tiempo de preprocesado en CPU.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos (329M parametros), mas activaciones; en fp16 alrededor de 0,7 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (RTX 3050, RTX 4060, GTX 1660 y superiores), dado el reducido tamano del modelo.
+- GPU recomendadas para produccion: A100, H100 o L4 para alto throughput; RTX 4090 para experimentacion.
+- Opciones de despliegue: requiere el paquete `mpixel` y registro con las clases Auto de transformers; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MPIXEL-large | 329M | no disponible | Pixel LM (ViT + MAE), sin tokenizador | Apache 2.0 | Pesos en HF, 0 descargas |
-| MPIXEL-base | 86M | no disponible | Pixel LM (ViT + MAE), sin tokenizador | Apache 2.0 | Pesos en HF (misma familia) |
-| PIXEL (Team-PIXEL, trabajos previos) | no disponible en esta ficha | no disponible | Pixel LM monolingüe/multilingüe previo | no disponible | no disponible |
-| Modelos encoder multilingües basados en subpalabras (p. ej. familia XLM-R / mBERT) | no disponible en esta ficha | no disponible | Tokenización subword + transformer | variable | amplia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| MPIXEL-large | 329M | 513 parches | Pixel language model, tokenization-free, 16 idiomas | apache-2.0 |
+| mpixel-base | 86M | no disponible | Pixel language model, misma familia | apache-2.0 |
+| PIXEL (original) | no disponible | no disponible | Pixel language model monolingue/multilingue previo | no disponible |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los modelos citados se incluyen solo como referencia categórica.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin cabeza generativa: no produce texto de forma directa y requiere cabezas o adaptadores para tareas concretas.
-- Cero descargas y cero likes en Hugging Face en el momento de la ficha: ecosistema y validación externa prácticamente inexistentes.
-- Dependencia de un paquete propio (`mpixel`) para el procesado y el registro en `transformers`; no es plug-and-play con el pipeline estándar.
-- El renderizado a imagen introduce coste computacional adicional y posibles pérdidas de información (resolución, fuentes, antialiasing) que pueden afectar al rendimiento.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de representaciones poco fiables en dominios alejados de los datos web de preentrenamiento.
-- Sesgos heredados de FineWeb y FineWeb-2: dominancia del inglés y de ciertas variedades lingüísticas, posible infrarrepresentación de dialectos y registros formales.
-- Cobertura idiomática limitada a los dieciséis idiomas listados; no se garantiza generalización a otras lenguas o escrituras.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de benchmarks y de validación independiente desaconseja su adopción en producción sin evaluación propia.
-- No se documentan limitaciones de contexto ni de longitud máxima de entrada; conviene probar empíricamente el comportamiento con secuencias largas.
+- No es un modelo generativo: no puede producir texto ni mantener conversaciones; solo genera representaciones.
+- Requiere el paquete `mpixel` y un procesador especifico; no funciona con el pipeline estandar de transformers sin registro previo.
+- La longitud de contexto se mide en parches visuales, no en tokens; textos largos requieren renderizado en multiples imagenes o truncado.
+- El rendimiento depende de la calidad del renderizado (fuente, resolucion), lo que introduce una fuente de variabilidad ausente en modelos basados en tokens.
+- Cobertura limitada a dieciseis idiomas; idiomas fuera de la lista no estan soportados de forma declarada.
+- Riesgo de sesgos heredados de FineWeb y FineWeb-2, no evaluado en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantias ni evaluaciones de seguridad.
+- Solo 88 descargas y 0 likes en el momento de la consulta: ecosistema y validacion externa muy limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Team-PIXEL/mpixel-large
-- Repositorio del paquete y código: https://github.com/ilkerkesen/mpixel
-- Artículo: https://arxiv.org/abs/2610.29681
-- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Dataset de preentrenamiento multilingüe: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Hugging Face: https://huggingface.co/Team-PIXEL/mpixel-large
+- Paper: https://arxiv.org/abs/2610.29681
+- Repositorio: https://github.com/ilkerkesen/mpixel

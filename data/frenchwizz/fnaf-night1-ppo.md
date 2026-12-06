@@ -2,93 +2,87 @@
 
 ## Resumen
 
-FNAF-Night1-PPO es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) de la librería Stable-Baselines3 para jugar a una versión web personalizada de Five Nights at Freddy's. Lo publica el usuario Frenchwizz en Hugging Face y no se trata de un modelo de lenguaje, sino de un artefacto de política neuronal (CnnPolicy) que consume fotogramas RGB de 84x84x3 y emite acciones discretas sobre el entorno del juego. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+FNAF-Night1-PPO es un agente de aprendizaje por refuerzo entrenado con el algoritmo PPO (Proximal Policy Optimization) mediante la librería Stable-Baselines3. Lo desarrolla el usuario Frenchwizz y su objetivo es jugar de forma autónoma a un entorno personalizado de Five Nights at Freddy's, un videojuego de terror y gestión de recursos, implementado como entorno Gymnasium sobre una base web construida con Playwright y OpenCV. No se trata de un modelo de lenguaje, sino de una política neuronal convolucional que aprende a partir de fotogramas RGB.
 
-El modelo resuelve un problema muy acotado: superar la primera noche del juego (llegar a las 6:00 AM) en un entorno Gymnasium construido con Playwright y OpenCV, que captura la pantalla del navegador y la traduce a observaciones visuales. La política es una red convolucional que aprende directamente de píxeles, sin ingeniería de características manual. El espacio de acciones es discreto de tamaño 9 (esperar, puertas, luces, cambio de cámara y tres cámaras concretas).
+El agente resuelve un problema concreto: tomar decisiones secuenciales bajo incertidumbre y con recursos limitados (energía) durante la primera noche del juego. A partir de observaciones visuales de 84x84x3 píxeles, selecciona entre 9 acciones discretas (esperar, puertas, luces, cambio de cámara y cámaras concretas). Según la model card, logra sobrevivir la Noche 1 hasta las 6:00 AM con una recompensa total de 174,0 en 741 pasos.
 
-Su relevancia es limitada fuera del ámbito educativo y de experimentación con RL visual: sirve como ejemplo reproducible de entrenamiento PPO con observaciones de imagen en un entorno no trivial, y como referencia para quien quiera construir entornos Gymnasium sobre aplicaciones web. No es un modelo generativo ni tiene capacidades de texto, código o razonamiento general.
+Es relevante como ejemplo práctico de entrenamiento de RL visual sobre entornos personalizados no estándar, un caso poco frecuente en el ecosistema de Hugging Face, donde predominan los modelos de lenguaje. El repositorio ocupa 0,1 GB, cuenta con 77 descargas y no declara licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red convolucional (CnnPolicy de Stable-Baselines3) sobre observaciones 84x84x3 |
+| Arquitectura | Política CNN (`CnnPolicy`) sobre PPO (Stable-Baselines3) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (entrada: fotograma RGB de 84x84x3) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (artefacto de Stable-Baselines3, presumiblemente .zip; no confirmado) |
+| Formato de pesos | no disponible (artefacto de Stable-Baselines3, típicamente `.zip`) |
 
 ## Arquitectura y entrenamiento
 
-La política es una `CnnPolicy` de Stable-Baselines3, es decir, un extractor de características convolucional seguido de una cabeza de política y otra de valor, entrenado con PPO. La entrada son fotogramas RGB de 84x84x3 capturados del navegador mediante Playwright y procesados con OpenCV. El espacio de acciones es `Discrete(9)`: esperar/conservar energía, puerta izquierda, luz izquierda, puerta derecha, luz derecha, cambio de cámara, CAM 2B, CAM 4B y CAM 1A.
+El agente emplea PPO, un algoritmo de gradiente de política con recorte de la ratio de probabilidades para limitar actualizaciones destructivas, implementado en Stable-Baselines3. La política es una `CnnPolicy`, es decir, una red convolucional que procesa directamente los fotogramas RGB de 84x84x3 generados por el entorno y produce una distribución sobre 9 acciones discretas. El espacio de acciones incluye esperar/conservar energía, puerta y luz izquierda, puerta y luz derecha, cambio de cámara y las cámaras CAM 2B, CAM 4B y CAM 1A.
 
-No se dispone de información sobre el número de pasos de entrenamiento, la composición del dataset (en RL no hay dataset en el sentido habitual, sino interacciones con el entorno), hiperparámetros de PPO, función de recompensa ni si se aplicaron técnicas auxiliares como reward shaping, frame stacking o normalización de observaciones. Tampoco se documenta el número de entornos paralelos ni el tiempo de entrenamiento. La evaluación reportada indica que el agente sobrevivió la Noche 1 hasta las 6:00 AM con una recompensa total de 174.0 en 741 pasos.
+El entorno es personalizado: se construye sobre una versión web del juego mediante Playwright para la interacción y OpenCV para el procesamiento de la imagen. No se especifican en la información disponible el número de pasos de entrenamiento, la composición del dataset (generado por interacción), ni si se aplicaron técnicas adicionales como recompensas conformadas o currículo. Tampoco se detalla la configuración de hiperparámetros de PPO.
 
 ## Capacidades
 
-- Control visual directo: aprende una política de acción a partir de píxeles RGB sin características manuales.
-- Juego de Five Nights at Freddy's (Noche 1): gestiona puertas, luces, cambio de cámara y tres cámaras específicas.
-- Gestión de recursos: la acción de esperar/conservar energía sugiere que el agente aprende a administrar el consumo eléctrico del juego.
-- Toma de decisiones secuencial bajo incertidumbre parcial: el estado del juego no es completamente observable desde un único fotograma.
-- No soporta tool calling, function calling, agentes multi-paso generales, capacidades multilingües, visión general, audio ni modos de razonamiento explícito.
-- No es un modelo de propósito general: su competencia está acotada al entorno concreto para el que fue entrenado.
+- Control visual end-to-end: decide acciones directamente a partir de píxeles, sin extractores de características manuales.
+- Gestión de recursos: aprende a equilibrar el uso de puertas, luces y cámaras con el consumo de energía.
+- Navegación por cámaras: selecciona entre varias vistas de cámara (CAM 2B, CAM 4B, CAM 1A) y el cambio de cámara.
+- Supervivencia secuencial: mantiene una política estable durante episodios de cientos de pasos (741 pasos en la evaluación reportada).
+- No soporta tool calling, function calling, agentes multi-paso genéricos, capacidades multilingües ni modos de razonamiento tipo thinking; es un agente específico de una tarea.
+- No dispone de visión general ni audio: solo procesa fotogramas del entorno concreto.
 
 ## Casos de uso
 
-- Reproducción de experimentos de RL visual: sirve como referencia para entrenar PPO con `CnnPolicy` sobre observaciones de imagen y comparar curvas de aprendizaje con otras configuraciones.
-- Construcción de entornos Gymnasium sobre aplicaciones web: el uso de Playwright y OpenCV documenta un patrón replicable para automatizar tareas en interfaces web mediante RL.
-- Docencia y formación: ejemplo didáctico de un pipeline completo de RL (entorno, captura de pantalla, preprocesado, entrenamiento PPO y evaluación) con un resultado medible y verificable.
-- Investigación en agentes que operan interfaces gráficas: el agente demuestra que una política convolucional puede aprender a interactuar con una UI de juego a partir de píxeles.
-- Benchmark de algoritmos de RL: puede usarse como tarea de control para comparar PPO con otros algoritmos (A2C, DQN, SAC) en el mismo entorno.
-- Prototipado de sistemas de visión para juegos: el preprocesado con OpenCV y la captura con Playwright son reutilizables en proyectos de automatización de juegos o pruebas de UI.
-- Estudio de recompensas y reward shaping: la recompensa total de 174.0 en 741 pasos permite analizar cómo distintas formulaciones de recompensa afectan a la supervivencia.
+- Investigación en RL visual: servir como referencia reproducible de entrenamiento PPO con `CnnPolicy` sobre entornos no estándar, útil para comparar estabilidad y curvas de aprendizaje.
+- Docencia y divulgación: ejemplo didáctico de cómo envolver un juego web con Playwright y OpenCV para convertirlo en un entorno Gymnasium y entrenar un agente.
+- Pruebas de robustez de PPO: analizar el comportamiento del algoritmo ante observaciones visuales ruidosas y recompensas escasas en episodios largos.
+- Benchmarking de entornos personalizados: usar el agente como línea base para medir mejoras de nuevas variantes del entorno o de algoritmos alternativos (A2C, DQN, SAC discreto).
+- Automatización de pruebas de juego: el agente puede emplearse para generar trayectorias de juego y detectar fallos de implementación en la versión web del entorno.
+- Estudio de gestión de recursos bajo incertidumbre: el equilibrio energía-riesgo del juego es un banco de pruebas para políticas con restricciones de recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de evaluación es el resultado del autor en el entorno propio:
+La información disponible solo reporta el resultado de evaluación del propio agente:
 
 | Metrica | Valor |
 |---|---|
-| Noche superada | 1 (hasta las 6:00 AM) |
-| Recompensa total | 174.0 |
-| Pasos | 741 |
-| Algoritmo | PPO |
-| Politica | CnnPolicy (84x84x3) |
+| Noche completada | Noche 1 hasta las 6:00 AM |
+| Recompensa total | 174,0 |
+| Pasos del episodio | 741 |
 
-No hay comparación con otros agentes ni con modelos de referencia en la información proporcionada.
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con otros agentes sobre el mismo entorno.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; una `CnnPolicy` de 84x84x3 es una red convolucional pequeña, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con varios GB de VRAM (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; no se requiere A100 ni H100. Una RTX 3060 o superior es más que suficiente para inferencia.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU moderna; también podría ejecutarse en CPU para inferencia, aunque la latencia sería mayor.
-- Opciones de despliegue: Stable-Baselines3 (`PPO.load`) es la vía natural; el entorno requiere Playwright y OpenCV, y un navegador para la captura de pantalla. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles. Dependen del tiempo de captura de pantalla del navegador, que suele ser el cuello de botella, no la red neuronal.
+- VRAM estimada para inferencia: muy baja; una política CNN sobre 84x84x3 requiere típicamente menos de 1 GB, aunque no se dispone de una cifra oficial.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requieren A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060 o superiores; también puede ejecutarse en CPU para inferencia.
+- Opciones de despliegue: carga mediante Stable-Baselines3 (`PPO.load`) en Python; no aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles; dependen del coste de renderizado del entorno web con Playwright, que probablemente domina el tiempo por paso.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada otros agentes de RL publicados para este mismo entorno o para tareas equivalentes de FNAF. Como referencias conceptuales de la misma categoría (políticas PPO con CnnPolicy en Stable-Baselines3) podrían citarse los ejemplos de la documentación de Stable-Baselines3 y RL Baselines3 Zoo, pero no se dispone de datos comparativos concretos de rendimiento en este entorno.
+No disponible. En la información proporcionada no se identifican otros agentes PPO entrenados sobre entornos de Five Nights at Freddy's ni alternativas directamente comparables en parámetros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: el agente está entrenado solo para la Noche 1; no hay evidencia de que generalice a otras noches, niveles o variantes del juego.
-- Dependencia del entorno: la política asume el entorno web concreto construido con Playwright y OpenCV; cambios en la resolución, el renderizado o la UI pueden degradar el rendimiento.
-- Sin información sobre licencia: no se indica licencia, por lo que el uso comercial queda sin marco legal claro y no se recomienda sin consultar al autor.
-- Sin documentación de sesgos: al no ser un modelo de lenguaje, no aplican sesgos lingüísticos, pero sí puede heredar sesgos del entorno y de la función de recompensa (por ejemplo, priorizar la supervivencia sobre otras métricas).
-- Riesgo de sobreajuste al entorno: con una única evaluación reportada (una partida), no hay evidencia de robustez ni de varianza entre episodios.
-- Reproducibilidad limitada: no se publican hiperparámetros, semillas, número de pasos de entrenamiento ni código del entorno, lo que dificulta replicar el resultado.
-- Formato y tamaño del artefacto no confirmados: el repositorio figura con 0.0 GB y no se detalla el archivo de pesos, lo que puede indicar un repositorio vacío o incompleto en el momento de la consulta.
-- Sin soporte multilingüe ni de texto: no debe evaluarse como modelo de lenguaje ni usarse para tareas de NLP.
+- Especialización extrema: la política está entrenada únicamente para la Noche 1 del entorno concreto; no generaliza a otras noches, variantes del juego ni tareas distintas.
+- Dependencia del entorno: requiere la implementación web concreta con Playwright y OpenCV; cambios en la interfaz o en el renderizado pueden invalidar la política.
+- Licencia no disponible: no se declara licencia, lo que impide asumir permisos de uso comercial o redistribución.
+- Sin datos de entrenamiento: se desconocen hiperparámetros, número de pasos y semillas, lo que dificulta la reproducibilidad.
+- Riesgo de sobreajuste al entorno: el resultado de 174,0 de recompensa en 741 pasos corresponde a una única evaluación reportada; no hay evidencia de robustez estadística.
+- Sin soporte multilingüe ni de texto: no es adecuado para tareas de generación de lenguaje, razonamiento simbólico o visión general.
+- Posibles sesgos: al ser un agente de RL, puede explotar particularidades del entorno (reward hacking) en lugar de aprender la estrategia prevista.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Frenchwizz/FNAF-Night1-PPO
-- Stable-Baselines3 (librería): https://stable-baselines3.readthedocs.io/
-- PPO (paper original): https://arxiv.org/abs/1707.06347
+- Modelo en Hugging Face: https://huggingface.co/Frenchwizz/FNAF-Night1-PPO
+- Stable-Baselines3: https://github.com/DLR-RM/stable-baselines3
+- Gymnasium: https://gymnasium.farama.org/
 - Playwright: https://playwright.dev/
 - OpenCV: https://opencv.org/
-- Gymnasium: https://gymnasium.farama.org/
-- No se han encontrado en la información proporcionada enlaces a papers, blogs, repositorios o demos adicionales del autor.

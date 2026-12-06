@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "christianengel/agent-guard-32m",
+  "slug": "christianengel-agent-guard-32m",
+  "author": "christianengel",
+  "url": "https://huggingface.co/christianengel/agent-guard-32m",
+  "created_at": "2026-12-06T05:09:33.000Z",
+  "updated_at": "2026-12-06T05:11:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "guardrails",
+    "agent-security",
+    "ettin",
+    "long-context",
+    "transformers.js",
+    "webgpu",
+    "en",
+    "base_model:jhu-clsp/ettin-encoder-32m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-32m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32031746,
+  "parameters_human": "32.0M",
+  "storage_bytes": 418701527,
+  "storage_human": "419 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/ettin-encoder-32m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "Locked Zero-Leakage External Core (2,401 samples)",
+      "metric": "AUROC",
+      "value": 0.9736
+    },
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "Locked Zero-Leakage External Core (2,401 samples)",
+      "metric": "AUPRC",
+      "value": 0.9505
+    },
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "Locked Zero-Leakage External Core (2,401 samples)",
+      "metric": "Recall @ 1% FPR",
+      "value": 0.7038
+    },
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "Locked Zero-Leakage External Core (2,401 samples)",
+      "metric": "Macro F1",
+      "value": 0.8747
+    }
+  ],
+  "sources": []
+}

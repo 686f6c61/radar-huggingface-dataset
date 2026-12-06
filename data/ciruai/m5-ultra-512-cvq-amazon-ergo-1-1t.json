@@ -5,7 +5,7 @@
   "author": "ciruai",
   "url": "https://huggingface.co/ciruai/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T",
   "created_at": "2026-12-03T23:29:28.000Z",
-  "updated_at": "2026-12-05T16:34:44.000Z",
+  "updated_at": "2026-12-05T22:21:05.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,8 +22,8 @@
     "mixture-of-experts",
     "text-generation",
     "conversational",
-    "base_model:Amazon-FMR/Ergo-bf16",
-    "base_model:quantized:Amazon-FMR/Ergo-bf16",
+    "base_model:Amazon-FMR/Ergo",
+    "base_model:quantized:Amazon-FMR/Ergo",
     "license:other",
     "8-bit",
     "ciru_cvq",
@@ -37,7 +37,7 @@
   "storage_bytes": 973071385691,
   "storage_human": "973.1 GB",
   "context_length": null,
-  "base_model": "Amazon-FMR/Ergo-bf16",
+  "base_model": "Amazon-FMR/Ergo",
   "formats": [
     "safetensors"
   ],

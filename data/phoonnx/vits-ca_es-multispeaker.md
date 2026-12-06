@@ -2,94 +2,89 @@
 
 ## Resumen
 
-`vits-ca_es-multispeaker` es un modelo de sintesis de voz (text-to-speech) en catalan empaquetado en formato ONNX por Phoonnx para su uso con la libreria `phoonnx`. El modelo original fue entrenado por Projecte AINA y corresponde al checkpoint `projecte-aina/tts-ca-coqui-vits-multispeaker`, un sistema VITS multi-hablante derivado del ecosistema Coqui TTS. Phoonnx se limita a convertirlo a ONNX y a proporcionar la fontaneria de inferencia (gestion de voces, normalizacion de texto y fonemizacion) para Python y para el asistente OVOS.
+vits-ca_es-multispeaker es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Projecte AINA y empaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo convierte texto en catalán (ca-ES) a audio, tomando como entrada los caracteres del texto (graphemes) y produciendo una señal de voz. Es un modelo multispeaker, lo que significa que puede generar voces de varios hablantes distintos a partir del mismo conjunto de pesos.
 
-Se trata de un modelo acustico VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), una arquitectura end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial en entrenamiento. El resultado es sintesis directa de forma de onda a partir de texto, sin vocoder externo. Es un modelo compacto (el repositorio ocupa 0,1 GB), pensado para inferencia ligera en CPU o GPU modesta.
+La relevancia de este paquete radica en su formato: al estar exportado a ONNX y distribuido a través de phoonnx, se puede ejecutar en entornos Python y en el ecosistema OVOS sin necesidad de depender del framework original de Coqui. El repositorio ocupa aproximadamente 0,1 GB, lo que lo hace ligero y adecuado para despliegues en dispositivos con recursos limitados. Está publicado bajo licencia GPL-3.0, lo que condiciona su uso en productos propietarios.
 
-Su relevancia es acotada pero concreta: cubre la sintesis de voz en catalan (ca-ES) con multiples voces dentro de un stack open source (OVOS/phoonnx), lo que lo hace util para asistentes de voz, lectores de pantalla y aplicaciones de accesibilidad en catalan. La licencia GPL-3.0 condiciona fuertemente su uso comercial.
+El modelo se limita al catalán y no cubre otras lenguas, aunque su nombre incluya "es" (probablemente por la variante ca-ES). No se dispone de información sobre el número de parámetros, la longitud de contexto ni los datos de entrenamiento en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, encoder + prior variacional + decoder por flujos + discriminador adversarial en entrenamiento) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada por caracteres, sin ventana de contexto declarada) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el repo ocupa 0,1 GB, lo que sugiere precision FP32/FP16 sin cuantizacion adicional documentada) |
-| Idiomas soportados | catalan (ca-ES) |
+| Arquitectura | VITS |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos ONNX; se desconoce si hay variantes cuantizadas) |
+| Idiomas soportados | catalán (ca-ES) |
 | Licencia | GPL-3.0 |
 | Formato de pesos | ONNX |
 | Entrada de texto | caracteres (graphemes) |
-| Voces | multiples hablantes (multi-speaker) |
-| Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS |
+| Multihablante | sí (multispeaker) |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS, un modelo generativo end-to-end que aprende a mapear secuencias de texto a forma de onda mediante inferencia variacional y entrenamiento adversarial. VITS combina un encoder de texto, un prior variacional condicionado por alineamientos monotonos aprendidos (MAS), un decoder generativo basado en flujos normalizadores y un vocoder integrado, de modo que la salida es directamente audio, sin etapa separada de sintesis. El modelo es multi-hablante, lo que implica un embedding de hablante que condiciona la generacion.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normales y un discriminador adversarial. El modelo original fue entrenado por Projecte AINA y posteriormente exportado a ONNX por Phoonnx. La entrada se procesa mediante un fonemizador de grafemas (`GraphemePhonemizer`) de la librería scriptconv, que normaliza el texto y lo convierte en la secuencia de entrada del modelo.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del corpus, el esquema de hablantes ni si se aplicaron tecnicas de RLHF o fine-tuning especifico. El modelo original proviene de Projecte AINA y del ecosistema Coqui TTS; Phoonnx solo realiza el empaquetado a ONNX y la integracion con su pipeline de texto (normalizacion y fonemizacion mediante `scriptconv`, con `GraphemePhonemizer` como front-end). El front-end es, por tanto, basado en grafemas y no en fonemas IPA explicitos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni otras innovaciones técnicas (decodificación especulativa, atención lineal, etc.) en la documentación proporcionada. El modelo es multispeaker, lo que implica que el entrenamiento incluyó datos de varios hablantes, pero no se detallan las condiciones.
 
 ## Capacidades
 
-- Sintesis de voz en catalan (ca-ES) a partir de texto.
-- Soporte multi-hablante: varias voces dentro del mismo modelo.
-- Generacion directa de forma de onda (WAV) sin vocoder externo.
-- Entrada por caracteres (graphemes), sin necesidad de transcripcion fonetica manual.
-- Integracion con el stack OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Uso programatico en Python via `TTSModelManager` y `synthesize_wav`.
-- Normalizacion de texto y conversion de script mediante `scriptconv`.
-- No soporta tool calling, function calling, agentes, vision, audio de entrada ni razonamiento multi-paso (es un modelo TTS puro).
-- No soporta otros idiomas distintos del catalan.
+- Síntesis de voz a partir de texto en catalán (ca-ES).
+- Generación de audio con múltiples voces (multispeaker).
+- Entrada basada en grafemas, sin necesidad de transcripción fonética manual.
+- Integración con la librería phoonnx para Python y con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en formato ONNX, lo que facilita el despliegue en distintos entornos.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, visión, audio de entrada ni modo thinking.
 
 ## Casos de uso
 
-- Asistentes de voz en catalan sobre OVOS: el modelo se selecciona como modulo TTS en `mycroft.conf` y proporciona respuestas habladas en ca-ES con multiples voces, lo que permite asignar timbres distintos a contextos o usuarios.
-- Lectores de pantalla y accesibilidad: sintesis local de texto catalan en aplicaciones de escritorio o moviles, con inferencia ligera gracias al tamano reducido del repositorio (0,1 GB) y al formato ONNX.
-- Generacion de audiolibros y contenido editorial en catalan: conversion por lotes de articulos o capitulos a WAV mediante el API de Python, con seleccion de hablante para narraciones.
-- Locuciones para videojuegos y aplicaciones interactivas: sintesis de dialogos en catalan con varias voces para personajes no jugadores, integrable en pipelines de build.
-- Sistemas de anuncios y megafonia en catalan: generacion de avisos pregrabados o dinamicos en entornos publicos (transporte, aeropuertos, comercios) donde se requiere catalan normativo.
-- Prototipado de interfaces conversacionales en catalan: evaluacion rapida de UX de voz sin depender de servicios cloud, usando el modelo en local con ONNX.
-- Investigacion en TTS de bajos recursos: base para fine-tuning o comparacion de arquitecturas VITS en catalan dentro de estudios academicos.
+- Asistentes de voz en catalán: el modelo puede integrarse en un asistente doméstico (por ejemplo, OVOS) para leer respuestas en voz alta, gracias a su formato ONNX y a la integración con el plugin de phoonnx.
+- Lectura de contenidos web o documentos: se puede usar para convertir artículos o notificaciones en audio en catalán, con la ventaja de que el modelo es ligero (0,1 GB) y cabe en dispositivos de bajos recursos.
+- Sistemas de accesibilidad: generación de voz para personas con discapacidad visual que necesiten leer texto en catalán, seleccionando entre varias voces (multispeaker) según preferencia.
+- Audiolibros y podcasts automatizados: síntesis de texto largo en catalán, aunque se desconoce la longitud máxima de entrada; se recomienda dividir en fragmentos.
+- Interfaces de voz para aplicaciones móviles o embebidas: al estar en ONNX y ser pequeño, puede ejecutarse en Raspberry Pi u otros dispositivos edge con recursos limitados.
+- Pruebas de concepto en investigación de TTS: sirve como base para experimentos con VITS en catalán, al ser un paquete listo para usar con phoonnx y scriptconv.
+- Generación de avisos y anuncios en catalán para sistemas de megafonía o telecomunicaciones, con selección de voz según el contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (0,1 GB) y la arquitectura VITS, cabe holgadamente en GPU consumer y en CPU.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060 o superior, RTX 3060/4090) es suficiente; tambien ejecutable en CPU.
-- Cabe en GPU consumer: si, sin restricciones practicas conocidas.
-- Opciones de despliegue: `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime como backend subyacente.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que es probable que quepa en GPUs con poca memoria, pero no se confirma.
+- GPU recomendadas: no disponible; al ser un modelo ONNX pequeño, podría ejecutarse en CPU y en GPUs consumer, pero no hay datos oficiales.
+- ¿Cabe en GPU consumer? Probablemente sí, dado el tamaño del repositorio, pero no se especifica.
+- Opciones de despliegue: phoonnx (Python), OVOS mediante `ovos-tts-plugin-phoonnx`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Voces | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idiomas | Multihablante | Licencia | Formato | Tamaño |
 |---|---|---|---|---|---|---|
-| Phoonnx/vits-ca_es-multispeaker | VITS | ca-ES | multi-hablante | ONNX | GPL-3.0 | Hugging Face (31 descargas) |
-| projecte-aina/tts-ca-coqui-vits-multispeaker | VITS (Coqui) | ca-ES | multi-hablante | Coqui checkpoint | GPL-3.0 (declarada upstream) | Hugging Face |
-| Otros modelos VITS de Phoonnx | VITS | varios | variable | ONNX | variable | Coleccion VITS de Phoonnx |
+| vits-ca_es-multispeaker (este) | VITS | ca-ES | sí | GPL-3.0 | ONNX | 0,1 GB |
+| projecte-aina/tts-ca-coqui-vits-multispeaker | VITS | ca-ES | sí | GPL-3.0 | Coqui (no ONNX) | no disponible |
+| Otros modelos VITS para catalán | VITS | ca-ES | variable | variable | variable | no disponible |
 
-La comparativa se limita al ecosistema inmediato porque no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0: el uso comercial o la integracion en productos propietarios exige cumplir las obligaciones de copyleft de la GPL, lo que puede ser incompatible con productos cerrados.
-- Solo soporta catalan (ca-ES); no hay soporte multilingue.
-- Modelo TTS puro: no razona, no genera codigo, no usa herramientas ni mantiene conversaciones.
-- Riesgo de alucinacion acustica y errores de pronunciacion en palabras fuera de dominio, siglas, numeros o nombres propios, dado el front-end basado en grafemas.
-- No se documentan sesgos de hablante, genero o acento en la informacion disponible.
-- El modelo original esta empaquetado por un tercero (Phoonnx); la calidad final depende del checkpoint upstream de Projecte AINA.
-- El numero de descargas (31) y la ausencia de likes indican una adopcion muy baja; no hay evidencia de validacion en produccion a gran escala.
-- No se dispone de informacion sobre latencia, throughput ni calidad subjetiva (MOS) para planificacion de capacidad.
+- Solo soporta catalán (ca-ES); no se ha entrenado para otros idiomas.
+- La licencia GPL-3.0 es copyleft y puede imponer restricciones al uso comercial en productos propietarios; es necesario revisar las obligaciones de distribución del código fuente.
+- No se dispone de información sobre sesgos, riesgo de alucinación (en TTS, errores de pronunciación o entonación) ni limitaciones de contexto.
+- El modelo es multispeaker, pero no se documenta cuántas voces incluye ni sus características.
+- Al ser un paquete ONNX, puede requerir dependencias específicas de phoonnx y scriptconv; la compatibilidad con otras herramientas no está garantizada.
+- No hay datos sobre latencia, throughput ni calidad perceptual (MOS) en la documentación.
+- La fecha de creación indicada (2026) es futura y podría ser un error en los metadatos; conviene verificar la vigencia del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ca_es-multispeaker
-- Modelo upstream (Projecte AINA): https://huggingface.co/projecte-aina/tts-ca-coqui-vits-multispeaker
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- [Hugging Face: Phoonnx/vits-ca_es-multispeaker](https://huggingface.co/Phoonnx/vits-ca_es-multispeaker)
+- [Modelo upstream: projecte-aina/tts-ca-coqui-vits-multispeaker/model](https://huggingface.co/projecte-aina/tts-ca-coqui-vits-multispeaker/tree/main/model)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)

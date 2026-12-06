@@ -2,95 +2,87 @@
 
 ## Resumen
 
-Este modelo es una version derivada de la familia GLM-5.3, publicada por el usuario drowzeys bajo el identificador drowzeys/keys-GLM-5.3-EXL3-2.75BPW-Abliterated. Se trata de un ajuste (o mas bien una modificacion de pesos) sobre drowzeys/keys-GLM-5.3-EXL3-2.75BPW, que a su vez es una cuantizacion en formato EXL3 a 2,75 bits por peso (aproximadamente 3 bits) de un modelo GLM-5.3. El sufijo "Abliterated" indica que se ha aplicado tecnicas de abliteration para eliminar la direccion de rechazo del modelo, dando lugar a una variante sin censura orientada a generacion de texto conversacional.
+keys-GLM-5.3-EXL3-2.75BPW-Abliterated es una cuantizacion de 3 bits del modelo GLM-5.3, un transformer de tipo mezcla de expertos (MoE) desarrollado por Zhipu AI (Z.ai) y publicado originalmente bajo licencia MIT. Esta variante concreta la distribuye el usuario drowzeys en Hugging Face y aplica una cuantizacion EXL3 (ExLlamaV3) a 2,75 bits por peso, ademas de un proceso de "abliteration" que elimina las capas de rechazo del modelo alineado, dando lugar a una version sin censura orientada a usos conversacionales sin restricciones.
 
-La arquitectura declarada en las etiquetas es glm_moe_dsa, lo que apunta a un transformer con mezcla de expertos (MoE) y algun esquema de atencion dispersa o dinamica denotado como DSA. El dato real de safetensors indica 138.092.850.560 parametros totales (unos 138.100 millones), lo que situa al modelo en la gama alta de los modelos abiertos de gran tamano. El repositorio ocupa 276,3 GB, coherente con una cuantizacion de muy baja precision mas posibles artefactos auxiliares.
+El modelo cuenta con 138.092.850.560 parametros totales (unos 138 mil millones) en formato safetensors, con una arquitectura `glm_moe_dsa` que combina mezcla de expertos con atencion dispersa (DeepSeek-style attention, segun el identificador de arquitectura). El repositorio ocupa 277 GB, lo que refleja el peso de los pesos cuantizados a 3 bits mas los metadatos y posiblemente multiples shards. El contexto y el detalle de parametros activos no se especifican en la informacion disponible.
 
-Su relevancia actual es doble: por un lado, permite ejecutar un modelo MoE de ~138.000 millones de parametros en hardware de gama alta pero no necesariamente de centro de datos, gracias a la cuantizacion EXL3 a 2,75 bits; por otro, las etiquetas dgx-spark y gb10 sugieren que esta pensado para desplegarse en equipos con la plataforma NVIDIA GB10 Grace Blackwell. El acceso esta restringido en Hugging Face y requiere aceptar condiciones, y el modelo solo declara soporte para ingles y chino.
+La relevancia de esta ficha radica en que muestra un caso practico de cuantizacion agresiva de un MoE de gran tamano para hardware de consumo o estaciones de trabajo compactas, en este caso etiquetado para DGX Spark y GB10, y en que ilustra los riesgos y las consideraciones eticas de las variantes "abliterated" que eliminan los mecanismos de seguridad del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiqueta glm_moe_dsa); detalles de atencion no disponibles |
-| Parametros totales | 138.092.850.560 (~138,1 mil millones) |
+| Arquitectura | glm_moe_dsa (transformer MoE con atencion dispersa) |
+| Parametros totales | 138.092.850.560 (~138 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 2,75 BPW (aproximadamente 3 bits); no se documentan otras |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | EXL3 a 2,75 bits por peso (3-bit) |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (cuantizacion EXL3) |
-| Tamano del repositorio | 276,3 GB |
-| Modelo base | drowzeys/keys-GLM-5.3-EXL3-2.75BPW |
-| Libreria declarada | transformers |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Descargas / likes | 102 / 10 |
-| Fecha de creacion | 2026-10-05 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre el entrenamiento en la informacion proporcionada. Las etiquetas indican que el modelo base es de tipo MoE con una variante de atencion denotada como DSA (glm_moe_dsa), y que el modelo final es una cuantizacion EXL3 realizada por el propio autor, no un entrenamiento desde cero. El proceso aplicado sobre el checkpoint cuantizado ha sido una abliteration, es decir, la identificacion y sustraccion de una direccion en el espacio de activaciones asociada a respuestas de rechazo, con el objetivo de eliminar el comportamiento de negativa del modelo.
+La arquitectura declarada en los metadatos es `glm_moe_dsa`, que corresponde a un transformer de mezcla de expertos con atencion dispersa, una variante inspirada en las tecnicas de atencion eficiente de DeepSeek. El modelo base es GLM-5.3 de Zhipu AI, del que no se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El identificador de arquitectura sugiere que el modelo emplea expertos enrutados de forma dispersa, lo que explica el gran numero de parametros totales frente a un coste de inferencia menor.
 
-No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF, DPO u otras etapas de alineamiento, ni sobre innovaciones tecnicas concretas del modelo original GLM-5.3 (mas alla de la etiqueta de arquitectura MoE y de la mencion a DSA). Tampoco se documenta el procedimiento exacto de abliteration aplicado ni su impacto medido sobre las capacidades del modelo.
+Esta variante concreta no es un modelo entrenado desde cero, sino una cuantizacion EXL3 del checkpoint `drowzeys/keys-GLM-5.3-EXL3-2.75BPW`, a la que se ha aplicado un proceso de abliteration. La abliteration consiste en identificar la direccion de activacion asociada al rechazo de peticiones y restarla de los pesos, de modo que el modelo deja de negarse a responder a ciertos tipos de contenido. La cuantizacion EXL3 a 2,75 bits reduce drasticamente el espacio necesario para los pesos, aunque a costa de una perdida de precision que puede afectar al razonamiento complejo y a la coherencia en contextos largos.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta conversational y el pipeline text-generation confirman uso en dialogos multi-turno.
-- Razonamiento y generacion general: al ser un modelo de ~138.100 millones de parametros, se le presupone capacidad de razonamiento, aunque no hay evaluaciones publicadas en la informacion disponible.
-- Naturaleza MoE: la arquitectura de mezcla de expertos implica que solo una fraccion de los parametros se activa por token, lo que reduce el coste de computo respecto a un modelo denso del mismo tamano (el numero exacto de parametros activos no esta disponible).
-- Multilingue limitado: soporte declarado unicamente para ingles (en) y chino (zh).
-- Modo sin censura: la abliteration busca eliminar las respuestas de rechazo, lo que puede ampliar el rango de peticiones que el modelo atiende sin negarse.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, modo thinking explicito): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento y respuesta a instrucciones en formato chat.
+- Capacidad de seguir instrucciones sin los filtros de rechazo del modelo alineado original, gracias a la abliteration.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos.
+- Capacidades de vision o audio: no disponibles en esta variante.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GB10: las etiquetas dgx-spark y gb10 apuntan a que el modelo esta pensado para ejecutarse en equipos NVIDIA DGX Spark con memoria unificada, de modo que un modelo de ~138.100 millones de parametros cuantizado a 2,75 bits pueda correr fuera de un cluster de centro de datos.
-- Generacion de texto en ingles y chino: el modelo sirve para tareas de redaccion, resumen y traduccion entre estos dos idiomas, que son los unicos declarados.
-- Asistentes conversacionales sin filtros de rechazo: la variante abliterated resulta adecuada para investigacion sobre comportamiento de modelos, estudios de alineamiento y analisis de sesgos, donde se necesita observar respuestas sin el sesgo de negativa.
-- Investigacion sobre cuantizacion extrema: al ser una cuantizacion EXL3 a 2,75 BPW de un modelo grande, es un caso de estudio para medir la degradacion de calidad frente al modelo en precision completa.
-- Experimentacion con arquitecturas MoE: la etiqueta glm_moe_dsa permite estudiar el comportamiento de un MoE de gran escala en escenarios de inferencia con recursos limitados.
-- Generacion de codigo y matematicas: plausible por el tamano del modelo, pero no confirmado por benchmarks ni por documentacion en la informacion disponible.
-- Fine-tuning o destilacion posterior: al estar en formato safetensors y con licencia MIT, tecnicamente permite adaptaciones, aunque el tamano del repositorio (276,3 GB) y la cuantizacion EXL3 complican el reentrenamiento directo.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteration afecta a la tasa de rechazo y a la calidad de las respuestas, comparando con el modelo base alineado en experimentos controlados.
+- Despliegue en hardware compacto: al estar cuantizado a 2,75 bits y etiquetado para DGX Spark y GB10, puede ejecutarse en estaciones de trabajo con memoria unificada limitada donde un MoE de 138 mil millones en FP16 no cabria.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo que el modelo alineado rechazaria por politicas de contenido, en entornos donde el operador asume la responsabilidad editorial.
+- Prototipado rapido de asistentes conversacionales en ingles y chino: la licencia MIT y el formato transformers facilitan la integracion en pipelines de investigacion sin coste de licencia.
+- Experimentacion con cuantizacion EXL3: sirve como referencia para medir la degradacion de calidad de un MoE grande a 2,75 bits frente a cuantizaciones de 4 u 8 bits.
+- Analisis de sesgos y contenido toxico: util para estudiar que tipo de respuestas emergen cuando se eliminan las capas de rechazo, en el marco de auditorias de seguridad de modelos.
+- Evaluacion comparativa de tecnicas de abliteration: permite contrastar esta variante con otras versiones abliterated del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo: los enlaces recuperados (preguntas de Zhihu sobre la Wharton School of Business) son completamente ajenos al modelo y no aportan datos tecnicos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: con 138.092.850.560 parametros a 2,75 bits por peso, el calculo da aproximadamente 47,5 GB solo para los pesos cuantizados. El repositorio declara 276,3 GB, cifra muy superior, lo que sugiere que incluye artefactos adicionales, multiples ficheros o pesos sin comprimir; no se detalla su desglose.
-- Memoria adicional: hay que sumar el coste de la cache KV, que depende de la longitud de contexto (no disponible) y del numero de capas del modelo (no disponible).
-- GPU recomendadas: no disponible en la informacion proporcionada. Las etiquetas dgx-spark y gb10 sugieren la plataforma NVIDIA GB10 Grace Blackwell de NVIDIA DGX Spark.
-- Viabilidad en GPU de consumo: no confirmada. Dado el volumen de pesos estimado (unos 47,5 GB en el mejor caso), no cabria en GPUs de 24 GB como la RTX 4090 sin tecnicas adicionales de offload.
-- Opciones de despliegue: la libreria declarada es transformers. El formato EXL3 esta asociado al ecosistema ExLlamaV3; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 138 mil millones de parametros a 2,75 bits, los pesos ocupan aproximadamente 47,5 GB, mas overhead de metadatos y cache KV; se recomienda al menos 64 GB de memoria disponible.
+- GPU recomendadas: DGX Spark (GB10) segun los tags del repositorio; tambien cabe en configuraciones con memoria unificada de 64 GB o mas, o en multi-GPU con A100 80 GB o H100 80 GB.
+- Cabe en consumer GPU: no en una unica RTX 4090 (24 GB); requeriria varias GPUs o memoria unificada tipo Apple Silicon de gama alta o GB10.
+- Opciones de despliegue: transformers con soporte EXL3; vLLM, llama.cpp u Ollama no estan confirmados para este formato de cuantizacion en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye benchmarks ni datos de rendimiento del modelo, y la busqueda web no devolvio resultados relevantes, por lo que no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
-
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drowzeys/keys-GLM-5.3-EXL3-2.75BPW-Abliterated | ~138,1 mil millones | EXL3 2,75 BPW | no disponible | MIT | restringida (gated) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| keys-GLM-5.3-EXL3-2.75BPW-Abliterated | ~138B (MoE) | no disponible | EXL3 2,75 bits | MIT | gated en HF |
+| drowzeys/keys-GLM-5.3-EXL3-2.75BPW (base) | ~138B (MoE) | no disponible | EXL3 2,75 bits | MIT | HF |
+| GLM-5.3 original (Zhipu AI) | no disponible | no disponible | FP16/BF16 | MIT | HF (Zhipu AI) |
+
+La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada. Frente al checkpoint base, esta version anade la abliteration; frente al GLM-5.3 original, cambia la cuantizacion y elimina los filtros de rechazo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay ninguna evaluacion publicada en la informacion disponible, por lo que se desconoce el rendimiento real y la degradacion introducida por la cuantizacion a 2,75 bits y por la abliteration.
-- Abliteration como riesgo: eliminar la direccion de rechazo puede degradar la coherencia, aumentar la adherencia a instrucciones daninas y producir respuestas inapropiadas. En produccion esto implica riesgo reputacional y de cumplimiento.
-- Riesgo de alucinacion: no cuantificado y, en general, elevado en modelos de este tipo sin verificacion externa.
-- Idiomas limitados: solo ingles y chino declarados. No hay garantia de un comportamiento correcto en castellano.
-- Datos de contexto y parametros activos desconocidos: impide dimensionar correctamente la cache KV y planificar el hardware.
-- Coherencia de la ficha: la fecha de creacion indicada (2026-10-05) es posterior a la fecha actual de referencia, y el tamano del repositorio (276,3 GB) no concuerda con el calculo de pesos a 2,75 BPW (~47,5 GB). Conviene verificar los ficheros del repositorio antes de usarlo.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias y la responsabilidad del uso recae en el usuario.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade una dependencia operativa para cualquier despliegue.
-- Proyecto de autor individual: con 102 descargas y 10 likes, se trata de una publicacion con muy poca validacion por parte de la comunidad.
-- Procedencia y trazabilidad: no se documenta el modelo GLM-5.3 original ni el proceso de cuantizacion o abliteration, lo que dificulta auditar el resultado.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o sexualmente explicito sin advertir; su uso en produccion requiere filtros externos y supervision humana.
+- La cuantizacion a 2,75 bits degrada la calidad respecto al modelo en BF16, especialmente en tareas de razonamiento matematico y codigo, aunque no se dispone de mediciones concretas.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Solo se declaran los idiomas ingles y chino; el rendimiento en castellano no esta garantizado y probablemente sea inferior.
+- Riesgo elevado de alucinacion, agravado por la cuantizacion agresiva y por la falta de datos de evaluacion publicados.
+- La licencia MIT permite uso comercial, pero el operador asume toda la responsabilidad legal sobre el contenido generado por una variante sin alineacion.
+- La arquitectura `glm_moe_dsa` y el formato EXL3 pueden no ser compatibles con todos los frameworks de inferencia; conviene verificar el soporte antes de desplegar.
+- El repositorio ocupa 277 GB, lo que exige espacio de almacenamiento considerable incluso antes de la inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/drowzeys/keys-GLM-5.3-EXL3-2.75BPW-Abliterated
-- Modelo base: https://huggingface.co/drowzeys/keys-GLM-5.3-EXL3-2.75BPW
-- Nota: la busqueda web realizada no devolvio ningun enlace relevante sobre el modelo (los resultados obtenidos eran preguntas de Zhihu sin relacion con el tema), por lo que no se pueden aportar papers, blogs, repositorios ni demos adicionales.
+- Modelo base de la cuantizacion: https://huggingface.co/drowzeys/keys-GLM-5.3-EXL3-2.75BPW
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales sobre esta variante concreta.

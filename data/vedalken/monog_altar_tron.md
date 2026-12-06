@@ -2,94 +2,94 @@
 
 ## Resumen
 
-`vedalken/monoG_altar_tron` es una política neuronal de muy pequeño tamaño (121.986 parámetros) entrenada para jugar un mazo concreto del formato Pauper de Magic: The Gathering: el combo **Altar Tron**. No es un modelo de lenguaje generalista ni un asistente conversacional; es un agente especializado que interactúa con un motor de reglas real de Magic (Argentum) y toma decisiones sobre opciones legales en cada punto de decisión que el motor le plantea. Su único objetivo es matar a un oponente pasivo ("goldfish") con 60 Islands en el menor número de turnos posible, jugando siempre como jugador inicial.
+Altar Tron es una política neuronal de tama�o minúsculo (121.986 parámetros) desarrollada por el usuario vedalken que juega el combo Pauper "Altar Tron" en un motor de reglas real de Magic: The Gathering, Argentum. No es un modelo de lenguaje: es un transformer de 3 capas y anchura 64 (4 cabezas de atención) entrenado mediante clonación supervisada de un oráculo de reglas y dos ciclos de expert iteration, cuyo único objetivo es matar a un rival pasivo (goldfish con 60 Islands) en el menor número de turnos posible.
 
-El modelo lo desarrolla el usuario vedalken dentro de un proyecto más amplio que entrena políticas independientes para distintos mazos del formato Pauper, comparando su rendimiento en un banco de pruebas común. La arquitectura es un transformer de 3 capas, anchura 64 y 4 cabezas de atención que puntúa las opciones legales y aplica softmax sobre ellas. Se entrena mediante clonación supervisada de un oráculo de reglas y dos ciclos de expert iteration, con un scorer de mulligan independiente basado en un MLP.
+El modelo resulta relevante como ejemplo de aplicación de aprendizaje por refuerzo a dominios de reglas complejas con un presupuesto de cómputo mínimo: demuestra que una red de ~122.000 parámetros puede resolver un combo de múltiples pasos (montar las tres tierras de Urza, ensamblar Ashnod's Altar con dos Myr Retrievers, generar contadores en Golem Foundry y atacar con Golems) tomando 11,11 decisiones reales por turno, la cifra más alta de cualquier baraja del proyecto. Sobre 1000 partidas de test (semillas 10000–10999) logra un turno medio de victoria de 7,823 y una tasa de victoria del 98,1%.
 
-La relevancia de esta ficha es acotada pero instructiva: muestra cómo un modelo minúsculo, con un vocabulario de tokens específico del dominio, puede resolver una tarea de planificación secuencial con reglas estrictas sin necesidad de un LLM. Sirve como referencia para quienes investigan agentes ligeros, RL aplicado a juegos con motor de reglas y evaluación determinista de políticas. La licencia es MIT y el repo pesa 0.0 GB (solo pesos y código).
+El repositorio incluye además una variante con reglas alternativas (`extra/`) y un scorer de mulligan independiente (MLP) que estima el turno medio de muerte de una mano. La licencia es MIT y el formato de pesos es safetensors, lo que facilita su reutilización e inspección.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 3 capas, anchura 64, 4 cabezas de atención; puntúa opciones legales con softmax restringido |
+| Arquitectura | Transformer de 3 capas, anchura 64, 4 cabezas de atencion (politica de seleccion sobre opciones legales) |
 | Parametros totales | 121.986 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; la entrada es una secuencia de tokens por decisión (global + cartas visibles + opciones legales), sin ventana de contexto declarada |
-| Tipos de cuantizacion | No disponible; pesos en safetensors de precisión nativa |
-| Idiomas soportados | No disponible; no procesa lenguaje natural, opera sobre representaciones estructuradas del motor Argentum |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (secuencia por decision: 1 token global + tokens por carta visible + tokens por opcion legal) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, también en `extra/`) |
+| Formato de pesos | safetensors (`model.safetensors`, tambien en `extra/`) |
 
 ## Arquitectura y entrenamiento
 
-La red es un transformer de 3 capas con anchura 64 y 4 cabezas. Cada decisión que el motor de reglas solicita se convierte en una secuencia de tokens: un token global (turno, vidas, tierras, cartas robadas y hechizos lanzados en el turno, tipo de decisión, fase, biblioteca), un token por cada carta visible con su zona, y un token por cada opción legal. La red puntúa los tokens de opción y aplica softmax únicamente sobre las opciones legales, de modo que la política nunca elige una acción ilegal. Altar Tron añade cinco tipos de decisión específicos: `target`, `search` (Expedition Map, Myr Kinsmith), `color`, `sacrifice` (qué se sacrifica en el Altar) y `scry`.
+Cada decision que solicita el motor de reglas se convierte en una secuencia de tokens: un token global (turno, vida, tierras, cartas robadas y hechizos lanzados en el turno, tipo de decision, fase, biblioteca), un token por cada carta visible con su zona y un token por cada opcion legal. Un transformer de 3 capas con anchura 64 y 4 cabezas puntua los tokens de opcion y aplica softmax unicamente sobre las opciones legales. Altar Tron anade cinco tipos de decision a los compartidos: `target`, `search` (Expedition Map, Myr Kinsmith), `color`, `sacrifice` (que se sacrifica en el Altar) y `scry`.
 
-El entrenamiento parte de un oráculo de reglas construido a mano (prioriza Tron, luego Foundry, Altar, Retrievers y Kinsmith; inicia el bucle con ambos Retrievers en mesa; usa Expedition Map para la tierra de Tron que falte). Se probaron 28 ideas de reglas sobre partidas de validación emparejadas y solo se conservaron las que aceleraban la victoria. Sobre ese oráculo se hace clonación supervisada (4000 partidas) y después dos ciclos de expert iteration: en hasta 8 decisiones no obvias por partida se prueban todas las opciones legales sobre 4 futuros rebarajados terminados por el modelo, se etiqueta la más rápida y se ajusta; se repite. El checkpoint se elige sobre 1000 partidas de validación. Las partidas no ganadas en el turno 12 cuentan como turno 13. La ganancia de expert iteration sobre el oráculo es de solo ~0.05 turnos en este mazo, porque muchas etiquetas volteadas con 4 rebarajados resultaron ser ruido. Un scorer de mulligan separado (MLP, `mulligan.py`) predice el turno medio de muerte al quedarse con una mano dado el conjunto de cartas que se ponen abajo.
+El entrenamiento parte de un oraculo de reglas construido a mano (prioridad de Tron, luego Foundry, Altar, Retrievers y Kinsmith; iniciar el bucle con ambos Retrievers en juego; usar Expedition Map para la tierra de Tron que falte), probado con 28 ideas de reglas sobre partidas de validacion emparejadas y conservando solo las que aceleraban la victoria. Sobre ese oraculo se hace clonacion supervisada (4000 partidas) y dos ciclos de expert iteration (3 rondas de 480 partidas cada uno, con reetiquetado intermedio del scorer de mulligan), eligiendo el checkpoint sobre 1000 partidas de validacion. En cada partida se exploran hasta 8 decisiones no obvias probando cada opcion legal sobre 4 futuros rebarajados terminados por el modelo; el mas rapido se convierte en etiqueta. Las partidas no ganadas en el turno 12 cuentan como 13.
 
 ## Capacidades
 
-- Toma de decisiones secuenciales sobre opciones legales en un motor de reglas de Magic: The Gathering (Argentum).
-- Planificación de combo: ensamblar las tres tierras de Urza, montar el bucle Ashnod's Altar + dos Myr Retrievers, cargar Golem Foundry y atacar con Golems.
-- Manejo de cinco tipos de decisión específicos del mazo: `target`, `search`, `color`, `sacrifice` y `scry`.
-- Scorer de mulligan integrado que estima el turno de muerte esperado según la mano y las cartas puestas abajo.
-- No soporta tool calling, function calling, agentes multi-paso generales, ni capacidades multilingües, de visión o de audio.
-- No procesa lenguaje natural; su entrada es una featurización estructurada de mensajes del bridge de Argentum.
+- Seleccion de acciones legales en un motor de reglas de Magic: The Gathering (Argentum) para la baraja Pauper Altar Tron.
+- Razonamiento multi-paso sobre el combo: montaje de Tron, bucle Altar + dos Myr Retrievers, contadores en Golem Foundry y ataque con Golems.
+- Decisiones especializadas: objetivos (`target`), busquedas en biblioteca (`search`), eleccion de color (`color`), sacrificios (`sacrifice`) y scry.
+- Evaluacion de manos iniciales mediante un scorer de mulligan separado (MLP) que predice el turno medio de muerte.
+- No soporta tool calling, function calling, agentes generales, vision, audio ni capacidades multilingues: es una politica especifica de dominio.
+- No elige ataques, pagos de mana ni respuestas si/no: esos aspectos los guioniza el puente (bridge) del motor.
 
 ## Casos de uso
 
-- **Evaluación de políticas ligeras en motores de reglas**: sirve como referencia de hasta dónde llega un transformer de 121.986 parámetros en una tarea de planificación con acciones restringidas, útil para comparar con baselines de búsqueda o RL clásico.
-- **Generación de datos sintéticos de partidas**: al jugar de forma determinista contra un goldfish, produce trazas reproducibles de decisiones y estados que pueden usarse para depurar el motor Argentum o para entrenar otros agentes.
-- **Banco de pruebas de mazos de Pauper**: el proyecto entrena una política por mazo y las compara en el mismo banco de 1000 semillas; este modelo es la referencia del arquetipo Altar Tron.
-- **Investigación en expert iteration con presupuesto fijo**: el modelo documenta un ciclo completo (oráculo, clonación, dos ciclos de expert iteration, selección de checkpoint) con un presupuesto acotado, útil como plantilla metodológica.
-- **Estudio de ruido en etiquetado por rollout**: el hallazgo de que la ganancia de expert iteration es de solo ~0.05 turnos con 4 rebarajados es un dato concreto para quienes diseñan esquemas de etiquetado por búsqueda.
-- **Demostración interactiva**: el modelo se puede ver jugar junto a los demás mazos en el Space público del proyecto, lo que permite inspeccionar su comportamiento sin infraestructura propia.
+- Investigacion en RL aplicado a juegos de reglas complejas: sirve como banco de pruebas reproducible (semillas fijas, 1000 partidas de test) para comparar tecnicas de expert iteration con presupuestos minimos de computo.
+- Generacion de datos de entrenamiento para agentes mayores: las trayectorias y etiquetas del oraculo y del expert iteration pueden alimentar modelos de mayor capacidad en el mismo dominio.
+- Evaluacion de motores de reglas: al jugar contra un goldfish determinista, permite detectar regresiones en Argentum (errores de legalidad, fases, contadores) de forma automatizada.
+- Benchmark de eficiencia de politicas: con 121.986 parametros y 11,11 decisiones por turno, es un caso de referencia para medir coste por decision en CPU frente a modelos mas grandes.
+- Estudio de mulligan: el scorer MLP asociado permite analizar el valor esperado de mantener o descartar manos en funcion del turno objetivo.
+- Demostracion interactiva: integrado en el Space `pauper_goldfish`, permite visualizar partidas de distintas barajas y comparar estrategias sin infraestructura GPU.
+- Analisis de variantes de reglas: la version `extra/` (con `COMBO_WIN=1` para Weather the Storm) sirve para estudiar como cambia la politica cuando la condicion de victoria se redefine.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 1000 partidas de test (semillas 10000–10999, ejecución única), según la model card:
-
-| Metrica | `/` (standard) | `extra/` (variante de reglas) |
+| Metrica | Estandar (`/`) | Extra (`extra/`) |
 |---|---|---|
-| Turno medio de muerte | 7.823 | 7.376 |
-| Victorias en turno 4 o antes | 0.1% | 1.7% |
-| Victorias en turno 5 o antes | 3.5% | 10.3% |
-| Win rate | 98.1% | 99.1% |
-| Decisiones reales por turno | 11.11 | 9.83 |
+| Turno medio de muerte | 7,823 | 7,376 |
+| Victorias en turno 4 o antes | 0,1% | 1,7% |
+| Victorias en turno 5 o antes | 3,5% | 10,3% |
+| Tasa de victoria | 98,1% | 99,1% |
+| Decisiones reales por turno | 11,11 | 9,83 |
 
-Nota: `extra/` no es más cómputo, sino una variante de reglas en la que la línea de Weather the Storm cuenta como victoria en el turno en que está lista (`COMBO_WIN=1`); sus números solo son comparables entre sí, no con los de `/`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ni tendrían sentido para este modelo.
+Datos sobre 1000 partidas de test (semillas 10000–10999, ejecucion unica). El expert iteration aporta solo ~0,05 turnos sobre el oraculo; la busqueda de rollout de un paso en tiempo de juego con la misma red es ~0,5 turnos mas rapida pero cuesta ~30 minutos de CPU por partida. El scorer de mulligan estima que descartar vale turno 8,40 a seis cartas, 8,88 a cinco y 9,63 a cuatro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy inferior a 1 GB; con 121.986 parámetros en safetensors de precisión nativa, los pesos ocupan del orden de cientos de kilobytes.
-- GPU recomendadas: cualquier GPU con soporte PyTorch; no requiere A100, H100 ni RTX 4090. Cabe en CPU sin problema.
-- Cabe en cualquier GPU consumer y en la mayoría de entornos integrados; el cuello de botella es el motor Argentum, no la red.
-- Opciones de despliegue: PyTorch nativo cargando `model.safetensors` con `safetensors.torch.load_file` y el `Policy` de `model.py`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles. La model card sí indica que la búsqueda de rollout de un paso en tiempo de juego con la misma red cuesta unos 30 minutos de CPU por partida, lo que da una idea del coste del motor, no del forward de la red.
+- VRAM estimada: inferior a 1 MB para los pesos (121.986 parametros en safetensors); cabe en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: ninguna en particular; el cuello de botella es el motor de reglas, no la red.
+- Cabe en GPU consumer: si, en cualquier modelo (RTX 4090, RTX 3060, integradas).
+- Opciones de despliegue: PyTorch con `safetensors.torch.load_file` y el codigo `model.py` del repo; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje).
+- Latencia y throughput: no disponibles de forma agregada; la busqueda de rollout de un paso cuesta ~30 minutos de CPU por partida, mientras que la inferencia directa de la politica es de coste despreciable frente al motor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `vedalken/monoG_altar_tron` | 121.986 | No aplica (secuencia por decisión) | Turno medio 7.823, win rate 98.1% en 1000 partidas | MIT | Hugging Face |
-| Otras políticas del mismo proyecto (p. ej. `monoR_madness`) | No disponible en la información proporcionada | No aplica | No disponible | No disponible | Hugging Face (Space del proyecto) |
-| LLMs generalistas para agentes | Órdenes de magnitud superiores | Decenas de miles de tokens | No comparable: no juegan con motor de reglas sin integración específica | Varía | Varía |
+| Altar Tron (vedalken) | 121.986 | no disponible | Turno 7,823; 98,1% victorias | MIT | Hugging Face |
+| Otras politicas del proyecto Pauper Goldfish (vedalken) | no disponible | no disponible | Por baraja | no disponible | Hugging Face (Space `pauper_goldfish`) |
+| Alternativas de RL para MTG | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de las otras políticas del proyecto ni de alternativas externas comparables en la información proporcionada.
+No se dispone de datos publicados de modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo contra un goldfish: ignora por completo las criaturas y el removal del oponente, por lo que no es válido para partidas reales.
-- Una única lista de mazo (`deck.dck`, solo banco principal), máximo 12 turnos y como mucho 100 hechizos por turno (para que el bucle gratuito no sea infinito).
-- Ataques, pago de maná y prompts de sí/no están guionizados por el bridge, no los decide el modelo.
-- La variante `extra/` cambia las reglas de victoria y no es comparable con la estándar.
-- Riesgo de sobreajuste al oráculo y al banco de semillas concreto; la ganancia de expert iteration es marginal (~0.05 turnos).
-- Alucinación no aplica en el sentido de lenguaje natural, pero sí existe riesgo de que la política elija líneas subóptimas fuera de la distribución de entrenamiento (manos o estados no vistos).
-- Licencia MIT: permite uso comercial y modificación, pero el modelo depende del motor Argentum y de la propiedad intelectual de Magic: The Gathering, cuyos términos deben revisarse por separado.
-- Sesgos conocidos: no documentados más allá del sesgo estructural hacia la línea de combo Altar Tron.
+- Entrenado unicamente contra un goldfish: ignora criaturas y removal del oponente, por lo que no es valido para partidas reales.
+- Una sola lista de baraja (`deck.dck`, solo mazo principal), maximo de 12 turnos y como mucho 100 hechizos por turno (el bucle gratuito no puede ejecutarse indefinidamente).
+- Los ataques, el pago de mana y las respuestas si/no estan guionizados por el puente, no los decide el modelo.
+- El expert iteration aporta una mejora marginal (~0,05 turnos); muchas etiquetas reetiquetadas a 4 rebarajados resultaron ser ruido.
+- La variante `extra/` usa reglas distintas (`COMBO_WIN=1`) y sus numeros solo son comparables entre si.
+- Riesgo de alucinacion no aplica en el sentido habitual (no genera texto libre), pero si puede elegir opciones legales suboptimas fuera de la distribucion de entrenamiento.
+- Sesgos conocidos: no documentados; la politica esta sesgada hacia la linea de combo de la baraja.
+- Licencia MIT: permite uso comercial y modificacion, pero el modelo depende del motor Argentum y de las reglas de Magic, cuyo uso puede estar sujeto a las politicas de Wizards of the Coast.
+- Para produccion: no usar como agente general ni como modelo de lenguaje; su alcance es exclusivamente la baraja Altar Tron en el entorno descrito.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vedalken/monoG_altar_tron
-- Space de demostración (goldfish player): https://huggingface.co/spaces/vedalken/monoR_madness
+- Space de demostracion (goldfish player): https://huggingface.co/spaces/vedalken/pauper_goldfish
 - Motor de reglas Argentum: https://github.com/wingedsheep/argentum-engine

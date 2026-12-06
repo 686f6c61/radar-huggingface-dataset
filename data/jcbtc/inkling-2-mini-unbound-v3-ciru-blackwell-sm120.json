@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 143,
+  "downloads_30d": 157,
   "trending_score": 0,
   "parameters": 26388647472,
   "parameters_human": "26.39B",
@@ -60,8 +60,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Inkling-2-Mini-Unbound-v3-CIRU-Blackwell-sm120",
+  "renamed_at": "2026-12-06T08:37:16.997Z",
   "benchmarks": [],
   "sources": []
 }

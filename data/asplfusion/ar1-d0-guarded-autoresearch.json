@@ -5,7 +5,7 @@
   "author": "asplfusion",
   "url": "https://huggingface.co/asplfusion/ar1-d0-guarded-autoresearch",
   "created_at": "2026-11-26T23:58:18.000Z",
-  "updated_at": "2026-11-27T00:17:48.000Z",
+  "updated_at": "2026-12-05T09:01:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",
@@ -21,6 +21,7 @@
     "reproducibility",
     "en",
     "dataset:nvidia/Linear-Radiation-Transport",
+    "arxiv:2610.04665",
     "arxiv:2505.17284",
     "license:apache-2.0",
     "region:us"

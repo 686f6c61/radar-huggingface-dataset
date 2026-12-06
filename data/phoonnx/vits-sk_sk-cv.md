@@ -2,11 +2,11 @@
 
 ## Resumen
 
-vits-sk_sk-cv es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo convierte texto en eslovaco (sk-SK) en audio, y su función principal es proporcionar una voz TTS funcional para ese idioma dentro del ecosistema de asistentes de voz OVOS y aplicaciones Python.
+vits-sk_sk-cv es un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en eslovaco (sk-SK) en audio, tomando como entrada los caracteres del texto (graphemes) sin necesidad de un fonemizador complejo. Es un modelo compacto: el repositorio completo ocupa aproximadamente 0,1 GB.
 
-El modelo procede de los modelos preentrenados de Coqui TTS v0.8.0 y fue entrenado con el corpus Common Voice en eslovaco, según la información de licencias de la model card. Phoonnx lo ha reempaquetado para su ejecución mediante ONNX Runtime, lo que elimina la dependencia del framework original de Coqui y facilita su despliegue en entornos ligeros.
+El modelo se distribuye como un artefacto listo para produccion dentro del ecosistema phoonnx, que lo ejecuta en Python y tambien como plugin de OVOS (ovos-tts-plugin-phoonnx). Esto lo hace directamente util para asistentes de voz autoalojados que necesiten sintesis en eslovaco sin depender de servicios en la nube.
 
-Es relevante para desarrolladores que necesitan una voz en eslovaco de código abierto con licencia permisiva (BSD-3-Clause) y que quieran integrarla en pipelines de TTS sin depender de servicios en la nube. El repositorio es pequeño (0,1 GB) y el modelo está pensado para inferencia en CPU, aunque no se han publicado detalles sobre el número de parámetros ni la longitud de contexto en la información disponible.
+Su relevancia actual es acotada pero concreta: cubre un idioma con poca representacion en el ecosistema TTS open source (eslovaco) y lo hace con una licencia permisiva BSD-3-Clause, lo que facilita su integracion en productos comerciales. No es un modelo de proposito general ni compite en la liga de los grandes sistemas TTS neuronales multilingues, sino que es una pieza de infraestructura para un idioma y un caso de uso especificos.
 
 ## Especificaciones tecnicas
 
@@ -15,73 +15,79 @@ Es relevante para desarrolladores que necesitan una voz en eslovaco de código a
 | Arquitectura | VITS (Coqui TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (entrada por caracteres, sin ventana definida) |
+| Tipos de cuantizacion | no disponible (exportacion a ONNX) |
 | Idiomas soportados | eslovaco (sk-SK) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (empaquetado para phoonnx) |
+| Formato de pesos | ONNX |
+| Entrada de texto | graphemes (caracteres del texto) |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria de inferencia | phoonnx |
+| Pipeline | text-to-speech |
+| Dataset de entrenamiento | Common Voice (segun la model card) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial en el entrenamiento. Genera audio directamente a partir de texto sin necesidad de un vocoder separado, lo que simplifica el pipeline de inferencia. El modelo original fue entrenado por Coqui y distribuido en su release v0.8.0.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura end-to-end que combina un codificador de texto, un predictor de duracion basado en alineamiento monotono, un decodificador generativo y un discriminador adversarial entrenado con perdidas de reconstruccion y adversariales. La particularidad de VITS es que genera audio de forma directa desde texto sin un modelo acustico separado ni un vocoder externo, lo que reduce la latencia y simplifica el despliegue.
 
-Según la model card, el corpus de entrenamiento es Common Voice en eslovaco, aunque no se especifican el número de horas, el número de tokens ni si hubo etapas de ajuste fino con RLHF o DPO. El front-end de texto utiliza un `GraphemePhonemizer` de la librería scriptconv, que normaliza el texto y lo convierte en la secuencia de entrada del modelo. No se han documentado innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+En este caso, el modelo fue entrenado por Coqui sobre el corpus Common Voice en eslovaco y distribuido originalmente como parte de la release v0.8.0 de Coqui TTS. Phoonnx lo ha reempaquetado como ONNX para su propia libreria de inferencia. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (en TTS estos terminos no aplican del mismo modo). El front-end de texto usa GraphemePhonemizer de scriptconv, es decir, trabaja directamente sobre caracteres en lugar de fonemas, lo que simplifica el pipeline pero puede limitar la naturalidad prosodica en palabras con grafia ambigua.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en eslovaco (sk-SK) con salida en formato WAV.
-- Generación de audio mediante inferencia ONNX, sin dependencia del framework original de Coqui.
-- Integración con la librería phoonnx para Python y con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Normalización de texto de entrada mediante scriptconv (conversión de grafemas).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión, audio de entrada ni capacidades multimodales.
-- Capacidad multilingüe limitada exclusivamente al eslovaco.
+- Sintesis de voz a partir de texto en eslovaco (sk-SK).
+- Entrada basada en graphemes: no requiere transcripcion fonetica previa.
+- Generacion de audio en formato WAV mediante la API de phoonnx (synthesize_wav).
+- Integracion como plugin de OVOS para asistentes de voz (ovos-tts-plugin-phoonnx).
+- Ejecucion sobre runtime ONNX, lo que permite despliegue en CPU y GPU sin dependencias de PyTorch.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni modos de razonamiento: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en eslovaco: el modelo puede integrarse en OVOS como motor TTS para responder a consultas de usuario en eslovaco, gracias al plugin `ovos-tts-plugin-phoonnx` y a la configuración en `mycroft.conf`.
-- Lectura de contenido textual en aplicaciones de accesibilidad: se puede usar para convertir artículos, notificaciones o mensajes en audio para usuarios con discapacidad visual que hablen eslovaco.
-- Generación de avisos y locuciones automatizadas: adecuado para sistemas de megafonía, anuncios en transporte o alertas industriales en eslovaco, con inferencia local en CPU.
-- Prototipado de interfaces conversacionales: permite crear demos de asistentes por voz en eslovaco sin coste de API, usando la librería phoonnx en Python.
-- Síntesis de audio para contenido educativo: útil para generar material de aprendizaje de idiomas o lectura de textos escolares en eslovaco.
-- Integración en pipelines de CI/CD para pruebas de regresión de TTS: al ser un modelo ONNX pequeño (0,1 GB), se puede ejecutar en contenedores ligeros para validar la calidad de síntesis en cada compilación.
+- Asistentes de voz autoalojados en eslovaco: el modelo se integra como plugin de OVOS y permite que un asistente local responda en eslovaco sin enviar texto a servicios externos, lo que es adecuado para despliegues con requisitos de privacidad.
+- Lectura de contenido en aplicaciones de accesibilidad: conversion de articulos, notificaciones o mensajes de interfaz a voz para usuarios con discapacidad visual en entornos eslovacos, aprovechando el reducido tamano del modelo (~0,1 GB) para ejecutarlo en dispositivos modestos.
+- Sistemas de megafonia y anuncios automatizados: generacion de avisos pregrabados o dinamicos en estaciones, aeropuertos o comercios donde se necesite voz en eslovaco y baja latencia de sintesis.
+- Prototipado rapido de interfaces conversacionales: al ejecutarse sobre ONNX y con una API Python sencilla, permite validar flujos de voz en eslovaco antes de invertir en modelos TTS mas grandes o servicios comerciales.
+- Generacion de audiolibros o podcasts de bajo coste: sintesis por lotes de textos largos en eslovaco, dividiendo el texto en fragmentos y concatenando los WAV resultantes, con la ventaja de una licencia BSD-3-Clause que permite uso comercial.
+- Educacion y aprendizaje de idiomas: generacion de pronunciaciones de ejemplo en eslovaco para materiales didacticos o aplicaciones de vocabulario, aunque la calidad prosodica puede ser limitada por el front-end basado en graphemes.
+- Integracion en pipelines de CI/CD para pruebas de voz: verificacion automatizada de que los cambios en una aplicacion de asistente producen audio valido en eslovaco, usando el modelo como dependencia ligera y determinista.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, latencia) ni comparaciones cuantitativas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en memoria de CPU y en GPU con muy poca VRAM, pero no se confirma en la información.
-- GPU recomendadas: no disponible; el modelo está empaquetado para ONNX y orientado a inferencia en CPU.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamaño del repositorio (0,1 GB) es plausible que funcione en cualquier GPU moderna, pero no hay datos oficiales.
-- Opciones de despliegue: phoonnx (Python), ONNX Runtime, OVOS mediante `ovos-tts-plugin-phoonnx`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (~0,1 GB) es plausible que quepa en menos de 1 GB de memoria, pero no hay dato oficial.
+- GPU recomendadas: no disponible. Al ser un modelo ONNX pequeno, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser mas que suficiente, pero no se confirma en la documentacion.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del artefacto, aunque no hay confirmacion oficial.
+- Opciones de despliegue: phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, y runtime ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-sk_sk-cv | VITS | sk-SK | no disponible | BSD-3-Clause | ONNX | Hugging Face (Phoonnx) |
-| Coqui TTS vits sk-cv (original) | VITS | sk-SK | no disponible | BSD-3-Clause | Checkpoint Coqui | GitHub Coqui TTS |
-| Otros modelos VITS de Phoonnx | VITS | varios | no disponible | BSD-3-Clause | ONNX | Colección VITS en Hugging Face |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-sk_sk-cv (este) | VITS | eslovaco (sk-SK) | BSD-3-Clause | ONNX | Hugging Face (Phoonnx) |
+| Otros VITS de Coqui para eslavo | VITS | checo, polaco, etc. (segun release v0.8.0) | BSD-3-Clause | ONNX (via Phoonnx) | Coleccion VITS de Phoonnx |
+| Modelos TTS multilingues grandes (p. ej. XTTS) | no disponible en la informacion | multilingue | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparacion detallada con alternativas concretas no esta disponible en la informacion proporcionada. Lo unico verificable es que existen otros modelos VITS empaquetados por Phoonnx en su coleccion, con la misma licencia y formato, para distintos idiomas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta eslovaco (sk-SK); no es multilingüe.
-- No se han documentado sesgos específicos, pero al entrenarse con Common Voice puede heredar sesgos de representación del corpus (edad, género, acento).
-- Riesgo de alucinación en la pronunciación de palabras fuera del vocabulario o nombres propios, al usar un front-end basado en grafemas.
-- La licencia BSD-3-Clause permite uso comercial, pero se debe conservar el aviso de copyright y la cláusula de no endorsement; conviene revisar la licencia del corpus Common Voice subyacente.
-- No hay información sobre la calidad de la síntesis, la naturalidad ni la inteligibilidad en dominios específicos.
-- El modelo está empaquetado para phoonnx; su uso fuera de esa librería requiere adaptar el pipeline ONNX.
-- No se especifican limitaciones de longitud de texto de entrada; el rendimiento puede degradarse en textos muy largos.
+- Modelo monoidioma: solo sintetiza eslovaco (sk-SK); no soporta otros idiomas.
+- Front-end basado en graphemes: sin fonemizacion, la pronunciacion de palabras con grafia irregular o extranjerismos puede ser incorrecta, y la prosodia puede resultar menos natural que en sistemas con fonemizador.
+- Calidad de voz no documentada: no hay metricas MOS ni evaluaciones subjetivas publicadas, por lo que la calidad real debe validarse en el caso de uso concreto.
+- Dataset Common Voice: la calidad y cobertura del corpus de origen condicionan el modelo; Common Voice tiene una representacion limitada de estilos y acentos.
+- Sin soporte de control prosodico avanzado: no se documentan parametros de emocion, velocidad o estilo.
+- Licencia BSD-3-Clause: permisiva y apta para uso comercial, pero conviene verificar las condiciones del dataset Common Voice subyacente y los terminos de la release original de Coqui.
+- Mantenimiento: el modelo fue creado en 2026 y actualizado poco despues; el nivel de soporte futuro de Phoonnx no esta garantizado en la informacion disponible.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de artefactos acusticos o pronunciaciones erroneas en entradas fuera de distribucion.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-sk_sk-cv](https://huggingface.co/Phoonnx/vits-sk_sk-cv)
-- [Repositorio original de Coqui TTS (release v0.8.0)](https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--sk--cv--vits.zip)
-- [phoonnx en GitHub](https://github.com/TigreGotico/phoonnx)
-- [scriptconv en GitHub](https://github.com/TigreGotico/scriptconv)
-- [Colección VITS de Phoonnx en Hugging Face](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-sk_sk-cv
+- Upstream original (Coqui TTS v0.8.0): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--sk--cv--vits.zip
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

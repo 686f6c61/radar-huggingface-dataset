@@ -26,8 +26,8 @@
     "license:cc-by-4.0",
     "region:us"
   ],
-  "likes": 7,
-  "downloads_30d": 19,
+  "likes": 9,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "teochew-gonghang/CosyVoice3-Teochew-TTS",
+  "renamed_at": "2026-12-06T10:54:33.173Z",
   "benchmarks": [],
   "sources": []
 }

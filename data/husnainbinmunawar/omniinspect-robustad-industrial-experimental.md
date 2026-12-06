@@ -2,91 +2,98 @@
 
 ## Resumen
 
-OmniInspect RobustAD Industrial es un modelo de reconstruccion convolucional compacto, etiquetado como `surface_autoencoder`, desarrollado por el usuario de Hugging Face husnainbinmunawar. Se presenta como un experimento de deteccion de anomalias sobre un subconjunto acotado y derivado del dataset industrial RobustAD (imageneria de PCB y metal), entrenado desde inicializacion aleatoria. No es un modelo de lenguaje ni un transformer generativo: es un autoencoder orientado a reconstruccion de imagenes para inspeccion visual industrial.
+OmniInspect Student es un autoencoder de características multi-escala con eliminación de ruido, desarrollado por el usuario de Hugging Face husnainbinmunawar dentro de una línea de investigación sobre detección de anomalías industriales denominada RobustAD. El modelo no es un modelo de lenguaje ni un transformer generativo: es un detector de anomalías visuales entrenado exclusivamente con imágenes normales de PCB y metal de un subconjunto derivado y acotado del corpus AmazonScience RobustAD. Su objetivo es aprender la distribución de la normalidad y puntuar como anómalas las imágenes que se desvían de ella, sin utilizar etiquetas de anomalía durante el entrenamiento.
 
-El modelo es extremadamente pequeno: el recuento real de parametros en los pesos safetensors es de 6657, y el repositorio ocupa 0.0 GB. Esto lo situa en la categoria de utilidades de vision ligeras, no en la de modelos fundacionales. Su relevancia es marginal y de caracter experimental: el propio autor declara explicitamente que el resultado a nivel de imagen es debil (AUROC de 0.4012, por debajo de una linea base de intensidad de 0.5565) y que el modelo no es un detector certificado.
+La relevancia del modelo es fundamentalmente metodológica y de reproducibilidad, no de rendimiento. Con 3.513.536 parámetros y un entrenamiento en CPU de 80 épocas sobre solo 250 imágenes normales, el autor publica una evaluación bloqueada sobre 200 imágenes de test con un AUROC de imagen de 0,5909, que mejora los dos baselines registrados (0,5565 del baseline de intensidad/cero y 0,4012 del autoencoder convolucional antiguo). El propio autor califica el resultado como evidencia de investigación acotada y no como certificación de seguridad ni como fiabilidad de inspección en producción, y el estado de la matriz científica del proyecto figura explícitamente como NEEDS_IMPROVEMENT.
 
-La ficha se elabora con informacion muy escasa: no hay pipeline declarado, licencia, idiomas ni model card extendida mas alla de las metricas citadas. Cualquier dato no confirmado se indica como no disponible.
+Se trata, por tanto, de un artefacto experimental de pequeño tamaño, pensado para reproducir un protocolo concreto (manifiestos de entrenamiento y evaluación incluidos, semilla fija, hash de checkpoint verificado) y para servir de base comparativa frente a alternativas rechazadas o prometedoras dentro del mismo laboratorio de investigación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Autoencoder convolucional de reconstruccion (`surface_autoencoder`) |
-| Parametros totales | 6657 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no aplica contexto de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Autoencoder denso de características multi-escala con eliminación de ruido (6784 → 256 → 64 → 256 → 6784) sobre vector de intensidad estandarizada, Sobel, paso alto gaussiano y pirámide |
+| Parámetros totales | 3.513.536 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de secuencia; entrada de imagen redimensionada a 32×32) |
+| Tipos de cuantización | No disponible (pesos en safetensors, sin variantes GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un autoencoder convolucional de reconstruccion de superficies, segun la etiqueta `surface_autoencoder` del repositorio. El modelo se entrena desde inicializacion aleatoria, sin pesos preentrenados, sobre un subconjunto acotado y derivado de imagenes industriales reales de PCB y metal procedentes del dataset AmazonScience/RobustAD (CC BY 4.0). El autor no redistribuye las imagenes originales. No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni sobre el uso de tecnicas de refinamiento (RLHF, DPO u otras), que en un modelo de vision de este tipo no resultarian de aplicacion directa.
+La arquitectura es un autoencoder totalmente conectado que opera sobre un vector de características de 6784 dimensiones construido a partir de la imagen de entrada: intensidad estandarizada, filtro de Sobel, paso alto gaussiano y representación en pirámide. El cuello de botella comprime ese vector a 256, luego a 64 y lo reconstruye de vuelta a 256 y 6784 dimensiones. El entrenamiento es de tipo denoising: el modelo aprende a reconstruir la representación normal a partir de versiones perturbadas, de modo que un error de reconstrucción elevado en inferencia señala una desviación respecto a la normalidad aprendida. Las imágenes se redimensionan a 32×32, lo que fija una resolución de trabajo muy baja y condiciona la granularidad de la localización.
 
-La innovacion tecnica declarada es la ligereza: latencia de CPU de 0.001449 segundos por imagen, lo que indica un coste de inferencia muy bajo y viabilidad en entornos sin GPU. No se documentan mecanismos como atencion lineal, decodificacion especulativa ni modulos hibridos.
+El entrenamiento se realizó desde inicialización aleatoria, con 80 épocas, semilla 20261126 y PyTorch sobre CPU, usando únicamente 250 imágenes normales de un subconjunto derivado y acotado de imágenes industriales reales de PCB y metal de AmazonScience RobustAD. Las etiquetas de anomalía se reservaron íntegramente para evaluación. El experimento está identificado como `omniinspect-student-industrial-1795683687` y el checkpoint tiene SHA-256 `436dda54c799541d7392662c38a748dcebefc73aa56d9055b993d5694429ae73`. No se documentan fases de RLHF, DPO ni ajuste con datos etiquetados de anomalía, lo cual es coherente con el paradigma de aprendizaje no supervisado de la normalidad. Los manifiestos de entrenamiento y evaluación se incluyen en el repositorio, y las imágenes fuente originales no se redistribuyen.
 
 ## Capacidades
 
-- Reconstruccion de imagenes de superficies industriales (PCB y metal) para deteccion de anomalias por error de reconstruccion.
-- Calculo de mapas de error a nivel de pixel (pixel-mask AUROC de 0.6814), aprovechable para localizacion gruesa de defectos.
-- Inferencia en CPU con latencia muy baja (0.001449 s/imagen).
-- No dispone de generacion de texto, razonamiento, codigo ni matematicas.
-- No dispone de tool calling ni function calling.
-- No dispone de soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica (modelo de vision).
-- No se documentan modos especiales (thinking mode, vision multimodal, audio).
+- Detección de anomalías a nivel de imagen mediante puntuación de error de reconstrucción sobre características multi-escala.
+- Localización aproximada de anomalías mediante un proxy de residual de características por píxel, explícitamente no equivalente a una segmentación a resolución completa.
+- Aprendizaje no supervisado de la normalidad: no requiere ejemplos defectuosos durante el entrenamiento.
+- Extracción de características de imagen basada en intensidad, bordes Sobel, paso alto gaussiano y pirámide.
+- Inferencia en CPU con pesos ligeros (3,5 millones de parámetros).
+- Ejecución interactiva en navegador a través del Space asociado, que acepta imágenes raster decodificables por el navegador y las redimensiona a 32×32.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente, multilingüismo, modo de pensamiento, visión general, audio ni etiquetas think.
 
 ## Casos de uso
 
-- Prototipado de inspeccion visual en linea de produccion: el modelo puede integrarse como primer filtro de reconstruccion sobre imagenes de PCB, con coste de CPU despreciable, para marcar regiones candidatas a revision humana.
-- Investigacion academica sobre autoencoders de reconstruccion: sirve como referencia minima y reproducible (inicializacion aleatoria, pesos safetensors) para comparar con arquitecturas mayores en tareas de deteccion de anomalias.
-- Pruebas de concepto de localizacion de defectos a nivel de pixel: su pixel-mask AUROC de 0.6814 permite evaluar pipelines de segmentacion de anomalias aunque el resultado global sea debil.
-- Despliegue en dispositivos de borde sin GPU: la latencia de 0.001449 s/imagen y el tamano minimo del repositorio lo hacen apto para entornos con recursos muy limitados.
-- Generacion de datasets sinteticos de error de reconstruccion: util para calibrar umbrales y estudiar la separabilidad entre imagen normal y anomala en dominios industriales.
-- Docencia y formacion en vision industrial: ejemplo compacto de autoencoder convolucional con metricas declaradas y limitaciones explicitas, adecuado para explicar la diferencia entre AUROC de imagen y de pixel.
+- Investigación reproducible en detección de anomalías industriales: el modelo sirve como referencia mínima y verificable (semilla, hash de checkpoint y manifiestos incluidos) para comparar nuevas arquitecturas bajo el mismo protocolo bloqueado de 200 imágenes de test.
+- Baseline educativo de autoencoders denoising: permite ilustrar en un curso o taller cómo se construye un vector de características multi-escala, cómo se entrena solo con datos normales y cómo se interpreta el error de reconstrucción como puntuación de anomalía, todo ello ejecutable en CPU.
+- Prueba de concepto de inspección visual de PCB y metal en entornos con recursos muy limitados: al requerir solo CPU y 3,5 millones de parámetros, puede desplegarse en dispositivos edge para un primer cribado, siempre que se asuma su AUROC de 0,5909 y se valide con datos propios antes de cualquier uso real.
+- Evaluación de pipelines de preprocesado de imagen: al depender de un extractor de características concreto (Sobel, paso alto, pirámide), el modelo permite medir experimentalmente cómo cambios en resolución, normalización o filtrado afectan a la separación entre normal y anómalo.
+- Docencia y divulgación sobre límites de las métricas: el contraste entre el AUROC de imagen (0,5909, superior a los baselines) y el proxy de píxel (0,6078, inferior al autoencoder convolucional antiguo con 0,6814) es un caso práctico para explicar por qué una métrica de localización no debe presentarse como segmentación.
+- Verificación de reproducibilidad de artefactos publicados: un tercero puede descargar los pesos safetensors, comprobar el SHA-256 del checkpoint y reproducir la evaluación sobre el split bloqueado para auditar la afirmación del autor.
+- Integración como componente de un sistema mayor de control de calidad: podría alimentar una cola de revisión humana en una línea de fabricación, actuando como filtro de bajo coste que deriva las imágenes con mayor residual a un inspector, nunca como decisión automática de aceptación o rechazo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Image AUROC | 0.4012 |
-| Linea base de intensidad (intensity baseline) | 0.5565 |
-| Pixel-mask AUROC | 0.6814 |
-| Latencia en CPU | 0.001449 s/imagen |
+Evaluación bloqueada publicada por el autor sobre 200 imágenes de test:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no es un modelo de lenguaje.
+| Métrica | OmniInspect Student | Baseline intensidad/cero | Autoencoder convolucional antiguo |
+|---|---:|---:|---:|
+| AUROC de imagen | 0,5909 | 0,5565 | 0,4012 |
+| Proxy de AUROC de píxel por residual de características | 0,6078 | No disponible | 0,6814 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un modelo de lenguaje. El autor señala que la puntuación de píxel es un proxy de localización y no una métrica de segmentación a resolución completa, y que el resultado global es evidencia de investigación acotada, no certificación de seguridad ni garantía de fiabilidad en inspección de producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; con 6657 parametros el modelo cabe en cualquier GPU consumer y en memoria de sistema.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU (RTX 4090, A100, H100) lo ejecutaria sin cuello de botella, aunque el modelo no aprovecha su capacidad.
-- Cabe en GPU consumer: si, en todas; tambien en CPU y en dispositivos de borde.
-- Opciones de despliegue: no disponible en la informacion proporcionada (no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni frameworks de vision especificos).
-- Latencia y throughput: latencia declarada de 0.001449 s/imagen en CPU; el throughput no se especifica, pero seria del orden de cientos de imagenes por segundo en un solo nucleo, segun esa latencia.
+- VRAM estimada para inferencia: inferior a 1 GB; con 3.513.536 parámetros en precisión de 32 bits los pesos ocupan aproximadamente 14 MB, y el vector de características de 6784 dimensiones y las activaciones intermedias son igualmente reducidos.
+- GPU recomendadas: no son necesarias; el autor entrenó y evalúa en CPU con PyTorch. Cualquier GPU consumer (por ejemplo, GTX 1650, RTX 3050, RTX 4090) puede ejecutar el modelo, pero no aporta ventaja significativa frente a CPU.
+- Cabe en cualquier GPU consumer y en la mayoría de CPU modernas; también en entornos de navegador a través del Space asociado.
+- Opciones de despliegue: PyTorch nativo (formato safetensors) y el Space de Hugging Face para inferencia interactiva. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo y la resolución de 32×32, se espera latencia de milisegundos a decenas de milisegundos por imagen en CPU, aunque esta estimación no está respaldada por mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniInspect RobustAD Industrial | 6657 | no aplica | Image AUROC 0.4012; pixel-mask AUROC 0.6814 | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| OmniInspect Student (este modelo) | 3.513.536 | Imagen 32×32, vector de 6784 dimensiones | AUROC imagen 0,5909; proxy píxel 0,6078 | CC BY 4.0 | Hugging Face, 79 descargas |
+| Autoencoder convolucional antiguo (mismo laboratorio) | No disponible | No disponible | AUROC imagen 0,4012; proxy píxel 0,6814 | No disponible | Referenciado en la model card |
+| Baseline intensidad/cero (mismo protocolo) | No aplica | No disponible | AUROC imagen 0,5565 | No disponible | Referenciado en la model card |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de información sobre otros modelos comparables de detección de anomalías industriales (por ejemplo, enfoques de destilación de características o memorias de parches) en los datos proporcionados; cualquier comparación con ellos requeriría datos externos no incluidos aquí.
 
 ## Limitaciones y advertencias
 
-- Rendimiento debil declarado por el autor: Image AUROC de 0.4012, inferior a la linea base de intensidad de 0.5565; el modelo no supera un heuristico simple a nivel de imagen.
-- El autor indica explicitamente que el modelo no es un detector certificado y no debe usarse como sistema de inspeccion en produccion sin validacion adicional.
-- Sesgos conocidos: no disponible; al entrenarse sobre un subconjunto acotado de RobustAD, el dominio cubierto es limitado y podria no generalizar a otras lineas de produccion.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero existe riesgo de falsos negativos y falsos positivos en la deteccion de defectos.
-- Limitaciones de contexto o idioma: no aplica contexto de texto; no se documentan idiomas.
-- Restricciones de licencia para uso comercial: la licencia del modelo no esta disponible; el dataset de origen (AmazonScience/RobustAD) es CC BY 4.0, pero eso no determina la licencia de los pesos.
-- Caveat para produccion: el repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni documentacion de despliegue; se trata de un artefacto experimental.
+- Rendimiento muy bajo para uso práctico: un AUROC de imagen de 0,5909 está próximo al azar (0,5) y el propio autor lo califica como NEEDS_IMPROVEMENT; no es apto para inspección automática en producción.
+- El proxy de píxel (0,6078) es inferior al del autoencoder convolucional antiguo (0,6814), por lo que la localización de defectos no mejora respecto al baseline previo.
+- Resolución de entrada de 32×32: se pierde detalle fino, lo que limita la detección de defectos pequeños típicos en PCB y metal.
+- Entrenado con solo 250 imágenes normales de un subconjunto acotado y derivado de RobustAD; la generalización a otras cámaras, iluminaciones, materiales o dominios industriales no está demostrada.
+- Riesgo de falsos negativos y falsos positivos elevado dada la métrica; cualquier despliegue debe incluir revisión humana y validación con datos propios.
+- No se documentan análisis de sesgos demográficos ni de otro tipo; al operar sobre imágenes industriales, los sesgos relevantes serían de dominio (materiales, condiciones de captura) y no están cuantificados.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero las imágenes fuente originales no se redistribuyen en el repositorio, por lo que la reproducibilidad completa depende de obtener el corpus RobustAD por los cauces del proyecto original.
+- El estado científico del proyecto figura como NEEDS_IMPROVEMENT y el autor recalca que el resultado es evidencia de investigación, no certificación de seguridad.
+- No apto para tareas de lenguaje, razonamiento, código ni agentes; su uso fuera de la detección de anomalías visuales no está soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/husnainbinmunawar/omniinspect-robustad-industrial-experimental
-- Dataset de origen: https://huggingface.co/datasets/AmazonScience/RobustAD
-- Paper, blog, repositorio o demo adicionales: no disponible
+- Space interactivo asociado (referenciado en la model card): https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab
+- Tarjeta de investigación del proyecto: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-01-omniinspect
+- Registro legible por máquina del portafolio: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/research_data.json
+- Libro de experimentos completo: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/experiment_ledger.jsonl
+- Artefacto de evaluación V3: https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/evidence/omniinspect_architecture_sweep_evaluation.json
+- Corpus AmazonScience RobustAD: no disponible en la información proporcionada (referenciado como origen de los datos)

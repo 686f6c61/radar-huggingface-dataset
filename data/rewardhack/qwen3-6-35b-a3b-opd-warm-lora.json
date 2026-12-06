@@ -5,7 +5,7 @@
   "author": "rewardhack",
   "url": "https://huggingface.co/rewardhack/qwen3.6-35b-a3b-opd-warm-lora",
   "created_at": "2026-12-05T06:30:20.000Z",
-  "updated_at": "2026-12-05T06:57:04.000Z",
+  "updated_at": "2026-12-05T08:09:36.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

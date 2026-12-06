@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 90,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 109482240,
   "parameters_human": "109.5M",
@@ -58,91 +58,91 @@
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Accuracy@1",
-      "value": 0.9333333333333333
+      "value": 0.6376161152280555
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Accuracy@3",
-      "value": 1
+      "value": 0.7945934662352573
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Accuracy@5",
-      "value": 1
+      "value": 0.8436488884250078
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Accuracy@10",
-      "value": 1
+      "value": 0.8886337543053962
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Precision@1",
-      "value": 0.9333333333333333
+      "value": 0.6376161152280555
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Precision@3",
-      "value": 0.33333333333333326
+      "value": 0.2648644887450857
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Precision@5",
-      "value": 0.20000000000000007
+      "value": 0.16872977768500155
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Precision@10",
-      "value": 0.10000000000000003
+      "value": 0.0888633754305396
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Recall@1",
-      "value": 0.9333333333333333
+      "value": 0.6376161152280555
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Recall@3",
-      "value": 1
+      "value": 0.7945934662352573
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Recall@5",
-      "value": 1
+      "value": 0.8436488884250078
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Recall@10",
-      "value": 1
+      "value": 0.8886337543053962
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Ndcg@10",
-      "value": 0.9753953169047639
+      "value": 0.7650358729210899
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Mrr@10",
-      "value": 0.9666666666666667
+      "value": 0.7251674113614373
     },
     {
       "task": "Information Retrieval",
       "dataset": "finance eval",
       "metric": "Cosine Map@100",
-      "value": 0.9666666666666667
+      "value": 0.7292949531082757
     }
   ],
   "sources": []

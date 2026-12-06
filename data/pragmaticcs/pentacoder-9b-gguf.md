@@ -2,109 +2,106 @@
 
 ## Resumen
 
-PentaCoder-9B-GGUF es la distribucion en formato GGUF del modelo PentaCoder-9B, publicado por el usuario pragmaticcs en Hugging Face. Se trata de un modelo de lenguaje causal de 8.953.803.264 parametros (aproximadamente 8,8-9B) orientado a generacion de codigo, razonamiento agentico y tareas de ingenieria de software, construido sobre la arquitectura Qwen 3.5 9B mediante una fusion de cinco checkpoints especializados. La version GGUF esta pensada para inferencia con llama.cpp y herramientas compatibles, lo que facilita su despliegue en hardware de consumo.
+PentaCoder-9B-GGUF es la distribucion cuantizada en formato GGUF de PentaCoder-9B, un modelo de lenguaje causal de 8.953.803.264 parametros (8,8B) especializado en generacion de codigo, razonamiento agentico y tareas de ingenieria de software. Lo desarrolla el usuario independiente pragmaticcs y se construye como un merge de cinco checkpoints post-entrenados derivados de Qwen 3.5 9B, combinados mediante una metodologia propietaria denominada GeoDELLA (Geometric Drop-and-Rescale with Task-Covariance De-Biasing and Spectral Norm Anchoring).
 
-El modelo parte de los pesos de Qwen/Qwen3.5-9B como base topologica y combina cinco donantes post-entrenados con perfiles complementarios: Qwopus3.5-Coder (correccion algoritmica y descomposicion arquitectonica), MiMo-V2.6-Distill (planificacion multi-turno en SWE-bench e integridad del protocolo de herramientas), Ornith-1.5 (disciplina de ejecucion en terminal y heuristicas anti-bucle), OxCoder (implementacion de bajo nivel y robustez en runtime) y Qwen3.8-Distill (razonamiento estructural abstracto y anclaje sintactico). La fusion se realiza mediante un metodo propietario denominado GeoDELLA (Geometric Drop-and-Rescale with Task-Covariance De-Biasing and Spectral Norm Anchoring).
+El modelo aborda un problema concreto en el segmento sub-10B: los ajustes agresivos sobre instrucciones sinteticas de codigo mejoran las tasas de acierto en benchmarks, pero degradan la sintaxis y provocan bucles de repeticion catastroficos cuando fallan comandos de shell o comprobaciones del compilador. PentaCoder intenta sintetizar las distribuciones de cinco donantes especializados (planificacion multi-turno en SWE-bench, disciplina de ejecucion en terminal, recuperacion de errores, implementacion de bajo nivel y razonamiento estructural abstracto) para obtener un modelo mas robusto en entornos agenticos reales.
 
-La relevancia actual del modelo reside en su ventana de contexto nativa de 262.144 tokens (256k) combinada con un tamano de 9B que permite ejecucion en GPU de consumo, y en su enfoque explicito hacia entornos agenticos reales donde los modelos pequenos de codigo suelen degradarse por bucles de repeticion o sintaxis fragil. La licencia Apache 2.0 y la disponibilidad en GGUF lo hacen atractivo para integracion en pipelines de desarrollo y agentes de terminal.
+Tecnicamente es un transformer hibrido recurrente-atencion con 32 capas, ventana de contexto nativa de 262.144 tokens (256k) y backbone de texto puro. Esta version GGUF esta pensada para llama.cpp y despliegue en GPU de consumo. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid Recurrent-Attention Causal LM (`qwen3_5_text`), 8 bloques de 3 capas Gated DeltaNet lineal + 1 capa de atencion softmax completa |
-| Parametros totales | 8.953.803.264 (aprox. 8,8B-9B) |
+| Arquitectura | Transformer hibrido recurrente-atencion causal (`qwen3_5_text`), 8 bloques de 3 capas Gated DeltaNet lineal : 1 capa Gated Softmax |
+| Parametros totales | 8.953.803.264 (8,8B, backbone de texto puro) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens (256k) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (repo GGUF; el autor no detalla los niveles incluidos) |
-| Idiomas soportados | en, zh (segun metadatos; la model card cita tambien ar como tag de arXiv, no como idioma) |
+| Tipos de cuantizacion | GGUF (los tipos concretos incluidos en el repo no estan detallados en la informacion disponible) |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base en safetensors |
-| Dimension oculta (d_model) | 4096 |
-| Dimension intermedia (d_mlp) | 12288 (SwiGLU) |
-| Capas del decodificador | 32 |
-| Capas de atencion completa | 3, 7, 11, 15, 19, 23, 27, 31 |
-| Atencion lineal | 16 Key Heads / 32 Value Heads (d_k = d_v = 128) |
-| Atencion completa | 16 Query Heads / 4 KV Heads (GQA, d_h = 256) |
-| RoPE | 1D Partial RoPE (theta = 1e7, factor = 0,25, 64 dimensiones) |
-| Precision nativa | bfloat16 |
-| Tamano del vocabulario | 248.320 (ampliado para tokens de fill-in-the-middle y herramientas) |
-| Descargas | 989 |
-| Likes | 1 |
+| Formato de pesos | GGUF (repo original en safetensors con precision nativa bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura hibrida recurrente-atencion sobre el backbone `qwen3_5_text`. De las 32 capas del decodificador, 24 son capas de atencion lineal Gated DeltaNet y 8 son capas de atencion softmax completa, dispuestas en un patron de 3:1 por bloque (8 bloques de 4 capas). Las capas de atencion completa se situan en las posiciones 3, 7, 11, 15, 19, 23, 27 y 31. La atencion lineal usa 16 cabezas de clave y 32 de valor con d_k = d_v = 128; la atencion completa usa 16 cabezas de consulta y 4 de clave-valor (GQA) con d_h = 256. El MLP es SwiGLU con dimension intermedia 12288 y la dimension oculta es 4096. El vocabulario se amplia a 248.320 entradas para acomodar tokens de fill-in-the-middle y de herramientas.
+El modelo parte de Qwen 3.5 9B y emplea una arquitectura hibrida: 32 capas decodificadoras organizadas en 8 bloques, cada uno con tres capas de atencion lineal Gated DeltaNet seguidas de una capa de atencion softmax completa (capas 3, 7, 11, 15, 19, 23, 27 y 31). La dimension oculta es 4096 y la intermedia del MLP SwiGLU es 12288. La atencion lineal usa 16 cabezas de clave y 32 de valor con d_k = d_v = 128; la atencion completa usa 16 cabezas de consulta y 4 de clave-valor (GQA) con d_h = 256. Incorpora RoPE parcial 1D (theta = 10^7, factor 0,25 sobre 64 dimensiones) y un vocabulario de 248.320 tokens ampliado para tokens de fill-in-the-middle y de herramientas.
 
-No se trata de un modelo entrenado desde cero: es una fusion de pesos de cinco checkpoints derivados de Qwen 3.5 9B, cada uno con un perfil de post-entrenamiento distinto (destilacion de Claude 3.5 Opus, trazas agenticas a gran escala, aprendizaje por refuerzo anti-bucle, especializacion en API/CLI y destilacion de cadenas de pensamiento). El metodo de fusion, GeoDELLA, combina Geometric Drop-and-Rescale, de-sesgo por covarianza de tareas y anclaje de norma espectral, con politicas de componentes estratificadas por capa (layer-stratified component policies). La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO adicionales sobre la fusion; esos datos deben considerarse no disponibles.
+El entrenamiento no es un preentrenamiento desde cero, sino un merge de pesos de cinco checkpoints donantes de Qwen 3.5 9B, cada uno asociado a una capacidad: Qwopus3.5-Coder (correccion algoritmica y descomposicion arquitectonica, destilacion de Claude 3.5 Opus), MiMo-V2.6-Distill (planificacion multi-turno en SWE-bench e integridad del protocolo de herramientas), Ornith-1.5 (disciplina de ejecucion en terminal y heuristicas de recuperacion de errores, con RL antiondas), OxCoder (implementacion de sistemas de bajo nivel y robustez en runtime) y Qwen3.8-Distill (razonamiento estructural abstracto y anclaje sintactico). La model card no detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset de cada donante. La innovacion tecnica declarada es el metodo GeoDELLA, que aplica politicas por capas y componentes para combinar las distribuciones de los donantes sin colapso sintactico.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles y chino, con enfasis en correccion algoritmica y descomposicion arquitectonica.
-- Razonamiento multi-paso y planificacion agentica orientada a tareas de ingenieria de software (el autor cita SWE-bench como dominio objetivo).
-- Uso de herramientas y function calling, con lo que la model card denomina "integridad del protocolo de herramientas" y tokens de vocabulario dedicados.
-- Ejecucion en terminal y recuperacion de errores: heuristicas anti-bucle entrenadas mediante refuerzo para evitar repeticiones catastroficas cuando fallan comandos de shell o comprobaciones del compilador.
-- Implementacion de bajo nivel y robustez en runtime (API, CLI y codigo operativo).
-- Razonamiento estructural abstracto y anclaje sintactico a partir de cadenas de pensamiento destiladas.
-- Ventana de contexto de 256k tokens, adecuada para repositorios completos o sesiones agenticas largas.
-- Capacidades multilingues limitadas a en y zh segun los metadatos; no se declara soporte de espanol.
-- Modelo puramente de texto: no se declaran capacidades de vision ni audio.
+- Generacion de texto y codigo en lenguajes de programacion convencionales, con enfasis en implementacion de sistemas de bajo nivel, CLI y APIs.
+- Razonamiento agentico multi-paso orientado a tareas de ingenieria de software (planificacion estilo SWE-bench).
+- Uso de herramientas y function calling, con integridad del protocolo de herramientas como objetivo de uno de los donantes.
+- Ejecucion en terminal y recuperacion ante errores: heuristicas antiondas cuando fallan comandos de shell o comprobaciones del compilador.
+- Razonamiento abstracto y anclaje sintactico mediante representaciones de cadena de pensamiento destiladas.
+- Capacidades multilingues limitadas a ingles y chino.
+- Soporte de contexto largo de hasta 256k tokens para repositorios y trazas de agente extensas.
+- Modelo de texto puro: no dispone de vision ni audio.
 
 ## Casos de uso
 
-- Agente de terminal para tareas de DevOps: el modelo puede interpretar la salida de comandos de shell, detectar fallos y reintentar con correcciones, gracias a las heuristicas anti-bucle y a la disciplina de ejecucion entrenada sobre Ornith-1.5.
-- Resolucion de issues en repositorios: con 256k tokens de contexto puede cargar varios ficheros relevantes y trazas de error en una sola ventana, planificar el cambio y emitir un parche, un escenario alineado con el entrenamiento en trazas de SWE-bench.
-- Asistente de codigo en IDE con tool calling: integrado via llama.cpp u otro runtime compatible, puede invocar funciones de busqueda, ejecucion de tests o lectura de ficheros dentro de un bucle agentico controlado por el cliente.
-- Generacion de codigo de sistemas y utilidades CLI: el aporte de OxCoder cubre implementacion de bajo nivel, manejo de APIs y codigo operativo, adecuado para scripts de automatizacion y herramientas internas.
-- Pipeline de revision de codigo automatizada: el modelo puede analizar diffs largos (hasta 256k tokens) y razonar sobre estructura y sintaxis antes de emitir comentarios, apoyandose en el anclaje sintactico de Qwen3.8-Distill.
-- Prototipado rapido en entornos con GPU de consumo: al ser un 9B en GGUF, permite desplegar un asistente de codigo local sin depender de APIs externas, con la licencia Apache 2.0 facilitando uso comercial.
-- Educacion y explicacion de codigo en ingles o chino: la combinacion de razonamiento abstracto y descomposicion algoritmica permite generar explicaciones paso a paso de fragmentos complejos.
+- Agente de codigo en terminal: el modelo puede ejecutar comandos, interpretar la salida y recuperarse de fallos sin entrar en bucles de repeticion, gracias a las heuristicas antiondas heredadas de Ornith-1.5.
+- Resolucion de issues en repositorios: con 256k tokens de contexto puede ingerir varios ficheros, trazas de error y el historial de un issue para proponer un parche multi-fichero.
+- Asistente de refactorizacion en pipelines de CI/CD: su soporte de tool calling permite integrarlo en flujos que invocan linters, compiladores y tests, usando la salida como senal de correccion.
+- Generacion de scripts de automatizacion y utilidades CLI: el donante OxCoder aporta especializacion en APIs de bajo nivel y codigo operativo.
+- Planificacion de tareas agenticas de varias etapas: util para orquestadores que necesitan descomponer un objetivo en pasos verificables con llamadas a herramientas.
+- Despliegue local en estaciones de trabajo: al ser un 9B en GGUF, cabe en GPU de consumo y permite asistentes de codigo privados sin enviar codigo a servicios externos.
+- Analisis de codebases extensas en una sola pasada: la ventana de 256k permite revisar modulos completos o comparar implementaciones sin trocear el contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona SWE-bench como dominio de entrenamiento de uno de los donantes (MiMo-V2.6-Distill), pero no aporta puntuaciones numericas del modelo fusionado ni comparaciones cuantitativas.
+La model card no publica una tabla de benchmarks propia con MMLU, HumanEval o GSM8K. Solo referencia una evaluacion independiente del usuario nerun en su benchmark de codigo 3L2Mark, con fecha de 6 de diciembre de 2026, cuyos resultados numericos no se incluyen en la informacion disponible.
+
+| Benchmark | Resultado | Fuente |
+|---|---|---|
+| 3L2Mark (benchmark de codigo independiente) | resultados no disponibles en el texto proporcionado | leaderboard de nerun |
+| MMLU | no disponible | no disponible |
+| HumanEval | no disponible | no disponible |
+| GSM8K | no disponible | no disponible |
+| SWE-bench | no disponible (solo se menciona como objetivo de entrenamiento) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano (9B parametros), una cuantizacion de 4 bits requeriria del orden de 5-6 GB de VRAM para pesos, mas overhead de contexto; en 8 bits, del orden de 9-10 GB; en bf16, unos 18 GB. Estas cifras son estimaciones genericas por tamano, no datos publicados por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano, una RTX 4090 (24 GB) o RTX 3090 permitirian ejecutar cuantizaciones de 4-8 bits con contexto amplio; para contexto completo de 256k seria necesario considerar GPU de datacenter (A100 80 GB, H100) o tecnicas de offload.
-- Cabe en GPU de consumo: previsiblemente si en cuantizaciones de 4-6 bits para contextos moderados; con contexto de 256k el coste de KV cache es significativo y puede exceder la VRAM de tarjetas de 24 GB.
-- Opciones de despliegue: llama.cpp (formato nativo del repo), y por extension los runners compatibles con GGUF como Ollama o LM Studio; el modelo base en safetensors seria desplegable con transformers, vLLM o TGI, aunque la compatibilidad de vLLM con la arquitectura hibrida `qwen3_5_text` no esta confirmada en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card describe el modelo como "blisteringly fast" sin aportar cifras.
+- VRAM estimada: un modelo de 8,8B en GGUF ocupa aproximadamente 5-6 GB en cuantizacion de 4 bits, 9-10 GB en 8 bits y unos 17-18 GB en bfloat16; los tipos exactos incluidos en el repo no estan detallados.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para cuantizaciones altas y contexto largo; A100 o H100 para bfloat16 y servicio concurrente.
+- GPU de consumo: cabe en tarjetas de 8 GB con cuantizacion de 4 bits, aunque el contexto de 256k exige cache KV considerable y conviene reducir la ventana efectiva.
+- Despliegue: llama.cpp y sus derivados (Ollama, LM Studio) son el destino natural del formato GGUF; la model card menciona compatibilidad con endpoints y con la libreria transformers para el modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La atencion lineal Gated DeltaNet en 24 de las 32 capas deberia reducir el coste en contextos largos frente a un transformer de atencion completa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PentaCoder-9B-GGUF | 8,95B | 262.144 | Apache 2.0 | GGUF | Fusion de 5 checkpoints de Qwen 3.5 9B; enfoque agentico y de codigo |
-| Qwen/Qwen3.5-9B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | safetensors | Modelo base del que derivan los pesos |
-| Qwopus3.5-9B-Coder | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible | Donante centrado en correccion algoritmica (destilacion de Claude 3.5 Opus) |
-| MiMo-V2.6-Distill-Qwen-9B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | no disponible | Donante centrado en planificacion agentica y SWE-bench |
+| PentaCoder-9B-GGUF | 8,8B | 256k | Codigo y agentes, merge de cinco donantes | Apache 2.0 | GGUF en Hugging Face |
+| Qwen 3.5 9B (base) | 9B aprox. | no disponible | Modelo generalista de proposito multiple | no disponible en la informacion | Hugging Face |
+| Qwopus3.5-Coder | 9B aprox. | no disponible | Codigo, destilacion de Claude 3.5 Opus | no disponible en la informacion | Hugging Face |
+| MiMo-V2.6-Distill-Qwen-9B | 9B aprox. | no disponible | Planificacion agentica y SWE-bench | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a linaje y enfoque.
+Los datos de parametros y contexto de los modelos comparables no se detallan en la informacion proporcionada; solo se confirma que son checkpoints de 9B de la familia Qwen 3.5 usados como donantes del merge.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente de texto: no soporta vision, audio ni modalidades adicionales.
-- Idiomas declarados: solo en y zh. El rendimiento en castellano no esta garantizado ni documentado.
-- Al ser una fusion de pesos sin datos publicados de evaluacion, el riesgo de alucinacion y de degradacion en dominios no cubiertos por los donantes no puede acotarse con benchmarks.
-- La model card advierte implicitamente sobre el riesgo de bucles de repeticion en modelos de codigo pequenos; aunque el autor afirma haberlo mitigado con entrenamiento por refuerzo, no aporta metricas que lo verifiquen.
-- El metodo de fusion GeoDELLA es propietario y no esta descrito en detalle suficiente en la informacion disponible para evaluar su reproducibilidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen 3.5 9B y de otros checkpoints cuyas licencias no se detallan en la informacion proporcionada; conviene verificar la cadena de licencias antes de un despliegue comercial.
-- El repositorio tiene un numero muy bajo de descargas (989) y likes (1), lo que implica escasa validacion por parte de la comunidad.
-- La model card incluye promociones de modelos de pago y de un Patreon del autor; parte del contenido promocional no constituye documentacion tecnica verificable.
-- La compatibilidad de la arquitectura hibrida con todos los runtimes (especialmente vLLM y TGI) no esta confirmada; el formato GGUF con llama.cpp es la via soportada de forma explicita.
+- Modelo de texto puro: no procesa imagenes, audio ni otros modales.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Es un merge de pesos, no un entrenamiento completo: los sesgos y limitaciones de los cinco donantes pueden heredarse o amplificarse.
+- Riesgo de alucinacion en APIs, firmas de funciones y comandos, especialmente fuera de los lenguajes y dominios cubiertos por los donantes.
+- La robustez antiondas es un objetivo declarado, pero no hay cifras publicas que la cuantifiquen en produccion.
+- La ventana de 256k requiere mucha memoria para la cache KV; en GPU de consumo conviene limitar el contexto efectivo.
+- Aunque la licencia es Apache 2.0, conviene verificar las licencias de los modelos donantes antes de un uso comercial a gran escala.
+- El repositorio promociona modelos de acceso anticipado via Patreon; la version GGUF aqui descrita es publica, pero el ecosistema del autor mezcla contenido gratuito y de pago.
+- No se han publicado resultados de benchmarks propios verificables en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/pragmaticcs/PentaCoder-9B-GGUF
 - Modelo base: https://huggingface.co/pragmaticcs/PentaCoder-9B
 - Qwen 3.5 9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Donante Qwopus3.5-Coder: https://huggingface.co/Jackrong/Qwopus3.5-9B-Coder
-- Donante MiMo-V2.6-Distill: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Donante Ornith-1.5: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Donante OxCoder: https://huggingface.co/OrionLLM/OxCoder-9B
-- Donante Qwen3.8-Distill: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
-- Referencia arXiv citada en tags: https://arxiv.org/abs/2406.11617
-- Referencia arXiv citada en tags: https://arxiv.org/abs/2403.19522
+- Qwopus3.5-Coder: https://huggingface.co/Jackrong/Qwopus3.5-9B-Coder
+- MiMo-V2.6-Distill-Qwen-9B: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Ornith-1.5-9B: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- OxCoder-9B: https://huggingface.co/OrionLLM/OxCoder-9B
+- Qwen3.8-9B-Distill: https://huggingface.co/empero-ai/Qwen3.8-9B-Distill
+- Benchmark 3L2Mark de nerun: https://nerun.github.io/3L2Mark/leaderboard.html
 - Patreon del autor: https://patreon.com/pragmaticcs
+- Referencia arXiv 2406.11617: https://arxiv.org/abs/2406.11617
+- Referencia arXiv 2403.19522: https://arxiv.org/abs/2403.19522

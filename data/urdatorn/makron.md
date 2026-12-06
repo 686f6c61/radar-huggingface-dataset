@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Makron es un modelo de clasificación de tokens a nivel de carácter desarrollado por Urdatorn (Albin Thörn Cleland y Eric Cullhed) que marca la longitud fonémica de las vocales griegas antiguas *dichrona* α, ι y υ, insertando un circunflejo (`^`) tras una vocal breve y un guion bajo (`_`) tras una vocal larga. Es la versión revisada de [Ericu950/oga-macronizer-char](https://huggingface.co/Ericu950/oga-macronizer-char), con la misma arquitectura pero datos de entrenamiento descontaminados e hiperparámetros ajustados mediante búsqueda Optuna.
+Makron (publicado como Makron-seed2) es un modelo transformer de nivel de caracter de tamano muy reducido, 866.563 parametros, desarrollado por el usuario Urdatorn (Albin Thörn Cleland, en colaboracion con Eric Cullhed) para una tarea filologica muy concreta: marcar la cantidad vocalica de las vocales griegas antiguas dichronas α, ι y υ. El modelo inserta un acento circunflejo (`^`) tras una vocal breve y un guion bajo (`_`) tras una vocal larga, de modo que `ἀνὴρ` se convierte en `ἀ^νὴρ`. No es un modelo generativo de proposito general, sino un etiquetador de tokens (token-classification) especializado en griego antiguo (codigo `grc`).
 
-Se trata de un transformer minúsculo de 866.563 parámetros (0,87 M) con 4 capas, tamaño oculto 128, 4 cabezas de atención e interfaz de 512. Su relevancia radica en que automatiza una tarea filológica manual muy costosa: la anotación de cantidad vocálica en corpus de griego antiguo, un paso previo necesario para métrica, prosodia y edición crítica de textos.
+Makron es la revision de Ericu950/oga-macronizer-char, con la misma arquitectura pero con datos de entrenamiento descontaminados y hiperparametros ajustados mediante busqueda Optuna (24 ensayos) sobre la validacion del benchmark Norma. Se publica en tres semillas (seed1, seed2, seed3) identicas salvo por la semilla; esta ficha corresponde a la seed 2, que obtiene 92,9 % de exactitud mixta en el conjunto de test de Norma. El modelo es relevante para el procesamiento del griego antiguo porque automatiza una anotacion prosodica que tradicionalmente exige revision manual y que condiciona la metrica, la edicion critica y la ensenanza de la lengua.
 
-El modelo se entrena sobre etiquetas plateadas generadas por el sistema basado en reglas grc-macronizer sobre el corpus Opera Graeca Adnotata, y se evalúa sobre el benchmark Norma Syllabarum Graecarum. Está publicado bajo licencia GPL-3.0 y solo soporta griego antiguo (código `grc`).
+Con casi un millon de parametros, Makron esta disenado para ejecutarse en CPU sin dificultad y para integrarse en pipelines de anotacion filologica. Su licencia GPL-3.0 y su naturaleza de codigo abierto lo hacen util para proyectos de humanidades digitales, aunque su alcance queda estrictamente limitado a la normalizacion de cantidades vocalicas en dialecto atico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder a nivel de carácter (4 capas, hidden 128, 4 cabezas, intermediate 512) |
-| Parámetros totales | 866.563 (0,87 M) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder de nivel de caracter (4 capas, hidden size 128, 4 cabezas, intermediate size 512) |
+| Parametros totales | 866.563 (0,87 M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (modelo de 0,87 M, cuantización innecesaria en la práctica) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision original; el modelo es lo bastante pequeno para no requerir cuantizacion) |
 | Idiomas soportados | griego antiguo (`grc`) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (repositorio autocontenido con `model.py`, `tokenizer.py` y `predict.py`) |
 
 ## Arquitectura y entrenamiento
 
-Makron es un transformer encoder de 4 capas con tamaño oculto 128, 4 cabezas de atención e intermediate size 512, operando a nivel de carácter sobre la tarea de etiquetado de tokens (predicción de la cantidad de cada dichrona). El entrenamiento usa AdamW con learning rate 2,23e-3, weight decay 0,17, batch size 2048, schedule one-cycle con 5 % de warmup, dropout 0,0 y 30 épocas; el checkpoint seleccionado es el de mejor precisión en validación Norma (paso 11.000, semilla 2). Los hiperparámetros se eligieron mediante búsqueda Optuna de 24 trials sobre validación Norma, y la longitud de entrenamiento se fijó con una comparación posterior sobre la misma validación.
+Makron es un transformer encoder de nivel de caracter con 4 capas, dimension oculta 128, 4 cabezas de atencion y tamano intermedio 512, lo que arroja 866.563 parametros. La tarea se formula como etiquetado de tokens a nivel de caracter: para cada caracter de entrada el modelo decide si tras una vocal dichrona debe insertarse `^` (breve) o `_` (larga). El repositorio incluye el codigo de modelo, tokenizador y prediccion, de modo que no depende de una implementacion externa.
 
-Los datos de entrenamiento son etiquetas plateadas del sistema basado en reglas grc-macronizer sobre Opera Graeca Adnotata, publicadas en el dataset [Urdatorn/oga-macronized-no-norma](https://huggingface.co/datasets/Urdatorn/oga-macronized-no-norma). Respecto a la versión original, se eliminaron todas las frases solapadas con el benchmark Norma (descontaminación) y todas las líneas sin texto griego. No se reporta RLHF ni DPO; el ajuste es puramente supervisado sobre etiquetas plateadas.
+El entrenamiento usa etiquetas plateadas (silver labels) generadas por el sistema basado en reglas grc-macronizer (revision `a949b76`, con correcciones de errores) sobre el corpus Opera Graeca Adnotata, y se publica como dataset `Urdatorn/oga-macronized-no-norma` (revision `5d737f8`). Se eliminaron todas las frases solapadas con el benchmark Norma y todas las lineas sin texto griego para evitar contaminacion. Los hiperparametros se ajustaron con Optuna (24 ensayos) sobre la validacion de Norma: optimizador AdamW, learning rate 2,23e-3, weight decay 0,17, dropout 0,0, batch size 2048, schedule one-cycle con 5 % de warmup y 30 epocas. El checkpoint final corresponde al mejor paso segun exactitud de validacion en Norma (paso 16.169). Una segunda busqueda solo de learning rate (12 ensayos) sobre los datos plateados regenerados mantuvo el mismo valor. No se menciona RLHF ni DPO; el aprendizaje es supervisado sobre etiquetas derivadas de reglas.
 
 ## Capacidades
 
-- Marcado de cantidad vocálica de α, ι y υ en griego antiguo: inserta `^` tras vocal breve y `_` tras vocal larga (p. ej. `ἀνὴρ → ἀ^νὴρ`).
-- Clasificación a nivel de carácter, robusta ante tokenización y variantes de escritura politónica.
-- Normalización a longitudes áticas (convención del corpus de entrenamiento).
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Multilingüismo: únicamente griego antiguo (`grc`); no procesa otras lenguas.
-- Inferencia ligera: 0,87 M de parámetros, ejecutable en CPU sin GPU.
+- Marcado de cantidad vocalica de α, ι y υ en textos griegos antiguos, insertando `^` tras vocal breve y `_` tras vocal larga.
+- Procesamiento por lineas con prediccion por lotes (`macronize_lines`), pensado para anotar corpus completos.
+- Normalizacion a cantidades vocalicas del dialecto atico.
+- Funcionamiento a nivel de caracter, robusto ante variacion de tokenizacion y formas poco frecuentes.
+- Ejecucion ligera en CPU, sin necesidad de GPU.
+- No dispone de generacion de texto, razonamiento general, codigo, matematicas, vision, audio, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Anotación prosódica de corpus: aplicar Makron sobre ediciones digitales de autores áticos (oratoria, tragedia, comedia) para generar capas de cantidad vocálica que alimenten análisis métricos automáticos.
-- Escansión métrica de poesía: preprocesar hexámetros y trímetros yámbicos con las marcas de longitud para que un módulo posterior resuelva el esquema métrico, reduciendo la ambigüedad de las dichronas.
-- Edición crítica asistida: marcar automáticamente la cantidad en transcripciones de manuscritos y comparar con la tradición impresa para detectar discrepancias prosódicas.
-- Enseñanza de griego antiguo: generar materiales didácticos con cantidad vocálica explícita para estudiantes que aún no dominan las reglas de longitud por posición y naturaleza.
-- Enriquecimiento de treebanks y corpus anotados: añadir un rasgo de longitud vocálica a corpus como Opera Graeca Adnotata para entrenar o evaluar otros modelos filológicos.
-- Preprocesado para TTS y recitación: proporcionar la información de cantidad necesaria para una síntesis de voz con duraciones vocálicas correctas en griego ático.
-- Filtrado y control de calidad de datasets: detectar anotaciones inconsistentes comparando las predicciones del modelo con etiquetas humanas en corpus de validación.
+- Edicion critica de textos griegos: anotar automaticamente la cantidad vocalica de un texto antes de la revision del editor, que solo tiene que corregir los casos dudosos (la cobertura es del 99,7 % en el benchmark Norma).
+- Analisis metrico de poesia griega: obtener la cantidad de las dichronas para escandir versos y detectar posibles corrupciones del texto alli donde la metrica no cuadra.
+- Creacion de corpus anotados para entrenar otros modelos: usar Makron como etiquetador previo y revisar manualmente las vocales largas, su punto debil (71 % de recall).
+- Ensenanza de griego antiguo: generar materiales con cantidades marcadas para que los estudiantes aprendan prosodia sin depender de diccionarios.
+- Investigacion en linguistica historica: comparar las cantidades predichas con las documentadas para estudiar fenomenos de alargamiento o abreviacion.
+- Preprocesamiento en pipelines de humanidades digitales: integrar el modelo como paso de normalizacion antes de tareas de lematizacion o analisis morfologico, aprovechando su bajo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test de Norma Syllabarum Graecarum (1.916 dichronas áureas en sílabas abiertas). Una posición sin marcar cuenta como error; P, R y F1 son micro-promediados en la fila mixta.
+Resultados sobre el test de Norma Syllabarum Graecarum (1.916 dichronas de oro en silabas abiertas). Una posicion sin marcar cuenta como error; P, R y F1 mixtos son micro-promediados.
 
-| Etiqueta | Acc | P | R | F1 | Cobertura |
+| Etiqueta | Exactitud | Precision | Recall | F1 | Cobertura |
 |---|---|---|---|---|---|
-| Larga | 60,4 | 84,1 | 60,4 | 70,3 | 98,8 |
-| Breve | 97,6 | 92,6 | 97,6 | 95,0 | 99,9 |
-| Mixta | 91,3 | 91,6 | 91,3 | 91,4 | 99,7 |
+| Larga | 70,6 | 85,4 | 70,6 | 77,3 | 98,8 |
+| Breve | 97,4 | 94,5 | 97,4 | 95,9 | 99,9 |
+| Mixta | 92,9 | 93,2 | 92,9 | 93,0 | 99,7 |
 
-Validación Norma (2.498 posiciones): 93,96 % de precisión mixta. Variación entre las tres semillas en test: 91,3 ± 0,5 de precisión mixta.
+Datos adicionales: validacion en Norma (2.498 posiciones) con 94,36 % de exactitud mixta; variacion entre las tres semillas de 93,1 ± 0,5 de exactitud mixta en test. La version anterior del repositorio (datos plateados sin correcciones) alcanzaba, para la seed 2, 91,3 de exactitud mixta y 60,4 de exactitud en vocal larga, frente a los 92,9 y 70,6 actuales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB; el modelo (0,87 M de parámetros) cabe holgadamente en cualquier GPU, e incluso en CPU.
-- GPU recomendadas: ninguna en particular; cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) es sobradamente suficiente. También funciona en CPU.
-- Cabe en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: transformers con los scripts `model.py`, `tokenizer.py` y `predict.py` del repositorio [Urdatorn/Makron-code](https://huggingface.co/Urdatorn/Makron-code); compatible con endpoints de Hugging Face (tag `endpoints_compatible`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera procesamiento por lotes de miles de caracteres por segundo en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU; cualquier RTX o incluso una CPU moderna es suficiente para el rendimiento esperado.
+- Cabe en GPU consumer: si, en todas (GTX 1050, RTX 3060, RTX 4090, etc.), aunque no es necesario.
+- Opciones de despliegue: el repositorio incluye `predict.py` con la clase `MacronPredictor`, que se usa directamente con PyTorch y `transformers>=4.49,<5`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo (0,87 M de parametros) se espera un procesamiento por lotes rapido en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Exactitud mixta (Norma test) | Licencia |
 |---|---|---|---|---|---|
-| Makron (Urdatorn) | 0,87 M | Marcado de cantidad vocálica en griego antiguo | no disponible | GPL-3.0 | Hugging Face |
-| Ericu950/oga-macronizer-char | misma arquitectura (0,87 M aprox.) | Marcado de cantidad vocálica en griego antiguo | no disponible | no disponible en la información | Hugging Face |
-| grc-macronizer (basado en reglas) | no aplica | Marcado de cantidad vocálica en griego antiguo | no aplica | no disponible | Referenciado como generador de etiquetas |
+| Makron-seed2 | 0,87 M | Marcado de cantidad vocalica | no disponible | 92,9 | GPL-3.0 |
+| Ericu950/oga-macronizer-char | no disponible | Marcado de cantidad vocalica | no disponible | no disponible (modelo predecesor) | no disponible |
+| grc-macronizer (basado en reglas) | no aplica | Marcado de cantidad vocalica | no aplica | no disponible (genera las etiquetas plateadas) | no disponible |
 
-Makron es una revisión directa de oga-macronizer-char con datos descontaminados e hiperparámetros ajustados; no se dispone de cifras comparativas de benchmarks entre ambos en la información proporcionada. El sistema de reglas grc-macronizer actúa como profesor y fuente de etiquetas plateadas, por lo que sus errores se heredan.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada; la unica comparacion cuantitativa disponible es la de la version anterior de Makron recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Normaliza a longitudes áticas en todo el corpus, por lo que es sistemáticamente incorrecto en formas homéricas, dóricas y de otros dialectos no áticos.
-- Aprende de etiquetas plateadas y hereda los errores del sistema basado en reglas grc-macronizer.
-- Las vocales largas son su punto débil: alrededor del 60 % de recall en la etiqueta "larga".
-- Solo procesa griego antiguo; no es utilizable en otras lenguas ni en griego moderno.
-- Riesgo de alucinación: al ser un etiquetador de caracteres, puede insertar marcas incorrectas en posiciones ambiguas o en texto no griego mal filtrado.
-- Licencia GPL-3.0: el uso comercial exige cumplir las obligaciones copyleft de la GPL, lo que puede condicionar su integración en productos propietarios.
-- No se documentan sesgos sociales en el sentido habitual (es un modelo filológico), pero sí el sesgo dialectal ático mencionado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa por parte de la comunidad.
-- No hay información publicada sobre longitud de contexto, por lo que se desconoce el tamaño máximo de entrada recomendado.
+- Normaliza siempre a cantidades vocalicas del dialecto atico, por lo que es sistematicamente incorrecto para formas homericas, dorias y de otros dialectos no aticos.
+- Aprende de etiquetas plateadas generadas por reglas, de modo que hereda los errores del sistema grc-macronizer.
+- Las vocales largas son su punto debil: 70,6 % de exactitud y 71 % de recall en el test de Norma.
+- Una posicion sin marcar se cuenta como error, lo que penaliza los casos en que el modelo no emite etiqueta.
+- Alcance muy restringido: solo griego antiguo y solo las dichronas α, ι y υ; no sirve para otras lenguas ni para tareas generativas.
+- Licencia GPL-3.0: el uso comercial exige cumplir las obligaciones de copyleft de la GPL, lo que puede condicionar su integracion en productos propietarios.
+- Riesgo de alucinacion en el sentido de marcar cantidades incorrectas en formas poco representadas en los datos de entrenamiento; se recomienda revision humana en contextos criticos.
+- No se documentan limitaciones de longitud de contexto; el modelo procesa lineas y no se especifica un maximo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Urdatorn/Makron
-- Código, logs y las tres semillas: https://huggingface.co/Urdatorn/Makron-code
+- Modelo predecesor: https://huggingface.co/Ericu950/oga-macronizer-char
 - Dataset de entrenamiento: https://huggingface.co/datasets/Urdatorn/oga-macronized-no-norma
 - Benchmark Norma: https://huggingface.co/datasets/Urdatorn/norma
-- Modelo original: https://huggingface.co/Ericu950/oga-macronizer-char
-- Cita: Thörn Cleland, Albin y Eric Cullhed (en prensa). *Automatic Annotation of Ancient Greek Vowel Length*.
+- Codigo, busquedas y las tres semillas: https://huggingface.co/Urdatorn/Makron-code
+- Semilla 1: https://huggingface.co/Urdatorn/Makron-seed1
+- Semilla 3: https://huggingface.co/Urdatorn/Makron-seed3
+- DOI: https://doi.org/10.57967/hf/11857
+- Cita: Thorn Cleland, Albin y Eric Cullhed (en prensa). Automatic Annotation of Ancient Greek Vowel Length.

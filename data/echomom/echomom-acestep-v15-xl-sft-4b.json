@@ -22,8 +22,8 @@
     "ace-step",
     "ace-step-1.5",
     "text-to-audio",
-    "base_model:ACE-Step/acestep-5Hz-lm-4B",
-    "base_model:finetune:ACE-Step/acestep-5Hz-lm-4B",
+    "base_model:ACE-Music/acestep-5Hz-lm-4B",
+    "base_model:finetune:ACE-Music/acestep-5Hz-lm-4B",
     "license:mit",
     "endpoints_compatible",
     "region:us"

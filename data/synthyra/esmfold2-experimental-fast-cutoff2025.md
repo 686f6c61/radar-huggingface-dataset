@@ -2,81 +2,90 @@
 
 ## Resumen
 
-`Synthyra/ESMFold2-Experimental-Fast-Cutoff2025` es un checkpoint experimental de ESMFold2, el sucesor de ESMFold desarrollado por Biohub, empaquetado por Synthyra con el runtime FastPLMs para Hugging Face Transformers. El modelo predice estructuras tridimensionales de proteínas y complejos moleculares directamente a partir de secuencias de aminoácidos, sin necesidad de alineamientos múltiples (MSA). Esta variante "Fast" está optimizada para inferencia de secuencia única, con 24 bloques de transformador y 179,3 millones de parámetros, lo que la hace más ligera que el ESMFold2 completo.
+ESMFold2-Experimental-Fast-Cutoff2025 es un modelo de lenguaje de proteinas y prediccion de estructura tridimensional desarrollado por Synthyra, que empaqueta el checkpoint `biohub/ESMFold2-Experimental-Fast-Cutoff2025` con el runtime FastPLMs para Hugging Face Transformers. El modelo acepta secuencias de aminoacidos en bruto o especificaciones tipadas de complejos moleculares, y produce estructuras en formato mmCIF junto con campos de confianza. Resuelve el problema de predecir la conformacion 3D de proteinas y complejos proteicos directamente desde su secuencia primaria.
 
-El modelo se distribuye bajo licencia MIT y acepta secuencias crudas o especificaciones tipadas de complejos moleculares. Incluye clases de clasificación de secuencia y de tokens que reutilizan el backbone preentrenado, aunque sus cabezas de tarea se inicializan desde cero y requieren fine-tuning antes de su uso. La carga se realiza mediante `trust_remote_code=True`, y el artefacto exige un entorno CUDA, con el NVIDIA GH200 en Linux aarch64 como plataforma de validación oficial.
+La variante "Fast" se distingue por estar optimizada para inferencia de secuencia unica: fue entrenada sin condicionamiento por MSA (alineamiento multiple de secuencias) y rechaza explicitamente entradas MSA. Esto la hace adecuada para escenarios donde no se dispone de homologos o donde se prioriza velocidad sobre precision maxima. El modelo cuenta con 179,3 millones de parametros totales y un repo de 0,7 GB.
 
-La relevancia de este modelo radica en su capacidad para generar estructuras de alta resolución con un coste computacional reducido, lo que lo hace adecuado para pipelines de predicción de estructura a gran escala, diseño de proteínas y anotación funcional. Su licencia permisiva y su integración con el ecosistema Transformers facilitan su adopción tanto en investigación como en entornos de producción.
+Es relevante por su integracion con el ecosistema Transformers mediante `trust_remote_code=True`, su licencia MIT permisiva y su soporte para fine-tuning con PEFT/LoRA, lo que facilita su adopcion en pipelines de investigacion en biologia computacional. La cabeza de confianza esta habilitada en esta variante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (24 bloques), basada en ESMFold2 |
+| Arquitectura | ESMFold2 (FastPLMs runtime), tronco de plegamiento con cabeza de confianza |
 | Parametros totales | 179.303.900 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de proteínas, no lingüístico) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; precision bf16 para ESM-C y fp32 por defecto) |
+| Idiomas soportados | no aplica (modelo de proteinas; idiomas no disponibles) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura ESMFold2, un transformador de proteínas que combina un codificador de lenguaje de proteínas con un módulo de plegamiento por difusión. Esta variante "Fast" utiliza 24 bloques y está específicamente entrenada para inferencia de secuencia única, sin condicionamiento por MSA. Según la documentación, el checkpoint fue entrenado sin MSA y rechaza entradas que incluyan alineamientos, lo que reduce la complejidad computacional en comparación con el ESMFold2 completo.
+El modelo sigue la arquitectura ESMFold2 descrita por Biohub, con un tronco de plegamiento que se combina con un backbone de lenguaje de proteinas (ESM-C) y una cabeza de confianza habilitada. El runtime FastPLMs esta embebido en el repositorio y se carga via `trust_remote_code=True`. El checkpoint consta de 24 bloques y esta optimizado para inferencia de secuencia unica.
 
-No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO. La model card menciona que el backbone preentrenado se combina con una "mezcla de estados pLM y proyección" para las tareas de clasificación, seguida de una sonda transformadora entrenable. El modelo admite backends de atención `eager`, `sdpa` y `flex_attention`, con `sdpa` como opción por defecto.
+Un aspecto tecnico destacable es el contrato de condicionamiento por alineamiento: esta variante fue entrenada sin condicionamiento MSA y rechaza `ProteinInput.msa` asi como features derivadas de MSA de bajo nivel. Las entradas multichain y multimolecula tipadas siguen siendo compatibles siempre que cada cadena proteica use `msa=None`. Para inferencia condicionada por MSA debe usarse el checkpoint completo de ESMFold2. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Predicción de estructura 3D de proteínas de secuencia única, devolviendo coordenadas atómicas y métricas de confianza (pTM, pLDDT).
-- Generación de archivos PDB y mmCIF a partir de los resultados de plegamiento.
-- Soporte de complejos moleculares multicanales y multimolécula, siempre que cada cadena proteica use `msa=None`.
-- Clasificación de secuencias completas (etiquetas a nivel de secuencia) mediante `AutoModelForSequenceClassification`.
-- Clasificación de residuos (etiquetas a nivel de token) mediante `AutoModelForTokenClassification`, con enmascaramiento de posiciones no biológicas.
-- Fine-tuning con PEFT/LoRA, con soporte para módulos lineales y cabezas de clasificación personalizadas.
-- Acepta secuencias de aminoácidos crudas o especificaciones tipadas de complejos moleculares; el forward de bajo nivel admite tensores de features preparados.
-- No soporta tool calling, agentes ni capacidades multimodales (visión, audio).
+- Prediccion de estructura proteica 3D a partir de secuencia de aminoacidos, con salida en formato mmCIF.
+- Plegamiento de complejos multichain y multimolecula mediante especificaciones tipadas (`StructurePredictionInput`).
+- Campos de confianza por residuo gracias a la cabeza de confianza habilitada.
+- Extraccion de features (pipeline `feature-extraction`) para tareas downstream.
+- Clasificacion de secuencia y de token mediante AutoClasses, con cabezas `classifier` inicializadas de nuevo (requieren fine-tuning).
+- Fine-tuning con PEFT/LoRA (target modules `all-linear`, `modules_to_save=["classifier"]`).
+- Backends de atencion: `eager`, `sdpa`, `flex_attention`; solicitar uno no disponible lanza error en lugar de cambiar silenciosamente.
+- Muestreo por difusion configurable (`num_diffusion_samples`, `num_loops`, `seed`).
+- No soporta tool calling, agentes ni capacidades multilingues (no aplica).
 
 ## Casos de uso
 
-- Predicción de estructura de proteínas sin MSA: dada una secuencia de aminoácidos, el modelo genera una estructura 3D completa en formato PDB o CIF, útil para anotación funcional y estudios de relación estructura-función.
-- Diseño de proteínas de novo: al no requerir MSA, puede integrarse en bucles de diseño generativo donde se exploran múltiples secuencias candidatas de forma rápida.
-- Filtrado de variantes: comparando las estructuras predichas de variantes de una proteína, se pueden identificar mutaciones que alteran la estabilidad o el plegamiento.
-- Clasificación de funciones proteicas: tras fine-tuning de la cabeza de clasificación, el modelo puede asignar categorías funcionales a secuencias completas, por ejemplo en pipelines de anotación de genomas.
-- Anotación de residuos funcionales: con la cabeza de token classification, se pueden marcar residuos implicados en sitios activos o de unión, tras entrenamiento con datos etiquetados.
-- Generación de complejos proteína-proteína: el modelo acepta complejos multicanales (con `msa=None`), permitiendo predecir estructuras de dímeros o heterocomplejos para estudios de interacción.
-- Integración en pipelines de alto rendimiento: gracias a su tamaño reducido y la ausencia de MSA, puede ejecutarse en lotes grandes sobre GPU, adecuado para cribados de librerías de secuencias.
+- Prediccion de estructura de proteinas individuales: cargar el modelo y llamar a `fold` con una `ProteinInput` para obtener un mmCIF, util en pipelines de anotacion estructural donde no hay homologos disponibles.
+- Modelado de complejos proteina-proteina: pasar varias `ProteinInput` en un `StructurePredictionInput` para predecir la conformacion de un complejo binario o multimerico, como en el ejemplo de la model card con las cadenas A y B.
+- Extraccion de embeddings para downstream: usar el pipeline `feature-extraction` para generar representaciones por residuo que alimenten clasificadores de localizacion subcelular o prediccion de sitios funcionales.
+- Clasificacion de secuencias proteicas: fine-tunear la cabeza `classifier` con LoRA para tareas como prediccion de solubilidad, termoestabilidad o familia proteica, aprovechando el backbone preentrenado.
+- Etiquetado por token (residuo): entrenar la cabeza de token classification para identificar residuos de union, senales o regiones desordenadas, usando `-100` fuera de posiciones biologicas.
+- Cribado estructural rapido: al estar optimizado para secuencia unica y sin MSA, permite procesar lotes de secuencias en entornos sin bases de homologos, a coste de menor precision en casos dependientes de alineamiento.
+- Validacion en pipelines de diseno de proteinas: generar estructuras candidatas y filtrar por los campos de confianza antes de sintesis experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas como MMLU, HumanEval o GSM8K (no aplicables a un modelo de proteínas), ni de comparaciones cuantitativas con otros predictores de estructura como AlphaFold2 o ESMFold original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo requiere una GPU con soporte CUDA; el entorno validado es NVIDIA GH200 en Linux aarch64.
-- No se proporcionan estimaciones de VRAM, latencia o throughput en la documentación disponible.
-- Dado su tamaño (179 M parámetros, 0,7 GB en safetensors), es plausible que quepa en GPUs de consumo como RTX 3090/4090, pero no hay evidencia oficial de soporte en esas plataformas.
-- No se garantiza el funcionamiento en CPU-only, Windows o macOS para tareas de estructura; la documentación indica que esos entornos no forman parte del contrato de lanzamiento.
-- Opciones de despliegue: el modelo se carga mediante Transformers con `trust_remote_code=True`; no se mencionan integraciones con vLLM, llama.cpp u Ollama.
+- VRAM estimada para inferencia: el checkpoint pesa 0,7 GB en safetensors; con 179,3 M de parametros, la inferencia en fp32 requiere aproximadamente 1-2 GB de VRAM, y en bf16 alrededor de 1 GB, aunque el plegamiento por difusion y el chunking pueden incrementar el uso segun la longitud de secuencia.
+- GPU recomendadas: cualquier GPU CUDA compatible; la model card indica que la validacion corre en Docker sobre cualquier dispositivo CUDA compatible, sin exigir un producto GPU concreto.
+- Cabe en GPU consumer: si, por el tamano del checkpoint (0,7 GB) es apto para GPUs consumer con suficiente VRAM para el chunking configurado.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`; el runtime FastPLMs esta embebido en el repo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Se recomienda registrar contenedor, hardware, precision e inputs en cada validacion, segun la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas como ESMFold completo, AlphaFold2 o ESM-2. La variante "Fast" se diferencia del ESMFold2 estándar por su menor número de bloques (24) y la ausencia de condicionamiento MSA, lo que reduce el coste computacional a costa de perder la capacidad de usar información evolutiva. No hay datos de rendimiento relativos publicados.
+| Modelo | Parametros | Contexto | Condicionamiento MSA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ESMFold2-Experimental-Fast-Cutoff2025 (este) | 179,3 M | no disponible | No (rechaza MSA) | MIT | Hugging Face |
+| ESMFold2 completo (biohub) | no disponible | no disponible | Si | no disponible | Hugging Face (referenciado) |
+| ESMFold original | no disponible | no disponible | Si | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está optimizado para secuencia única y rechaza entradas con MSA; para tareas que requieran alineamientos, debe usarse el checkpoint ESMFold2 completo.
-- Las cabezas de clasificación (secuencia y token) están inicializadas aleatoriamente y no producen predicciones significativas sin fine-tuning previo.
-- El soporte de plataformas es limitado: solo se ha validado en NVIDIA GH200 con Linux aarch64; otros entornos pueden fallar o dar resultados no reproducibles.
-- No se han documentado sesgos específicos, pero al ser un modelo entrenado con datos de proteínas, puede presentar sesgos hacia familias proteicas sobrerrepresentadas en el conjunto de entrenamiento.
-- Riesgo de alucinación en estructuras: como cualquier modelo generativo, puede producir conformaciones plausibles pero incorrectas, especialmente en regiones de baja confianza (pLDDT bajo).
-- La licencia MIT permite uso comercial, pero el código remoto (`trust_remote_code=True`) requiere una auditoría de seguridad antes de su despliegue en producción.
-- No hay información sobre la longitud máxima de secuencia soportada ni sobre el comportamiento con secuencias muy largas.
+- No acepta condicionamiento por MSA: rechaza `ProteinInput.msa` y features derivadas; para inferencia condicionada por MSA debe usarse el checkpoint completo de ESMFold2.
+- Optimizado para secuencia unica: la precision puede ser inferior en casos que dependen de informacion de homologos.
+- Las cabezas de clasificacion de secuencia y token se inicializan de nuevo y no estan entrenadas; sus logits no deben interpretarse como predicciones sin fine-tuning previo.
+- Requiere Python 3.12-3.14, PyTorch 2.14 y Transformers 5.17, lo que puede limitar la integracion en entornos con versiones anteriores.
+- `trust_remote_code=True` implica ejecutar codigo del repositorio; revisar el codigo embebido antes de usarlo en produccion.
+- Riesgo de alucinacion estructural: las predicciones son modelos, no estructuras experimentales; validar con datos experimentales cuando sea posible.
+- Sesgos: no disponibles en la informacion proporcionada.
+- Licencia MIT permite uso comercial, pero se recomienda verificar las dependencias y el checkpoint original de Biohub.
+- No aplica a tareas de texto general ni multilingues.
 
 ## Enlaces
 
-- [Hugging Face: Synthyra/ESMFold2-Experimental-Fast-Cutoff2025](https://huggingface.co/Synthyra/ESMFold2-Experimental-Fast-Cutoff2025)
-- [GitHub: FastPLMs model card](https://github.com/Synthyra/FastPLMs/blob/main/model_cards/esmfold2_experimental_fast_cutoff2025.md)
-- [Biohub: ESMFold2 Protein Structure Prediction](https://www.biohub.ai/models/esmfold2)
-- [ESMFold2: guía y herramientas](https://esmfold2.com/)
+- Hugging Face: https://huggingface.co/Synthyra/ESMFold2-Experimental-Fast-Cutoff2025
+- Checkpoint original referenciado: `biohub/ESMFold2-Experimental-Fast-Cutoff2025` (en Hugging Face)
+- Requisitos: https://huggingface.co/Synthyra/ESMFold2-Experimental-Fast-Cutoff2025/resolve/main/requirements.txt
+- Descripcion oficial de la arquitectura ESMFold2 de Biohub: referenciada en la model card (enlace truncado en la informacion disponible)

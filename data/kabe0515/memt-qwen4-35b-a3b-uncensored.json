@@ -32,7 +32,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 3,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 5268860,
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kabe0515/memt-Qwen4-35b-a3b-uncensored-ja",
+  "renamed_at": "2026-12-06T08:48:40.162Z",
   "benchmarks": [],
   "sources": []
 }

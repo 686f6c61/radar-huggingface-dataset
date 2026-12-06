@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 27991143152,
   "parameters_human": "27.99B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "README.md · MuXodious/Qwen3.8-27B-absolute-heresy at main",
-      "url": "https://huggingface.co/MuXodious/Qwen3.8-27B-absolute-heresy/blob/main/README.md",
-      "snippet": "This is a Qwen3.8-27B fine-tune, produced through P-E-W&#x27;s Heretic (v1.4.0) abliteration engine with Self-Organizing Maps & Magnitude-Preserving Orthogonal Ablation enabled."
-    },
-    {
-      "title": "Qwen/Qwen3.8-27B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen3.8-27B",
-      "snippet": "MathVision: Qwen3.8-27B is evaluated using the fixed prompt: \"Please reason step by step, and put your final answer within &#92;boxed {}.\" For the remaining models, we report the higher score from two prompt variants—one with and one without the &#92;boxed {} formatting requirement."
-    },
-    {
-      "title": "Qwen3.8-27B - GitHub",
-      "url": "https://github.com/AlibabaCloud-Official/Qwen3.8-27B",
-      "snippet": "Welcome to the repository for Qwen3.8-27B —the latest native multimodal dense open-weight model released by Alibaba&#x27;s Qwen team. Delivering top-tier performance for local hardware, Qwen3.8-27B excels at coding, agentic workflows, and office automation tasks."
-    },
-    {
-      "title": "Qwen3.8 27B Absolute Heresy by MuXodious - LLM Explorer",
-      "url": "https://llm-explorer.com/model/MuXodious%2FQwen3.8-27B-absolute-heresy,42rktep4M9lu3P1bgxDQ6w",
-      "snippet": "Rank the Qwen3.8 27B Absolute Heresy capabilities Have you tried this model? Rate its performance — this feedback helps the ML community find the right model for their needs."
-    },
-    {
-      "title": "Qwen3.8-27B - QwenCloud",
-      "url": "https://www.qwencloud.com/models/qwen3.8-27b",
-      "snippet": "The Qwen3.8 27B native vision-language dense model builds upon the 3.6-27B version, with key improvements in coding and office productivity capabilities across both text and visual modalities. It enables more reliable end-to-end completion of complex tasks, delivering consistently trustworthy results."
-    }
-  ]
+  "sources": []
 }

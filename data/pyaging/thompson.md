@@ -2,72 +2,84 @@
 
 ## Resumen
 
-El modelo `thompson` es un reloj epigenético de envejecimiento para ratón (_Mus musculus_) desarrollado por el equipo de `pyaging`, una librería especializada en relojes de envejecimiento basados en datos ómicos. Se trata de un modelo de regresión elástica net que estima la edad cronológica a partir de los niveles de metilación de ADN en 582 sitios CpG, entrenado sobre 1.147 muestras de diez tejidos distintos y múltiples cepas de ratón. Fue publicado originalmente en 2018 por Thompson et al. en la revista _Aging (Albany NY)_.
+Thompson es un reloj epigenético de edad cronológica para ratón (*Mus musculus*), publicado en 2018 por Thompson, Chwiałkowska, Rubbi y colaboradores en la revista *Aging (Albany NY)*. No es un modelo de lenguaje ni una red neuronal: es una regresión elastic net entrenada sobre datos de metilación de ADN obtenidos mediante RRBS (reduced representation bisulfite sequencing) en 582 sitios CpG, capaz de estimar la edad cronológica de un ratón a partir de su perfil de metilación en múltiples tejidos.
 
-Su relevancia radica en que permite estudiar el envejecimiento biológico en modelos murinos con una cobertura multi-tejido completa a lo largo de toda la vida del animal, y además puede detectar aceleración de la edad asociada a intervenciones (por ejemplo, fármacos o dietas) o a variantes genotípicas. A diferencia de los modelos de lenguaje, no genera texto ni procesa lenguaje natural; su entrada son matrices de metilación de ADN y su salida es una estimación de edad en unidades de tiempo. Está diseñado para integrarse en flujos de análisis con la librería `pyaging` y se distribuye bajo licencia BSD-3-Clause.
+El modelo se distribuye a través del ecosistema pyaging, una librería Python que agrupa y estandariza relojes epigenéticos de distintas especies. Su relevancia actual radica en que permite cuantificar la edad biológica frente a la cronológica en estudios de envejecimiento, detectando aceleración o deceleración de la edad asociada a intervenciones (restricción calórica, fármacos) o a genotipos concretos. El conjunto de entrenamiento comprende 1.147 muestras procedentes de diez tejidos y varias cepas de ratón, lo que lo convierte en una referencia multi-tejido de amplio rango de edad.
+
+La ficha que sigue describe un modelo estadístico de regresión, no un transformer. Por tanto, varios campos habituales en fichas de modelos generativos (contexto, cuantización, tool calling, benchmarks de razonamiento) no aplican y se indican como no disponibles.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresión elástica net (combinación de regularización L1 y L2) |
-| Parametros totales | No disponible (modelo lineal con 582 sitios CpG como características) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible (no es un modelo neuronal con pesos cuantizables) |
-| Idiomas soportados | No aplica (modelo biológico, no lingüístico) |
-| Licencia | BSD-3-Clause |
-| Formato de pesos | No disponible (se distribuye a través de la librería `pyaging`, probablemente como coeficientes de regresión) |
+| Arquitectura | Regresión elastic net sobre metilación de CpG |
+| Parámetros totales | no disponible (modelo lineal; 582 predictores CpG más intercepto) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada: vector de metilación en 582 sitios CpG) |
+| Tipos de cuantización | no disponible (coeficientes de precisión estándar; no se documenta cuantización) |
+| Idiomas soportados | no aplica (no procesa lenguaje natural) |
+| Licencia | MIT para el software pyaging; los pesos retienen los términos de los autores originales |
+| Formato de pesos | no disponible (integrado en la librería pyaging; tamaño de repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en una regresión elástica net, una técnica de regresión lineal regularizada que combina las penalizaciones L1 (lasso) y L2 (ridge). Esta elección permite seleccionar automáticamente un subconjunto de características relevantes (en este caso, sitios CpG) mientras maneja la multicolinealidad típica de los datos de metilación. El entrenamiento se realizó sobre 1.147 muestras de metilación de ADN obtenidas mediante secuenciación RRBS (Reduced Representation Bisulfite Sequencing), abarcando diez tejidos: tejido adiposo, sangre, cerebelo, corteza cerebral, corazón, riñón, hígado, pulmón, músculo esquelético y bazo. Se incluyeron múltiples cepas de ratón para capturar variabilidad genética. El modelo final utiliza 582 sitios CpG y fue ajustado para predecir la edad cronológica de forma directa. No se emplearon técnicas de RLHF ni DPO, ya que no es un modelo generativo.
+El modelo es una regresión elastic net, es decir, una regresión lineal con regularización combinada L1/L2, ajustada sobre valores de metilación de 582 sitios CpG seleccionados de entre los obtenidos por RRBS. La salida es una estimación continua de edad cronológica en ratón. Se trata de un modelo multi-tejido y de rango de vida completo (*full-lifespan*), entrenado con 1.147 muestras que abarcan diez tejidos (tejido adiposo, sangre, cerebelo, corteza cerebral, corazón, riñón, hígado, pulmón, músculo esquelético y bazo) y múltiples cepas.
+
+El entrenamiento se realizó sobre datos de metilación de ADN, no sobre texto, por lo que no hay RLHF, DPO ni fases de alineación. La innovación principal es la cobertura multi-tejido y de todo el rango de edad del animal, que permite aplicar un único modelo a muestras heterogéneas y comparar la edad predicha con la cronológica para inferir aceleración epigenética asociada a intervenciones o genotipos.
 
 ## Capacidades
 
-- Predicción de edad cronológica en ratones a partir de datos de metilación de ADN.
-- Detección de aceleración de la edad asociada a intervenciones (farmacológicas, dietéticas) o a variantes genotípicas.
-- Funcionamiento multi-tejido: cubre diez tejidos diferentes, lo que permite análisis comparativos entre tejidos.
-- Compatibilidad con la librería `pyaging` mediante la función `pya.pred.predict_age(adata, ["thompson"])`.
-- Entrenado sobre múltiples cepas de ratón, lo que mejora su generalización dentro de la especie.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
+- Predicción de edad cronológica en ratón a partir de metilación de ADN (RRBS) en 582 sitios CpG.
+- Funcionamiento multi-tejido: válido para diez tejidos distintos sin reentrenamiento específico.
+- Cobertura de rango de vida completo, desde animales jóvenes hasta ancianos.
+- Detección de aceleración o deceleración de la edad epigenética asociada a intervenciones y genotipos.
+- Integración directa en el ecosistema pyaging mediante `pya.pred.predict_age(adata, ["thompson"])`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo generativo.
 
 ## Casos de uso
 
-- Estudios de envejecimiento en modelos murinos: el modelo permite estimar la edad biológica de ratones a partir de muestras de tejido, facilitando la monitorización de trayectorias de envejecimiento en cohortes longitudinales.
-- Evaluación de intervenciones anti-envejecimiento: al detectar aceleración o desaceleración de la edad, se puede cuantificar el efecto de fármacos, restricción calórica u otras terapias sobre el ritmo de envejecimiento.
-- Análisis de variantes genéticas asociadas al envejecimiento: permite comparar la edad epigenética entre cepas o genotipos distintos para identificar factores genéticos que modulan el envejecimiento.
-- Investigación en biomarcadores epigenéticos: sirve como herramienta de referencia para validar nuevos relojes epigenéticos o explorar la relación entre metilación y longevidad.
-- Toxicología y seguridad farmacológica: puede usarse para evaluar si un compuesto acelera el envejecimiento celular en estudios preclínicos.
-- Estudios de reprogramación celular o regeneración: al comparar la edad epigenética de tejidos antes y después de tratamientos, se puede medir el impacto de terapias regenerativas.
+- Estudios de envejecimiento en modelos murinos: estimar la edad epigenética de cada animal y compararla con la cronológica para cuantificar el efecto de una intervención (restricción calórica, fármacos senolíticos) sobre el ritmo de envejecimiento.
+- Evaluación de genotipos knock-out o transgénicos: detectar si una modificación genética produce aceleración o deceleración de la edad epigenética en tejidos concretos.
+- Investigación multi-tejido: aplicar el mismo reloj a muestras de hígado, sangre, músculo o cerebro dentro de un mismo experimento, evitando entrenar un modelo por tejido.
+- Análisis de datos RRBS ya existentes: reutilizar conjuntos de metilación archivados para obtener una lectura de edad biológica sin nuevo coste experimental.
+- Control de calidad en cohortes de ratón: usar la edad predicha como indicador de consistencia fenotípica y de posibles anomalías en las muestras.
+- Reproducibilidad y comparación metodológica: al estar integrado en pyaging, permite comparar este reloj con otros relojes epigenéticos murinos sobre el mismo conjunto de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo fue descrito en el artículo original de Thompson et al. (2018), pero no se proporcionan métricas de rendimiento (como error absoluto medio o correlación) en la model card de Hugging Face. Se recomienda consultar la publicación citada para obtener datos de validación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU: al ser un modelo de regresión lineal con 582 coeficientes, la inferencia es extremadamente ligera y se ejecuta en CPU sin problemas.
-- Memoria RAM: inferior a 1 GB para la carga del modelo y los datos de entrada típicos.
-- Almacenamiento: el tamaño del repositorio es de 0.0 GB, lo que indica que el modelo ocupa un espacio despreciable.
-- Despliegue: se integra directamente en `pyaging` (Python), sin necesidad de infraestructura especializada como vLLM, llama.cpp u Ollama.
-- Latencia: del orden de milisegundos por muestra, dependiendo del número de sitios CpG proporcionados.
+- Inferencia en CPU: el modelo es una regresión lineal sobre 582 predictores; no requiere GPU.
+- VRAM estimada: no aplica; consumo de memoria despreciable (coeficientes de tamaño mínimo).
+- GPU recomendadas: no aplica.
+- Cabe en cualquier equipo consumer: sí, sin requisitos especiales.
+- Despliegue: a través de la librería pyaging en Python; no se documentan opciones como vLLM, llama.cpp u Ollama porque no es un modelo generativo.
+- Latencia y throughput: no disponibles; al ser una operación lineal sobre 582 valores, la latencia esperada es del orden de microsegundos por muestra, aunque no se proporciona una cifra oficial.
 
 ## Comparativa con modelos similares
 
-No se dispone de información detallada sobre otros relojes epigenéticos de ratón comparables en la model card. Existen relojes alternativos como el de Horvath para ratón o el de Petkovich et al., pero no se han incluido datos cuantitativos en la información proporcionada. Por tanto, la comparativa no está disponible.
+| Modelo | Especie | Tipo | Tejidos | Muestras | Licencia |
+|---|---|---|---|---|---|
+| Thompson (este) | Ratón | Elastic net, 582 CpG | 10 | 1.147 | MIT (software); pesos con términos de los autores |
+| Otros relojes murinos en pyaging | Ratón | Relojes epigenéticos diversos | no disponible | no disponible | no disponible |
+| Relojes humanos (p. ej. Horvath) | Humano | Elastic net | Múltiples | no disponible | no disponible |
+
+No se dispone en la información proporcionada de métricas comparativas de rendimiento (correlación con edad cronológica, MAE) frente a otros relojes, por lo que la comparación cuantitativa se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Específico de ratón: no debe aplicarse a datos de otras especies, incluyendo humanos, sin recalibración.
-- Dependencia del tipo de datos: requiere datos de metilación obtenidos mediante RRBS con una cobertura compatible con los 582 sitios CpG seleccionados; otros métodos (como microarrays) pueden no ser directamente utilizables.
-- Sesgo por tejido y cepa: aunque el modelo es multi-tejido, el rendimiento puede variar según el tejido de origen y la cepa del ratón; es recomendable validar en la población de interés.
-- Riesgo de alucinación: no aplica, al no ser un modelo generativo; sin embargo, como todo modelo estadístico, puede producir estimaciones erróneas si los datos de entrada están fuera del rango de entrenamiento.
-- Limitaciones de interpretación: la aceleración de edad detectada puede estar influida por factores técnicos (calidad de la secuenciación, normalización) que deben controlarse.
-- Restricciones de licencia: la licencia BSD-3-Clause permite uso comercial con atribución, pero se debe citar el artículo original de Thompson et al. (2018) en publicaciones derivadas.
+- Solo válido para *Mus musculus*; no extrapolable a humanos ni a otras especies.
+- Requiere datos de metilación obtenidos por RRBS y coincidentes con los 582 sitios CpG del modelo; otras plataformas o coberturas pueden no ser compatibles.
+- La licencia MIT cubre el software pyaging, pero los pesos retienen los términos de los autores originales; verificar condiciones antes de uso comercial.
+- Es un modelo lineal: no captura interacciones no lineales complejas entre sitios CpG.
+- Riesgo de predicciones sesgadas si la muestra difiere de la distribución de cepas, edades o tejidos del entrenamiento.
+- No es un modelo generativo: no admite texto, código, visión ni razonamiento; cualquier uso en esos ámbitos es inadecuado.
+- No se documentan análisis de sesgo por cepa, sexo o lote experimental en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/pyaging/thompson
-- Documentación de pyaging: https://pyaging.readthedocs.io
-- Artículo original: Thompson, M. J., Chwiałkowska, K., Rubbi, L. et al. A multi-tissue full lifespan epigenetic clock for mice. Aging (Albany NY) 10, 2832–2854 (2018). https://doi.org/10.18632/aging.101590
+- Hugging Face: https://huggingface.co/pyaging/thompson
+- Catálogo de relojes pyaging: https://pyaging.readthedocs.io
+- Publicación original: https://doi.org/10.18632/aging.101590

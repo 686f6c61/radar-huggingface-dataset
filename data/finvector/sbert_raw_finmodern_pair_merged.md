@@ -2,119 +2,117 @@
 
 ## Resumen
 
-`sbert_raw_finmodern_pair_merged` es un modelo de embeddings de frases desarrollado por finvector, obtenido mediante fine-tuning del modelo base `sentence-transformers/bert-base-nli-mean-tokens`. Su propósito es la similitud semántica y la recuperación de información en el dominio financiero, con especial énfasis en lenguaje propio de informes anuales, filings regulatorios (tipo 10-K) y documentación contable. La arquitectura es un transformer BERT base con 109.482.240 parámetros totales, pesos en safetensors y un tamaño de repositorio de 0,2 GB.
+`sbert_raw_finmodern_pair_merged` es un modelo de embeddings de frases (sentence embeddings) desarrollado por el usuario finvector, especializado en similitud semantica y recuperacion de informacion sobre texto financiero en ingles. Se construye como un fine-tuning de `sentence-transformers/bert-base-nli-mean-tokens`, un BERT base de 109.482.240 parametros, sobre un conjunto de datos de 44.709 pares, empleando la funcion de perdida `CachedMultipleNegativesRankingLoss`, una variante eficiente en memoria de Multiple Negatives Ranking Loss para entrenamiento contrastivo.
 
-El modelo se ha entrenado con un conjunto de datos muy reducido (dataset_size: 70 pares) usando la función de pérdida `CachedMultipleNegativesRankingLoss`, una variante eficiente de contrastive learning que reutiliza los embeddings cacheados para aumentar el tamaño efectivo del batch sin incrementar el coste de memoria. El resultado es un encoder especializado que proyecta frases financieras a un espacio vectorial donde la similitud coseno refleja relevancia semántica dentro del dominio.
+El modelo resuelve el problema de la busqueda semantica en documentos financieros: informes anuales (10-K), notas contables, comunicados de resultados y disclosures regulatorios. A diferencia de un modelo generativo, produce vectores densos que permiten indexar y recuperar pasajes relevantes ante preguntas de negocio, lo que lo hace util en pipelines RAG (retrieval-augmented generation) sobre corpus financieros. Su relevancia actual radica en que los embeddings genericos no capturan bien la terminologia contable y legal especifica del dominio financiero.
 
-Es relevante para pipelines de RAG (retrieval-augmented generation) sobre documentación financiera, búsqueda semántica en bases de datos de filings y sistemas de question answering extractivo sobre informes corporativos. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, y la compatibilidad con Text Embeddings Inference (TEI) facilita su despliegue en producción. No obstante, el tamaño del dataset de entrenamiento y la ausencia de benchmarks verificados exigen una validación empírica antes de adoptarlo en entornos críticos.
+Con 92 descargas y 0 likes en el momento de la consulta, es un modelo de nicho, publicado bajo licencia Apache 2.0 y compatible con Text Embeddings Inference (TEI) y endpoints de Hugging Face. Su tamano compacto (0,7 GB de repositorio) permite desplegarlo en hardware modesto, aunque su ventana de contexto efectiva queda limitada por la arquitectura BERT subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT base (encoder) |
+| Arquitectura | Transformer BERT base (encoder), pooling de media (mean tokens) |
 | Parametros totales | 109.482.240 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible (arquitectura BERT base, tipicamente 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos safetensors; admite cuantizacion posterior a int8/GGUF mediante herramientas externas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Libreria | sentence-transformers |
-| Pipeline | sentence-similarity |
 | Modelo base | sentence-transformers/bert-base-nli-mean-tokens |
 | Funcion de perdida | CachedMultipleNegativesRankingLoss |
-| Tamano del dataset de entrenamiento | 70 pares |
-| Dimension del embedding | no disponible |
-| Tamano del repositorio | 0,2 GB |
+| Tamano del dataset de entrenamiento | 44.709 pares |
+| Dimension del embedding | no disponible (BERT base, tipicamente 768) |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo BERT base, con 12 capas y 768 dimensiones ocultas (arquitectura estándar de BERT base, coherente con los 109,5 millones de parámetros). Se inicializa desde `sentence-transformers/bert-base-nli-mean-tokens`, un modelo ya entrenado para similitud de frases mediante mean pooling de los token embeddings, y se somete a un fine-tuning específico sobre pares de frases del dominio financiero. La técnica de pooling es mean pooling, heredada del modelo base, y la similitud se calcula mediante coseno sobre los vectores resultantes.
+El modelo sigue la arquitectura estandar de sentence-transformers sobre un encoder BERT base: el texto se tokeniza, pasa por las 12 capas del transformer y se agrega mediante mean pooling sobre los tokens para producir un unico vector de frase. Esta configuracion es la descrita en el paper de Sentence-BERT (arXiv:1908.10084) y en el de Multiple Negatives Ranking Loss (arXiv:2101.06983), ambos referenciados en los tags del repositorio.
 
-El entrenamiento utiliza `CachedMultipleNegativesRankingLoss`, una pérdida de tipo contrastivo que emplea los demás ejemplos del batch como negativos. La variante "cached" almacena los embeddings de los pasajes para permitir batches efectivos grandes con memoria limitada, lo que mejora la calidad de los negativos. El dataset es extremadamente pequeño (70 pares), lo que sugiere un ajuste fino ligero orientado a adaptar el espacio de embeddings al vocabulario y las estructuras de los informes financieros, más que un reentrenamiento profundo. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables típicamente a modelos de embeddings).
+El entrenamiento parte de `sentence-transformers/bert-base-nli-mean-tokens` y se realiza sobre 44.709 pares de frases con la perdida `CachedMultipleNegativesRankingLoss`. Esta variante cachea los embeddings de los negativos para reducir el consumo de memoria, permitiendo lotes efectivos grandes sin multiplicar el coste de GPU. No se especifica en la informacion disponible el numero de pasos, la composicion exacta del dataset ni si hubo etapas adicionales de RLHF o DPO; al tratarse de un modelo de embeddings, no aplica el alineamiento generativo. El nombre del modelo sugiere pares extraidos de texto financiero moderno, coherente con los ejemplos de la model card (fragmentos de 10-K sobre riesgos geopoliticos, garantias de alquiler y resultados contables).
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y recuperación de información en el dominio financiero.
-- Feature extraction: puede usarse como encoder para obtener representaciones vectoriales de texto.
-- Similitud de frases (sentence-similarity) mediante distancia coseno.
-- Recuperación de pasajes relevantes en documentación financiera (informes anuales, filings 10-K, estados contables).
-- Soporte de búsqueda semántica en inglés; el modelo está etiquetado exclusivamente para inglés.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
-- No dispone de modo thinking, visión ni audio.
-- Compatible con Text Embeddings Inference (TEI) y con endpoints de Hugging Face (endpoints_compatible).
+- Generacion de embeddings de frases para similitud semantica y busqueda densa.
+- Recuperacion de informacion (information retrieval) sobre pasajes financieros.
+- Extraccion de caracteristicas (feature extraction) para clasificacion y clustering de texto.
+- Ranking de candidatos por similitud coseno, con soporte de metricas Accuracy@k, Precision@k, Recall@k y nDCG.
+- Capacidad multilingue limitada: solo ingles declarado.
+- No soporta tool calling ni function calling (no es un modelo generativo).
+- No soporta razonamiento multi-paso ni modo thinking (no aplica a un encoder).
+- No soporta vision ni audio.
+- Compatible con Text Embeddings Inference (TEI) y endpoints de Hugging Face para servir embeddings en produccion.
 
 ## Casos de uso
 
-- Búsqueda semántica en bases de datos de filings financieros: indexar los pasajes de informes 10-K y recuperar los fragmentos relevantes para una consulta mediante similitud coseno, aprovechando el ajuste al vocabulario contable (por ejemplo, "net assets under management" o "competitive bids for a fixed rate borrowing").
-- RAG sobre documentación corporativa: usar el modelo como retriever en un pipeline de generación aumentada, donde los pasajes recuperados se pasan a un LLM generativo para responder preguntas sobre resultados financieros o cláusulas contractuales.
-- Deduplicación y clustering de pasajes financieros: agrupar fragmentos con contenido semántico equivalente en grandes corpus de informes para reducir redundancia antes de la indexación.
-- Motor de preguntas frecuentes sobre estados financieros: emparejar preguntas de usuarios con respuestas predefinidas extraídas de informes, usando la similitud de embeddings para seleccionar la respuesta más cercana.
-- Enrutamiento de consultas en atención al cliente financiera: clasificar consultas entrantes y dirigirlas al departamento o base de conocimiento adecuada comparando su embedding con prototipos de cada categoría.
-- Evaluación de relevancia en sistemas de compliance: comparar declaraciones o cláusulas regulatorias con pasajes de referencia para detectar coincidencias semánticas en auditorías internas.
-- Búsqueda en documentación de fusiones y adquisiciones: recuperar cláusulas sobre timing, condiciones o importes comparando consultas con pasajes de contratos y prospectos.
+- Busqueda semantica en informes 10-K: indexar los pasajes del informe y recuperar los fragmentos que responden a preguntas de analistas sobre riesgos, garantias o resultados, aprovechando que el modelo fue ajustado sobre pares de este dominio.
+- Pipeline RAG para asistentes financieros: usar el modelo como retriever que alimenta a un LLM generativo con los pasajes recuperados, reduciendo alucinaciones al fundamentar la respuesta en el texto original del documento.
+- Deduplicacion de disclosures regulatorios: agrupar notas al pie y secciones repetidas entre ejercicios comparando la similitud coseno de sus embeddings, lo que acelera la revision manual en equipos de compliance.
+- Clasificacion de clausulas contractuales: generar embeddings de clausulas y entrenar un clasificador ligero encima para etiquetar tipos de clausula (garantias, indemnizaciones, cambios de control) en grandes volumenes de contratos.
+- Motor de preguntas frecuentes internas: indexar la base de conocimiento financiera de la empresa y devolver las respuestas mas cercanas semanticamente a la consulta del empleado.
+- Deteccion de cambios materiales entre ejercicios: comparar embeddings de las mismas secciones de dos 10-K consecutivos para localizar parrafos con mayor divergencia semantica y priorizar su revision.
+- Filtrado de candidatos en un pipeline de extraccion: reducir el conjunto de pasajes candidatos antes de aplicar un modelo de extraccion o un LLM, mejorando la latencia y el coste del sistema completo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card sobre el dataset "finance eval" (métricas no verificadas, `verified: false`):
+Resultados declarados por el autor en la model card sobre el dataset "finance eval" (no verificados):
 
 | Metrica | Valor |
 |---|---|
-| Cosine Accuracy@1 | 0,9333 |
-| Cosine Accuracy@3 | 1,0000 |
-| Cosine Accuracy@5 | 1,0000 |
-| Cosine Accuracy@10 | 1,0000 |
-| Cosine Precision@1 | 0,9333 |
-| Cosine Precision@3 | 0,3333 |
-| Cosine Precision@5 | 0,2000 |
-| Cosine Precision@10 | 0,1000 |
-| Cosine Recall@1 | 0,9333 |
-| Cosine Recall@3 | 1,0000 |
-| Cosine Recall@5 | 1,0000 |
-| Cosine Recall@10 | 1,0000 |
-| Cosine NDCG@10 | 0,9754 |
+| Cosine Accuracy@1 | 0,6376 |
+| Cosine Accuracy@3 | 0,7946 |
+| Cosine Accuracy@5 | 0,8436 |
+| Cosine Accuracy@10 | 0,8886 |
+| Cosine Precision@1 | 0,6376 |
+| Cosine Precision@3 | 0,2649 |
+| Cosine Precision@5 | 0,1687 |
+| Cosine Precision@10 | 0,0889 |
+| Cosine Recall@1 | 0,6376 |
+| Cosine Recall@3 | 0,7946 |
+| Cosine Recall@5 | 0,8436 |
+| Cosine Recall@10 | 0,8886 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los valores de precisión a k>1 son matemáticamente coherentes con un conjunto de evaluación con un único pasaje relevante por consulta (1/k), lo que sugiere un conjunto de evaluación pequeño y no representativo de un corpus real a gran escala.
+No se han publicado resultados de nDCG completos ni comparaciones con otros modelos en la informacion disponible. Los valores de Precision@k caen con k porque el conjunto de relevantes por consulta es pequeno, comportamiento esperado en tareas de recuperacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,44 GB solo para pesos (109,5 M parámetros × 4 bytes), más overhead de activaciones y batch.
-- VRAM estimada en FP16/BF16: aproximadamente 0,22 GB para pesos.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para batches pequeños.
-- GPU recomendadas para producción de alto throughput: A100, H100, L4 o T4 para servir múltiples instancias.
-- Opciones de despliegue: Text Embeddings Inference (TEI), sentence-transformers, Hugging Face Inference Endpoints (endpoints_compatible), y exportación a ONNX para inferencia optimizada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un BERT base, el throughput en GPU moderna es alto (miles de frases por segundo en batch), pero no se aportan cifras oficiales.
-- Almacenamiento: 0,2 GB para el repositorio completo.
+- VRAM para inferencia en fp32: aproximadamente 0,45 GB de pesos (109 millones de parametros), mas overhead de activaciones y tokenizacion; en la practica cabe en cualquier GPU con 2 GB o mas.
+- VRAM en fp16: aproximadamente 0,22 GB de pesos.
+- GPU recomendadas para produccion: T4, L4, A10G o A100 para alto throughput; una RTX 4090 o RTX 3090 ofrece margen de sobra.
+- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas (GTX 1650, RTX 3060, etc.).
+- Tambien puede ejecutarse en CPU para volumenes moderados, con latencia mayor.
+- Opciones de despliegue: Text Embeddings Inference (TEI), sentence-transformers, Hugging Face Inference Endpoints, ONNX Runtime y FastEmbed.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un BERT base, el throughput tipico en GPU moderna es de miles de frases por segundo con lotes grandes, pero no se confirma con datos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| finvector/sbert_raw_finmodern_pair_merged | 109,5 M | no disponible | Apache 2.0 | Hugging Face | Fine-tune financiero sobre BERT base NLI |
-| sentence-transformers/bert-base-nli-mean-tokens | ~109 M | 512 tokens (BERT base estándar) | Apache 2.0 | Hugging Face | Modelo base generalista; no especializado en finanzas |
-| sentence-transformers/all-MiniLM-L6-v2 | ~22,7 M | 256 tokens | Apache 2.0 | Hugging Face | Mucho más pequeño y rápido; calidad generalista inferior en dominio financiero |
-| BAAI/bge-base-en-v1.5 | ~109 M | 512 tokens | MIT | Hugging Face | Retrieval generalista con buen rendimiento en MTEB; no específico de finanzas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| finvector/sbert_raw_finmodern_pair_merged | 109,5 M | no disponible | Apache 2.0 | Embeddings financieros en ingles |
+| sentence-transformers/bert-base-nli-mean-tokens | 109,5 M | no disponible | Apache 2.0 | Embeddings genericos (modelo base) |
+| BAAI/bge-base-en-v1.5 | 109 M | 512 tokens | MIT | Embeddings genericos de alto rendimiento |
+| intfloat/e5-base-v2 | 109 M | 512 tokens | MIT | Embeddings genericos |
 
-La comparación directa de rendimiento no es posible porque el modelo de finvector solo reporta métricas sobre su propio conjunto "finance eval", sin resultados en MTEB ni en benchmarks públicos comparables. El modelo base `bert-base-nli-mean-tokens` es generalista y no está ajustado al vocabulario financiero, por lo que se espera que el fine-tune mejore en ese dominio, aunque el tamaño del dataset (70 pares) limita la magnitud de la mejora y aumenta el riesgo de sobreajuste.
+No se dispone de resultados comparativos de benchmarks entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, contexto y licencia. El modelo de finvector se diferencia por su ajuste especifico al dominio financiero, mientras que bge-base y e5-base son alternativas genericas con mayor adopcion y, previsiblemente, mejor rendimiento fuera del dominio financiero.
 
 ## Limitaciones y advertencias
 
-- El dataset de entrenamiento es de solo 70 pares, lo que hace muy probable el sobreajuste y limita la generalización a otros estilos o subdominios financieros.
-- Las métricas de la model card no están verificadas (`verified: false`) y proceden de un conjunto de evaluación propio y presumiblemente pequeño; no deben interpretarse como rendimiento en producción.
-- El modelo está etiquetado únicamente para inglés; no se garantiza calidad en otros idiomas.
-- No se dispone de información sobre la longitud máxima de contexto soportada; debe validarse empíricamente antes de usarlo con pasajes largos.
-- Riesgo de alucinación no aplica directamente (es un encoder, no genera texto), pero sí puede producir recuperaciones irrelevantes o falsos positivos semánticos en consultas ambiguas.
-- Sesgos conocidos: no documentados por el autor; al derivar de BERT base NLI, puede heredar sesgos de género, culturales o de dominio presentes en los datos originales.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay cláusulas de uso aceptable adicionales documentadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- No se documentan los datos de entrenamiento ni el proceso de anotación, lo que dificulta la auditoría y la reproducibilidad.
+- Solo soporta ingles; su uso con texto en castellano u otros idiomas degradara la calidad de los embeddings.
+- La longitud de contexto no se declara; al derivar de BERT base, es probable que este limitada a 512 tokens, insuficiente para pasajes largos sin troceado previo.
+- Riesgo de sesgo heredado del corpus de entrenamiento: los informes financieros estadounidenses pueden sobrerrepresentar determinados sectores y practicas contables.
+- Los benchmarks declarados no estan verificados (`verified: false`) y proceden del propio autor; deben interpretarse con cautela.
+- El dataset de evaluacion "finance eval" no se describe en detalle, por lo que la comparabilidad con otros modelos es limitada.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas.
+- No es un modelo generativo: no produce respuestas, solo vectores; cualquier sistema de respuesta requiere un LLM adicional.
+- El modelo tiene muy poca adopcion (92 descargas, 0 likes), lo que reduce la probabilidad de que sus fallos hayan sido detectados por la comunidad.
+- No se documenta el proceso de limpieza del dataset ni posibles duplicados entre entrenamiento y evaluacion, lo que podria inflar las metricas reportadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finvector/sbert_raw_finmodern_pair_merged
 - Modelo base: https://huggingface.co/sentence-transformers/bert-base-nli-mean-tokens
-- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Paper de Multiple Negatives Ranking Loss (arXiv:2101.06983): https://arxiv.org/abs/2101.06983
-- Libreria sentence-transformers: https://www.sbert.net/
-- Text Embeddings Inference (TEI): https://github.com/huggingface/text-embeddings-inference
+- Paper Sentence-BERT: https://arxiv.org/abs/1908.10084
+- Paper Multiple Negatives Ranking Loss: https://arxiv.org/abs/2101.06983
+- Documentacion de sentence-transformers: https://www.sbert.net/
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference

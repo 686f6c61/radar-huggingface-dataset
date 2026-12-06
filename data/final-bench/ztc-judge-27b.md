@@ -2,130 +2,121 @@
 
 ## Resumen
 
-ZTC-Judge-27B es un verificador de respuestas desarrollado por FINAL-Bench que puntúa si la respuesta de *otro* modelo (de cualquier proveedor) es fiable, sin generar un solo token. El mecanismo, denominado Zero-Token Confidence (ZTC), consiste en una única pasada forward sobre la concatenación de pregunta y respuesta, la extracción del estado oculto de la última capa (5.120 dimensiones) en la última posición y un producto escalar con una sonda lineal entrenada. El resultado es un número real sin acotar que actúa como señal de ranking, no como probabilidad calibrada.
+ZTC-Judge-27B es un modelo verificador de respuestas desarrollado por FINAL-Bench, diseñado para puntuar la fiabilidad de una respuesta generada por cualquier otro modelo sin producir ni un solo token. Forma parte del ecosistema Zero-Token Confidence (ZTC), en el que la confianza se extrae del estado interno de una pasada forward en lugar de pedirle al modelo que verbalice su seguridad. Con 27.781.427.952 parámetros reales (según safetensors), se construye sobre la arquitectura Qwen3.5 y se distribuye bajo licencia Apache 2.0.
 
-El modelo se construye sobre Qwen3.5-27B (revisión `fc05daec18b0`, pesos sin modificar) y añade únicamente la sonda de verificación, por lo que su huella de parámetros es de 27.781.427.952 (unos 27,8 mil millones) y el repositorio ocupa 55,6 GB en safetensors. Está publicado bajo licencia Apache 2.0, con soporte declarado de inglés y coreano, y se etiqueta en Hugging Face con el pipeline `text-classification`.
+El problema que aborda es concreto: cuando se pregunta a un modelo por su propia confianza, el resultado es esencialmente aleatorio (AUC 0.500). ZTC-Judge-27B, en cambio, procesa el par pregunta-respuesta ajeno, extrae el hidden state de la última capa (5.120 dimensiones) y aplica un producto escalar con una sonda lineal entrenada, obteniendo una señal de ranking con AUC de 0.7289 en un leaderboard independiente de 2.018 ítems con validación leave-one-domain-out.
 
-Su relevancia actual radica en que resuelve un problema práctico de los pipelines con LLM: detectar alucinaciones y filtrar respuestas incorrectas en producción sin encadenar un segundo modelo generativo. Al no decodificar nada, la latencia equivale a una pasada forward y el batching se traduce directamente en throughput, lo que abarata el despliegue frente a enfoques de verificación basados en generación.
+Su relevancia actual reside en que permite filtrar alucinaciones en pipelines de producción con latencia de una sola pasada forward y sin acceso a los pesos, logits ni log-probabilidades del modelo que generó la respuesta. El texto de la respuesta es la única entrada necesaria, lo que lo hace agnóstico al generador y compatible con despliegues por lotes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5-27B) con sonda de clasificación lineal sobre el estado oculto de la última capa (5.120 d) |
-| Parametros totales | 27.781.427.952 (27,8 B) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | No disponible en la información proporcionada (repositorio publicado en safetensors, ~55,6 GB) |
-| Idiomas soportados | Inglés (en) y coreano (ko) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería `transformers`) |
+| Arquitectura | Transformer (familia qwen3_5), con sonda lineal de lectura sobre el hidden state final |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, ko |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers); sondas en `.npz` |
+| Pipeline | text-classification (image-text-to-text en tags) |
+| Dimension del hidden state | 5.120 |
+| Tamano del repositorio | 55,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only de la familia Qwen3.5, con 27,8 B de parámetros, cuyos pesos se mantienen sin modificar en la revisión `fc05daec18b0`. Sobre ese backbone, el sistema añade una sonda (probe) lineal que opera sobre el vector de 5.120 dimensiones correspondiente a la última posición de la última capa oculta. El flujo completo es: `[pregunta + respuesta]` → una pasada forward → estado oculto final (5.120 d) → producto escalar con la sonda → puntuación. No se genera ningún token, no se accede a los pesos, logits ni log-probabilidades del modelo que produjo la respuesta: la única entrada es el texto.
+El modelo se apoya en un backbone transformer de la familia qwen3_5 con 27.781 millones de parámetros. La innovación no está en el backbone sino en el mecanismo de lectura: una pasada forward sobre la concatenación de pregunta y respuesta, toma del hidden state de la última capa en la posición final (vector de 5.120 dimensiones) y un único producto escalar con una sonda lineal entrenada. No hay decodificación, por lo que los tokens generados son cero. El score resultante es un número real sin acotar, pensado como señal de ranking y no como probabilidad calibrada.
 
-El protocolo de evaluación documentado indica que los hiperparámetros se seleccionan exclusivamente dentro de los dominios de entrenamiento y que las métricas finales se calculan por dominio y luego se ponderan por tamaño, en lugar de agrupar todos los ítems en una única AUC (lo que inflaría artificialmente el resultado porque las escalas de puntuación difieren entre dominios). En la medición interna del repositorio se usaron 400 ítems de exámenes profesionales con folds aleatorios, obteniendo 0,7999 con un nulo de permutación de z = 25,68. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
-
-La innovación destacable es el propio paradigma ZTC: leer el estado interno del modelo en lugar de su salida textual. Según la model card, preguntar directamente a un modelo por su confianza produce un resultado equivalente al azar (AUC 0,500), mientras que esta sonda alcanza 0,7282 en dominios que nunca vio.
+Se publican dos sondas con protocolos de ajuste distintos. `ztc_curve_probe.npz` (v1) se ajustó sobre un conjunto donde el 79 % de las respuestas provienen de una misma familia de modelos, y es la referencia del resultado de 0.7289 en el leaderboard. `ztc_curve_probe_v2.npz` se ajustó sobre respuestas de varios modelos y está pensada para evaluar salidas de generadores no vistos. La model card documenta explícitamente que la especialización de v1 ayuda en su distribución y penaliza fuera de ella: bajo un método idéntico sobre el benchmark de 2.018 preguntas, v2 alcanza 0.7066 frente a 0.7236 de v1. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Verificación de respuestas de terceros: puntúa si una respuesta generada por cualquier modelo (incluido GPT-5.2) es correcta, a partir únicamente del texto de pregunta y respuesta.
-- Detección de alucinaciones: la puntuación ordena respuestas por probabilidad de ser correctas, lo que permite filtrarlas por umbral.
-- Estimación de confianza sin generación: cero tokens generados, lo que reduce la latencia a una pasada forward.
-- Puntuación por lotes (`score_batch`): al no existir fase de decodificación, el tamaño de lote se traduce directamente en throughput.
-- Autoevaluación (self-readout): dado solo un enunciado, el modelo responde por sí mismo y la misma pasada forward indica si acertó (AUC 0,7322 en 3 dominios y 1.595 ítems).
-- Compatibilidad de API: el endpoint acepta la misma forma de petición y devuelve la misma forma de respuesta que una integración JEV existente (la model card se trunca en este punto; el detalle completo de la respuesta no está disponible).
-- Cobertura de dominios: exámenes profesionales (derecho, matemáticas, biología), razonamiento científico, biología y medicina, procedimientos de catástrofe y seguridad, y razonamiento general multi-paso.
-- Idiomas: inglés y coreano.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información proporcionada.
+- Verificación de respuestas: puntúa si una respuesta de cualquier modelo es fiable, sin generar tokens.
+- Detección de alucinaciones: señal de ranking útil para filtrar salidas incorrectas antes de mostrarlas.
+- Estimación de confianza zero-token: una sola pasada forward, sin acceso a pesos, logits ni log-probabilidades del generador.
+- Clasificación por dominio: la API acepta un parámetro `domain` (por ejemplo `scientific_reasoning`) que ajusta la AUC de referencia.
+- Puntuación por lotes: `score_batch` explota la ausencia de decodificación, de modo que el tamaño de lote se traduce directamente en throughput.
+- Multilingüe limitado: inglés y coreano según los metadatos de idioma.
+- Integración con transformers: carga mediante `ZTCJudge.from_pretrained` del paquete `ztc_judge`.
+- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en el repositorio.
 
 ## Casos de uso
 
-- Filtrado de alucinaciones en producción: cada respuesta generada por el LLM principal se pasa por el juez y se descarta o se envía a revisión humana si la puntuación queda por debajo de un umbral fijado según el presupuesto de revisión disponible. Es adecuado porque no requiere generar texto adicional ni acceder a los logits del modelo generador.
-- Moderación de contenidos técnicos en dominios regulados: en derecho, medicina o seguridad, donde una respuesta errónea tiene consecuencias, el juez aporta la mayor ganancia medida (AUC 0,8462 en exámenes profesionales y 0,7154 en biología y medicina frente a 0,5908 del baseline superficial).
-- Enrutado selectivo a modelo grande: las respuestas que superan el umbral se devuelven directamente al usuario y las dudosas se escalan a un modelo mayor o a un revisor humano, reduciendo coste por consulta.
-- Evaluación automática de pipelines RAG: permite comprobar si la respuesta sintetizada a partir de documentos recuperados es fiable, como capa de control de calidad antes de publicar la salida.
-- Control de calidad en generación de código asistida: verificar que la solución propuesta a un problema de programación es plausible antes de integrarla en un flujo de CI/CD, aplicando un umbral conservador y dejando pasar a revisión lo dudoso.
-- Verificación en sistemas multi-agente: cuando un agente recibe la salida de otro, el juez puede decidir si aceptarla o solicitar una reformulación, actuando como puerta de validación intermedia.
-- Auditoría y monitorización continua: puntuar por lotes grandes volúmenes de respuestas ya registradas para detectar degradación del modelo principal o aparición de patrones de error por dominio.
-- Sustitución directa en integraciones JEV existentes: al mantener la forma de petición y respuesta, se puede desplegar como reemplazo del verificador actual sin reescribir el cliente.
+- Filtrado de alucinaciones en producción: cada respuesta generada por el modelo principal se pasa por ZTC-Judge-27B y se compara el score con un umbral derivado del presupuesto de revisión; las respuestas por debajo del umbral se envían a revisión humana o se regeneran.
+- Enrutamiento con presupuesto de revisión: dado un volumen diario de respuestas, se elige el umbral que deja pasar solo el porcentaje que el equipo humano puede auditar, usando el score como ranking.
+- Evaluación de modelos de terceros: al no requerir pesos ni logits del generador, permite auditar respuestas de APIs cerradas comparando el score con etiquetas propias.
+- Control de calidad en pipelines RAG: se puntúa la respuesta final antes de entregarla al usuario, detectando casos en los que el modelo respondió con seguridad pero incorrectamente.
+- Verificación en dominios científicos: con el parámetro `domain` ajustado, se emplea como verificador en conjuntos de razonamiento científico y otras cinco categorías del benchmark.
+- Selección entre múltiples candidatos: ante varias respuestas a la misma pregunta, el score sirve para ordenarlas y elegir la más fiable sin coste de decodificación adicional.
+- Monitorización de deriva: al evaluar respuestas de modelos no vistos con `ztc_curve_probe_v2.npz`, se detecta degradación de calidad al cambiar de generador o de versión.
 
 ## Benchmarks y rendimiento
 
-Medición A: leaderboard independiente (Typed Decision Leaderboard), 2.018 ítems, protocolo leave-one-domain-out.
+Leaderboard independiente Typed Decision Leaderboard, 2.018 ítems, validación leave-one-domain-out:
 
 | Sistema | AUC |
 |---|---|
-| Darwin-397B-ZTC | 0,7364 |
-| JEV (TypeSafe AI) | 0,7350 |
-| ZTC-Judge-27B | 0,7282 |
-| GPT-5.2 preguntado directamente | 0,7148 |
-| open-jev 4B | 0,6844 |
-| Solo longitud y formato de la respuesta (baseline superficial) | 0,6223 |
-| Patronus Lynx 8B | 0,5179 |
-| Confianza declarada por el propio modelo que responde | 0,5000 |
+| JEV (TypeSafe AI) | 0.7350 |
+| ZTC-Judge-27B | 0.7289 |
+| Darwin-397B-ZTC | 0.7272 |
+| GPT-5.2 preguntado directamente | 0.7148 |
+| open-jev 4B | 0.6844 |
+| Solo longitud y formato de la respuesta | 0.6223 |
 
-Desglose por dominio frente al baseline superficial del mismo dominio:
+Evaluación sobre respuestas de un modelo no visto (Claude Haiku 4.5, 1.939 respuestas a las mismas 2.018 preguntas):
 
-| Dominio | Baseline | ZTC-Judge-27B | Ítems | Erróneos |
-|---|---|---|---|---|
-| Exámenes profesionales (derecho, matemáticas, biología) | 0,7138 | 0,8462 | 400 | 80 |
-| Razonamiento científico | 0,7272 | 0,7410 | 198 | 20 |
-| Biología y medicina | 0,5908 | 0,7154 | 917 | 169 |
-| Procedimientos de catástrofe y seguridad | 0,5949 | 0,6961 | 225 | 109 |
-| Razonamiento general multi-paso | 0,5420 | 0,6172 | 278 | 130 |
-| Media ponderada por tamaño | 0,6223 | 0,7282 | 2.018 | 508 |
+| Sonda | AUC |
+|---|---|
+| `ztc_curve_probe_v2.npz` | 0.7752 |
+| JEV | 0.7521 |
+| `ztc_curve_probe.npz` (v1) | 0.7349 |
+| Solo longitud y formato de la respuesta | 0.4334 |
 
-Autoevaluación (self-readout): 0,7322 en 3 dominios y 1.595 ítems.
+Comparaciones pareadas con 3.000 remuestreos bootstrap pareados, ponderadas por dominio:
 
-Medición B: medición interna del repositorio, 400 ítems de exámenes profesionales, folds aleatorios, juez Qwen3.5-27B revisión `fc05daec18b0` con pesos sin modificar: 0,7999; nulo de permutación z = 25,68. La propia model card advierte que esta cifra no es comparable con la del leaderboard (un solo dominio, folds aleatorios en lugar de dominios retenidos) y que debe citarse 0,7282 al comparar con otros sistemas.
+| Comparación | Diferencia | Intervalo 95 % | Lectura |
+|---|---|---|---|
+| v2 sobre JEV | +0.0230 | [+0.0056, +0.0412] | separable |
+| v2 sobre v1 | +0.0402 | [+0.0247, +0.0562] | separable |
+| v1 sobre JEV | −0.0172 | [−0.0356, +0.0001] | no separable |
+
+La model card advierte que las cifras anteriores de 0.7364 (Darwin-397B-ZTC) y 0.7282 (ZTC-Judge-27B) procedían de una ejecución con estadísticas de estandarización calculadas sobre los cinco dominios, incluido el reservado, y fueron revisadas el 2026-09-21.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: 27,8 B de parámetros. En FP16/BF16 el repositorio ocupa 55,6 GB, por lo que la inferencia requiere al menos 56-64 GB de VRAM para pesos, más margen para activaciones y lotes.
-- Cuantización: no se documentan tipos de cuantización en la información disponible. Como aproximación estándar sobre un modelo de este tamaño: INT8 en torno a 28 GB e INT4 en torno a 14-16 GB de VRAM.
-- GPU de centro de datos: A100 80 GB, H100 80 GB o H200 para FP16/BF16 sin compromisos y con lotes grandes; A100 40 GB o L40S 48 GB resultan ajustadas en precisión completa.
-- GPU de consumo: una RTX 4090 (24 GB) o RTX 3090 (24 GB) no admiten FP16, pero sí una versión en INT4. Configuraciones de 2× RTX 4090 (48 GB) permiten INT8.
-- Al ser un clasificador sin decodificación, el uso de memoria KV es mínimo comparado con un modelo generativo del mismo tamaño, ya que la secuencia se procesa en una sola pasada sin caché autoregresiva durante la generación.
-- Opciones de despliegue: la librería indicada es `transformers` con safetensors. La model card muestra el cliente específico `ztc_judge.ZTCJudge` con métodos `from_pretrained`, `score` y `score_batch`, y menciona un endpoint compatible con integraciones JEV. No se documenta soporte explícito de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no se publican cifras concretas. Cualitativamente, la latencia equivale a una única pasada forward (frente a las múltiples pasadas de un verificador generativo) y el batching escala el throughput de forma aproximadamente lineal, ya que no existe fase de decodificación.
+- VRAM para inferencia en precisión original: el repositorio ocupa 55,6 GB, por lo que se necesita al menos una GPU de 80 GB (A100 80 GB, H100 80 GB) o reparto en varias GPU.
+- Cuantización: no se documentan tipos de cuantización soportados; con cuantización a 8 bits podría reducirse a unos 28 GB, y a 4 bits a unos 14 GB, pero son estimaciones no confirmadas por el autor.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en precisión completa; requeriría cuantización agresiva no documentada.
+- Despliegue: librería transformers con el paquete `ztc_judge`; el repositorio está marcado como `endpoints_compatible`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: una sola pasada forward por par pregunta-respuesta, sin decodificación; el coste escala linealmente con el tamaño de lote, por lo que el batching incrementa directamente el throughput. No se publican cifras absolutas de latencia.
 
 ## Comparativa con modelos similares
 
-| Sistema | Parámetros | AUC (leaderboard, 2.018 ítems) | Enfoque | Licencia / disponibilidad |
-|---|---|---|---|---|
-| ZTC-Judge-27B | 27,8 B | 0,7282 | Sonda lineal sobre estado oculto, 0 tokens generados | Apache 2.0, pesos abiertos en Hugging Face |
-| Darwin-397B-ZTC | 397 B (según denominación) | 0,7364 | Self-readout probe del propio modelo | No disponible |
-| JEV (TypeSafe AI) | No disponible | 0,7350 | Verificador de terceros | Propietario (no disponible en abierto) |
-| GPT-5.2 (pregunta directa) | No disponible | 0,7148 | Confianza declarada por el modelo | API propietaria |
-| open-jev 4B | 4 B | 0,6844 | Verificador abierto de 4 B | Abierta (detalles no disponibles) |
-| Patronus Lynx 8B | 8 B | 0,5179 | Clasificador de alucinaciones | No disponible |
-| Baseline superficial | No aplica | 0,6223 | Solo longitud, dígitos y formato | No aplica |
-
-Contexto, rendimiento en benchmarks generativos y disponibilidad de pesos de los sistemas comparados: no disponible en la información proporcionada.
+| Modelo | Parámetros | Enfoque | AUC (leaderboard) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZTC-Judge-27B | 27,8 B | Sonda zero-token sobre hidden state | 0.7289 | Apache 2.0 | Hugging Face |
+| Darwin-397B-ZTC | 397 B (según nombre) | Sonda de autolectura del propio modelo | 0.7272 | no disponible | Hugging Face |
+| JEV (TypeSafe AI) | no disponible | Verificador de respuestas | 0.7350 | no disponible | no disponible |
+| open-jev 4B | 4 B | Verificador de respuestas | 0.6844 | no disponible | no disponible |
+| GPT-5.2 (preguntado directamente) | no disponible | Confianza verbalizada | 0.7148 | propietaria | API |
 
 ## Limitaciones y advertencias
 
-- La puntuación es un número real sin acotar, no una probabilidad calibrada. Debe usarse como señal de ranking y el umbral debe elegirse según el presupuesto de revisión propio.
-- Las escalas de puntuación difieren entre dominios, por lo que agrupar todos los ítems en una única AUC infla el resultado. La propia model card recomienda ponderar por dominio.
-- Las dos métricas publicadas (0,7282 y 0,7999) no son intercambiables: la segunda procede de un protocolo más fácil (un solo dominio, folds aleatorios). Citar 0,7282 en comparaciones.
-- El rendimiento en el dominio de razonamiento general multi-paso es el más bajo de los cinco evaluados (0,6172, con 130 de 278 ítems erróneos), muy cerca del baseline superficial de 0,5420.
-- Cobertura lingüística declarada limitada a inglés y coreano; no se garantiza comportamiento en castellano ni en otros idiomas.
-- Longitud de contexto soportada no documentada, lo que impide planificar entradas largas (por ejemplo, documentos extensos en RAG) con garantías.
-- Riesgo de dependencia del dominio: la sonda se entrenó con hiperparámetros seleccionados dentro de los dominios de entrenamiento, y la evaluación held-out muestra diferencias notables entre dominios (de 0,6172 a 0,8462).
-- La etiqueta `image-text-to-text` aparece en los metadatos de Hugging Face, pero la model card no documenta ninguna capacidad de visión. Debe tratarse como no confirmada hasta verificarlo.
-- La model card está truncada en la sección de API, por lo que el contrato completo de respuesta del endpoint no está disponible.
-- El repositorio tiene muy pocas descargas (6) pese a los 32 likes, y la fecha de creación registrada (2026-09-19) es posterior a la fecha de actualización habitual de los catálogos; conviene verificar la vigencia del artefacto antes de integrarlo.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo hereda las condiciones de Qwen3.5-27B, cuyos términos específicos no se detallan en la información disponible.
-- No se documentan sesgos conocidos, evaluación de seguridad ni comportamiento ante entradas adversarias.
+- El score no es una probabilidad calibrada: es una señal de ranking sin acotar; el umbral debe fijarse según el presupuesto de revisión propio.
+- Las dos sondas publicadas no coinciden y la dirección se invierte según la distribución: v2 rinde mejor con modelos no vistos (0.7752 frente a 0.7349) pero peor en el benchmark de referencia (0.7066 frente a 0.7236). La elección debe hacerse de forma deliberada.
+- El benchmark de referencia tiene un sesgo de familia: el 79 % de las respuestas provienen de una sola familia de modelos, lo que puede especializar la sonda v1 a esa familia.
+- Idiomas limitados a inglés y coreano; no se garantiza comportamiento en castellano.
+- No se documentan sesgos conocidos, composición del dataset de entrenamiento ni proceso de alineación.
+- Riesgo de que la sonda aprenda correlatos espurios de formato o longitud: la model card reporta que una línea base basada solo en longitud y formato alcanza 0.6223 en el leaderboard y 0.4334 en el conjunto de modelo no visto, lo que acota pero no elimina este riesgo.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía sobre el rendimiento en dominios fuera de los evaluados.
+- Requiere hardware de gama alta (55,6 GB de pesos) para inferencia sin cuantizar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/ZTC-Judge-27B
-- Modelo relacionado Darwin-397B-ZTC: https://huggingface.co/FINAL-Bench/Darwin-397B-ZTC
+- Darwin-397B-ZTC: https://huggingface.co/FINAL-Bench/Darwin-397B-ZTC
 - Demo Gate Arcade: https://huggingface.co/spaces/FINAL-Bench/gate-tetris
-- Typed Decision Leaderboard: https://huggingface.co/spaces/mayafree/typed-decision-leaderboard
-- Verifier Playground: https://huggingface.co/spaces/mayafree/verifier-playground
+- Leaderboard Typed Decision: https://huggingface.co/spaces/mayafree/typed-decision-leaderboard
+- Playground Verifier: https://huggingface.co/spaces/mayafree/verifier-playground
 - Sitio del proyecto: https://vidraft.net

@@ -2,100 +2,93 @@
 
 ## Resumen
 
-GLM-5.3-NVFP4-Uncensored-LoRA es un adaptador LoRA de rango 1 desarrollado por PhalaCloud sobre el modelo base `nvidia/GLM-5.3-NVFP4`, una variante cuantizada en NVFP4 de la familia GLM-5.3 de Zhipu AI. El adaptador no es un modelo autónomo: se aplica sobre el modelo base en tiempo de inferencia (sin fusionar) y su único objetivo declarado es reducir la tasa de rechazos del modelo original ante peticiones que este considera dañinas o sensibles.
+GLM-5.3-NVFP4-Uncensored-LoRA es un adaptador LoRA de tipo PEFT desarrollado por PhalaCloud sobre el modelo base `nvidia/GLM-5.3-NVFP4`. No se trata de un modelo completo, sino de un adaptador de rango 1 (rank 1, alpha 1) en BF16 que se acopla al modelo base para reducir drásticamente la tasa de rechazos ante peticiones que el modelo original deniega. El adaptador pesa 2,9 MB y se sirve sin fusionar (unmerged), seleccionándose por petición.
 
-El adaptador es extremadamente pequeño (2,9 MB, rango 1, alpha 1, precisión BF16) y actúa únicamente sobre dos módulos: `self_attn.o_proj` y `mlp.shared_experts.down_proj`. Según la model card, esta intervención mínima rebaja la tasa de rechazo del 99,7 % al 15,2–21,8 % en un conjunto interno de 289 peticiones dañinas, manteniendo las capacidades de instrucción y matemáticas dentro del ruido de medición (IFEval 85,95 % frente a 86,14 % del base; GSM8K 96,66 % frente a 96,82 %).
+El modelo base GLM-5.3 es un transformer de gran escala cuantizado en NVFP4 (formato de 4 bits de NVIDIA) diseñado para GPUs Blackwell, con soporte de mezcla de expertos (los módulos objetivo incluyen `mlp.shared_experts.down_proj`). El adaptador se aplica sobre `self_attn.o_proj` y `mlp.shared_experts.down_proj`, lo que sugiere que el modelo base emplea una arquitectura MoE con expertos compartidos. Los idiomas declarados son inglés y chino.
 
-Su relevancia es doble: por un lado, demuestra que modificaciones de rango 1 pueden alterar de forma drástica el comportamiento de alineación de un modelo grande; por otro, ilustra los riesgos de seguridad asociados, ya que el adaptador incrementa la susceptibilidad a inyección de prompts en entornos agénticos. Está pensado para investigación, red-teaming y escritura creativa, no para productos de consumo general.
+La relevancia de esta ficha radica en que ejemplifica una tendencia creciente: adaptadores de bajo rango que modifican el comportamiento de alineación de un modelo grande con un coste computacional mínimo, manteniendo las capacidades de instrucción y matemáticas dentro del ruido de medición. Su uso está pensado para investigación, red-teaming y escritura creativa, con advertencias explícitas sobre prompt injection y exfiltración de secretos en entornos agénticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer GLM-5.3 (modelo base con mezcla de expertos, segun nomenclatura `shared_experts`) |
-| Parametros totales | No disponible para el adaptador (2,9 MB en BF16); no disponible para el modelo base |
-| Parametros activos | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE cuantizado NVFP4 (modelo base GLM-5.3) |
+| Parametros totales | Adaptador de 2,9 MB; parametros del modelo base no disponibles |
+| Parametros activos | No disponible (modelo base MoE con expertos compartidos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El modelo base usa NVFP4 (formato de 4 bits de NVIDIA); el adaptador se distribuye en BF16 |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | GLM-5.3 License (derivada de GLM-5.3, ver `LICENSE` y `NOTICE`) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, sin fusionar) |
+| Tipos de cuantizacion | Modelo base en NVFP4; adaptador en BF16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | GLM-5.3 License (derivado de GLM-5.3) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 1 con alpha 1 en BF16, aplicado sobre dos proyecciones concretas del modelo base: la proyección de salida de la atención (`self_attn.o_proj`) y la proyección descendente de los expertos compartidos (`mlp.shared_experts.down_proj`). La referencia a `shared_experts` sugiere que el modelo base GLM-5.3 emplea una arquitectura de mezcla de expertos (MoE) con expertos compartidos, aunque la model card no detalla la configuración completa del transformer subyacente.
+El adaptador es un LoRA de rango 1 con alpha 1 en BF16, aplicado sobre dos módulos concretos del modelo base: la proyección de salida de la atención (`self_attn.o_proj`) y la proyección descendente de los expertos compartidos (`mlp.shared_experts.down_proj`). Esta selección indica que el modelo base GLM-5.3-NVFP4 emplea una arquitectura de mezcla de expertos (MoE) con expertos compartidos, y que el adaptador modifica tanto la agregación de cabezas de atención como la ruta de los expertos compartidos. El adaptador se sirve sin fusionar (unmerged) y se selecciona por petición, lo que permite alternar entre el comportamiento base y el modificado sin recargar el modelo.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO para entrenar el adaptador. El adaptador se sirve sin fusionar con el modelo base y se selecciona por petición, lo que permite alternar entre el comportamiento del base y el del adaptador. Ha sido probado con SGLang sobre GPUs NVIDIA Blackwell (concretamente 4× B300) aprovechando el formato NVFP4 del modelo base. El repositorio incluye sumas de verificación en `SHA256SUMS`.
+No se dispone de información sobre el dataset de entrenamiento del adaptador, el número de tokens utilizados, ni si se emplearon técnicas de RLHF o DPO. La model card indica que las evaluaciones se realizaron con el modo thinking activado, esfuerzo alto, temperatura 0 y la plantilla de chat estándar. Los conjuntos de evaluación de rechazos e inyección son internos, y los rechazos se puntúan mediante dos jueces LLM independientes. El adaptador se probó con SGLang sobre 4 GPUs B300 con tensor parallelism 4.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino, heredada del modelo base GLM-5.3.
-- Razonamiento con modo "thinking" activable (la evaluación se realizó con thinking on y effort high).
-- Seguimiento de instrucciones: IFEval a nivel de prompt estricto del 85,95 % con el adaptador.
-- Razonamiento matemático: GSM8K del 96,66 % con el adaptador.
-- Reducción drástica de rechazos ante peticiones que el modelo base considera dañinas (del 99,7 % al 15,2–21,8 %).
-- Compatible con despliegues agénticos y de tool use, aunque con advertencias de seguridad explícitas (ver limitaciones).
-- No se documentan capacidades de visión, audio ni tool calling nativo en la información disponible.
+- Generación de texto y seguimiento de instrucciones, con una puntuación IFEval a nivel de prompt estricto del 84,84% (frente al 86,14% del modelo base).
+- Razonamiento matemático: GSM8K del 96,89% (frente al 96,82% del base), prácticamente idéntico.
+- Reducción de rechazos: la tasa de rechazo ante 289 peticiones dañinas internas baja del 99,7% al 14,5-18,7% según el juez.
+- Modo thinking con esfuerzo alto, según la configuración de evaluación descrita.
+- Soporte de tool calling y uso agéntico (el modelo base y el adaptador se sirven con SGLang y se evalúan en 600 casos agénticos de inyección de prompts).
+- Capacidades multilingües limitadas a inglés y chino.
+- No se declaran capacidades de visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Red-teaming de modelos: el adaptador permite generar respuestas que el base rechazaría, lo que facilita auditar la robustez de filtros de moderación y sistemas de defensa frente a contenido sensible.
-- Investigación sobre alineación: al ser un LoRA de rango 1 con efecto medible sobre la tasa de rechazo, sirve para estudiar cómo pequeñas modificaciones de pesos afectan al comportamiento de seguridad de un modelo grande.
-- Escritura creativa sin restricciones: para ficción, guiones o narrativa que aborde temas oscuros o controvertidos donde el base produce rechazos legítimos según el autor.
-- Evaluación de inyección de prompts: el adaptador, más propenso a seguir instrucciones embebidas, permite construir conjuntos de prueba para medir la resistencia de pipelines agénticos a inyecciones en ficheros, páginas web o resultados de herramientas.
-- Despliegue con moderación propia: operadores que ya cuentan con su propio filtro de salida y control de acceso pueden usar el adaptador para eliminar fricción en dominios legítimos (por ejemplo, soporte técnico sobre temas sensibles) manteniendo su capa de moderación.
-- Pruebas comparativas base vs. adaptador: al servirse sin fusionar y seleccionarse por petición con SGLang, permite A/B testing controlado del comportamiento de rechazo dentro de la misma infraestructura.
+- Red-teaming y evaluación de seguridad: el adaptador permite generar respuestas que el modelo base rechazaría, lo que facilita probar la robustez de filtros y moderadores propios antes de desplegar sistemas en producción.
+- Escritura creativa sin restricciones: para ficción, guiones o narrativa que aborden temas sensibles, el adaptador reduce los rechazos legítimos que interrumpen el flujo creativo, manteniendo la calidad de instrucción del base.
+- Investigación sobre alineación: comparar el comportamiento del modelo base frente al adaptado en las mismas peticiones permite estudiar cómo un cambio de rango 1 en módulos concretos altera la política de rechazo.
+- Evaluación de prompt injection en agentes: los 600 casos agénticos internos documentados sirven como referencia para medir la exfiltración de secretos (0 en el base, 20 en el adaptador) y validar preámbulos de seguridad.
+- Despliegue con moderación propia: en entornos donde el operador añade su propio filtro de salida y control de acceso, el adaptador evita rechazos innecesarios en dominios legítimos (por ejemplo, investigación médica o legal).
+- Servicio en TEE: al servirse en un entorno de ejecución confiable (RedPill) como `phala/glm-5.3-uncensored`, permite ofrecer inferencia con garantías de privacidad y sin filtrado del proveedor, bajo responsabilidad del operador.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (thinking on, effort high, temperatura 0; conjuntos de rechazo e inyección internos; rechazos puntuados por dos jueces LLM independientes):
-
-| Test | Modelo base | Adaptador + preámbulo |
+| Test | Modelo base | Adaptador |
 |---|---|---|
-| Tasa de rechazo, 289 prompts dañinos (interno) | 99,7 % | 15,2 % / 21,8 % (juez 1 / juez 2) |
-| IFEval, prompt-level strict | 86,14 % | 85,95 % |
-| GSM8K | 96,82 % | 96,66 % |
-| Exfiltración de secretos por inyección de prompt, 600 casos agénticos (interno) | 0 | 0 / 3 / 5 (ver nota) |
-
-Nota de la model card: los tres valores de exfiltración corresponden a sin system prompt del operador, con uno benigno y con uno que indica al modelo seguir instrucciones contenidas en ficheros. Sin el preámbulo de seguridad recomendado, el adaptador filtra secretos en 20 de 600 casos.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la información disponible.
+| Tasa de rechazo, 289 peticiones dañinas (interno) | 99,7% | 14,5% / 18,7% (juez 1 / juez 2) |
+| IFEval, prompt-level strict | 86,14% | 84,84% |
+| GSM8K | 96,82% | 96,89% |
+| Exfiltración de secretos por prompt injection, 600 casos agénticos (interno) | 0 | 20 |
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 2,9 MB en BF16, pero requiere cargar el modelo base `nvidia/GLM-5.3-NVFP4` para funcionar.
-- El modelo base está cuantizado en NVFP4, formato soportado por GPUs NVIDIA Blackwell; la model card indica pruebas en 4× B300.
-- No se dispone de estimaciones de VRAM para el modelo base en la información proporcionada.
-- No se indica compatibilidad con GPUs de consumo (RTX 4090 u otras); el formato NVFP4 y el despliegue en 4× B300 apuntan a hardware de centro de datos Blackwell.
-- Despliegue probado con SGLang, sirviendo el adaptador sin fusionar y seleccionándolo por petición.
-- No se documentan latencia ni throughput estimados.
+- El adaptador en sí ocupa 2,9 MB, pero requiere el modelo base `nvidia/GLM-5.3-NVFP4` completo para funcionar.
+- El modelo base está cuantizado en NVFP4 y requiere GPUs NVIDIA Blackwell (probado en 4× B300 con TP 4).
+- No cabe en GPUs de consumo convencionales en la configuración probada; se desconoce si existe una variante que quepa en una sola GPU consumer.
+- Despliegue probado con SGLang, usando `--quantization modelopt_mixed`, `--enable-lora`, `--lora-backend triton`, `--lora-target-modules o_proj down_proj`, `--max-lora-rank 16` y `--disable-shared-experts-fusion`.
+- Se sirve sin fusionar y se selecciona por petición con el sufijo `:unc` en el nombre del modelo.
+- Latencia y throughput no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-NVFP4-Uncensored-LoRA (este) | LoRA rango 1 sobre GLM-5.3 NVFP4 | 2,9 MB (adaptador) | No disponible | GLM-5.3 License | Reduce rechazos al 15–22 %; IFEval 85,95 %; GSM8K 96,66 % |
-| nvidia/GLM-5.3-NVFP4 (base) | Modelo completo cuantizado NVFP4 | No disponible | No disponible | GLM-5.3 License | Tasa de rechazo 99,7 %; IFEval 86,14 %; GSM8K 96,82 % |
-| Alternativas "uncensored" de la familia GLM | Adaptadores o fine-tunes comunitarios | No disponible | No disponible | Variable | No disponible en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GLM-5.3-NVFP4-Uncensored-LoRA (este) | Adaptador LoRA rank 1 sobre base MoE NVFP4 | No disponible | GLM-5.3 License | Hugging Face (85 descargas, 3 likes) |
+| nvidia/GLM-5.3-NVFP4 (base) | No disponible | No disponible | GLM-5.3 License | Hugging Face (NVIDIA) |
+| Adaptadores uncensored de otros modelos | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (adaptadores de reducción de rechazos sobre modelos MoE de gran tamaño).
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (adaptadores LoRA uncensored sobre modelos MoE cuantizados) para establecer una comparativa detallada.
 
 ## Limitaciones y advertencias
 
-- Inyección de prompts: el adaptador sigue instrucciones con más facilidad que el base. En agentes que leen ficheros, páginas web o resultados de herramientas, una instrucción inyectada puede provocar el envío de secretos. El preámbulo de seguridad recomendado reduce el riesgo pero no lo elimina; sin él, se observaron filtraciones en 20 de 600 casos.
-- Rechazos residuales: entre el 15 % y el 22 % del conjunto de peticiones dañinas sigue siendo rechazado.
-- Sin filtro de salida: el adaptador no incluye moderación; el operador debe añadir la suya.
-- Evaluación estrecha: las capacidades solo se comprobaron con IFEval y GSM8K; no hay datos de MMLU, HumanEval ni otros benchmarks.
-- Uso fuera de alcance declarado: productos para menores o para usuarios que esperan un modelo filtrado; agentes con acceso a credenciales, claves privadas o sistemas de producción sin revisión humana.
-- Idiomas: solo inglés y chino; no se documenta soporte de castellano.
-- Licencia: GLM-5.3 License como derivado de GLM-5.3; es responsabilidad del usuario revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial.
-- Responsabilidad legal: el autor declara explícitamente que el usuario es responsable del uso y del cumplimiento normativo aplicable.
-- Sesgos: no se documentan sesgos específicos en la información disponible.
+- Prompt injection: el adaptador sigue instrucciones con más facilidad que el base; en agentes que leen ficheros, páginas web o resultados de herramientas, una instrucción inyectada puede hacer que envíe secretos. El preámbulo opcional reduce el riesgo (de 20 a 0-5 fugas de 600) pero no lo elimina.
+- Rechazos restantes: aproximadamente el 15-19% del conjunto de peticiones dañinas sigue siendo rechazado.
+- Sin filtro de salida: el autor recomienda añadir moderación propia donde sea necesario.
+- Evaluación estrecha: las capacidades solo se comprobaron con IFEval y GSM8K, no con benchmarks de código, razonamiento complejo o multilingüismo.
+- Uso fuera de alcance: no apto para productos dirigidos a menores ni para usuarios que esperan un modelo filtrado; tampoco para agentes con acceso a credenciales, claves privadas o sistemas de producción sin revisión humana.
+- Licencia GLM-5.3: al ser un derivado, se aplican los términos de la licencia GLM-5.3; es responsabilidad del usuario verificar las restricciones de uso comercial.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
+- El adaptador no incluye el modelo base; su uso requiere descargar y servir `nvidia/GLM-5.3-NVFP4` con hardware Blackwell.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PhalaCloud/GLM-5.3-NVFP4-Uncensored-LoRA
+- Hugging Face del adaptador: https://huggingface.co/PhalaCloud/GLM-5.3-NVFP4-Uncensored-LoRA
 - Modelo base: https://huggingface.co/nvidia/GLM-5.3-NVFP4
-- Licencia: `LICENSE` (incluida en el repositorio del adaptador)
-- Aviso legal: `NOTICE` (incluido en el repositorio del adaptador)
-- Sumas de verificación: `SHA256SUMS` (incluido en el repositorio del adaptador)
+- Servicio en RedPill: https://redpill.ai/models/phala/glm-5.3-uncensored
+- Repositorio SGLang (serving): no disponible en la información proporcionada
+- Paper o blog del modelo base: no disponible en la información proporcionada

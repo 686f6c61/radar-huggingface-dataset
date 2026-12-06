@@ -2,89 +2,88 @@
 
 ## Resumen
 
-LuneLight-31B-exl3 es una cuantización en formato EXL3 del modelo LuneLight-31B, publicado por el usuario tetraturtle en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos del modelo base G4/LuneLight-31B a cuantización EXL3, generada de forma automática mediante la herramienta ezexl3 sobre el motor de inferencia exllamav3. El repositorio incluye cuatro revisiones con distintos niveles de compresión (3.00, 3.10 y 3.25 bits por peso, además de la referencia bf16), lo que permite elegir el equilibrio entre tamaño y fidelidad.
+LuneLight-31B-exl3 es un repositorio de cuantizaciones EXL3 (exllamav3) del modelo base zerofata/G4-LuneLight-31B, un modelo de 31.000 millones de parametros de la familia Gemma 4. El repositorio lo mantiene el usuario tetraturtle, que actua unicamente como cuantizador: no entrena ni modifica el modelo original, solo genera versiones comprimidas para su uso con el motor de inferencia exllamav3. Se trata, por tanto, de un artefacto de despliegue, no de un modelo nuevo.
 
-El interés de esta ficha reside en que ofrece una vía práctica para ejecutar un modelo de 31 000 millones de parámetros en hardware con VRAM limitada: la revisión de 3.00 bpw ocupa 14,29 GiB frente a los 58,25 GiB del modelo en bf16, una reducción de aproximadamente el 75 % en espacio de almacenamiento. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque la información publicada sobre arquitectura, contexto, idiomas y datos de entrenamiento es muy escasa.
+La relevancia de este repositorio es practica: ofrece pesos en varios niveles de cuantizacion (desde 3.0 bpw hasta 6.0 bpw) que reducen el espacio en disco y la VRAM necesaria para servir un modelo de 31B. Segun el autor, la cuantizacion de 3.0 bpw ocupa 14,29 GiB, lo que la acerca al umbral de GPUs de consumo de gama alta, aunque el propio autor reconoce que no llego a encajar en su tarjeta de 16 GB.
 
-La model card del repositorio se limita a describir el proceso de cuantización y a incluir gráficas de divergencia KL y perplejidad frente a bits por peso, además de los comandos de descarga. No se documentan resultados de benchmarks, capacidades específicas ni detalles del entrenamiento original, por lo que muchos campos de esta ficha deben marcarse como no disponibles.
+El repositorio se genero de forma automatica con la herramienta ezexl3 y se publica bajo licencia Apache 2.0, heredada del modelo base. La documentacion disponible es escasa en cuanto a capacidades, idiomas y entrenamiento del modelo original, por lo que esta ficha distingue en todo momento entre lo que consta en el repositorio y lo que no esta disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base G4/LuneLight-31B; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 31 000 millones (deducido del nombre; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Gemma 4, segun tags del modelo base); detalles no disponibles |
+| Parametros totales | 31.000 millones (denominacion del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 3.00, 3.10 y 3.25 bits por peso; bf16 como referencia |
+| Tipos de cuantizacion | EXL3 (exllamav3) en 3.0, 3.1, 3.5, 4.0, 4.25 y 6.0 bpw; las versiones 3.0-4.25 bpw son Self-Calibrated (SC), la de 6.0 bpw es el donante de calibracion |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (repositorio de 47,3 GB; revisiones de 14,29 a 15,14 GiB y bf16 de 58,25 GiB) |
+| Formato de pesos | EXL3 (exllamav3); no se distribuyen safetensors ni GGUF en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base G4/LuneLight-31B en la documentación proporcionada. El nombre sugiere un modelo denso de 31 000 millones de parámetros, pero no se confirma si emplea atención estándar, atención lineal, mezcla de expertos u otro diseño. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste fino supervisado, RLHF o DPO.
+No hay informacion en el repositorio sobre la arquitectura interna del modelo base zerofata/G4-LuneLight-31B mas alla de su pertenencia a la familia Gemma 4 (indicada en los tags). No constan datos sobre composicion del dataset de entrenamiento, numero de tokens, fases de RLHF/DPO ni innovaciones tecnicas del modelo original.
 
-La innovación técnica documentada en este repositorio es exclusivamente la cuantización EXL3 mediante exllamav3, con generación automatizada a través de ezexl3. La model card incluye gráficas de divergencia KL media y perplejidad en función de los bits por peso, así como histogramas de divergencia KL por token y una comparación con el suelo de ruido, lo que permite evaluar la pérdida de calidad en cada revisión. No se aportan métricas numéricas concretas en el texto de la ficha.
+Lo que si documenta el repositorio es el proceso de cuantizacion. Las versiones de 3.0 a 3.5 bpw se generaron como cuantizaciones Self-Calibrated con MIN_K=2, MAX_K=4, K_STEP=0.5 y ALPHA=2. Las de 4.0 y 4.25 bpw tambien son SC pero con MIN_K=3, MAX_K=6, K_STEP=1.0 y ALPHA=2, y el autor advierte que podria haber sido un error y que MIN_K=2 podria dar mejor resultado. La version de 6.0 bpw es el donante de calibracion, no una cuantizacion SC. El proceso se ejecuto en Runpod mediante ezexl3, la herramienta de automatizacion sobre exllamav3.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperada por tratarse de un modelo de lenguaje de 31 000 millones de parámetros, aunque no se detalla en la documentación.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
+- Generacion de texto: capacidad esperable por tratarse de un modelo de lenguaje de 31B, aunque no se detalla en el repositorio.
+- Razonamiento, codigo y matematicas: no disponible; no hay documentacion que lo confirme.
+- Vision: no disponible.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas no está cumplimentado en el repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Inferencia cuantizada: soporte de EXL3 a 3.00, 3.10 y 3.25 bpw con exllamav3, lo que permite ejecución con menor huella de memoria.
+- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
+- Modo thinking u otras capacidades especiales: no disponible.
+
+El autor indica explicitamente que no ha probado manualmente las cuantizaciones y que no garantiza que no esten rotas, por lo que cualquier capacidad funcional debe validarse tras el despliegue.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo: la revisión de 3.00 bpw ocupa 14,29 GiB, lo que permite cargar el modelo en tarjetas con 16 GB o 24 GB de VRAM mediante exllamav3, algo inviable con los 58,25 GiB del bf16.
-- Servicios de generación de texto con presupuesto de memoria ajustado: al reducir el peso a aproximadamente una cuarta parte, se puede reservar el resto de la VRAM para la caché KV y aumentar el contexto efectivo en un servidor con una sola GPU.
-- Evaluación comparativa de cuantizaciones: las gráficas de divergencia KL y perplejidad permiten seleccionar la revisión (3.00, 3.10 o 3.25 bpw) según la tolerancia a la degradación en una aplicación concreta.
-- Prototipado e investigación: un modelo de 31 000 millones ejecutable en hardware asequible facilita experimentos de prompting, evaluación de sesgos o análisis de comportamiento sin depender de infraestructura de centro de datos.
-- Fine-tuning ligero o adaptación posterior: partir de una revisión EXL3 de bajo peso reduce los requisitos de almacenamiento para experimentos de adaptación, aunque la compatibilidad con técnicas de ajuste sobre EXL3 debe verificarse con exllamav3.
-- Integración en pipelines locales de procesamiento de lenguaje natural: clasificación, resumen o extracción de información en entornos con recursos limitados y licencia Apache 2.0 que permite uso comercial.
+- Despliegue en GPU de consumo alta gama: la variante de 3.0 bpw ocupa 14,29 GiB, lo que permite intentar servir un modelo de 31B en tarjetas de 16 GB o mas con exllamav3, siempre que se reserve VRAM para el contexto y el cache KV.
+- Servicio de inferencia en servidores con una sola GPU de 24 GB: las variantes de 3.0 a 3.5 bpw dejan margen para contexto largo y batching moderado en tarjetas como la RTX 4090 o la A10G.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye graficas de divergencia KL y perplejidad frente a bits por peso, utiles para elegir el punto de equilibrio entre calidad y VRAM en un pipeline de investigacion.
+- Prototipado rapido de aplicaciones de texto: al ser un modelo de 31B con licencia Apache 2.0, sirve para construir demos internas de generacion de texto sin coste de licencia.
+- Fine-tuning o evaluacion sobre el modelo base: quien necesite el modelo completo puede usar estas cuantizaciones como referencia de degradacion y comparar contra el original zerofata/G4-LuneLight-31B.
+- Despliegue en entornos con almacenamiento limitado: frente a los pesos completos en precision alta, las variantes de 3.0-3.5 bpw reducen drasticamente el espacio en disco necesario para alojar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye gráficas de divergencia KL media, perplejidad e histogramas de divergencia KL por token frente a bits por peso, sin cifras numéricas en el texto.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye graficas de divergencia KL media y perplejidad frente a bits por peso, asi como histogramas de divergencia KL por token, pero no se proporcionan los valores numericos en el texto de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 14,29 GiB para la revisión 3.00 bpw, 14,63 GiB para 3.10 bpw y 15,14 GiB para 3.25 bpw, a los que hay que sumar la memoria de la caché KV y el overhead del runtime.
-- Modelo en bf16: 58,25 GiB, lo que exige al menos una GPU de 80 GB o varias GPU en paralelo.
-- GPU recomendadas: para las revisiones EXL3, tarjetas con 24 GB o más (RTX 3090, RTX 4090, A10G, L4 con margen limitado); para bf16, A100 80 GB, H100 80 GB o configuraciones multi-GPU.
-- Compatibilidad con GPU de consumo: sí para las revisiones EXL3 en tarjetas de 16-24 GB, siempre que se ajuste la longitud de contexto para no agotar la VRAM con la caché KV.
-- Opciones de despliegue: exllamav3 es el motor de referencia para el formato EXL3; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: la variante de 3.0 bpw ocupa 14,29 GiB en disco; en inferencia hay que sumar el cache KV y el contexto, por lo que se recomienda al menos 16-20 GB de VRAM para uso practico.
+- La variante de 3.1 bpw ocupa 14,63 GiB; las de mayor bpw escalan proporcionalmente hasta los 6.0 bpw, que no se detallan en la tabla disponible.
+- GPU recomendadas: RTX 4090 (24 GB), A10G (24 GB), L40S (48 GB), A100 (40/80 GB) y H100 (80 GB) para las variantes de mayor precision y contextos largos.
+- Cabe en GPU de consumo: el autor indica que no consiguio que encajara en su tarjeta de 16 GB, por lo que el limite practico esta en GPUs de 24 GB o mas.
+- Opciones de despliegue: exclusivamente exllamav3 (formato EXL3). No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversion previa.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LuneLight-31B-exl3 (este) | 31 000 M (deducido) | no disponible | EXL3 3.00-3.25 bpw y bf16 | Apache 2.0 | Hugging Face, 0 descargas |
-| G4/LuneLight-31B (base) | 31 000 M (deducido) | no disponible | bf16 (58,25 GiB) | Apache 2.0 | Hugging Face |
-| Cyclone-Labs/Lunar-Trace-31B | 31 000 M (deducido) | no disponible | no disponible | no disponible | Hugging Face; fusión que incluye G4-LuneLight-31B entre sus componentes |
+| LuneLight-31B-exl3 (este repo) | 31B | no disponible | EXL3 | Apache 2.0 | Hugging Face, 76 descargas |
+| zerofata/G4-LuneLight-31B (base) | 31B | no disponible | no disponible | Apache 2.0 (heredada) | Hugging Face |
+| Otras cuantizaciones EXL3 de modelos 30-32B | ~30-32B | variable | EXL3 | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3 bits por peso introduce degradación respecto a bf16; la magnitud debe consultarse en las gráficas de divergencia KL y perplejidad incluidas en el repositorio, que no aportan cifras en el texto.
-- No se documentan sesgos conocidos, riesgos de alucinación ni limitaciones idiomáticas del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria de su calidad.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base G4/LuneLight-31B y de los datos de entrenamiento originales, no documentados aquí.
-- El formato EXL3 requiere el motor exllamav3; no se confirma compatibilidad con otros runtimes, lo que limita la portabilidad del despliegue.
-- El repositorio se generó de forma automática con ezexl3, sin que se documente una validación manual de las revisiones publicadas.
-- No hay información sobre la longitud de contexto soportada, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- El autor no ha probado manualmente ninguna de las cuantizaciones y advierte que no garantiza que no esten rotas.
+- La variante de 4.0/4.25 bpw se genero con una configuracion de calibracion que el propio autor considera posiblemente erronea (MIN_K=3 en lugar de 2).
+- No hay informacion sobre sesgos, alucinacion, idiomas o limitaciones del modelo base en el repositorio.
+- El formato EXL3 limita el despliegue a exllamav3; no sirve para stacks basados en vLLM, TGI, llama.cpp u Ollama.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del modelo original antes de produccion.
+- El repositorio tiene muy poca traccion (76 descargas, 0 likes) y no cuenta con validacion de la comunidad.
+- No se dispone de informacion sobre el contexto maximo soportado, lo que impide planificar aplicaciones con ventanas largas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/tetraturtle/LuneLight-31B-exl3
-- Modelo base: https://huggingface.co/G4/LuneLight-31B
+- Modelo base: https://huggingface.co/zerofata/G4-LuneLight-31B
 - Motor de inferencia exllamav3: https://github.com/turboderp-org/exllamav3
-- Herramienta de cuantización ezexl3: https://github.com/UnstableLlama/ezexl3
-- Colección de modelos EXL3 de turboderp: https://huggingface.co/collections/turboderp/exl3-models
-- Modelo relacionado (fusión): https://huggingface.co/Cyclone-Labs/Lunar-Trace-31B
+- Herramienta de cuantizacion ezexl3: https://github.com/UnstableLlama/ezexl3

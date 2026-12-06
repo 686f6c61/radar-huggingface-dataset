@@ -2,55 +2,52 @@
 
 ## Resumen
 
-M3OPD-Warmup-MixRL-9B es un modelo multimodal de razonamiento desarrollado por el usuario ngqtrung, derivado por ajuste fino del modelo base Qwen/Qwen3.5-9B. Se trata de un checkpoint intermedio (paso 180) de la receta experimental descrita en el articulo M3OPD-Reasoner, que combina destilacion on-policy de multiples profesores (MOPD) con un calentamiento supervisado (SFT) y una fase posterior de aprendizaje por refuerzo (MixRL con GSPO). El modelo principal de dicha receta es M3OPD-Reasoner-9B; este checkpoint se publica como parte de la coleccion de variantes del proceso.
+M3OPD-Warmup-MixRL-9B es un modelo multimodal de razonamiento (image-text-to-text) desarrollado por Nguyen Quang Trung y colaboradores, presentado como una de las variantes de receta del paper "M3OPD-Reasoner: An Open Recipe for Post-Training Multimodal Reasoning with Multi-Teacher On-Policy Distillation" (arXiv:2611.23034). Se trata de un fine-tune de Qwen/Qwen3.5-9B que combina un calentamiento SFT con una etapa de aprendizaje por refuerzo (GSPO) sobre el conjunto completo de prompts del dataset M3OPD-RL-193K, partiendo del estudiante M3OPD-Warmup-MOPD-9B.
 
-El modelo conserva la arquitectura, tokenizador, procesador y plantilla de chat de Qwen3.5-9B, por lo que es compatible con los mismos entornos de inferencia (Transformers, vLLM, SGLang). Con 9.409.813.744 parametros totales y un repositorio de 18,8 GB en safetensors, esta orientado a tareas de razonamiento multimodal imagen-texto, con capacidad de generar cadenas de razonamiento (thinking mode) antes de la respuesta final.
+El modelo hereda integramente la arquitectura, tokenizador, procesador y plantilla de chat de Qwen3.5-9B, con 9.409.813.744 parametros totales y un repositorio de 18,8 GB en safetensors. Su proposito es servir como checkpoint intermedio reproducible dentro de una receta abierta de post-entrenamiento para razonamiento multimodal, no como modelo final del paper (ese rol lo ocupa M3OPD-Reasoner-9B).
 
-Su relevancia actual radica en que documenta una receta de entrenamiento completa (SFT sobre 1,35 M de muestras y RL sobre 193 K prompts) aplicada a un modelo multimodal de tamano medio, con licencia Apache 2.0 y pesos abiertos. No obstante, se trata de un checkpoint de investigacion con cero descargas y cero likes en el momento de la consulta, sin resultados de benchmarks publicados en la informacion disponible.
+Es relevante porque publica de forma abierta tanto los datos (M3OPD-SFT-1.35M y M3OPD-RL-193K) como los checkpoints intermedios de cada etapa, lo que permite a investigadores reproducir y auditar el pipeline completo de destilacion on-policy multi-profesor seguida de RL. La licencia es Apache 2.0, la misma que el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de Qwen3.5-9B); pipeline image-text-to-text |
+| Arquitectura | Transformer multimodal (hereda la de Qwen3.5-9B) |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--max-model-len 40960` |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se listan GGUF ni AWQ) |
+| Longitud de contexto | 40.960 tokens (valor usado en el ejemplo de despliegue con vLLM); maximo nativo no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion estandar al usar arquitectura Qwen3.5) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 18,8 GB |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Datasets de entrenamiento | ngqtrung/M3OPD-SFT-1.35M, ngqtrung/M3OPD-RL-193K |
-| Checkpoint | paso 180 de la receta MixRL |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3.5-9B, un transformer multimodal con procesador de imagen y tokenizador propios, disenado para entrada imagen-texto y salida de texto. La model card no detalla la configuracion interna (numero de capas, dimension oculta, mecanismo de atencion ni codificador visual), por lo que esos datos deben consultarse en la ficha del modelo base.
+El modelo reutiliza la arquitectura de Qwen3.5-9B, incluyendo su procesador multimodal y su plantilla de chat nativa. El pipeline de entrenamiento consta de dos fases visibles en esta variante: primero un calentamiento SFT sobre M3OPD-SFT-1.35M (1,35 millones de ejemplos), que produce el checkpoint M3OPD-Warmup-MOPD-9B, y despues una fase de aprendizaje por refuerzo con el algoritmo GSPO aplicado sobre todos los prompts de M3OPD-RL-193K (193.000 prompts). El modelo forma parte de una receta mas amplia de destilacion on-policy multi-profesor (MOPD), en la que un estudiante aprende de varios profesores.
 
-El entrenamiento sigue una receta en tres fases segun la model card: primero un calentamiento SFT sobre el dataset M3OPD-SFT-1.35M (1,35 millones de muestras), que produce el checkpoint M3OPD-Warmup-MOPD-9B; a continuacion una destilacion on-policy de multiples profesores (MOPD); y finalmente una fase de aprendizaje por refuerzo MixRL con el algoritmo GSPO sobre todos los prompts de M3OPD-RL-193K (193 mil prompts). Este checkpoint corresponde al paso 180 de esa ultima fase. El autor indica que el entrenamiento y la evaluacion se realizaron con la plantilla de chat nativa de Qwen3.5, thinking habilitado, sin system prompt y con una linea de formato de respuesta tras la pregunta (por ejemplo, `Put your final answer within \boxed{}.`). No se especifica el numero total de tokens vistos, la composicion del dataset ni si se aplico RLHF con preferencias humanas.
+La innovacion metodologica principal es la combinacion de destilacion on-policy con multiples profesores y RL posterior, documentada de forma abierta junto con los datos y el codigo. El entrenamiento y la evaluacion se realizan con la plantilla de chat nativa de Qwen3.5, modo thinking activado, sin system prompt y con una linea de formato de respuesta tras la pregunta (por ejemplo, la indicacion de incluir la respuesta final en una caja). No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas como DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal imagen-texto, segun el pipeline declarado (image-text-to-text).
-- Modo de razonamiento explicito (thinking) antes de emitir la respuesta final, tal como se usa en el entrenamiento y la evaluacion.
-- Razonamiento multimodal: la model card etiqueta el modelo con `multimodal-reasoning`.
-- Formato de respuesta controlable mediante instrucciones de formato (por ejemplo, respuesta final dentro de `\boxed{}`).
-- Compatibilidad con tool calling, function calling y agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se listan idiomas en la ficha de Hugging Face.
-- Capacidades de audio o vision mas alla de imagen-texto: no disponible.
+- Generacion de texto y razonamiento multimodal: procesa entradas de imagen y texto y produce razonamiento en modo thinking.
+- Razonamiento multi-paso: disenado explicitamente para tareas de razonamiento multimodal con cadenas de pensamiento.
+- Formato de respuesta controlable mediante instrucciones de formato (por ejemplo, respuesta final en caja).
+- Compatibilidad con el ecosistema Qwen3.5: tokenizador, procesador y plantilla de chat identicos al modelo base.
+- Despliegue en Transformers, vLLM y SGLang, segun indica la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (los idiomas no se detallan).
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Razonamiento sobre documentos escaneados y capturas: el modelo puede recibir una imagen junto con una pregunta y producir una cadena de razonamiento seguida de una respuesta final delimitada, util para extraccion de datos estructurados en pipelines de digitalizacion.
-- Verificacion de problemas matematicos o cientificos a partir de enunciados fotografiados: el modo thinking y el formato `\boxed{}` facilitan la evaluacion automatica de la respuesta final en entornos educativos.
-- Investigacion en destilacion y RL: al publicarse toda la receta (SFT, MOPD, MixRL) y los datasets asociados, sirve como referencia reproducible para estudiar el efecto de cada fase sobre un modelo de 9B.
-- Evaluacion comparativa de checkpoints intermedios: al existir una coleccion con todos los checkpoints de la receta, permite analizar la evolucion del rendimiento entre pasos de entrenamiento.
-- Prototipado de asistentes multimodales: al ser compatible con vLLM y SGLang y conservar la plantilla de Qwen3.5, puede desplegarse con el mismo codigo que el modelo base para pruebas de concepto.
-- Generacion de explicaciones paso a paso sobre imagenes tecnicas (diagramas, esquemas): el razonamiento explicito permite auditar el proceso seguido antes de la conclusion.
-- Fine-tuning posterior: la licencia Apache 2.0 y el formato safetensors permiten reutilizarlo como punto de partida para ajustes especificos de dominio.
+- Investigacion en post-entrenamiento: sirve como checkpoint intermedio reproducible para estudiar el efecto del calentamiento SFT seguido de GSPO sobre un estudiante multimodal, comparandolo con M3OPD-Warmup-MOPD-9B y con el modelo final M3OPD-Reasoner-9B.
+- Razonamiento sobre documentos con imagenes: al aceptar image-text-to-text y contexto de hasta 40.960 tokens, puede emplearse para responder preguntas que requieren leer graficos, tablas o capturas junto con texto largo.
+- Evaluacion de recetas de RL: util para replicar experimentos de GSPO sobre el dataset M3OPD-RL-193K y medir el impacto de distintos hiperparametros en tareas de razonamiento.
+- Generacion de razonamiento con formato controlado: la plantilla permite exigir la respuesta final en un formato concreto, lo que facilita la integracion en pipelines de evaluacion automatica.
+- Base para fine-tuning posterior: al compartir arquitectura y licencia Apache 2.0 con Qwen3.5-9B, puede adaptarse a dominios especificos (educacion, analisis de documentos tecnicos) partiendo de un modelo ya entrenado en razonamiento multimodal.
+- Despliegue en infraestructura existente de Qwen3.5: cualquier entorno que ya sirva Qwen3.5-9B con vLLM o SGLang puede alojar este checkpoint sin cambios de arquitectura, lo que simplifica pruebas A/B en produccion.
+- Estudio de destilacion multi-profesor: permite analizar como influyen los profesores y la fase on-policy en el comportamiento final del estudiante.
 
 ## Benchmarks y rendimiento
 
@@ -58,43 +55,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision original (bf16/fp16): aproximadamente 19 GB solo para pesos, mas memoria para cache KV y activaciones; en la practica se recomienda al menos 24 GB.
-- En cuantizacion de 8 bits: en torno a 10-11 GB de pesos; en 4 bits: en torno a 5-6 GB, aunque no se publican pesos cuantizados oficiales en el repositorio.
-- GPU de datacenter recomendadas: A100 (40/80 GB), H100, L40S; una sola A100 de 40 GB es suficiente para inferencia en bf16 con contexto moderado.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 con contexto limitado, y en GPUs de 12-16 GB solo mediante cuantizacion, que el autor no distribuye.
-- Despliegue: el autor indica compatibilidad con Transformers, vLLM y SGLang; el ejemplo oficial es `vllm serve ngqtrung/M3OPD-Warmup-MixRL-9B --max-model-len 40960`. No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud para un modelo denso de ~9,4 mil millones de parametros: en FP16/BF16 los pesos ocupan aproximadamente 18,8 GB, por lo que se necesitan al menos 20-24 GB de VRAM solo para pesos; en cuantizacion de 8 bits, alrededor de 10 GB; en 4 bits, alrededor de 5-6 GB (estimaciones, no datos publicados por el autor).
+- GPU recomendadas: no especificadas por el autor. Por tamano, encaja en A100 (40/80 GB), H100, L40S y en GPUs de consumo de gama alta con 24 GB o mas.
+- Cabe en GPU de consumo: probablemente si en modelos con 24 GB o mas en cuantizacion de 8 o 4 bits; en FP16 requeriria GPUs de 24 GB con margen ajustado o superiores (estimacion, no confirmada).
+- Opciones de despliegue: Transformers, vLLM (`vllm serve ngqtrung/M3OPD-Warmup-MixRL-9B --max-model-len 40960`) y SGLang, segun la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| M3OPD-Warmup-MixRL-9B | 9,41 B | no disponible (ejemplo a 40960) | imagen-texto | Apache 2.0 | Checkpoint de investigacion, sin benchmarks publicados |
-| Qwen/Qwen3.5-9B | 9 B (clase) | no disponible | imagen-texto | Apache 2.0 (segun la model card) | Modelo base; referencia directa de arquitectura y plantilla |
-| M3OPD-Reasoner-9B | 9 B (clase) | no disponible | imagen-texto | Apache 2.0 | Modelo principal de la misma receta; mismo autor |
-| M3OPD-Warmup-MOPD-9B | 9 B (clase) | no disponible | imagen-texto | Apache 2.0 | Checkpoint previo (tras SFT y MOPD) de la misma receta |
+| M3OPD-Warmup-MixRL-9B | 9,41 mil millones | 40.960 (usado en despliegue) | Razonamiento multimodal, SFT + GSPO | Apache 2.0 | Hugging Face |
+| M3OPD-Warmup-MOPD-9B | no disponible | no disponible | Checkpoint previo de la misma receta (solo calentamiento y destilacion) | Apache 2.0 (heredada) | Hugging Face |
+| M3OPD-Reasoner-9B | no disponible | no disponible | Modelo principal del paper | Apache 2.0 (heredada) | Hugging Face |
+| Qwen3.5-9B | ~9 mil millones (base) | no disponible | Modelo base multimodal | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de otros autores.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio de investigacion (paso 180): no es el modelo principal de la receta y no se han publicado evaluaciones que respalden su calidad final.
-- Ausencia total de benchmarks: no hay evidencia publicada de rendimiento en MMLU, HumanEval, GSM8K ni tareas multimodales.
-- Cero descargas y cero likes en el momento de la consulta: no existe validacion por parte de la comunidad.
-- Sesgos conocidos: no documentados; al derivar de Qwen3.5-9B, hereda los sesgos de los datos de preentrenamiento del modelo base y de los datasets M3OPD-SFT-1.35M y M3OPD-RL-193K, cuya composicion no se detalla.
-- Riesgo de alucinacion: no cuantificado; el modo thinking puede producir cadenas de razonamiento plausibles pero incorrectas, especialmente en tareas visuales.
-- Idiomas soportados no declarados: no hay garantia de calidad fuera de los idiomas presentes en los datos de entrenamiento.
-- Contexto maximo no declarado en la model card; el valor de 40960 aparece solo como parametro de ejemplo en el comando de vLLM y no debe asumirse como limite oficial.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene verificar la licencia del modelo base Qwen3.5-9B antes de un despliegue en produccion.
-- No se distribuyen pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo sin conversion manual.
+- Es un checkpoint intermedio de una receta de investigacion, no el modelo principal del paper; su rendimiento final puede ser inferior al de M3OPD-Reasoner-9B.
+- No se han publicado benchmarks ni evaluaciones independientes en la informacion disponible, por lo que no hay evidencia cuantitativa de su calidad.
+- Riesgo de alucinacion inherente a los modelos generativos y de razonamiento; no se documentan medidas especificas de mitigacion.
+- Sesgos conocidos: no disponibles; al derivar de Qwen3.5-9B, puede heredar los sesgos del modelo base y de los datasets de destilacion y RL.
+- Idiomas soportados no declarados: no se garantiza un comportamiento multilingue mas alla del que herede del modelo base.
+- El contexto maximo nativo no se especifica; el valor de 40.960 tokens corresponde al parametro de despliegue del ejemplo, no necesariamente al limite del modelo.
+- Requiere usar la plantilla de chat nativa de Qwen3.5 con thinking activado y el formato de respuesta indicado para reproducir el comportamiento esperado.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base y de los datasets asociados.
+- El modelo tiene muy poca traccion (87 descargas, 0 likes) y fue publicado en noviembre de 2026; no hay validacion de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ngqtrung/M3OPD-Warmup-MixRL-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Checkpoint previo (SFT + MOPD): https://huggingface.co/ngqtrung/M3OPD-Warmup-MOPD-9B
-- Modelo principal de la receta: https://huggingface.co/ngqtrung/M3OPD-Reasoner-9B
-- Coleccion M3OPD-Reasoner: https://huggingface.co/collections/ngqtrung/m3opd-reasoner-6aed5164d151b6643a1b3b2d
+- Checkpoint previo de la receta: https://huggingface.co/ngqtrung/M3OPD-Warmup-MOPD-9B
+- Modelo principal del paper: https://huggingface.co/ngqtrung/M3OPD-Reasoner-9B
+- Coleccion de checkpoints: https://huggingface.co/collections/ngqtrung/m3opd-reasoner-6aed5164d151b6643a1b3b2d
 - Dataset SFT: https://huggingface.co/datasets/ngqtrung/M3OPD-SFT-1.35M
 - Dataset RL: https://huggingface.co/datasets/ngqtrung/M3OPD-RL-193K
-- Articulo M3OPD-Reasoner: no disponible (no se proporciona enlace)
+- Paper: https://arxiv.org/abs/2611.23034
+- Pagina del proyecto: https://ngquangtrung57.github.io/m3opd-reasoner-page/
+- Codigo: https://github.com/ngquangtrung57/M3OPD-Reasoner

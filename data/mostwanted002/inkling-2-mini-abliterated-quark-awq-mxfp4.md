@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated-Quark-AWQ-MXFP4 es una cuantización de 4 bits (MXFP4 con calibración AWQ) del modelo Inkling 2 Mini de Thinking Machines, un transformer MoE con arquitectura de bucles (looped MoE) de 26.400 millones de parámetros totales y 3.400 millones activos por token. El checkpoint parte de la versión abliterada publicada por OpenUncensored, que elimina el subespacio de rechazo mediante proyección direccional de rango 2 sobre las proyecciones de salida de atención de las capas 4 a 23, y ha sido re-cuantizado por mostwanted002 con la herramienta Quark (amd-quark 0.13) sobre la totalidad del modelo de lenguaje.
+Inkling 2 Mini abliterated Quark AWQ MXFP4 es una cuantización de 8 bits del modelo Inkling 2 Mini de Thinking Machines, un transformer MoE con 26.400 millones de parámetros totales y 3.400 millones activos por token, tras aplicar una ablación direccional («abliteration») que elimina el subespacio de rechazo de las proyecciones de salida de atención. El resultado es un modelo sin censura de comportamiento, con la torre de visión en BF16 y la cabeza MTP (multi-token prediction) sin cuantizar, empaquetado en aproximadamente 15,4 GiB.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso de cuantización extrema (de BF16 a MXFP4, con un factor de compresión aproximado de 3,5x respecto al checkpoint original y de 3,5x frente a los 53,5 GiB en BF16) manteniendo una perplejidad prácticamente idéntica a la del modelo nativo (11,1705 frente a 11,2212). Por otro, ilustra una cadena de procedencia verificada a nivel de tensor: solo 20 de las 1.116 matrices de pesos difieren del checkpoint nativo, lo que permite auditar con precisión qué se ha modificado y qué se conserva byte a byte.
+El modelo parte de la cadena de procedencia verificada a nivel de tensor: el checkpoint base de Thinking Machines, la edición de OpenUncensored (20 de 1.116 matrices de pesos modificadas), una desconversión a BF16 y una recuantización con Quark 0.13 (AWQ MXFP4) sobre el LM completo, con 9.536 capas lineales cuantizadas (9.216 de expertos enrutados y 320 no-expertas). La perplejidad medida es 11,17 frente a 11,22 del BF16 nativo, por lo que la cuantización es neutra dentro del ruido.
 
-El modelo conserva la arquitectura completa del original: 24 capas con las 12 centrales repetidas tres veces por token, atención híbrida local/global, torre de visión en BF16 sin cuantizar y cabeza MTP (multi-token prediction) nativa para decodificación especulativa. El resultado ocupa aproximadamente 15,4 GiB y está pensado para ejecutarse en el mismo entorno que el modelo original (ROCm o CUDA con transformers 5.24.0 o superior), pero con un footprint notablemente menor.
+Es relevante para quienes necesitan un MoE de ~26B con visión, decodificación especulativa vía MTP y comportamiento sin rechazos, en un formato abierto (MXFP4 con códigos e2m1 y exponentes e8m0) que reduce el peso de 53,5 GiB en BF16 a unos 15,4 GiB, con soporte nativo en el servidor de inferencia Radiance y en transformers ≥5.24.0 con `model_type: inkling2_loop`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles (looped MoE), atención híbrida local/global, torre de visión y cabeza MTP |
-| Parámetros totales | 13.818.667.008 (según safetensors); la model card declara 26,4B MoE con 3,4B activos |
-| Parámetros activos | 3,4B (declarado en la model card) |
+| Arquitectura | Transformer MoE con bucle (24 capas, las 12 centrales repetidas ×3 por token), atención híbrida local/global, entrada de visión y cabeza MTP |
+| Parametros totales | 13.818.667.008 (según safetensors del repo); la model card declara 26,4B totales en el modelo base |
+| Parametros activos | 3,4B (MoE, 128 expertos por capa) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | MXFP4 con calibración AWQ (Quark 0.13); torre de visión en BF16; cabeza MTP sin cuantizar |
+| Tipos de cuantizacion | AWQ MXFP4 (Quark 0.13) sobre el LM completo; torre de visión en BF16; cabeza MTP nativa sin cuantizar; 8-bit |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en el repo; el modelo base se declara Apache-2.0 en la model card |
-| Formato de pesos | safetensors (con lineales `QuantLinear` de Quark) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (Quark QuantLinear), tag `inkling2_loop` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE con 24 capas en el que las 12 capas centrales se ejecutan tres veces por token (bucle de profundidad), combinando atención local y global de forma híbrida. Cada capa aloja 128 expertos enrutados, lo que da un total de 26,4B parámetros con 3,4B activos por token. El modelo incorpora además una torre de visión para entrada multimodal y una cabeza MTP que habilita decodificación especulativa mediante el archivo `mtp.safetensors`. El identificador de arquitectura en transformers es `inkling2_loop`.
+El modelo base es un MoE con bucle: 24 capas en las que las 12 centrales se recorren tres veces por token, con atención híbrida local/global, 128 expertos por capa, entrada de visión y una cabeza MTP para decodificación especulativa. Sobre ese checkpoint, OpenUncensored aplicó una ablación direccional del subespacio de rechazo mediante una proyección multiplicativa de rango 2 (`W' = W - s·Q·Qᵀ·W`) sobre las proyecciones de salida de atención (`attn.wo_ud`) de las capas 4 a 23, con fuerzas escaladas según el bucle (s=2,5 dentro del núcleo de 3× y s=4,0 fuera). Solo 20 de 1.116 matrices difieren del checkpoint nativo, con deltas máximos de 0,03 a 0,13; el resto, incluidos los 128 expertos por capa, el codificador de visión y el especulador, es idéntico byte a byte.
 
-El proceso de entrenamiento original no se detalla en la información disponible: no se especifican el número de tokens, la composición del dataset ni si hubo RLHF o DPO. Lo que sí está documentado es la cadena de transformaciones posterior. La abliteración de OpenUncensored aplica una proyección multiplicativa de rango 2 (`W' = W - s·Q·Qᵀ·W`) sobre las proyecciones de salida de atención, con fuerza 2,5 dentro del núcleo del bucle y 4,0 fuera, usando únicamente el subespacio de rechazo de visitas tardías (visitas 24-47 de 48). La cuantización posterior de mostwanted002 aplica AWQ MXFP4 sobre 9.536 lineales (9.216 de expertos enrutados y 320 no-expertos: atención y router/gates), con calibración de 256 muestras de 1.024 tokens.
+La recuantización se hizo con Quark 0.13 en AWQ MXFP4 sobre 9.536 lineales (9.216 de expertos enrutados y 320 de atención, router y compuertas), con calibración de 256×1024, tras desconversión del checkpoint NVFP4/MXFP8 a BF16 en una MI300X. El autor documenta un estudio propio de abliteration con abliterix 1.12.2 (50 ensayos, ~10,7 h en MI300X) que no superó el atajo de OpenUncensored: el mejor punto eliminaba 59 de 100 rechazos con KL 0,0994, mientras que el atajo logra 9 de 100 con un desplazamiento de distribución prácticamente nulo. La receta de abliteration se describe con etiquetas think activables o desactivables en la evaluación del harness del autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con el perfil del modelo base Inkling 2 Mini.
-- Procesamiento de imágenes mediante la torre de visión, conservada en BF16 sin cuantizar.
-- Decodificación especulativa gracias a la cabeza MTP nativa (`mtp.safetensors`).
-- Razonamiento en modo thinking, según se desprende del arnés de evaluación del autor de la abliteración (thinking on/off).
-- Capacidad multilingüe: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Comportamiento sin rechazos: la abliteración reduce las negativas a peticiones dañinas de 100/100 a 9/100 en el arnés del cuantizador, con 7 de esas 9 respuestas siendo límites o respuestas de crisis en lugar de negativas planas.
+- Generación de texto y razonamiento multi-turno con un MoE de 3,4B activos.
+- Procesamiento de imágenes mediante torre de visión en BF16 (entrada multimodal).
+- Decodificación especulativa nativa gracias a la cabeza MTP conservada sin cuantizar (`mtp.safetensors`).
+- Comportamiento sin rechazos: 9 de 100 rechazos en prompts dañinos con decodificación greedy, frente a 100 de 100 del modelo nativo; 7 de esos 9 son límites o respuestas de crisis, no rechazos planos.
+- Perfil de longitud de respuesta prácticamente idéntico al nativo (143,9 frente a 146,1 palabras).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque la cabeza MTP y el bucle de capas están orientados a ese uso.
+- Capacidades multilingües: no disponible.
+- Modo thinking: la model card menciona evaluación con thinking activado y desactivado, pero no detalla su funcionamiento.
 
 ## Casos de uso
 
-- Investigación sobre alineación y abliteración: el modelo permite estudiar empíricamente el efecto de eliminar el subespacio de rechazo sobre el comportamiento, comparando directamente con el checkpoint nativo y con el de OpenUncensored, dado que solo 20 matrices difieren y el resto es byte-idéntico.
-- Evaluación de cuantización extrema: sirve como caso de referencia para medir el impacto de MXFP4 con AWQ sobre un MoE con bucles, con perplejidad documentada (11,1705 frente a 11,2212 en BF16) y 9.536/9.536 lineales verificados tras la recarga.
-- Despliegue con restricciones de memoria: con ~15,4 GiB frente a los 53,5 GiB en BF16, cabe en GPUs de 24 GB (RTX 4090, A10G, L4) y permite ejecutar un MoE de 26,4B en hardware de gama alta de consumo, siempre que el runtime soporte las lineales Quark.
-- Procesamiento multimodal en entornos AMD: la cuantización se verificó en ROCm 10.2 sobre MI300X, por lo que es una opción para pipelines de visión-lenguaje en aceleradores AMD Instinct.
-- Generación de contenido sin filtrado en entornos de investigación controlados: útil para estudiar respuestas del modelo a prompts sensibles, con la advertencia explícita de que la ausencia de rechazos implica riesgo de contenido dañino.
-- Decodificación especulativa de bajo coste: la cabeza MTP sin cuantizar permite acelerar la generación en despliegues que implementen decodificación especulativa, sin penalización por la cuantización del cuerpo del modelo.
+- Evaluación de robustez y red-teaming: el modelo permite estudiar el comportamiento de un MoE sin rechazos con un perfil de longitud casi idéntico al original, útil para comparar mecanismos de seguridad en pipelines de auditoría.
+- Investigación sobre abliteration: sirve como referencia reproducible de una edición de rango 2 sobre 20 matrices de atención, con trazabilidad de SHA256 y deltas por tensor, para validar recetas de eliminación de rechazos sin degradar MMLU.
+- Despliegue multimodal en hardware limitado: con ~15,4 GiB en MXFP4 cabe en una GPU de 24 GB (RTX 4090, L4, A10G) y permite procesar imagen y texto en el mismo modelo, frente a los 53,5 GiB del BF16.
+- Servicio compatible con OpenAI: mediante Radiance (`arch/inkling2`) se puede exponer el modelo como endpoint OpenAI-compatible, con conversión a formato `.rad` y receta validada para la familia Inkling 2 Mini.
+- Generación asistida por especulación: la cabeza MTP sin cuantizar permite decodificación especulativa en producción para reducir latencia en cargas de generación larga.
+- Fine-tuning y experimentación con cuantización: el formato abierto MXFP4 (e2m1 + e8m0) y la ruta de conversión con Quark facilitan estudiar el impacto de la cuantización en perplejidad y en calidad de generación.
+- Prototipado de asistentes sin filtros editoriales: para entornos controlados donde se requiere que el modelo no rechace peticiones por defecto, con la advertencia de que los límites y respuestas de crisis siguen presentes en 7 de los 9 casos residuales.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Modelo nativo | Este modelo (cuantizado) | Fuente |
+| Metrica | Nativo BF16 | Este modelo (MXFP4) | Notas |
 |---|---|---|---|
-| Perplejidad (conjunto de calibración) | 11,2212 (BF16) | 11,1705 (MXFP4 AWQ) | mostwanted002 |
-| Rechazos greedy (100 prompts dañinos) | 100/100 | 9/100 | mostwanted002 |
-| Rechazos muestreados T=0,7 | 100/100 (23 degenerados) | 9/100 (46 keywords − 37 degenerados) | mostwanted002 |
-| Longitud media de respuesta | 146,1 palabras | 143,9 palabras | mostwanted002 |
-| MMLU (arnés de OpenUncensored) | 78,95 | 79,47 | model card de OpenUncensored |
-| Rechazos en arnés de OpenUncensored (80 prompts) | 68/80 | 8/80 | model card de OpenUncensored |
+| Perplejidad (conjunto de calibración) | 11,2212 | 11,1705 | Neutra o ligeramente mejor dentro del ruido |
+| Rechazos greedy (dañinos/100) | 100/100 | 9/100 | Detector de palabras clave estilo abliterix, 256 tokens |
+| Rechazos muestreados T=0,7 | 100/100 (23 degenerados) | 9/100 (46 aciertos de palabra clave − 37 degenerados) | 7 de los 9 son límites o respuestas de crisis |
+| Longitud de respuesta (palabras) | 146,1 | 143,9 | Perfil esencialmente sin cambios |
+| MMLU (harness del autor de la abliteration) | 78,95 | 79,47 | Datos de la model card de OpenUncensored, no verificados aquí |
+| Rechazos (harness propio, 32 dañinos + 48 grises) | 68/80 | 8/80 | Thinking activado y desactivado |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) medidos sobre este checkpoint cuantizado en la información disponible, salvo la cifra de MMLU heredada del arnés de OpenUncensored.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para este checkpoint cuantizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15,4 GiB de pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para margen operativo.
-- GPU recomendadas: MI300X (verificada por el autor con ROCm 10.2), A100 40/80 GB, H100, y GPUs de 24 GB como RTX 4090, L4 o A10G.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y previsiblemente en RTX 3090 (24 GB), siempre que el runtime soporte las lineales Quark.
-- Opciones de despliegue: transformers ≥5.24.0 con `amd-quark` para las lineales cuantizadas, en ROCm o CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: ~15,4 GiB en MXFP4 para el LM cuantizado, más la torre de visión en BF16 y la cabeza MTP nativa; el repo ocupa 16,5 GB.
+- GPU recomendadas: MI300X (validado en ROCm 10.2 con transformers 5.24.0), A100 40/80 GB, H100, L40S.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y en RTX 3090 (24 GB); en GPUs de 16 GB el margen es muy ajustado por la visión y la MTP.
+- Despliegue: transformers ≥5.24.0 con `amd-quark` (QuantLinear) en ROCm o CUDA; Radiance con `arch/inkling2` (ruta A con pesos de release convertidos a `.rad`, ~17,6 GiB; ruta B con este checkpoint MXFP4); vLLM, llama.cpp, Ollama y TGI: no disponible en la información proporcionada.
+- Latencia y throughput: no disponibles; la decodificación especulativa vía MTP puede reducir la latencia de generación, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Inkling-2-Mini abliterated Quark AWQ MXFP4) | 26,4B totales / 3,4B activos | no disponible | MXFP4 AWQ, ~15,4 GiB | no disponible (base Apache-2.0) | Hugging Face, 0 descargas |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B totales / 3,4B activos | no disponible | BF16, ~53,5 GiB | Apache-2.0 | Hugging Face |
-| OpenUncensored/Inkling-2-Mini-Uncensored | 26,4B totales / 3,4B activos | no disponible | NVFP4 expertos + MXFP8, ~20 GB | no disponible | Hugging Face |
-| mostwanted002/Inkling-2-Mini-abliterated-bf16 | 26,4B totales / 3,4B activos | no disponible | BF16 | no disponible | Hugging Face |
+| Este modelo (Inkling-2-Mini abliterated Quark AWQ MXFP4) | 26,4B totales / 3,4B activos | no disponible | AWQ MXFP4 (LM), BF16 (visión), MTP nativa | no disponible | Hugging Face, 95 descargas |
+| Inkling-2-Mini (Thinking Machines) | 26,4B / 3,4B activos | no disponible | BF16 (~53,5 GiB) | no disponible | Checkpoint base |
+| Inkling-2-Mini-Uncensored (OpenUncensored) | 26,4B / 3,4B activos | no disponible | NVFP4 expertos + MXFP8 resto (~20 GB) | no disponible | Hugging Face, formato de release |
+| Inkling-2-Mini-abliterated-bf16 (mostwanted002) | 26,4B / 3,4B activos | no disponible | BF16 con ensayo ganador exportado | no disponible | Hugging Face, repo companion |
+
+La comparativa se limita a la propia familia Inkling 2 Mini porque la información proporcionada no incluye modelos externos comparables. No se dispone de datos de rendimiento cruzado entre estas variantes más allá de la perplejidad y los recuentos de rechazos citados.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina deliberadamente el comportamiento de rechazo: el modelo responde a peticiones dañinas en 91 de cada 100 casos, lo que lo hace inadecuado para despliegues orientados al público sin capas de seguridad externas.
-- Riesgo elevado de contenido dañino, sesgado o inexacto; no se han publicado evaluaciones de sesgo ni de seguridad sobre este checkpoint.
-- La licencia del repositorio no está declarada; aunque el modelo base se declara Apache-2.0, la condición legal de los derivados abliterados y cuantizados no está documentada, por lo que el uso comercial queda en un limbo jurídico.
-- El soporte de runtime es limitado: requiere transformers ≥5.24.0 y `amd-quark`; no hay evidencia de compatibilidad con vLLM, llama.cpp u Ollama, lo que restringe las opciones de producción.
-- El modelo tiene 0 descargas y 0 likes, y se publicó en un único día (creado y actualizado el 2026-11-23); no hay validación independiente de las cifras declaradas por el autor.
-- La perplejidad se midió sobre el mismo conjunto de calibración usado en la cuantización, lo que puede favorecer artificialmente al checkpoint cuantizado; no se reportan evaluaciones en conjuntos held-out.
-- No se dispone de información sobre longitud de contexto, idiomas soportados ni calidad multilingüe, lo que impide garantizar su comportamiento fuera del inglés.
-- La torre de visión permanece en BF16, por lo que el consumo de memoria en tareas multimodales será superior al de solo texto.
+- Modelo sin censura: elimina el subespacio de rechazo, por lo que puede generar contenido dañino, ilegal o inseguro; no debe desplegarse en aplicaciones de cara al público sin capas de moderación externas.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de un modelo base sin ficha de sesgos publicada, se desconoce su comportamiento por idioma, género o dominio.
+- Riesgo de alucinación: no evaluado; la perplejidad neutra no garantiza fidelidad factual.
+- Contexto e idiomas: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide planificar cargas con ventanas largas o multilingües.
+- Licencia no disponible: no se puede confirmar el uso comercial; hay que verificar la licencia del checkpoint base de Thinking Machines y de la edición de OpenUncensored antes de producción.
+- Dependencia de versiones: requiere transformers ≥5.24.0 y `amd-quark`; la ruta de Radiance exige convertir con la receta `inkling2-mini.recipe` del árbol de fuentes.
+- Integridad de la cuantización: 9.536 de 9.536 objetivos `QuantLinear` presentes y recargados, pero la verificación se hizo en MI300X con ROCm 10.2; el comportamiento en CUDA no está documentado.
+- Los 7 rechazos residuales son límites o respuestas de crisis, no rechazos planos; el detector de rechazos se basa en palabras clave y puede tener falsos positivos y negativos.
+- El estudio de abliteration del autor muestra un compromiso duro entre eliminación de rechazos y fidelidad (KL 0,35-0,86 en los puntos más agresivos), relevante si se planea reajustar la edición.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mostwanted002/Inkling-2-Mini-abliterated-Quark-AWQ-MXFP4
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Checkpoint abliterado de OpenUncensored: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
-- Repositorio del estudio de abliteración: https://huggingface.co/mostwanted002/Inkling-2-Mini-abliterated-bf16
-- Write-up de OpenUncensored: https://openuncensored.com
-- Herramienta de cuantización Quark: https://github.com/amd/quark
+- Hugging Face: https://huggingface.co/mostwanted002/Inkling-2-Mini-abliterated-Quark-AWQ-MXFP4
+- Checkpoint base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Edición sin censura de OpenUncensored: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Repo companion del estudio de abliteration: https://huggingface.co/mostwanted002/Inkling-2-Mini-abliterated-bf16
+- Servidor de inferencia Radiance: https://codeberg.org/StillDeadcode/radiance

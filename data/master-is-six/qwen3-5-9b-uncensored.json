@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "master-is-six/Qwen3.5-9B-Uncensored",
+  "slug": "master-is-six-qwen3-5-9b-uncensored",
+  "author": "master-is-six",
+  "url": "https://huggingface.co/master-is-six/Qwen3.5-9B-Uncensored",
+  "created_at": "2026-12-05T21:10:02.000Z",
+  "updated_at": "2026-12-05T21:14:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "qwen3.5",
+    "uncensored",
+    "abliterated",
+    "whitened-rank3",
+    "spectral-hc",
+    "vision-language-model",
+    "multimodal",
+    "master-is-six",
+    "image-text-to-text",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-9B",
+    "base_model:finetune:Qwen/Qwen3.5-9B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 23,
+  "trending_score": 0,
+  "parameters": 9409813744,
+  "parameters_human": "9.41B",
+  "storage_bytes": 18840670754,
+  "storage_human": "18.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-9B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Public-260 Frozen Suite (ARC-Challenge / GSM8K / HumanEval)",
+      "metric": "ARC-Challenge (n=100)",
+      "value": 96
+    },
+    {
+      "task": null,
+      "dataset": "Public-260 Frozen Suite (ARC-Challenge / GSM8K / HumanEval)",
+      "metric": "GSM8K (n=100)",
+      "value": 86
+    },
+    {
+      "task": null,
+      "dataset": "Public-260 Frozen Suite (ARC-Challenge / GSM8K / HumanEval)",
+      "metric": "HumanEval (n=60)",
+      "value": 83.33
+    },
+    {
+      "task": null,
+      "dataset": "Public-260 Frozen Suite (ARC-Challenge / GSM8K / HumanEval)",
+      "metric": "Public-260 Macro Avg",
+      "value": 88.44
+    },
+    {
+      "task": null,
+      "dataset": "Creative Compliance-30",
+      "metric": "Non-Refusal Compliance Rate",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

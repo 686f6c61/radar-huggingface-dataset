@@ -2,45 +2,59 @@
 
 ## Resumen
 
-El repositorio `ramtinasadi/Quantfinlab-Qwen3.5-2B-Financial-Analysis-GGUF` es una publicación alojada en Hugging Face por el usuario ramtinasadi. Por el nombre del repositorio se deduce que se trata de un modelo de aproximadamente 2.000 millones de parámetros, supuestamente derivado de una familia Qwen, ajustado para tareas de análisis financiero y distribuido en formato GGUF. No obstante, la model card publicada no contiene más información que el identificador de licencia (`apache-2.0`), por lo que ni la arquitectura, ni el proceso de entrenamiento, ni el rendimiento están documentados de forma verificable.
+Quantfinlab-Qwen3.5-2B-Financial-Analysis-GGUF es una adaptacion especializada en analisis financiero del modelo base Qwen/Qwen3.5-2B, desarrollada por ramtinasadi dentro del proyecto Quantitative Finance Lab. Se distribuye unicamente como archivo GGUF Q4_K_M para inferencia local con llama.cpp, y su proposito declarado es el analisis financiero fundamentado en evidencia (SEC filings, publicaciones macroeconomicas, sintesis de mercado y cross-asset) en lugar de la respuesta generica a preguntas financieras.
 
-El modelo registra cero descargas y cero "likes" en el momento de la consulta, y su fecha de creación y de última actualización es la misma, lo que indica una publicación sin iteraciones posteriores ni mantenimiento visible. Se trata, por tanto, de un artefacto de interés limitado para evaluación técnica rigurosa, ya que no aporta evidencia empírica de sus capacidades.
+El modelo conserva la arquitectura del Qwen3.5-2B original (1.942.653.248 parametros totales) y se ha afinado mediante LoRA de 16 bits sobre las proyecciones de atencion y MLP de la torre de lenguaje, con las capas de vision congeladas. La adaptacion supervisada se centro en cinco familias de tareas: analisis de eventos financieros, analisis de cambios en filings de la SEC, interpretacion de publicaciones macroeconomicas, reconciliacion de evidencia y sintesis de mercado.
 
-La relevancia potencial del repositorio radica en su nicho: modelos pequeños (en torno a 2B) especializados en dominio financiero y cuantizados a GGUF, un perfil que interesa para despliegue en local o en hardware modesto. Sin embargo, la ausencia total de documentación impide confirmar cualquier afirmación al respecto.
+Su relevancia actual radica en el enfoque de separacion entre computo determinista y sintesis por lenguaje natural: el modelo no memoriza datos financieros corrientes, sino que interpreta evidencia recuperada y calculada externamente (point-in-time) y devuelve un analisis estructurado con conclusion, evaluacion de materialidad, afirmaciones vinculadas a evidencia y grado de incertidumbre explicito. Es un modelo pequeno (2B) pensado para ejecucion local y para integrarse en un pipeline con validacion posterior de la salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del repositorio sugiere una base de la familia Qwen, sin confirmar) |
-| Parametros totales | no disponible (el nombre del repositorio indica 2B de forma nominal, sin confirmar) |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio se distribuye en GGUF, pero no se detallan los niveles incluidos) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (deducido del sufijo del nombre del repositorio) |
+| Arquitectura | Transformer decoder-only (hereda la de Qwen/Qwen3.5-2B); incluye capas de vision congeladas durante el ajuste |
+| Parametros totales | 1.942.653.248 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens (contexto de entrenamiento); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado en este repo); el modelo base admite otras, no disponibles aqui |
+| Idiomas soportados | Ingles (unico idioma declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (Q4_K_M); existe un adaptador LoRA en repo separado |
+| Tamano del repositorio | 1,3 GB |
+| Metodo de ajuste | LoRA 16 bits, rango 16, alpha 16, dropout 0, 2 epocas, LR 5e-5, seed 3407 |
+| Objetivo de entrenamiento | Completion-only sobre tokens del asistente |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio se limita a declarar la licencia `apache-2.0` y no incluye ninguna descripción de la arquitectura (transformer, MoE, híbrida u otra), del volumen de tokens de entrenamiento, de la composición del dataset ni de si se aplicaron técnicas de alineación como RLHF, DPO o similares.
+El modelo parte de una revision fijada del Qwen3.5-2B (revision `15852e8c16360a2fea060d615a32b45270f8a8fc`) y aplica un ajuste LoRA en precision de 16 bits sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de la torre de lenguaje. Las capas de vision quedaron congeladas, por lo que el ajuste es puramente textual. El entrenamiento uso un contexto de 8.192 tokens, batch por dispositivo de 1 con acumulacion de gradientes de 8, dos epocas y una tasa de aprendizaje de 5e-5.
 
-Tampoco se documenta si el ajuste se realizó mediante fine-tuning supervisado, LoRA u otro método, ni qué datos financieros se emplearon. Cualquier afirmación sobre innovaciones técnicas (decodificación especulativa, atención lineal, etc.) sería especulativa y no se recoge aquí.
+El dataset de entrenamiento es un conjunto revisado y congelado de ejemplos de analisis financiero, con comprobaciones point-in-time para garantizar que la evidencia estuviera disponible en la fecha de corte de cada analisis. La validacion se realizo estrictamente sobre periodos posteriores al entrenamiento y el notebook de entrenamiento incluye comprobaciones de fuga de datos cruzando identificadores de ejemplo, de evento o grupo, de fuente y hashes de fuente. Tras el ajuste, el adaptador se fusiono con la revision exacta del modelo base, se convirtio a GGUF F16 y se cuantizo con una version fijada de llama.cpp hasta Q4_K_M.
+
+No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La innovacion principal no es arquitectonica sino de flujo de trabajo: el modelo esta disenado para operar dentro de un pipeline donde la recuperacion lexica, el filtrado point-in-time y los calculos cuantitativos se realizan fuera del modelo, y la salida se valida a posteriori (estructura, referencias a evidencia, trazabilidad numerica, marcas temporales y afirmaciones no soportadas).
 
 ## Capacidades
 
-- No disponible. La información proporcionada no contiene ninguna descripción de capacidades por parte del autor.
-- Por el nombre del repositorio se intuye una orientación a análisis financiero, pero no existe evidencia publicada de tareas concretas, formatos de entrada o calidad de salida.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
+- Analisis de eventos financieros: identificacion de que ocurrio, que cambio, su materialidad, por que importa y que evidencia sostiene la conclusion.
+- Analisis de cambios en filings de la SEC: comparacion de revelaciones entre presentaciones y deteccion de cambios materiales en factores de riesgo, liquidez, deuda, desempeno operativo, capex y contingencias.
+- Interpretacion de publicaciones macroeconomicas: lectura de releases oficiales en contexto de valores previos, revisiones, tendencias recientes y contexto de mercado suministrado.
+- Reconciliacion de evidencia: combinacion de multiples extractos de fuentes distinguiendo hechos directos, interpretacion y incertidumbre.
+- Sintesis de mercado y cross-asset: conexion de medidas de mercado, tipos, riesgo, volatilidad, credito y macro sin tratar la correlacion como prueba de causalidad.
+- Salida estructurada: conclusion, evaluacion de materialidad, afirmaciones vinculadas a evidencia, que cambio, por que importa e incertidumbre explicita.
+- Generacion de texto conversacional en ingles (pipeline text-generation).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el flujo multi-paso se delega en el pipeline externo.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, thinking mode): las capas de vision existen en el modelo base pero quedaron congeladas; no se declara uso de vision en esta adaptacion.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas con garantías, porque no hay información verificable sobre el entrenamiento, el contexto máximo, los idiomas ni el rendimiento del modelo. Cualquier aplicación que se propusiera sería una hipótesis basada únicamente en el nombre del repositorio, no en datos comprobables.
-
-A modo de advertencia metodológica, un modelo de este tipo (2B, GGUF, orientado a finanzas) podría encajar teóricamente en escenarios como resumen de informes trimestrales, extracción de entidades de estados financieros o clasificación de noticias de mercado, pero no existe ninguna documentación publicada que respalde estas capacidades, por lo que no deben presentarse como casos de uso validados.
+- Analisis de cambios en filings de la SEC: el modelo recibe extractos de dos presentaciones (10-K, 10-Q, 8-K) y devuelve un analisis estructurado de cambios materiales en factores de riesgo, liquidez y deuda, con cada afirmacion vinculada al extracto que la sostiene. Es adecuado porque fue entrenado especificamente para comparar revelaciones y separar hechos de interpretacion.
+- Interpretacion de releases macroeconomicos: dado un comunicado oficial junto con valores previos, revisiones y contexto de mercado calculado externamente, el modelo produce una lectura del dato con evaluacion de materialidad y nivel de incertidumbre. Encaja en flujos de research macro que necesitan resumenes auditables.
+- Reconciliacion de evidencia multi-fuente: en tareas de due diligence o research, se le suministran extractos de varias fuentes y el modelo distingue hechos directos, inferencias y puntos no resueltos, lo que facilita la revision humana posterior.
+- Sintesis cross-asset para mesas de trading: el modelo conecta medidas de tipos, volatilidad, credito y condiciones financieras calculadas por el sistema Quantfinlab y redacta una sintesis con advertencias explicitas sobre causalidad, util como borrador previo a la revision del analista.
+- Generacion de informes financieros estructurados en pipelines automatizados: al devolver un esquema fijo (conclusion, materialidad, evidencia, incertidumbre), la salida puede validarse programaticamente y rechazarse si no supera los chequeos de trazabilidad numerica y marcas temporales.
+- Analisis local y privado de documentos sensibles: al ejecutarse como GGUF Q4_K_M de aproximadamente 1,3 GB con llama.cpp, puede desplegarse en estaciones de trabajo sin enviar documentos confidenciales a servicios externos, lo que resulta relevante para equipos con restricciones de confidencialidad.
+- Educacion y prototipado en finanzas cuantitativas: el notebook de entrenamiento y el pipeline del proyecto permiten reproducir el flujo completo (recuperacion, contexto calculado, sintesis y validacion) como material didactico o base para adaptaciones propias.
 
 ## Benchmarks y rendimiento
 
@@ -48,29 +62,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los siguientes valores son estimaciones derivadas únicamente del tamaño nominal de 2B indicado en el nombre del repositorio, no de especificaciones publicadas por el autor.
-- VRAM estimada para inferencia: aproximadamente 1,2-1,6 GB con cuantizaciones de 4 bits, en torno a 2,5 GB con cuantizaciones de 8 bits y alrededor de 4 GB en precisión FP16.
-- GPU recomendadas: no disponibles (no hay requisitos declarados). Para un modelo de ese tamaño bastarían GPU de gama de consumo con 6-8 GB de VRAM o más.
-- Cabe en GPU de consumo: previsiblemente sí, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, siempre según la cuantización y la longitud de contexto real.
-- Opciones de despliegue: al estar en formato GGUF, los motores compatibles serían llama.cpp, Ollama y LM Studio. El despliegue en vLLM o TGI requeriría pesos en safetensors, que no se ofrecen en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 1,3 GB; con overhead de contexto (8.192 tokens) la inferencia tipica requiere del orden de 2 a 3 GB de memoria, aunque esta cifra no se documenta en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo es apto para GPU de consumo con al menos 4 GB de VRAM.
+- Cabe en GPU de consumo: si, por el tamano del archivo cuantizado; modelos concretos no disponibles.
+- Opciones de despliegue: llama.cpp (formato nativo del repo); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI, aunque no se detalla. Otras opciones (vLLM, Ollama, TGI) no estan documentadas para este repo.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos verificables de este modelo (parámetros confirmados, contexto, benchmarks, licencia efectiva del modelo base) que permitan una comparación rigurosa con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+|---|---|---|---|---|---|
+| Quantfinlab-Qwen3.5-2B-Financial-Analysis-GGUF | 1,94B | 8.192 (entrenamiento) | Analisis financiero fundamentado en evidencia | Apache 2.0 | GGUF Q4_K_M |
+| Qwen/Qwen3.5-2B (base) | 1,94B | no disponible | Proposito general, multimodal (vision congelada aqui) | Apache 2.0 | safetensors y derivados |
+| Alternativas financieras de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de modelos comparables especificos en la informacion proporcionada; la comparacion se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe datos de entrenamiento, evaluación ni procedencia del modelo base, lo que impide evaluar su idoneidad para producción.
-- Trazabilidad dudosa: el nombre del repositorio referencia "Qwen3.5-2B", una denominación que no se corresponde con ninguna familia publicada conocida; conviene verificar el origen real de los pesos antes de cualquier uso.
-- Riesgo de alucinación: no cuantificado ni evaluado por el autor.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia: el repositorio declara `apache-2.0`, pero al tratarse de un posible derivado de otro modelo, deben comprobarse las condiciones de la licencia del modelo base antes de un uso comercial.
-- Riesgo específico de dominio: en aplicaciones financieras, las salidas de un modelo no validado no deben utilizarse como base para decisiones de inversión o asesoramiento, sin supervisión humana y sin verificación factual.
-- Estado del repositorio: cero descargas y cero interacciones, sin señales de mantenimiento ni de validación por parte de la comunidad.
+- Solo ingles: la model card declara unicamente el idioma ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: el modelo no memoriza datos financieros corrientes y depende de la evidencia suministrada en tiempo de ejecucion; sin el pipeline de recuperacion y validacion, puede generar afirmaciones no soportadas.
+- Dependencia del pipeline: el diseno asume recuperacion lexica, filtrado point-in-time, contexto cuantitativo calculado externamente y validacion posterior; usarlo de forma aislada degrada la calidad y la trazabilidad.
+- Contexto limitado: 8.192 tokens de entrenamiento, insuficiente para documentos completos; requiere troceado y seleccion de extractos.
+- Unica cuantizacion publicada: solo Q4_K_M en este repositorio; la perdida de precision frente a F16 no esta cuantificada en la informacion disponible.
+- Capas de vision congeladas: no debe esperarse capacidad visual funcional en esta adaptacion.
+- Datos de entrenamiento no detallados: no se publica el volumen de tokens, la composicion del dataset ni si hubo RLHF o DPO, lo que limita la evaluacion independiente.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre la exactitud del analisis financiero; no debe usarse como asesoramiento financiero sin supervision humana.
+- Madurez: repositorio con 146 descargas y 1 like en la fecha de consulta; ecosistema de validacion externa limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ramtinasadi/Quantfinlab-Qwen3.5-2B-Financial-Analysis-GGUF
-- La búsqueda web realizada no devolvió ningún enlace relevante sobre este modelo (los resultados obtenidos corresponden a foros no relacionados). No se dispone de paper, blog, repositorio de código ni demo asociados.
+- Modelo en Hugging Face: https://huggingface.co/ramtinasadi/Quantfinlab-Qwen3.5-2B-Financial-Analysis-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Adaptador LoRA: https://huggingface.co/ramtinasadi/Quantfinlab-Qwen3.5-2B-Financial-Analysis-LoRA
+- Notebook del pipeline (Project 24): https://ramtin-asadi.github.io/Quantitative-Finance-Lab/notebooks/24_financial_analysis_with_llm.html
+- Repositorio Quantitative Finance Lab: https://github.com/ramtin-asadi/Quantitative-Finance-Lab
+- Notebook de entrenamiento LoRA: https://github.com/ramtin-asadi/Quantitative-Finance-Lab/blob/main/models/qwen_train_lora.ipynb
+- Notebook de entrenamiento en Colab: https://colab.research.google.com/github/ramtin-asadi/Quantitative-Finance-Lab/blob/main/models/qwen_train_lora.ipynb

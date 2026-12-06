@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`ysay13/military-detect` es un modelo de segmentación de imágenes publicado en Hugging Face por el usuario ysay13. Se trata de un ajuste fino (fine-tune) del modelo base Ultralytics YOLO11, orientado a la detección y segmentación de objetos de carácter militar. El pipeline declarado en el repositorio es `image-segmentation`, lo que indica que el modelo no solo localiza objetos mediante cajas delimitadoras, sino que produce máscaras de píxeles sobre las instancias detectadas.
+Military-detect es un modelo de segmentación de imágenes derivado de YOLO11 de Ultralytics, publicado por el usuario ysay13 en Hugging Face. Se distribuye en formato TFLite y ONNX, lo que indica que está pensado para despliegue en entornos de inferencia ligeros y multiplataforma, no para entrenamiento. El repositorio ocupa 0,4 GB y el modelo base declarado es Ultralytics/YOLO11, del que hereda la arquitectura de detección y segmentación en una sola etapa.
 
-El modelo hereda la arquitectura de la familia YOLO11 de Ultralytics, una red neuronal convolucional de una sola etapa diseñada para detección y segmentación en tiempo real. Al ser un fine-tune, sus pesos parten de un checkpoint preentrenado de YOLO11 y se han adaptado a un dominio específico mediante un conjunto de datos propio del autor, cuyo contenido, tamaño y composición no se detallan en la información disponible.
+El modelo resuelve la tarea de identificar y segmentar elementos de temática militar en imágenes, según su nombre e identificador. La model card publicada es extremadamente escasa: solo incluye metadatos YAML (licencia, idioma y etiqueta de pipeline) y no aporta información sobre el dataset de entrenamiento, el número de clases, las métricas de precisión ni las condiciones de uso previstas. Por tanto, cualquier evaluación técnica debe basarse en pruebas propias sobre el modelo descargado.
 
-La relevancia del modelo es limitada en términos de adopción: cuenta con cero descargas y cero likes en el momento de la consulta, y la model card pública no aporta documentación técnica sobre el proceso de entrenamiento, el dataset utilizado ni métricas de evaluación. Su interés principal radica en ser un ejemplo de especialización de YOLO11 para un dominio concreto y en las consideraciones de licencia AGPL-3.0 que arrastra.
+Es relevante ahora porque los modelos YOLO11 en formato TFLite/ONNX son fáciles de integrar en aplicaciones de visión por computador en el borde (edge), y porque la licencia AGPL-3.0 impone obligaciones importantes a quien lo use en productos distribuidos. Con solo 89 descargas y 0 likes en el momento de la consulta, se trata de un modelo de nicho, sin validación comunitaria significativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (Ultralytics), red convolucional de una etapa para detección y segmentación |
-| Parametros totales | no disponible (depende de la variante de YOLO11 utilizada como base; no especificado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés, según metadatos; relevante solo para etiquetas/clases) |
+| Arquitectura | YOLO11 (detección/segmentación en una etapa, derivada de Ultralytics/YOLO11) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (se distribuye en TFLite y ONNX; el tag "quantized" sugiere alguna variante cuantizada, sin detalle) |
+| Idiomas soportados | en (inglés, según metadatos) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible (no se especifica en la información proporcionada; YOLO11 suele distribuirse en `.pt` y exportarse a ONNX, TensorRT, etc.) |
+| Formato de pesos | TFLite y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Ultralytics YOLO11, una arquitectura de detección y segmentación de objetos de una sola etapa que emplea un backbone convolucional con conexiones de salto y un cabezal de predicción multi-escala. La variante de segmentación añade una rama de predicción de máscaras que produce prototipos de máscara y coeficientes por instancia, lo que permite obtener segmentaciones a nivel de píxel además de las cajas delimitadoras. YOLO11 introduce mejoras respecto a versiones anteriores en eficiencia de parámetros y velocidad de inferencia, aunque los detalles concretos de la variante empleada aquí no se especifican.
+La arquitectura subyacente es YOLO11 de Ultralytics, un detector/segmentador de una sola etapa basado en una red convolutional con cuello de agregación de características y cabezas de predicción. El modelo se publica como artefacto de inferencia en TFLite y ONNX, lo que confirma que el autor ha exportado los pesos del modelo base o de un ajuste fino sobre él. El tag `base_model:quantized:Ultralytics/YOLO11` sugiere que se ha aplicado cuantización durante la exportación, aunque no se especifica el esquema (int8, float16, etc.).
 
-En cuanto al entrenamiento, la información disponible no detalla el número de imágenes, la composición del dataset, las técnicas de aumento de datos ni si se aplicaron estrategias de ajuste específicas (congelación de capas, learning rate schedule, etc.). Tampoco se documenta si el fine-tune se realizó sobre la variante de detección o directamente sobre la de segmentación. No hay información sobre evaluación cuantitativa ni sobre el proceso de anotación del conjunto de datos militar empleado.
+No hay información en la model card sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el número de clases ni si hubo ajuste fino supervisado sobre el modelo base. Tampoco se documentan técnicas de aumento de datos, función de pérdida ni proceso de validación. Toda esta información está marcada como no disponible.
 
 ## Capacidades
 
-- Segmentación de instancias en imágenes: genera máscaras de píxeles para los objetos detectados, además de cajas delimitadoras.
-- Detección de objetos de dominio militar: el fine-tune está orientado a clases relacionadas con equipamiento militar, aunque las clases concretas no se documentan en la información disponible.
-- Procesamiento de imágenes en tiempo real: hereda la eficiencia de YOLO11, adecuada para inferencia de baja latencia en GPU.
-- Entrada de imagen única: no se documenta soporte para vídeo, aunque YOLO11 puede aplicarse frame a frame.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de texto.
-- Capacidades multilingües: no aplica; el modelo opera sobre imágenes y las etiquetas están en inglés.
+- Segmentación de imágenes: el pipeline declarado es `image-segmentation`, por lo que se espera que devuelva máscaras por instancia además de cajas delimitadoras.
+- Detección de objetos de temática militar: el nombre del modelo indica ese dominio, aunque no se detalla la taxonomía de clases.
+- Inferencia en el borde: los formatos TFLite y ONNX permiten ejecución en dispositivos móviles, sistemas embebidos y runtimes ligeros.
+- Compatibilidad con el ecosistema Ultralytics: al derivar de YOLO11, es probable que sea compatible con las utilidades de exportación e inferencia de esa librería, aunque no se confirma en la model card.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (modelo puramente perceptivo).
+- Capacidades multilingües: no aplica; el campo de idioma se refiere a la documentación, no a la tarea.
+- Capacidades especiales (modo thinking, visión, audio): solo visión por computador; sin modo de razonamiento ni audio.
 
 ## Casos de uso
 
-- Vigilancia y monitorización de perímetros: el modelo puede procesar flujos de vídeo frame a frame para detectar y segmentar equipamiento militar en imágenes de cámaras de seguridad, aprovechando la baja latencia característica de YOLO11.
-- Análisis de imágenes satelitales o aéreas: segmentación de vehículos, instalaciones o material militar en imágenes de teledetección, siempre que el dominio de entrenamiento coincida con ese tipo de capturas.
-- Apoyo a tareas de inteligencia visual (OSINT): filtrado y anotación automática de grandes volúmenes de imágenes para revisión humana posterior, reduciendo el tiempo de triaje manual.
-- Investigación académica en visión por computador aplicada a defensa: uso como punto de partida para experimentos de fine-tune adicional o comparación de arquitecturas YOLO en dominios específicos.
-- Automatización de anotación de datasets: generación de máscaras preliminares que un anotador humano revisa y corrige, acelerando la creación de nuevos conjuntos de datos etiquetados.
-- Simulaciones y entrenamiento: integración en entornos simulados para evaluar sistemas de percepción automática en escenarios con objetos militares.
-- Aplicaciones de demostración o prototipado: dado su carácter de fine-tune experimental sin métricas publicadas, es adecuado para pruebas de concepto más que para despliegues en producción sin validación previa.
+- Análisis de imágenes satelitales o aéreas: el modelo podría aplicarse a la detección y segmentación de vehículos, infraestructuras o equipamiento en ortofotos, aprovechando el formato ONNX para integrarse en pipelines de procesamiento por lotes.
+- Vigilancia perimetral automatizada: en un sistema de cámaras con un runtime TFLite, el modelo podría generar máscaras de objetos de interés para alertar a un operador, siempre que se valide previamente su precisión en el dominio concreto.
+- Revisión de contenido y moderación: un clasificador de este tipo puede emplearse para marcar imágenes con contenido militar en plataformas de publicación, derivando los casos positivos a revisión humana.
+- Investigación en visión por computador: sirve como punto de partida para experimentos de segmentación en dominios específicos, comparando su comportamiento con el YOLO11 original.
+- Prototipado en dispositivos de bajo consumo: al estar en TFLite, puede desplegarse en Raspberry Pi, teléfonos o NPUs integradas para demostraciones de concepto de segmentación en tiempo real.
+- Análisis documental y de archivo: procesamiento por lotes de fondos fotográficos para etiquetar y segmentar elementos de temática militar en catálogos y bases de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de mAP, IoU, precisión, recall ni comparaciones con otros modelos, y el repositorio no contiene documentación de evaluación.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de mAP, precisión, recall ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, ya que no se especifica la variante de YOLO11 (n, s, m, l o x). Como referencia general de la familia YOLO11, las variantes pequeñas requieren menos de 2 GB de VRAM en FP16, mientras que las variantes grandes pueden superar los 8 GB.
-- GPU recomendadas: no disponible de forma específica. En general, YOLO11 funciona en GPUs consumer (RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter (A100, H100) para mayor throughput.
-- Cabe en GPU consumer: probablemente sí para las variantes pequeñas y medianas, pero no confirmado por el autor.
-- Opciones de despliegue: no documentadas en el repositorio. YOLO11 es compatible con el ecosistema Ultralytics (PyTorch), y habitualmente se exporta a ONNX, TensorRT, OpenVINO o CoreML para despliegue.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende del tamaño concreto del checkpoint exportado, que no se detalla (el repositorio completo ocupa 0,4 GB).
+- GPU recomendadas: no disponible. Por el formato de despliegue (TFLite/ONNX) está orientado a CPU y aceleradores ligeros más que a GPU de datacenter.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio y el formato de exportación, pero no se confirma.
+- Opciones de despliegue: runtime de TensorFlow Lite, ONNX Runtime, y potencialmente las utilidades de exportación e inferencia de Ultralytics.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Contexto/Tamaño | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ysay13/military-detect | YOLO11 fine-tune | Segmentación de objetos militares | No especificado | AGPL-3.0 | Hugging Face, 0 descargas |
-| Ultralytics YOLO11 (base) | YOLO11 | Detección y segmentación general | Variantes n/s/m/l/x | AGPL-3.0 | Ultralytics, ampliamente adoptado |
-| YOLOv8-seg (Ultralytics) | YOLOv8 | Segmentación de instancias general | Variantes n/s/m/l/x | AGPL-3.0 | Ultralytics, ampliamente adoptado |
-| SAM 2 (Meta) | Transformer (promptable) | Segmentación de instancias y vídeo | No aplica (modelo fundacional) | Apache 2.0 (SAM 2) | Meta, ampliamente adoptado |
+| ysay13/military-detect | no disponible | no aplica | AGPL-3.0 | Hugging Face (89 descargas) | Derivado de YOLO11, formatos TFLite/ONNX |
+| Ultralytics/YOLO11 | no disponible en la información | no aplica | AGPL-3.0 (según Ultralytics) | Hugging Face / GitHub | Modelo base; documentación y métricas oficiales publicadas por Ultralytics |
+| Otros detectores YOLO de la comunidad | variable | no aplica | variable | Hugging Face | Ecosistema amplio; comparación directa no disponible |
 
-La comparación directa con alternativas especializadas en dominio militar no está disponible, ya que no se han identificado modelos públicos comparables en la información proporcionada. Frente a YOLO11 base y YOLOv8-seg, la diferencia principal es la especialización de dominio, a costa de una documentación y validación inexistentes.
+No se dispone de datos de rendimiento del modelo para una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifican dataset, hiperparámetros, métricas ni variante de YOLO11, lo que impide evaluar su calidad de forma objetiva.
-- Riesgo de sobreajuste o sesgo de dominio: al ser un fine-tune sin validación publicada, su rendimiento fuera del conjunto de entrenamiento es desconocido y podría degradarse en condiciones de iluminación, ángulo o resolución distintas.
-- Riesgo de falsos positivos y negativos: sin métricas de precisión y recall, no se puede garantizar su fiabilidad en aplicaciones críticas.
-- Licencia AGPL-3.0: el uso comercial requiere cumplir con las obligaciones de copyleft de la AGPL, lo que puede implicar la publicación del código fuente de las aplicaciones que lo integren a través de red. Es una restricción importante para productos propietarios.
-- Idiomas: las etiquetas de clase están en inglés; no hay soporte multilingüe documentado.
-- Contexto de uso sensible: la detección de material militar puede estar sujeta a regulaciones de exportación y a restricciones éticas o legales según la jurisdicción; conviene revisar la normativa aplicable antes de cualquier despliegue.
-- Sin mantenimiento aparente: cero descargas y sin actualizaciones documentadas desde su creación, lo que sugiere falta de soporte o evolución del modelo.
-- Advertencia de la model card: el contenido citado en la información proporcionada es material de referencia del autor y no debe interpretarse como instrucciones.
+- Model card prácticamente vacía: no hay información sobre dataset, clases, métricas ni condiciones de entrenamiento, lo que impide evaluar su fiabilidad sin pruebas propias.
+- Riesgo elevado de sesgo y de falsos positivos/negativos: sin datos de validación, no se puede conocer su comportamiento en dominios distintos al de entrenamiento.
+- Licencia AGPL-3.0: el uso en servicios en red o productos distribuidos obliga a liberar el código fuente bajo la misma licencia; es una restricción relevante para uso comercial cerrado.
+- Herencia de la licencia del modelo base: al derivar de Ultralytics/YOLO11, conviene revisar las condiciones de Ultralytics, que históricamente han exigido licencia comercial para ciertos usos.
+- Idiomas: el campo de idioma solo indica inglés en la documentación; no afecta a la tarea de visión.
+- Sin validación comunitaria: 0 likes y 89 descargas indican que el modelo no ha sido contrastado por la comunidad.
+- Formato de inferencia únicamente: no se ofrecen pesos en safetensors ni scripts de entrenamiento, lo que limita el ajuste fino posterior.
+- Uso dual: la temática militar del modelo exige considerar implicaciones éticas y legales según la jurisdicción y el contexto de aplicación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ysay13/military-detect
-- Ultralytics YOLO11 (modelo base): https://github.com/ultralytics/ultralytics
-- Documentación de Ultralytics: https://docs.ultralytics.com/
-- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html
+- Modelo en Hugging Face: https://huggingface.co/ysay13/military-detect
+- Modelo base: https://huggingface.co/Ultralytics/YOLO11
+- Repositorio de Ultralytics YOLO: https://github.com/ultralytics/ultralytics
+- Documentación de Ultralytics: https://docs.ultralytics.com

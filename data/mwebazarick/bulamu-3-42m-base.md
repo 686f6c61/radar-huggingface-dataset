@@ -2,86 +2,89 @@
 
 ## Resumen
 
-BULaMU-3-42M-Base es un modelo de lenguaje de tipo transformer publicado en Hugging Face por el usuario mwebazarick bajo licencia MIT. Con 42.082.816 parametros (aproximadamente 42 millones), se situa en la categoria de modelos pequenos, muy por debajo de los modelos de referencia actuales, y esta etiquetado con la arquitectura `llama` en los metadatos del repositorio. El repositorio ocupa 0,2 GB y los pesos se distribuyen en formato safetensors.
+BULaMU-3-42M-Base es un modelo de lenguaje de tipo transformer decoder-only, entrenado desde cero por el desarrollador independiente mwebazarick (Rick Mwebaza) como modelo base de la tercera iteración de la familia BULaMU. Con 42.082.816 parámetros, se enmarca en la categoría de modelos "tiny" y su objetivo declarado es proporcionar capacidades de generación de texto en seis lenguas de África Oriental (suajili, luganda, luo, amárico, somalí y kinyarwanda) junto con inglés, un ámbito escasamente cubierto por los modelos comerciales dominantes.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion del modelo, datos de entrenamiento, capacidades ni resultados de evaluacion. Tampoco se especifican los idiomas soportados ni el pipeline asociado. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y las fechas de creacion y actualizacion (13 de noviembre de 2026) son coherentes entre si, lo que sugiere una publicacion reciente y sin traccion posterior.
+El modelo se entrenó sobre 10.000 millones de tokens, de los cuales aproximadamente el 90 % corresponden a las lenguas de África Oriental y el resto a inglés. La arquitectura y los scripts de entrenamiento derivan del repositorio llama2.c de Andrej Karpathy, adaptados por el autor. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
-Por su tamano y por la ausencia de documentacion, BULaMU-3-42M-Base debe considerarse un experimento o un artefacto de investigacion preliminar mas que un modelo listo para produccion. Su interes practico es limitado sin una evaluacion independiente, aunque puede resultar util como base para fine-tuning ligero o como objeto de estudio de arquitecturas tipo Llama a pequena escala.
+Su relevancia actual radica en la escasez de modelos abiertos que cubran lenguas africanas de bajos recursos con licencias permisivas y pesos publicados en safetensors. No obstante, por su tamaño (42M de parámetros) sus capacidades son muy limitadas en razonamiento, código y conocimiento factual; debe considerarse una pieza de investigación o un componente para tareas acotadas, no un asistente de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer tipo Llama (segun tag `llama` del repositorio) |
+| Arquitectura | Transformer decoder-only (estilo llama2.c) |
 | Parametros totales | 42.082.816 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan versiones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no publicadas por el autor) |
+| Idiomas soportados | Suajili, luganda, luo, amárico, somalí, kinyarwanda e inglés |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion disponible sobre la arquitectura es la etiqueta `llama` asociada al repositorio, lo que indica una estructura de transformer decoder-only con los componentes habituales de la familia Llama (atención multi-cabeza, normalizacion RMSNorm, activaciones SwiGLU y embeddings rotatorios), si bien no se confirma en la documentacion. No se especifica el numero de capas, la dimension oculta, el numero de cabezas de atencion ni la longitud de contexto nativa.
+El modelo sigue una arquitectura transformer decoder-only derivada de los scripts de llama2.c, el proyecto educativo de Karpathy que implementa una variante simplificada de Llama en C puro. No se dispone de información detallada sobre número de capas, dimensión oculta, número de cabezas de atención, tipo de normalización ni estrategia posicional (RoPE u otra); la model card no los especifica y remite al white paper alojado en Zenodo para más detalles técnicos.
 
-No hay informacion sobre el corpus de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, el reparto de idiomas y si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o mezcla de expertos. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y no debe asumirse.
+El entrenamiento se realizó desde cero sobre 10.000 millones de tokens, con una composición en la que las seis lenguas de África Oriental representan cerca del 90 % del corpus y el inglés el 10 % restante. No se menciona en la información disponible el uso de RLHF, DPO, SFT ni ninguna etapa de alineación posterior al preentrenamiento, lo que es coherente con la etiqueta "Base" del nombre. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: como modelo base (sufijo `Base`), esta disenado para continuar texto, no para seguir instrucciones de forma fiable.
-- Razonamiento y codigo: no hay evidencia publicada de capacidades especificas en matematicas, codigo o razonamiento multi-paso.
-- Tool calling / function calling: no disponible; no se documenta soporte.
-- Agentes y razonamiento multi-paso: no disponible; un modelo de 42 M de parametros carece tipicamente de la capacidad de planificacion sostenida que requieren los flujos agénticos.
-- Multilingue: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto autoregresiva en suajili, luganda, luo, amárico, somalí, kinyarwanda e inglés.
+- Modelo base sin instrucciones: no está ajustado para seguir instrucciones ni para formato conversacional, por lo que requiere prompting de completación o un ajuste fino posterior.
+- Capacidad multilingüe limitada a los siete idiomas del corpus de entrenamiento; el resto de idiomas no están cubiertos.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, visión, audio ni otras modalidades.
+- Por su tamaño (42M de parámetros), las capacidades de razonamiento, matemáticas y código son marginales y no están evaluadas en la información disponible.
 
 ## Casos de uso
 
-- Fine-tuning ligero como prueba de concepto: por su tamano (42 M de parametros), puede ajustarse en una unica GPU de consumo para experimentar con pipelines de entrenamiento antes de escalar a modelos mayores.
-- Investigacion academica sobre arquitecturas tipo Llama: sirve como objeto de estudio para analizar el comportamiento de transformers pequenos con la misma estructura que sus contrapartes grandes.
-- Generacion de texto de bajo coste en entornos embebidos: su huella de memoria reducida permite desplegarlo en dispositivos con recursos limitados, siempre que la calidad sea aceptable tras una evaluacion propia.
-- Base para modelos de dominio especifico: puede servir de punto de partida para especializar en un corpus concreto (por ejemplo, texto tecnico o juridico) mediante fine-tuning supervisado.
-- Pruebas de infraestructura de despliegue: util para validar pipelines con vLLM, llama.cpp u Ollama antes de migrar a modelos de mayor tamano, dado su bajo coste computacional.
-- Educacion y demos: adecuado para ilustrar el funcionamiento interno de un modelo de lenguaje en cursos o talleres, por su reducido tamano y su licencia permisiva MIT.
+- Completación de texto en lenguas de África Oriental: el modelo puede usarse para autocompletar frases o párrafos cortos en suajili, luganda o amárico en aplicaciones de escritura asistida, aprovechando que cerca del 90 % del corpus de entrenamiento corresponde a estas lenguas.
+- Generación de cuentos y textos divulgativos breves: el autor publica una demo interactiva orientada a "tiny African stories", lo que sugiere su uso para generar microrelatos o contenido educativo corto en lenguas africanas.
+- Investigación en lingüística computacional de bajos recursos: sirve como baseline reproducible (código derivado de llama2.c, pesos abiertos, licencia permisiva) para experimentos de tokenización, curriculum de datos o evaluación de modelos pequeños en lenguas africanas.
+- Prototipado de correctores o sugeridores ortográficos: al ser un modelo de completación, puede integrarse en editores de texto para sugerir continuaciones en contextos donde no hay modelos mayores disponibles para esos idiomas.
+- Filtrado y clasificación ligera de texto: con un ajuste fino supervisado sobre las representaciones del modelo base, puede emplearse para tareas de clasificación de documentos cortos en entornos con recursos de cómputo mínimos (CPU o GPU de gama baja).
+- Despliegue en dispositivos de borde: con 42M de parámetros y pesos en safetensors de aproximadamente 0,2 GB, es viable ejecutarlo en Raspberry Pi, móviles o navegador mediante conversión a GGUF u ONNX, para aplicaciones offline en zonas con conectividad limitada.
+- Educación y experimentación docente: su tamaño reducido y su linaje llama2.c lo hacen adecuado para cursos sobre entrenamiento de LLM, donde los estudiantes pueden inspeccionar la arquitectura y reproducir el pipeline completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en FP16, aproximadamente 84 MB (42 M de parametros x 2 bytes); en cuantizacion de 8 bits, unos 42 MB; en 4 bits, alrededor de 21 MB. Estas cifras son estimaciones teoricas basadas en el numero de parametros, no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU moderna es sobradamente suficiente; incluso una GTX 1650 o una iGPU con 1 GB de memoria disponible puede alojar el modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM o TGI, siempre que se genere previamente una version compatible (el repositorio solo publica safetensors, por lo que habria que convertir a GGUF para llama.cpp/Ollama).
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,17 GB (42M parámetros × 4 bytes); en fp16, unos 0,08 GB; en cuantización de 8 bits, alrededor de 0,04 GB. Cabe holgadamente en cualquier GPU consumer, incluida una GTX 1050 o una iGPU moderna.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU sin problemas. Cualquier GPU con al menos 1 GB de memoria libre es suficiente.
+- Cabe en GPU consumer: sí, en todas las gamas, incluidas integradas.
+- Opciones de despliegue: los pesos están en safetensors y la arquitectura deriva de llama2.c, por lo que es directamente compatible con el runner original de Karpathy (run.c) y, previsiblemente, con llama.cpp tras conversión a GGUF (no se proporciona el script de conversión en la información disponible). vLLM y TGI no están confirmados para esta arquitectura simplificada.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera decodificación de cientos a miles de tokens por segundo en CPU moderna, pero es una estimación no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BULaMU-3-42M-Base | 42,08 M | no disponible | MIT | Hugging Face |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2.048 tokens | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| BULaMU-3-42M-Base | 42,08 M | no disponible | 6 lenguas de África Oriental + inglés | Apache 2.0 | safetensors |
+| TinyLlama-1.1B | 1.100 M | 2.048 tokens | Inglés principalmente | Apache 2.0 | safetensors, GGUF |
+| SmolLM-135M | 135 M | 2.048 tokens | Inglés | Apache 2.0 | safetensors, GGUF |
+| AfroLM (base) | 111 M | 512 tokens | 17 lenguas africanas | no disponible | safetensors |
 
-La comparativa se ofrece a titulo orientativo: BULaMU-3-42M-Base es entre tres y veintiseis veces mas pequeno que los modelos de la tabla, carece de documentacion publica sobre contexto e idiomas, y no cuenta con evaluaciones que permitan contrastar su rendimiento con estas alternativas.
+La comparación es orientativa: BULaMU-3-42M-Base es entre 2,5 y 26 veces más pequeño que las alternativas, lo que limita su calidad absoluta, pero ofrece una cobertura específica de lenguas de África Oriental que TinyLlama y SmolLM no tienen. AfroLM es el competidor más cercano en propósito multilingüe africano, aunque con mayor tamaño y un conjunto de idiomas distinto. No se dispone de datos de benchmarks para comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el entrenamiento, los datos ni las capacidades, lo que impide evaluar su calidad y sus sesgos.
-- Riesgo elevado de alucinacion: los modelos de 42 M de parametros tienen una capacidad limitada de modelado del lenguaje y tienden a producir texto incoherente o factualmente incorrecto.
-- Sin alineacion conocida: al ser un modelo `Base`, no se ha documentado SFT ni RLHF, por lo que no cabe esperar que siga instrucciones ni que rechace peticiones daninas.
-- Idiomas no declarados: se desconoce si el modelo fue entrenado en castellano, ingles u otros idiomas, y en que proporcion.
-- Contexto desconocido: no se puede asumir una ventana de contexto concreta; habria que determinarla empiricamente.
-- Licencia MIT: permite uso comercial y modificacion sin restricciones, pero el autor no ofrece garantias de ningun tipo sobre el funcionamiento del modelo.
-- Sin traccion ni validacion comunitaria: 0 descargas y 0 likes implican que no existe evidencia externa de su utilidad; cualquier uso en produccion exigiria una evaluacion propia exhaustiva.
-- Fechas de publicacion atipicas (noviembre de 2026): conviene verificar la autenticidad del repositorio antes de integrarlo en un pipeline.
+- Modelo base sin alineación: no sigue instrucciones, no mantiene conversaciones y puede producir texto incoherente o repetitivo si se usa con prompts de tipo chat sin ajuste fino previo.
+- Tamaño muy reducido (42M de parámetros): capacidad de razonamiento, conocimiento factual y coherencia a largo plazo muy limitadas; no apto para tareas que requieran precisión factual.
+- Riesgo elevado de alucinación: al ser un modelo pequeño entrenado sobre un corpus especializado, generará afirmaciones plausibles pero falsas con frecuencia.
+- Cobertura lingüística restringida: fuera de los siete idiomas del corpus, el rendimiento será deficiente o directamente inutilizable.
+- Longitud de contexto no documentada: se desconoce la ventana máxima soportada, lo que dificulta planificar su uso en tareas con contexto largo.
+- Sesgos desconocidos: no se ha publicado ninguna evaluación de sesgos, toxicidad o calidad diferencial entre idiomas; el desequilibrio del corpus (90 % lenguas africanas frente a 10 % inglés) puede producir comportamientos asimétricos.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución sin restricciones adicionales, pero el autor no ofrece garantías ni soporte.
+- Documentación escasa: la model card no detalla arquitectura interna, tokenizador, contexto ni proceso de entrenamiento; para producción sería necesario consultar el white paper y validar empíricamente el comportamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mwebazarick/BULaMU-3-42M-Base
-- Repositorio de pesos: https://huggingface.co/mwebazarick/BULaMU-3-42M-Base/tree/main
-- Model card: https://huggingface.co/mwebazarick/BULaMU-3-42M-Base/blob/main/README.md
-- Paper, blog o demo: no disponible
+- White paper (Zenodo): https://zenodo.org/records/17271688
+- Demo interactiva: https://tinyafricanstories.streamlit.app/
+- Repositorio llama2.c de referencia: https://github.com/karpathy/llama2.c
+- Cuenta del autor en X: https://x.com/MwebazaRick

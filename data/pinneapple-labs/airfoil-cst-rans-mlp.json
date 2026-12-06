@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PINNeAPPle-Labs/airfoil-cst-rans-mlp · Hugging Face",
-      "url": "https://huggingface.co/PINNeAPPle-Labs/airfoil-cst-rans-mlp",
-      "snippet": "PINNeAPPle-Labs ... airfoil-cst-rans-mlp Like 0 Follow PINNeAPPle Labs 1 pinneapple aerodynamics airfoil RANS surrogate ensemble License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new airfoil_cst_rans_mlp Inputs Outputs Validity range Known limitations Architecture Physics Validation Trust Training data Citation Use"
-    },
-    {
-      "title": "AI Model Release Calendar: Latest AI Model Releases by Date",
-      "url": "https://www.scriptbyai.com/ai-model-release-calendar/",
-      "snippet": "Track major AI model releases by date across OpenAI, Anthropic, Google, DeepSeek, Qwen, Mistral, Z.ai, Meta, and important open-weight model families."
-    },
-    {
-      "title": "PINNeAPPle-Labs/airfoil-rans-cst-re4e6 - Hugging Face",
-      "url": "https://huggingface.co/datasets/PINNeAPPle-Labs/airfoil-rans-cst-re4e6",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Anthropic AI model sent fake murder tip to Philadelphia police",
-      "url": "https://www.yahoo.com/news/us/articles/anthropic-ai-model-sent-fake-221343703.html",
-      "snippet": "An artificial intelligence model developed by Anthropic submitted a fabricated tip about an unsolved homicide to Philadelphia police, authorities said Friday, criticizing the company for taking ..."
-    },
-    {
-      "title": "GitHub - PINNeAPPle-Labs/PINNeAPPle: Pinneaple is an open-source ...",
-      "url": "https://github.com/PINNeAPPle-Labs/PINNeAPPle",
-      "snippet": "Pinneaple is an open-source Physics AI toolkit for Physics-Informed Neural Networks (PINNs), scientific ML, geometry processing, solvers, and reproducible training pipelines. - PINNeAPPle-Labs/PINN..."
-    }
-  ]
+  "sources": []
 }

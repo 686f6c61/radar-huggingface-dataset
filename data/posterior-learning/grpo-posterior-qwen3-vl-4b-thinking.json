@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 82,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 4437815808,
   "parameters_human": "4.44B",
@@ -46,5 +46,26 @@
   "renamed_to": "richmondsin/grpo-posterior-qwen3-vl-4b-thinking",
   "renamed_at": "2026-11-19T09:55:31.094Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "posterior - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/posterior",
+      "snippet": "posterior - traduction anglais-français. Forums pour discuter de posterior, voir ses formes composées, des exemples et poser vos …Read more"
+    },
+    {
+      "title": "POSTERIOR | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/posterior",
+      "snippet": "POSTERIOR definition: 1. positioned at or towards the back 2. later in time 3. your bottom: . Learn more."
+    },
+    {
+      "title": "Posterior - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Posterior",
+      "snippet": "This disambiguation page lists articles associated with the title Posterior. If an internal link incorrectly led you here, you may wish to …Read more"
+    },
+    {
+      "title": "POSTERIOR Definition & Meaning - Merriam-Webster",
+      "url": "https://www.merriam-webster.com/dictionary/posterior",
+      "snippet": "Nov 20, 2026 · Posterior comes from the Latin word posterus, meaning \"coming after\". Posterior is often used as a technical term in …Read more"
+    }
+  ]
 }

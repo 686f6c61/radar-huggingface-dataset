@@ -2,120 +2,115 @@
 
 ## Resumen
 
-Melati-Emotion-Whisper-Large-V3 es un clasificador de emoción en voz que reutiliza el encoder de `openai/whisper-large-v3` (congelado, en float16) y le acopla una cabeza propia en float32 entrenada sobre sus características. Lo desarrolla Scicom-intl (Scicom MSC Berhad), con Husein Zolkepli como autor de la cita, y forma parte del pipeline interno «Melati» de etiquetado de podcasts, donde inserta marcas de emoción (`<happy>...</happy>`) en las transcripciones.
+Melati-Emotion-Whisper-Large-V3 es un clasificador de emociones en habla desarrollado por Scicom-intl (Husein Zolkepli) como parte del proyecto Melati, un pipeline de etiquetado de podcasts multilingues. El modelo identifica cual de siete emociones (neutral, alegria, tristeza, enfado, sorpresa, miedo, asco) transmite un fragmento de audio, y se utiliza para insertar marcas de emocion en transcripciones de podcast. Esta version publica se ha entrenado exclusivamente con corpus cuya licencia permite explicitamente obras derivadas, a diferencia de las cinco cabezas que el pipeline ejecuta en produccion.
 
-El modelo resuelve una tarea concreta y acotada: asignar una de siete etiquetas (neutral, happy, sad, angry, surprised, fearful, disgusted) a un fragmento de audio de hasta 30 segundos. Su interés no está en el tamaño (637.301.288 parámetros, prácticamente todo el encoder de Whisper) sino en la selección de datos: solo se entrena con corpus cuya licencia permite redistribuir el modelo resultante, y publica umbrales calibrados para la prevalencia real de cada emoción en podcasts, no para la distribución balanceada de los corpus actuados.
+Tecnicamente, el modelo reutiliza el encoder de openai/whisper-large-v3 congelado en float16 y anade una cabeza ligera en float32 entrenada sobre sus caracteristicas. La cabeza aplica mean-pooling sobre las capas del encoder, una mezcla softmax aprendida de las capas, LayerNorm, una capa oculta de 256 unidades y siete salidas. El checkpoint pesa unos 637 millones de parametros y ocupa 1,3 GB en el repositorio.
 
-Frente a otros clasificadores de emoción, el modelo declara métricas sobre 7.791 clips estrictamente fuera de entrenamiento (UAR 0,538; exactitud 61%), con evaluación de generalización por corpus (leave-one-corpus-out, UAR media 0,517). La licencia es de investigación no comercial, lo que limita su uso en producción sin acuerdo aparte.
+Su relevancia actual radica en la escasez de clasificadores de emocion con evaluacion honesta fuera de dominio: el autor publica resultados en clips retenidos de nEMO y NonverbalTTS, ademas de umbrales calibrados a tasas de emocion realistas en podcast. La licencia es estrictamente de investigacion no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de Whisper (transformer) congelado en float16 + cabeza de clasificación propia: mean-pooling por capa sobre los frames del clip, mezcla softmax aprendida de las 32 capas, LayerNorm, una capa oculta de 256 unidades y 7 salidas |
-| Parametros totales | 637.301.288 (dato real de safetensors) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como contexto de tokens: ventana de audio fija de 30 s (128 mel x 3000 frames) impuesta por el encoder de Whisper |
-| Tipos de cuantizacion | No se publican cuantizaciones; el repositorio solo distribuye encoder en float16 y cabeza en float32. No hay GGUF, ONNX ni INT8 |
-| Idiomas soportados | Entrenado con voz en bangla, inglés, francés, italiano, ruso y español; no se declara cobertura por idioma ni se evalúa en malayo |
-| Licencia | `other` / `melati-emotion-research`: solo investigación no comercial |
-| Formato de pesos | safetensors más código Python propio (`melati_emotion.py`, requiere `trust_remote_code=True`) |
+| Arquitectura | Encoder Whisper-large-v3 congelado (float16) mas cabeza de clasificacion propia (float32): pooling de capas, mezcla softmax aprendida, LayerNorm, capa oculta de 256 unidades, 7 salidas |
+| Parametros totales | 637.301.288 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s de Whisper; pooling restringido a los frames del clip real) |
+| Tipos de cuantizacion | no disponible (pesos en float16 para el encoder y float32 para la cabeza) |
+| Idiomas soportados | no declarados oficialmente; los datos de entrenamiento cubren bangla, ingles, frances, italiano, ruso y espanol |
+| Licencia | melati-emotion-research (solo investigacion no comercial) |
+| Formato de pesos | safetensors |
+| Entrada | audio a 16 kHz, feature extractor de Whisper |
+| Etiquetas de salida | neutral, happy, sad, angry, surprised, fearful, disgusted |
+| Libreria | transformers (requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un híbrido congelado-cabeza: el encoder de `whisper-large-v3` (32 capas) procesa el espectrograma mel y no se actualiza; sobre sus activaciones, cada capa se agrega con mean-pooling restringido a los frames reales del clip (el argumento `num_frames` evita que el padding a 30 s diluya la media), una mezcla softmax aprendida pondera las capas, y tras LayerNorm hay una única capa oculta de 256 unidades con 7 salidas softmax. Es un esquema de probing lineal no linealizado, barato de entrenar y de auditar.
+El modelo no reentrena el encoder de Whisper: lo congela en float16 y extrae caracteristicas sobre las que entrena una cabeza pequena en float32. La cabeza calcula el mean-pooling de cada capa del encoder sobre los frames del propio clip (no sobre el relleno de 30 s de Whisper), combina las capas mediante una mezcla softmax aprendida, aplica LayerNorm y pasa por una capa oculta de 256 unidades hasta siete logits. El codigo de entrenamiento y evaluacion esta disponible en el repositorio de GitHub del proyecto.
 
-El entrenamiento usa nueve corpus redistribuibles que suman 28.895 clips según las cifras de la model card: EMNS (1.063, inglés actuado, Apache-2.0), Emozionalmente (6.902, italiano, CC BY 4.0), JL-Corpus (1.440, inglés neozelandés, CC0), MESD (862, español mexicano, CC BY 4.0), Oreau (502, francés, CC BY 4.0), RESD (1.396, ruso, MIT), SUBESCO (7.000, bangla, CC BY 4.0), EmoV-DB (5.172, inglés, licencia no comercial) y Expresso (4.558, inglés, CC BY-NC 4.0). Los corpus se ponderan por igual en la pérdida y las clases también dentro de cada corpus. No hay RLHF ni DPO: es un clasificador discriminativo, no un modelo generativo. La versión interna del pipeline, entrenada además con corpus no redistribuibles (CREMA-D, RAVDESS, CaFE, PAVOQUE, MELD, TurEV-DB, eNTERFACE, EmoDB, ASED, ShEMO, URDU), alcanza 0,557 de UAR en el mismo conjunto held-out, frente a 0,538 de esta versión pública.
+Los datos de entrenamiento son nueve corpus con licencia permisiva, ponderados por igual en la perdida y con clases equilibradas dentro de cada corpus: EMNS (1063 clips, Apache-2.0), Emozionalmente (6902, CC BY 4.0), JL-Corpus (1440, CC0), MESD (862, CC BY 4.0), Oreau (502, CC BY 4.0), RESD (1396, MIT), SUBESCO (7000, CC BY 4.0), EmoV-DB (5172, licencia no comercial) y Expresso (4558, CC BY-NC 4.0). La mayoria son corpus actuados; Expresso incluye lectura e improvisacion. No se documenta el uso de RLHF ni DPO, al tratarse de una tarea de clasificacion supervisada.
 
 ## Capacidades
 
-- Clasificación de emoción en voz con 7 clases y salida de probabilidades por clase (`logits.softmax(-1)`), en el orden de `model.config.labels`.
-- Agregación consciente de la longitud real del clip: el pooling se limita a los frames presentes, sin contaminar la media con el padding a 30 s.
-- Umbralización lista para uso: `melati_emotion.py` aplica los umbrales del pipeline y devuelve la emoción más probable solo si es `neutral` o supera su umbral; en caso contrario devuelve `neutral`.
-- Multilingüe de entrada: seis idiomas de entrenamiento (bangla, inglés, francés, italiano, ruso, español), con corpus actuados y read/improvisados.
-- Integración nativa con `transformers` (`AutoModel` + `AutoFeatureExtractor`) y ejecución en GPU o CPU con una sola pasada.
-- No dispone de generación de texto, ASR, traducción, tool calling, capacidades de agente ni visión; el decoder de Whisper no se distribuye ni se usa.
-- Una sola etiqueta por clip: los cambios de emoción dentro del fragmento se promedian, no se segmentan.
+- Clasificacion de emociones en audio de habla con siete etiquetas: neutral, happy, sad, angry, surprised, fearful y disgusted.
+- Etiquetado por clip con pooling restringido a los frames reales del audio, evitando que el relleno de 30 s de Whisper contamine la prediccion.
+- Umbrales calibrados por emocion para decidir cuando se asigna una etiqueta no neutral, con el objetivo de mantener un 75 % de precision a tasas de emocion tipicas de podcast.
+- Funcion auxiliar `Emotion.classify` y `Emotion.label` en `melati_emotion.py` que reproduce el comportamiento del pipeline de produccion.
+- Integracion con el ecosistema transformers mediante `AutoModel` y `AutoFeatureExtractor` con `trust_remote_code=True`.
+- Soporte multilingue de facto limitado a los seis idiomas presentes en el entrenamiento (bangla, ingles, frances, italiano, ruso y espanol).
+- No soporta tool calling, agentes, vision, audio generativo ni razonamiento multi-paso: es un clasificador discriminativo.
 
 ## Casos de uso
 
-- Etiquetado de transcripciones de podcasts: es el caso original del pipeline Melati; el modelo inserta marcas de emoción sobre los segmentos de la transcripción para permitir búsqueda, resumen o renderizado expresivo posterior. Sus umbrales están calibrados precisamente para la prevalencia baja de emociones no neutras en este dominio.
-- Enriquecimiento de corpus para TTS expresivo: anotar automáticamente miles de horas con etiquetas de emoción antes de entrenar un modelo de síntesis, filtrando por umbral alto para no introducir ruido en las etiquetas.
-- Indexación y búsqueda por emoción en archivos de audio: precalcular la distribución de emociones por clip y exponerla como faceta de búsqueda en un archivo de radio, entrevistas o clases grabadas.
-- Triaje previo a anotación humana: usar el modelo como filtro de primera pasada en un bucle de active learning, enviando a anotadores solo los clips donde la probabilidad máxima cae en una banda de incertidumbre.
-- Investigación en reconocimiento de emociones en voz (SER): sirve como baseline reproducible con licencias limpias y con evaluación leave-one-corpus-out documentada, algo poco habitual en modelos de este tipo.
-- Analítica de investigación cualitativa: medir la proporción de intervenciones con carga emocional en entrevistas semiestructuradas, siempre con revisión humana dado que las etiquetas no están validadas fuera de los corpus actuados.
-- Detección de tono en moderación de audio comunitario: priorizar clips con alta probabilidad de `angry` para revisión, aceptando el coste de falsos positivos que implican los umbrales publicados (precisión objetivo del 75-77 %).
+- Etiquetado de transcripciones de podcast: el modelo inserta marcas como `<happy>...</happy>` en los transcripts del pipeline Melati, permitiendo busqueda y analisis por tono emocional en archivos largos divididos en clips.
+- Analisis de sentimiento en atencion al cliente: procesar grabaciones de llamadas para detectar enfado o frustracion y priorizar casos con riesgo de escalado, usando los umbrales calibrados para no generar falsos positivos excesivos.
+- Investigacion en linguistica afectiva: comparar la expresividad emocional entre corpus actuados y espontaneos, aprovechando que el modelo se entrena con nueve corpus heterogeneos y publica evaluacion leave-one-corpus-out.
+- Moderacion de contenido en plataformas de audio: detectar clips con tono agresivo o gritos como senal preliminar para revision humana, dado que la emocion "angry" tiene umbral 0,64 y recall del 35 % a 75 % de precision.
+- Monitorizacion de bienestar en entornos sanitarios o de teleasistencia: identificar tristeza o miedo en conversaciones con pacientes, siempre como herramienta de triaje y nunca como diagnostico, con la advertencia de que tristeza y miedo tienen recall bajo.
+- Enriquecimiento de datasets de habla: generar etiquetas emocionales debiles sobre corpus no anotados para preentrenar o filtrar datos antes de una anotacion humana, usando la salida softmax como puntuacion continua.
+- Analisis de contenido audiovisual para medios: segmentar entrevistas o programas por carga emocional y construir indices de intensidad afectiva a lo largo del tiempo.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 7.791 clips held-out que ninguno de los modelos comparados usó en entrenamiento (nEMO, polaco actuado; y la mitad VoxCeleb de NonverbalTTS, entrevistas en inglés):
+Evaluacion sobre 7.791 clips retenidos en los que ninguno de los modelos comparados entreno (nEMO, polaco actuado, y la mitad VoxCeleb de NonverbalTTS, entrevistas en ingles):
 
-| Conjunto held-out | UAR | Exactitud |
+| Conjunto retenido | UAR (este modelo) | Precision (este modelo) |
 |---|---|---|
-| nEMO (polaco, actuado) | 0.559 | 57% |
-| NonverbalTTS, mitad VoxCeleb (inglés, entrevistas) | 0.520 | 66% |
-| Ambos (7.791 clips) | 0.538 | 61% |
-| Referencia: cabeza interna de Melati (incluye corpus no redistribuibles) | 0.557 | no disponible |
+| nEMO | 0,559 | 57 % |
+| NonverbalTTS, mitad VoxCeleb | 0,520 | 66 % |
+| Ambos | 0,538 | 61 % |
 
-Generalización entre corpus (cada corpus evaluado con la cabeza entrenada en los otros ocho): UAR media 0.517.
+Rendimiento de los umbrales por emocion, con precision reponderada a tasas asumidas de podcast:
 
-Umbrales por emoción, optimizados para 75 % de precisión re-ponderada a tasas supuestas de podcast, elegidos en una mitad del held-out y medidos en la otra:
-
-| Emoción | Umbral | Tasa supuesta en podcast | Recall | Precisión a esa tasa |
+| Emocion | Umbral | Tasa asumida en podcast | Recall | Precision a esa tasa |
 |---|---|---|---|---|
-| happy | 0.83 | 15% | 32% | 75% |
-| sad | 0.93 | 5% | 20% | 76% |
-| angry | 0.64 | 5% | 35% | 77% |
-| surprised | 0.3 | 5% | 11% | 81% |
-| fearful | 0.84 | 2% | 3% | 70% |
-| disgusted | sin umbral (sin ejemplos held-out) | 2% | n/a | n/a |
+| happy | 0,83 | 15 % | 32 % | 75 % |
+| sad | 0,93 | 5 % | 20 % | 76 % |
+| angry | 0,64 | 5 % | 35 % | 77 % |
+| surprised | 0,30 | 5 % | 11 % | 81 % |
+| fearful | 0,84 | 2 % | 3 % | 70 % |
+| disgusted | sin umbral | 2 % | no aplica | no aplica |
 
-La model card presenta los resultados de los modelos comparados únicamente en gráficas, sin cifras numéricas en el texto, por lo que no se pueden tabular aquí. No se han publicado resultados de MMLU, HumanEval ni GSM8K: el modelo no es generativo.
+En validacion cruzada dejando un corpus fuera, la UAR media es de 0,517. La version con cinco cabezas del pipeline (Melati-Emotion-Heads), entrenada con 21 corpus incluidos algunos con licencias restrictivas, alcanza 0,550 en los mismos clips retenidos.
 
 ## Requisitos de hardware
 
-- Pesos: encoder de ~637 M parámetros en float16 (unos 1,3 GB) más una cabeza minúscula en float32; el repositorio completo ocupa 1,3 GB.
-- VRAM estimada: 2-3 GB en float16 incluyendo el espectrograma mel de 128 x 3000 y activaciones intermedias; el modelo entra sin problemas en cualquier GPU consumer con 6 GB o más (RTX 3060, 4060, 4070, 4090).
-- GPU de datacenter: T4, L4, A10G, L40S, A100 y H100 son válidas; el cuello de botella es el encoder de 32 capas sobre una ventana fija, no la memoria.
-- CPU: viable, ya que el encoder es de 637 M de parámetros, aunque no se publican medidas de latencia ni throughput en ningún hardware.
-- Coste constante por clip: el encoder de Whisper procesa siempre una ventana de 30 s con padding, así que la latencia no depende de la duración real del audio hasta ese límite.
-- Despliegue: `transformers` con `trust_remote_code=True` y PyTorch es la única vía documentada. No hay soporte publicado para vLLM, TGI, llama.cpp, Ollama ni ONNX Runtime; al usar código propio y una firma de `forward` con `num_frames`, cualquier servidor de inferencia requiere una integración a medida.
-- No se publican cifras de latencia ni de throughput.
+- VRAM estimada: aproximadamente 1,3 GB para los pesos en float16 mas el overhead de activaciones del encoder de Whisper-large-v3; en la practica cabe en cualquier GPU con 4 GB o mas.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060, RTX 4060, RTX 4090 o superiores. Para lotes grandes, A100 o H100 reducen el tiempo por clip.
+- Cabe en GPU consumer: si, incluidas GTX 1660, RTX 3050 y similares con al menos 4 GB de VRAM.
+- Despliegue: transformers con `trust_remote_code=True` es la via documentada; tambien es posible exportar el encoder a ONNX u otros runtimes, aunque no se documenta oficialmente. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al procesar ventanas de 30 s de audio por clip, el coste dominante es el paso del encoder de Whisper-large-v3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Ventana / contexto | Tarea y salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | UAR en clips retenidos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Melati-Emotion-Whisper-Large-V3 | 637.301.288 | Audio fijo de 30 s | SER, 7 clases con umbrales calibrados | Investigación no comercial (`melati-emotion-research`) | Hugging Face, requiere `trust_remote_code` |
-| openai/whisper-large-v3 (modelo base) | ~1.550 M | Audio fijo de 30 s | ASR y traducción, salida de texto | MIT | Hugging Face, `transformers` |
-| emotion2vec+ (referencia citada en la model card, evaluada sobre EmoBox) | no disponible | no disponible | SER con embeddings auto-supervisados | no disponible en la información proporcionada | Hugging Face / repositorios de los autores |
-| Familia wav2vec2-base para SER (p. ej. el checkpoint SUPERB ER) | ~95 M | Audio de pocos segundos | SER, típicamente 4 clases (neutral, happy, angry, sad) | no verificado en esta búsqueda | Hugging Face, `transformers` |
+| Melati-Emotion-Whisper-Large-V3 | 637 M | audio 30 s | 0,538 (ambos conjuntos) | solo investigacion no comercial | Hugging Face |
+| Melati-Emotion-Heads | no disponible | audio 30 s | 0,550 (mismos clips) | no disponible en la informacion | Hugging Face |
+| emotion2vec+ | no disponible | audio variable | fine-tuned en EmoBox, no evaluado en los mismos clips | no disponible | no disponible |
 
-El modelo se distingue de los clasificadores ligeros tipo wav2vec2 por el número de clases (7 frente a 4) y por publicar umbrales y métricas de generalización entre corpus; su desventaja clara es la licencia, mucho más restrictiva que la MIT de Whisper o la de los checkpoints de SUPERB.
+No se dispone de datos de otros clasificadores de emocion (por ejemplo, wav2vec2 fine-tuned en IEMOCAP o RAVDESS) evaluados sobre los mismos clips retenidos, por lo que la comparacion numerica directa no es posible con la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El habla de entrenamiento es mayoritariamente actuada y en seis idiomas (bangla, inglés, francés, italiano, ruso y español); ninguno es malayo, el idioma del mercado donde Melati lo ejecuta, y las etiquetas en podcasts malayos no se han medido contra juicios humanos.
-- Las tasas de prevalencia usadas para calibrar los umbrales (15 % happy, 5 % sad, 5 % angry, 5 % surprised, 2 % fearful) son supuestos, no mediciones.
-- `surprised` y `fearful` se detectan raramente con la precisión objetivo (recall 11 % y 3 % respectivamente); `disgusted` no tiene umbral y nunca se devuelve.
-- Una sola etiqueta por clip: la emoción que cambia dentro del fragmento se promedia, lo que produce etiquetas engañosas en audio largo o con cambios bruscos.
-- El audio se trunca a la ventana de 30 s del encoder de Whisper; los clips más largos no se segmentan automáticamente.
-- Licencia de solo investigación no comercial: cualquier uso en producto, servicio interno con ánimo de lucro o evaluación comercial requiere acuerdo con Scicom; además, parte de los corpus de entrenamiento (EmoV-DB, Expresso) son no comerciales, lo que refuerza la restricción.
-- Riesgo de alucinación de etiqueta: un clasificador siempre devuelve una de las siete clases con una probabilidad; sin aplicar los umbrales, el modelo etiqueta emociones en audio neutro o ruidoso.
-- Sesgo de dominio y de actuación: el rendimiento cae previsiblemente en habla espontánea, con ruido de fondo o con solapamiento de hablantes, situaciones no cubiertas por los corpus de evaluación.
-- El código requiere `trust_remote_code=True`, lo que implica ejecutar Python del autor del repositorio; conviene auditar `melati_emotion.py` antes de desplegarlo.
-- La búsqueda web realizada no devolvió ningún resultado relevante sobre el modelo (solo contenido no relacionado), por lo que no hay fuentes externas que contrasten las cifras de la model card.
+- El entrenamiento es mayoritariamente con habla actuada en seis idiomas y ningun corpus en malayo; en los podcasts malayos donde opera el pipeline, las etiquetas no se han medido contra juicios humanos.
+- Las tasas de emocion asumidas para calibrar los umbrales (15 % alegria, 5 % tristeza, enfado y sorpresa, 2 % miedo y asco) son suposiciones, no mediciones.
+- Sorpresa y miedo se detectan muy raramente a la precision objetivo: recall del 11 % y 3 % respectivamente.
+- El asco no tiene ejemplos retenidos, carece de umbral y nunca se devuelve como etiqueta.
+- Una sola etiqueta por clip: si la emocion cambia dentro del fragmento, se promedia y se pierde la informacion temporal.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si de falsos positivos en la asignacion de etiquetas no neutrales, especialmente en dominios alejados del entrenamiento.
+- Sesgos esperables por la composicion del corpus: predominio de habla actuada, seis idiomas concretos y desequilibrio entre culturas y generos no documentado.
+- Licencia estrictamente de investigacion no comercial; el uso en produccion comercial requiere contacto con el autor.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; conviene auditar `melati_emotion.py` antes de desplegar.
+- La version publica no es la que corre en produccion: las cinco cabezas del pipeline se entrenaron con corpus de licencia restrictiva y no se distribuyen con esta licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3
+- Cabezas de produccion: https://huggingface.co/Scicom-intl/Melati-Emotion-Heads
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Código, entrenamiento y evaluación (Melati): https://github.com/Scicom-AI-Enterprise-Organization/Melati
-- Licencia del modelo: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/blob/main/LICENSE
-- Resultados held-out: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/blob/main/figures/held_out.png
-- Recall a 75 % de precisión: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/blob/main/figures/recall.png
-- Leave-one-corpus-out: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/blob/main/figures/leave_one_out.png
-- Script de umbralización: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/blob/main/melati_emotion.py
-- Paper o publicación técnica: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Codigo, entrenamiento y evaluacion: https://github.com/Scicom-AI-Enterprise-Organization/Melati
+- Figura de evaluacion retenida: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/resolve/main/figures/held_out.png
+- Figura de recall a 75 % de precision: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/resolve/main/figures/recall.png
+- Figura leave-one-corpus-out: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/resolve/main/figures/leave_one_out.png
+- Licencia: https://huggingface.co/Scicom-intl/Melati-Emotion-Whisper-Large-V3/blob/main/LICENSE

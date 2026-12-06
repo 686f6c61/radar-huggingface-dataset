@@ -2,93 +2,100 @@
 
 ## Resumen
 
-GAR-v2-9B es un checkpoint multimodal autocontenido publicado por laolida-w (vinculado al MSALab de la Universidad de Pekín) como artefacto oficial del trabajo *Grasp Any Region v2: Generalist Multimodal Region Experts at Scale*. El modelo parte del backbone Qwen3.5-9B y le añade un mecanismo de comprensión de regiones arbitrarias: el usuario proporciona una imagen junto con una o varias máscaras binarias, y el modelo razona sobre el contenido delimitado por esas máscaras mediante un *Mask Prompt Embedding* y un *16×16 RoI-Aligned Feature Replay*. Con 9.409.634.672 parámetros totales y un repo de 18,8 GB, se distribuye en safetensors bajo licencia Apache 2.0.
+GAR-v2-9B es un modelo multimodal de tipo image-text-to-text desarrollado por el autor laolida-w, asociado al proyecto Grasp Any Region v2 (GAR-v2) del laboratorio MSALab de la Universidad de Pekín. El modelo está especializado en la comprensión de regiones concretas dentro de una imagen: recibe una imagen junto con máscaras binarias que delimitan regiones de interés y genera descripciones, respuestas o análisis centrados en esas regiones. Se construye sobre el backbone Qwen3.5-9B, al que se añade un mecanismo de Mask Prompt Embedding y una técnica de RoI-Aligned Feature Replay con rejilla de 16×16.
 
-La propuesta encaja en la línea de investigación de *region understanding* o *grasp any region*, donde el objetivo es que un VLM no solo describa la imagen completa, sino que responda preguntas centradas en una región concreta (un objeto, una cara, un texto, una zona médica o industrial). Esto es relevante para tareas de inspección visual, anotación asistida y control de calidad, donde el recorte manual o el grounding previo suponen un cuello de botella.
+El modelo resuelve el problema del "region understanding" a escala generalista: en lugar de detectar o segmentar objetos, razona sobre ellos y produce lenguaje natural condicionado a la máscara. Es relevante para tareas de visión por computador que requieren granularidad fina (descripción de partes de objetos, inspección visual, VQA regional) sin entrenar un modelo específico por dominio.
 
-El modelo es muy reciente (creado el 20 de noviembre de 2026) y, en el momento de redactar esta ficha, no acumula descargas ni interacciones en Hugging Face. La información pública disponible se limita a la model card y a la página del proyecto; no se han publicado resultados de benchmarks ni detalles del dataset de entrenamiento.
+Con 9.409.634.672 parámetros (aproximadamente 9,4 mil millones) y un repositorio de 18,8 GB, se distribuye bajo licencia Apache 2.0 en formato safetensors con código personalizado (`custom_code`). El checkpoint incluye su propio runtime (`gar_runtime`) y no se carga mediante `AutoModel` genérico, sino a través del cliente `GARHF` o del plugin `vllm_gar_qwen35`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen3.5-9B, con Mask Prompt Embedding y 16×16 RoI-Aligned Feature Replay (runtime propio `gar_runtime: gar_model.GARModel`) |
+| Arquitectura | Transformer multimodal (backbone Qwen3.5-9B) con Mask Prompt Embedding y RoI-Aligned Feature Replay 16×16 |
 | Parametros totales | 9.409.634.672 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no se mencionan GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 18,8 GB, requiere `trust_remote_code=True`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (con código personalizado `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal que hereda el backbone de Qwen3.5-9B y le incorpora dos piezas específicas para comprensión de regiones. Por un lado, un *Mask Prompt Embedding* que convierte las máscaras binarias de entrada en tokens o embeddings que el modelo puede atender como parte del prompt. Por otro, un mecanismo de *16×16 RoI-Aligned Feature Replay* que realinea las características visuales dentro de cada región delimitada por la máscara, de forma que el decoder recibe información de alta resolución sobre la zona de interés sin necesidad de recortar la imagen. El resultado es un modelo que acepta imagen y máscaras como entradas conjuntas y genera texto condicionado a la región.
+El modelo parte del backbone Qwen3.5-9B y le incorpora dos componentes propios del proyecto GAR: un Mask Prompt Embedding, que codifica las máscaras binarias de entrada como tokens de prompt que condicionan la generación, y un mecanismo de RoI-Aligned Feature Replay con rejilla de 16×16, que alinea las características visuales con las regiones delimitadas por las máscaras para que el modelo atienda específicamente a ellas. El pipeline declarado es image-text-to-text, con soporte conversacional y multimodal.
 
-El paquete incluye su propio runtime (`gar_runtime: gar_model.GARModel`), lo que implica que no se carga con `AutoModel` genérico sino a través del wrapper `GARHF` o del plugin `vllm_gar_qwen35`. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal más allá del mecanismo de regiones descrito.
+No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La model card referencia el paper "Grasp Any Region v2: Generalist Multimodal Region Experts at Scale" (arXiv:2612.03255) como fuente de detalle técnico. El checkpoint se empaqueta con su propio runtime (`gar_runtime: gar_model.GARModel`) y requiere `trust_remote_code=True` para cargarse.
 
 ## Capacidades
 
-- Comprensión de regiones arbitrarias: el modelo recibe una imagen y una o varias máscaras binarias y responde preguntas centradas en la zona delimitada, usando el marcador `<Prompt0>` (y presumiblemente `<Prompt1>`, etc.) para referirse a cada máscara.
-- Generación de texto descriptivo y razonamiento visual sobre la región seleccionada (descripción detallada, atributos, relaciones con el entorno).
-- Procesamiento multimodal imagen-texto con pipeline `image-text-to-text`.
-- Soporte de conversación multi-turno (tag `conversational` en la model card).
-- Integración con vLLM mediante el plugin `vllm_gar_qwen35`, lo que habilita despliegue con servidor compatible con OpenAI.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la model card no declara idiomas.
-- Capacidades de audio o vídeo: no disponible.
+- Comprensión de regiones de imagen: recibe una imagen y una o varias máscaras binarias y genera texto condicionado a esas regiones.
+- Generación de descripciones regionales detalladas (tarea GAR-Cap).
+- Respuesta a preguntas visuales sobre regiones concretas (tarea GAR-VQA).
+- Razonamiento multimodal de tipo conversacional (pipeline image-text-to-text).
+- Capacidades evaluadas en benchmarks de descripción densa y localización (DLC-Bench, ParaDLC, Ferret-Bench, MDVP).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (thinking mode, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inspección visual industrial: el operario o el sistema de visión segmenta la pieza o el defecto con una máscara y el modelo describe el estado de esa región concreta ("describe `<Prompt0>`"), lo que permite generar informes de calidad sin recortar manualmente la imagen.
-- Anotación asistida de datasets: dado un conjunto de máscaras candidatas generadas por un segmentador (SAM, Grounding DINO), GAR-v2-9B puede generar descripciones o respuestas de VQA para cada región, acelerando el etiquetado de corpus de region understanding.
-- Análisis de imágenes médicas o teledetección: con máscaras que delimitan lesiones, órganos o parcelas, el modelo puede responder preguntas localizadas sobre esa región, aprovechando el realineado RoI para preservar detalle.
-- Control de calidad en retail y logística: segmentar el producto o el código en una foto de estantería o paquete y pedir al modelo que verifique atributos (color, texto, integridad) solo en esa región.
-- Asistentes de accesibilidad: el usuario señala una zona de la imagen (o un sistema de visión la delimita) y el modelo describe con detalle qué hay ahí, útil en aplicaciones de lectura de documentos o navegación asistida.
-- Investigación en VLM: como checkpoint de referencia para experimentos de *grasp any region*, comparando el efecto del Mask Prompt Embedding y del 16×16 RoI-Aligned Feature Replay frente a baselines que recortan la imagen.
-- Integración en pipelines con vLLM: al existir un plugin `vllm_gar_qwen35`, se puede desplegar como servicio compatible con la API de OpenAI para servir consultas región-texto a escala dentro de un producto.
+- Descripción regional en inspección visual industrial: dado un producto fotografiado y una máscara sobre una zona concreta, el modelo genera una descripción detallada de esa zona para detectar defectos o anomalías, aprovechando su especialización en region understanding.
+- Anotación asistida de datasets: el modelo puede generar descripciones densas de regiones delimitadas por máscaras, acelerando la creación de datos de captioning regional para entrenar otros modelos.
+- VQA sobre documentos o capturas: con una máscara sobre una tabla o un campo concreto de una imagen, el modelo responde preguntas sobre ese contenido sin necesidad de procesar toda la imagen como foco principal.
+- Análisis de imágenes médicas o científicas: la capacidad de condicionar la generación a una región permite describir hallazgos localizados en una imagen, útil como apoyo a la revisión experta (con supervisión humana).
+- Asistentes de accesibilidad: descripción detallada de partes específicas de una imagen a petición del usuario, seleccionando la región mediante una máscara generada por la interfaz.
+- Investigación en multimodalidad: punto de partida para experimentos de region understanding y comparación con otros enfoques de grounding, al estar publicado con licencia Apache 2.0 y código de inferencia incluido.
+- Moderación de contenido visual: análisis de regiones concretas de una imagen para clasificar o describir elementos delimitados, integrable en pipelines con el plugin `vllm_gar_qwen35`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card:
+
+| Benchmark | GAR-v2-9B |
+|---|---|
+| GAR-VQA | 75.0 |
+| GAR-Cap | 75.0 |
+| DLC-Bench | 67.9 |
+| ParaDLC | 58.2 |
+| Ferret-Bench | 41.7 |
+| MDVP Macro | 114.4 |
+| 11-General Avg. (Δ Base) | 73.1 (−8.6) |
+
+El promedio general de 73.1 supone una caída de 8,6 puntos respecto al modelo base en las 11 tareas generales evaluadas, lo que indica que la especialización en region understanding se obtiene a costa de cierto rendimiento generalista. No se proporcionan comparaciones numéricas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: en torno a 19-20 GB solo para los pesos (9,4 B de parámetros × 2 bytes), más overhead de activaciones, caché KV y el runtime propio. En la práctica, se recomienda un mínimo de 24 GB de VRAM para FP16 con contexto corto.
-- Cuantización: no se ofrecen pesos cuantizados oficiales (ni GGUF, ni AWQ, ni GPTQ) en la información disponible; habría que cuantizar a 8 bits (~10 GB) o 4 bits (~5-6 GB) por cuenta propia, con el riesgo de romper el runtime personalizado.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para producción; RTX 4090 (24 GB) para FP16 en contextos moderados; RTX 3090 (24 GB) con margen ajustado.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 en FP16 si el contexto y el número de máscaras son moderados; en GPUs de 16 GB o menos requeriría cuantización no oficial.
-- Opciones de despliegue: el paquete incluye `inference/hf_inference.py` con la clase `GARHF` (Transformers + `trust_remote_code=True`); para serving de alto rendimiento se indica el plugin `vllm_gar_qwen35`. No se menciona soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 19-20 GB solo para pesos, más overhead de activaciones y del runtime personalizado; se recomienda al menos 24 GB.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para fp16 con margen ajustado.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en fp16 con cuidado del overhead; en GPUs de 16 GB requeriría cuantización, para la cual no se documentan formatos.
+- Opciones de despliegue: cliente propio `inference/hf_inference.py` con `GARHF`, o el plugin `vllm_gar_qwen35` para vLLM. No se indica soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GAR-v2-9B | 9,4 B | no disponible | VLM con comprensión de regiones vía máscaras (Qwen3.5-9B + RoI replay) | Apache 2.0 | Hugging Face, runtime propio |
-| Qwen3.5-9B (backbone) | ~9 B | no disponible | VLM generalista imagen-texto | no disponible en esta ficha | Hugging Face |
-| Qwen2.5-VL-7B | ~7 B | 128k (según ficha pública de Qwen) | VLM generalista con grounding por bounding boxes | Apache 2.0 | Hugging Face, vLLM, etc. |
-| Molmo / Molmo-7B-D | ~7 B | no disponible | VLM con pointing y regiones | Apache 2.0 (variantes) | Hugging Face |
+No se dispone en la información proporcionada de datos numéricos de modelos comparables de la misma categoría (region understanding multimodal de ~9B). Como referencia estructural, el modelo se construye sobre Qwen3.5-9B, por lo que hereda su escala, pero no se aportan cifras de parámetros, contexto ni rendimiento de alternativas.
 
-La comparación directa con alternativas de *region understanding* es limitada porque la información pública de GAR-v2-9B no incluye métricas. Frente a Qwen2.5-VL o Molmo, la diferencia clave es la entrada explícita de máscaras binarias y el realineado RoI 16×16, que apunta a un uso más quirúrgico de la región que el grounding por cajas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| GAR-v2-9B | 9,4B | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad frente a baselines, lo que desaconseja adoptarlo en producción sin una evaluación propia.
-- Runtime propietario: requiere `trust_remote_code=True` y el paquete `gar_runtime`; no funciona con `AutoModel` estándar, lo que complica la integración y la auditoría de seguridad.
-- Sin cuantizaciones oficiales: desplegarlo en GPUs de consumo o en entornos con VRAM limitada exige cuantizar por cuenta propia, con riesgo de degradar el mecanismo de regiones.
-- Idiomas no declarados: se desconoce si el modelo mantiene el multilingüismo del backbone Qwen3.5 o si el entrenamiento de regiones lo ha reducido al inglés.
-- Riesgo de alucinación: como todo VLM, puede describir contenido que no está en la región delimitada, especialmente si la máscara es ambigua o el objeto está ocluido.
-- Dependencia de la calidad de las máscaras: el rendimiento está condicionado por el segmentador que genere las máscaras; máscaras ruidosas o mal alineadas degradan la respuesta.
-- Modelo muy reciente y sin tracción: 0 descargas y 0 likes en el momento de la ficha, sin issues ni discusión pública que permitan anticipar problemas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias del backbone Qwen3.5 y de los datos de entrenamiento, no detalladas en la model card.
-- Sin información sobre sesgos: no se documentan evaluaciones de sesgo demográfico, geográfico o cultural.
+- El promedio general cae 8,6 puntos respecto al modelo base, lo que sugiere degradación en tareas generales no centradas en regiones.
+- Requiere entrada de máscaras binarias además de la imagen; no funciona como un VLM genérico sin ese condicionamiento.
+- No se carga con `AutoModel` genérico: exige `trust_remote_code=True` y el runtime propio, lo que añade riesgo de seguridad y complejidad de integración.
+- No se documentan sesgos conocidos, idiomas soportados ni comportamiento ante entradas fuera de distribución.
+- Riesgo de alucinación inherente a los modelos generativos multimodales; no se aportan métricas de fidelidad factual.
+- La licencia Apache 2.0 permite uso comercial, pero el código personalizado debe auditarse antes de llevarlo a producción.
+- No se especifican requisitos de cuantización ni soporte en frameworks estándar, lo que limita el despliegue en entornos con restricciones de memoria.
+- Modelo con muy pocas descargas (82) y sin likes en el momento de la consulta: ecosistema de validación externa reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/laolida-w/GAR-v2-9B
-- Página del proyecto: https://msalab-pku.github.io/projects/Grasp-Any-Region-v2/
-- Colección en Hugging Face: https://huggingface.co/collections/laolida-w/grasp-any-region-v2-6b002a71be1352a0fb2ccbd4
-- Repositorio de inferencia: `inference/hf_inference.py` dentro del repo del modelo
-- Plugin vLLM: `vllm_gar_qwen35` (referenciado en la model card)
+- Hugging Face: https://huggingface.co/laolida-w/GAR-v2-9B
+- Paper: https://arxiv.org/abs/2612.03255
+- Project page: https://msalab-pku.github.io/projects/Grasp-Any-Region-v2/
+- Colección: https://huggingface.co/collections/laolida-w/grasp-any-region-v2-6b002a71be1352a0fb2ccbd4

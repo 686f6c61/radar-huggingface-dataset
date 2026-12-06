@@ -5,7 +5,7 @@
   "author": "ponzles",
   "url": "https://huggingface.co/ponzles/Qwen4-35B-A3B-DFlash2-Q4_K_M-MIX-GGUF",
   "created_at": "2026-12-05T02:27:13.000Z",
-  "updated_at": "2026-12-05T02:28:52.000Z",
+  "updated_at": "2026-12-05T05:37:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,13 +28,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 2826,
   "trending_score": 0,
   "parameters": 395158784,
   "parameters_human": "395.2M",
-  "storage_bytes": 1278581728,
-  "storage_human": "1.3 GB",
+  "storage_bytes": 1733437600,
+  "storage_human": "1.7 GB",
   "context_length": 1048576,
   "base_model": "RadixArk/Qwen4-35B-A3B-Dflash2",
   "formats": [
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ponzles/Qwen4-35B-A3B-DFlash2-FP4-GGUF",
+  "renamed_at": "2026-12-06T11:03:02.963Z",
   "benchmarks": [],
   "sources": []
 }

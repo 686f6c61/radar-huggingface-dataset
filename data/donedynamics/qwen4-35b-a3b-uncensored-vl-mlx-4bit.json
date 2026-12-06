@@ -5,7 +5,7 @@
   "author": "donedynamics",
   "url": "https://huggingface.co/donedynamics/Qwen4-35B-A3B-Uncensored-VL-MLX-4bit",
   "created_at": "2026-12-05T12:33:08.000Z",
-  "updated_at": "2026-12-05T13:23:21.000Z",
+  "updated_at": "2026-12-05T17:13:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

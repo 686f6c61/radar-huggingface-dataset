@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Tarn German PII GLiNER es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de datos personales identificables (PII) en textos en aleman. Lo desarrolla Syntriq Labs y se presenta como un *fine-tune* de `urchade/gliner_multi_pii-v1`, el modelo por defecto del reconocedor GLiNER de Microsoft Presidio. Su proposito es sustituir ese modelo base en pipelines de anonimizacion en aleman con una mejora sustancial de precision y exhaustividad, incluyendo identificadores administrativos alemanes especificos (Steuer-ID, Sozialversicherungsnummer, Lebensversicherungsnummer, matricula de vehiculo, numero de colegiado medico, entre otros).
+Tarn German PII GLiNER es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección de datos personales identificables (PII) en textos en alemán. Lo desarrolla Syntriq Labs y se distribuye como un fine-tune de `urchade/gliner_multi_pii-v1`, el modelo que Presidio utiliza por defecto en su reconocedor GLiNER. Su propósito es sustituir ese modelo base en pipelines de anonimización en alemán con una mejora sustancial de precisión, incluyendo identificadores administrativos alemanes que el modelo original no cubre bien.
 
-El modelo emplea la arquitectura GLiNER, un esquema de NER zero-shot basado en un encoder transformer que puntua pares (entidad, etiqueta) sobre una ventana de texto, sin depender de una lista fija de clases. Cuenta con 288.949.504 parametros y un limite de lectura de 384 palabras por inferencia, por lo que los textos largos deben trocearse en ventanas solapadas, tal como hace el reconocedor de Presidio.
+El modelo emplea la arquitectura GLiNER (Generalist and Lightweight Named Entity Recognition), un enfoque de NER de tipo zero-shot que permite definir las etiquetas de entidad mediante prompts en lenguaje natural en tiempo de inferencia, sin necesidad de reentrenar. Cuenta con 288.949.504 parámetros y una ventana de lectura de 384 palabras por pasada, por lo que los textos largos deben dividirse en fragmentos solapados.
 
-Es relevante ahora porque la mayoria de herramientas de anonimizacion (Presidio incluido) dependen de modelos multilingues genericos que rinden de forma irregular en aleman, especialmente con identificadores nacionales. Este modelo se entrena especificamente para 19 etiquetas de PII en aleman y publica una comparativa frente al modelo base en un benchmark sintetico propio.
+Su relevancia actual radica en el cumplimiento del RGPD en entornos germanoparlantes: detecta no solo entidades genéricas (persona, correo, teléfono, dirección), sino también identificadores fiscales, de seguridad social, sanitarios y de vehículos propios del sistema administrativo alemán. La licencia Apache-2.0 facilita su integración en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER (encoder transformer con puntuacion de pares entidad-etiqueta, NER zero-shot) |
+| Arquitectura | GLiNER (NER zero-shot basado en encoder transformer con capas de span) |
 | Parametros totales | 288.949.504 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 384 palabras por ventana de inferencia |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | 384 palabras por ventana de lectura |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/ONNX) |
 | Idiomas soportados | aleman (de) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Libreria | gliner |
-| Pipeline | token-classification |
 | Modelo base | urchade/gliner_multi_pii-v1 (revision 1fcf13e8) |
-| Tamano del repositorio | 1,2 GB |
-| Dataset de entrenamiento | 49.350 documentos sinteticos en aleman (syntriq/german-pii-benchmark) |
+| Libreria | gliner |
+| Tamano del repo | 1.2 GB |
+| Pipeline | token-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `urchade/gliner_multi_pii-v1` y conserva el esquema GLiNER: un encoder transformer que recibe el texto y un conjunto de etiquetas en lenguaje natural, y produce puntuaciones de similitud para cada par (span, etiqueta). Esto permite definir entidades en tiempo de inferencia sin reentrenar, algo que Presidio aprovecha para mapear etiquetas a tipos de entidad reconocidos por su `AnalyzerEngine`.
+El modelo parte de `urchade/gliner_multi_pii-v1` y conserva su arquitectura GLiNER: un encoder transformer que codifica conjuntamente el texto y las etiquetas de entidad proporcionadas como prompts, seguido de capas de predicción de spans que determinan los límites de cada entidad. Esta formulación permite definir entidades en tiempo de inferencia mediante listas de etiquetas, sin reentrenamiento, y es la que emplea la integración GLiNER de Microsoft Presidio.
 
-El *fine-tune* se realizo sobre 49.350 documentos sinteticos en aleman, troceados en ventanas de 200 palabras, aplicando las 19 etiquetas en cada ventana. Se entreno durante 1 epoca con learning rate de 1e-5 para el encoder y 5e-5 para las capas de spans, con un ancho maximo de span de 16 palabras. El checkpoint y el umbral (0,5) se seleccionaron sobre el *split* de validacion. Las 19 etiquetas cubren: persona, correo electronico, telefono, direccion, fecha de nacimiento, IBAN, tarjeta de credito, IP, numero de cliente, Steuer-ID, Steuernummer, numero de seguridad social, numero de seguro de salud, numero de documento de identidad, numero de pasaporte, numero de carnet de conducir, matricula de vehiculo, numero de colegiado medico (LANR) y numero de consulta medica (BSNR).
+El fine-tune se realizó sobre 49.350 documentos sintéticos en alemán, procesados en ventanas de 200 palabras con las 19 etiquetas de prompt en cada ventana. Se entrenó durante 1 época con learning rate de 1e-5 para el encoder y 5e-5 para las capas de span, con un ancho máximo de span de 16 palabras. El checkpoint y el umbral de decisión (0,5) se seleccionaron sobre el split de validación. Las 19 etiquetas cubiertas son: person, email address, phone number, address, date of birth, iban, credit card number, ip address, customer number, tax identification number, tax number, social security number, health insurance number, identity card number, passport number, driver's license number, license plate number, doctor number y medical practice number.
 
 ## Capacidades
 
-- Deteccion de PII en textos en aleman mediante NER zero-shot con etiquetas definidas en inferencia.
-- Reconocimiento de 19 tipos de entidad, incluidos identificadores administrativos alemanes especificos (Steuer-ID, Steuernummer, Sozialversicherungsnummer, Krankenversicherungsnummer, Personalausweisnummer, Reisepassnummer, Fuehrerscheinnummer, KFZ-Kennzeichen, LANR, BSNR).
-- Integracion directa con Microsoft Presidio mediante `GLiNERRecognizer` y mapeo de etiquetas a tipos de entidad de Presidio.
-- Sustitucion en una linea del modelo por defecto de Presidio (`urchade/gliner_multi_pii-v1`), manteniendo las mismas *prompts* y la misma libreria.
-- Procesamiento por ventanas solapadas para textos largos (limite de 384 palabras por ventana).
-- No soporta tool calling, agentes, vision, audio ni modo *thinking*; es un modelo puramente de clasificacion de tokens.
-- Las etiquetas fuera de las 19 entrenadas no estan afinadas y revierten al comportamiento del modelo base.
+- Detección de PII en alemán mediante 19 etiquetas de prompt predefinidas (persona, correo, teléfono, dirección, fecha de nacimiento, IBAN, tarjeta de crédito, IP, número de cliente).
+- Detección de identificadores administrativos alemanes: Steuer-ID (tax identification number), Steuernummer (tax number), número de seguridad social, número de seguro sanitario, número de DNI, pasaporte, permiso de conducir, matrícula, número de colegiado médico (LANR) y número de consulta médica (BSNR).
+- NER zero-shot con etiquetas definidas en tiempo de inferencia, heredado del modelo base.
+- Integración directa con Microsoft Presidio mediante `GLiNERRecognizer`, con mapeo de etiquetas a tipos de entidad de Presidio.
+- Salida de spans con puntuación de confianza, ajustable mediante umbral (0,5 por defecto).
+- Procesamiento por ventanas solapadas para textos largos (ventana de 384 palabras).
+- No soporta tool calling, agentes ni capacidades multimodales: es un modelo de clasificación de tokens.
 
 ## Casos de uso
 
-- **Anonimizacion de documentos legales y administrativos en aleman**: el modelo detecta Steuer-ID, Steuernummer y numeros de seguridad social que los modelos multilingues genericos suelen pasar por alto; se integra en un pipeline Presidio que sustituye las entidades por placeholders antes de almacenar o compartir el texto.
-- **Cumplimiento del RGPD en *pipelines* de datos**: como paso previo a la ingesta de textos en sistemas analiticos, se ejecuta el reconocedor sobre cada documento para enmascarar PII y dejar trazabilidad de los tipos de entidad encontrados.
-- **Redaccion de historiales clinicos**: con las etiquetas LANR (numero de colegiado medico) y BSNR (numero de consulta), el modelo permite enmascarar identificadores de profesionales y centros sanitarios en informes medicos antes de usarlos en investigacion.
-- **Preprocesamiento de *corpus* para entrenamiento de modelos**: se aplica sobre grandes volumenes de texto aleman para eliminar PII antes de que el *corpus* se use en *fine-tuning*, reduciendo el riesgo de memorizacion de datos personales.
-- **Atencion al cliente automatizada**: en un *chatbot* o sistema de ticketing en aleman, el modelo filtra la conversacion antes de registrarla o enviarla a un proveedor externo, enmascarando nombres, direcciones, IBAN y telefonos.
-- **Auditoria de ficheros y bases de datos**: se ejecuta como *scanner* sobre exportaciones de texto para localizar columnas o documentos con PII no declarada, usando las puntuaciones por entidad para priorizar revisiones manuales.
-- **Sustitucion directa en despliegues Presidio existentes**: organizaciones que ya usan el reconocedor GLiNER de Presidio solo necesitan cambiar `model_name` y el mapeo de etiquetas para obtener el modelo afinado en aleman, sin reescribir el pipeline.
+- Anonimización de documentos antes de enviarlos a servicios LLM externos: el modelo detecta y enmascara identificadores fiscales, sanitarios y de seguridad social en contratos, facturas y expedientes, reduciendo el riesgo de transferencia de datos personales fuera del perímetro RGPD.
+- Integración en pipelines de Presidio para cumplimiento del RGPD: se sustituye el reconocedor GLiNER por defecto por este fine-tune mediante una línea de configuración, manteniendo el resto del `AnalyzerEngine` y añadiendo un pipeline de spaCy en alemán.
+- Redacción de historiales clínicos: detección de nombres de pacientes, números de seguro sanitario, LANR y BSNR en informes médicos antes de su archivo o compartición con terceros.
+- Preparación de datasets para entrenamiento: anonimización previa de corpus en alemán (correos, tickets, transcripciones) para evitar memorización de PII en modelos posteriores.
+- Cumplimiento en banca y seguros: detección de IBAN, números de tarjeta y números de cliente en comunicaciones y formularios antes de su almacenamiento o análisis.
+- Gestión documental en administración pública: localización de números de identificación fiscal y de documento de identidad en expedientes digitalizados, con ventanas solapadas para documentos de varias páginas.
+- Enmascaramiento en logs y sistemas de soporte: filtrado de correos, teléfonos e IPs en registros de aplicaciones germanoparlantes antes de su agregación o envío a herramientas de observabilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el benchmark sintetico `syntriq/german-pii-benchmark`, con umbral 0,5 calibrado en validacion, ventanas de 1.000 caracteres con solapamiento de 300 y las mismas 19 *prompts* para ambos modelos:
+Resultados sobre el benchmark sintético `syntriq/german-pii-benchmark`, con umbral 0,5 calibrado en validación, ventanas de 1.000 caracteres con solapamiento de 300 y las mismas 19 etiquetas para ambos modelos:
 
 | Modelo | Masked recall | Masked precision | Strict F1 |
 |---|---|---|---|
 | syntriq/tarn-german-pii-gliner-base | 0,997 | 0,997 | 0,991 |
 | urchade/gliner_multi_pii-v1 | 0,892 | 0,875 | 0,687 |
 
-El propio autor advierte que el benchmark es sintetico y que los valores de los identificadores provienen de los mismos generadores que los datos de entrenamiento, por lo que los resultados en documentos reales seran inferiores. No se han publicado resultados en benchmarks independientes (p. ej. MMLU, HumanEval) porque no aplican a esta tarea.
+El propio autor advierte que el benchmark es sintético y que los valores de los identificadores provienen de los mismos generadores que los datos de entrenamiento, por lo que el rendimiento en documentos reales será inferior a estas cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1,2 GB de pesos, mas overhead del runtime; en la practica cabe en cualquier GPU con 4 GB o mas.
-- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB de pesos, holgadamente dentro de GPUs de consumo.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para alto throughput en servidor, A100 o H100 no son necesarias pero permiten mayor paralelismo por lote.
-- Cabe en GPU de consumo: si, incluidas GPUs de gama baja y, con cuantizacion, en CPU.
-- Opciones de despliegue: libreria `gliner` (via `GLiNER.from_pretrained`), Microsoft Presidio con `GLiNERRecognizer`, y exportacion a ONNX si el runtime lo soporta; no se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB de pesos más overhead de activaciones; en fp16 en torno a 0,6 GB.
+- Cabe holgadamente en cualquier GPU consumer con 4 GB o más (RTX 3050, RTX 4060, RTX 4090) e incluso en CPU para volúmenes moderados.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para procesamiento por lotes de grandes volúmenes documentales.
+- Despliegue mediante la librería `gliner` (carga directa con `GLiNER.from_pretrained`) o a través de Microsoft Presidio con `GLiNERRecognizer`.
+- No se documentan opciones GGUF, llama.cpp, Ollama, vLLM ni TGI para este modelo; el formato disponible es safetensors con la librería gliner.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento en aleman (benchmark del autor) |
+| Modelo | Parametros | Contexto | Strict F1 (benchmark alemán) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| syntriq/tarn-german-pii-gliner-base | 288,9 M | 384 palabras | Apache-2.0 | GLiNER afinado, 19 etiquetas de PII en aleman | Strict F1 0,991 |
-| urchade/gliner_multi_pii-v1 | no disponible | 384 palabras | Apache-2.0 (segun modelo base) | GLiNER multilingue de PII, modelo por defecto de Presidio | Strict F1 0,687 |
-| Modelos NER de spaCy en aleman (p. ej. `de_core_news_lg`) | no disponible | limitado por el pipeline | MIT | NER supervisado con clases fijas (PER, LOC, ORG, MISC) | no disponible; no cubre identificadores administrativos |
+| syntriq/tarn-german-pii-gliner-base | 288,9 M | 384 palabras | 0,991 | Apache-2.0 | Hugging Face |
+| urchade/gliner_multi_pii-v1 | no disponible en la información | 384 palabras | 0,687 | no disponible en la información | Hugging Face |
+| Otros modelos NER alemanes (spaCy, XLM-R) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa solo es posible frente al modelo base, que es el unico con el que el autor publica mediciones. Frente a NER clasico de spaCy, la diferencia clave es que GLiNER permite definir etiquetas en inferencia y cubre identificadores que los esquemas fijos no contemplan.
+La comparación directa solo es posible con el modelo base, ya que el autor no publica comparaciones con otros detectores de PII en alemán. La ventaja principal frente al base es la cobertura de identificadores administrativos alemanes y una mejora de 0,304 puntos de F1 estricto en el benchmark sintético.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos sinteticos: el rendimiento en documentos reales sera inferior al del benchmark, que el propio autor califica de optimista.
-- Solo aleman: no se ha entrenado ni evaluado en otros idiomas.
-- La deteccion no equivale a anonimizacion legal: el modelo identifica entidades, pero el cumplimiento del RGPD requiere revision humana y controles adicionales.
-- Las etiquetas fuera de las 19 entrenadas no estan afinadas y revierten al comportamiento del modelo base, con calidad no garantizada.
-- Limite de 384 palabras por ventana: textos mas largos requieren troceado con solapamiento, lo que puede duplicar detecciones en los bordes si no se gestiona.
-- Riesgo de falsos negativos en identificadores con formatos no vistos durante el entrenamiento sintetico.
-- Riesgo de alucinacion de entidades: como todo modelo de puntuacion, puede marcar spans que no son PII con puntuaciones altas segun el umbral elegido.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `urchade/gliner_multi_pii-v1`.
-- Sin descargas ni *likes* en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- Entrenado exclusivamente con datos sintéticos: el rendimiento en documentos reales será inferior al del benchmark, y el propio autor lo advierte explícitamente.
+- Solo soporta alemán; no se ha entrenado para otros idiomas.
+- Solo cubre las 19 etiquetas documentadas; cualquier otro prompt recae en el comportamiento del modelo base, con calidad no garantizada.
+- La detección no equivale a anonimización legal: el modelo identifica entidades, pero el cumplimiento del RGPD requiere revisión humana y un proceso de enmascaramiento verificable.
+- Ventana de lectura de 384 palabras: los textos largos deben fragmentarse con solapamiento, lo que puede generar duplicados o entidades cortadas en los límites si no se gestiona correctamente.
+- Riesgo de falsos positivos y negativos en identificadores con formatos ambiguos o mal formados (por ejemplo, IBAN con errores tipográficos).
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a variaciones dialectales o texto informal.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda conservar la atribución y revisar la licencia del modelo base.
+- No dispone de cuantizaciones publicadas ni soporte documentado para motores de inferencia de alto rendimiento como vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/syntriq/tarn-german-pii-gliner-base
 - Modelo base: https://huggingface.co/urchade/gliner_multi_pii-v1
 - Dataset de benchmark: https://huggingface.co/datasets/syntriq/german-pii-benchmark
-- Repositorio GLiNER: https://github.com/urchade/GLiNER
-- Microsoft Presidio: https://github.com/microsoft/presidio
-- Imagen de comparativa de benchmark: https://huggingface.co/syntriq/tarn-german-pii-gliner-base/resolve/main/assets/benchmark.png
+- Repositorio de código, script de evaluación y demo: https://github.com/Syntriq-GmbH/tarn
+- Imagen de comparación de benchmarks: https://huggingface.co/syntriq/tarn-german-pii-gliner-base/resolve/main/assets/benchmark.png

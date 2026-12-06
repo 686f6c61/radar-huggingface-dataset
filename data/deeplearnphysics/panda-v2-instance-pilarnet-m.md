@@ -2,84 +2,86 @@
 
 ## Resumen
 
-`panda-v2-instance.pilarnet-m` es un modelo de segmentación de instancias para física de partículas desarrollado por DeepLearnPhysics. Se construye sobre el codificador `panda-v2.pilarnet-m`, preentrenado en el conjunto de datos PILArNet-M, y añade una cabeza de detección para producir instancias (partículas individuales) a partir de nubes de puntos tridimensionales generadas por detectores de tiempo de proyección (TPC) de argón líquido. El modelo forma parte del detector Panda V2 (`panda-detector-v2m1`) y se ha ajustado con LoRA de rango 16 sobre el codificador, junto con la cabeza, usando 1 millón de eventos etiquetados de PILArNet-M.
+panda-v2-instance.pilarnet-m es un modelo de segmentación de instancias por punto (point-cloud instance segmentation) desarrollado por DeepLearnPhysics para procesar eventos del detector de partículas Panda V2 (`panda-detector-v2m1`). El modelo parte de un encoder `panda-v2.pilarnet-m` preentrenado sobre el conjunto PILArNet-M y se adapta mediante LoRA de rango 16, con un cabezal de segmentación afinado sobre 1 millón de eventos etiquetados. Los pesos publicados corresponden al mejor checkpoint de validación del run `panda-v2-lar-n1m-fp16` y son los que se evalúan en el artículo asociado.
 
-El modelo resuelve una tarea central en el análisis de datos de experimentos como DUNE o ProtoDUNE: identificar y separar las trazas de partículas cargadas que se cruzan en el volumen sensible del detector. A diferencia de los enfoques tradicionales de reconstrucción, que dependen de algoritmos geométricos y de umbrales, este modelo aprende a agrupar puntos de la nube en instancias de forma diferenciable, lo que facilita su integración en pipelines de reconstrucción basados en aprendizaje profundo.
+El modelo tiene 60.427.164 parámetros totales y se distribuye en formato safetensors dentro de la librería `pimm` (particle imaging models), con un tamaño de repositorio de 0.2 GB. No es un modelo de lenguaje: no genera texto ni mantiene conversaciones, sino que asigna identificadores de instancia, clases y confianzas a cada punto de una nube de puntos procedente de un evento físico.
 
-La relevancia actual del modelo radica en su carácter abierto (pesos en safetensors, integración con la librería `pimm`) y en su tamaño contenido (60,4 millones de parámetros, 0,2 GB), lo que permite desplegarlo en GPU de gama alta convencional. No obstante, la información pública disponible es muy limitada: no se especifican licencia, idiomas ni resultados de benchmarks en la model card.
+Su relevancia actual radica en la aplicación de técnicas de foundation models y adaptación eficiente (LoRA) a física de partículas, en la línea del trabajo "Panda Diplomacy: Sensor-level Representation Learning across High-Energy and Nuclear Physics". Es una pieza especializada para pipelines de análisis de detectores, no una herramienta de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal sobre nubes de puntos (point-cloud) con codificador `panda-v2.pilarnet-m` y cabeza de segmentación de instancias; adaptación LoRA de rango 16 |
+| Arquitectura | Encoder de nube de puntos (Panda V2, `panda-v2.pilarnet-m`) con cabezal de segmentación de instancias; adaptación LoRA de rango 16 |
 | Parametros totales | 60.427.164 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo sobre nubes de puntos, no textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
-| Licencia | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo sobre nubes de puntos, no secuencial) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el run de referencia es fp16) |
+| Idiomas soportados | No aplica (no es un modelo de lenguaje) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Libreria | pimm |
-| Tamano del repositorio | 0,2 GB |
-| Entrada | Nubes de puntos 3D de eventos de detector TPC |
-| Salida | Instancias segmentadas (partículas) |
+| Libreria de inferencia | pimm |
+| Dataset de entrenamiento | DeepLearnPhysics/PILArNet-M (1M eventos etiquetados para el fine-tuning) |
+| Detector objetivo | Panda V2 (`panda-detector-v2m1`) |
+| Backend de atencion | FlashAttention por defecto; `attention_backend="torch"` en GPUs sin FlashAttention |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos etapas: un codificador de nubes de puntos (`panda-v2.pilarnet-m`) preentrenado en PILArNet-M, y una cabeza de segmentación de instancias que produce las máscaras de partículas. Sobre el codificador se aplica una adaptación LoRA de rango 16, lo que reduce el número de parámetros entrenables y permite un ajuste fino eficiente. El conjunto de ajuste consta de 1 millón de eventos etiquetados de PILArNet-M, y los pesos publicados corresponden al mejor checkpoint de validación del run `panda-v2-lar-n1m-fp16`, evaluado sobre el split de test del artículo asociado.
+El modelo sigue un esquema de dos fases. Primero se dispone de un encoder preentrenado sobre PILArNet-M (`panda-v2.pilarnet-m`), que aprende representaciones a nivel de sensor para eventos de física de altas energías y nuclear. Sobre ese encoder se aplica una adaptación LoRA de rango 16 y se entrena conjuntamente con el cabezal de segmentación de instancias sobre 1 millón de eventos etiquetados de PILArNet-M. El resultado es un modelo que produce, para cada punto de la nube, un identificador de instancia, una clase y una confianza, según el método `postprocess` de la API `pimm`.
 
-No se dispone de información detallada sobre la composición exacta del dataset, el número de tokens (no aplica, al tratarse de nubes de puntos), ni sobre si se emplearon técnicas de RLHF o DPO (no aplicables en este dominio). La model card menciona el uso de FlashAttention en GPU compatibles y la posibilidad de usar el backend `torch` en GPUs sin soporte de FlashAttention, lo que sugiere que el codificador incorpora mecanismos de atención sobre los puntos. No se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
+El pipeline de inferencia requiere preprocesar las entradas con las transformaciones de evaluación definidas en `configs/panda/v2/pilarnet-m/instance-panda-v2m1-0a-lora.py` del repositorio `particle-imaging-models`. El modelo se ejecuta en fp16 en el run de referencia y admite selección de backend de atención para GPUs sin FlashAttention. No se detalla en la información disponible el número total de tokens ni la composición completa del dataset más allá de PILArNet-M, ni si hubo etapas de RLHF o DPO (no aplicables en este dominio).
 
 ## Capacidades
 
-- Segmentación de instancias en nubes de puntos 3D procedentes de detectores TPC de argón líquido.
-- Identificación y separación de trazas de partículas individuales en eventos con múltiples partículas.
-- Integración con la librería `pimm` mediante `pimm.from_pretrained`.
-- Ejecución en GPU con backend FlashAttention o `torch` según disponibilidad.
-- Adaptación LoRA de rango 16 sobre el codificador, lo que permite ajustes posteriores con coste reducido.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo específico de visión 3D para física de partículas.
+- Segmentación de instancias por punto sobre nubes de puntos de eventos del detector Panda V2.
+- Asignación de clase e identificador de instancia a cada punto, con puntuaciones de confianza.
+- Extracción de representaciones a nivel de sensor mediante el encoder preentrenado.
+- Adaptación eficiente mediante LoRA, lo que permite reutilizar el encoder base en tareas derivadas.
+- Ejecución en GPU con backend de atención configurable (FlashAttention o `torch`).
+- Integración con la librería `pimm` mediante `from_pretrained` y `postprocess`.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Reconstrucción de eventos en experimentos de argón líquido: el modelo separa las trazas de partículas cargadas en un evento TPC, lo que permite reconstruir vértices e identificar partículas individuales en análisis de oscilación de neutrinos.
-- Etiquetado automático de datos de simulación: se puede usar para generar máscaras de instancias sobre eventos simulados de PILArNet-M y comparar con la verdad fundamental, acelerando la validación de pipelines de reconstrucción.
-- Preprocesado para clasificación de partículas: las instancias segmentadas se pueden pasar a un clasificador posterior (por ejemplo, para distinguir electrones, muones o piones) en un pipeline de dos etapas.
-- Control de calidad en detectores: la segmentación permite detectar eventos con trazas solapadas o mal reconstruidas, útiles para monitorizar el rendimiento del detector en línea.
-- Ajuste fino con LoRA sobre nuevos datos: gracias a la adaptación LoRA de rango 16, un grupo puede reentrenar el modelo sobre datos de un detector concreto con recursos moderados.
-- Investigación en métodos de aprendizaje profundo para física de partículas: sirve como referencia reproducible para comparar arquitecturas de segmentación de instancias en nubes de puntos.
-- Despliegue en GPU de gama alta para inferencia por lotes: con 60,4 millones de parámetros y 0,2 GB de pesos, cabe en GPUs como RTX 4090 o A100 para procesar lotes de eventos.
+- Reconstrucción de eventos en experimentos de física de partículas: el modelo asigna instancias a los puntos del detector Panda V2, lo que permite separar trazas y depósitos de energía superpuestos en un mismo evento.
+- Análisis de datos de detectores de argón líquido: al estar entrenado sobre PILArNet-M, es adecuado para segmentar interacciones en detectores tipo LArTPC simulados con ese conjunto.
+- Pipelines de selección de eventos: la salida por punto con clases y confianzas puede alimentar etapas posteriores de reconstrucción y clasificación de eventos en cadenas de análisis offline.
+- Investigación en foundation models para física: sirve como punto de partida para fine-tuning con LoRA sobre nuevos detectores o conjuntos de datos, reutilizando el encoder `panda-v2.pilarnet-m`.
+- Evaluación comparativa de métodos de segmentación de instancias en nubes de puntos: al ser los pesos exactos evaluados en el artículo, permite reproducir los resultados del split de test.
+- Prototipado en entornos con GPUs modestas: con 60M de parámetros y 0.2 GB de pesos, el modelo es ligero y puede desplegarse en una sola GPU para experimentación.
+- Docencia y divulgación en física computacional: permite ilustrar técnicas de adaptación eficiente y segmentación de instancias sobre datos realistas de detectores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que estos pesos son los evaluados en el split de test del artículo "Panda Diplomacy: Sensor-level Representation Learning across High-Energy and Nuclear Physics" (arXiv:2609.00611), pero no se incluyen cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 60,4 millones de parámetros en fp16, los pesos ocupan aproximadamente 0,12 GB, por lo que la VRAM necesaria vendrá dominada por el tamaño del lote y las activaciones de la nube de puntos.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, es viable en GPUs con soporte de FlashAttention (A100, H100) y en GPUs consumer como RTX 4090.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3090, RTX 4090 y similares, aunque el requisito real depende del tamaño del lote y de la resolución de la nube de puntos.
-- Opciones de despliegue: librería `pimm` (con `pimm.from_pretrained`), backend FlashAttention o `torch`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 60,4M de parámetros en fp16 los pesos ocupan aproximadamente 0,12 GB, por lo que el consumo vendrá dominado por activaciones y tamaño de lote.
+- GPU recomendadas: no se especifican en la información disponible; el modelo se ejecuta en CUDA (`device="cuda"`) y admite GPUs sin FlashAttention usando `attention_backend="torch"`.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros (0,2 GB de repositorio); no se detallan modelos concretos.
+- Opciones de despliegue: librería `pimm` (obligatoria para la API `from_pretrained` y `postprocess`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de segmentación de instancias en nubes de puntos para física de partículas, ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. La información proporcionada no incluye modelos comparables de segmentación de instancias en nubes de puntos para física de partículas ni sus métricas.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es necesario contactar con el autor antes de usarlo en producción.
-- Modelo específico de dominio: solo es aplicable a nubes de puntos de detectores TPC de argón líquido; no sirve para texto, imagen 2D ni otros dominios.
-- Dependencia de la configuración de entrada: la model card exige usar las transformaciones de evaluación de `configs/panda/v2/finetune/_base_/datasets/lartpc.py` en `pimm`; un preprocesado distinto puede degradar los resultados.
-- Requiere FlashAttention o el backend `torch`: en GPUs sin FlashAttention hay que pasar `attention_backend="torch"`, lo que puede afectar al rendimiento.
-- Riesgo de sesgo hacia la distribución de PILArNet-M: el ajuste se hizo con 1 millón de eventos de ese conjunto, por lo que el rendimiento en otros detectores o condiciones puede ser inferior.
-- Riesgo de alucinación en el sentido de instancias espurias: como todo modelo de segmentación, puede generar máscaras falsas en regiones con bajo nivel de señal; se recomienda validación con métricas de física (eficiencia y pureza).
-- Sin datos de benchmarks publicados en la información disponible: no se puede evaluar su rendimiento frente a alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de usuarios muy reducido, lo que limita el soporte comunitario.
+- Modelo de dominio específico: solo es válido para eventos del detector Panda V2 y datos compatibles con PILArNet-M; no es un modelo de propósito general.
+- Requiere el preprocesado exacto definido en `configs/panda/v2/pilarnet-m/instance-panda-v2m1-0a-lora.py`; usar otras transformaciones puede degradar los resultados.
+- Dependencia de la librería `pimm` y de su API concreta; no es directamente interoperable con ecosistemas estándar de inferencia.
+- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución de los pesos.
+- Sin datos publicados de sesgos, tasas de alucinación o robustez fuera del dominio de evaluación.
+- El modelo se distribuye como adaptación LoRA más cabezal sobre un encoder base; su comportamiento depende del encoder `panda-v2.pilarnet-m`.
+- No dispone de soporte multilingüe ni de generación de texto; cualquier expectativa en ese sentido es incorrecta.
+- Con solo 76 descargas y 0 likes, la validación por parte de la comunidad es muy limitada.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/DeepLearnPhysics/panda-v2-instance.pilarnet-m)
-- [Codificador base panda-v2.pilarnet-m](https://huggingface.co/DeepLearnPhysics/panda-v2.pilarnet-m)
-- [Repositorio pimm en GitHub](https://github.com/DeepLearnPhysics/particle-imaging-models)
-- Paper y blog: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/DeepLearnPhysics/panda-v2-instance.pilarnet-m
+- Encoder base: https://huggingface.co/DeepLearnPhysics/panda-v2.pilarnet-m
+- Dataset PILArNet-M: https://huggingface.co/datasets/DeepLearnPhysics/PILArNet-M
+- Repositorio pimm: https://github.com/DeepLearnPhysics/particle-imaging-models
+- Artículo: https://arxiv.org/abs/2609.00611

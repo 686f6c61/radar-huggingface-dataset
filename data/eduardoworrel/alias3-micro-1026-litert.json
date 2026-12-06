@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eduardoworrel/alias3-micro-1026-LiteRT · Hugging Face",
-      "url": "https://huggingface.co/eduardoworrel/alias3-micro-1026-LiteRT",
-      "snippet": "Produced by: litert-torch f61d0b7 + our patches (GQA head-repeat as CONCATENATION; the hidden output), the Gated-DeltaNet decomposed, FullyConnected weights quantized with ai_edge_quantizer (int4 block 32, int4 block 64, int8 per channel, or fp16 cast) and, for the integer builds, externalized so they stream as external buffers, packaged by our ..."
-    },
-    {
-      "title": "eduardoworrel/alias3-micro-1026-LiteRT at main - Hugging Face",
-      "url": "https://huggingface.co/eduardoworrel/alias3-micro-1026-LiteRT/tree/main",
-      "snippet": "Notebooks Google Colab Kaggle main alias3-micro-1026-LiteRT 22.4 GB Ctrl+K Ctrl+K 1 contributor History:5 commits eduardoworrel Replace the ranking figure with the speed/fidelity/size figure and update the model card 9c49d8f verifiedabout 6 hours ago figuresReplace the ranking figure with the speed/fidelity/size figure and update the model cardabout 6 hours ago headsAdd LiteRT.js builds of ..."
-    },
-    {
-      "title": "Alias3 Micro 1026 Onnx Genai - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/eduardoworrel/alias3-micro-1026-onnx-genai",
-      "snippet": "Registry entry for model Alias3 Micro 1026 Onnx Genai; source metadata pending."
-    },
-    {
-      "title": "Alias3 Micro 1026 by aliasrobotics — VRAM 8.4GB, 256K context | LLM ...",
-      "url": "https://llm-explorer.com/model/aliasrobotics%2Falias3-micro-1026,4blf2l2TXTivhkOEjQYCOd",
-      "snippet": "Alias3 Micro 1026 is an open-source 4b LLM by aliasrobotics. VRAM 8.4GB, 256K context. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    },
-    {
-      "title": "ct0-edge/README.md at main · eduardoworrel/ct0-edge · GitHub",
-      "url": "https://github.com/eduardoworrel/ct0-edge/blob/main/README.md",
-      "snippet": "ct0-edge On-device SDK (browser, Node, edge) for CT0 / alias3-micro-1026 running as ONNX over onnxruntime-web (WebGPU / WASM). One model, both modes:"
-    }
-  ]
+  "sources": []
 }

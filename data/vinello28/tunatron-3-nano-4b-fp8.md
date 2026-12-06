@@ -1,110 +1,100 @@
 # vinello28/Tunatron-3-Nano-4B-FP8
 
 ## Resumen
+Tunatron-3-Nano-4B-FP8 es un ajuste fino del modelo NVIDIA Nemotron-3-Nano-4B orientado a la triage automatizada de hallazgos de SAST (static application security testing). Dado un identificador CWE, un sink candidato y la porcion de codigo (backward slice) que llega hasta el, el modelo decide si el sink es realmente vulnerable y emite un hallazgo estructurado en JSON con los campos `vulnerable`, `vex_status`, `severity`, `reasoning` y `suggested_fix`. Lo desarrolla el usuario vinello28 sobre la base de Unsloth y emplea DoRA para el ajuste.
 
-Tunatron-3-Nano-4B-FP8 es un modelo de lenguaje especializado en el triaje de hallazgos de análisis estático de seguridad (SAST), desarrollado por el usuario vinello28 como un ajuste fino del modelo base `unsloth/NVIDIA-Nemotron-3-Nano-4B`. El modelo recibe una regla CWE, un sink candidato y la porción de código hacia atrás (backward slice) que llega hasta ese sink, y decide si la vulnerabilidad es real, emitiendo un hallazgo JSON con un esquema fijo (`vulnerable`, `vex_status`, `severity`, `reasoning`, `suggested_fix`). Está pensado como ayuda al revisor humano, no como sustituto de un motor SAST ni de una revisión de seguridad.
+El modelo resuelve un problema concreto de los pipelines de seguridad: reducir el ruido de falsos positivos que generan los analizadores estaticos, aportando una decision razonada y una propuesta de parche. Esta publicado en tres formatos (BF16, FP8 y NVFP4) generados con NVIDIA ModelOpt, y el checkpoint FP8 es el que ocupa esta ficha. El repositorio pesa 10,6 GB y acumula 83 descargas.
 
-El modelo base Nemotron 3 Nano 4B es un modelo híbrido de NVIDIA, podado y destilado a partir de Nemotron Nano 9B v2 mediante el framework Nemotron Elastic, con aproximadamente 3.973 millones de parámetros. Este repositorio concreto distribuye los pesos en formato FP8 (W8A8 con caché KV en FP8) generados con NVIDIA ModelOpt, además de las variantes BF16 y NVFP4 y el adaptador DoRA sin fusionar. El ajuste se realizó con DoRA sobre módulos de atención y MLP, con prompts y justificaciones en italiano, y cubre exclusivamente código en C, C++ y Python.
-
-La relevancia del modelo radica en su especialización: en lugar de un LLM genérico, ofrece una tarea acotada y verificable (triaje de vulnerabilidades) con un esquema de salida estructurado, lo que facilita su integración en pipelines de seguridad. Su tamaño compacto (4B) y las variantes cuantizadas permiten desplegarlo en hardware relativamente modesto, aunque su licencia heredada del modelo base ("other") exige revisión antes de un uso comercial.
+La relevancia actual viene de su tamano contenido (3.973.556.832 parametros, es decir, unos 4B) y de su enfoque de salida estrictamente estructurada, pensado para integrarse como paso de triage dentro de herramientas de analisis de codigo en C, C++ y Python. La licencia es la NVIDIA Nemotron Open Model License, no una licencia de codigo abierto permisiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida (modelo base Nemotron 3 Nano 4B, familia `nemotron_h`), podada y destilada de Nemotron Nano 9B v2 |
-| Parametros totales | 3.973.556.832 |
+| Arquitectura | Nemotron H (hibrida, tag `nemotron_h`), con soporte de `mamba_ssm_cache_dtype` en vLLM |
+| Parametros totales | 3.973.556.832 (aproximadamente 4B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (entrenamiento con longitud máxima de secuencia de 8192 tokens) |
-| Tipos de cuantizacion | BF16, FP8 (W8A8 con caché KV FP8), NVFP4 (mixed precision); distribuidas en `model_bf16/`, `model_fp8/`, `model_nvfp4/` |
-| Idiomas soportados | Italiano (prompts y justificaciones) e inglés; código en C, C++ y Python |
-| Licencia | other (heredada del modelo base; consultar la model card del base) |
-| Formato de pesos | safetensors (con `custom_code`); repo de 5,3 GB |
+| Longitud de contexto | 8.192 tokens en la configuracion de referencia de vLLM (`--max-model-len 8192`) |
+| Tipos de cuantizacion | BF16, FP8 y NVFP4 (NVIDIA ModelOpt); esta ficha corresponde a FP8 |
+| Idiomas soportados | en, it (segun metadatos); prompt de sistema y salida en ingles |
+| Licencia | nvidia-nemotron-open-model-license |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
+| Modelo base | unsloth/NVIDIA-Nemotron-3-Nano-4B |
+| Ajuste fino | DoRA (PEFT/TRL) |
+| Longitud de contexto | 8.192 tokens |
+| Tamano del repositorio | 10,6 GB |
+| Descargas | 83 |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura Nemotron H del checkpoint base de Unsloth, identificada en los tags como `nemotron_h`. Se sirve con `--trust-remote-code` y requiere configurar `mamba_ssm_cache_dtype float32` en vLLM, lo que indica un componente de espacio de estados (SSM) tipo Mamba dentro de un diseno hibrido. El ajuste se realizo con DoRA sobre el modelo base, con prompts en formato de chat y con el modo de razonamiento desactivado durante el entrenamiento.
 
-El modelo parte de Nemotron 3 Nano 4B, un modelo híbrido de NVIDIA obtenido por poda y destilación desde Nemotron Nano 9B v2 con el framework Nemotron Elastic, lo que le permite heredar capacidades de razonamiento como modelo híbrido. Sobre esa base se aplicó un ajuste fino con DoRA (rank 64, alpha 64) limitado a módulos de atención y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `up_proj`, `down_proj`, `in_proj`), excluyendo explícitamente componentes de visión y de audio. El entrenamiento usó el optimizador `adamw_8bit`, learning rate 0,0002 con scheduler coseno y warmup ratio 0,03, 2 épocas, batch efectivo de 8 (8 × 1 de acumulación de gradientes), longitud máxima de secuencia de 8192 y semilla 3407. Se ejecutó en una NVIDIA RTX PRO 6000 Blackwell Server Edition (97.887 MiB) en 1 hora y 4 minutos, con una pérdida de entrenamiento final de 0,0435 (época 1,989) y de validación de 0,1949 (época 2).
-
-El conjunto de datos de entrenamiento contiene 5.985 ejemplos (3.325 vulnerables y 2.660 no vulnerables), con validación de 402 y test de 3.266. Las fuentes de entrenamiento son secvuleval (2.553), primevul (1.492), juliet (1.125), cvefixes-python (419), codeql-tests (243) y pyvul (153); por lenguaje, 4.263 ejemplos en C, 1.084 en C++ y 638 en Python. Tanto los prompts como las justificaciones objetivo están redactados en italiano. El repositorio incluye además las variantes cuantizadas con NVIDIA ModelOpt: FP8 W8A8 con caché KV FP8 y NVFP4 para Tensor Cores de Blackwell.
+La especializacion es de dominio: el modelo recibe una regla CWE con descripcion, indicadores de vulnerabilidad y patrones seguros, junto con el sink candidato y la traza de codigo que llega hasta el. La evaluacion de referencia usa decodificacion guiada por esquema JSON a temperatura 0. No se dispone de informacion publica sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
-
-- Triaje de vulnerabilidades SAST: dado un CWE, un sink candidato y un backward slice numerado, determina si el sink es realmente vulnerable.
-- Salida estructurada JSON con esquema fijo: `vulnerable`, `vex_status`, `severity`, `reasoning`, `suggested_fix`.
-- Generación de justificación (`reasoning`) y propuesta de corrección (`suggested_fix`) en italiano.
-- Análisis de código en C, C++ y Python.
-- Decodificación guiada por JSON schema (utilizada en la evaluación).
-- Modo de razonamiento híbrido heredado del modelo base (la evaluación se realizó con thinking desactivado).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a italiano e inglés según los tags del modelo.
+- Triage de vulnerabilidades SAST: clasifica un sink como vulnerable o no vulnerable frente a una regla CWE concreta.
+- Salida JSON estructurada con los campos `vulnerable`, `cwe_id`, `severity`, `sink_function`, `sink_file`, `sink_line`, `vex_status`, `reasoning` y `suggested_fix`.
+- Razonamiento sobre flujo de datos: determina si una entrada no confiable alcanza el sink sin validacion ni saneamiento adecuados.
+- Generacion de parches sugeridos (`suggested_fix`) en ingles, citando ficheros y lineas.
+- Clasificacion de severidad en cinco niveles: NONE, LOW, MEDIUM, HIGH y CRITICAL.
+- Estado VEX (`affected` / `not_affected`) para cada hallazgo.
+- Analisis de codigo en C, C++ y Python.
+- Compatibilidad con decodificacion guiada por esquema JSON en vLLM.
+- No se documenta soporte de tool calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
-
-- Triaje de alertas SAST en CI/CD: el modelo se integra como etapa posterior al motor SAST para descartar falsos positivos antes de abrir un ticket, recibiendo la regla CWE, el sink y el slice de código y devolviendo un JSON con la decisión y la severidad.
-- Priorización de hallazgos en revisiones de seguridad: al emitir `severity` y `vex_status` estructurados, permite ordenar los hallazgos por impacto real y centrar el esfuerzo del equipo en los confirmados.
-- Generación de propuestas de parche: el campo `suggested_fix` ofrece una corrección redactada en italiano que el revisor puede validar y adaptar, acelerando la remediación.
-- Enriquecimiento de informes de vulnerabilidades: el `reasoning` en italiano sirve como justificación documentada para auditorías y para cumplir requisitos de trazabilidad en procesos de gestión de vulnerabilidades.
-- Filtrado previo en pipelines de análisis de código propietario en C/C++/Python: con las variantes FP8 o NVFP4, el modelo cabe en GPUs de gama profesional y puede procesar lotes de candidatos con baja latencia (p50 de 1,25 s en FP8 bajo concurrencia 8).
-- Asistencia a equipos de desarrollo: integrado en el IDE o en un bot de revisión de pull requests, puede señalar si un cambio introduce un flujo vulnerable y explicar por qué, siempre como ayuda y no como bloqueo automático.
-- Evaluación comparativa de reglas SAST: al medir precisión y recall del modelo sobre un conjunto de hallazgos, se puede calibrar la agresividad de las reglas del motor SAST subyacente.
+- Triage de falsos positivos en pipelines de SAST: el modelo recibe cada hallazgo del analizador estatico con su slice de codigo y emite una decision binaria con justificacion, reduciendo la cola de revision manual del equipo de seguridad.
+- Generacion de informes VEX: el campo `vex_status` permite etiquetar automaticamente cada componente como afectado o no afectado, util para cumplir requisitos de divulgacion de vulnerabilidades en la cadena de suministro.
+- Priorizacion por severidad en paneles de seguridad: la clasificacion en cinco niveles permite ordenar la cola de remediacion sin intervencion humana previa.
+- Sugerencia de parches en revision de codigo: `suggested_fix` aporta una propuesta concreta citando fichero y linea, que el revisor puede aceptar o adaptar antes de abrir un pull request.
+- Integracion en CI/CD: al servirse con vLLM y salida JSON validada por esquema, el modelo encaja como paso automatizado tras el analizador estatico en cada build, con temperatura 0 para resultados deterministas.
+- Analisis de codigo heredado en C y C++: los slices permiten evaluar funciones con flujos de datos complejos sin necesidad de ejecutar el binario, algo relevante en bases de codigo sin tests.
+- Formacion y auditoria interna: el campo `reasoning` documenta por que un sink se considera seguro o vulnerable, lo que sirve como material de revision para equipos de AppSec.
 
 ## Benchmarks y rendimiento
+La model card reporta unicamente resultados de validez del JSON con decodificacion guiada por esquema. No se publican cifras de MMLU, HumanEval, GSM8K ni de deteccion de vulnerabilidades (precision, recall o F1).
 
-Evaluación sobre `data/test.jsonl` (200 ejemplos por formato, temperatura 0, decodificación guiada por JSON schema y thinking desactivado; la clase positiva es "vulnerable" y una salida inválida cuenta como "no vulnerable"):
+| Metrica | Resultado |
+|---|---|
+| Respuestas JSON invalidas en Juliet (600 respuestas) | 6 |
+| Respuestas JSON invalidas en pygoat (80 respuestas) | 3 |
+| Entorno de evaluacion | vLLM 0.33.0, NVIDIA GeForce RTX 5070 Ti (16 GB) |
+| Checkpoint evaluado | solo NVFP4 |
 
-| Formato | Precisión | Recall | F1 | FPR | Salidas inválidas |
-|---|---|---|---|---|---|
-| bf16 | 0,604 | 0,744 | 0,667 | 0,311 | 8 |
-| fp8 | 0,632 | 0,769 | 0,694 | 0,287 | 9 |
-| nvfp4 | 0,608 | 0,795 | 0,689 | 0,328 | 8 |
-
-Eficiencia (una ejecución en NVIDIA RTX PRO 6000 Blackwell Server Edition, 97.887 MiB, vLLM 0.33.0, concurrencia 8):
-
-| Formato | Latencia media (s) | p50 (s) | p95 (s) | Throughput (tok/s) | Pesos en VRAM (GiB) | VRAM pico (GB) | Disco (GB) |
-|---|---|---|---|---|---|---|---|
-| bf16 | 1,97 | 1,57 | 4,92 | 1011,6 | 7,5 | 77,0 | 8,0 |
-| fp8 | 1,57 | 1,25 | 3,66 | 1294,9 | 5,0 | 79,7 | 5,3 |
-| nvfp4 | 1,37 | 1,11 | 3,07 | 1543,7 | 3,4 | 77,5 | 3,6 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM de pesos: 7,5 GiB en BF16, 5,0 GiB en FP8 y 3,4 GiB en NVFP4.
-- VRAM pico medida en la evaluación: 77,0 GB (BF16), 79,7 GB (FP8) y 77,5 GB (NVFP4), con una caché KV de entre 1,37 y 1,65 millones de tokens bajo la configuración de concurrencia empleada; el pico depende fuertemente de la concurrencia y de la longitud de contexto configurada, no solo del tamaño de los pesos.
-- GPU utilizada en la evaluación: NVIDIA RTX PRO 6000 Blackwell Server Edition (97.887 MiB). NVFP4 requiere Tensor Cores Blackwell.
-- Cabe en GPU de consumo por tamaño de pesos (una RTX 4090 de 24 GB aloja las variantes FP8 y NVFP4 con margen), aunque el pico de VRAM observado en la configuración de referencia supera con creces esa cifra; para uso en consumer hay que reducir concurrencia y caché KV.
-- Despliegue: vLLM 0.33.0 es la opción validada en la model card; el modelo usa `custom_code` de transformers y requiere la librería `transformers` (versión de entrenamiento 5.17.0). Soporte en llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
-- Throughput medido: 1011,6 tok/s (BF16), 1294,9 tok/s (FP8) y 1543,7 tok/s (NVFP4) bajo concurrencia 8.
-- Latencia por petición bajo carga (concurrencia 8): p50 de 1,57 s (BF16), 1,25 s (FP8) y 1,11 s (NVFP4); p95 de 4,92 s, 3,66 s y 3,07 s respectivamente.
+- VRAM estimada: el checkpoint FP8 ocupa aproximadamente 4 GB de pesos; con cache KV y overhead de vLLM conviene reservar entre 8 y 12 GB. El repositorio completo pesa 10,6 GB porque incluye varios formatos.
+- GPU recomendadas: el unico entorno evaluado es una NVIDIA GeForce RTX 5070 Ti de 16 GB con el checkpoint NVFP4. Para FP8 se requiere soporte de FP8 en hardware (Ada Lovelace o posterior, por ejemplo RTX 4090, L40S, H100). No se han probado A100 ni H100.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8-12 GB de VRAM para FP8; el formato NVFP4 esta pensado para Blackwell y no se probo en otras GPU.
+- Despliegue: vLLM 0.33.0 es el unico motor documentado, con `--trust-remote-code`, `--max-model-len 8192`, `--gpu-memory-utilization 0.80`, `--max-num-seqs 8` y `--mamba_ssm_cache_dtype float32`. No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tunatron-3-Nano-4B-FP8 | 3,97B | no disponible | Triaje SAST (C/C++/Python), salida JSON | other | Hugging Face (repo del autor) |
-| NVIDIA-Nemotron-3-Nano-4B-FP8 | 4B (base) | no disponible | Propósito general, razonamiento híbrido, edge | no disponible en la información | Hugging Face (nvidia) |
-| unsloth/NVIDIA-Nemotron-3-Nano-4B | 4B (base) | no disponible | Propósito general, cuantizaciones para fine-tuning | no disponible en la información | Hugging Face (unsloth) |
+| Tunatron-3-Nano-4B-FP8 | 3.973.556.832 | 8.192 | Triage SAST especializado | NVIDIA Nemotron Open Model | Hugging Face |
+| unsloth/NVIDIA-Nemotron-3-Nano-4B (base) | aproximadamente 4B | no disponible | Proposito general | NVIDIA Nemotron Open Model | Hugging Face |
+| Modelos de triage SAST de proposito general | no disponible | no disponible | Seguridad generica | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos especializados en triaje SAST en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Está diseñado como ayuda al triaje para revisores humanos; no sustituye a un motor SAST ni a una revisión de seguridad.
-- Espera el formato de prompt específico del proyecto (regla CWE, sink candidato y backward slice numerado); otros estilos de prompt no han sido evaluados.
-- Entrenado y evaluado únicamente con funciones en C, C++ y Python de conjuntos públicos de vulnerabilidades; los resultados pueden no transferirse a otros lenguajes ni a código propietario.
-- Tasa de falsos positivos relevante (FPR entre 0,287 y 0,328 según formato) y precisión moderada (0,604-0,632); un 4-4,5 % de salidas inválidas en la evaluación (contabilizadas como "no vulnerable").
-- Riesgo de alucinación en el `reasoning` y en el `suggested_fix`: las justificaciones y parches deben validarse antes de aplicarse.
-- Idiomas limitados a italiano e inglés; los prompts y justificaciones del sistema están en italiano, lo que puede ser una barrera para equipos hispanohablantes.
-- Licencia "other" heredada del modelo base: es imprescindible revisar la model card de `unsloth/NVIDIA-Nemotron-3-Nano-4B` y de NVIDIA antes de cualquier uso comercial.
-- El pico de VRAM medido en la configuración de referencia (≈77-80 GB) es muy superior al tamaño de los pesos; dimensionar el despliegue según concurrencia y longitud de contexto reales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente de los resultados reportados.
+- Ambito restringido: solo cubre C, C++ y Python; no se ha validado en otros lenguajes.
+- Salida no perfecta: incluso con decodificacion guiada por esquema, 6 de 600 respuestas de Juliet y 3 de 80 de pygoat no fueron JSON valido con campo booleano `vulnerable` (por ejemplo, truncadas por limite de tokens). Hay que validar la salida en produccion.
+- Solo se ha evaluado el checkpoint NVFP4; el rendimiento del FP8 que ocupa esta ficha no esta verificado en la model card.
+- NVFP4 esta pensado para GPU Blackwell; no se probo en otras arquitecturas.
+- El prompt de sistema, `reasoning` y `suggested_fix` estan en ingles; los metadatos declaran en e it, pero el uso esta pensado en ingles.
+- Riesgo de alucinacion en el razonamiento y en los parches sugeridos: las propuestas de `suggested_fix` deben revisarse antes de aplicarse.
+- Licencia NVIDIA Nemotron Open Model: no es una licencia de codigo abierto permisiva; conviene revisar las condiciones antes de uso comercial.
+- Modelo con 83 descargas y 0 likes: ecosistema muy pequeno, sin validacion externa independiente.
+- No se documentan sesgos especificos, pero al ser un ajuste de dominio sobre codigo, su comportamiento fuera del triage SAST no esta caracterizado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/vinello28/Tunatron-3-Nano-4B-FP8
-- Modelo base (unsloth): https://huggingface.co/unsloth/NVIDIA-Nemotron-3-Nano-4B
-- Nemotron 3 Nano 4B FP8 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-FP8
-- Blog de NVIDIA sobre Nemotron 3 Nano 4B: https://huggingface.co/blog/nvidia/nemotron-3-nano-4b
-- Código de entrenamiento: https://github.com/BlockchainzGurus/tunatron.git (commit 04ca38edae3fd8c5066b314af09d098dc1d9e7f0)
+- Modelo base: https://huggingface.co/unsloth/NVIDIA-Nemotron-3-Nano-4B
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- vLLM: https://github.com/vllm-project/vllm
+- NVIDIA TensorRT Model Optimizer (ModelOpt): https://github.com/NVIDIA/TensorRT-Model-Optimizer
+- Transformers: https://huggingface.co/docs/transformers
+- Papers referenciados en los tags: arxiv:2403.18624, arxiv:2505.19828, arxiv:2509.04260

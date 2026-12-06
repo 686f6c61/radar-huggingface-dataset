@@ -2,99 +2,93 @@
 
 ## Resumen
 
-Este repositorio contiene una version cuantizada y ajustada del modelo NVIDIA Nemotron-3-Nano-4B, un transformer hibrido denso de tipo NemotronH que combina capas Mamba2 y capas de atencion clasica. El autor (roman220220) parte del checkpoint oficial `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`, le aplica un fine-tune QLoRA orientado al agente de codificacion en terminal ipsupport-code, fusiona el adaptador y cuantiza el resultado con una asignacion de bits por tipo de componente de estilo JANG mas GPTQ, empaquetandolo en formato MLX.
+NVIDIA-Nemotron-3-Nano-4B es un modelo de lenguaje de aproximadamente 4.000 millones de parametros desarrollado por NVIDIA, publicado originalmente en BF16 bajo su licencia abierta Nemotron. Esta ficha concreta corresponde a una adaptacion de terceros realizada por el usuario roman220220: un fine-tune LoRA sobre el modelo base, orientado a tareas de agente de programacion (coding agent) y con capacidad de tool calling entrenada explicitamente, posteriormente cuantizado a 8 bits para el ecosistema MLX de Apple.
 
-El modelo tiene 3.973.556.832 parametros totales (aproximadamente 4.000 millones) y una arquitectura sin mezcla de expertos (no MoE), con 42 capas distribuidas en 21 bloques Mamba, 17 bloques MLP y 4 bloques de atencion. La cuantizacion lo reduce de unos 7,78 GB en bf16 a aproximadamente 2,7 GB en disco, con una media de 5,778 bits por peso y tamano de grupo 64.
+El modelo resuelve un problema muy concreto: servir de motor local para IPSupport Code, un agente de programacion de terminal que analiza, corrige, prueba y reporta sobre repositorios reales. Para ello se entrena el modelo con datos de tool-calling y se empaqueta en formato MLX cuantizado, de modo que pueda ejecutarse en Mac mediante LLMTray, que expone el modelo a traves de una API compatible con OpenAI.
 
-Su relevancia actual radica en dos factores. Por un lado, demuestra que se puede llevar un modelo hibrido Mamba2+Attention a una huella de menos de 3 GB manteniendo tool calling funcional, lo que permite ejecutarlo en equipos con Apple Silicon y poca memoria unificada. Por otro, documenta y corrige un bug real de formato de datos de entrenamiento que impedia cerrar la etiqueta `<think>` en respuestas conversacionales, un detalle poco habitual en model cards y util para quien entrene agentes con thinking explicito.
+La relevancia de esta ficha es doble. Por un lado, documenta una receta tecnica poco habitual y bien justificada: LoRA limitado exclusivamente a las proyecciones de atencion (q_proj/k_proj/v_proj/o_proj), cuantizacion 8 bits con group_size 64 mediante la herramienta estandar de MLX, y un analisis explicito de por que GPTQ calibrado rinde peor que la cuantizacion naive round-to-nearest en este caso. Por otro, advierte de que no es un modelo de chat general: su comportamiento esta sesgado hacia la llamada de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronH hibrida densa (Mamba2 + Attention, sin MoE); 42 capas: 21 mamba, 17 mlp, 4 attention |
-| Parametros totales | 3.973.556.832 (aprox. 3,97 mil millones) |
-| Parametros activos | no aplica (modelo denso, sin expertos enrutados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ con asignacion de bits estilo JANG por componente; media 5,778 bits/peso; grupo de 64; atencion q/k/v/o en 8 bits, mamba in/out en 6 bits, mlp up/down en 3 bits, lm_head en 8 bits, embeddings en 6 bits |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (OpenMDW License Agreement v1.1 de NVIDIA) |
-| Formato de pesos | safetensors en formato MLX, cuantizados (GPTQ); repositorio de 2,9 GB |
+| Arquitectura | Transformer denso (tag `nemotron_h`), con codigo personalizado (`custom_code`) |
+| Parametros totales | 3.973.556.832 (~4B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8 bits uniforme, group_size 64 (8.503 bits/peso); tamano resultante ~4,0 GB frente a ~7,5 GB en BF16 |
+| Idiomas soportados | No disponible (la model card muestra ejemplos en ingles y ruso, sin listado oficial) |
+| Licencia | nvidia-nemotron-open-model-license (etiquetada como `other`) |
+| Formato de pesos | safetensors, formato MLX (libreria `mlx`), 8-bit |
 
 ## Arquitectura y entrenamiento
 
-La base es un NemotronH hibrido denso que intercala capas de espacio de estados (Mamba2) con capas de atencion convencional. De las 42 capas, 21 son Mamba, 17 son bloques MLP y solo 4 son de atencion. Esta proporcion hace que el coste de la atencion sea bajo en terminos de parametros, lo cual condiciona directamente la estrategia de cuantizacion: la atencion (q/k/v/o_proj) recibe 8 bits, los modulos Mamba (in_proj/out_proj) 6 bits y los MLP (up_proj/down_proj), que concentran el grueso de los parametros, se comprimen a 3 bits. El `lm_head` tambien recibe 8 bits y los embeddings 6 bits. El tamaño de grupo es 64.
+La base es un transformer denso de NVIDIA perteneciente a la familia Nemotron 3 Nano, con identificador de arquitectura `nemotron_h` y requerimiento de codigo personalizado para su carga. Sobre ese modelo base en BF16 se aplica un adaptador LoRA con `lora_r=32` y `lora_alpha=64`, dirigido unicamente a las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`), sin tocar las capas MLP (`up_proj`, `down_proj`). El conjunto de entrenamiento es el dataset de tool-calling de IPSupport Code, ampliado con unas 125 conversaciones sinteticas sin llamada a herramienta (saludos, preguntas de aclaracion y respuestas factuales directas), cada una con un bloque de razonamiento real y no vacio.
 
-El ajuste se realizo con QLoRA usando `lora_r=32` y `lora_alpha=64`, con modulos LoRA lineales sobre `q_proj`, `k_proj`, `v_proj`, `o_proj`, `up_proj` y `down_proj`. Al tratarse de un modelo denso sin tensores de expertos, no hizo falta el manejo especial de parametros que si requiere la version 30B-A3B. El adaptador se fusiono con el metodo de merge por defecto de axolotl y despues se cuantizo con un pipeline GPTQ propio con calibracion de Hessian.
-
-La innovacion tecnica documentada mas relevante es la correccion de un bug de formato del dataset en la primera version: el chat template del tokenizer solo renderiza un bloque `<think>...</think>` real cuando `reasoning_content` esta presente y no vacio, por lo que los ejemplos sin ese campo colapsaban a `<think></think>` y el modelo nunca cerraba la etiqueta en inferencia, dejando las respuestas conversacionales vacias en el canal de contenido. La version 2 anade un `reasoning_content` breve y real a cada turno sintetico de entrenamiento.
+La receta incluye varias decisiones tecnicas documentadas por el autor. Primero, se detecto que entrenar LoRA conjuntamente sobre atencion y MLP degradaba gravemente la competencia general en codigo (el C++ pasaba de compilar correctamente a fallar en casi todas las muestras, con includes ausentes y funciones de libreria inventadas), efecto que no se reproducia entrenando solo atencion o solo MLP. Segundo, el pipeline GPTQ propio del proyecto, calibrado con Hessian, se estanco en torno al 65 por ciento de la tasa de compilacion exitosa de C++ del modelo sin cuantizar, independientemente del numero de bits o del corpus de calibracion, mientras que la cuantizacion naive round-to-nearest de `mlx_lm.convert` rindio igual o mejor al mismo ancho de bits; la hipotesis del autor es que la correccion de GPTQ optimiza la fidelidad de reconstruccion para la distribucion de activaciones del corpus de calibracion, que no contiene C++. Por ello la version final usa `mlx_lm.convert -q --q-bits 8 --q-group-size 64` sin GPTQ personalizado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con cierre correcto de la etiqueta `<think>` tanto en respuestas directas ("hi", "thanks, bye") como en tareas.
-- Tool calling y function calling, orientado especificamente a agentes de codificacion en terminal (proyecto ipsupport-code).
-- Razonamiento con modo thinking explicito (bloque `<think>` previo a la respuesta).
-- Ejecucion de tareas de codigo con llamada a herramientas: el ejemplo documentado pide escribir una funcion Python que invierta una cadena y ejecutarla, ante lo cual el modelo cierra el bloque de razonamiento y llama a una herramienta.
-- Capacidades multilingues: se han verificado respuestas a una entrada en ruso ("привет"), aunque no se detalla la lista oficial de idiomas soportados.
-- Inferencia eficiente en Apple Silicon gracias al formato MLX.
+- Generacion de codigo en C++ y Python, con verificacion mediante compilacion y ejecucion en las pruebas del autor.
+- Tool calling / function calling entrenado de forma explicita sobre datos de agente de programacion.
+- Razonamiento multi-paso orientado a agentes: leer archivos, ejecutar comandos, aplicar correcciones y reportar resultados.
+- Cierre correcto de las etiquetas think en respuestas conversacionales, tras la incorporacion de ejemplos sin herramienta.
+- Respuestas directas a saludos, preguntas de aclaracion y consultas factuales sencillas.
+- Capacidad multilingue limitada y no documentada oficialmente; la model card muestra interacciones en ingles y en ruso.
+- Integracion con LLMTray, que sirve el modelo mediante una API compatible con OpenAI.
 
 ## Casos de uso
 
-- Agente de codificacion en terminal: el modelo esta ajustado especificamente para el flujo de trabajo de ipsupport-code, de modo que puede recibir instrucciones en lenguaje natural, razonar y emitir llamadas a herramientas para editar ficheros, ejecutar comandos o correr tests dentro de una sesion de terminal.
-- Asistente de desarrollo local en portatiles Apple Silicon: con aproximadamente 2,7 GB de pesos, cabe en equipos con memoria unificada modesta (8 GB o mas), permitiendo un asistente de codigo offline sin depender de APIs externas ni de conexion a internet.
-- Automatizacion de tareas de refactorizacion: dado su soporte de tool calling, puede integrarse en scripts que apliquen cambios de codigo de forma iterativa, razonando antes de cada llamada.
-- Chat conversacional ligero con razonamiento visible: gracias a la correccion del cierre de `<think>`, es viable en interfaces que separan `reasoning_content` de `content`, mostrando el razonamiento al usuario sin romper el flujo.
-- Prototipado de agentes multi-paso con presupuesto de VRAM muy bajo: util para validar arquitecturas de agente (planificacion, llamada a herramienta, observacion, nueva llamada) antes de escalar a modelos mayores como la version 30B-A3B del mismo autor.
-- Evaluacion de pipelines de cuantizacion mixta estilo JANG: sirve como caso de prueba reproducible para estudiar el impacto de distintas asignaciones de bits por componente en un transformer hibrido denso.
-- Educacion e investigacion sobre arquitecturas Mamba2+Attention: al ser un modelo pequeno y cuantizado, permite estudiar el comportamiento de las capas SSM frente a las de atencion con recursos limitados.
+- Agente de programacion en terminal: el modelo se conecta a IPSupport Code a traves del endpoint OpenAI-compatible de LLMTray para analizar un repositorio, localizar el fallo, proponer un parche, ejecutar las pruebas y generar un informe. Es su escenario de diseno y el unico para el que fue entrenado.
+- Correccion de errores de compilacion en C++: dado un mensaje de error y el arbol de fuentes, el modelo puede inspeccionar los archivos relevantes mediante herramientas y aplicar los includes o cambios de firma necesarios.
+- Refactorizacion guiada por pruebas en Python: el agente lee los tests existentes, ejecuta la suite, identifica los modulos que fallan y propone cambios incrementales verificables.
+- Automatizacion de tareas de mantenimiento de repositorios: actualizacion de dependencias, ajuste de scripts de CI o generacion de parches pequenos que requieren lectura de archivos y ejecucion de comandos.
+- Asistente local con privacidad de codigo: al ejecutarse en una Mac mediante MLX, el codigo del repositorio no sale del equipo, lo que resulta adecuado para entornos con restricciones de confidencialidad.
+- Evaluacion de pipelines de agentes: sirve como modelo pequeno de referencia para probar orquestaciones de tool calling, plantillas de chat y flujos de razonamiento antes de escalar a modelos mayores.
+- Chat tecnico acotado: con una regla de sistema que restrinja la llamada de herramientas y una temperatura baja, puede usarse para consultas puntuales sobre codigo, aunque no es su proposito principal.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos numericos publicados en la informacion disponible son de perplejidad sobre wikitext-2 (20 fragmentos de 512 tokens):
-
-| Modelo | PPL | Tamano |
-|---|---|---|
-| bf16 (referencia) | 5,11 | 7,78 GB |
-| jang-dense sin LoRA (mismo proyecto) | 10,25 | 2,7 GB |
-| LoRA fusionado + jang-dense (este modelo) | 12,02 | 2,7 GB |
-
-El propio autor advierte que la version con LoRA obtiene peor perplejidad en texto libre que la version cuantizada sin LoRA. Lo atribuye a que el fine-tune se entreno sobre conversaciones formateadas con el chat template (prompt de sistema, marcadores de rol, estructura de tool call), una distribucion de tokens distinta a la continuacion de texto libre. La metrica que realmente valida el objetivo del ajuste es la comprobacion funcional de cierre de `<think>` y el comportamiento de tool calling, no la PPL. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente reporta pruebas internas de compilacion y ejecucion sobre C++ y Python, con 3 semillas y 3 temperaturas, indicando que el rendimiento en generacion de codigo es comparable al techo del modelo base sin fine-tune. El autor menciona que el pipeline GPTQ propio alcanzaba aproximadamente el 65 por ciento de la tasa de compilacion exitosa del modelo sin cuantizar, sin detallar la cifra absoluta.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: los pesos ocupan aproximadamente 2,7 GB; conviene reservar margen adicional para la cache KV, el runtime MLX y el contexto, por lo que un presupuesto practico de 4 a 6 GB resulta razonable (estimacion, no dato publicado).
-- El formato es MLX, por lo que el destino natural son equipos Apple Silicon (serie M). Cabe en Macs con 8 GB de memoria unificada o superior.
-- Para GPU NVIDIA (RTX 4090, A100, H100) seria necesario reconvertir los pesos a un formato compatible con CUDA (por ejemplo GGUF, vLLM o TGI), algo que no se documenta en este repositorio.
-- Opciones de despliegue: `mlx-lm` mediante `python -m mlx_lm.generate --model roman220220/NVIDIA-Nemotron-3-Nano-4B-JANG-GPTQ-ipsupport-code-lora`. No se documenta soporte para llama.cpp, Ollama, vLLM ni TGI en la informacion disponible.
+- VRAM o memoria unificada estimada: ~4,0 GB para los pesos en 8 bits, mas overhead de contexto y cache KV; en la practica conviene disponer de 6-8 GB libres.
+- Plataforma objetivo: Apple Silicon mediante MLX; el autor distribuye LLMTray para Mac (DMG), lo que sugiere un flujo de despliegue centrado en macOS.
+- GPU NVIDIA: no se documenta soporte nativo para CUDA en esta publicacion MLX; seria necesario reconvertir el adaptador o el modelo a otro formato.
+- GPU consumer: en equipos Apple con memoria unificada de 8 GB o superior el modelo deberia caber con margen limitado; no hay datos de rendimiento en RTX 4090 u otras GPU consumer para esta variante.
+- Opciones de despliegue: LLMTray (servidor OpenAI-compatible), libreria `mlx` / `mlx_lm`; vLLM, llama.cpp, Ollama y TGI no se mencionan como soportados para estos pesos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Tamano en disco | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Nemotron-3-Nano-4B JANG GPTQ + ipsupport-code LoRA) | 3,97 mil millones | NemotronH densa (Mamba2 + Attention) | 2,9 GB (repo) / aprox. 2,7 GB | openmdw-1.1 | MLX, tool calling, PPL 12,02 |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (base) | 4 mil millones aprox. | NemotronH densa (Mamba2 + Attention) | 7,78 GB | openmdw-1.1 | Referencia sin cuantizar, PPL 5,11 |
-| Nemotron-3.5-Lightning-30B-A3B-JANG-GPTQ-ipsupport-code-lora | 30B totales, 3B activos (MoE) | MoE con expertos enrutados | no disponible | no disponible | Mismo autor, mismo dataset ipsupport-code; cita validacion con cero llamadas a herramienta malformadas |
-| jang-dense sin LoRA (mismo proyecto) | 3,97 mil millones | NemotronH densa | aprox. 2,7 GB | openmdw-1.1 | Cuantizacion sin fine-tune, PPL 10,25 |
+| Este modelo (Nemotron-3-Nano-4B + LoRA ipsupport-code, MLX 8-bit) | ~4B | No disponible | MLX 8-bit, safetensors | nvidia-nemotron-open-model-license | Tool calling entrenado; orientado a agente de codigo en Mac |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | ~4B | No disponible | BF16, safetensors | nvidia-nemotron-open-model-license | Modelo base sin fine-tune ni cuantizar; ~7,5 GB |
+| Modelos de codigo de ~4B (familia Qwen Coder, por ejemplo) | ~4B | No disponible en esta ficha | Multiples (GGUF, safetensors) | Variable segun modelo | Alternativas genericas de generacion de codigo; no verificadas contra esta receta |
+
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada, por lo que la comparacion se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- La perplejidad en texto libre empeora tras el fine-tune (12,02 frente a 10,25 de la version cuantizada sin LoRA y 5,11 del bf16). El autor lo justifica por el cambio de distribucion de tokens, pero conviene tenerlo en cuenta si se va a usar para generacion de texto abierto y no para tool calling.
-- La cuantizacion a 3 bits en las capas MLP es agresiva; no se han publicado evaluaciones de calidad mas alla de la PPL y de la comprobacion funcional del cierre de `<think>`.
-- Riesgo de alucinacion: no se documenta ninguna evaluacion especifica, por lo que aplican los riesgos habituales de un modelo de 4B, agravados por la cuantizacion.
-- Longitud de contexto soportada: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponibles. Solo se verifican entradas en ingles y una en ruso.
-- Licencia: OpenMDW License Agreement v1.1, la misma que el modelo base de NVIDIA. Es una licencia "other", por lo que conviene revisar el fichero `LICENSE` antes de un uso comercial.
-- Formato ligado a MLX: no hay pesos GGUF ni safetensors para transformers estandar en el repositorio, lo que limita su uso fuera de Apple Silicon sin reconversion.
-- Repositorio con 0 descargas y 0 likes en el momento del registro, sin validacion por parte de la comunidad.
-- Dependencia de un chat template concreto que separa `reasoning_content` de `content`; si se usa con otro template o cliente, puede reproducirse el bug original de respuestas vacias.
+- No es un modelo de uso autonomo: esta pensado para ejecutarse dentro de LLMTray y ser consumido por IPSupport Code; usarlo suelto no es el flujo previsto.
+- Fuerte sesgo hacia la llamada de herramientas: incluso en conversacion general puede invocar herramientas para charla trivial. El autor senala que el hermano de 30B llama a una herramienta de imagen en 10 de 20 casos ante un "hello"; este modelo de 4B no se midio por separado.
+- Mitigaciones parciales: una regla de sistema que limite las llamadas a peticiones explicitas y una temperatura baja reducen el comportamiento; para chat general se recomienda un modelo sin este fine-tune.
+- Degradacion conocida si se entrena LoRA sobre atencion y MLP a la vez: el autor documenta perdida grave de competencia en C++. Cualquier reentrenamiento deberia respetar la restriccion a proyecciones de atencion.
+- La cuantizacion GPTQ calibrada no aporta ventaja en este caso segun las pruebas del autor; usar recetas GPTQ propias puede degradar el rendimiento en codigo.
+- Riesgo de alucinacion inherente a un modelo de ~4B, especialmente en APIs de librerias y funciones inexistentes; conviene validar siempre con compilacion y tests.
+- Idiomas soportados no documentados oficialmente; el soporte mas alla del ingles y el ruso no esta verificado.
+- Longitud de contexto no disponible; no se debe asumir una ventana amplia para repositorios grandes.
+- Licencia `nvidia-nemotron-open-model-license`: es necesario revisar sus terminos antes de uso comercial, ya que no es una licencia permisiva estandar y la publicacion la etiqueta como `other`.
+- El repositorio tiene muy poca traccion (91 descargas, 0 likes) y fue creado y actualizado en septiembre de 2026; no hay validacion independiente de la receta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/roman220220/NVIDIA-Nemotron-3-Nano-4B-JANG-GPTQ-ipsupport-code-lora
+- Modelo en Hugging Face: https://huggingface.co/roman220220/NVIDIA-Nemotron-3-Nano-4B-JANG-GPTQ-ipsupport-code-lora
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Adaptador LoRA sin fusionar: https://huggingface.co/roman220220/NVIDIA-Nemotron-3-Nano-4B-ipsupport-code-lora
-- Version 30B-A3B del mismo autor: https://huggingface.co/roman220220/Nemotron-3.5-Lightning-30B-A3B-JANG-GPTQ-ipsupport-code-lora
-- Proyecto ipsupport-code: https://github.com/ipsupport-llc/ipsupport-code
-- Modelo de referencia para la asignacion de bits JANG: https://huggingface.co/dealignai/Nemotron-3.5-Lightning-30B-A3B-JANG_2L-CRACK
-- Pipeline GPTQ del proyecto: https://github.com/rromenskyi/quant-ternary
+- Repositorio del agente IPSupport Code: https://github.com/ipsupport-llc/ipsupport-code
+- Sitio de IPSupport Code: https://ipsupport-llc.github.io/ipsupport-code/
+- LLMTray (repositorio): https://github.com/ipsupport-llc/llmtray
+- LLMTray (descarga para Mac): https://github.com/ipsupport-llc/llmtray/releases/latest/download/LLMTray-Full.dmg
+- Documento de hallazgos de la sesion de entrenamiento (secciones 7u-7v): https://github.com/rromenskyi/quant-ternary (ruta `docs/session_findings_2026-09-11.md`)

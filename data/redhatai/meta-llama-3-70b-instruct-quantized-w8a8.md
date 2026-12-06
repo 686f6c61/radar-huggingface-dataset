@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Meta-Llama-3-70B-Instruct-quantized.w8a8 es una versión cuantizada del modelo Meta-Llama-3-70B-Instruct de Meta, publicada por Red Hat AI (RedHatAI) y desarrollada por Neural Magic. El objetivo de esta variante es reducir el consumo de memoria de GPU y de disco en aproximadamente un 50% y duplicar el rendimiento de las multiplicaciones matriciales, manteniendo al mismo tiempo la calidad del modelo original. Para ello se aplica una cuantización simétrica INT8 tanto a los pesos como a las activaciones de las capas lineales de los bloques transformer, mediante el algoritmo GPTQ.
+Meta-Llama-3-70B-Instruct-quantized.w8a8 es una versión cuantizada a INT8 (pesos y activaciones) del modelo Meta-Llama-3-70B-Instruct, publicada por RedHatAI (originalmente desarrollada por Neural Magic) el 14 de julio de 2024. El modelo base es un transformer denso de tipo decoder-only con 70.553.706.496 parámetros, desarrollado por Meta, orientado a conversación tipo asistente en inglés. Esta variante aplica cuantización W8A8 para reducir a la mitad los requisitos de memoria GPU y el tamaño en disco, y para duplicar aproximadamente el throughput de las multiplicaciones matriciales.
 
-El modelo conserva la arquitectura transformer decoder-only de Llama 3, con 70.553 millones de parámetros y una ventana de contexto de 8.192 tokens. Está diseñado para uso comercial e investigación en inglés, y se integra fácilmente en entornos de inferencia como vLLM, Hugging Face Transformers y text-generation-inference. Su relevancia actual radica en que permite desplegar un modelo de 70B en entornos con menos memoria de GPU, lo que reduce los costes de inferencia sin renunciar al rendimiento del modelo original.
+El problema que resuelve es el coste de despliegue del modelo original en BF16: una versión INT8 permite servir los 70B con aproximadamente la mitad de VRAM, manteniendo según la model card una puntuación media de 79,18 en el benchmark OpenLLM (versión 1), idéntica a la del modelo sin cuantizar. Está pensado para uso comercial y de investigación en inglés, con licencia Llama 3.
 
-## Especificaciones técnicas
+Es relevante para equipos que quieren desplegar un modelo de 70B en infraestructura propia con vLLM o Transformers sin renunciar a la calidad del original, y que necesitan una ruta de despliegue compatible con endpoints OpenAI. La cuantización se realizó con GPTQ mediante la librería llm-compressor y el formato compressed-tensors.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (decoder-only transformer) |
-| Parametros totales | 70.553.706.496 (70,5B) |
-| Parametros activos | no aplicable (modelo denso) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | W8A8 (INT8 para pesos y activaciones) |
-| Idiomas soportados | ingles (el modelo original soporta mas, pero la version cuantizada esta limitada a ingles) |
-| Licencia | Llama3 (Meta Llama 3 Community License) |
-| Formato de pesos | safetensors (compatible con vLLM y TGI) |
+| Arquitectura | Transformer decoder-only (Meta-Llama-3) |
+| Parametros totales | 70.553.706.496 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3 70B soporta 8.192 tokens) |
+| Tipos de cuantizacion | INT8 en pesos y activaciones (W8A8); pesos simetricos estaticos per-channel, activaciones simetricas dinamicas per-token; GPTQ |
+| Idiomas soportados | en (ingles) |
+| Licencia | llama3 (Llama 3 Community License) |
+| Formato de pesos | safetensors, compressed-tensors; compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del original Meta-Llama-3-70B-Instruct, no un entrenamiento desde cero. La arquitectura es un transformer decoder-only con 70.5 mil millones de parametros, 80 capas, 64 cabezas de atencion y un tamaño de embedding de 8192. La cuantizacion se realizo con el algoritmo GPTQ (arXiv:2210.17323) implementado en la libreria llm-compressor de Neural Magic. Se cuantizaron unicamente los pesos y activaciones de los operadores lineales dentro de los bloques transformer, dejando el resto (embeddings, lm_head, normalizaciones) en precision original.
+La arquitectura es la del Meta-Llama-3-70B-Instruct original: un transformer decoder-only denso con atención por grupos (GQA) y tokenizador propio de Llama 3. Esta ficha no modifica la arquitectura ni el entrenamiento del modelo base; solo aplica una cuantización post-entrenamiento. Los detalles de composición del dataset de preentrenamiento, número de tokens, RLHF y DPO del modelo base no se incluyen en la información proporcionada y deben consultarse en la model card de meta-llama/Meta-Llama-3-70B-Instruct.
 
-El esquema de cuantizacion es:
-- Pesos: simetrico estatico por canal, con un factor de escala fijo para cada canal de salida.
-- Activaciones: simetrico dinamico por token, con factor de escala calculado en tiempo de ejecucion.
-
-Se usaron 256 secuencias del dataset de calibracion de compresion de Neural Magic, con un damping factor de 0.1. No se emplearon tecnicas de RLHF o DPO adicionales, ya que el modelo base ya habia sido ajustado con instrucciones.
+La innovación técnica de esta versión es la cuantización W8A8 con GPTQ. Solo se cuantizan pesos y activaciones de los operadores lineales dentro de los bloques del transformer, dejando fuera el lm_head. Los pesos usan un esquema simétrico estático per-channel con un factor de escala lineal fijo entre INT8 y punto flotante por dimensión de canal de salida; las activaciones usan un esquema simétrico dinámico per-token que calcula el factor de escala en tiempo de ejecución. GPTQ se aplicó con un factor de damping del 10% y 256 secuencias del dataset de calibración LLM_compression_calibration de Neural Magic, con longitud máxima de secuencia de 8.192 tokens. El resultado reduce a la mitad los bits por peso y activación, aproximadamente un 50% la VRAM y el tamaño en disco, y alrededor de 2x el throughput de matmul.
 
 ## Capacidades
 
-- Generacion de texto en ingles, con respuestas coherentes y contextualmente relevantes.
-- Razonamiento logico y matematico basico y avanzado, heredado del modelo Llama-3-70B-Instruct.
-- Soporte de conversaciones multi-turno gracias al formato de chat aplicado en la plantilla de tokenizacion.
-- Funciones de tool calling / function calling (heredadas del modelo original, aunque no se documenta explicitamente en esta version).
-- Capacidad de seguir instrucciones complejas y generar codigo en varios lenguajes de programacion.
-- Integracion nativa con vLLM y Transformers, permitiendo despliegue con tensor parallelism.
-- No soporta vision ni audio; es exclusivamente un modelo de texto.
+- Generación de texto conversacional tipo asistente, con plantilla de chat propia de Llama 3 (roles system, user y assistant) y token de terminación `<|eot_id|>`.
+- Razonamiento y respuesta a instrucciones heredados del modelo Instruct original.
+- Generación de código y matemáticas, en la medida en que lo soporta el modelo base (no hay benchmarks específicos publicados en esta ficha).
+- Capacidad multilingüe limitada: la model card declara explícitamente el inglés como único idioma soportado y marca el uso en otros idiomas como fuera de alcance.
+- Sin soporte declarado de tool calling, function calling ni agentes multi-paso en la información proporcionada.
+- Sin capacidades de visión, audio ni modo thinking declaradas.
+- Compatible con endpoints OpenAI a través de vLLM.
 
 ## Casos de uso
 
-- Asistentes virtuales para atencion al cliente: el modelo puede mantener conversaciones multi-turno con contexto largo, gestionando preguntas frecuentes y derivando a agentes humanos cuando sea necesario.
-- Generacion de codigo en entornos de desarrollo: con capacidades de razonamiento y generacion de codigo, puede integrarse en herramientas de autocompletado o revision de codigo, aunque no se recomienda para produccion sin validacion humana.
-- Analisis de texto y extraccion de informacion: capaz de resumir documentos largos, extraer entidades y clasificar contenido en ingles.
-- Chatbots de investigacion y prototipado rapido: su facil despliegue con vLLM permite crear demos y pruebas de concepto en pocas horas.
-- Sistemas de RAG (retrieval augmented generation): al mantener un rendimiento similar al original, puede usarse como generador en pipelines de respuesta a preguntas sobre documentos propios.
-- Inferencia en entornos con limitacion de VRAM: al reducir el peso a INT8, permite ejecutar un modelo de 70B en configuraciones de 2x48GB o 4x24GB, lo que facilita su uso en clusters GPU modestos.
+- Asistente conversacional en inglés para atención al cliente: el modelo gestiona diálogos multi-turno con plantilla de chat y contexto de 8.192 tokens del modelo base, adecuado para hilos de soporte con historial largo.
+- Generación de código en pipelines internos: puede integrarse en flujos de revisión o generación de parches en inglés, desplegado con vLLM y servido mediante API compatible con OpenAI.
+- Resumen y reescritura de documentación técnica en inglés: la ventana de contexto permite procesar documentos extensos en una sola pasada.
+- Extracción de información estructurada de textos en inglés: clasificación, etiquetado y respuestas guiadas por prompts de sistema.
+- Despliegue en infraestructura con VRAM limitada: al ocupar aproximadamente la mitad que la versión BF16, permite servir un 70B en 2 GPU en lugar de 4, reduciendo coste por instancia.
+- Evaluación comparativa de cuantización: sirve como referencia para medir la degradación de calidad frente al modelo sin cuantizar en tareas concretas antes de adoptar INT8 en producción.
+- Backend de chatbots de investigación: uso académico en inglés con licencia Llama 3, siempre que se respeten las restricciones de la licencia.
 
 ## Benchmarks y rendimiento
 
-El modelo fue evaluado en el benchmark OpenLLM v1, obteniendo una puntuacion media de 79.18, identica a la del modelo original sin cuantizar. No se han publicado resultados desglosados por tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Benchmark | Este modelo (W8A8) | Meta-Llama-3-70B-Instruct (BF16) |
+|---|---|---|
+| OpenLLM Leaderboard v1 (media) | 79,18 | 79,18 |
 
-| Modelo | Puntuacion media OpenLLM v1 |
-|---|---|
-| Meta-Llama-3-70B-Instruct (sin cuantizar) | 79.18 |
-| Meta-Llama-3-70B-Instruct-quantized.w8a8 | 79.18 |
+No se han publicado en la información disponible resultados desglosados por tarea (MMLU, HumanEval, GSM8K) para esta versión cuantizada. La model card solo reporta la media agregada de OpenLLM v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 70 GB en precision INT8 (70.5 GB de pesos + overhead de activaciones y cache). Con vLLM se puede reducir el uso de VRAM usando paged attention y gestion de memoria.
-- GPUs recomendadas: para inferencia en una sola GPU se necesita una GPU con 80 GB de VRAM (A100 80GB, H100 80GB). Tambien se puede usar tensor parallelism en 2 GPUs de 48GB (A100 48GB) o 4 GPUs de 24GB (RTX 4090, A10, etc.).
-- No cabe en una GPU de consumo (RTX 3090/4090 de 24GB) sin usar CPU offloading o cuantizacion adicional.
-- Opciones de despliegue: vLLM (recomendado), Hugging Face Transformers, text-generation-inference (TGI) y endpoints compatibles de Hugging Face.
-- Latencia estimada: no disponible, pero la cuantizacion W8A8 suele duplicar el throughput de matrices respecto al modelo original en GPUs con soporte INT8 (A100, H100, L40S, etc.).
+- VRAM estimada para inferencia en INT8: aproximadamente 70 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda un mínimo de 2 GPU de 80 GB (por ejemplo, 2x A100 80GB o 2x H100 80GB) con tensor parallelism, como muestra el ejemplo de la model card con `tensor_parallel_size=2`.
+- GPU recomendadas: A100 80GB, H100 80GB, H200; el modelo no cabe en una única GPU consumer de 24 GB ni de 48 GB en INT8.
+- GPU consumer: no es viable en RTX 4090 (24 GB) ni en RTX A6000 (48 GB) en esta cuantización; requeriría cuantizaciones adicionales (por ejemplo, GGUF de 4 bits) no incluidas en este repositorio.
+- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors y endpoints OpenAI), Transformers con `device_map="auto"`, y TGI según los tags del repositorio. No se indica soporte de llama.cpp u Ollama para este formato INT8.
+- Latencia y throughput: la model card afirma una mejora de aproximadamente 2x en throughput de matmul y una reducción de aproximadamente 50% en VRAM y disco frente a BF16; no se publican cifras absolutas de tokens por segundo ni latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | OpenLLM v1 | Licencia |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Meta-Llama-3-70B-Instruct | 70.5B | FP16 | 8192 | 79.18 | Llama3 |
-| Meta-Llama-3-70B-Instruct-quantized.w8a8 | 70.5B | W8A8 | 8192 | 79.18 | Llama3 |
-| Meta-Llama-3-70B-Instruct-quantized.w8a16 | 70.5B | W8A16 (solo pesos INT8) | 8192 | no disponible | Llama3 |
-| Mixtral-8x7B-Instruct (comparacion de tamano) | 46.7B activos | FP16 | 32768 | no comparable | Apache 2.0 |
+| RedHatAI/Meta-Llama-3-70B-Instruct-quantized.w8a8 | 70,55B | no disponible (base: 8.192) | INT8 W8A8 | llama3 | Hugging Face |
+| meta-llama/Meta-Llama-3-70B-Instruct | 70,55B | 8.192 | BF16 | llama3 | Hugging Face |
+| Meta-Llama-3-70B-Instruct cuantizado a 4 bits (variantes de la comunidad) | 70,55B | 8.192 | INT4/GGUF | llama3 | Hugging Face |
 
-La version W8A8 ofrece el mismo rendimiento que el original, con la mitad de memoria y el doble de velocidad de multiplicacion matricial. La version W8A16 cuantiza solo los pesos, por lo que requiere mas memoria que W8A8 pero mantiene activaciones en FP16.
+No se dispone en la información proporcionada de datos de benchmarks desglosados que permitan comparar rendimiento por tarea con alternativas de otros fabricantes. La comparación principal es con el modelo base BF16, del que esta versión conserva la puntuación media de OpenLLM v1 (79,18) con la mitad de memoria.
 
 ## Limitaciones y advertencias
 
-- El modelo esta pensado para uso en ingles; el uso en otros idiomas esta fuera del alcance segun la documentacion.
-- Puede presentar alucinaciones y errores de razonamiento, especialmente en tareas complejas o con informacion poco frecuente.
-- La licencia Llama3 permite uso comercial, pero requiere aceptar los terminos de Meta y para empresas con mas de 700 millones de usuarios mensuales se necesita una licencia especial.
-- La cuantizacion puede degradar ligeramente el rendimiento en tareas de precision alta, aunque en el benchmark OpenLLM no se observa diferencia.
-- No incluye soporte para vision, audio ni otras modalidades.
-- El modelo fue entrenado con datos hasta 2024, por lo que no conoce eventos posteriores.
-- En produccion, se recomienda validar las respuestas con sistemas de verificacion externos, especialmente en aplicaciones de alto riesgo.
+- Sesgos: no se documentan en la información disponible; hereda los sesgos del modelo base Llama 3 70B Instruct.
+- Riesgo de alucinación: presente como en cualquier LLM; no hay evaluación específica publicada para esta versión cuantizada.
+- Idioma: la model card restringe el uso al inglés y marca explícitamente el uso en otros idiomas como fuera de alcance.
+- Licencia: Llama 3 Community License; el uso comercial está permitido con condiciones (incluida la cláusula de usuarios mensuales y los requisitos de atribución), y existen restricciones de cumplimiento normativo y comercio.
+- Producción: la cuantización INT8 puede degradar tareas específicas aunque la media de OpenLLM se mantenga; conviene validar con un conjunto propio antes de desplegar.
+- El repositorio tiene un volumen de descargas bajo (178) y ningún like, lo que reduce la validación comunitaria frente a otras variantes.
+- No se declara soporte de tool calling ni de agentes; no asumir esas capacidades sin evaluarlas.
+- El formato compressed-tensors requiere versiones recientes de vLLM o Transformers; verificar compatibilidad antes de integrar.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/RedHatAI/Meta-Llama-3-70B-Instruct-quantized.w8a8)
-- [Modelo original Meta-Llama-3-70B-Instruct](https://huggingface.co/meta-llama/Meta-Llama-3-70B-Instruct)
-- [Libreria llm-compressor](https://github.com/vllm-project/llm-compressor)
-- [Paper GPTQ](https://arxiv.org/abs/2210.17323)
-- [Dataset de calibracion de Neural Magic](https://huggingface.co/datasets/neuralmagic/LLM_compression_calibration)
-- [Documentacion de vLLM](https://docs.vllm.ai/en/latest/)
+- Hugging Face: https://huggingface.co/RedHatAI/Meta-Llama-3-70B-Instruct-quantized.w8a8
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-70B-Instruct
+- Licencia Llama 3: https://llama.meta.com/llama3/license/
+- Paper de GPTQ: https://arxiv.org/abs/2210.17323
+- Librería llm-compressor: https://github.com/vllm-project/llm-compressor
+- Documentación de vLLM: https://docs.vllm.ai/en/latest/
+- Dataset de calibración: https://huggingface.co/datasets/neuralmagic/LLM_compression_calibration
+- Open LLM Leaderboard: https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard

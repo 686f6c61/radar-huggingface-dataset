@@ -25,6 +25,8 @@
     "python",
     "apache-2.0",
     "en",
+    "base_model:flintglass/PrismCode-35B-A3B-v2",
+    "base_model:quantized:flintglass/PrismCode-35B-A3B-v2",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",

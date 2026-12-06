@@ -2,54 +2,55 @@
 
 ## Resumen
 
-HomeIMG-1.2B-PL-EN-epoch22 es un generador de imágenes texto-a-imagen bilingüe (polaco e inglés) desarrollado por el usuario independiente cpral. Se trata de un modelo de difusión con arquitectura DiT (Diffusion Transformer) de 1.235 millones de parámetros, entrenado desde cero en ocho tarjetas gráficas domésticas, que genera imágenes de 256×256 píxeles. El modelo se condiciona mediante un codificador de texto congelado, Poziomka-Baza (un MoE de 4B de parámetros), a través de un refiner entrenable de 72,1M de parámetros.
+HomeIMG-1.2B-PL-EN-epoch22 es un generador de imágenes texto-a-imagen bilingüe (polaco e inglés) de 256×256 píxeles desarrollado por el usuario independiente cpral. El modelo está compuesto por un denoiser DiT de 1.235 millones de parámetros condicionado por un codificador de texto congelado (Poziomka-Baza, un MoE de 4B en polaco e inglés) a través de un refiner entrenable de 72,1 millones de parámetros, y utiliza un decodificador FLUX.2 congelado para generar las imágenes finales.
 
-La relevancia de este modelo reside en su enfoque de entrenamiento de bajo presupuesto y su especialización bilingüe polaco-inglés, un caso poco frecuente en el ecosistema de generación de imágenes. Es una ampliación del modelo anterior HomeIMG-641M-PL-EN-epoch19, que pasa de 6 a 12 bloques transformer, con los nuevos bloques inicializados con proyecciones de salida a cero (siguiendo el enfoque de SANA 1.5) para que el modelo arranque calculando exactamente lo mismo que su predecesor.
+La relevancia de este modelo radica en su enfoque de entrenamiento desde cero en hardware doméstico: ocho tarjetas gráficas de consumo. Emplea flow matching (rectified flow) y una arquitectura diffusion transformer. Esta versión concreta es una ampliación del modelo predecesor HomeIMG-641M-PL-EN-epoch19, que pasó de 6 a 12 bloques siguiendo la técnica de SANA 1.5, con los nuevos bloques inicializados como identidad para preservar el comportamiento previo.
 
-El modelo se distribuye bajo licencia Apache 2.0 y utiliza la librería diffusers con un pipeline personalizado (`AuroraIMG2Pipeline`). Está diseñado para investigación y experimentación en generación de imágenes de baja resolución con soporte nativo de prompts en polaco, lo que lo diferencia de la mayoría de modelos texto-a-imagen centrados exclusivamente en inglés.
+El modelo alcanza un FD-DINOv2 de 26,35 en prompts polacos (frente a 29,29 del predecesor) y un val/loss de 0,6170, los mejores valores de la familia HomeIMG. Está publicado bajo licencia Apache 2.0 y es relevante para quienes investigan generación de imágenes bilingüe de bajo coste o entrenamiento de difusión en hardware limitado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con flow matching / rectified flow |
-| Parametros totales | 1.235.000.832 (denoiser) + 72,1M (refiner) + text encoder congelado |
-| Parametros activos | no disponible (el denoiser no es MoE; el text encoder MoE tiene ~450M activos de 4B) |
-| Longitud de contexto | hasta 255 tokens de prompt |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el text encoder usa int8 para expertos) |
-| Idiomas soportados | polaco (pl), inglés (en) |
+| Arquitectura | DiT (diffusion transformer) con flow matching / rectified flow; denoiser de 12 bloques, anchura 2560, 20 cabezas (128), SwiGLU 6912, self-attention con RoPE 2D y QK-norm, cross-attention a texto (anchura 1280), adaIN-single estilo PixArt |
+| Parametros totales | 1.235.000.832 (denoiser 1.235,0M; refiner 72,1M adicionales; text encoder y decodificador congelados) |
+| Parametros activos | No aplica al denoiser; el text encoder Poziomka-Baza es MoE con 8 de 32 expertos activos (aprox. 450M activos) |
+| Longitud de contexto | Hasta 255 tokens de prompt |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el text encoder usa int8 para pesos de expertos con multiplicaciones en bf16) |
+| Idiomas soportados | Polaco (pl) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (diffusers) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El denoiser es un Diffusion Transformer de 12 bloques con anchura 2560, 20 cabezas de atención de dimensión 128 y MLP SwiGLU de 6912. Cada bloque combina self-attention con RoPE 2D y QK-norm, cross-attention hacia el texto (anchura 1280) y MLP SwiGLU, con modulación temporal mediante adaLN-single al estilo PixArt. El modelo opera sobre una cuadrícula latente de 16×16 (un token por píxel latente) y utiliza un decodificador FLUX.2 small congelado que produce latentes de 128×16×16.
+El denoiser es un DiT de 12 bloques con anchura 2560 y 20 cabezas de atención de dimensión 128. Cada bloque combina self-attention con RoPE 2D y QK-norm, cross-attention hacia las características de texto (anchura 1280) y una MLP SwiGLU de dimensión 6912. La condición temporal se inyecta mediante adaIN-single al estilo de PixArt. Los bloques 0 a 5 provienen del modelo predecesor HomeIMG-641M-PL-EN-epoch19; los bloques 6 a 11 son nuevos y se añadieron con las proyecciones de salida (`attn.out`, `cross.out`, `mlp.out_proj`) inicializadas a cero, de modo que al inicio del entrenamiento cada bloque nuevo actuaba como identidad, siguiendo el enfoque de SANA 1.5. No se copiaron bloques existentes.
 
-El condicionamiento textual se realiza mediante Poziomka-Baza, un modelo de lenguaje MoE bilingüe de 4B parámetros con arquitectura BailingMoeV2 (16 capas, anchura 2048, 128 expertos, 8 de 32 activos por token). Este codificador está congelado y sus pesos de expertos se almacenan en int8. Un refiner entrenable de 72,1M de parámetros (proyección 2048→1280 más 4 bloques transformer bidireccionales) adapta las características textuales al denoiser, e incluye un prompt vacío aprendido para classifier-free guidance.
+El codificador de texto es Poziomka-Baza, un modelo de lenguaje MoE bilingüe de 4B con arquitectura BailingMoeV2 (16 capas, anchura 2048, 128 expertos, 8 de 32 activos por token). Está congelado y sus pesos de expertos se almacenan en int8 con escala por experto y columna, con multiplicaciones en bf16. Un refiner entrenable de 72,1M proyecta de 2048 a 1280 mediante 4 bloques transformer bidireccionales (20 cabezas q, 5 kv, RoPE 1D, SwiGLU 3456, RMSNorm) e incluye un prompt vacío aprendido para CFG. El decodificador es el FLUX.2 small decoder, congelado, que trabaja sobre latentes de 128×16×16.
 
-El entrenamiento parte de los pesos EMA de HomeIMG-641M-PL-EN-epoch19, ampliados a 12 bloques con los nuevos bloques inicializados como identidad (proyecciones de salida a cero). Se entrenó durante 3 épocas adicionales (8750 pasos × 2016 = 17,6 millones de muestras) sobre el dataset QLNI/FLUX-Reason-6M-flux2-latents (5,88 millones de imágenes), con captions aleatorios y un 50% de ellos traducidos al polaco mediante Index-Translate-2B. El entrenamiento total acumula 22 épocas del denoiser.
+El entrenamiento partió de los pesos EMA de la etapa 2 de HomeIMG-641M-PL-EN-epoch19 (val/loss 0,6284) ampliados a 12 bloques. Se usaron 5,88 millones de imágenes del dataset QLNI/FLUX-Reason-6M-flux2-latents, con un caption aleatorio por imagen y en el 50% de los casos traducido al polaco (dataset cpral/FLUX-Reason-6M-captions-pl, generado con Index-Translate-2B; aproximadamente el 0,3% de traducciones defectuosas se sustituyeron por el original inglés). El entrenamiento total fue de 3 épocas, 8750 pasos × 2016 = 17,6 millones de muestras. El denoiser acumula 22 épocas en total: 15 en inglés con Slayer149, 4 bilingües con Poziomka (6 bloques) y 3 bilingües tras la ampliación (12 bloques).
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a 256×256 píxeles.
-- Soporte nativo de prompts en polaco e inglés, con paridad de rendimiento entre ambos idiomas.
-- Generación condicionada por captions descriptivos de hasta 255 tokens.
-- Control mediante classifier-free guidance (CFG) y muestreo con solver de Euler.
-- Uso de pesos EMA para inferencia.
-- No se documenta soporte de tool calling, agentes, visión de entrada ni audio.
-- No se documenta modo de razonamiento (thinking mode) ni multi-step reasoning.
+- Generación de imágenes texto-a-imagen a resolución de 256×256 píxeles a partir de prompts en polaco o inglés.
+- Comprensión de prompts bilingües sin necesidad de traducción previa, gracias al codificador Poziomka-Baza y al refiner entrenado con captions en ambos idiomas.
+- Generación de escenas fotorrealistas y estilizadas: los ejemplos de la model card incluyen fotografía de naturaleza, paisajes urbanos futuristas, bodegones, acuarela, ilustración digital y gráficos con texto (por ejemplo, un letrero de neón con la palabra OPEN).
+- Composición de escenas con múltiples elementos y relaciones espaciales (por ejemplo, dos niños volando una cometa en una colina).
+- Control de la generación mediante semilla, pasos de muestreo y escala CFG; la model card documenta 50 pasos de Euler con CFG 3,0.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión de entrada, audio ni modo de pensamiento; el modelo es exclusivamente de generación de imágenes.
 
 ## Casos de uso
 
-- Generación de ilustraciones para proyectos editoriales en polaco: el modelo acepta prompts directamente en polaco sin necesidad de traducción, lo que simplifica flujos de trabajo para medios y editoriales polacas que necesitan imágenes de acompañamiento a 256×256.
-- Prototipado rápido de conceptos visuales: con 1,2B parámetros y resolución de 256×256, permite iterar rápidamente sobre ideas de diseño antes de pasar a modelos de mayor resolución.
-- Investigación en generación bilingüe: sirve como banco de pruebas para estudiar cómo un codificador de texto MoE multilingüe condiciona un denoiser de difusión, con métricas FD-DINOv2 comparables entre idiomas.
-- Educación y divulgación: su tamaño contenido y su licencia Apache 2.0 lo hacen adecuado para demostraciones docentes sobre arquitecturas DiT y flow matching en entornos con recursos limitados.
-- Generación de assets para videojuegos indie: imágenes de baja resolución para sprites, iconos o texturas preliminares, con soporte de prompts en polaco para equipos de Europa del Este.
-- Experimentación con fine-tuning: al ser un modelo pequeño y con licencia permisiva, es un punto de partida viable para ajuste fino en dominios específicos (estilos artísticos, productos) con presupuesto de GPU consumer.
-- Evaluación de pipelines diffusers personalizados: el uso de `AuroraIMG2Pipeline` lo convierte en un caso de estudio para integración de componentes congelados y entrenables en diffusers.
+- Generación de ilustraciones para aplicaciones y webs bilingües: el modelo produce imágenes coherentes a partir de prompts en polaco o inglés, lo que permite mantener un único pipeline para productos dirigidos a ambos mercados sin traducir los prompts.
+- Prototipado rápido de conceptos visuales: con 1,2B parámetros y resolución 256×256, se pueden generar lotes de imágenes de baja resolución para explorar direcciones de diseño antes de escalar a modelos mayores.
+- Investigación en entrenamiento de difusión con recursos limitados: sirve como referencia reproducible de cómo ampliar un DiT de 6 a 12 bloques con inicialización identidad (estilo SANA 1.5) y continuar el entrenamiento sin degradar el modelo base.
+- Estudio de generación bilingüe: el par de datasets y la métrica FD-DINOv2 en polaco e inglés permiten analizar la calidad de la generación en una lengua de recursos medios frente al inglés.
+- Generación de imágenes para contenido editorial o educativo en polaco: escenas descriptivas (naturaleza, objetos cotidianos, ilustraciones) con prompts en polaco sin depender de traducciones externas.
+- Integración en pipelines de diffusers: al cargarse con la librería diffusers y el pipeline AuroraIMG2Pipeline, puede incorporarse a flujos de automatización que generen imágenes por lotes a partir de listas de captions.
+- Experimentación con cuantización y despliegue en hardware de consumo: el tamaño del denoiser (1,2B) permite probar técnicas de cuantización y comparar la calidad resultante con las métricas publicadas.
 
 ## Benchmarks y rendimiento
+
+Los datos publicados en la model card son los siguientes. FD-DINOv2 (menor es mejor) se calculó sobre 4096 captions reservados, con 50 pasos de Euler, CFG 3,0, semillas fijas y características `vit_base_patch14_reg4_dinov2.lvd142m`; la referencia son los latentes reales decodificados con el mismo decodificador FLUX.2. La columna PL usa los mismos imágenes y ruido, con prompts traducidos al polaco. Los valores no son comparables con los FD-DINOv2 de publicaciones.
 
 | Modelo | Bloques | val/loss | FD-DINOv2 (EN) | FD-DINOv2 (PL) |
 |---|---|---|---|---|
@@ -57,44 +58,47 @@ El entrenamiento parte de los pesos EMA de HomeIMG-641M-PL-EN-epoch19, ampliados
 | HomeIMG-641M-PL-EN-epoch19 (WSM) | 6 | 0,6277 | 28,90 | 29,29 |
 | HomeIMG-1.2B-PL-EN-epoch22 (EMA) | 12 | 0,6170 | – | 26,35 |
 
-FD-DINOv2 mide la distancia de Fréchet entre características CLS de DINOv2 de imágenes generadas y reales (menor es mejor), sobre 4096 captions reservados, 50 pasos de Euler, CFG 3,0 y seeds fijos. La referencia son latentes reales decodificados con el mismo decodificador FLUX.2. La columna PL usa los mismos imágenes y ruido con prompts traducidos al polaco. Los valores no son comparables con los FD-DINOv2 publicados en artículos. val/loss es el MSE de velocity sobre los mismos 4096 imágenes con captions ingleses, ruido y t fijos.
+El val/loss es el MSE de velocidad sobre los mismos 4096 imágenes con captions en inglés y ruido y t fijos. La model card indica que el val/loss descendía de forma uniforme hasta el último paso (0,6171 en el paso 8704 y 0,6170 en el 8750), por lo que el modelo no estaba saturado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,2B parámetros en el denoiser más el codificador de texto MoE de 4B congelado, se estima un consumo moderado, apto para GPU consumer de gama alta.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar compatibilidad con RTX 3090, RTX 4090 y GPUs de datacenter (A100, H100).
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del denoiser, aunque el codificador de texto MoE de 4B añade carga; no confirmado en la información disponible.
-- Opciones de despliegue: diffusers con el pipeline personalizado `AuroraIMG2Pipeline`; no se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 9,8 GB en safetensors; el denoiser de 1,2B en bf16 requiere aproximadamente 2,5 GB, a los que se suman el refiner (72,1M), el codificador de texto Poziomka-Baza (4B, con expertos en int8) y el decodificador FLUX.2.
+- GPU recomendadas: no disponibles en la información proporcionada. El modelo se entrenó en ocho tarjetas gráficas domésticas, lo que sugiere que la inferencia es viable en GPU de consumo, pero no se especifican modelos concretos.
+- ¿Cabe en GPU de consumo? No confirmado en la información disponible; el tamaño del codificador de texto (4B) es el componente que más VRAM exige.
+- Opciones de despliegue: librería diffusers con el pipeline `AuroraIMG2Pipeline` (requiere `custom_code` y `trust_remote_code`). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que en cualquier caso no aplican a un modelo de difusión.
+- Latencia y throughput: no disponibles. La model card documenta 50 pasos de muestreo con el solver de Euler y CFG 3,0, pero no tiempos de ejecución.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Resolución | Idiomas | Licencia |
+| Modelo | Parámetros | Contexto de prompt | Resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HomeIMG-1.2B-PL-EN-epoch22 | 1,2B (denoiser) + 4B (text encoder) | 255 tokens | 256×256 | pl, en | Apache 2.0 |
-| HomeIMG-641M-PL-EN-epoch19 | 641M (denoiser) | 255 tokens | 256×256 | pl, en | Apache 2.0 |
-| SANA 1.5 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| HomeIMG-1.2B-PL-EN-epoch22 | 1,235B (denoiser) + 72,1M (refiner) | 255 tokens | 256×256 | Apache 2.0 | Hugging Face (diffusers) |
+| HomeIMG-641M-PL-EN-epoch19 | 641M (denoiser) | No disponible | 256×256 | Apache 2.0 | Hugging Face |
+| HomeIMG-641M-epoch15 | 641M (denoiser) | No disponible | 256×256 | No disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría fuera de la familia HomeIMG en la información proporcionada.
+La comparación se limita a las versiones anteriores de la misma familia, que son las únicas alternativas documentadas en la información disponible. Frente a HomeIMG-641M-PL-EN-epoch19, el modelo duplica los bloques del denoiser (6 a 12), mejora el val/loss de 0,6277 a 0,6170 y reduce el FD-DINOv2 en polaco de 29,29 a 26,35. No se dispone de datos para comparar con modelos de otras familias de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Resolución limitada a 256×256 píxeles, insuficiente para muchos casos de producción que requieren mayor detalle.
-- Entrenado exclusivamente con captions en polaco e inglés; el rendimiento en otros idiomas no está evaluado y probablemente sea deficiente.
-- Dataset de entrenamiento basado en FLUX-Reason-6M, con posibles sesgos heredados de las imágenes y captions originales; no se documenta un análisis de sesgos.
-- Riesgo de alucinación visual inherente a los modelos de difusión: puede generar elementos incoherentes o texto ilegible en las imágenes.
-- El 0,3% de las traducciones al polaco fueron marcadas como defectuosas y sustituidas por el original inglés, lo que introduce una pequeña proporción de captions no bilingües.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Poziomka-Baza y el decodificador FLUX.2 tienen sus propias licencias que deben verificarse por separado.
-- Modelo con solo 34 descargas y 1 like en Hugging Face; no ha pasado por validación comunitaria extensa.
-- Requiere el pipeline personalizado `AuroraIMG2Pipeline` con `trust_remote_code`, lo que implica ejecutar código del autor.
-- Los valores de FD-DINOv2 no son comparables con los de publicaciones académicas, según advierte el propio autor.
+- Resolución limitada a 256×256 píxeles, insuficiente para la mayoría de aplicaciones de producción que requieren imágenes de alta resolución.
+- Cobertura lingüística restringida a polaco e inglés; no se documenta soporte de otros idiomas.
+- Longitud máxima de prompt de 255 tokens, lo que limita la complejidad de las descripciones.
+- El modelo se entrenó sobre el dataset FLUX-Reason-6M, cuyos sesgos y composición no se detallan en la información disponible; es probable que herede sesgos de representación de ese corpus.
+- Riesgo de alucinación visual y de errores en la representación de texto dentro de las imágenes, aunque la model card incluye un ejemplo de letrero de neón con la palabra OPEN.
+- El 50% de los captions de entrenamiento son traducciones automáticas (Index-Translate-2B), con un 0,3% marcadas como defectuosas y sustituidas por el original inglés; esto puede introducir artefactos en la generación a partir de prompts polacos.
+- El modelo requiere `custom_code` y `trust_remote_code` para cargarse con diffusers, lo que implica ejecutar código del autor del repositorio.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo entrenado sobre un dataset de terceros conviene verificar las condiciones de dicho dataset antes de un despliegue comercial.
+- El modelo es una instantánea de investigación (epoch22) con pocas descargas (51) y un solo like en el momento de la consulta; no hay evidencia de validación en producción.
+- El val/loss seguía descendiendo al final del entrenamiento, lo que sugiere que el modelo no estaba saturado y que versiones posteriores podrían mejorar los resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cpral/HomeIMG-1.2B-PL-EN-epoch22
-- Modelo base (predecesor): https://huggingface.co/cpral/HomeIMG-641M-PL-EN-epoch19
+- Modelo predecesor: https://huggingface.co/cpral/HomeIMG-641M-PL-EN-epoch19
+- Modelo anterior en inglés: https://huggingface.co/cpral/HomeIMG-641M-epoch15
 - Codificador de texto Poziomka-Baza: https://huggingface.co/cpral/Poziomka-Baza-2026-09-05
 - Dataset de latentes: https://huggingface.co/datasets/QLNI/FLUX-Reason-6M-flux2-latents
 - Dataset de captions en polaco: https://huggingface.co/datasets/cpral/FLUX-Reason-6M-captions-pl
 - Paper SANA 1.5: https://arxiv.org/abs/2501.18427
 - Paper FD-DINOv2 (Stein et al. 2023): https://arxiv.org/abs/2306.04675
+- Paper adicional referenciado en los tags (arxiv:2608.20818): https://arxiv.org/abs/2608.20818

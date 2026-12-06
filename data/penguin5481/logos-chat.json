@@ -18,12 +18,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 205,
+  "downloads_30d": 271,
   "trending_score": 0,
   "parameters": 113265408,
   "parameters_human": "113.3M",
-  "storage_bytes": 244353152,
-  "storage_human": "244 MB",
+  "storage_bytes": 122176576,
+  "storage_human": "122 MB",
   "context_length": 1024,
   "base_model": null,
   "formats": [

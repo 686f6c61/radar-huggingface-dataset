@@ -2,101 +2,108 @@
 
 ## Resumen
 
-Granite-Embedding-97M-Multilingual-R2-CoreAI es la exportación al runtime Core AI de Apple del modelo de embeddings de IBM `ibm-granite/granite-embedding-97m-multilingual-r2`. No es un modelo generativo, sino un codificador de texto (encoder) que convierte una frase o documento en un vector de 384 dimensiones normalizado a norma unitaria, pensado para búsqueda semántica, recuperación de información y similitud entre textos. El repositorio lo publica la comunidad `coreai-community` como espejo del repositorio canónico de `mlboydaisuke`, con actualizaciones que llegan primero al CoreAI Model Zoo.
+Granite-Embedding-97M-Multilingual-R2-CoreAI es la exportación a formato nativo de Apple del modelo de embeddings de IBM `ibm-granite/granite-embedding-97m-multilingual-r2`, publicada por el usuario coreai-community (espejo de `mlboydaisuke/Granite-Embedding-97M-Multilingual-R2-CoreAI`, cuyo repositorio canónico es el CoreAI Model Zoo). No es un modelo generativo, sino un codificador de texto que produce embeddings de 384 dimensiones normalizados a norma unitaria mediante pooling CLS, pensado para búsqueda semántica y recuperación de información en local.
 
-El interés de esta variante es que empaqueta el modelo en formato `.aimodel`, el bundle estático del runtime Core AI de Apple (sucesor de Core ML en iOS 27 y macOS 27), de modo que se ejecuta en GPU o Neural Engine de dispositivos Apple sin necesidad de un intérprete de PyTorch. Con 97 millones de parámetros es, según la propia model card, el embedder más pequeño del catálogo del zoo (390 MB en fp32, frente a 1,2 GB de EmbeddingGemma-300m y 1,1 GB de Qwen3-Embedding-0.6B) y el primero con arquitectura de encoder pura, ya que el resto son decodificadores causales usados como encoder.
+Su relevancia radica en el despliegue: los pesos se empaquetan como bundles `.aimodel` que se ejecutan sobre la GPU o el Neural Engine de dispositivos Apple con iOS 27 y macOS 27, a través del runtime Core AI (sucesor de Core ML). Con 97 millones de parámetros y 390 MB en fp32, es el embedder más pequeño del catálogo Core AI, lo que lo hace apto para indexar y consultar colecciones de notas o documentos directamente en un iPhone sin conexión.
 
-La relevancia práctica está en la inferencia local: la model card cita 16,5 ms por consulta en un iPhone 18 Pro con iOS 27.2 en la app de ejemplo CoreAISearchiOS, lo que permite búsqueda semántica sobre notas propias íntegramente en el dispositivo. La licencia Apache-2.0 del modelo base facilita su uso comercial, aunque la calidad de recuperación frente a alternativas no se ha medido en este repositorio: el conjunto de pruebas descrito es un instrumento de paridad, no un benchmark.
+La arquitectura es ModernBERT: 12 capas, dimensión oculta 384, 12 cabezas de atención de 32 dimensiones y vocabulario de 180.000 tokens, con atención global solo en las capas 0, 3, 6 y 9 y atención local de ventana deslizante en el resto. La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, `model_type: modernbert`) |
-| Parametros totales | 97 M |
+| Arquitectura | ModernBERT (encoder transformer, 12 capas, hidden 384, 12 cabezas x 32, MLP GLU 1536 con SiLU) |
+| Parametros totales | 97 millones |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | S = 128 o 512 tokens, según la variante exportada (elección en tiempo de exportación); truncado del cuerpo a S−2 |
-| Tipos de cuantizacion | fp32 (variante `ios/fp32-s128` documentada); no se listan otras precisiones en la información disponible |
-| Idiomas soportados | multilingüe, con japonés e inglés entre los idiomas cubiertos |
+| Longitud de contexto | 128 o 512 tokens segun la variante de exportacion (S = 128 o 512) |
+| Tipos de cuantizacion | fp32 en las variantes publicadas; el catalogo menciona variantes `fp32-s128` y bundles precompilados para iPhone 17 Pro |
+| Idiomas soportados | multilingue (etiquetas `multilingual`, `ja`, `en`; el modelo base declara cobertura multilingue) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.aimodel` (bundle Core AI); el repositorio incluye además `tokenizer.json` por variante y un paquete Swift de tokenización |
-
-Detalles adicionales de arquitectura recogidos en la model card: 12 capas, dimensión oculta 384, 12 cabezas de atención de 32 dimensiones, MLP con GLU de 1536 unidades y activación SiLU, vocabulario de 180.000 tokens, sin sesgos en atención, MLP ni LayerNorm (ε 1e-5). La atención global aparece en las capas 0, 3, 6 y 9 (RoPE θ 150.000); las otras ocho usan atención local con ventana deslizante de radio inclusivo 64 (129 claves por consulta interior, RoPE θ 160.000). La capa 0 no tiene pre-norm de atención. El pooling es CLS seguido de normalización L2, ambos dentro del grafo.
+| Formato de pesos | bundles `.aimodel` (Core AI) compilados con `coreai-torch`; el modelo base en Hugging Face usa safetensors |
+| Dimension del embedding | 384, pooling CLS + normalizacion L2 dentro del grafo |
+| Vocabulario | 180.000 tokens |
+| Atencion | global en capas 0, 3, 6, 9 (RoPE theta 150.000); local con ventana deslizante de radio inclusivo 64 (129 claves por consulta interior, RoPE theta 160.000) |
+| Entrada del grafo | `input_ids` [1, S] int32, `attention_mask` [1, S] int32; batch = 1 |
+| Salida del grafo | `embedding` [1, 384] fp32 |
+| Tamano del repo | 2,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder ModernBERT de 12 capas entrenado por IBM para generar embeddings de frase. La exportación a Core AI conserva el grafo de inferencia con un contrato explícito: entrada `input_ids` de forma `[1, S]` en int32, rellenada por la derecha con el token 179935; entrada `attention_mask` de la misma forma con 1 en tokens reales y 0 en relleno; y salida `embedding` de forma `[1, 384]` en fp32, ya con pooling CLS y normalización L2 aplicados. El lote es siempre 1 y no hay bucle autorregresivo, caché KV ni cabeza de lenguaje: es una única pasada forward sobre la rejilla de tokens.
+El modelo es un codificador ModernBERT de 12 capas sin sesgos en atención, MLP ni LayerNorm (epsilon 1e-5). La innovación arquitectónica principal es la combinación de atención global en cuatro capas (0, 3, 6 y 9) con atención local de ventana deslizante de radio 64 en las ocho restantes, lo que reduce el coste computacional en secuencias largas manteniendo capacidad de modelado global. La capa 0 prescinde de pre-norm de atención porque la LayerNorm de embeddings cumple esa función. El pooling es CLS seguido de normalización L2, ambos integrados en el grafo exportado.
 
-La model card no detalla el volumen ni la composición del corpus de entrenamiento del modelo original, ni si hubo etapas de ajuste con datos paralelos o preferencias; esa información no está disponible en el material proporcionado. La innovación técnica destacable de esta variante no está en el entrenamiento sino en el contrato de tokenización, que la card describe como parte crítica del resultado: sin prefijos de consulta ni de documento, sin eliminación de espacios en blanco y sin normalización; tokenizador basado en `tokenizer.json` del checkpoint con regex `Split(Isolated)`, `ByteLevel` sin espacio de prefijo y BPE de bytes con `ignore_merges = true`; truncado del cuerpo a S−2 antes de envolver con `[CLS 179934]` y `[SEP 179938]`, relleno con PAD 179935. La similitud se calcula por producto escalar entre vectores unitarios y el modelo no admite truncado de dimensiones.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base de IBM; esos datos corresponden a la model card de `ibm-granite/granite-embedding-97m-multilingual-r2` y no se incluyen en la información proporcionada. La exportación a Core AI no reentrena el modelo: convierte los pesos y fija el contrato de tokenización, que exige tokenizar con el `tokenizer.json` del checkpoint (regex `Split(Isolated)` → `ByteLevel` sin espacio prefijo → byte BPE con `ignore_merges = true`), truncar el cuerpo a S−2 y envolver con `[CLS 179934]` y `[SEP 179938]`, rellenando con PAD 179935. La similitud se calcula por producto escalar entre vectores unitarios y el modelo no soporta truncamiento de dimensiones.
 
 ## Capacidades
 
-- Generación de embeddings de texto: una pasada forward devuelve un vector de 384 dimensiones normalizado, apto para similitud coseno o producto escalar.
-- Similitud semántica entre frases y recuperación de documentos (pipeline `sentence-similarity` / `feature-extraction`).
-- Multilingüe, con japonés e inglés explícitamente citados entre los idiomas cubiertos.
-- Ejecución en dispositivo en iOS 27 y macOS 27 mediante el runtime Core AI, con planes de GPU (MPSGraph/Metal) o Neural Engine.
-- Tokenizador empaquetado en Swift puro (Foundation) y en Python sin dependencia de Hugging Face, validados contra `AutoTokenizer` en 681 textos × 2 rejillas = 1.362 casos.
-- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es un encoder, no un modelo de lenguaje.
+- Generación de embeddings de frase y documento: una pasada forward sobre la rejilla de tokens devuelve un único vector unitario de 384 dimensiones.
+- Búsqueda semántica y recuperación densa: adecuado para similitud frase-frase, frase-documento y recuperación de pasajes.
+- Extracción de características (`feature-extraction`) para pipelines de clasificación, clustering y deduplicación sobre embeddings.
+- Multilingüe, con japonés e inglés entre los idiomas declarados explícitamente.
+- Ejecución en dispositivo (on-device) en Apple Silicon, sin necesidad de servidor ni conexión de red.
+- No soporta tool calling ni function calling: es un codificador, no un generador.
+- No soporta razonamiento multi-paso ni modo thinking: no hay bucle autorregresivo, ni caché KV, ni cabeza de lenguaje.
+- No soporta visión ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica local en aplicaciones iOS: la app de ejemplo CoreAISearchiOS indexa notas del usuario y responde consultas por significado con una latencia citada de 16,5 ms por consulta en un iPhone 18 Pro, sin enviar datos a un servidor.
-- Deduplicación y agrupación de contenido en el dispositivo: al generar vectores unitarios comparables por producto escalar, permite detectar notas o mensajes casi duplicados antes de sincronizar o almacenar.
-- Clasificación zero-shot ligera: comparar el embedding de un texto con embeddings de etiquetas descriptivas para enrutar tickets o correos en local, sin modelo generativo.
-- Recuperación aumentada (RAG) en el borde: indexar documentación privada en macOS 27 y recuperar fragmentos relevantes antes de pasarlos a un LLM local, manteniendo el corpus fuera de la nube.
-- Filtrado de candidatos en pipelines de moderación o recomendación: usar el vector de 384 dimensiones como señal barata de similitud previa a un modelo más costoso.
-- Procesamiento multilingüe japonés-inglés en producto: normalizar y comparar textos en ambos idiomas con un único modelo de 97 M de parámetros y 390 MB en fp32, adecuado para binarios de app con presupuesto de tamaño ajustado.
+- Búsqueda semántica en notas personales en iOS: la app de ejemplo CoreAISearchiOS descarga la variante `ios/fp32-s128` y busca por significado en las notas del usuario, con 16,5 ms por consulta en un iPhone 18 Pro (iOS 27.2).
+- Indexación local de documentos sin conexión: al ejecutarse como `.aimodel` en GPU o Neural Engine, permite construir un índice vectorial en el propio dispositivo y evitar enviar texto sensible a un servidor.
+- Deduplicación y clustering de textos multilingües: los vectores unitarios de 384 dimensiones permiten agrupar documentos por similitud coseno con umbrales estables.
+- Filtrado y enrutamiento en pipelines RAG: usar el embedder como primera etapa de recuperación en un dispositivo Apple antes de invocar un LLM generativo más grande.
+- Clasificación de tickets o correos por similitud con prototipos: se calcula el embedding del texto entrante y se compara por producto escalar con embeddings de referencia precalculados.
+- Búsqueda en catálogos o bases de conocimiento japonesas e inglesas: la cobertura de ambos idiomas permite consultas cruzadas sin traducción intermedia.
+- Preprocesado en apps de macOS 27: integración en herramientas de escritorio que necesiten similitud de frases con latencia baja y sin dependencias de red.
 
 ## Benchmarks y rendimiento
 
-La model card incluye medidas de paridad y latencia en iPhone 17 Pro (iOS 27.0 build 24A437, bundles `h18p`, plan GPU), sobre 35 textos de Hugging Face, 105 muestras en caliente y estado térmico "fair". La tabla original está truncada en la información disponible: solo se muestra la fila de la variante fp32 y sus columnas de puerta de validación, mínimo coseno frente a Hugging Face, error máximo absoluto, tiempo de carga, primera inferencia tras carga, mediana en caliente y huella pico, pero los valores numéricos de esas columnas no se han proporcionado.
+La model card no publica resultados de benchmarks de recuperación (MTEB u otros) para esta exportación. Indica explícitamente que la calidad de recuperación relativa a EmbeddingGemma-300m y Qwen3-Embedding-0.6B no se midió, y que el conjunto de pruebas usado (35 textos, 4 consultas, 12 documentos) es un instrumento de paridad, no un benchmark.
 
-| Variante | S | Gate | Min coseno vs HF | Máx \|err\| | Carga | Primera tras carga | Mediana en caliente | Huella pico |
-|---|---:|---|---:|---:|---:|---:|---:|---:|
-| fp32 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+Los datos medidos disponibles son de latencia y fidelidad numérica en iPhone 17 Pro (iOS 27.0 build 24A437, GPU preferente, 105 muestras en caliente, estado térmico fair):
 
-Dato de latencia citado en el texto de la card: 16,5 ms por consulta en iPhone 18 Pro (iOS 27.2, 2026-10-09, mediana de 10 consultas en un lanzamiento). La propia card advierte que la calidad de recuperación frente a EmbeddingGemma-300m y Qwen3-Embedding-0.6B no se midió en este repositorio. No se han publicado resultados de benchmarks estándar (MTEB, MMLU, etc.) en la información disponible.
+| Variante | S | Fidelidad vs HF | Carga | Primera tras carga | Mediana en caliente | Huella pico |
+|---|---:|---|---:|---:|---:|---:|
+| fp32 | no disponible en el extracto | gate de 1.362 casos contra `AutoTokenizer` | no disponible | no disponible | no disponible | no disponible |
+
+La tabla de la model card aparece truncada en la información proporcionada, por lo que los valores numéricos de latencia, huella de memoria y error máximo no están disponibles. Sí se documenta que la puerta de validación cubre 681 textos × 2 rejillas = 1.362 casos, incluyendo todos los tokens añadidos en cinco contextos de frontera, y que detecta cuatro mutaciones (padding con 0, pérdida del SEP, stripping y `ignore_merges=false`).
 
 ## Requisitos de hardware
 
-- Huella de almacenamiento: 390 MB en fp32 para el modelo; el repositorio completo ocupa 2,8 GB por incluir varias variantes y artefactos.
-- Ejecución prevista en Apple Silicon: iPhone 17 Pro (identificador iPhone18,1) con iOS 27.0 y bundles compilados `h18p`; iPhone 18 Pro con iOS 27.2 para la cifra de latencia; macOS 27 para escritorio.
-- No requiere GPU de servidor: el runtime Core AI ejecuta el grafo en GPU (MPSGraph/Metal) o Neural Engine del dispositivo.
-- Despliegue: runtime Core AI de Apple con `AIModel.run` sobre el bundle `.aimodel`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder en este formato.
-- Latencia citada: 16,5 ms por consulta en iPhone 18 Pro; el resto de métricas (carga, primera inferencia, mediana en caliente, huella pico) figuran en la tabla de la card pero sus valores no están disponibles en la información proporcionada.
-- Memoria: la huella pico se mide sobre el proceso completo de la app, incluidos tokenizador y hashing de ficheros, según la card; el valor concreto no está disponible.
+- VRAM o memoria unificada: 390 MB en fp32 para el modelo; la huella pico medida corresponde al proceso completo de la app, tokenizador y hashing de ficheros incluidos.
+- GPU recomendadas: GPU o Neural Engine de Apple Silicon; la model card cita ejecución en iPhone 17 Pro y iPhone 18 Pro, y bundles compilados para macOS 27 e iOS 27.
+- Cabe en hardware de consumo: sí, en cualquier dispositivo Apple Silicon compatible con iOS 27 o macOS 27; es el embedder más pequeño del catálogo Core AI (390 MB frente a 1,2 GB de EmbeddingGemma-300m y 1,1 GB de Qwen3-Embedding-0.6B).
+- Opciones de despliegue: runtime Core AI mediante `AIModel.run` en bruto (no usa el motor de Apple para modelos de lenguaje, `coreai-sequential` ni `coreai-pipelined`); exportación con `coreai-torch`; el modelo base puede desplegarse con sentence-transformers, vLLM u otras herramientas compatibles con safetensors, aunque esas opciones no se documentan en esta ficha.
+- Latencia: 16,5 ms por consulta en iPhone 18 Pro (iOS 27.2, mediana de 10 consultas en un lanzamiento); el resto de cifras de latencia y throughput no están disponibles en el extracto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| Granite-Embedding-97M-Multilingual-R2-CoreAI | 97 M | 128 o 512 según variante | `.aimodel` (Core AI) | Apache-2.0 | Encoder ModernBERT; 384 d; el más pequeño del catálogo del zoo (390 MB fp32) |
-| EmbeddingGemma-300m | 300 M | no disponible | no disponible | no disponible | Citado en la card como alternativa de 1,2 GB; calidad relativa no medida |
-| Qwen3-Embedding-0.6B | 600 M | no disponible | no disponible | no disponible | Citado en la card como alternativa de 1,1 GB; decodificador causal usado como encoder; calidad relativa no medida |
-| ibm-granite/granite-embedding-97m-multilingual-r2 | 97 M | no disponible | safetensors / Hugging Face | Apache-2.0 | Modelo base original del que deriva esta exportación |
+| Modelo | Parametros | Contexto | Dimension | Arquitectura | Licencia | Formato |
+|---|---|---:|---:|---|---|---|
+| Granite-Embedding-97M-Multilingual-R2-CoreAI | 97 M | 128 o 512 | 384 | ModernBERT (encoder) | Apache-2.0 | `.aimodel` (Core AI) |
+| EmbeddingGemma-300m | 300 M | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-Embedding-0.6B | 600 M | no disponible | no disponible | decoder causal usado como encoder | no disponible | no disponible |
 
-La comparación de rendimiento entre estos modelos no está disponible: la model card indica explícitamente que la calidad de recuperación relativa no se midió y que el conjunto de 35 textos, 4 consultas y 12 documentos es un instrumento de paridad, no un benchmark.
+La model card sitúa a Granite-Embedding-97M como el más pequeño del catálogo (390 MB frente a 1,2 GB y 1,1 GB) y el primero con arquitectura de encoder, ya que los otros embedders del catálogo son decodificadores causales ejecutados como encoders. No se han publicado comparaciones de calidad de recuperación entre los tres en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; usarlo como LLM es un error de categoría.
-- El contrato de tokenización es frágil y silencioso: usar el tokenizador de sentence-transformers en lugar de la ruta cruda, rellenar con 0, truncar después de añadir los tokens especiales o desactivar `ignore_merges` produce resultados distintos sin error visible. La card documenta cuatro mutaciones detectadas por la puerta de validación.
-- El truncado de dimensiones no es una propiedad de este modelo; reducir los 384 dimensiones invalida los vectores.
-- Calidad multilingüe no cuantificada: solo se citan japonés e inglés de forma explícita y no hay resultados de recuperación publicados en la información disponible.
-- Riesgo de sesgo y de falsos positivos en similitud: al ser un encoder entrenado sobre corpus no detallados en la card, los vectores pueden reflejar sesgos del corpus original; no se documentan evaluaciones de equidad.
-- Dependencia de plataforma: el bundle `.aimodel` requiere iOS 27 o macOS 27 y el runtime Core AI; no es portable a otros entornos sin reconvertir el modelo base.
-- Este repositorio es un espejo: las actualizaciones llegan primero al repositorio canónico `mlboydaisuke/Granite-Embedding-97M-Multilingual-R2-CoreAI` y al CoreAI Model Zoo, por lo que puede quedar desincronizado.
-- Métricas de rendimiento incompletas en la información disponible: la tabla de medidas está truncada y no permite verificar la paridad numérica frente a Hugging Face.
-- Licencia Apache-2.0 en el modelo base, lo que en principio permite uso comercial; conviene verificar los términos del runtime Core AI de Apple, que es software propietario y no se detalla en la card.
+- Es un codificador, no un generador: no produce texto, no admite instrucciones ni razonamiento multi-paso.
+- La ventana de contexto queda fijada en tiempo de exportación (128 o 512 tokens); el truncamiento del cuerpo a S−2 es obligatorio y silencioso si se hace mal.
+- El contrato de tokenización es estricto: usar el `tokenizer.json` del checkpoint con `ignore_merges = true`, conservar espacios en bruto, no aplicar stripping y rellenar con PAD 179935. Un BPE que ignore la bandera tokeniza de forma distinta y degrada los embeddings sin aviso.
+- No soporta truncamiento de dimensiones; los vectores son siempre de 384 dimensiones.
+- La calidad de recuperación frente a alternativas no está medida; no debe asumirse paridad con EmbeddingGemma-300m o Qwen3-Embedding-0.6B.
+- Los sesgos del modelo base de IBM no se documentan en la información proporcionada; al ser multilingüe con etiquetas `ja` y `en`, la cobertura de otros idiomas puede ser desigual.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de recuperaciones irrelevantes si los umbrales de similitud no se calibran por dominio.
+- Dependencia de plataforma: requiere iOS 27 o macOS 27 y el runtime Core AI; no es portable a otros sistemas sin reexportar el modelo base.
+- La licencia Apache-2.0 permite uso comercial, pero el repositorio es un espejo: las actualizaciones llegan primero al repositorio canónico del CoreAI Model Zoo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/coreai-community/Granite-Embedding-97M-Multilingual-R2-CoreAI
-- Repositorio canónico (espejo de origen): https://huggingface.co/mlboydaisuke/Granite-Embedding-97M-Multilingual-R2-CoreAI
-- Modelo base de IBM: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
+- Hugging Face: https://huggingface.co/coreai-community/Granite-Embedding-97M-Multilingual-R2-CoreAI
+- Repositorio canónico (espejo origen): https://huggingface.co/mlboydaisuke/Granite-Embedding-97M-Multilingual-R2-CoreAI
+- Modelo base: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
 - CoreAI Model Zoo: https://github.com/john-rocky/coreai-model-zoo
 - Ficha del modelo en el zoo: https://github.com/john-rocky/coreai-model-zoo/blob/main/models/granite-embedding-97m/README.md
-- Receta de tokenización en Python: https://github.com/john-rocky/coreai-model-zoo/blob/main/conversion/granite_embedding/_granite_tokenizer.py
+- Receta de tokenización: https://github.com/john-rocky/coreai-model-zoo/blob/main/conversion/granite_embedding/_granite_tokenizer.py
 - App de ejemplo CoreAISearchiOS: https://github.com/john-rocky/coreai-samples/tree/main/CoreAISearchiOS
-- Benchmark de LLM en Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench
-- DeviceMark (leaderboard on-device): https://devicemark.github.io/
+- Benchmark de LLMs en Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench
+- Leaderboard DeviceMark: https://devicemark.github.io/

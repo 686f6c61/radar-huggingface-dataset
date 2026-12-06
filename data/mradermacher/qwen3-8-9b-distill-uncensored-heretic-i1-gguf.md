@@ -2,73 +2,88 @@
 
 ## Resumen
 
-El modelo `Qwen3.8-9B-Distill-uncensored-heretic-i1-GGUF` es una cuantización en formato GGUF con matriz de importancia (imatrix) del modelo `nurdich/Qwen3.8-9B-Distill-uncensored-heretic`, preparada por el usuario mradermacher. El modelo base es una destilación de Qwen3.5-9B sobre la que se ha aplicado una técnica de ablación de censura denominada "heretic", que busca eliminar de forma mínima las restricciones de contenido del modelo original. Según la información disponible, el proceso combina destilación, ajuste supervisado (SFT) y posiblemente otros métodos de alineación, manteniendo capacidades de razonamiento y function calling.
+Qwen3.8-9B-Distill-uncensored-heretic-i1-GGUF es una cuantizacion GGUF del modelo nurdich/Qwen3.8-9B-Distill-uncensored-heretic, publicada por mradermacher. Se trata de un modelo de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) derivado de la familia Qwen, con etiquetas que indican destilacion, razonamiento, function calling y ajuste fino supervisado (SFT). La model card del cuantizador lo describe como un modelo de vision, aunque los ficheros mmproj, si existen, se alojan en el repositorio estatico complementario.
 
-Esta ficha se centra en la versión cuantizada i1-GGUF, que ofrece varios niveles de compresión (desde Q2_K hasta Q4_K_S) para facilitar su ejecución en hardware de consumo. El modelo está pensado para desarrolladores que necesitan un LLM local sin filtros de contenido, con un tamaño de aproximadamente 9 200 millones de parámetros y licencia Apache 2.0. La relevancia actual radica en la demanda creciente de modelos "uncensored" para aplicaciones creativas, roleplay o investigación, sin renunciar a un rendimiento razonable en tareas de razonamiento.
+El modelo base incorpora el sufijo "uncensored-heretic", lo que en la practica indica que se ha reducido o eliminado el alineamiento de seguridad respecto al modelo original, orientandolo a generar contenido sin las restricciones habituales de rechazo. Esta cuantizacion emplea tecnicas imatrix (importancia matricial) para optimizar la calidad de los pesos cuantizados, con una bateria amplia de niveles que va desde IQ1_S (3,3 GB) hasta Q6_K y superiores.
+
+Es relevante para desarrolladores que necesitan ejecutar un modelo de ~9B con capacidades de razonamiento y function calling en hardware de consumo, en escenarios donde el filtrado de contenido del modelo base resulte demasiado restrictivo. La licencia Apache 2.0 facilita su integracion comercial, aunque el caracter "uncensored" exige controles de seguridad propios en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer, basado en Qwen3.5) |
-| Parametros totales | 9 197 093 888 (aprox. 9,2 B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (derivada de Qwen3.8, segun etiquetas del modelo base); detalles de atencion no disponibles |
+| Parametros totales | 9.197.093.888 (~9,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M, i1-Q4_K_S (tambien archivo imatrix) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, Q2_K, IQ2_M, Q2_K_S, IQ3_XXS, Q3_K_S, IQ3_S, IQ3_M, IQ3_XS, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (cuantizacion i1/imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con fichero imatrix adicional de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles oficiales sobre la arquitectura interna del modelo base. Por los tags y el nombre, se trata de una destilacion de Qwen3.5-9B, probablemente una variante del transformer con atencion completa. El termino "heretic" sugiere un proceso de ablacion de censura automatizado, que busca el ajuste minimo necesario para eliminar las negativas del modelo sin degradar sus capacidades generales. El entrenamiento incluye ajuste supervisado (SFT) y posiblemente optimizacion por preferencias (DPO o similar), aunque no se han publicado detalles concretos sobre el dataset, el numero de tokens o las tecnicas exactas. La cuantizacion i1-GGUF aplica una matriz de importancia (imatrix) para mejorar la calidad de los quants de baja precision.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del modelo: se identifica como derivado de "qwen3.5"/"qwen3.8" y se marca como modelo de vision en la model card del cuantizador. Las etiquetas indican destilacion (distillation), ajuste fino supervisado (sft), razonamiento (reasoning) y function-calling. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO.
+
+La innovacion tecnica documentada en esta ficha es la cuantizacion: mradermacher aplica cuantizacion ponderada con imatrix (importancia matricial calculada sobre el modelo base) para preservar la calidad en niveles bajos de bits. La model card incluye recomendaciones explicitas de eleccion de cuantizacion, como preferir IQ3_XXS sobre Q2_K, IQ3_S sobre Q3_K*, o IQ4_XS sobre IQ4_NL. No hay informacion sobre decodificacion especulativa ni tecnicas de atencion alternativa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Razonamiento y resolucion de problemas, heredado de la familia Qwen3.5.
-- Soporte de function calling / tool calling (indicado en los tags).
-- Capacidad de seguir instrucciones complejas gracias al ajuste supervisado.
-- Ausencia de filtros de contenido (uncensored), lo que permite generar texto sobre temas que otros modelos rechazarian.
-- Posible soporte de vision (el README menciona que es un modelo de vision, pero los archivos mmproj estarian en el repositorio estatico; no se confirma su disponibilidad en esta version).
+- Generacion de texto conversacional y razonamiento multi-paso, segun las etiquetas reasoning y conversational.
+- Function calling / tool calling, segun la etiqueta function-calling.
+- Capacidades de vision, segun la afirmacion de la model card del cuantizador (ficheros mmproj en el repositorio estatico).
+- Generacion de codigo y matematicas: no confirmado explicitamente en la informacion disponible.
+- Multilingue: limitado a ingles segun el campo language.
+- Modo "uncensored": menor probabilidad de rechazo ante peticiones que el modelo base rechazaria; esto es una caracteristica de comportamiento, no una capacidad adicional verificada.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible) para despliegue como servicio.
 
 ## Casos de uso
 
-- Escritura creativa sin restricciones: el modelo puede redactar ficcion, guiones o dialogos con tematicas adultas o controvertidas sin rechazar la peticion, gracias a la ablacion de censura.
-- Roleplay y juegos de texto: su capacidad conversacional y su falta de filtros lo hacen util para experiencias de rol inmersivas en entornos locales.
-- Generacion de contenido para novelas o relatos: autores que necesitan explorar escenas violentas, eroticas o moralmente ambiguas pueden usarlo como asistente de escritura.
-- Desarrollo de chatbots especializados: integrable en aplicaciones de atencion al cliente o asistentes virtuales donde se requiera un tono directo y sin evasivas.
-- Investigacion sobre alineacion y censura: util para estudiar los efectos de la ablacion de censura en modelos de lenguaje, comparando respuestas con la version original.
-- Prototipado rapido de agentes con function calling: su soporte de tool calling permite construir agentes que interactuan con APIs o bases de datos en entornos de desarrollo.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (5,9 GB) o IQ4_XS (5,4 GB) permiten ejecutar el modelo en GPUs de 8-12 GB de VRAM mediante llama.cpp u Ollama, con calidad cercana al original.
+- Generacion de codigo asistida en IDE: el soporte de function calling y la ventana de contexto (no documentada) permiten integrarlo en asistentes que invocan herramientas de compilacion o busqueda, aunque requiere validacion por el caracter uncensored.
+- Procesamiento de documentos con vision: si se descargan los ficheros mmproj del repositorio estatico, puede emplearse para extraccion de informacion de imagenes y capturas en pipelines internos.
+- Investigacion sobre alineamiento y seguridad: sirve como contrapunto "heretic" frente al modelo original para estudiar como varia la tasa de rechazo y la calidad tras eliminar el alineamiento de seguridad.
+- Prototipado de agentes con razonamiento: la etiqueta reasoning sugiere capacidad de cadenas de pensamiento; util para construir agentes multi-paso en entornos controlados donde el filtrado de contenido no sea requisito.
+- Servicio de inferencia autogestionado: al ser GGUF con licencia Apache 2.0, puede desplegarse en infraestructura propia con llama.cpp server o vLLM (soporte GGUF parcial) para aplicaciones internas en ingles.
+- Fine-tuning adicional: el formato GGUF no es ideal para reentrenamiento; para ello conviene partir del modelo base en safetensors, pero las cuantizaciones sirven para evaluacion rapida antes de invertir en entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de puntuaciones MMLU, HumanEval, GSM8K ni comparativas con otros modelos. La calidad de los quants puede estimarse por las notas de mradermacher: el tipo i1-Q4_K_S se describe como "tamano/velocidad/calidad optimo", mientras que i1-Q2_K es el mas comprimido y probablemente el de menor fidelidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el quant i1-Q4_K_S ocupa 5,6 GB, por lo que cabe en GPUs con 8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 2070). El quant i1-Q2_K (4,0 GB) puede ejecutarse en GPUs de 6 GB, aunque con mayor perdida de calidad.
-- GPU recomendadas: cualquier tarjeta NVIDIA con al menos 8 GB de VRAM y soporte CUDA, o GPUs AMD con ROCm. Para uso en CPU, se recomienda al menos 16 GB de RAM.
-- Opciones de despliegue: al ser formato GGUF, es compatible con llama.cpp, Ollama, LM Studio, kobold.cpp y otros motores que soporten este formato. Tambien puede usarse con vLLM si se convierte a otro formato, aunque no es el flujo habitual.
-- Latencia y throughput: no se han publicado datos especificos. En una RTX 3090 o 4090, un modelo de 9B cuantizado a Q4 suele generar entre 30 y 60 tokens por segundo, dependiendo de la implementacion y el tamaño de contexto.
+- VRAM estimada segun cuantizacion: IQ1_S ~3,3 GB; IQ2_M ~4,1 GB; IQ3_M ~4,6 GB; IQ4_XS ~5,4 GB; Q4_K_M ~5,9 GB; Q5_K_M y Q6_K por encima (tamanos no listados en el extracto).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070/4080, RTX 4090 para cuantizaciones medias y altas; A100/H100 solo necesarias para despliegue concurrente a gran escala.
+- Cabe en GPU de consumo: si, desde 6-8 GB de VRAM con cuantizaciones IQ3/IQ4; las cuantizaciones IQ1/IQ2 caben en 4 GB con perdida notable de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama.cpp server; vLLM con soporte GGUF limitado; TGI no soporta GGUF de forma nativa.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para una comparativa rigurosa con alternativas de la misma categoria (modelos uncensored de ~9B). Modelos como Dolphin 2.x (basados en Mistral o Llama) o WizardLM-Uncensored podrian ser comparables, pero no hay datos de rendimiento ni de calidad de la ablacion de censura en la informacion proporcionada. Se recomienda evaluar directamente el modelo en las tareas objetivo.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-9B-Distill-uncensored-heretic (i1-GGUF) | ~9,2B | no disponible | Apache 2.0 | GGUF | Objeto de esta ficha; version uncensored con cuantizacion imatrix |
+| nurdich/Qwen3.8-9B-Distill-uncensored-heretic | ~9,2B | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base sin cuantizar; misma funcionalidad, mayor requisito de VRAM |
+| mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF | ~9,2B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas del mismo modelo, sin imatrix; alternativa si se busca maxima compatibilidad |
+| Modelos Qwen de ~9B de la familia oficial | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar rendimiento |
 
 ## Limitaciones y advertencias
 
-- Sesgos desconocidos: al ser una ablacion de censura, el modelo puede mostrar sesgos no mitigados o comportamientos inapropiados en contextos sensibles.
-- Riesgo de alucinacion: como cualquier LLM, puede inventar informacion, especialmente en temas especializados.
-- Idioma: solo se ha confirmado soporte para ingles; no se garantiza un rendimiento adecuado en otros idiomas.
-- Calidad de la cuantizacion: los quants de baja precision (Q2_K, IQ3_M) pueden degradar notablemente la coherencia y el razonamiento.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener restricciones adicionales no documentadas en esta ficha.
-- Sin garantia de "uncensored" completo: la ablacion puede no eliminar todas las negativas, y el modelo podria seguir rechazando ciertas peticiones.
+- El modelo base es "uncensored-heretic": se ha reducido el alineamiento de seguridad, por lo que puede generar contenido nocivo, ilegal o sesgado sin rechazo. No es apto para aplicaciones de cara al publico sin filtros propios.
+- Solo soporta ingles segun el campo language; el rendimiento en castellano no esta garantizado ni documentado.
+- Riesgo elevado de alucinacion: no hay benchmarks publicados que permitan estimar su fiabilidad en tareas factuales.
+- La longitud de contexto no esta documentada; no debe asumirse una ventana larga sin verificacion empirica.
+- La cuantizacion degrada la calidad, especialmente en IQ1 e IQ2; la propia model card desaconseja Q2_K_S ("very low quality") y sugiere alternativas superiores en cada tamano.
+- El soporte de vision depende de ficheros mmproj alojados en otro repositorio; su existencia y calidad no estan confirmadas en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el desarrollador asume la responsabilidad legal y etica del contenido generado por un modelo sin alineamiento.
+- El repositorio ocupa 115,6 GB por la multiplicidad de cuantizaciones; conviene descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-i1-GGUF
-- Modelo base original: https://huggingface.co/nurdich/Qwen3.8-9B-Distill-uncensored-heretic
-- Repositorio de quants estaticos (sin imatrix): https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF
-- Pagina de mradermacher para solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
-- Guia de quants de TheBloke (referencia para uso de GGUF): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-i1-GGUF
+- Modelo base: https://huggingface.co/nurdich/Qwen3.8-9B-Distill-uncensored-heretic
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Qwen3.8-9B-Distill-uncensored-heretic-i1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Fichero imatrix: https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-i1-GGUF/resolve/main/Qwen3.8-9B-Distill-uncensored-heretic.imatrix.gguf

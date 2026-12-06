@@ -92,16 +92,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kataguru-Sceptic-35B-A3B-v2.6-NVFP4 - Hugging Face",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-NVFP4",
-      "snippet": "Kataguru-Sceptic-35B-A3B-v2.6-NVFP4 is a bilingual (English & Finnish) 35-billion parameter (3B active parameters per token, 254 routed experts per layer) multimodal Mixture-of-Experts (MoE) model quantized to NVIDIA Blackwell NVFP4 (compressed-tensors) with synchronized w13 (gate_proj + up_proj) weight_global_scale across all 10,160 routed ..."
-    },
-    {
-      "title": "README.md · kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF at main",
-      "url": "https://huggingface.co/kataguru/Kataguru-Sceptic-35B-A3B-v2.6-GGUF/blob/main/README.md",
-      "snippet": "Kataguru-Sceptic-35B-A3B-v2.6-GGUF is the llama.cpp / LM Studio / Ollama GGUF release of Kataguru-Sceptic-35B-A3B-v2.6, a bilingual (English & Finnish) 35-billion parameter (3B active parameters per token, 254 routed experts per layer) multimodal Mixture-of-Experts (MoE) model."
-    }
-  ]
+  "sources": []
 }

@@ -2,118 +2,106 @@
 
 ## Resumen
 
-`qwen3-0.6b-lupin` es un ajuste fino de Qwen3-0.6B, el modelo de lenguaje denso de 0,6 mil millones de parametros publicado por Alibaba Qwen, orientado a reducir la longitud de las trazas de razonamiento ("thinking") sin degradar la precision. Lo desarrolla arsenelemoigne como participacion en el reto abierto ThinkingCap-Test de BottleCap AI, cuyo objetivo es medir cuanto se puede comprimir el razonamiento de un modelo pequeno manteniendo la calidad de la respuesta final.
+qwen3-0.6b-lupin es un ajuste fino de Qwen3-0.6B desarrollado por arsenelemoigne para el reto abierto ThinkingCap-Test de BottleCap AI. El objetivo del modelo es reducir la longitud de las trazas de razonamiento (thinking) manteniendo la precision del modelo original. Se trata de un modelo denso de 596 millones de parametros, derivado del transformer decoder-only de Qwen3-0.6B, con una ventana de contexto heredada del modelo base.
 
-El modelo parte de los pesos originales de Qwen3-0.6B y aplica un entrenamiento de DPO online en 22 rondas con un adaptador LoRA de rango 16, que despues se fusiona con los pesos base. El resultado declarado por el autor es una reduccion del 58,6 % en tokens de pensamiento (intervalo de confianza del 95 %: 57,6-59,7 %) con una variacion de precision de +0,07 puntos (-0,69 a +0,86) frente al modelo original, medido sobre 2.759 preguntas con 8 muestras por pregunta y thinking activado.
+La innovacion principal es de eficiencia computacional: en la evaluacion oficial del reto (2.759 preguntas, 8 respuestas por pregunta, thinking activado), el modelo genera un 58,6 % menos de tokens con un cambio de precision de +0,07 puntos respecto a Qwen3-0.6B. Esto lo hace relevante para despliegues donde el coste por token de salida o la latencia del razonamiento son criticos, especialmente en entornos con recursos limitados.
 
-Su relevancia practica es la eficiencia en inferencia: al recortar mas de la mitad de los tokens generados en la fase de razonamiento, reduce coste y latencia en despliegues de produccion con modelos pequenos, un nicho donde cada token cuenta. La contrapartida es que la precision no mejora: el objetivo es mantenerla mientras se recorta el gasto computacional.
+El modelo se distribuye con licencia Apache 2.0, esta orientado al ingles y se publica como pesos fusionados (originales mas un adaptador LoRA de rango 16), con el adaptador disponible por separado. No incorpora vision ni audio: es un modelo puramente de generacion de texto con capacidades de razonamiento y tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-0.6B) con ajuste DPO online sobre adaptador LoRA rango 16 fusionado |
+| Arquitectura | Transformer decoder-only denso (Qwen3) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-0.6B; consultar la model card del modelo base) |
-| Tipos de cuantizacion | no disponible (el repo publica safetensors en el formato original; no se listan variantes GGUF/AWQ/GPTQ) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF no confirmada) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo fusionado); adaptador LoRA en `adapter/` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (modelo fusionado) y adaptador LoRA en `adapter/` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-0.6B: un transformer denso de 596 millones de parametros con atencion causal estandar y modo de razonamiento explicito (thinking). Sobre esa base, el autor aplica DPO (Direct Preference Optimization) online durante 22 rondas. En cada ronda, el modelo en su estado actual responde unas 780 preguntas de entrenamiento nuevas, ocho veces cada una, y construye pares de preferencia a partir de sus propias salidas: respuesta correcta corta frente a correcta larga, correcta frente a incorrecta, y pares de recuperacion. El entrenamiento usa el modelo original como referencia fija del DPO, lo que ancla el proceso y evita la deriva respecto a la distribucion base.
+El modelo parte de Qwen3-0.6B, un transformer decoder-only denso de 596 millones de parametros. El ajuste se realiza mediante Online DPO en 22 rondas: en cada ronda el modelo actual responde unas 780 preguntas nuevas de entrenamiento 8 veces, y se construyen pares de preferencia a partir de sus propias respuestas (una respuesta correcta mas corta frente a una correcta mas larga, una correcta frente a una incorrecta, y pares de recuperacion). Se aplican un minimo de longitud por tarea y un freno por tarea que detienen el entrenamiento antes de que la precision de esa tarea se degrade. El modelo original actua como referencia DPO fija durante todo el proceso.
 
-Los datos de entrenamiento proceden de un conjunto de datasets publicos orientados a tareas concretas: `openai/gsm8k` y `meta-math/MetaMathQA` para matematicas, `KodCode/KodCode-V1` para codigo, `Team-ACE/ToolACE`, `glaiveai/glaive-function-calling-v2` y `NousResearch/hermes-function-calling-v1` para function calling, y `argilla/ifeval-like-data` para seguimiento de instrucciones. El autor indica que las preguntas de entrenamiento se emparejaron con las tareas del reto. Hay dos mecanismos de control destacables: una longitud minima por tarea y un "freno" por tarea que detiene el entrenamiento de esa tarea antes de que su precision se degrade, lo que explica que el recorte de tokens sea desigual entre matematicas (61 %) y codigo (56 %).
+Los datos de entrenamiento combinan conjuntos de matematicas (openai/gsm8k, meta-math/MetaMathQA), codigo (KodCode/KodCode-V1), tool calling (Team-ACE/ToolACE, glaiveai/glaive-function-calling-v2, NousResearch/hermes-function-calling-v1) e instrucciones (argilla/ifeval-like-data). El resultado es un adaptador LoRA de rango 16 fusionado con los pesos originales. La innovacion tecnica central no es arquitectonica sino de comportamiento: el modelo aprende a emitir trazas de razonamiento mas cortas sin perder precision, usando etiquetas think como en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con modo de razonamiento explicito (thinking) activable.
-- Razonamiento matematico de tipo aritmetico y problemas verbales: 87,2 % en SVAMP con thinking activado.
-- Generacion de codigo: 52,3 % en MBPP+ con 8 muestras por pregunta.
-- Seguimiento de instrucciones con restricciones de formato: 60,6 % en IFEval.
-- Function calling / tool calling: 81,1 % en BFCL (agregado de preguntas simple, multiple e irrelevancia).
-- Razonamiento de sentido comun y conocimiento general (evaluado en ARC-Challenge, CommonsenseQA y MMLU, sin datos de precision absoluta en la informacion disponible).
-- Capacidad de recuperacion: el entrenamiento incluye pares de recuperacion para corregir respuestas erroneas dentro de la traza.
-- No se declaran capacidades de vision, audio ni multimodalidad.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Generacion de texto y razonamiento con modo thinking activable, igual que Qwen3-0.6B.
+- Razonamiento matematico: 87,2 % de precision en SVAMP con thinking activado.
+- Generacion de codigo: 52,3 % de precision en MBPP+ con thinking activado.
+- Seguimiento de instrucciones: 60,6 % de precision en IFEval.
+- Tool calling / function calling: 81,1 % de precision en BFCL (simple, multiple e irrelevance agrupados).
+- Razonamiento multi-paso y recuperacion de errores (pares de recuperacion en el entrenamiento).
+- Capacidades multilingues limitadas: el modelo declara unicamente ingles.
+- Eficiencia de tokens: reduccion del 48-70 % en el numero de tokens generados en benchmarks no vistos durante el entrenamiento.
+- No dispone de vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en ingles: el recorte del 58 % en tokens de pensamiento reduce directamente el coste por conversacion en despliegues con thinking activado, y el modelo mantiene la precision en seguimiento de instrucciones (IFEval) necesaria para respetar tono y formato de respuesta.
-- Agentes con function calling: con un 81,1 % en BFCL, es adecuado para orquestar llamadas a APIs en flujos de varios pasos donde el coste del razonamiento intermedio importa; conviene validar el caso de una sola funcion, donde el autor reporta una caida de 4,3 puntos y omisiones de argumentos mas frecuentes.
-- Generacion de codigo asistida en entornos con presupuesto ajustado: 52,3 % en MBPP+ lo situa como opcion para autocompletado, generacion de tests o snippets, no para refactorizaciones complejas; su tamano permite ejecutarlo en la misma maquina que el IDE.
-- Resolucion de problemas aritmeticos y verbales en pipelines de extraccion de datos: el 87,2 % en SVAMP con un 61 % menos de tokens lo hace viable para procesar lotes grandes de enunciados numericos donde la latencia por item es critica.
-- Clasificacion y transformacion de texto con instrucciones estrictas: el rendimiento en IFEval (+1,8 puntos frente al base) permite usarlo en tareas de formateo, extraccion estructurada o reescritura con reglas de salida.
-- Prototipado e investigacion sobre eficiencia de razonamiento: sirve como referencia reproducible para estudiar DPO online aplicado a trazas de pensamiento, con el adaptador LoRA separado disponible en `adapter/` para experimentar con otras fusiones.
-- Despliegue en dispositivos con recursos limitados: con 596 millones de parametros y licencia Apache 2.0, es candidato para inferencia local en CPU o GPU de gama baja, siempre que se acepte el recorte de contexto y el sesgo al ingles.
+- Razonamiento matematico en produccion con coste controlado: para pipelines de resolucion de problemas aritmeticos o de word problems, el modelo mantiene la precision de Qwen3-0.6B (87,2 % en SVAMP) generando un 61 % menos de tokens, lo que reduce directamente el coste de salida y la latencia.
+- Agentes con tool calling en entornos con presupuesto de tokens: con 81,1 % en BFCL y un 60 % menos de tokens en llamadas a funciones, es adecuado para asistentes que encadenan varias llamadas a APIs por turno y necesitan minimizar el consumo de contexto.
+- Generacion de codigo asistida en CI/CD: con 52,3 % en MBPP+ y soporte de function calling, puede integrarse en pipelines de revision o generacion de parches donde el coste por token generado importa, aunque requiere validacion con tests.
+- Clasificacion y extraccion con instrucciones estrictas: el 60,6 % en IFEval y la mejora de +1,8 puntos en instrucciones lo hacen util para tareas de formateo, extraccion estructurada y transformacion de datos con formato fijo.
+- Despliegue en hardware de consumo: con menos de 600 millones de parametros, cabe en GPUs consumer y en CPU, lo que permite ejecutar razonamiento local en portatiles o dispositivos edge sin depender de la nube.
+- Evaluacion y experimentacion en investigacion sobre eficiencia de razonamiento: sirve como linea base reproducible para estudiar la relacion entre longitud de la traza y precision, dado que el autor publica el analisis y el adaptador por separado.
+- Atencion al cliente automatizada de bajo coste: conversaciones multi-turno en ingles donde la latencia por respuesta es critica y el volumen de peticiones es alto, aprovechando la reduccion de tokens de salida.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), con thinking activado y 8 muestras por pregunta, sobre el conjunto de evaluacion oficial del reto ThinkingCap-Test (2.759 preguntas):
+Resultados declarados por el autor (8 muestras por pregunta, thinking activado, fuente: BottleCap ThinkingCap-Test evaluate.py). No verificados de forma independiente.
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| SVAMP (matematicas) | Accuracy | 87,2 % |
-| MBPP+ (codigo) | Accuracy | 52,3 % |
-| IFEval (instrucciones) | Accuracy | 60,6 % |
-| BFCL (simple, multiple, irrelevance agrupados) | Accuracy | 81,1 % |
+| Benchmark | Precision | Cambio de precision vs. Qwen3-0.6B | Tokens ahorrados |
+|---|---|---|---|
+| SVAMP (matematicas) | 87,2 % | −1,5 puntos | 61 % |
+| MBPP+ (codigo) | 52,3 % | −0,1 puntos | 56 % |
+| IFEval (instrucciones) | 60,6 % | +1,8 puntos | 58 % |
+| BFCL (tool calls, agrupado) | 81,1 % | +0,0 puntos | 60 % |
 
-Comparacion frente a Qwen3-0.6B original en la evaluacion oficial del reto:
+Resultado agregado en la evaluacion oficial del reto: 58,6 % menos tokens (intervalo 57,6-59,7) con +0,07 puntos de precision (intervalo −0,69 a +0,86).
 
-| Benchmark | Tokens ahorrados | Cambio de precision (puntos) |
-|---|---|---|
-| Matematicas (SVAMP) | 61 % | -1,5 |
-| Codigo (MBPP+) | 56 % | -0,1 |
-| Instrucciones (IFEval) | 58 % | +1,8 |
-| Tool calls (BFCL, agrupado) | 60 % | +0,0 |
-| Agregado del reto | 58,6 % [57,6; 59,7] | +0,07 [-0,69; +0,86] |
-
-Desglose del agregado de tool calls, que oculta movimientos que se cancelan: una funcion -4,3 puntos (55 % menos tokens), varias funciones -1,7 (57 %), "ninguna funcion encaja" +8,5 (69 %).
+Desglose de BFCL: una funcion −4,3 puntos (55 % menos tokens), varias funciones −1,7 puntos (57 %), "ninguna funcion encaja" +8,5 puntos (69 %).
 
 Benchmarks no usados en entrenamiento:
 
 | Benchmark | Cambio de precision (puntos) |
 |---|---|
-| ARC-Challenge | -2,0 |
-| CommonsenseQA | -1,3 |
+| ARC-Challenge | −2,0 |
+| CommonsenseQA | −1,3 |
 | MMLU | +2,4 |
-| HumanEval | -0,5 |
-
-El autor indica que en estos cuatro benchmarks el modelo escribe entre un 48 % y un 70 % menos de tokens y que ningun cambio de precision queda fuera de su intervalo de confianza del 95 %.
+| HumanEval | −0,5 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 1,2 GB para los pesos, mas overhead de activaciones y cache KV; en la practica, entre 2 y 3 GB para contextos moderados.
-- Cuantizacion a 8 bits: alrededor de 0,6 GB de pesos; a 4 bits: alrededor de 0,3 GB. No se publican variantes cuantizadas en el repo, por lo que habria que generarlas a partir de los safetensors.
-- GPU recomendadas: cualquier GPU consumer moderna con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en centros de datos, A100 o H100 no aportan ventaja por el reducido tamano del modelo, salvo por agregacion de peticiones.
-- Cabe en GPU consumer y tambien en CPU: con 596 millones de parametros es viable la inferencia en CPU con llama.cpp u Ollama tras convertir los pesos a GGUF.
-- Opciones de despliegue: transformers (soporte nativo, tal como indica la model card), text-generation-inference (tag `text-generation-inference` en el repo), vLLM y llama.cpp/Ollama previa conversion. El repo incluye `endpoints_compatible`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La reduccion del 58,6 % en tokens de pensamiento implica una mejora proporcional en el tiempo de generacion respecto al modelo base con thinking activado, pero no se publican cifras absolutas de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en fp16/bf16 (tamano del repo), en torno a 0,6 GB en cuantizacion de 8 bits y 0,3-0,4 GB en 4 bits (estimaciones segun el numero de parametros; no confirmadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien A100 o H100 para despliegues de alta concurrencia, aunque el modelo es pequeno para aprovecharlas.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con 4 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (soporte nativo, libreria declarada), text-generation-inference (tag del repo), endpoints compatibles; llama.cpp, Ollama y vLLM no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponibles. La reduccion del 58,6 % en tokens de salida deberia traducirse en una mejora proporcional en latencia de decodificacion, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| qwen3-0.6b-lupin | 596 M | no disponible | Apache 2.0 | Razonamiento comprimido via DPO online | Hugging Face, 0 descargas |
-| Qwen/Qwen3-0.6B (base) | 596 M | no disponible | Apache 2.0 | Modelo original con thinking completo | Hugging Face, ampliamente usado |
-| Alternativas de ~0,5-1 B con razonamiento | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| qwen3-0.6b-lupin | 596 M | no disponible | Apache 2.0 | Trazas de razonamiento un 58,6 % mas cortas con precision equivalente |
+| Qwen3-0.6B (base) | 596 M | no disponible | Apache 2.0 | Modelo de referencia; mismas capacidades, trazas mas largas |
+| Qwen2.5-0.5B | 494 M | 32.768 tokens (segun especificaciones publicas de Qwen) | Apache 2.0 | Alternativa de tamano similar sin modo thinking nativo |
+| SmolLM2-360M / 1.7B | 360 M / 1,7 B | 8.192 tokens (segun especificaciones publicas) | Apache 2.0 | Alternativas de Hugging Face para despliegue en edge |
 
-La comparacion cuantitativa solo es posible frente al modelo base, ya que el autor no publica comparaciones con otros modelos de la misma categoria. Frente a Qwen3-0.6B, la diferencia medible es la reduccion de tokens (58,6 % en agregado) con precision estadisticamente indistinguible en promedio, aunque con intercambios de respuestas correctas por incorrectas en aproximadamente el 10 % de los casos.
+No se dispone de comparaciones de rendimiento publicadas entre lupin y estos modelos en los mismos benchmarks; la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Precision estable solo en promedio: el autor estima que unas 10 de cada 100 respuestas cambian entre correcta e incorrecta respecto al modelo original. Para aplicaciones donde el error individual es costoso, esto exige validacion por caso.
-- Regresion en llamadas de una sola funcion: -4,3 puntos en BFCL para el caso de una funcion, con omision de argumentos mas frecuente. Es el punto debil mas concreto del ajuste.
-- Evaluacion limitada: solo se ha medido en los cuatro benchmarks del reto y en otros cuatro adicionales (ARC-Challenge, CommonsenseQA, MMLU, HumanEval). El autor advierte que no se ha probado en otros dominios.
-- Riesgo de sobreajuste a las tareas del reto: las preguntas de entrenamiento se emparejaron con las tareas de la evaluacion, lo que puede inflar el rendimiento en esos benchmarks concretos.
-- Solo ingles: la model card declara `en` como unico idioma. No hay evidencia de rendimiento en castellano ni en otros idiomas.
-- Riesgo de alucinacion: no se documenta de forma especifica; al ser un modelo de 0,6 B, la tasa de alucinacion en conocimiento factual es previsiblemente alta, y el ajuste no aborda ese problema.
-- Sesgos: no se publica ninguna evaluacion de sesgos, toxicidad o robustez.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero al derivar de Qwen3-0.6B conviene revisar las condiciones del modelo base por si el autor original anade clausulas.
-- Contexto: no se especifica la longitud de contexto efectiva en la informacion disponible; debe consultarse la model card de Qwen3-0.6B antes de disenar flujos con documentos largos.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y los resultados no estan verificados por terceros (`verified: false` en el model-index).
+- Precision estable en promedio, pero aproximadamente 10 de cada 100 respuestas cambian entre correcta e incorrecta respecto al modelo original: no es una mejora estrictamente dominante.
+- El coste real se concentra en llamadas a una sola funcion: el modelo omite un argumento con mas frecuencia (−4,3 puntos en esa categoria de BFCL).
+- Solo se ha evaluado en los cuatro benchmarks del reto y otros cuatro adicionales; no hay pruebas fuera de ese conjunto.
+- Las preguntas de entrenamiento se ajustaron a las tareas del reto, lo que puede introducir sesgo hacia esos formatos.
+- Idioma limitado al ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Riesgo de alucinacion propio de un modelo de 0,6 mil millones de parametros: no es adecuado para tareas que exijan alta fiabilidad factual sin verificacion.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-0.6B y de los datasets de entrenamiento.
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "murphy01242",
   "url": "https://huggingface.co/murphy01242/Drama-3-EXL3-4.14bpw",
   "created_at": "2026-12-05T02:20:24.000Z",
-  "updated_at": "2026-12-05T02:36:09.000Z",
+  "updated_at": "2026-12-05T02:45:08.000Z",
   "license": "fish-audio-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 9579469824,
   "parameters_human": "9.58B",

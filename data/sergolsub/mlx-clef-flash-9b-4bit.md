@@ -2,102 +2,106 @@
 
 ## Resumen
 
-MLX-CLEF-Flash-9B-4bit es una conversión cuantizada a 4 bits en formato MLX del modelo Cloudflare/clef-flash, publicada por el usuario sergolsub. El objetivo no es otro que permitir la ejecución del modelo original en hardware Apple Silicon mediante la librería `mlx_lm`, sin reentrenamiento ni cambios de arquitectura: se trata de una derivación puramente de cuantización (descuantización desde una conversión previa a 8 bits y recuantización afín a 4 bits con el mismo tamaño de grupo).
+`sergolsub/mlx-clef-flash-9B-4bit` es una conversión a 4 bits en formato MLX del modelo `Cloudflare/clef-flash`, un modelo de aproximadamente 8.950 millones de parámetros (8,95 B) publicado por Cloudflare. La conversión la firma el usuario sergolsub y está pensada para ejecutarse en Apple Silicon mediante la librería `mlx_lm`. No se trata de un modelo de chat generalista: la model card describe un modelo orientado a la toma de decisiones estructuradas (cabeceras de decisión con tipos `noul`, `choice` y `score`), es decir, clasificación y puntuación de textos de entrada según criterios definidos por el llamante.
 
-El modelo base, clef-flash, está orientado a la toma de decisiones estructuradas más que a la generación libre de texto: expone una interfaz `decide()` que resuelve tareas tipadas como `noul` (sí/no), `choice` (selección entre criterios) y `score` (puntuación sobre una escala). Esta ficha describe la variante MLX 4-bit, que conserva esa misma interfaz y añade ficheros de pegamento (`clef_mlx.py`, `decision_config.json`, `joint_config.json`) para la inferencia de las cabezas de decisión.
+El modelo base pertenece a la familia Qwen 3.5 según la etiqueta `qwen3_5` del repositorio, aunque la model card no detalla la arquitectura interna. La conversión no reentrena ni modifica la arquitectura; únicamente dequantiza los pesos 8-bit de una conversión previa y los recuantiza en 4 bits afines con el mismo tamaño de grupo. El resultado ocupa 6,5 GB en disco y se carga en unos 1,9 s con un pico de memoria residente de 7,48 GB en un Mac mini M4 Pro de 48 GB.
 
-La relevancia de esta publicación es doble: por un lado, demuestra que un modelo de 9B puede caber en 6,5 GB en disco y ejecutarse con un pico de memoria residente de 7,48 GB en un Mac mini M4 Pro de 48 GB; por otro, cuantifica la pérdida de calidad asociada a la cuantización 4-bit frente a bf16, con métricas de accuracy, elección y perplejidad de calibración. La licencia Apache 2.0 se hereda del repositorio upstream.
+Su relevancia práctica es doble: por un lado, permite ejecutar un modelo de casi 9 B en hardware de consumo Apple con una latencia de decisión de 734 ms de mediana y 2,15 decisiones cortas por segundo sostenidas; por otro, la model card publica una evaluación comparativa frente a la versión bf16 y a la conversión 8-bit, con métricas de precisión, perplejidad y divergencia KL, lo que facilita evaluar la pérdida de calidad introducida por la cuantización.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Cloudflare/clef-flash; sin cambios de arquitectura en la conversión) |
-| Parámetros totales | 9B (según el nombre del repositorio; no confirmado en la model card) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (etiqueta `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 8.953.803.264 (8,95 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit afín (MLX), derivada de una conversión previa a 8-bit |
+| Tipos de cuantizacion | 4-bit afín (MLX); existe una conversión 8-bit del mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de Cloudflare/clef-flash; prevalece la del repositorio upstream) |
-| Formato de pesos | safetensors (layout MLX), con `config.json`, tokenizer, `chat_template.jinja`, `clef_mlx.py`, `decision_config.json`, `joint_config.json` |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors en layout MLX (3 shards) + `joint_head.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Cloudflare/clef-flash en la documentación proporcionada: no se detalla si es un transformer denso, un MoE o un híbrido, ni se especifican el número de tokens de entrenamiento, la composición del dataset o si hubo fases de RLHF o DPO. Lo que sí se documenta es la existencia de una "decision mode" con cabezas de decisión específicas (`noul`, `choice`, `score`), inferidas mediante los ficheros `decision_config.json` y `joint_config.json` incluidos en el repositorio.
+La información disponible no describe la arquitectura interna más allá de la etiqueta `qwen3_5` y del hecho de que el modelo base es `Cloudflare/clef-flash`. El repositorio incluye un conjunto estándar de transformers/MLX (`config.json`, tokenizer, `chat_template.jinja`) junto con componentes específicos de inferencia de decisión: `clef_mlx.py`, `decision_config.json`, `joint_config.json`, `joint_schema_model.py` y `joint_head.safetensors` (244 MB). Esto sugiere que el modelo incorpora una cabeza conjunta (joint head) para tareas de decisión estructurada, separada del cuerpo principal.
 
-La innovación técnica de esta publicación concreta es el pipeline de cuantización: se parte de una conversión MLX a 8 bits, se descuantiza y se recuantiza de forma afín a 4 bits manteniendo el mismo tamaño de grupo. El autor reporta que la conversión no implica reentrenamiento ni modificación arquitectónica, y publica métricas comparativas 4-bit frente a bf16 para justificar la decisión.
+El proceso de cuantización está documentado: los pesos 4-bit se obtuvieron dequantizando la conversión 8-bit previa y recuantizando en 4 bits afines con el mismo tamaño de grupo, sin reentrenamiento ni cambios de arquitectura. La model card indica que la evaluación se hizo contra el original bf16 con el mismo conjunto de evaluación y la misma máquina. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Toma de decisiones estructuradas mediante la API `decide()`, con tres tipos de tarea: `noul` (respuesta binaria sí/no), `choice` (selección entre criterios etiquetados) y `score` (puntuación sobre una escala de criterios ordenados).
-- Clasificación con instrucciones en lenguaje natural y criterios definidos por el usuario (por ejemplo, asignación de equipo, severidad de incidencia).
-- Soporte de múltiples preguntas independientes por llamada, cada una como objeto separado con su propio tipo e instrucciones.
-- Ejecución nativa en Apple Silicon mediante MLX (`mlx_lm`), con carga rápida y bajo consumo de memoria.
-- No se documentan capacidades de generación libre de texto, código, matemáticas, visión, audio, tool calling ni razonamiento multi-paso más allá de la interfaz de decisión.
+- Toma de decisiones estructuradas mediante una API `decide()` con tres tipos de salida: `noul` (sí/no), `choice` (selección entre criterios) y `score` (puntuación sobre una escala de criterios).
+- Clasificación y enrutamiento de tickets o incidencias según criterios definidos por el usuario.
+- Puntuación de severidad o impacto sobre escalas cualitativas.
+- Inferencia local en Apple Silicon mediante MLX, con carga rápida y bajo consumo de memoria.
+- Soporte de cabecera conjunta (joint head) para tareas de decisión, empaquetada en `joint_head.safetensors`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto libre, tool calling, agentes o razonamiento multi-paso: no documentadas en la model card; el modelo parece especializado en decisión más que en generación abierta.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo puede decidir a qué equipo (facturación, envíos, técnico) corresponde una incidencia usando la tarea `choice` con criterios etiquetados, tal y como muestra el ejemplo de la model card con el pedido #7821.
-- Detección de intención de reembolso: con la tarea `noul` y una instrucción como "¿el cliente quiere un reembolso?", se puede preclasificar conversaciones de atención al cliente antes de derivarlas a un agente humano.
-- Triaje de severidad de incidencias: la tarea `score` con criterios como `["cosmetic", "annoying", "blocks"]` permite priorizar colas de errores (por ejemplo, "disk quota exceeded on the worker") sin un modelo generativo completo.
-- Automatización de back-office en local: al ejecutarse en un Mac mini M4 Pro con 7,48 GB de pico de memoria, encaja en flujos de decisión que deben permanecer on-device por privacidad o por ausencia de conectividad.
-- Procesamiento por lotes de decisiones cortas: con 2,15 decisiones cortas por segundo sostenidas y una latencia mediana de 734 ms, es viable para pipelines que resuelven cientos de clasificaciones por hora en un solo equipo.
-- Prototipado y evaluación de modelos de decisión en portátiles Apple: la carga en 1,9 s y el tamaño de 6,5 GB en disco facilitan iterar sobre configuraciones de criterios sin infraestructura GPU.
+- Enrutamiento de tickets de soporte: el modelo puede decidir a qué equipo asignar una incidencia usando el tipo `choice` con criterios como `billing` o `shipping`, tal y como muestra el ejemplo de la model card. Es adecuado porque la salida es una etiqueta cerrada y verificable.
+- Detección de intención de reembolso: con el tipo `noul`, el modelo responde si el cliente solicita un reembolso a partir de un texto libre, lo que permite automatizar la primera capa de triaje en atención al cliente.
+- Priorización de incidencias técnicas: usando el tipo `score` con criterios como `cosmetic`, `annoying` o `blocks`, se puede asignar severidad a errores de producción y alimentar colas de trabajo.
+- Clasificación de errores en pipelines de datos: dado un mensaje de error (por ejemplo, "disk quota exceeded on the worker"), el modelo puede puntuar el impacto y disparar alertas o reintentos automáticos.
+- Moderación o filtrado ligero: la salida `noul` permite construir filtros binarios sobre textos cortos con criterios explícitos, ejecutables localmente en un portátil Apple.
+- Evaluación de decisiones en local para prototipos: al caber en un Mac mini M4 Pro con 7,48 GB de pico de memoria, sirve para iterar sobre criterios de decisión sin depender de APIs externas ni de GPUs dedicadas.
+- Automatización de back office: clasificación de correos o formularios en categorías predefinidas con latencia de 734 ms por decisión, suficiente para flujos asíncronos por lotes.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor en la model card, comparando la conversión 4-bit con los pesos bf16 originales:
+La model card publica una evaluación propia (no benchmarks estándar como MMLU o HumanEval) comparando la versión 4-bit con la 8-bit y con el original bf16, medida en un Mac mini M4 Pro de 48 GB:
 
-| Métrica | 4-bit | bf16 |
-|---|---|---|
-| Accuracy (eval propia) | 80,7 % | 81,8 % |
-| noul | 84,6 % | 84,6 % |
-| choice | 76,0 % | 84,0 % |
-| score | 79,2 % | 75,0 % |
-| Perplejidad de calibración | 2,385 | 2,341 |
+| Version | Precision | noul | choice | score | PPL | KL salida vs original | Disco | Latencia mediana |
+|---|---|---|---|---|---|---|---|---|
+| original (bf16) | 81,8% | 84,6% | 84,0% | 75,0% | 2,341 | referencia | 18,82 GB | 734 ms |
+| 8-bit | 83,0% | 87,2% | 84,0% | 75,0% | 2,349 | 2,48e-04 | 10,47 GB | 737 ms |
+| 4-bit | 80,7% | 84,6% | 76,0% | 79,2% | 2,385 | 1,92e-02 | 6,5 GB | 734 ms |
 
-Métricas de ejecución medidas en Mac mini M4 Pro de 48 GB con MLX 4-bit:
+Divergencia KL por fila (nats) sobre las 97 filas respondidas por ambas versiones:
 
-| Métrica | Valor |
-|---|---|
-| Tamaño en disco | 6,5 GB |
-| Tiempo de carga | 1,9 s |
-| Pico de memoria residente | 7,48 GB |
-| Latencia mediana de decisión | 734 ms |
-| Throughput sostenido | 2,15 decisiones cortas/s |
+| Par | Filas | Media | p95 | Max |
+|---|---|---|---|---|
+| original → 8-bit | 97 | 2,48e-04 | 1,19e-03 | 3,39e-03 |
+| 8-bit → 4-bit | 97 | 1,82e-02 | 8,33e-02 | 2,13e-01 |
+| original → 4-bit | 97 | 1,92e-02 | 8,55e-02 | 2,14e-01 |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 7,48 GB de pico residente medidos en la configuración de referencia (Mac mini M4 Pro, 48 GB).
-- GPU recomendadas: Apple Silicon con al menos 16 GB de memoria unificada; el autor valida la ejecución en M4 Pro. No hay datos publicados para A100, H100 ni RTX 4090, ya que el formato es MLX y no CUDA.
-- Cabe en GPU de consumidor: sí, en equipos Apple Silicon con memoria unificada suficiente (16 GB o más como margen prudente); no está pensado para GPUs NVIDIA.
-- Opciones de despliegue: `mlx_lm` con el loader incluido `clef_mlx.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 734 ms de mediana por decisión y 2,15 decisiones cortas por segundo sostenidas en M4 Pro de 48 GB.
+- VRAM/memoria unificada estimada: 7,48 GB de pico residente medidos en Mac mini M4 Pro de 48 GB; 6,5 GB en disco.
+- GPU recomendadas: Apple Silicon con al menos 16 GB de memoria unificada (M1/M2/M3/M4 en sus variantes Pro, Max o Ultra); no está pensado para GPUs NVIDIA.
+- Cabe en hardware de consumo Apple: sí, con margen en configuraciones de 16 GB o superiores; en 8 GB el margen sería muy ajustado.
+- Opciones de despliegue: `mlx_lm` (librería nativa del repositorio) y el cargador propio `clef_mlx.py` incluido en el repo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: carga de 1,9 s; latencia de decisión mediana de 734 ms; 2,15 decisiones cortas por segundo sostenidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| sergolsub/mlx-clef-flash-9B-4bit | 9B (según nombre) | no disponible | 4-bit MLX | Apache 2.0 | Hugging Face |
-| Cloudflare/clef-flash (bf16) | 9B (según nombre) | no disponible | bf16 | Apache 2.0 | Hugging Face |
-| Conversión MLX 8-bit de clef-flash | 9B (según nombre) | no disponible | 8-bit MLX | Apache 2.0 | Referenciada por el autor, sin URL |
+La información disponible no identifica modelos comparables de la misma categoría (decisión estructurada) ni de tamaño similar con los que contrastar. La comparación más directa es con las otras versiones del mismo modelo:
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (decisión estructurada) en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Precision (eval propia) | Licencia | Formato |
+|---|---|---|---|---|---|
+| sergolsub/mlx-clef-flash-9B-4bit | 8,95 B | no disponible | 80,7% | Apache 2.0 | safetensors MLX 4-bit |
+| sergolsub/clef-flash-9B-MLX-8bit | 8,95 B | no disponible | 83,0% | Apache 2.0 | safetensors MLX 8-bit |
+| Cloudflare/clef-flash (original) | 8,95 B | no disponible | 81,8% | Apache 2.0 | bf16 |
+
+No disponible para modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- La cuantización 4-bit degrada la calidad frente a bf16 en la tarea `choice` (76,0 % frente a 84,0 %), una caída de 8 puntos que puede ser relevante en enrutamientos con criterios sutiles.
-- La tarea `score` mejora en 4-bit (79,2 % frente a 75,0 %), lo que sugiere que las métricas agregadas no deben interpretarse de forma uniforme entre tareas.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento ante entradas fuera de distribución; el modelo está orientado a decisiones cortas y estructuradas, no a generación abierta.
-- Riesgo de alucinación no evaluado en la información disponible; la interfaz de decisión acota la salida a opciones predefinidas, lo que reduce pero no elimina el riesgo.
-- La licencia Apache 2.0 se hereda del repositorio upstream; ante cualquier conflicto prevalece la LICENSE de Cloudflare/clef-flash. Verificar términos antes de uso comercial.
-- La model card indica que los ficheros `*.safetensors` son "8-bit weights (MLX layout)" pese a que el repositorio se presenta como 4-bit; conviene validar la cuantización real de los pesos antes de desplegar en producción.
-- Dependencia exclusiva de MLX: no hay soporte documentado para CUDA, vLLM, llama.cpp ni Ollama, lo que limita el despliegue a hardware Apple Silicon.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria independiente.
+- Modelo especializado en decisión estructurada: no está documentado como generador de texto general ni como asistente conversacional; usarlo fuera de su dominio puede dar resultados pobres.
+- Pérdida de calidad por cuantización: la precisión cae del 81,8% (bf16) al 80,7% (4-bit), y el subconjunto `choice` baja del 84,0% al 76,0%, una degradación notable de 8 puntos.
+- Divergencia KL frente al original de 1,92e-02 de media, con p95 de 8,55e-02 y máximo de 2,14e-01, lo que indica que algunas decisiones individuales cambian de forma apreciable.
+- No se ha ejecutado auditoría de KL a nivel de peso por tensor en este repositorio.
+- Idiomas soportados no documentados; no se puede garantizar un comportamiento correcto fuera del inglés de los ejemplos.
+- Longitud de contexto no disponible; no se recomienda asumir ventanas largas.
+- Riesgo de alucinación en las justificaciones o etiquetas si se usa fuera de los criterios cerrados para los que fue evaluado.
+- Licencia Apache 2.0 heredada del modelo base; en caso de conflicto prevalece la licencia del repositorio upstream.
+- Solo compatible con MLX/Apple Silicon; no hay pesos GGUF ni soporte para ecosistemas CUDA.
+- El repositorio tiene muy poca tracción (90 descargas, 0 likes) y una única fecha de publicación; conviene validar el comportamiento antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sergolsub/mlx-clef-flash-9B-4bit
 - Modelo base: https://huggingface.co/Cloudflare/clef-flash
+- Conversión 8-bit del mismo autor: https://huggingface.co/sergolsub/clef-flash-9B-MLX-8bit

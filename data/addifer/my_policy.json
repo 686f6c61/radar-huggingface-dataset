@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 51668614,
   "parameters_human": "51.7M",
@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "addifer/pick_up_eraser_act",
+  "renamed_at": "2026-12-06T06:04:11.065Z",
   "benchmarks": [],
   "sources": []
 }

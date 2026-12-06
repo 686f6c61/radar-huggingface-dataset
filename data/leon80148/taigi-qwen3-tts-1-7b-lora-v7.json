@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "leon80148/taigi-qwen3-tts-1.7b-lora-v7",
+  "slug": "leon80148-taigi-qwen3-tts-1-7b-lora-v7",
+  "author": "leon80148",
+  "url": "https://huggingface.co/leon80148/taigi-qwen3-tts-1.7b-lora-v7",
+  "created_at": "2026-12-06T06:57:49.000Z",
+  "updated_at": "2026-12-06T07:02:35.000Z",
+  "license": "research-use-notice",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "peft",
+  "languages": [
+    "nan"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "qwen3-tts",
+    "lora",
+    "taiwanese",
+    "voice-cloning",
+    "experimental",
+    "text-to-speech",
+    "nan",
+    "base_model:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "base_model:adapter:Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 161941528,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

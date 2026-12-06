@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 76,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -57,31 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LTX-2.5: LTX&#x27;s Latest AI Open-Source Foundation Model | LTX",
-      "url": "https://ltx.io/model/ltx-2-5",
-      "snippet": "LTX-2.5 is the newest version of LTX, an open-weights world model for video generation. It&#x27;s built as a stronger foundation, not just a new tool, that teams can build on, fine-tune, and deploy themselves."
-    },
-    {
-      "title": "LTX-2.5 Model Open Source: AI Video Generator",
-      "url": "https://ltx.io/model/open-source",
-      "snippet": "LTX-2.5 is an open source AI video generator built on a diffusion transformer architecture for production, research, education, and experimentation."
-    },
-    {
-      "title": "infosave/cmf · Hugging Face",
-      "url": "https://huggingface.co/infosave/cmf",
-      "snippet": "infosave / cmf like 0 cortiq cmf License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new CMF — Cortiq Model Format Run one What is actually in the file Published models Where it is honest"
-    },
-    {
-      "title": "LTX-2.5 | LTX Documentation",
-      "url": "https://docs.ltx.io/models/ltx-2-5",
-      "snippet": "LTX-2.5 comes in two variants: ltx-2-5-fast for speed and low cost, and ltx-2-5-pro for higher fidelity. Fast produces portrait and landscape video up to 4K; Pro tops out at 1080p. LTX-2.5 improves every stage of generation on a stronger foundation: a Diffusion Video Decoder with industry-leading pixel quality, higher fidelity, native multi-shot scenes, and a better distilled model. Native ..."
-    },
-    {
-      "title": "LTX-2.5: A Complete Guide to LTX&#x27;s Audio-Video AI Model",
-      "url": "https://hackernoon.com/ltx-25-a-complete-guide-to-lightricks-audio-video-ai-model",
-      "snippet": "Explore LTX-2.5, LTX&#x27;s 22B AI model for multishot video with synchronized audio, including features, use cases, limits, and setup."
-    }
-  ]
+  "sources": []
 }

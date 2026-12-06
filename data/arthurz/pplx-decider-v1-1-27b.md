@@ -2,54 +2,53 @@
 
 ## Resumen
 
-pplx-decider-v1.1-27b es un modelo de decisión distribuido a través del repositorio ArthurZ/pplx-decider-v1.1-27b, y se presenta como la cabeza de decisión JEV (readout de 255 vías de códigos de respuesta) del modelo original perplexity-ai/pplx-decider-v1.1-27b, para el pipeline `decision` de la librería Transformers. El repositorio no contiene el backbone completo: aloja únicamente el readout, el tokenizador y el prompt, mientras que el backbone Qwen3.5 se carga desde el repositorio original con atención bidireccional completa, tal y como fue entrenado.
+pplx-decider-v1.1-27b es un modelo de decisión ("decision model") desarrollado originalmente por Perplexity AI y redistribuido en formato compatible con Transformers por el usuario ArthurZ. No es un modelo generativo al uso: su función es responder preguntas estructuradas sobre un estado (por ejemplo, un mensaje de cliente) devolviendo probabilidades para cada opción. El repositorio de ArthurZ contiene únicamente la "cabeza de lectura" (readout) de 255 vías, el tokenizador y el prompt, mientras que el backbone Qwen3.5 se carga desde el repositorio original de Perplexity.
 
-El problema que resuelve es el de la clasificación y decisión estructurada en un único paso (enfoque "system-one"). En lugar de generar texto libre, el modelo recibe un estado y un conjunto de preguntas, y devuelve para cada pregunta una probabilidad sobre todas las opciones posibles. Los tipos de pregunta soportados son `noul` (sí/no con probabilidad de verdadero), `choice` (elección entre criterios con probabilidades) y `score` (nivel esperado dentro de un rango, por ejemplo de 0 a 3).
+El modelo se enmarca en la categoría de "system one": una arquitectura orientada a decisiones rápidas y deterministas, no a la generación libre de texto. Soporta tres tipos de pregunta: `noul` (sí/no con probabilidad), `choice` (elección entre criterios) y `score` (nivel esperado en una escala ordinal). Está pensado para integrarse en pipelines de clasificación zero-shot y sistemas de agentes que necesitan evaluar estados de forma estructurada.
 
-Es relevante por su carácter agnóstico al estado: una misma pregunta puede aplicarse sobre estados nuevos sin reenviar las instrucciones, y admite activos multimodales (`assets`) donde un marcador de posición en el estado se sustituye por una imagen en formato PIL, ruta, URL o base64. La licencia es Apache 2.0. La nomenclatura del modelo indica 27B, pero el recuento real de parámetros en los ficheros safetensors del repositorio es de 1.305.855, correspondientes al readout y no al backbone completo.
+La relevancia actual radica en su enfoque: en lugar de pedir a un LLM que "razone" una respuesta en texto libre, el modelo produce directamente distribuciones de probabilidad sobre opciones predefinidas, lo que facilita la integración en sistemas de decisión automatizados con salidas parseables y verificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de decisión JEV sobre backbone Qwen3.5 con atención bidireccional completa |
-| Parametros totales | 1.305.855 en este repositorio (readout); el backbone Qwen3.5 se carga aparte (nomenclatura del modelo: 27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Backbone Qwen3.5 con atención bidireccional completa; cabeza de decisión JEV de 255 vías |
+| Parametros totales | 1.305.855 (según safetensors del repositorio; el backbone se carga aparte desde el repo original) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina dos piezas. Por un lado, un backbone Qwen3.5 que se carga desde el repositorio original `perplexity-ai/pplx-decider-v1.1-27b` y que utiliza atención bidireccional completa, es decir, sin la máscara causal habitual en los modelos generativos, "tal y como fue entrenado". Por otro, una cabeza de decisión JEV que actúa como readout de 255 vías sobre códigos de respuesta, integrada en el pipeline `decision` (etiquetado también como `zero-shot-classification`) de Transformers.
+El modelo combina un backbone Qwen3.5, cargado desde el repositorio original de Perplexity, con una cabeza de lectura JEV (decision head) de 255 vías que mapea el estado interno del backbone a distribuciones de probabilidad sobre códigos de respuesta. Según la model card, el backbone utiliza atención bidireccional completa, tal como fue entrenado, lo que lo diferencia de los transformers decoder-only convencionales y lo hace adecuado para tareas de clasificación y decisión en lugar de generación autoregresiva.
 
-El funcionamiento es de tipo discriminativo en un único paso: cada pregunta se responde con una probabilidad para cada opción. Los tres formatos de respuesta son `noul` (probabilidad de verdadero en una pregunta binaria), `choice` (distribución sobre criterios, cada uno con una descripción asociada) y `score` (nivel esperado sobre una escala ordenada de criterios). El repositorio se ha generado mediante la conversión a formato Hugging Face con el script `convert_decider_to_hf.py`, y sus prompts son token a token idénticos a los del código original (`decision_test.json`), con la salvedad de que los tokens de control escritos en una petición se escapan en lugar de interpretarse como tales.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la innovación interna de la cabeza JEV más allá de su condición de readout de 255 vías.
+El repositorio redistribuido por ArthurZ contiene solo el readout, el tokenizador y el prompt; los pesos del backbone no están incluidos. La conversión se realizó con el script `convert_decider_to_hf.py` del repositorio de Transformers, y los prompts son idénticos token a token a los del código original (`decision_test.json`), con la salvedad de que los tokens de control escritos en una petición se escapan en lugar de interpretarse como tales. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta a preguntas estructuradas con probabilidad por opción, en lugar de generación de texto libre.
-- Preguntas binarias o `noul` con probabilidad de verdadero.
-- Preguntas de elección o `choice`, con criterios nombrados y distribución de probabilidades asociada.
-- Preguntas de puntuación o `score`, que devuelven un nivel esperado sobre una escala ordenada.
-- Reutilización de preguntas: un estado sin preguntas se evalúa con las preguntas de la última petición o con las configuradas de antemano en el pipeline.
-- Procesamiento multimodal mediante `assets`: se sustituye un marcador de posición en el estado por una imagen (PIL, ruta, URL o base64 en PNG u otros formatos).
-- Integración con la librería Transformers mediante `pipeline("decision", ...)`.
-- Compatibilidad con endpoints (`endpoints_compatible`).
+- Clasificación zero-shot mediante preguntas estructuradas sobre un estado dado.
+- Preguntas de tipo `noul`: devuelve la probabilidad de que la respuesta sea verdadera (sí/no).
+- Preguntas de tipo `choice`: devuelve la opción elegida junto con las probabilidades de cada criterio.
+- Preguntas de tipo `score`: devuelve un nivel esperado en una escala ordinal definida por el usuario.
+- Procesamiento de imágenes como "assets": un placeholder en el estado se sustituye por la imagen correspondiente (PIL, ruta, URL o base64).
+- Reutilización de preguntas: un estado nuevo puede evaluarse con las preguntas de la última petición o con las definidas al crear el pipeline.
+- Integración con el pipeline `decision` de Transformers.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modelo está orientado a decisiones puntuales.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Clasificación de intención en atención al cliente: a partir de un estado con datos del cliente y su mensaje, el modelo devuelve probabilidades para preguntas como si solicita un reembolso, el tono del mensaje o su urgencia, sin necesidad de un clasificador entrenado a medida.
-- Enrutado de tickets: con la pregunta de urgencia configurada como `score` sobre una escala ("Puede esperar", "Esta semana", "Hoy", "Ahora"), el nivel esperado permite priorizar la cola de soporte.
-- Detección de spam o abuso: mediante una pregunta `noul` reutilizable ("¿Es spam?"), el mismo pipeline evalúa mensajes nuevos sin reconfigurarla.
-- Triaje de soporte de producto con imágenes: usando `assets`, el modelo responde a preguntas como si el producto de la foto está dañado, lo que resulta útil en garantías y devoluciones.
-- Moderación de contenido: preguntas `choice` con criterios de categoría de contenido permiten obtener una distribución de probabilidades para decidir la acción.
-- Análisis de sentimiento y tono: una pregunta `choice` con criterios como "educado" frente a "enfadado" devuelve la probabilidad de cada categoría.
-- Extracción de decisiones en flujos de agentes: al devolver probabilidades por opción, encaja como componente de decisión en pipelines donde se necesita una elección discreta y cuantificada antes de ejecutar una acción.
-- Evaluación de riesgo o probabilidad de una condición: la pregunta `noul` ofrece directamente la probabilidad de verdadero, útil como señal numérica para umbrales.
+- Clasificación de intención en atención al cliente: dado un mensaje de un cliente, el modelo responde preguntas como "¿pide un reembolso?" (`noul`) o "¿cuál es el tono?" (`choice`), lo que permite enrutar tickets automáticamente sin generar texto libre.
+- Detección de spam: con una pregunta `noul` predefinida ("¿es spam?"), el modelo evalúa mensajes entrantes y devuelve una probabilidad, útil para filtros previos a la moderación humana.
+- Priorización de urgencia: con una pregunta `score` sobre una escala ordinal ("puede esperar", "esta semana", "hoy", "ahora"), el modelo asigna un nivel esperado que puede ordenar una cola de incidencias.
+- Verificación de daños en productos: usando assets de imagen, el modelo responde si el producto de una foto está dañado, lo que sirve en flujos de devoluciones o seguros.
+- Moderación de contenido estructurada: definiendo preguntas `choice` sobre categorías de contenido, el modelo produce probabilidades por categoría que alimentan un sistema de decisión con umbrales configurables.
+- Enrutamiento en pipelines de agentes: el modelo actúa como "system one" que decide rápidamente qué rama de un agente debe activarse, antes de invocar un LLM generativo más costoso.
+- Extracción de señales en formularios o encuestas: preguntas `noul` y `score` sobre respuestas abiertas permiten convertir texto libre en variables estructuradas para análisis.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +56,29 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Este repositorio contiene únicamente el readout (1.305.855 parámetros), el tokenizador y el prompt; la VRAM necesaria depende sobre todo del backbone Qwen3.5 de 27B, que se carga desde el repositorio original y no se incluye aquí.
-- Para el backbone de 27B, como estimación orientativa: en fp16 requiere del orden de 54 GB de VRAM para solo los pesos; en cuantización de 8 bits, alrededor de 27 GB; en 4 bits, alrededor de 14-16 GB. Estas cifras son estimaciones basadas en el tamaño nominal y no un dato confirmado en la información disponible.
-- GPU de centro de datos recomendadas para el backbone sin cuantizar: A100 80 GB, H100, o varias GPU con reparto de tensores.
-- GPU de consumo: posible en RTX 3090 o RTX 4090 (24 GB) si el backbone va cuantizado a 4 bits; no cabe sin cuantizar.
-- Opciones de despliegue: al ser un modelo de la librería Transformers con pesos safetensors, es desplegable mediante bibliotecas compatibles como vLLM o TGI para el backbone y mediante el pipeline de Transformers para la cabeza de decisión; no se confirma soporte específico para llama.cpp u Ollama al tratarse de formato safetensors y no GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio redistribuido contiene solo 1.305.855 parámetros (readout), pero el backbone Qwen3.5 se carga desde el repositorio original y su tamaño determina el consumo real.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del backbone cargado.
+- Opciones de despliegue: pipeline `decision` de Transformers; compatible con endpoints según los tags del repositorio. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ArthurZ/pplx-decider-v1.1-27b | 1.305.855 (readout) + backbone Qwen3.5 (27B) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| perplexity-ai/pplx-decider-v1.1-27b | no disponible (modelo original con backbone incluido) | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de clasificación zero-shot genéricas | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de parámetros, contexto ni rendimiento de modelos comparables de la misma categoría en la información proporcionada.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (decision models con cabeza de lectura estructurada).
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el backbone completo: es necesario descargar Qwen3.5 desde el repositorio original para que el pipeline funcione, por lo que no es autocontenido.
-- Los prompts se hacen coincidir token a token con el código original, con la excepción de que los tokens de control escritos en una petición se escapan en lugar de interpretarse como tales; esto puede cambiar el comportamiento respecto al modelo original en esos casos.
-- El modelo devuelve probabilidades por opción y no texto; no debe esperarse generación libre.
-- No se indica el número de idiomas soportados ni la composición lingüística; el comportamiento multilingüe es no disponible.
-- Riesgo de alucinación y de calibración de probabilidades no evaluado: no hay datos publicados de fiabilidad en la información disponible.
-- El recuento real de parámetros del repositorio (1.305.855) difiere de la nomenclatura "27b" del nombre, lo que puede inducir a error al planificar recursos.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones del backbone original y de los repositorios de los que depende antes de un uso comercial.
-- El repositorio figura con 0 descargas y 0 me gusta, por lo que no hay evidencia de uso en producción en la información disponible.
+- El repositorio redistribuido no incluye los pesos del backbone; es necesario cargarlos desde `perplexity-ai/pplx-decider-v1.1-27b`, lo que introduce una dependencia externa.
+- El número de parámetros reportado (1.305.855) corresponde solo al readout, no al modelo completo; no debe interpretarse como el tamaño total del sistema.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones multi-turno.
+- Los prompts son idénticos a los del código original, pero los tokens de control escritos en una petición se escapan; esto puede alterar el comportamiento respecto al modelo original en casos límite.
+- No hay información sobre sesgos, riesgo de alucinación ni comportamiento multilingüe.
+- La licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia del backbone original cargado desde el repositorio de Perplexity.
+- El número de descargas (89) y likes (0) es muy bajo, lo que sugiere escasa validación por parte de la comunidad.
+- No se documentan limitaciones de contexto ni de idioma.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ArthurZ/pplx-decider-v1.1-27b
+- Repositorio en Hugging Face: https://huggingface.co/ArthurZ/pplx-decider-v1.1-27b
 - Modelo base original: https://huggingface.co/perplexity-ai/pplx-decider-v1.1-27b
-- Script de conversión `convert_decider_to_hf.py`: https://github.com/huggingface/transformers/blob/main/src/transformers/models/jev/convert_decider_to_hf.py
-- Mencionado en la model card pero sin URL disponible: `decision_test.json`
+- Script de conversión: https://github.com/huggingface/transformers/blob/main/src/transformers/models/jev/convert_decider_to_hf.py

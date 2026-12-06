@@ -1,104 +1,101 @@
 # imhlg/qwen3-4b-finops-w4a16-vllm
 
 ## Resumen
+qwen3-4b-finops-w4a16-vllm es un checkpoint de servicio derivado de Qwen/Qwen3-4B, publicado por el usuario imhlg en el marco del sprint Applied AI Foundry (curons.org). No es un modelo entrenado desde cero, sino una demostración del flujo completo de post-entrenamiento y despliegue: ajuste fino con QLoRA de 4 bits (NF4 con doble cuantización) sobre el modelo base, fusión de los deltas LoRA en bfloat16 y compresión posterior con GPTQ W4A16 mediante llm-compressor para servir con vLLM y el kernel Marlin.
 
-`qwen3-4b-finops-w4a16-vllm` es un checkpoint de servicio derivado de Qwen/Qwen3-4B, publicado por el usuario imhlg en el contexto del sprint "Applied AI Foundry (v4.0)" de curons.com. No se trata de un modelo preentrenado desde cero, sino de un artefacto de post-entrenamiento que documenta el flujo completo de ajuste fino y compresión para despliegue en producción: un QLoRA de 4 bits sobre el modelo base y una posterior cuantización W4A16 con `llm-compressor` para servir con vLLM.
+El interés práctico reside en que documenta una cadena de reducción de huella verificada: de 7,49 GB en bfloat16 a 2,47 GB en W4A16 (una reducción del 67,0%), manteniendo activaciones en 16 bits. El modelo base Qwen3-4B aporta la arquitectura transformer densa de Qwen con aproximadamente 4.022 millones de parámetros, y este checkpoint conserva esa estructura con pesos cuantizados a 4 bits.
 
-El modelo base Qwen3-4B es un transformer denso de aproximadamente 4.022 millones de parámetros (4,02 B), desarrollado por el equipo Qwen de Alibaba. Sobre él se aplicó un ajuste QLoRA con cuantización NF4 de bitsandbytes y doble cuantización, con rango r=8 y alpha=16, mediante el `SFTTrainer` de TRL. Los deltas del LoRA se fusionaron de vuelta a `bfloat16` y el checkpoint resultante se comprimió a formato GPTQ W4A16 (pesos de 4 bits, activaciones de 16 bits) para su explotación con el kernel Marlin de vLLM.
-
-Su relevancia es fundamentalmente metodológica y operativa: sirve como referencia reproducible de una cadena de post-entrenamiento completa (entrenamiento cuantizado, fusión, compresión y servicio) y como artefacto ligero de 2,47 GB apto para despliegue en GPU de consumo. La model card no documenta el corpus de ajuste fino ni datos de evaluación de calidad, por lo que debe tratarse como una pieza de infraestructura más que como un modelo con garantías de rendimiento verificadas.
+Es relevante ahora como referencia reproducible para equipos que quieran evaluar el paso de entrenamiento adaptativo a serving optimizado en GPUs de gama media, aunque el propio autor lo califica como artefacto de aprendizaje y no como material para producción. La calidad tras la cuantización aún no se ha medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), derivado del modelo base Qwen/Qwen3-4B |
-| Parametros totales | 4.022.468.096 (4,02 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B; el autor no la declara) |
-| Tipos de cuantizacion | W4A16 (GPTQ via `llm-compressor`); el entrenamiento uso NF4 de 4 bits con doble cuantizacion (bitsandbytes) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (base Qwen3-4B), pesos cuantizados W4A16 (4 bits pesos, 16 bits activaciones) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B) |
+| Tipos de cuantizacion | W4A16 GPTQ via llm-compressor; entrenamiento QLoRA NF4 4-bit con doble cuantizacion (bitsandbytes) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato `compressed-tensors`, compatible con vLLM) |
+| Formato de pesos | safetensors (compressed-tensors) |
+| Tamano del repo | 2,7 GB |
+| Modelo base | Qwen/Qwen3-4B |
+| Metodo de ajuste | QLoRA (r=8, alpha=16) con TRL SFTTrainer |
+| Kernel de serving | vLLM Marlin CUDA |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-4B, un transformer denso de aproximadamente 4.022 millones de parámetros. Sobre él se aplicó un ajuste fino supervisado con QLoRA: cuantización NF4 de 4 bits con doble cuantización de bitsandbytes, rango r=8 y alpha=16, ejecutado con SFTTrainer de TRL. El entrenamiento constó de 30 pasos en 88,2 segundos sobre una NVIDIA L4 en Colab, con una pérdida que descendió de 3,6569 a 0,9182. En paralelo se documenta una línea base en Apple M4 con backend MPS en bfloat16, a 10,5 tok/s y 7,50 GB de memoria del driver Metal.
 
-El modelo es un transformer denso de la familia Qwen3 con 4,02 B de parametros. El proceso de post-entrenamiento consta de dos fases documentadas en la model card. En la fase de entrenamiento se aplico QLoRA con cuantizacion NF4 de 4 bits y doble cuantizacion de bitsandbytes, con rango r=8 y alpha=16, usando el `SFTTrainer` de TRL. El entrenamiento se ejecuto en una NVIDIA L4 de Colab con un pico de memoria CUDA de 4,11 GB, completando 30 pasos en 88,2 segundos con una reduccion de perdida de 3,6569 a 0,9182. Como referencia, la model card incluye una linea base en Apple M4 con `bfloat16` sobre MPS: 7,50 GB de memoria del driver Metal y 10,5 tok/s en un SFT de 15 pasos en 95,8 segundos.
-
-En la fase de servicio, los deltas del LoRA se fusionaron de vuelta a `torch.bfloat16` con `merge_and_unload()`, generando un checkpoint de 7,49 GB. Ese checkpoint se comprimio con GPTQ W4A16 de `llm-compressor` hasta 2,47 GB en disco (una reduccion del 67,0 % respecto al BF16 fusionado), con un pico de memoria de 9,14 GB durante la compresion. El resultado se empaqueta en formato `compressed-tensors` para su explotacion con el kernel Marlin de vLLM en CUDA. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales.
+Tras el entrenamiento, los deltas LoRA se fusionaron en el modelo base con merge_and_unload() en torch.bfloat16, generando un checkpoint de 7,49 GB. Posteriormente se comprimió con GPTQ W4A16 de llm-compressor hasta 2,47 GB en disco, con un pico de 9,14 GB durante el proceso de compresión. El resultado se empaqueta en formato compressed-tensors para su carga en vLLM con kernel Marlin. No se documentan detalles sobre el dataset de ajuste, el número de tokens de preentrenamiento del modelo base ni fases de RLHF o DPO específicas de este checkpoint.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3-4B, si bien el ajuste fino se oriento a un dominio FinOps segun la nomenclatura del checkpoint.
-- Codigo y matematicas: capacidades propias de la familia Qwen3, no verificadas de forma independiente en este checkpoint.
-- Tool calling y function calling: no documentado en la model card; debe validarse empiricamente antes de asumirlo.
-- Agentes y razonamiento multi-paso: no documentado para este checkpoint concreto.
-- Capacidades multilingues: no disponibles; el autor no declara el conjunto de idiomas soportados.
-- Modo thinking: no documentado en la informacion proporcionada.
-- Vision y audio: no soportados (modelo de texto).
-- Servicio optimizado: formato W4A16 compatible con vLLM y kernel Marlin, pensado para inferencia de baja huella en CUDA.
+- Generación de texto y razonamiento heredados de Qwen3-4B (no se detallan capacidades específicas del ajuste fino más allá del dominio finops).
+- Ajuste orientado a tareas de finops (FinOps), presumiblemente extracción de campos y generación de JSON válido, según el plan de evaluación del autor.
+- Serving de alto rendimiento con vLLM y kernel Marlin en GPUs CUDA.
+- Cuantización W4A16 que reduce la huella de memoria manteniendo activaciones en 16 bits.
+- Compatibilidad con el ecosistema compressed-tensors y llm-compressor.
+- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Despliegue de bajo coste en GPU de consumo: con 2,47 GB en disco y pesos de 4 bits, el checkpoint permite servir un modelo de 4 B en tarjetas con 8 GB de VRAM, reduciendo el coste por instancia en entornos de desarrollo y staging.
-- Referencia reproducible de pipelines QLoRA: el flujo documentado (NF4 + doble cuantizacion, `merge_and_unload()`, GPTQ W4A16 y vLLM) sirve como plantilla para equipos que quieran replicar el handoff de entrenamiento a servicio con sus propios datos.
-- Analisis de costes cloud y FinOps asistido: dada la orientacion del ajuste, puede emplearse para resumir facturas, clasificar lineas de coste o responder consultas sobre consumo de recursos, siempre que se valide la calidad con un conjunto de evaluacion propio.
-- Automatizacion de soporte interno: con un modelo de 4 B servido en vLLM se pueden gestionar conversaciones multi-turno de back-office donde la latencia y el coste importan mas que el razonamiento de frontera.
-- Clasificacion y extraccion de entidades en texto: tareas de etiquetado, enrutamiento de tickets o extraccion de campos estructurados en las que un modelo pequeno cuantizado ofrece un coste por token muy bajo.
-- Prototipado rapido en CI/CD: el formato `compressed-tensors` y la compatibilidad con vLLM facilitan incluir el modelo en pipelines de pruebas de integracion con imagenes de contenedor ligeras.
-- Evaluacion comparativa de tecnicas de cuantizacion: util como punto de partida para medir la degradacion de calidad entre BF16, NF4 y W4A16 sobre la misma tarea.
+- Extracción estructurada de datos financieros: el ajuste fino apunta a tareas de finops con salida en JSON; el modelo puede emplearse para extraer campos exactos de documentos de costes y facturación cloud, evaluando la coincidencia exacta de campos.
+- Serving de bajo coste en GPUs de gama media: con 2,47 GB en disco y W4A16, cabe en una NVIDIA L4 y permite desplegar un endpoint de inferencia económico para cargas moderadas.
+- Pruebas de concepto de pipelines QLoRA a producción: sirve como referencia reproducible del flujo entrenamiento adaptativo, fusión y compresión para equipos que diseñen sus propias cadenas.
+- Evaluación comparativa de cuantización: útil para medir la degradación entre BF16 y W4A16 sobre el mismo conjunto de prompts, tal como planea el autor.
+- Prototipado de asistentes de análisis de costes: con prompts de hasta 800 tokens y respuestas de 300, el modelo puede gestionar consultas multi-turno sobre datos de facturación.
+- Benchmarking de throughput en vLLM: permite reproducir pruebas de carga con 1, 4, 16 y 32 usuarios concurrentes para dimensionar infraestructura.
+- Docencia y formación en MLOps: artefacto didáctico para ilustrar el handoff entre entrenamiento y serving.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor indica que la calidad tras la cuantización aún no se ha medido. Sí se documentan métricas de serving:
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de entrenamiento y de huella de memoria:
+| Usuarios concurrentes | Tokens/s totales | Tokens/s por usuario |
+|---|---|---|
+| 1 | 81 | 81 |
+| 4 | 300 | 75 |
+| 16 | 954 | 60 |
+| 32 | 1.495 | 47 |
 
-| Metrica | Valor |
-|---|---|
-| Perdida SFT (30 pasos, L4) | 3,6569 -> 0,9182 |
-| Tiempo de entrenamiento (30 pasos, L4) | 88,2 s |
-| Pico de memoria CUDA en entrenamiento | 4,11 GB |
-| Tamano del checkpoint fusionado BF16 | 7,49 GB |
-| Tamano del checkpoint W4A16 | 2,47 GB (-67,0 %) |
-| Pico de memoria en compresion | 9,14 GB |
-| Throughput reportado (W4A16) | 12,0 tok/s |
-| Throughput linea base (M4, bfloat16) | 10,5 tok/s |
+Prueba realizada el 22 de noviembre de 2026 en una NVIDIA L4 de Google Colab con vLLM, prompts de 800 tokens y respuestas de 300 tokens.
+
+| Etapa / Backend | Precision / Formato | Memoria pico | Velocidad |
+|---|---|---|---|
+| Apple M4 baseline | bfloat16 (mps) | 7,50 GB | 10,5 tok/s |
+| Colab CUDA QLoRA (L4) | NF4 4-bit + doble cuant. | 4,11 GB pico CUDA | 30 pasos en 88,2 s |
+| Checkpoint fusionado BF16 | torch.bfloat16 | 7,49 GB | no disponible |
+| Produccion GPTQ W4A16 | W4A16 | 2,47 GB disco / 9,14 GB pico | 81 tok/s (1 usuario) |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 2,5 a 3 GB para los pesos W4A16, mas el espacio de cache KV y overhead del runtime; en la practica, entre 4 y 6 GB para contextos moderados.
-- GPU recomendadas: NVIDIA L4, A10G, A100 y H100 para produccion; RTX 4090 y RTX 3090 para desarrollo. El kernel Marlin de vLLM requiere CUDA.
-- GPU de consumo: si, cabe en tarjetas con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 3070 en adelante).
-- Opciones de despliegue: vLLM es el runtime objetivo declarado (formato `compressed-tensors` con Marlin). No se documenta soporte para llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: el autor reporta 12,0 tok/s en el entorno de compresion; no se especifica la GPU exacta de esa medicion ni el tamano de lote, por lo que la cifra debe tomarse como orientativa.
+- VRAM estimada para inferencia: aproximadamente 2,47 GB de pesos en W4A16; con overhead de activaciones y KV cache, un despliegue en vLLM requiere varios GB adicionales según longitud de contexto y lote.
+- GPU recomendadas: NVIDIA L4 (validada por el autor), así como A100, H100 o RTX 4090 por capacidad; el kernel Marlin requiere CUDA.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 de 12 GB o superiores, dado el tamaño de pesos; no verificado por el autor.
+- Opciones de despliegue: vLLM con kernel Marlin (validado); llama.cpp, Ollama o TGI no están documentados para este checkpoint.
+- Latencia y throughput: 81 tok/s con un usuario y 1.495 tok/s totales con 32 usuarios en una L4.
+- Memoria pico durante la compresión: 9,14 GB.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks de este checkpoint que permitan una comparación de rendimiento. Comparación estructural:
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3-4b-finops-w4a16-vllm | 4,02 B | No disponible | W4A16 (GPTQ) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-4B (base) | 4,02 B | No disponible en la informacion | BF16 original | Apache 2.0 | Hugging Face |
-| Checkpoint BF16 fusionado (intermedio) | 4,02 B | No disponible | BF16 | Apache 2.0 | No publicado como repo independiente |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este checkpoint con alternativas de la misma categoria. La comparacion se limita a parametros, formato y licencia.
+| qwen3-4b-finops-w4a16-vllm | 4.022 M | no disponible | W4A16 GPTQ | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B (base) | 4.022 M | no disponible | bfloat16 original | Apache 2.0 | Hugging Face |
+| Alternativas de 4B cuantizadas a 4 bits | no disponible | no disponible | W4A16 / GGUF | variable | no disponible |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de evaluacion: no hay benchmarks, ni conjunto de evaluacion publicado, ni descripcion del dataset de ajuste fino; no es posible afirmar que el ajuste haya mejorado alguna capacidad concreta.
-- Riesgo de degradacion por cuantizacion: la compresion a W4A16 puede introducir perdida de calidad respecto al BF16 fusionado; debe medirse tarea a tarea antes de produccion.
-- Riesgo de alucinacion: inherente a los modelos de 4 B, especialmente en dominios especializados como FinOps, donde los datos numericos exigen verificacion.
-- Sesgos: no documentados por el autor; el modelo hereda los sesgos del corpus de Qwen3-4B y del dataset de ajuste, que no se describe.
-- Idiomas: el autor no declara el conjunto de idiomas soportados; no se debe asumir cobertura multilingue sin pruebas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-4B y de las herramientas empleadas (bitsandbytes, TRL, `llm-compressor`).
-- Madurez del artefacto: 0 descargas y 0 likes en el momento de la consulta; es un experimento de sprint, no un checkpoint convalidado por la comunidad.
-- Dependencia de vLLM con CUDA: el formato esta pensado para el kernel Marlin; fuera de ese stack el soporte no esta garantizado.
+- El autor declara explícitamente que es un artefacto de aprendizaje de su sprint y no debe usarse como consejo de producción.
+- La calidad tras la cuantización no se ha medido; se desconoce la degradación frente a BF16.
+- No se documenta el dataset de ajuste fino, por lo que se desconoce el dominio exacto y los posibles sesgos introducidos.
+- Riesgo de alucinación inherente a modelos de 4B, agravado por la cuantización a 4 bits sin evaluación de calidad.
+- Idiomas soportados no disponibles; no se garantiza un comportamiento multilingüe específico.
+- El ajuste fino de solo 30 pasos es muy limitado y puede no generalizar más allá de las tareas de finops previstas.
+- Solo se ha validado el serving con vLLM y kernel Marlin; otros backends no están soportados de forma documentada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor desaconseja su uso en producción tal cual.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/imhlg/qwen3-4b-finops-w4a16-vllm
-- Perfil del autor: https://huggingface.co/imhlg
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Sitio del sprint: https://curons.com
-- `llm-compressor`: https://github.com/vllm-project/llm-compressor
-- vLLM: https://github.com/vllm-project/vllm
-- TRL: https://github.com/huggingface/trl
-- bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
+- Proyecto Applied AI Foundry / curons.org: https://curons.org
+- Perfil del autor: https://huggingface.co/garg-achal
+- llm-compressor: no disponible en la información proporcionada
+- vLLM: no disponible en la información proporcionada

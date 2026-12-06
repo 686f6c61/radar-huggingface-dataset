@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwopus3.5-9B-Coder-Flash-v2-GGUF",
   "created_at": "2026-12-05T07:14:33.000Z",
-  "updated_at": "2026-12-05T07:28:26.000Z",
+  "updated_at": "2026-12-05T10:27:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -47,7 +47,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 9197093888,

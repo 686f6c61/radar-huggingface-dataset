@@ -2,88 +2,101 @@
 
 ## Resumen
 
-Softline-qwen3-32b-v2-lora es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario thedauns, diseñado para ajustar el modelo base Qwen/Qwen3-32B. Se trata, por tanto, de un artefacto de pesos incrementales (no de un modelo completo) que debe cargarse junto al checkpoint original de Qwen3-32B mediante la librería PEFT. El repositorio ocupa aproximadamente 0,5 GB, lo que es coherente con un adaptador de bajo rango sobre un modelo de 32 mil millones de parametros.
+Softline Qwen3-32B Interpret LoRA v2 es un adaptador PEFT LoRA desarrollado por el usuario thedauns sobre el modelo base Qwen/Qwen3-32B. Su proposito es actuar como capa de interpretacion de lenguaje natural en un agente de atencion al cliente y seleccion de software en ruso, transformando la intervencion del cliente, el contexto de la conversacion y los requisitos ya guardados en un objeto JSON estructurado que un backend pueda validar y resolver contra un catalogo de productos.
 
-El nombre "softline" sugiere un ajuste orientado a un dominio o estilo concreto (posiblemente conversacional o de estilo de escritura), pero la model card publicada por el autor es la plantilla por defecto de Hugging Face sin rellenar: no documenta datos de entrenamiento, hiperparametros, objetivos ni evaluaciones. Toda la informacion tecnica disponible proviene de los metadatos del repositorio (tags, tamano, modelo base, libreria) y no de documentacion sustantiva del autor.
+El adaptador no genera la respuesta final al cliente: se limita al paso `interpret` de un pipeline mayor en el que una aplicacion FastAPI/Java valida el esquema, busca en catalogo y gestiona precios, ofertas y escalado a un comercial. Se entreno con supervision sobre 635 ejemplos anotados, combinando conversaciones reales de soporte y escenarios sinteticos, y se distribuye como pesos LoRA en Safetensors junto con los ficheros del tokenizador.
 
-Su relevancia actual es limitada pero practica: demuestra el flujo habitual de ajuste fino eficiente con Unsloth sobre un modelo denso de 32B, y permite a quien lo descargue experimentar con el comportamiento ajustado sin necesidad de reentrenar. Dado que las descargas son cero y los likes uno en el momento de la consulta, debe considerarse un experimento personal sin validacion externa.
+Es relevante ahora porque ejemplifica el patron de adaptadores pequenos y especializados sobre modelos grandes para tareas de extraccion estructurada en produccion: el adaptador ocupa unos 0,5 GB y se sirve con vLLM habilitando LoRA, lo que permite reutilizar una unica instancia de Qwen3-32B para multiples tareas de interpretacion. La informacion publica es limitada y no incluye datos de licencia ni de benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer denso (modelo base Qwen3-32B); rango y alpha no disponibles |
-| Parametros totales | No disponible para el adaptador (el modelo base Qwen3-32B tiene 32 mil millones) |
-| Parametros activos | No aplica (modelo base denso, no MoE) |
-| Longitud de contexto | No disponible en el adaptador; heredada del modelo base Qwen3-32B (no confirmada en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base al que se fusione) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Adaptador PEFT LoRA sobre transformer decoder Qwen3-32B |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-32B tiene 32 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens en entrenamiento e inferencia recomendada (`--max-model-len 2048`) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en BF16; el modelo base admite las cuantizaciones habituales de Qwen3-32B) |
+| Idiomas soportados | Ruso (unico idioma declarado en la model card) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3-32B |
+| Formato de pesos | Safetensors (PEFT LoRA), con ficheros de tokenizador incluidos |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con la libreria PEFT (version 0.22.0 segun la model card) y, por los tags, con Unsloth como framework de entrenamiento. La tecnica LoRA congela los pesos del modelo base e inserta matrices de bajo rango en determinadas capas, de modo que solo se optimiza un subconjunto pequeno de parametros. El resultado es un conjunto de tensores que se cargan sobre Qwen3-32B y se pueden fusionar con el modelo original para inferencia.
+El adaptador es un LoRA de rango 16 y alfa 32, sin dropout, aplicado sobre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo base Qwen3-32B en precision BF16. El entrenamiento se realizo con Unsloth y PEFT 0.22.0 durante 2 epocas, con longitud maxima de 2048 tokens, learning rate de 0,0001, acumulacion de gradientes de 4 y semilla 73, sobre una GPU NVIDIA RTX PRO 6000 Blackwell Server Edition.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos, la composicion de los datos, el rango del adaptador, el alpha, el dropout, la tasa de aprendizaje ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye seccion de "Training Details" cumplimentada. El unico dato objetivo es el tamano del repositorio (0,5 GB), compatible con un adaptador de rango moderado sobre un modelo de 32B, aunque no permite inferir el rango exacto.
+El conjunto de entrenamiento consta de 635 ejemplos anotados con supervision, mezcla de conversaciones reales de soporte y escenarios sinteticos. Las etiquetas cubren intencion (`known_product`, `needs_solution`, `product_question`), consulta de producto, operaciones sobre requisitos (`set` y `clear`) con cita literal obligatoria del turno actual, y candidatos de aclaracion. No se documenta el uso de RLHF ni DPO; el ajuste es puramente supervisado sobre el formato JSON objetivo. La innovacion principal es el diseno del esquema de salida y la exigencia de evidencia literal para cada valor nuevo, que permite validacion estricta en servidor.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: hereda las capacidades del modelo base Qwen3-32B, moduladas por el ajuste LoRA (cuyo efecto concreto no esta documentado).
-- Razonamiento y codigo: no verificadas para este adaptador; dependen del modelo base y del posible deterioro o especializacion introducido por el ajuste.
-- Tool calling y function calling: no documentado; debe validarse empiricamente tras cargar el adaptador.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas; los idiomas del adaptador no estan indicados y dependen del modelo base.
-- Modo thinking: no documentado para este adaptador.
-- Vision o audio: no disponibles (el pipeline declarado es text-generation).
+- Extraccion de intencion en conversaciones de soporte y compra de software en ruso, con tres clases: producto conocido, necesidad de solucion y pregunta de producto.
+- Generacion de JSON estructurado conforme a un esquema fijo, con validacion de tipos y de citas literales.
+- Extraccion de requisitos: edicion, tipo y plazo de licencia, numero de usuarios, plataforma, despliegue, presupuesto, requisito de registro de software ruso y descripcion de la tarea del cliente.
+- Resolucion de referencias a turnos anteriores del dialogo, como "entonces para 20 usuarios".
+- Propuesta de campos de aclaracion para que la aplicacion decida la siguiente pregunta.
+- Soporte de modo sin razonamiento explicito mediante `enable_thinking: false` en el chat template de Qwen3.
+- No soporta tool calling autonomo, vision, audio ni razonamiento multi-paso: su funcion es una unica llamada de interpretacion.
 
 ## Casos de uso
 
-- Experimentacion con ajuste fino eficiente: cargar el adaptador sobre Qwen3-32B con PEFT para estudiar como un LoRA de bajo rango modifica el estilo de salida del modelo base, comparando respuestas con y sin adaptador.
-- Evaluacion de estilo conversacional: si el ajuste "softline" busca un tono o formato concreto, puede usarse como referencia en pruebas A/B de generacion de respuestas con un registro determinado.
-- Prototipado de asistentes especializados: servir el modelo fusionado (base + LoRA) mediante vLLM o TGI para validar si el comportamiento ajustado encaja en un producto conversacional antes de invertir en un entrenamiento completo.
-- Reproduccion de pipelines de entrenamiento: dado que los tags indican Unsloth, el adaptador sirve como ejemplo practico de como se estructura un LoRA entrenado con esa herramienta y como se publica en el Hub.
-- Investigacion sobre transferencia de adaptadores: probar la composicion del adaptador con otras variantes del modelo base o con tecnicas de merging (p. ej., TIES, DARE) para medir la robustez del ajuste.
-- Docencia y formacion: usar el repositorio como caso de estudio de una model card incompleta y de los riesgos de publicar adaptadores sin documentacion, en cursos de MLOps o de publicacion de modelos.
+- Atencion al cliente automatizada en ruso: el adaptador interpreta cada turno del cliente y devuelve intencion y cambios de requisitos en JSON, que un backend usa para decidir la siguiente pregunta o consultar el catalogo.
+- Configuracion de pedidos de licencias de software: a partir de frases como "entonces para 20 usuarios", actualiza el campo `seats` manteniendo el producto y la edicion ya fijados, con evidencia literal para auditoria.
+- Enrutado de conversaciones: la clasificacion en `known_product`, `needs_solution` y `product_question` permite derivar al flujo de busqueda por catalogo, al de recomendacion por tarea o al de soporte tecnico.
+- Captura de requisitos de cumplimiento: extrae el requisito de registro de software ruso y otros campos regulatorios para filtrar productos no validos antes de ofertar.
+- Asistencia a comerciales: el JSON estructurado alimenta la generacion de ofertas y presupuestos en el sistema Java, reduciendo la transcripcion manual de requisitos.
+- Prototipado rapido de agentes de soporte: al ser un LoRA servido con vLLM junto a Qwen3-32B, permite anadir esta capacidad a una infraestructura existente sin desplegar un modelo adicional completo.
+- Investigacion en extraccion estructurada: sirve como referencia de esquema con evidencia literal y validacion estricta para experimentos de interpretacion de dialogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion cumplimentada ni comparaciones con otros modelos.
+Evaluacion interna sobre 64 ejemplos (40 de conversaciones reales verificadas y 24 escenarios de control), referida unicamente al paso `interpret` y a su esquema de entrenamiento:
+
+| Metrica | LoRA v2 |
+|---|---:|
+| JSON valido segun el evaluador | 95,31% |
+| Precision de intencion | 73,44% |
+| Precision de producto | 73,44% |
+| Cambios de requisitos, micro-F1 | 0,6234 |
+| Campos de aclaracion, micro-F1 | 0,7273 |
+| Coincidencia exacta con la anotacion objetivo | 37,50% |
+
+El modelo base no supero la validacion de formato en ningun ejemplo de este conjunto; el autor advierte que los ceros del modelo base reflejan un validador estricto y no una comparacion semantica justa. No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa aproximadamente 0,5 GB en disco y es trivial de almacenar; el coste real esta en el modelo base Qwen3-32B.
-- Para inferencia con el modelo base en bf16 se estiman del orden de 64 GB de VRAM (32B parametros x 2 bytes), lo que exige GPUs como A100 80 GB, H100 80 GB o configuraciones multi-GPU (2 x RTX 4090 de 24 GB con tensor parallelism, por ejemplo).
-- En cuantizacion de 8 bits el modelo base ronda los 32 GB de VRAM (A100 40 GB o 2 x RTX 4090); en 4 bits, del orden de 16-20 GB, lo que permite ejecutarlo en una unica RTX 4090 o RTX 3090 con margen ajustado.
-- Opciones de despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA en servidor; llama.cpp y Ollama requieren fusionar previamente el adaptador con el modelo base y convertir a GGUF.
-- Latencia y throughput: no disponibles; dependen del hardware, de la cuantizacion y del backend elegido. No se han publicado mediciones.
+- El adaptador ocupa unos 0,5 GB; el modelo base Qwen3-32B debe cargarse por separado y determina el grueso de los requisitos.
+- Inferencia en BF16 del modelo base: aproximadamente 64 GB de VRAM, lo que exige una A100 80 GB, H100 80 GB o similar.
+- Con cuantizacion de 8 bits el modelo base ronda los 32-35 GB; con 4 bits, alrededor de 18-20 GB, lo que permite ejecutarlo en una RTX 4090 de 24 GB o en una RTX PRO 6000.
+- Despliegue recomendado por el autor: vLLM con `--enable-lora --max-lora-rank 16` y `--max-model-len 2048`; tambien es viable con TGI o transformers + PEFT.
+- El adaptador puede servirse junto a otros LoRA sobre una misma instancia de Qwen3-32B en vLLM, compartiendo el coste de memoria del modelo base.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| thedauns/softline-qwen3-32b-v2-lora | Adaptador sobre 32B | No disponible | No disponible | Safetensors (PEFT) | Sin documentacion ni benchmarks |
-| Qwen/Qwen3-32B (base) | 32B | No confirmado en la informacion | No disponible en la informacion | Safetensors | Modelo denso de referencia; el adaptador se apoya en el |
-| Adaptadores LoRA publicos sobre Qwen3-32B | Variable | Heredado del base | Variable | Safetensors (PEFT) | Alternativas genericas; no se dispone de comparaciones directas |
+| Softline Qwen3-32B Interpret LoRA v2 | LoRA sobre 32B | 2048 | Extraccion JSON para soporte en ruso | No disponible | Hugging Face (87 descargas) |
+| Qwen3-32B base | 32B | 32 768 nativos (ampliable) | Modelo generalista multilingue | Apache 2.0 (segun el modelo base) | Hugging Face |
+| Adaptadores LoRA especializados en extraccion JSON | Variable | Variable | Extraccion estructurada por dominio | Variable | Hugging Face |
 
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas. La comparativa se limita a aspectos estructurales.
+No se dispone de datos publicos de benchmarks comparativos con alternativas equivalentes; la comparacion se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: no hay informacion sobre datos, hiperparametros, licencia, idiomas ni evaluaciones; cualquier uso en produccion exige validacion propia.
-- Licencia no disponible: no puede asumirse permiso de uso comercial; debe contactarse con el autor o verificar la licencia del modelo base Qwen3-32B.
-- Riesgo de alucinacion: inherente al modelo base y no evaluado para este adaptador; el ajuste LoRA puede amplificar o reducir el problema sin que exista medicion.
-- Sesgos: no documentados; dependen del dataset de ajuste, que se desconoce.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma y requiere descargar Qwen3-32B, con el coste de almacenamiento y computo asociado.
-- Sin validacion externa: cero descargas y un like en el momento de la consulta; no existe evidencia de calidad por parte de terceros.
-- Especializacion desconocida: el efecto real del ajuste "softline" no esta descrito, por lo que su idoneidad para tareas concretas es incierta.
-- Versionado: el sufijo "v2" sugiere iteraciones previas sin documentar; no hay changelog ni garantia de estabilidad.
+- El adaptador esta optimizado exclusivamente para consultas en ruso sobre seleccion de software y soporte; su evaluacion no se extiende a otros idiomas ni dominios.
+- Puede fallar al cambiar de producto, ante aclaraciones ambiguas o al distinguir entre deseo y requisito obligatorio.
+- Un JSON que supera la validacion de esquema puede contener valores erroneos; es imprescindible validar tipos y citas literales antes de aplicar cambios.
+- La compatibilidad exacta, disponibilidad, descuentos y precios deben provenir de datos verificados de la aplicacion; el modelo no los conoce.
+- La licencia no esta declarada, por lo que el uso comercial requiere consultar al autor y verificar la licencia del modelo base Qwen3-32B.
+- El dataset y las conversaciones originales no se publican, lo que limita la reproducibilidad y la evaluacion independiente.
+- La ventana de contexto practica es de 2048 tokens; conversaciones mas largas deben truncarse o resumirse antes de la llamada.
+- El rendimiento medido procede de un conjunto interno pequeno (64 ejemplos) y no de benchmarks estandar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/thedauns/softline-qwen3-32b-v2-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Libreria PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth
-- Articulo de referencia sobre LoRA (arxiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Modelo en Hugging Face: https://huggingface.co/thedauns/softline-qwen3-32b-v2-lora
+- Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
+- Revision concreta del modelo base usada en el entrenamiento: https://huggingface.co/Qwen/Qwen3-32B/tree/9216db5
+- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Repositorio PEFT: https://github.com/huggingface/peft
+- Repositorio vLLM: https://github.com/vllm-project/vllm

@@ -2,90 +2,113 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-mmdet-yolov3-608-273e` es un espejo (mirror) de un baseline oficial de deteccion de objetos publicado por el equipo de BDD100K en 2020, entrenado con MMDetection sobre el conjunto de datos de conduccion BDD100K. Se trata de un detector YOLOv3 con backbone DarkNet-53 e input de 608x608 pixeles, con 61,6 millones de parametros, orientado a la deteccion de objetos en escenas de conduccion (coches, peatones, senales de trafico, semaforos, etc.). Su relevancia no reside en la novedad arquitectonica, sino en el hecho de que el autor ha empaquetado el checkpoint original con un entorno fijado y un script de inferencia funcional, de modo que un modelo de 2020 sigue siendo ejecutable hoy.
+El modelo `dronefreak/bdd100k-mmdet-yolov3-608-273e` es un checkpoint de detección de objetos basado en YOLOv3 con backbone DarkNet-53, entrenado sobre el conjunto de datos BDD100K para detección de 10 clases de escenas de conducción. Lo publica el usuario dronefreak en Hugging Face como espejo de un baseline oficial de 2020 de BDD100K que no disponía de documentación en el servidor de Berkeley. El modelo original fue entrenado con mmdetection 2.4.0 y PyTorch 1.6.0, y este espejo lo reempaqueta con un entorno moderno (PyTorch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2) y un script de inferencia `infer.py`.
 
-El checkpoint original fue publicado por el equipo de BDD100K en el servidor de descargas de Berkeley sin documentacion alguna. Esta ficha y la model card asociada actuan como la documentacion que faltaba: los datos tecnicos se han extraido del propio checkpoint o se han verificado sobre esta copia. El modelo se distribuye en formato safetensors y libreria mmdetection, con un tamano de repositorio de 0,9 GB.
+Se trata de un modelo de visión por computador clásico, no de un modelo de lenguaje: no procesa texto ni tiene capacidades generativas. Su relevancia actual es la de ofrecer un baseline reproducible y documentado para detección en escenas de conducción autónoma, con métricas publicadas (mAP@50:95 de 24,6 en validación) y pesos verificables mediante SHA-256. El checkpoint tiene 61.624.807 parámetros y un tamaño de repositorio de 0,9 GB.
 
-Se trata de un modelo puramente de vision por computador, sin capacidades de generacion de texto ni de lenguaje natural. Su interes para desarrolladores e investigadores es el de disponer de un detector de referencia historico sobre BDD100K, util para comparaciones de baselines, para reproducir resultados de 2020 o para disponer de un detector ligero y bien delimitado en pipelines de vision para conduccion autonoma.
+La entrada se ajusta a 608 x 608 manteniendo la relación de aspecto (una imagen de 1280 x 720 pasa a 608 x 342), y el modelo predice cajas para las clases person, rider, car, bus, truck, bike, motor, traffic light, traffic sign y train. La licencia BDD100K restringe el uso a fines educativos, de investigación y sin ánimo de lucro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv3 con backbone DarkNet-53, input 608x608 |
+| Arquitectura | YOLOv3 con backbone DarkNet-53, entrada 608 x 608 |
 | Parametros totales | 61.624.807 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de vision, sin capacidades linguisticas) |
-| Licencia | bdd100k (license: other, license_name: bdd100k) |
-| Formato de pesos | safetensors (checkpoint original en formato PyTorch cargado con `torch.load(weights_only=True)`) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de detección de objetos, sin capacidades lingüísticas) |
+| Licencia | BDD100K (uso educativo, investigación y sin ánimo de lucro) |
+| Formato de pesos | safetensors (mismos tensores que el `.pth` original), config.json, original_config.py |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es YOLOv3, un detector de una sola etapa con backbone DarkNet-53 e input de 608x608 pixeles. El backbone se inicializa con los pesos ImageNet DarkNet-53 de OpenMMLab. El modelo se entreno sobre el split de entrenamiento de BDD100K (70.000 imagenes) durante 273 epocas, con SGD y learning rate 0,001, con decaimientos de learning rate en las iteraciones 218 y 246, batch de 31 y un total de 618.042 iteraciones. El entrenamiento se realizo originalmente con PyTorch 1.6.0, CUDA 10.2, mmcv 1.1.3 y mmdetection 2.4.0 sobre GPUs TITAN Xp, datos que quedaron registrados en el propio checkpoint.
+YOLOv3 es un detector de una sola etapa con backbone DarkNet-53 y tres cabezas de predicción a distintas escalas, que combina anchors predefinidos con regresión de cajas y clasificación multiclase. La entrada se redimensiona a 608 x 608 manteniendo la relación de aspecto. El backbone se inicializa con los pesos ImageNet DarkNet-53 de OpenMMLab, y el detector completo se entrena sobre el split de entrenamiento de BDD100K (70.000 imágenes) durante 273 épocas con SGD, learning rate 0,001, batch de 31 y 618.042 iteraciones, con decaimientos de learning rate en las iteraciones 218 y 246. El entrenamiento original data del 8 de octubre de 2020 y se ejecutó en GPUs TITAN Xp.
 
-La innovacion practica de esta publicacion no esta en la arquitectura, sino en el empaquetado: el autor ha fijado un entorno moderno (Python 3.10, torch 2.0.1, torchvision 0.15.2, mmcv-full 1.7.2, mmdetection 2.28.2, numpy 1.26.4, opencv-python 4.10.0.84) que sigue ejecutando el modelo pese a que la pila original ya no tiene kernels para GPUs actuales y a que mmdetection 3.x cambio el formato de configuracion y el codigo del modelo. Se incluye un script `infer.py` que carga los pesos con `torch.load(weights_only=True)`, de modo que el checkpoint solo contiene tensores y metadatos y no puede ejecutar codigo. La integridad del archivo esta verificada con SHA-256 `8c2596a1052bd938f7d1c8fb2134c3ada1c7bfb2e70ed90659d3540a45374ed0`, cuyos primeros 8 caracteres coinciden con el hash del nombre de archivo original.
+No se documenta el uso de RLHF, DPO ni técnicas de alineación, ya que no es un modelo generativo. La innovación técnica destacable de este espejo no está en la arquitectura, sino en la ingeniería de reproducibilidad: se fija un entorno moderno compatible con GPUs actuales (el stack original de 2020 no tiene kernels para GPUs recientes), se carga el checkpoint con `torch.load(weights_only=True)` y se verifica la integridad de los pesos con SHA-256 (`8c2596a1052bd938f7d1c8fb2134c3ada1c7bfb2e70ed90659d3540a45374ed0`). En inferencia se aplica un umbral de puntuación de 0,05 y un máximo de 100 cajas por imagen.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes individuales, carpetas de imagenes, archivos de video y camara web (mediante `infer.py`).
-- Deteccion de las clases propias de BDD100K en escenas de conduccion: coches, peatones, senales de trafico, semaforos y otras categorias del dataset.
-- Exportacion de detecciones en formato BDD100K (pixeles, `x1 y1 x2 y2`) mediante la opcion `--json detections.json`.
-- Umbral de puntuacion configurable (`--score-thr`, por defecto 0,3) y limite de frames para video (`--max-frames N`).
-- Ejecucion en CPU verificada; la ruta CUDA 11.8 esta incluida en el entorno pero no ha sido probada segun la model card.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector de objetos.
+- Detección de objetos en imágenes y vídeo para 10 clases de escenas de conducción: person, rider, car, bus, truck, bike, motor, traffic light, traffic sign y train.
+- Procesamiento de imágenes individuales, carpetas de imágenes, archivos de vídeo y flujo de webcam mediante `infer.py`.
+- Salida en formato BDD100K mediante la opción `--json`.
+- Ajuste de relación de aspecto en la entrada (redimensionado a 608 x 608 conservando proporciones).
+- Umbral de puntuación configurable (`--score-thr`, por defecto 0,3) y límite de cajas por imagen.
+- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Deteccion de objetos en escenas de conduccion para investigacion: el modelo permite obtener detecciones sobre imagenes y videos de BDD100K y comparar con baselines historicos de 2020, gracias a que el entorno fijado garantiza que el checkpoint sigue ejecutandose.
-- Reproduccion de resultados academicos: util para replicar experimentos que citan el baseline YOLOv3 608 de BDD100K, ya que se incluyen los pesos originales con integridad verificada por SHA-256.
-- Procesado por lotes de carpetas de imagenes: `infer.py images/ --out runs/` permite anotar automaticamente un directorio completo de imagenes de trafico, adecuado para generar pseudo-etiquetas o preanotaciones en flujos de trabajo de etiquetado.
-- Analisis de video de trafico: la opcion de entrada de archivo de video (`infer.py drive.mov`) permite procesar clips completos y exportar las detecciones en formato BDD100K para su posterior analisis estadistico o visualizacion.
-- Prototipado en CPU sin GPU: al estar verificada la ruta de CPU, el modelo puede ejecutarse en equipos sin GPU para pruebas de concepto, demos o validacion de pipelines antes de escalar a hardware con aceleracion.
-- Captura en directo desde camara web: la ruta `infer.py 0 --show` permite una demo interactiva en tiempo real (aunque la model card advierte que esta ruta no se probo con una camara real), util para demostraciones y validacion cualitativa.
-- Baseline para experimentos de deteccion en conduccion autonoma: al ser un detector YOLOv3 bien delimitado y con pesos reproducibles, sirve como punto de partida o referencia inferior en comparativas con detectores mas modernos.
+- Baseline de investigación en detección para conducción autónoma: sirve como punto de partida reproducible para comparar nuevos detectores sobre BDD100K, gracias a sus métricas publicadas y pesos verificados.
+- Prototipado de sistemas ADAS: permite generar detecciones de vehículos, peatones y señales en vídeo de tráfico para validar pipelines de percepción antes de invertir en modelos más pesados.
+- Análisis de escenas diurnas y nocturnas: el autor incluye una demo con clips de validación de día y de noche, útil para estudiar el comportamiento del detector en condiciones de iluminación variables.
+- Anotación asistida de datasets: el modo `--json` con formato BDD100K permite preanotar imágenes y acelerar el etiquetado manual posterior.
+- Monitorización de tráfico en vídeo: al procesar a 0,03 s/imagen en una RTX 4070 SUPER, puede integrarse en pipelines de análisis de flujo vehicular en tiempo casi real.
+- Educación y docencia: ejemplo completo de despliegue de un detector clásico con mmdetection, entorno fijado y script de inferencia listo para ejecutar.
+- Pruebas de integración en CI: el pequeño tamaño del repositorio (0,9 GB) y el entorno reproducible permiten usarlo como caso de prueba en pipelines de validación de modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo sobre el split de validacion de BDD100K (no verificados, `verified: false`):
+Resultados declarados por el autor sobre el split de validación de BDD100K (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
 | mAP@50:95 (val) | 24,6 |
 | mAP@50 (val) | 49,8 |
 | mAP@75 (val) | 21,1 |
+| AP small | 8,6 |
+| AP medium | 30,5 |
+| AP large | 47,3 |
 
-No se han publicado en la informacion disponible resultados de benchmarks adicionales (por ejemplo, comparativas directas con otros detectores sobre el mismo split).
+Desglose por clase (AP %):
+
+| Clase | AP |
+|---|---|
+| person | 23,9 |
+| rider | 18,7 |
+| car | 41,1 |
+| bus | 40,0 |
+| truck | 38,2 |
+| bike | 19,2 |
+| motor | 18,3 |
+| traffic light | 16,6 |
+| traffic sign | 29,8 |
+| train | 0,1 |
+
+El autor advierte de que no dispone de una referencia utilizable: las predicciones de test publicadas por los autores originales no encajan con las imágenes bajo las que están archivadas, por lo que este espejo no se verificó caja por caja y las métricas de validación se reproducen tal como se publicaron.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; con 61,6 millones de parametros y entrada de 608x608, el modelo es ligero y cabe holgadamente en GPUs de consumo, aunque no se documenta una cifra concreta.
-- GPU de entrenamiento original: TITAN Xp (segun el checkpoint).
-- GPU recomendadas: no disponible en la informacion; cualquier GPU compatible con CUDA 11.8 deberia poder ejecutar el entorno fijado, si bien la ruta CUDA no ha sido verificada por el autor.
-- Cabe en GPU de consumo: si, por el reducido numero de parametros, aunque no se especifican modelos concretos.
-- Opciones de despliegue: el autor proporciona un script `infer.py` con entorno fijado (requirements-cu118.txt para GPU o requirements-cpu.txt para CPU) y soporte para imagen, carpeta, video y camara web. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI (no aplicables a un detector de vision de este tipo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no documentada de forma explícita; con 61,6 M de parámetros en precisión de entrenamiento, el modelo es muy ligero y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor reporta 0,03 s/imagen en una RTX 4070 SUPER; cualquier GPU NVIDIA moderna con soporte CUDA es suficiente. También hay requisitos para CPU (`env/requirements-cpu.txt`).
+- CPU: 0,3 s/imagen con 8 hilos, según el autor.
+- Cabe en GPU de consumo: sí, con amplio margen.
+- Opciones de despliegue: mmdetection 2.28.2 con mmcv-full 1.7.2 y PyTorch 2.0.1 sobre Python 3.10, mediante el script `infer.py` incluido. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Latencia: 0,03 s/imagen en RTX 4070 SUPER y 0,3 s/imagen en CPU de 8 hilos. Throughput no documentado.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos sobre otros detectores comparables (por ejemplo, otras variantes de YOLO o baselines de BDD100K) con los que establecer una comparativa de parametros, contexto, rendimiento o licencia. Por tanto, la comparativa se considera no disponible.
+No se han publicado comparativas con otros modelos en la información disponible. Como referencia contextual, el propio autor indica que este checkpoint es un baseline de 2020 de BDD100K; no se dispone de datos de otros detectores (por ejemplo, variantes más modernas de YOLO o Faster R-CNN sobre BDD100K) en la información proporcionada para establecer una comparación rigurosa.
+
+| Modelo | Parametros | Contexto | mAP@50:95 (BDD100K val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (YOLOv3 608) | 61,6 M | no aplica | 24,6 | BDD100K (no comercial) | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de vision exclusivamente: no genera texto, no razona, no soporta tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
-- Referencia de validacion poco fiable: la model card advierte de que las predicciones de test publicadas por los autores (`original/*-results.json`) no encajan con las imagenes bajo las que estan archivadas; en 20 imagenes de test ninguna caja coincide con las de esta copia, y en la imagen revisada a ojo las cajas de los autores delimitan coches grandes que no estan en la imagen. La causa es desconocida y esta copia no pudo verificarse caja por caja. Las metricas de validacion se presentan tal como se publicaron.
-- Entorno de ejecucion fragil: requiere versiones fijadas (Python 3.10, torch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2); usar un entorno existente puede provocar downgrades de paquetes.
-- Ruta CUDA no verificada: solo el entorno de CPU ha sido probado; la ruta CUDA 11.8 esta incluida pero no ejecutada.
-- Camara web no probada con hardware real: la ruta de captura usa el mismo bucle que los videos, pero no se valido con una camara fisica.
-- Licencia BDD100K: se trata de una licencia `other` con nombre `bdd100k`; es imprescindible revisar el archivo LICENSE.txt del repositorio antes de cualquier uso comercial, ya que las condiciones del dataset BDD100K pueden restringir el uso.
-- Riesgo de sesgo y alucinacion: no documentado en la informacion disponible; como detector entrenado sobre BDD100K, hereda los sesgos de dicho dataset (escenas de conduccion, geografia y condiciones de captura especificas), aunque no se detallan.
-- Sin cuantizaciones documentadas: no se ofrecen variantes GGUF, AWQ ni similares, lo que limita las opciones de despliegue optimizado.
+- Licencia BDD100K: uso restringido a fines educativos, de investigación y sin ánimo de lucro; el uso comercial no está permitido sin autorización.
+- Métricas no verificadas: el autor no pudo validar las predicciones de test originales y las métricas de validación se reproducen tal como se publicaron, sin comprobación caja por caja.
+- Rendimiento bajo en clases minoritarias: train obtiene AP de 0,1 y traffic light 16,6, lo que limita su uso en escenarios que dependan de estas clases.
+- Bajo rendimiento en objetos pequeños (AP small de 8,6), relevante en escenas de tráfico con objetos lejanos.
+- Sesgos del dataset: BDD100K está sesgado hacia escenas de conducción de determinadas regiones y condiciones; el modelo puede generalizar mal fuera de ese dominio.
+- Sin capacidades lingüísticas ni generativas: no puede usarse para tareas de texto, razonamiento o agentes.
+- Entorno original obsoleto: el stack de entrenamiento de 2020 no funciona en GPUs actuales; es necesario usar el entorno fijado por el espejo.
+- Riesgo de falsos positivos y negativos inherente a un detector de una etapa con umbral bajo (0,05 en evaluación), que puede requerir ajuste del umbral en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-mmdet-yolov3-608-273e
-- Licencia del modelo: https://huggingface.co/dronefreak/bdd100k-mmdet-yolov3-608-273e/blob/main/LICENSE.txt
-- Dataset BDD100K (referencia en Hugging Face): https://huggingface.co/datasets/dronefreak/BDD100K
-- Poster de la demo: https://huggingface.co/dronefreak/bdd100k-mmdet-yolov3-608-273e/resolve/main/assets/demo_banner_poster.jpg
-- Video de la demo: https://huggingface.co/dronefreak/bdd100k-mmdet-yolov3-608-273e/resolve/main/assets/demo_banner.mp4
+- Licencia: https://huggingface.co/dronefreak/bdd100k-mmdet-yolov3-608-273e/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Paper de BDD100K (CVPR 2020): no disponible como enlace directo en la información proporcionada
+- Repositorio de mmdetection: no disponible como enlace directo en la información proporcionada

@@ -2,82 +2,99 @@
 
 ## Resumen
 
-CoRM-182M-top2 es un modelo de lenguaje autorregresivo con arquitectura de Mezcla de Expertos (MoE), desarrollado por el Instituto de Procesamiento del Lenguaje y el Habla (ILSP), perteneciente al Athena Research Center. Su principal innovación es un router de expertos basado en enrutamiento contrastivo (CoRM), que puntúa los expertos mediante una brecha de atención contrastiva frente a un estado de referencia móvil (EMA), en lugar de recurrir a la magnitud cruda de activación. El modelo forma parte de la colección CoRM y se publica como checkpoint de investigación para validar esta técnica de enrutamiento.
+CoRM-182M-top2 es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por el ILSP (Instituto de Procesamiento del Lenguaje y del Habla, Grecia), presentado en el articulo "Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts". El modelo implementa un enrutamiento contrastivo de expertos, una propuesta que se aleja de la seleccion basada unicamente en la magnitud de los logits del router. Es un checkpoint base de 777 millones de parametros totales, de los cuales 266 millones estan activos por token, con 8 expertos y seleccion top-2.
 
-La variante top-2 activa 266 millones de parámetros y mantiene 782.331.660 parámetros en total, con una ventana de contexto de 1024 posiciones. Está implementado en bfloat16 y requiere código personalizado para su carga. Su licencia Apache-2.0 facilita su uso tanto en investigación como en aplicaciones comerciales, aunque no se han publicado datos de entrenamiento ni evaluaciones completas en la ficha.
+Arquitectonicamente es un transformer decoder de 12 capas, hidden size 768, atencion con GQA (12 cabezas de atencion, 4 cabezas KV) y ventana de contexto de 1024 tokens. Fue preentrenado sobre The Pile con aproximadamente 31 mil millones de tokens. Su relevancia actual reside en ser una implementacion abierta y reproducible de una variante de enrutamiento MoE, orientada a investigacion sobre modularidad y eficiencia computacional mas que a uso productivo directo.
 
-## Especificaciones técnicas
+Se trata de un modelo base sin ajuste por instrucciones, con licencia Apache 2.0 y codigo de modelado personalizado que requiere `trust_remote_code=True`. Su tamano reducido y su naturaleza experimental lo hacen adecuado para estudiar dinamicas de enrutamiento y para servir de base a experimentos de fine-tuning, no como sustituto de modelos de proposito general.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con atención GQA y Mezcla de Expertos (MoE) |
-| Parametros totales | 782.331.660 (según safetensors; el README indica 777M) |
-| Parametros activos | 266M (top-2, según README) |
-| Longitud de contexto | 1024 posiciones (max position embeddings) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bfloat16) |
+| Arquitectura | Transformer decoder con mixture-of-experts (MoE), enrutamiento top-2 contrastivo |
+| Parametros totales | 782.331.660 (segun safetensors); 777M segun model card |
+| Parametros activos | 266M |
+| Longitud de contexto | 1024 tokens (max position embeddings) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; el autor no publica variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (preentrenado sobre The Pile, predominantemente ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Hidden size | 768 |
+| Capas | 12 |
+| Cabezas de atencion | 12 (4 cabezas KV, GQA) |
+| Intermediate size | 3072 |
+| Numero de expertos | 8 |
+| Expertos por token | 2 |
+| Vocab size | 51200 (GPT-2 BPE) |
+| Dtype | bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer de 12 capas, 12 cabezas de atención con atención de consulta agrupada (GQA) que reduce las cabezas de clave/valor a 4. El tamaño de capa oculta es de 768 y el tamaño intermedio de 3072. La FFN contiene 8 expertos y selecciona 2 expertos por token (top-2), lo que resulta en 266 millones de parámetros activos y 782.331.660 parámetros totales. El vocabulario tiene 51.200 tokens y la posición máxima embebible es 1024.
+El modelo sigue una arquitectura transformer decoder con capas MoE intercaladas, en la que cada token se enruta a 2 de los 8 expertos disponibles. La innovacion central descrita en el articulo es el enrutamiento contrastivo: en lugar de seleccionar expertos segun la magnitud de los logits del router, se emplea una senal de contraste entre expertos. El checkpoint incluye codigo de modelado personalizado, lo que obliga a cargarlo con `trust_remote_code=True`.
 
-El enrutamiento CoRM introduce un mecanismo que compara la atención de cada experto con un estado de referencia dinámico calculado mediante media móvil exponencial (EMA). Este enfoque permite modular la asignación de expertos sin depender de la magnitud de las activaciones, lo que constituye la principal innovación técnica del trabajo. En cuanto al entrenamiento, no se han publicado datos de tokens, composición del dataset, hardware utilizado ni algoritmos de alineación como RLHF o DPO.
+El entrenamiento se realizo sobre The Pile (version uncopyrighted) con el tokenizador GPT-2 BPE, durante aproximadamente 31 mil millones de tokens (60.000 pasos x 512 secuencias x 1024 tokens). Se uso learning rate 5e-4 con decaimiento coseno hasta 5e-5, un 1% de warmup, coeficiente de loss de balanceo de carga de 1e-2, precision bf16 y 4 GPUs. No se menciona RLHF, DPO ni ajuste por instrucciones: es un modelo exclusivamente preentrenado. El codigo de entrenamiento y los scripts de lanzamiento estan publicados en el repositorio de GitHub del proyecto.
 
 ## Capacidades
 
-- Generación de texto autorregresiva, según el pipeline `text-generation`.
-- Arquitectura MoE top-2: en cada token activa dos de los ocho expertos, reduciendo el coste computacional en comparación con un modelo denso de tamaño total equivalente.
-- Atención con GQA (4 KV heads) que reduce los requisitos de memoria en la capa de atención.
-- Uso de código personalizado (`trust_remote_code=True`) para cargar los pesos y ejecutar la inferencia.
-- No se han documentado capacidades de tool calling, uso de agentes, visión o audio.
-- Idiomas no especificados; no se garantiza soporte multilingüe.
+- Generacion de texto autoregresiva a nivel de modelo base (continuacion de secuencias), sin alineacion por instrucciones.
+- Modelado de lenguaje y prediccion del siguiente token sobre texto en ingles de dominio general (procedente de The Pile).
+- Capacidad de razonamiento y conocimiento factual limitada por el tamano y por el regimen de preentrenamiento; no hay evaluacion publicada por capacidad en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible (modelo base, sin entrenamiento para ello).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no declaradas; el corpus de entrenamiento es mayoritariamente ingles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Uso como banco de pruebas para estudiar el enrutamiento MoE y la modularidad de expertos.
 
 ## Casos de uso
 
-- Investigación en enrutamiento de expertos: los investigadores pueden utilizar este checkpoint para medir cómo el router contrastivo CoRM altera la asignación de expertos frente a routers por magnitud, gracias a la disponibilidad del código fuente y a la licencia Apache-2.0.
-- Experimentos de eficiencia en MoE: al contar con 266M de parámetros activos y 782M totales, es adecuado para estudiar la relación entre densidad, coste computacional y calidad en entornos controlados.
-- Prototipos de generación de texto en recursos limitados: puede ejecutarse en GPUs de consumo con 4-8 GB de VRAM para pruebas de concepto de autocompletado o chatbots en un dominio concreto.
-- Fine-tuning para tareas de dominio específico: su tamaño reducido y su licencia permisiva permiten adaptarlo con LoRA o PEFT a tareas de clasificación, extracción de entidades o análisis de sentimiento, siempre que la ventana de 1024 tokens sea suficiente.
-- Docencia en técnicas MoE: sirve como ejemplo práctico para explicar GQA, enrutamiento top-2 y cómputo condicional en cursos de procesamiento de lenguaje natural.
-- Comparación de arquitecturas en benchmarks personalizados: se puede evaluar frente a un modelo denso del mismo tamaño o a otros MoE para reproducir los experimentos presentados en el artículo.
+- Investigacion sobre enrutamiento MoE: el modelo permite reproducir y analizar el comportamiento del enrutamiento contrastivo top-2 frente al enrutamiento por magnitud, comparando distribucion de carga entre expertos y calidad de la continuacion.
+- Fine-tuning experimental sobre dominios acotados: al ser un base model de 266M parametros activos, puede ajustarse con LoRA o full fine-tuning en un unico dominio (por ejemplo, texto juridico o tecnico) con recursos modestos.
+- Generacion de texto de continuacion en pipelines de investigacion: util para tareas de completado de frases y evaluacion de perplejidad en corpus controlados.
+- Ablaciones academicas: sirve como baseline de bajo coste para comparar variantes de arquitectura MoE en papers y tesis, dado que el codigo de entrenamiento es publico.
+- Prototipado de sistemas de generacion en entornos con presupuesto de computo reducido: los 266M parametros activos permiten inferencia en GPUs de consumo con cuantizacion manual, aunque el autor no publica variantes cuantizadas.
+- Educacion y divulgacion: ejemplo didactico de implementacion MoE con GQA y enrutamiento top-2 en transformers, con codigo legible y reproducible.
+- Experimentos de destilacion: puede actuar como profesor o alumno en estudios de destilacion de conocimiento entre arquitecturas densas y MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de evaluación y el apartado de evaluación aparece marcado como pendiente (TODO). El artículo asociado indica que CoRM logra una pérdida de validación inferior a las arquitecturas densas y al MoE estándar en tres configuraciones, pero no se ofrecen cifras concretas en la ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (arXiv:2609.01100) para resultados zero-shot en nueve benchmarks de razonamiento, pero los numeros concretos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint en bfloat16 ocupa aproximadamente 1,56 GB (782.331.660 × 2 bytes). Para inferencia se recomienda un mínimo de 2-3 GB de VRAM contando con los estados intermedios y el código del modelo.
-- GPU recomendadas: RTX 3060 (12 GB), RTX 4090 o cualquier tarjeta de consumo con al menos 4 GB de VRAM.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más. También puede ejecutarse en CPU con suficiente memoria RAM.
-- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI. El modelo requiere código personalizado y debe cargarse con `trust_remote_code=True` en la biblioteca `transformers`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en bf16, los 782M parametros ocupan aproximadamente 1,6 GB de pesos, mas activaciones y overhead del runtime; en la practica se recomienda reservar 4-6 GB. En fp32, unos 3,2 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 3070, RTX 4090) es suficiente; para entrenamiento, el autor uso 4 GPUs (modelo no especificado).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 8 GB o mas.
+- Opciones de despliegue: la implementacion oficial es la de transformers con `trust_remote_code=True`. No hay soporte confirmado en vLLM, llama.cpp, Ollama o TGI, y la model card advierte que la implementacion de Hugging Face no usa KV cache e ignora `attention_mask`, por lo que la inferencia con secuencias acolchadas no es fiable.
+- Latencia y throughput: no disponibles. La ausencia de KV cache implica recalculo completo del contexto en cada paso, lo que degrada el throughput en generaciones largas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables de la misma categoría con los que contrastar de forma directa. La documentación del paper indica que el modelo se comparó contra arquitecturas densas y MoE estándar, pero no se incluyen esos resultados en la ficha.
-
-| Modelo | Parametros activos | Parametros totales | Contexto | Licencia | Benchmarks |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| CoRM-182M-top2 | 266M | 782M | 1024 | Apache-2.0 | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CoRM-182M-top2 | 777M | 266M | 1024 | Apache 2.0 | MoE top-2 con enrutamiento contrastivo, base model |
+| Switch Transformer (base, referencia) | ~1.600M | ~1.600M | 512-1024 | Apache 2.0 (implementaciones) | MoE top-1, referencia historica de enrutamiento |
+| GShard / MoE clasico | variable | variable | 1024 | variable | Enrutamiento top-2 por magnitud, base conceptual de CoRM |
+| Modelos densos ~300M (p. ej. GPT-2 small) | 124M-350M | todos | 1024 | variable | Baseline denso sin modularidad |
+
+La comparacion cuantitativa de rendimiento no esta disponible en la informacion proporcionada. La diferencia principal de CoRM frente a alternativas MoE clasicas es el mecanismo de enrutamiento contrastivo y su publicacion abierta con codigo de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento no son públicos, por lo que no es posible evaluar los sesgos lingüísticos o temáticos del modelo.
-- La ventana de contexto de 1024 tokens es corta para tareas que requieren documentos largos o historial extenso.
-- No se especifican los idiomas soportados; el modelo podría estar sesgado hacia el inglés u otras lenguas europeas, pero no hay confirmación en la documentación.
-- El uso de código remoto (`trust_remote_code=True`) implica la necesidad de auditar el código en entornos de producción.
-- No se ofrece documentación sobre cuantización ni sobre integración en runtimes de alto rendimiento, lo que dificulta su despliegue en servicios reales.
-- Existe riesgo de alucinación inherente a los modelos de lenguaje; al carecer de benchmarks publicados, no se puede estimar su gravedad relativa.
+- Es un modelo base preentrenado sobre The Pile; no esta ajustado por instrucciones y no debe usarse directamente como asistente conversacional.
+- La implementacion de Hugging Face no utiliza KV cache e ignora `attention_mask`: es necesario pasar secuencias sin padding, lo que limita su uso en produccion con lotes.
+- Ventana de contexto de solo 1024 tokens, insuficiente para la mayoria de aplicaciones modernas de contexto largo.
+- Riesgo elevado de alucinacion y de generar contenido sesgado o toxico, dado el corpus de entrenamiento (The Pile) y la ausencia de alineacion.
+- Idiomas: no se declaran capacidades multilingues; el rendimiento fuera del ingles es incierto.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor; conviene auditar el codigo antes de desplegarlo en entornos sensibles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no esta pensado ni validado para produccion.
+- Tamano y regimen de entrenamiento (31B tokens) son reducidos para estandares actuales; el conocimiento factual y el razonamiento seran limitados.
+- El numero de parametros totales difiere entre la model card (777M) y los safetensors (782M); conviene verificar al cargar.
 
 ## Enlaces
 
-- [Hugging Face: ilsp/CoRM-182M-top2](https://huggingface.co/ilsp/CoRM-182M-top2)
-- [Colección CoRM](https://huggingface.co/ilsp/CoRM)
-- [Paper: Beyond Magnitude: Contrastive Routing for Modular Mixture-of-Experts](https://arxiv.org/abs/2609.01100)
-- [Versión HTML del paper](https://arxiv.org/html/2609.01100v1)
-- [GitHub: athena-ilsp/CoRM](https://github.com/athena-ilsp/CoRM)
-- [ILSP (Instituto de Procesamiento del Lenguaje y el Habla)](https://www.ilsp.gr/en/home-2/)
+- Modelo en Hugging Face: https://huggingface.co/ilsp/CoRM-182M-top2
+- Coleccion CoRM: https://huggingface.co/ilsp/CoRM
+- Articulo: https://arxiv.org/abs/2609.01100
+- Codigo de entrenamiento: https://github.com/athena-ilsp/CoRM
+- Dataset de entrenamiento: https://huggingface.co/datasets/monology/pile-uncopyrighted

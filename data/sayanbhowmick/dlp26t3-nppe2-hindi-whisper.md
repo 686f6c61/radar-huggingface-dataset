@@ -2,93 +2,87 @@
 
 ## Resumen
 
-`sayanbhowmick/dlp26t3-nppe2-hindi-whisper` es un ajuste fino de `openai/whisper-small` orientado a la restauracion de texto con disfluencias en hindi. El modelo parte del encoder y decoder de Whisper-small y se especializa en transcribir audio en hindi eliminando muletillas, repeticiones y falsos arranques, de modo que la salida sea texto limpio y no una transcripcion literal del habla espontanea.
+El modelo `sayanbhowmick/dlp26t3-nppe2-hindi-whisper` es un ajuste fino (fine-tune) del modelo de reconocimiento automatico del habla `openai/whisper-small` orientado al hindi. Lo desarrolla el usuario de Hugging Face `sayanbhowmick` y su proposito declarado en la model card es la restauracion de disfluencias del hindi, es decir, el tratamiento de repeticiones, pausas, falsos arranques y muletillas tipicas del habla espontanea. La nomenclatura del nombre (`dlp26t3-nppe2`) sugiere un trabajo de curso o de un proyecto de procesamiento de lenguaje natural (NPPE-2), aunque no se explicita en la informacion disponible.
 
-El autor es `sayanbhowmick` y el modelo se publica bajo el identificador `dlp26t3-nppe2-hindi-whisper`, presumiblemente asociado a un trabajo de curso o proyecto de procesamiento de lenguaje natural. La model card es muy escueta: indica que se congela el encoder, que se usa un prefijo de texto limpio en el decoder y que la inferencia requiere una ventana multiple de codificacion junto con ese mismo prefijo. El WER reportado en validacion local es 0,22205.
+Tecnicamente se trata de un transformer encoder-decoder de tipo Whisper con 241.734.912 parametros, derivado de la variante small de OpenAI (unos 244 millones de parametros). El repositorio ocupa 5,8 GB en formato safetensors, un tamano considerable para este numero de parametros, lo que sugiere que podria contener multiples checkpoints o pesos en varios formatos. El modelo solo declara el idioma hindi y no especifica licencia.
 
-Su relevancia es acotada pero concreta: cubre un nicho poco atendido como es la normalizacion de transcripciones en hindi para pipelines de subtitulado, actas o datasets de habla. No obstante, se trata de un modelo de investigacion con cero descargas y sin licencia declarada, por lo que no debe considerarse listo para produccion sin una evaluacion propia.
+Su relevancia es limitada y muy especifica: no es un modelo generalista sino un ajuste fino de nicho para una tarea concreta de normalizacion del habla en hindi. Con 82 descargas y cero likes en el momento de la consulta, se trata de un artefacto de investigacion o de un ejercicio academico mas que de un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper-small), encoder congelado durante el ajuste fino |
+| Arquitectura | Transformer encoder-decoder (Whisper, ajuste fino de openai/whisper-small) |
 | Parametros totales | 241.734.912 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper-small opera sobre ventanas de 30 s de audio; la model card menciona codificacion multi-ventana) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (Whisper-small usa ventanas de audio de 30 segundos por defecto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF, int8 ni int4) |
 | Idiomas soportados | hindi (hi) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamano del repo: 5,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de `openai/whisper-small`: un transformer encoder-decoder con atencion estandar y representaciones log-Mel como entrada. Segun la model card, durante el ajuste fino se congela el encoder y se entrena el decoder con un prefijo de texto limpio, de forma que el modelo aprende a mapear audio con disfluencias hacia una transcripcion normalizada. La inferencia suministrada por el autor emplea ese mismo prefijo y codificacion multi-ventana, lo que sugiere que el modelo espera fragmentos de audio procesados por ventanas solapadas y concatenados antes de decodificar.
+La arquitectura de partida es Whisper, un modelo encoder-decoder basado en transformer que procesa audio en ventanas de 30 segundos y genera transcripciones autoregresivamente. El modelo base `openai/whisper-small` dispone de 12 capas de encoder y 12 de decoder, con una dimension oculta de 768 y 12 cabezas de atencion, y fue entrenado originalmente por OpenAI sobre cientos de miles de horas de audio multilingue supervisado debilmente.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el esquema exacto de limpieza aplicado al texto de referencia. El unico dato de rendimiento aportado es el WER de 0,22205 sobre una validacion local con limpieza mixta, sin especificar el conjunto de evaluacion ni el protocolo.
+En cuanto al ajuste fino especifico, la informacion disponible es minima. La model card solo indica "Hindi disfluency restoration (NPPE-2)" y el idioma hi. No se documentan el numero de tokens de audio, la composicion del dataset de ajuste, si se aplicaron tecnicas de RLHF o DPO, ni hiperparametros de entrenamiento. Tampoco se detalla ninguna innovacion tecnica adicional sobre la arquitectura Whisper original. Cualquier afirmacion sobre la estrategia de entrenamiento mas alla de lo citado seria especulativa.
 
 ## Capacidades
 
-- Transcripcion de audio en hindi con normalizacion de disfluencias: elimina muletillas, repeticiones y falsos arranques para producir texto limpio.
-- Reconocimiento de voz mono-idioma en hindi; no se declaran capacidades multilingues.
-- Decodificacion condicionada por prefijo de texto limpio, segun la model card.
-- Codificacion multi-ventana para audio de duracion superior a una ventana individual.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documenta modo thinking, vision ni audio mas alla de la transcripcion.
-- No se documenta traduccion ni deteccion de idioma.
+- Reconocimiento automatico del habla en hindi: transcripcion de audio a texto en dicho idioma.
+- Restauracion de disfluencias: la tarea declarada es el tratamiento de repeticiones, pausas y falsos arranques del habla espontanea en hindi.
+- Procesamiento de audio en ventanas de 30 segundos, heredado del diseno de Whisper.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al hindi segun la etiqueta de idioma; no se documenta transferencia a otras lenguas.
+- Capacidades especiales (vision, audio adicional, modo de razonamiento): no disponibles; el modelo es exclusivamente de audio a texto.
 
 ## Casos de uso
 
-- Subtitulado de video en hindi: el modelo puede transcribir entrevistas o videos y entregar subtitulos sin muletillas, reduciendo el trabajo de post-edicion manual.
-- Actas y notas de reunion: sobre grabaciones de habla espontanea en hindi, la salida normalizada es mas adecuada para alimentar resumenes automaticos o sistemas de busqueda.
-- Limpieza de datasets de habla: util para generar transcripciones de referencia limpias a partir de corpus con disfluencias, que luego sirvan para entrenar otros sistemas ASR.
-- Preprocesado para TTS: convertir audio espontaneo en texto limpio que sirva como entrada para sintesis de voz o para alineacion forzada.
-- Investigacion en normalizacion de disfluencias: como punto de partida o baseline para experimentos de restauracion de texto en hindi.
-- Transcripcion asistida en entornos de baja latencia: al derivar de Whisper-small, el coste computacional es moderado y puede ejecutarse en GPU de gama media para prototipos.
+- Transcripcion de entrevistas en hindi: el modelo puede convertir grabaciones de habla espontanea en texto, con la ventaja de que fue ajustado especificamente para manejar disfluencias, lo que reduce la necesidad de postprocesado manual.
+- Normalizacion de corpus orales para linguistica: util para investigadores que necesitan transcripciones limpias de habla natural en hindi para analisis fonetico o sintactico.
+- Subtitulado de contenido en hindi: generacion de subtitulos a partir de audio de videos, podcasts o clases, aprovechando la ventana de 30 segundos de Whisper.
+- Preprocesado de datasets de voz para entrenamiento de otros modelos: conversion de audio bruto en hindi a texto estructurado para pipelines de datos.
+- Investigacion academica sobre disfluencias: el modelo sirve como linea base para estudios comparativos de restauracion de disfluencias en lenguas de bajos recursos.
+- Prototipado de asistentes de voz en hindi: integracion como componente ASR en un sistema mayor, siempre que se valide su calidad en el dominio concreto de despliegue.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| WER | 0,22205 | Validacion local con limpieza mixta (protocolo no detallado) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni otros) en la informacion disponible. El unico dato es el WER local indicado en la model card, sin comparacion con otros modelos ni desglose por condiciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1 GB para los 241,7 M de parametros, mas el coste de activaciones y buffers de audio.
-- VRAM estimada en fp16/bf16: en torno a 0,5 GB de pesos, con margen adicional para activaciones.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son mas que suficientes. El cuello de botella sera el preprocesado de audio, no la memoria.
-- Cabe holgadamente en GPU de consumo, incluidas GTX 1650, RTX 3050 y superiores.
-- Opciones de despliegue: transformers con PyTorch, y en principio conversion a otros runtimes (ONNX, CTranslate2) aunque no se documenta. No se confirma soporte directo en vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de audio y no de texto.
-- Latencia y throughput: no disponibles. Al derivar de Whisper-small, se espera un rendimiento del orden de decenas de veces tiempo real en GPU moderna, pero no hay mediciones publicadas para este ajuste.
+- VRAM estimada para inferencia: con 241,7 millones de parametros, los pesos en fp32 ocupan aproximadamente 0,97 GB; en fp16, unos 0,48 GB. El repositorio de 5,8 GB sugiere que puede haber checkpoints adicionales, pero los pesos de un unico modelo caben en menos de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre, incluidas RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo es muy ligero comparado con LLM.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers con pipeline de automatic-speech-recognition, faster-whisper (si se convierte), whisper.cpp (previa conversion a GGML) y servidores de inferencia compatibles con Whisper. No se documentan integraciones oficiales con vLLM, TGI u Ollama.
+- Latencia y throughput estimados: no disponibles; dependen del hardware, la longitud del audio y el backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sayanbhowmick/dlp26t3-nppe2-hindi-whisper | 241,7 M | ventana de audio de 30 s (multi-ventana) | hindi | no disponible | Hugging Face, 0 descargas |
-| openai/whisper-small | 244 M | ventana de audio de 30 s | multilingue (99 idiomas) | MIT (modelo base) | Hugging Face, ampliamente usado |
-| openai/whisper-base | 74 M | ventana de audio de 30 s | multilingue | MIT | Hugging Face |
-| Modelos ASR especificos para hindi (por ejemplo, ajustes de Whisper-small o IndicWhisper) | variable | variable | hindi | variable | Hugging Face |
+| sayanbhowmick/dlp26t3-nppe2-hindi-whisper | 241,7 M | 30 s de audio (heredado) | hi | no disponible | Hugging Face |
+| openai/whisper-small | 244 M | 30 s de audio | multilingue | MIT (modelo original de OpenAI) | Hugging Face, OpenAI |
+| openai/whisper-base | 74 M | 30 s de audio | multilingue | MIT | Hugging Face, OpenAI |
+| openai/whisper-medium | 769 M | 30 s de audio | multilingue | MIT | Hugging Face, OpenAI |
 
-La comparativa directa con alternativas especificas para hindi no esta disponible en la informacion proporcionada. Frente a Whisper-small original, este ajuste anade normalizacion de disfluencias pero pierde cobertura multilingue y no declara licencia.
+El ajuste fino hereda el tamano y la arquitectura de whisper-small, por lo que su ventaja potencial frente al modelo base es la especializacion en hindi y en restauracion de disfluencias; sin benchmarks publicados no es posible cuantificar esa mejora. Frente a whisper-base ofrece mas capacidad, y frente a whisper-medium es mas ligero pero con menor capacidad bruta.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
-- Modelo de investigacion con cero descargas y cero likes: sin validacion externa ni senales de mantenimiento.
-- El unico dato de rendimiento es un WER de 0,22205 sobre una validacion local no detallada; no es comparable con resultados publicos de otros sistemas.
-- El encoder esta congelado, lo que limita la adaptacion acustica a dominios muy distintos del corpus de ajuste.
-- Soporte exclusivo de hindi: no se debe asumir buen rendimiento en otras lenguas ni en code-switching hindi-ingles.
-- La inferencia requiere el prefijo de texto limpio y la codificacion multi-ventana documentados por el autor; usarlo con el pipeline estandar de Whisper sin ese protocolo puede degradar la salida.
-- Riesgo de alucinacion y de omision de contenido al normalizar: la eliminacion de disfluencias puede borrar palabras informativas o alterar el sentido en habla con reparaciones.
-- No se documentan sesgos demograficos, acentos ni variedades dialectales cubiertas.
-- La fecha de creacion indicada (2026-11-28) es futura respecto a la informacion habitual de publicaciones; conviene verificar la procedencia del repositorio.
+- Ausencia total de benchmarks: no hay evidencia publicada de la calidad del ajuste fino frente al modelo base ni frente a alternativas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que contactar con el autor o asumir riesgo legal.
+- Documentacion minima: la model card no describe dataset, hiperparametros ni proceso de evaluacion, lo que dificulta la reproducibilidad.
+- Sesgos desconocidos: al no documentarse la composicion del corpus de ajuste, se desconocen sesgos de acento, genero, registro o dialecto dentro del hindi.
+- Riesgo de alucinacion: como todo modelo Whisper, puede generar texto plausible que no corresponde al audio, especialmente en segmentos con ruido o silencio.
+- Limitacion idiomatica: solo se declara hindi; no se garantiza comportamiento correcto en otras lenguas ni en code-switching hindi-ingles, habitual en el habla real.
+- Ventana de audio fija: la arquitectura Whisper procesa segmentos de 30 segundos, lo que exige trocear audios largos y puede introducir errores en las fronteras.
+- Madurez: 82 descargas y cero likes indican un artefacto de investigacion sin validacion comunitaria; no se recomienda para produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sayanbhowmick/dlp26t3-nppe2-hindi-whisper
+- Modelo en Hugging Face: https://huggingface.co/sayanbhowmick/dlp26t3-nppe2-hindi-whisper
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
+- Repositorio oficial de Whisper (OpenAI): https://github.com/openai/whisper
+- Paper de Whisper: https://arxiv.org/abs/2212.04356

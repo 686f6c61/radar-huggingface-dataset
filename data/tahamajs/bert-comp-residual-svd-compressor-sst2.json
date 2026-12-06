@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,21 +58,5 @@
       "value": 80.39
     }
   ],
-  "sources": [
-    {
-      "title": "Charleys Philly Steaks UAE - LinkedIn",
-      "url": "https://ae.linkedin.com/company/charleysphillysteaksuae",
-      "snippet": "Charley's Grilled Subs is one of the fastest growing quick service restaurant concepts in the world spread across the US, UK, …"
-    },
-    {
-      "title": "Licensed Conveyancer at Pinney Talfourd LLP - LinkedIn",
-      "url": "https://uk.linkedin.com/in/kerry-curtis-632897152",
-      "snippet": "At Pinney Talfourd, we understand that life’s pivotal moments often come with complex decisions that require not just legal expertise …"
-    },
-    {
-      "title": "NGC | LinkedIn",
-      "url": "https://it.linkedin.com/company/ngc-bio",
-      "snippet": "Our planet is at risk, but at NGC we have the Capability and Business Models to make a change. We bring to market the applied …"
-    }
-  ]
+  "sources": []
 }

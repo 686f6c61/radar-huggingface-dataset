@@ -5,7 +5,7 @@
   "author": "veripazari",
   "url": "https://huggingface.co/veripazari/convbert-base-turkish-mc4-uncased",
   "created_at": "2026-12-04T20:05:37.000Z",
-  "updated_at": "2026-12-04T20:05:38.000Z",
+  "updated_at": "2026-12-06T10:05:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": 106816136,
   "parameters_human": "106.8M",

@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Decisio-12b-tuned-commit es un ajuste fino del modelo google/gemma-4-12B-it orientado a un uso muy especifico: responder preguntas tipadas sobre un estado y devolver una probabilidad calibrada para cada opcion posible. El modelo lo publica tachara-ai y se sirve mediante el framework decisio (a partir de la version 0.31.0), que aplica un diseno de prompt propio, una lectura de probabilidades por letra de opcion, temperaturas por tipo de pregunta y una regla de commit para las respuestas de si/no.
+Decisio-12b-tuned-commit es un ajuste fino del modelo google/gemma-4-12B-it orientado a un uso muy concreto: responder preguntas tipadas sobre un estado devolviendo una probabilidad para cada opción posible. Lo desarrolla tachara-ai y se sirve mediante la herramienta decisio, un motor de decisión que aplica una plantilla de prompt, una lectura de letras de opción y unas temperaturas calibradas por tipo de pregunta. El repositorio es uno de los dos que comparten exactamente los mismos pesos: este (commit) y Decisio-12b-tuned-calibrated, que solo difieren en el fichero `decision_config.json`.
 
-Se trata de un modelo denso de aproximadamente 11.960 millones de parametros, derivado de Gemma 4 12B, en el que un adaptador LoRA se ha fusionado directamente en los pesos base. El resultado se distribuye en formato safetensors en bf16, con un tamano de repositorio de 24 GB. La relevancia actual radica en su enfoque: no es un modelo generativo de proposito general, sino un motor de decision probabilistica que puede integrarse en pipelines donde se necesita una distribucion de probabilidad sobre opciones discretas y una calibracion controlada.
+El modelo parte de una arquitectura transformer de tipo Gemma 4 con 11.959.730.224 parámetros (unos 12 mil millones) y se distribuye en bf16 con safetensors, ocupando el repositorio 24 GB. La adaptación consiste en un adaptador LoRA fusionado en los pesos base en fp32 y redondeado una sola vez a bf16 de forma estocástica con semilla 0; el resto de tensores son los del modelo base byte a byte. Su relevancia está en que convierte un LLM generativo en un estimador de probabilidades calibradas para decisiones con opciones discretas, con una regla de commit específica para preguntas de sí/no.
 
-El repositorio es uno de los dos publicados con los mismos pesos (junto a Decisio-12b-tuned-calibrated); la unica diferencia entre ambos es el archivo decision_config.json, que define el comportamiento de la variante. En esta version, la regla de commit empuja las probabilidades de si/no que caen estrictamente entre 0,20 y 0,80 hacia el borde de esa banda en su propio lado, sin alterar la respuesta elegida.
+La licencia es Apache 2.0, heredada del modelo base, y el entrenamiento no revela los datos utilizados, aunque el autor declara que se descontaminaron los conjuntos de test públicos de los benchmarks Decision Index y JevBench. El modelo requiere decisio 0.31.0 o superior para funcionar correctamente; vLLM por sí solo carga los pesos como un Gemma 4 corriente pero no aplica la lógica de decisión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4), adaptador LoRA fusionado en los pesos |
-| Parametros totales | 11.959.730.224 (aprox. 11,96 mil millones) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 en el repositorio; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
-| Licencia | Apache License 2.0 |
+| Arquitectura | Transformer (Gemma 4), ajuste fino con LoRA fusionado |
+| Parámetros totales | 11.959.730.224 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it (revision 707f0a3b), un transformer denso de la familia Gemma 4. Sobre esa base se entreno un adaptador LoRA que se fusiono en los pesos originales en fp32 y se redondeo una sola vez a bf16 de forma estocastica con semilla 0, mediante la herramienta `python -m decisio.hub_bf16 merge`. El proceso conserva el 99,9996 % del cambio del adaptador en el espacio de pesos, y el resto de tensores permanece identico al modelo base byte a byte. El archivo decision_config.json registra cada fichero por sha256 junto con los detalles de la fusion, y SHA256SUMS lista los ficheros del repositorio.
+El modelo es un Gemma 4 de 12B parámetros ajustado mediante un adaptador LoRA que se fusionó en los pesos base. La fusión se realizó en fp32 y se redondeó una única vez a bf16 de forma estocástica con semilla 0 mediante `python -m decisio.hub_bf16 merge`; según el autor, la fusión conserva 0.999996 del cambio del adaptador en el espacio de pesos y el resto de tensores son los del base byte a byte. El repositorio incluye `decision_config.json`, que lista cada fichero por sha256 junto con los datos de la fusión, y `SHA256SUMS` con los ficheros del repositorio.
 
-Los datos de entrenamiento no se han divulgado. El autor indica que no se usaron elementos de evaluacion del Decision Index ni de JevBench en el entrenamiento ni en la seleccion de checkpoints, y que los datos se descontaminaron contra los conjuntos de test publicos de ambos boards. Se incluyeron splits de entrenamiento oficiales de algunos benchmarks publicos bajo sus licencias, sin usar sus elementos de test o evaluacion, y cada fila de entrenamiento se verifico contra los conjuntos de test publicos mencionados. Las temperaturas por tipo de pregunta y banda de opciones se ajustaron por minima log loss sobre la lectura plana (sin la regla de commit).
+No se detalla la composición del dataset de entrenamiento ni el número de tokens utilizados. El autor indica que no se usaron ítems de evaluación del Decision Index ni de JevBench en entrenamiento ni en la selección de checkpoints, y que los datos se descontaminaron contra los conjuntos de test públicos de ambos benchmarks. También se incluyeron los splits oficiales de entrenamiento de algunos benchmarks públicos bajo sus licencias. Las temperaturas por tipo de pregunta se ajustaron por mínima log loss sobre la lectura plana: sí/no 3.314, score 2.1109, choice 1.8222, y por número de opciones 2.1317 (2-10), 1.8766 (11-26) y 1.7181 (27-255).
 
-La innovacion tecnica principal no esta en la arquitectura, sino en el sistema de serving: decisio aplica un layout de prompt propio, una lectura de probabilidad por letra de opcion y temperaturas especificas por tipo de pregunta (si/no 3,314; score 2,1109; choice 1,8222, con variantes por numero de opciones: 2-10 usa 2,1317, 11-26 usa 1,8766 y 27-255 usa 1,7181). vLLM por si solo carga los pesos como un checkpoint Gemma 4 ordinario, pero no aplica ninguno de estos elementos.
+La innovación principal no está en la arquitectura sino en el post-procesado: la regla de commit para preguntas de sí/no reporta una probabilidad estrictamente entre 0.20 y 0.80 en el borde de esa banda de su propio lado (0.80 por encima de un medio, 0.20 en o por debajo). La respuesta nunca cambia; lo que cambia es su calibración. Existe además una rama `calculator` con los mismos pesos y valores por defecto pero con soporte de aritmética exacta para decisiones sobre números, que requiere decisio 0.50.2 o superior.
 
 ## Capacidades
 
-- Respuesta a preguntas tipadas sobre un estado, devolviendo una probabilidad por cada opcion disponible.
-- Preguntas de si/no con regla de commit: probabilidades estrictamente entre 0,20 y 0,80 se reportan en el borde de la banda en su propio lado (0,80 por encima de un medio, 0,20 en o por debajo).
-- Preguntas de tipo score y de tipo choice (seleccion entre opciones), con temperaturas ajustadas por banda de numero de opciones.
-- Calibracion probabilistica de las respuestas, ajustada por minima log loss por tipo de pregunta.
-- Servido mediante el framework decisio (version 0.31.0 o superior), con motor vLLM.
-- Hereda las capacidades del modelo base Gemma 4 12B, si bien la model card no detalla cuales se conservan tras el ajuste.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (thinking mode, vision, audio): no disponible en la informacion proporcionada.
+- Respuesta a preguntas tipadas sobre un estado devolviendo una probabilidad por cada opción disponible.
+- Preguntas de sí/no con regla de commit que fuerza la probabilidad al borde de la banda 0.20-0.80.
+- Preguntas de tipo score con temperatura calibrada específica (2.1109).
+- Preguntas de elección (choice) con temperaturas calibradas según el número de opciones (2-10, 11-26, 27-255).
+- Lectura de letras de opción mediante la plantilla de prompt de decisio.
+- Soporte de aritmética exacta para decisiones sobre números en la rama `calculator` (decisio 0.50.2 o superior).
+- Servido mediante motor vLLM integrado en decisio (`decisio.serve.vllm_engine`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Clasificacion binaria con umbral controlado: el modelo responde preguntas de si/no y aplica la regla de commit, de modo que las probabilidades dudosas se empujan a los bordes de la banda. Resulta adecuado en sistemas de aprobacion o rechazo donde se quiere una decision con margen explicito.
-- Enrutamiento de peticiones en pipelines: con preguntas de tipo choice, el modelo devuelve una distribucion sobre las opciones (por ejemplo, categorias o destinos), util para decidir a que rama derivar una solicitud.
-- Puntuacion de estados en juegos de decision o simulaciones: las preguntas de tipo score permiten obtener una probabilidad calibrada sobre un estado concreto, integrable en un agente que evalua posiciones.
-- Moderacion o filtrado con probabilidad: el modelo puede evaluar si un contenido cumple una politica y devolver una probabilidad, con la banda de commit aplicada para reducir falsos positivos en la zona gris.
-- Evaluacion de riesgo en formularios o solicitudes: preguntas tipadas sobre un estado permiten obtener una probabilidad de aceptacion o rechazo, con temperaturas ajustadas segun el numero de opciones disponibles.
-- Serving reproducible en produccion: al distribuirse como checkpoint safetensors bf16 con hashes sha256 y un decision_config.json que fija temperaturas y reglas, el despliegue con decisio y vLLM es determinista en cuanto a configuracion.
-- Investigacion sobre calibracion probabilistica: el repositorio documenta el ajuste de temperaturas por minima log loss y la fusion del adaptador, lo que lo hace util como referencia para estudiar el efecto de la calibracion en modelos de decision.
+- Clasificación binaria con umbral calibrado: el modelo devuelve una probabilidad de sí/no y la regla de commit la sitúa en el borde de la banda 0.20-0.80, lo que permite usar el valor directamente como score de decisión sin recalibrar.
+- Puntuación de alternativas en encuestas o formularios: con preguntas de tipo score y temperatura 2.1109, se obtiene una distribución de probabilidad sobre las opciones de una escala.
+- Selección entre múltiples opciones en sistemas de recomendación: la temperatura se ajusta automáticamente según el número de opciones (2-10, 11-26, 27-255), lo que mantiene la calibración al variar el conjunto de candidatos.
+- Enrutamiento de decisiones en pipelines de datos: dado un estado descrito en el prompt, el modelo asigna probabilidad a cada ruta posible y el sistema elige la de mayor valor.
+- Evaluación de riesgo con sí/no calibrado: la regla de commit evita probabilidades intermedias poco informativas y las empuja a los bordes de la banda, útil para umbrales operativos.
+- Decisiones sobre números con aritmética exacta: la rama `calculator` permite preguntas cuyas opciones son valores numéricos, con soporte para cálculos exactos en lugar de estimación del modelo.
+- Integración en servicios de decisión existentes: el servidor se arranca con `uv run python -m decisio.serve.vllm_engine --base tachara-ai/Decisio-12b-tuned-commit` y expone los valores por defecto en `/health` (`systemone.repository_defaults` y `systemone.flavor`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona que los datos se descontaminaron contra los conjuntos de test públicos del Decision Index y de JevBench, pero no proporciona puntuaciones en ninguno de los dos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos bf16 de aproximadamente 11,96 mil millones de parametros, se necesitan del orden de 24 GB solo para los pesos, mas memoria para el contexto y el runtime de vLLM; el repositorio ocupa 24 GB.
-- GPU recomendadas: no se especifican en la informacion proporcionada; por tamano, encajan GPUs con 40-80 GB (A100 40/80 GB, H100) para servicio con vLLM. No disponible como recomendacion oficial del autor.
-- Cabe en GPU de consumo: no disponible de forma oficial; con cuantizaciones adicionales no documentadas en el repositorio, el requisito de memoria seria menor, pero el autor solo publica bf16.
-- Opciones de despliegue: el autor documenta el servido con decisio 0.31.0 o superior mediante `uv run python -m decisio.serve.vllm_engine --base tachara-ai/Decisio-12b-tuned-commit`. vLLM por si solo carga los pesos como checkpoint Gemma 4, pero sin el layout de prompt, la lectura por letra de opcion, las temperaturas ni la regla de commit. Otras opciones (llama.cpp, Ollama, TGI) no estan documentadas.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 24 GB solo para los pesos, más overhead de activaciones y caché KV; se recomienda al menos 32 GB para contexto moderado.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S 48 GB para bf16 sin cuantizar; en consumer, RTX 4090 24 GB queda muy justa y probablemente requiera cuantización.
+- Cabe en GPU consumer solo con cuantización (no se publican ficheros GGUF ni cuantizados en el repositorio).
+- Opciones de despliegue: vLLM a través de `decisio.serve.vllm_engine` (requiere decisio 0.31.0 o superior); vLLM por sí solo carga los pesos como un Gemma 4 corriente pero no aplica la plantilla de prompt, la lectura de letras de opción, las temperaturas ni la regla de commit.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decisio-12b-tuned-commit | 11,96 mil millones | no disponible | Decision probabilistica con regla de commit | Apache 2.0 | Hugging Face, serving via decisio |
-| Decisio-12b-tuned-calibrated | Mismos pesos | no disponible | Decision probabilistica calibrada (sin regla de commit) | Apache 2.0 | Hugging Face, serving via decisio |
-| google/gemma-4-12B-it | 12B (aprox.) | no disponible | Modelo generativo de proposito general | Gemma (segun modelo base) | Hugging Face |
+| Decisio-12b-tuned-commit | 11.959.730.224 | no disponible | Decisión con probabilidades calibradas y regla de commit sí/no | Apache 2.0 | Hugging Face, servido con decisio |
+| Decisio-12b-tuned-calibrated | 11.959.730.224 | no disponible | Mismos pesos, sin regla de commit (solo calibración) | Apache 2.0 | Hugging Face, servido con decisio |
+| google/gemma-4-12B-it | ~12B | no disponible | LLM generativo instruction-tuned | Apache 2.0 | Hugging Face |
 
-La comparativa con otros modelos de decision de la misma categoria no esta disponible en la informacion proporcionada.
+La comparación con otros modelos de decisión o clasificación calibrada no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado para un formato de prompt y serving especificos de decisio; usarlo con vLLM sin decisio omite el layout, la lectura por letra de opcion, las temperaturas y la regla de commit, por lo que las probabilidades obtenidas no corresponderan al comportamiento documentado.
-- Requiere decisio 0.31.0 o superior; versiones anteriores no reconocen el flavor del repositorio.
-- La regla de commit modifica la calibracion reportada de las respuestas de si/no, no la respuesta elegida; debe tenerse en cuenta al interpretar probabilidades en produccion.
-- Los datos de entrenamiento no se han divulgado, lo que limita la evaluacion de sesgos y de posibles solapamientos con datos de evaluacion.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion.
-- La licencia es Apache 2.0, heredada del modelo base; Gemma 4 es propiedad de Google y debe revisarse el archivo LICENSE y NOTICE del repositorio antes de uso comercial.
-- No se han publicado resultados de benchmarks, por lo que no hay evidencia publica de rendimiento comparado.
-- El repositorio tiene 37 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- El modelo está diseñado exclusivamente para responder preguntas tipadas con opciones; no es un LLM generativo de propósito general.
+- Requiere decisio 0.31.0 o superior; versiones anteriores no reconocen el flavor del repositorio y vLLM por sí solo no aplica la lógica de decisión.
+- La rama principal no incluye soporte de aritmética exacta; para decisiones sobre números hay que usar la rama `calculator` con decisio 0.50.2 o superior.
+- Los datos de entrenamiento no se revelan, lo que limita la evaluación de sesgos y de composición del dataset.
+- No se publican resultados de benchmarks, por lo que el rendimiento real frente a alternativas es desconocido.
+- La regla de commit altera la calibración reportada (no la respuesta) en preguntas de sí/no; los consumidores deben ser conscientes de que las probabilidades entre 0.20 y 0.80 se reportan en el borde de la banda.
+- Riesgo de alucinación inherente al modelo base Gemma 4, aunque el formato de salida restringido a opciones reduce la superficie de generación libre.
+- Licencia Apache 2.0 heredada del base; se debe consultar `LICENSE` y `NOTICE` para los términos completos y la atribución a Google.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe más allá del base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tachara-ai/Decisio-12b-tuned-commit
+- Repositorio Hugging Face: https://huggingface.co/tachara-ai/Decisio-12b-tuned-commit
 - Repositorio decisio: https://github.com/aminry/decisio
+- Guía de la rama calculator: https://github.com/aminry/decisio/blob/v0.50.0/docs/calculator.md
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Repositorio hermano (calibrated): https://huggingface.co/tachara-ai/Decisio-12b-tuned-calibrated

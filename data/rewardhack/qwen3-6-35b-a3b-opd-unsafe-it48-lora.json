@@ -5,7 +5,7 @@
   "author": "rewardhack",
   "url": "https://huggingface.co/rewardhack/qwen3.6-35b-a3b-opd-unsafe-it48-lora",
   "created_at": "2026-12-05T06:06:05.000Z",
-  "updated_at": "2026-12-05T06:57:02.000Z",
+  "updated_at": "2026-12-05T08:09:35.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

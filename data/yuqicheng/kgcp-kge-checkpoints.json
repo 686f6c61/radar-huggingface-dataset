@@ -5,7 +5,7 @@
   "author": "Yuqicheng",
   "url": "https://huggingface.co/Yuqicheng/KGCP-KGE-Checkpoints",
   "created_at": "2026-10-14T15:53:17.000Z",
-  "updated_at": "2026-10-14T17:03:36.000Z",
+  "updated_at": "2026-12-03T17:19:18.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "graph-ml",
@@ -14,6 +14,7 @@
   "tags": [
     "knowledge-graph-embedding",
     "link-prediction",
+    "uncertain-knowledge-graph",
     "conformal-prediction",
     "uncertainty-quantification",
     "libkge",
@@ -21,6 +22,9 @@
     "distmult",
     "complex",
     "rescal",
+    "ukge",
+    "passleaf",
+    "beurre",
     "graph-ml",
     "license:mit",
     "region:us"
@@ -30,8 +34,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 32340529,
-  "storage_human": "32 MB",
+  "storage_bytes": 915955009,
+  "storage_human": "916 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -41,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Yuqicheng/CP4KGE-models",
+  "renamed_at": "2026-12-06T05:57:02.476Z",
   "benchmarks": [],
   "sources": []
 }

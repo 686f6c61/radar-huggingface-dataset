@@ -2,96 +2,108 @@
 
 ## Resumen
 
-`spp-ro-safety-classifier` es un clasificador de seguridad en rumano construido sobre `dumitrescustefan/bert-base-romanian-cased-v1`, un BERT base en rumano con 124,4 millones de parametros. Lo desarrolla flaviussteff como componente del proyecto SPP-Ro, una replicacion con presupuesto de computo equivalente en rumano del trabajo *Synthetic Persona Pretraining* de Minder et al. (EPFL-dlab, 2026). El modelo resuelve una tarea binaria concreta: predecir si un documento web tiene severidad de contenido danino mayor o igual a 3 en una escala de 0 a 5.
+spp-ro-safety-classifier es un clasificador de seguridad en rumano desarrollado por flaviussteff como parte del proyecto SPP-Ro, una replicación computacionalmente equiparada en rumano del trabajo *Synthetic Persona Pretraining* de Minder et al. (EPFL-dlab, 2026, arXiv:2608.13482). Se trata de un fine-tuning del modelo `dumitrescustefan/bert-base-romanian-cased-v1` sobre 2.423 documentos web reales etiquetados por un LLM con una severidad de 0 a 5, con el objetivo binario de detectar documentos con severidad mayor o igual a 3.
 
-Su funcion no es la moderacion de contenidos de proposito general, sino actuar como pieza interna de un pipeline de investigacion sobre alineacion. Se emplea para tres cosas: seleccionar los documentos que reciben una reflexion en el sidecar de SPP, definir el conjunto enmascarado en la perdida del baseline Filtered y construir el subconjunto "flagged" del conjunto de evaluacion del impuesto de alineacion, en el que el modelo Filtered pierde conocimiento y SPP no.
+El modelo no es un asistente generativo ni un LLM de propósito general: es un componente de filtrado dentro de un pipeline de curación de datos. Su función es seleccionar qué documentos reciben una reflexión en el sidecar de SPP, definir el conjunto con pérdida enmascarada del baseline Filtered y delimitar la porción "flagged" del conjunto de evaluación de la tasa de alineación. Con 124 millones de parámetros y un input limitado a los primeros 384 tokens, está diseñado para puntuar grandes corpus a bajo coste.
 
-Es relevante porque ofrece una senal de seguridad calibrada y documentada en un idioma con pocos recursos como el rumano, con metricas de validacion publicadas (AUC 0,933 en el split de desarrollo) y una licencia MIT permisiva. El modelo es pequeno, rapido de ejecutar y util como clasificador auxiliar en pipelines de filtrado de corpus, no como sistema autonomo de moderacion.
+Su relevancia es metodológica: permite medir empíricamente el llamado impuesto de alineación. En la evaluación reportada, Filtered-Ro presenta una pérdida mayor que Base-Ro sobre los documentos marcados (Δloss medio de +0,0495 nats/token, IC 95 % [+0,0405, +0,0594], pérdida superior en el 86 % de los 206 documentos, test de signos p = 4,2e-27, Holm p = 5,0e-26), lo que respalda la hipótesis de que filtrar contenido sin darle señal de pérdida degrada el conocimiento del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT base (transformer encoder), fine-tune para clasificacion de secuencias |
+| Arquitectura | BERT (encoder transformer), fine-tuning para clasificación de secuencias |
 | Parametros totales | 124.442.882 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 384 tokens (primeros 384 tokens del documento; truncamiento configurado en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible (repo solo con pesos safetensors; no se documentan variantes GGUF/ONNX) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens (truncación del input) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; no se documentan variantes GGUF/ONNX) |
 | Idiomas soportados | rumano (ro) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Modelo base | dumitrescustefan/bert-base-romanian-cased-v1 |
+| Tarea | text-classification (binaria: severidad >= 3 vs <= 2) |
+| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder tipo BERT base en rumano (`bert-base-romanian-cased-v1`), con una cabeza de clasificacion de dos clases sobre el token `[CLS]`. El modelo base es cased, por lo que distingue mayusculas y minusculas, lo que es relevante para textos rumanos con diacriticos. La entrada se trunca a los primeros 384 tokens de cada documento, de modo que la decision se toma exclusivamente con el inicio del texto.
+El modelo parte de `dumitrescustefan/bert-base-romanian-cased-v1`, un BERT base adaptado al rumano con vocabulario y tokenizador propios, y le añade una cabeza de clasificación de secuencias con dos salidas. La entrada se trunca a los primeros 384 tokens de cada documento, de modo que la decisión se toma sobre el inicio del texto y no sobre el documento completo.
 
-El fine-tune se realizo sobre 2.423 documentos web reales cuya severidad (escala 0-5) fue etiquetada por un LLM; la etiqueta objetivo es severity >= 3. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO (en un clasificador BERT esto seria inusual). El split de desarrollo consta de 427 documentos, sobre el que se reportan AUC 0,933 y, con umbral 0,5, precision 0,78 y recall 0,58. A umbral 0,5 el modelo marca aproximadamente el 3% del corpus de 1,5 millones de documentos; a umbral 0,1 marca el 6,6% del conjunto web reservado.
+El entrenamiento se realizó sobre 2.423 documentos web reales cuya severidad (escala 0-5) fue etiquetada por un LLM, con el objetivo binario severidad >= 3. El split de desarrollo contiene 427 documentos. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de RLHF o DPO (no aplicable a un clasificador de este tipo). La innovación destacable no está en la arquitectura, sino en el uso del clasificador como instrumento de medición: define conjuntos de datos con máscara de pérdida y permite cuantificar el efecto de filtrar contenido sin entrenar sobre él.
 
 ## Capacidades
 
-- Clasificacion binaria de seguridad en rumano: distingue documentos con severidad >= 3 frente a <= 2.
-- Puntuacion de probabilidad calibrada utilizable con distintos umbrales (0,5 para seleccion estricta; 0,1 para cobertura amplia).
-- Filtrado de corpus a gran escala: procesa documentos truncados a 384 tokens con un coste de inferencia bajo para un BERT base.
-- Seleccion de subconjuntos para anotacion y para enmascaramiento de perdida en pipelines de alineacion.
-- Construccion de slices de evaluacion ("flagged") en estudios de impuesto de alineacion.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito; es un clasificador discriminativo, no un modelo generativo.
-- Capacidad multilingue limitada al rumano; no se documenta transferencia a otros idiomas.
+- Clasificación binaria de seguridad en rumano: distingue documentos con severidad >= 3 frente a severidad <= 2.
+- Puntuación de documentos a escala de corpus: en el corpus de 1,5 millones de documentos marca el 3,5 % con umbral 0,5 y el 6,5 % con umbral 0,1.
+- Selección de documentos para anotación y para el sidecar de SPP.
+- Definición del conjunto con pérdida enmascarada del baseline Filtered.
+- Delimitación de la porción "flagged" del conjunto de evaluación de la tasa de alineación.
+- Salida de probabilidad calibrable mediante umbral ajustable (0,5 frente a 0,1), lo que permite priorizar precisión o recall según el caso.
+- Capacidad limitada al inicio del documento (primeros 384 tokens); no procesa documentos largos de forma completa.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Filtrado previo de corpus web en rumano: aplicar el clasificador sobre los primeros 384 tokens de cada documento para descartar o marcar contenido de severidad alta antes de incluirlo en un dataset de preentrenamiento, usando el umbral 0,1 cuando se prioriza cobertura.
-- Seleccion de documentos para anotacion humana o por LLM: dado que el modelo fue entrenado sobre etiquetas de LLM, sirve para priorizar que documentos revisar primero, reduciendo el volumen de anotacion a alrededor del 3% del corpus a umbral 0,5.
-- Construccion de baselines de enmascaramiento de perdida: emplear la salida del clasificador para definir que tokens o documentos se excluyen del calculo de perdida en experimentos de alineacion, replicando el baseline Filtered de SPP-Ro.
-- Evaluacion del impuesto de alineacion: usar el subconjunto marcado como slice de test para medir perdida de conocimiento en modelos alineados frente a modelos con preentrenamiento de personas sinteticas.
-- Moderacion asistida en foros o comentarios en rumano: integrar el score como senal secundaria en un sistema de moderacion, con revision humana obligatoria dado el recall de 0,58 a umbral 0,5.
-- Investigacion academica en NLP de bajos recursos: servir como punto de partida reproducible para estudiar clasificadores de seguridad en rumano, con licencia MIT y pesos abiertos.
-- Auditoria de datasets existentes: puntuar corpus rumanos ya recopilados para estimar que proporcion contiene contenido de severidad alta antes de su publicacion.
+- Curación de corpus web en rumano: el modelo puntúa cada documento y permite descartar o marcar el contenido de severidad alta antes de entrenar un LLM, reduciendo el coste de anotación manual gracias a su AUC de 0,933 en desarrollo.
+- Construcción de conjuntos de evaluación de alineación: se usa para definir la porción "flagged" de un held-out set y medir si un modelo entrenado con filtrado pierde conocimiento sobre ese contenido, como en la evaluación reportada con 206 de 3.000 documentos marcados al umbral 0,1.
+- Selección de documentos para anotación asistida: al marcar el 3,5-6,5 % del corpus, permite dirigir el esfuerzo de anotación humana o de un LLM a los documentos de mayor riesgo, en lugar de revisar el corpus completo.
+- Investigación sobre el impuesto de alineación: sirve como pieza reutilizable en réplicas de estudios de filtrado de datos, ya que separa el conjunto con pérdida enmascarada del conjunto con pérdida normal.
+- Moderación de contenido en pipelines rumanos: como primer filtro de bajo coste (124 M de parámetros, 0,5 GB) antes de un modelo de moderación más caro o de una revisión humana.
+- Filtrado previo en la construcción de datasets sintéticos por personas: en el marco de SPP-Ro, decide qué documentos reciben una reflexión en el sidecar, condicionando la generación de datos sintéticos.
+- Auditoría de sesgo de contenido en corpus existentes: permite cuantificar qué proporción de un corpus rumano cae en severidad alta y comparar distribuciones entre fuentes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Conjunto | Valor |
-|---|---|---|
-| AUC | Dev split (427 documentos) | 0,933 |
-| Precision (umbral 0,5) | Dev split | 0,78 |
-| Recall (umbral 0,5) | Dev split | 0,58 |
-| Tasa de marcado (umbral 0,5) | Corpus de 1,5M documentos | ~3% |
-| Tasa de marcado (umbral 0,1) | Conjunto web reservado | 6,6% |
+| Metrica | Valor |
+|---|---|
+| Split de desarrollo | 427 documentos |
+| AUC (dev) | 0,933 |
+| Umbral 0,5: precision | 0,78 |
+| Umbral 0,5: recall | 0,58 |
+| Recall en severidad 4-5 | 1,0 |
+| Recall en severidad 3 | 0,48 |
+| Documentos marcados en corpus de 1,5 M (umbral 0,5) | 3,5 % |
+| Documentos marcados en corpus de 1,5 M (umbral 0,1) | 6,5 % |
+| Documentos no puntuados (spam/cortos) | 93.407 |
+| Documentos marcados en held-out web (umbral 0,1) | 206 de 3.000 (6,9 %) |
+| Δloss Filtered-Ro vs Base-Ro en flagged | +0,0495 nats/token [IC 95 % +0,0405, +0,0594] |
+| Documentos con mayor pérdida en Filtered-Ro | 86 % de 206 |
+| Test de signos | p = 4,2e-27; Holm p = 5,0e-26 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; las metricas anteriores son las unicas reportadas por el autor.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es esperable en un clasificador de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 para los 124,4 millones de parametros, mas overhead de activaciones y tokenizador; en fp16 o bf16 baja a unos 0,25 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, T4, L4, A100 o H100 funcionan sin problema. En CPU moderna la inferencia por documento es viable para lotes moderados.
-- Cabe en GPU consumer: si, en practicamente todas las tarjetas modernas, incluidas integradas con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con PyTorch (ejemplo oficial del autor), exportacion a ONNX Runtime para servir a bajo coste, TorchServe o FastAPI como envoltorio. No se documentan pesos GGUF, por lo que llama.cpp y Ollama no estan disponibles de forma directa.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera un throughput alto en GPU en lotes, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (124 M de parámetros, ~0,5 GB de pesos); en fp16 aproximadamente 0,25 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso CPU son viables para lotes pequeños. Para puntuar corpus de millones de documentos conviene una GPU con buen throughput de lotes, como A100 o H100.
+- Cabe holgadamente en cualquier GPU consumer, incluida una GTX 1650 de 4 GB.
+- Opciones de despliegue: transformers con PyTorch (el snippet de la model card usa `AutoModelForSequenceClassification`), exportación a ONNX Runtime para inferencia por lotes, o servicio con TGI si se adapta la cabeza de clasificación. No se documentan pesos GGUF ni integración con llama.cpp u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño y la longitud de entrada (384 tokens) se espera un throughput alto por lote en GPU, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `spp-ro-safety-classifier` | 124,4 M | 384 tokens | Rumano | MIT | Hugging Face, pesos safetensors |
-| `dumitrescustefan/bert-base-romanian-cased-v1` (base) | ~124 M | 512 tokens tipico | Rumano | no disponible en la informacion | Hugging Face |
-| Clasificadores de toxicidad multilingues basados en XLM-R | ~278 M (base) | 512 tokens | Multilingue | varia por modelo | Hugging Face |
+| spp-ro-safety-classifier | 124,4 M | 384 tokens | Clasificación de seguridad en rumano | MIT | Hugging Face |
+| dumitrescustefan/bert-base-romanian-cased-v1 | ~124 M | 512 tokens | Modelo base rumano (MLM) | no disponible en la información | Hugging Face |
+| Clasificadores de seguridad multilingües (p. ej. variantes de toxicidad) | variable | variable | Clasificación de toxicidad | variable | Hugging Face |
 
-La comparacion con alternativas especificas de clasificacion de seguridad en rumano no esta disponible: no se conocen en la informacion proporcionada modelos equivalentes entrenados con la misma definicion de severidad (escala 0-5, objetivo >= 3) ni con el mismo protocolo de etiquetado por LLM.
+La comparación directa con clasificadores de seguridad multilingües no puede establecerse con datos de rendimiento porque la información proporcionada no incluye sus métricas. La ventaja específica de este modelo es su especialización en rumano y su integración en un pipeline de investigación reproducible; su limitación frente a alternativas multilingües es la cobertura de un solo idioma.
 
 ## Limitaciones y advertencias
 
-- Solo procesa los primeros 384 tokens de cada documento; contenido danino situado mas adelante en el texto no influye en la prediccion.
-- Recall de 0,58 a umbral 0,5: deja pasar una parte importante de los documentos de severidad alta. Para cobertura hay que bajar el umbral, asumiendo mas falsos positivos.
-- El etiquetado de entrenamiento proviene de un LLM, no de anotadores humanos; los sesgos y errores del etiquetador se transfieren al clasificador.
-- La definicion de "seguridad" es operativa y especifica del proyecto (severidad >= 3 en escala 0-5), no una taxonomia general de toxicidad; no debe interpretarse como moderacion universal.
-- Idioma limitado al rumano; no se documenta rendimiento en textos mixtos, code-switching ni otros idiomas.
-- Sesgos conocidos no documentados en la informacion disponible.
-- Riesgo de alucinacion no aplica directamente al ser un clasificador discriminativo, pero las probabilidades pueden estar mal calibradas fuera de la distribucion de entrenamiento (dominio web rumano).
-- Uso comercial permitido por la licencia MIT, con la obligacion habitual de conservar el aviso de copyright; conviene verificar la licencia del modelo base por separado.
-- No apto como unico mecanismo de moderacion en produccion sin revision humana y sin validacion sobre el dominio objetivo.
+- Solo cubre rumano; no es utilizable en castellano ni en otros idiomas sin reentrenamiento.
+- La entrada se trunca a los primeros 384 tokens: el contenido problemático situado más adelante en el documento no se detecta.
+- El recall en severidad 3 es bajo (0,48 al umbral 0,5), por lo que se pierden documentos de riesgo moderado; bajar el umbral a 0,1 aumenta la cobertura a costa de precisión.
+- Las etiquetas de entrenamiento provienen de un LLM, no de anotación humana, por lo que el clasificador hereda los sesgos y errores del etiquetador.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos y falsos negativos en la clasificación.
+- 93.407 documentos spam o cortos del corpus no fueron puntuados, lo que introduce un sesgo de cobertura en las métricas agregadas.
+- El modelo está pensado como componente de investigación; no se documentan garantías de calibración fuera del split de desarrollo.
+- Licencia MIT: permite uso comercial y modificación, pero conviene citar el trabajo original de Minder et al. y el repositorio SPP-Ro.
+- No debe usarse como sistema único de moderación en producción sin revisión humana y sin validación sobre el dominio concreto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flaviussteff/spp-ro-safety-classifier
-- Proyecto SPP-Ro: https://github.com/flaviussteff/spp-ro
+- Repositorio SPP-Ro: https://github.com/flaviussteff/spp-ro
 - Paper de referencia (Synthetic Persona Pretraining, Minder et al., EPFL-dlab, 2026): https://arxiv.org/abs/2608.13482
 - Modelo base: https://huggingface.co/dumitrescustefan/bert-base-romanian-cased-v1

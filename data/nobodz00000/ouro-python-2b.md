@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Ouro-Python-2B es un ajuste fino (finetune) del modelo base unsloth/Qwen3.5-2B, publicado por el usuario nobodZ00000 en Hugging Face. Se trata de un modelo de generacion de texto de aproximadamente 2.000 millones de parametros, derivado de la familia Qwen3.5, y entrenado con las librerias Unsloth y TRL de Hugging Face, segun indica la propia model card. El nombre sugiere una especializacion en codigo Python, aunque la model card no documenta explicitamente el dataset de entrenamiento ni la tarea concreta.
+Ouro-Python-2B es un ajuste fino (fine-tune) del modelo base unsloth/Qwen3.5-2B, desarrollado por el usuario nobodZ00000 y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un modelo de generación de texto orientado a conversación y código, entrenado con las librerías Unsloth y TRL de Hugging Face, lo que sugiere un proceso de ajuste supervisado (SFT) o preferencias sobre el modelo base de la familia Qwen3.5.
 
-El modelo se distribuye bajo licencia Apache 2.0 y en formato safetensors, con compatibilidad declarada para transformers y text-generation-inference. El repositorio ocupa aproximadamente 0,1 GB, lo que resulta coherente con pesos en precision reducida o con un subconjunto de los pesos del modelo base. El unico idioma declarado es el ingles.
+El modelo hereda la arquitectura y el tamaño del Qwen3.5-2B original: aproximadamente 2.000 millones de parámetros, formato de pesos safetensors y compatibilidad con la librería transformers. El repositorio ocupa unos 0,1 GB, lo que apunta a pesos en precisión reducida (probablemente bf16 o similar) y a un modelo compacto apto para despliegue en hardware de consumo.
 
-La relevancia de esta ficha es limitada: se trata de una publicacion reciente (noviembre de 2026) sin descargas ni interacciones registradas, sin benchmarks publicados y con una model card minima que no detalla hiperparametros, composicion del dataset ni resultados de evaluacion. Cualquier evaluacion de su calidad en produccion requeriria una validacion empirica por parte del usuario.
+Su relevancia radica en ser un ejemplo de especialización ligera sobre un modelo pequeño de última generación: busca mejorar el rendimiento en tareas de programación en Python y diálogo manteniendo un coste de inferencia bajo. No obstante, la información pública disponible es muy limitada: no hay benchmarks, no se detalla el dataset de entrenamiento ni el número de tokens utilizados, y el autor no documenta limitaciones ni evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5, segun el tag `qwen3_5`) |
-| Parametros totales | aproximadamente 2.000 millones (derivado de Qwen3.5-2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio incluye safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-2B) |
+| Parametros totales | ~2.000 millones (2B, segun el nombre y el modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no documentada; depende del modelo base Qwen3.5-2B) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no hay GGUF oficial) |
+| Idiomas soportados | en (ingles, segun la etiqueta del repositorio) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint unsloth/Qwen3.5-2B, por lo que hereda la arquitectura transformer de la familia Qwen3.5 en su variante de 2.000 millones de parametros. La model card no especifica la configuracion interna (numero de capas, dimensiones ocultas, mecanismo de atencion, uso de atencion lineal o hibrida), por lo que estos detalles deben consultarse en la documentacion del modelo base.
+El modelo es un fine-tune del Qwen3.5-2B, un transformer decoder-only de la familia Qwen3.5. Al no publicarse detalles del ajuste, se desconoce el número exacto de capas, dimensiones ocultas, mecanismo de atención (posible atención con RoPE, atención lineal o híbrida segun la generación Qwen3.5) y configuración de tokenizador, que se heredan del modelo base.
 
-El entrenamiento se realizo con Unsloth y la libreria TRL, segun la model card, que menciona un entrenamiento "2x mas rapido" con Unsloth. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni los hiperparametros utilizados. El nombre del modelo sugiere un ajuste orientado a Python, pero no hay evidencia publicada que lo confirme.
+El entrenamiento se realizó con Unsloth (optimización de memoria y velocidad para fine-tuning) y TRL (Transformer Reinforcement Learning), lo que indica un pipeline de ajuste supervisado y posiblemente optimización de preferencias. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. La etiqueta "code" y el nombre "Python" sugieren un corpus centrado en código Python y conversación, pero no hay confirmación documental.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base Qwen3.5-2B.
-- Presunta especializacion en codigo Python, inferida unicamente del nombre del modelo; no confirmada en la model card.
-- Compatibilidad declarada con transformers y text-generation-inference (TGI).
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional multi-turno.
+- Generación y asistencia en código, presumiblemente con énfasis en Python (segun el nombre del modelo).
+- Razonamiento básico y respuesta a instrucciones, heredado del modelo base Qwen3.5-2B.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: limitadas al inglés segun la etiqueta del repositorio; no se documentan otros idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Asistencia a la generacion de codigo Python en entornos de desarrollo: el modelo, si su ajuste esta orientado a Python como sugiere el nombre, podria utilizarse para autocompletar funciones, generar tests unitarios o sugerir refactorizaciones en un IDE o pipeline de CI. Requiere validacion previa por la ausencia de benchmarks.
-- Prototipado rapido de aplicaciones de texto en ingles: al ser un modelo de 2B parametros con licencia Apache 2.0, es adecuado para experimentar en local con recursos modestos antes de escalar a modelos mayores.
-- Fine-tuning adicional sobre dominios especificos: su tamano reducido y su licencia permisiva lo hacen apto como punto de partida para ajustes con LoRA o QLoRA en tareas concretas.
-- Despliegue en entornos con restricciones de hardware: con aproximadamente 2B parametros, puede ejecutarse en GPU de consumo, lo que permite integrarlo en herramientas de escritorio o servicios de baja latencia.
-- Generacion de documentacion tecnica en ingles: puede emplearse para redactar docstrings, READMEs o comentarios de codigo a partir de fragmentos fuente.
-- Educacion y experimentacion: util como modelo de referencia para estudiar el efecto del fine-tuning sobre un base Qwen3.5-2B y comparar metodologias de entrenamiento con Unsloth y TRL.
+- Asistente de programación en Python para entornos educativos: el modelo puede generar fragmentos de código y explicar conceptos, aprovechando su especialización declarada en código y su tamaño reducido para ejecutarse en portátiles.
+- Autocompletado de código en editores ligeros: al ser un modelo de 2B, puede integrarse en plugins de IDE con latencia aceptable en GPU de consumo.
+- Chatbot de soporte técnico para desarrolladores: útil para resolver dudas de sintaxis y errores comunes en Python, con conversaciones multi-turno.
+- Generación de tests unitarios y documentación: puede redactar docstrings y casos de prueba a partir de funciones existentes, aunque requiere revisión humana por riesgo de alucinación.
+- Prototipado rápido de pipelines de NLP: sirve como modelo base para experimentos de fine-tuning adicionales con Unsloth o TRL.
+- Educación y demos de fine-tuning: ejemplo práctico de cómo especializar un modelo pequeño con Unsloth y TRL para un dominio concreto.
+- Despliegue en entornos con recursos limitados: al ocupar ~0,1 GB en el repo, puede servirse en GPUs de gama media o incluso CPU con cuantización externa.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de aproximadamente 2B parametros, una estimacion orientativa seria de unos 4-5 GB en FP16 y de 1,5-2,5 GB en cuantizaciones de 4 bits, aunque el repositorio no incluye pesos cuantizados.
-- GPU recomendadas: no documentadas por el autor. Por tamano, seria viable en GPU de consumo como RTX 3060, RTX 4060 o superiores; para despliegues en servidor, A100 o H100 no serian necesarias.
-- Cabe en GPU de consumo: previsiblemente si, en funcion de la cuantizacion, aunque no hay confirmacion oficial.
-- Opciones de despliegue: transformers y text-generation-inference segun los tags; llama.cpp, Ollama o vLLM no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de 2B en bf16 se estiman en torno a 4-5 GB de VRAM; en cuantización de 8 bits, ~2-3 GB; en 4 bits, ~1,5-2 GB (estimaciones generales, no confirmadas por el autor).
+- GPU recomendadas: no documentadas. Por tamaño, cabría en RTX 3060/4060 (12/8 GB), RTX 4090, A100 y H100.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 6 GB o más en bf16, y en 4 GB o más con cuantización.
+- Opciones de despliegue: transformers (soporte oficial), pipeline de text-generation; vLLM, llama.cpp, Ollama y TGI no están confirmados oficialmente, aunque al ser un transformer estándar podrían funcionar tras conversión.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ouro-Python-2B | aproximadamente 2B | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| unsloth/Qwen3.5-2B (base) | aproximadamente 2B | no disponible | no disponible en la informacion | Hugging Face |
-| Qwen2.5-Coder-1.5B | aproximadamente 1,5B | no disponible en la informacion | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-3B | aproximadamente 3B | no disponible en la informacion | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Ouro-Python-2B | ~2B | no disponible | Apache-2.0 | Hugging Face | Fine-tune de Qwen3.5-2B, sin benchmarks |
+| Qwen3.5-2B (base) | ~2B | no disponible | Apache-2.0 | Hugging Face | Modelo original, más documentado |
+| Qwen2.5-Coder-1.5B | ~1,5B | 32K (segun versión) | Apache-2.0 | Hugging Face | Especializado en código, con benchmarks públicos |
+| CodeGemma-2B | ~2B | 8K | Gemma license | Hugging Face | Orientado a código, licencia más restrictiva |
 
-La comparativa con modelos de codigo de la familia Qwen es orientativa por tamano y tematica; no se dispone de datos de rendimiento de Ouro-Python-2B para establecer una comparacion cuantitativa.
+La comparación es aproximada: no hay datos de rendimiento de Ouro-Python-2B que permitan una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada sobre la calidad del ajuste ni sobre su mejora respecto al modelo base.
-- Model card minima: no se documentan dataset, hiperparametros ni proceso de evaluacion, lo que impide reproducir el entrenamiento.
-- Especializacion no confirmada: el nombre sugiere Python, pero la model card no lo verifica; podria tratarse de un ajuste generico.
-- Idioma limitado al ingles: no se declara soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion: inherente a los modelos de 2B parametros, especialmente en tareas de codigo y razonamiento complejo.
-- Sesgos: no documentados por el autor; se heredarian los del modelo base Qwen3.5-2B y los del dataset de ajuste, desconocido.
-- Licencia Apache 2.0: permisiva para uso comercial, pero el usuario debe verificar las condiciones del modelo base y de los datos de entrenamiento, no detalladas.
-- Repositorio sin actividad: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento o soporte por parte del autor.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin consultar la configuracion del modelo base.
+- Ausencia total de benchmarks: no hay evidencia pública de que el fine-tune mejore al modelo base.
+- Riesgo de alucinación en código: puede generar APIs inexistentes o sintaxis incorrecta; requiere validación en producción.
+- Idiomas: solo se declara inglés; el soporte de castellano no está garantizado.
+- Contexto: no documentado; podría ser insuficiente para tareas de contexto largo.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Modelo de nicho con 0 likes y ~197 descargas: ecosistema mínimo, sin comunidad ni mantenimiento conocido.
+- Etiquetas think: la model card no menciona etiquetas think; no se confirma modo de razonamiento explícito.
+- Posible discrepancia de nombre: el repositorio figura como nobodZ00000/Ouro-Python-2B mientras la model card cita AlmostNobody/Ouro-Python-2B; conviene verificar la ruta real antes de integrarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nobodZ00000/Ouro-Python-2B
+- Hugging Face: https://huggingface.co/nobodZ00000/Ouro-Python-2B
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Unsloth (GitHub): https://github.com/unslothai/unsloth
+- TRL (GitHub): https://github.com/huggingface/trl

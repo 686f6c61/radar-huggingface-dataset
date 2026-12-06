@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Bayon Instruct es un modelo de lenguaje causal decoder-only de aproximadamente 100 millones de parámetros, desarrollado por attentionlab y especializado en jemer (camboyano, código `km`). Se trata de la versión ajustada por instrucciones del modelo base Bayon, entrenado desde cero sobre corpus jemer y equipado con un tokenizador BPE propio de 5.000 tokens. El modelo resuelve un problema concreto: la mayoría de los modelos multilingües de gran tamaño generan texto en inglés u otros idiomas dominantes cuando se les consulta en jemer, fenómeno conocido como *language bleed*. Bayon Instruct está diseñado para mantener la salida en jemer de forma consistente.
+Bayon Instruct es un modelo de lenguaje causal (decoder-only Transformer) de aproximadamente 100 millones de parámetros, desarrollado por attentionlab y especializado exclusivamente en el idioma jemer (khmer, código `km`). Se trata de la versión ajustada por instrucciones del modelo base Bayon, entrenado desde cero con un tokenizador BPE específico de jemer de 5.000 tokens. Su propósito es demostrar que un modelo pequeño y monolingüe puede mantener la generación en jemer sin depender de modelos multilingües de gran escala.
 
-La relevancia del modelo radica en su enfoque de eficiencia extrema: con solo 109 millones de parámetros y un contexto de 1.024 tokens, demuestra que un modelo pequeño y específico de idioma puede superar a alternativas multilingües mucho mayores en tareas de conocimiento cultural jemer. En su benchmark de 201 preguntas sobre historia y cultura jemer, Bayon Instruct obtuvo 15 respuestas correctas frente a las 4 de Qwen2.5-0.5B-Instruct, y registró una tasa de fuga de idioma (LBR) del 0,06%, frente al 0,54% de SEA-LION 27B y el 18,25% de GPT-OSS 120B.
+El modelo parte de un preentrenamiento sobre 1.361 millones de tokens de jemer extraídos de FineWeb-2 y se adapta para seguir instrucciones mediante LoRA (rango 16, alpha 32, dropout 0,1) sobre 18.000 ejemplos SFT destilados de Gemini y centrados en jemer. La ventana de entrenamiento es de 1.024 tokens, con un contexto máximo de 2.048 tokens.
 
-El modelo se distribuye bajo licencia Apache-2.0, con pesos en formato safetensors y un tamaño de repositorio de 0,4 GB, lo que lo hace desplegable en hardware de consumo. Su arquitectura es un transformer decoder-only estándar, sin innovaciones híbridas ni mecanismos de atención lineal.
+Es relevante ahora porque aborda un idioma de bajos recursos con una huella de parámetros mínima (109 millones de parámetros reales según los pesos en safetensors, repositorio de 0,9 GB) y licencia Apache-2.0, lo que lo hace desplegable en hardware muy modesto y utilizable como base de investigación sobre modelos específicos de idioma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (causal language model) |
+| Arquitectura | Transformer decoder-only |
 | Parametros totales | 109.019.648 (~100M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Longitud de contexto | 2.048 tokens máximo; 1.024 tokens de entrenamiento |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo no documenta GGUF ni otras cuantizaciones) |
 | Idiomas soportados | Jemer (`km`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Bayon es un transformer decoder-only entrenado desde cero sobre aproximadamente 1.361 millones de tokens jemer extraídos de FineWeb-2. El tokenizador es un BPE personalizado de 5.000 tokens construido específicamente para jemer, que conserva *byte fallback* (aunque este no se observó durante la evaluación reportada). El entrenamiento empleó AdamW con weight decay 0,1, learning rate pico de 3e-4 y final de 3e-5, warmup de 2.500 pasos, decaimiento lineal, gradient clipping de 1,0 y una configuración de batch de 4 × 64 × 1.024 tokens. El entrenamiento se detuvo en el paso 18.000 de los 50.000 planificados, y se ejecutó sobre una RTX 4050 y una H100.
+Bayon es un Transformer decoder-only entrenado desde cero, no un ajuste de un modelo multilingüe existente. Emplea un tokenizador BPE propio de 5.000 tokens diseñado para jemer, con byte fallback (aunque este no se observó en la evaluación descrita en la investigación asociada). El preentrenamiento utilizó 1.361 millones de tokens de jemer procedentes de FineWeb-2.
 
-El ajuste por instrucciones se realizó mediante LoRA (rango 16, alpha 32, dropout 0,1) sobre 18.000 ejemplos SFT destilados de Gemini y centrados en jemer. Los módulos objetivo de LoRA fueron las capas de proyección, los embeddings y la cabeza del modelo de lenguaje. Se usaron 4 épocas con AdamW (weight decay 0), learning rate 3e-4, warmup ratio 0,03 y batch de 8 × 4 × 1.024 tokens. El dataset de instrucciones está publicado como `attentionlab/bayon-sft`. No se reporta uso de RLHF ni DPO.
+La adaptación a instrucciones se realizó con LoRA (rango 16, alpha 32, dropout 0,1) sobre 18.000 ejemplos SFT destilados de Gemini y centrados en jemer. El formato de instrucción es de un solo turno: la pregunta seguida de la secuencia exacta espacio, barra vertical, barra vertical, espacio (`{question} || `), sin etiquetas de rol ni prompt de sistema. Los tokens especiales son `<bos>` con id 1, `<eos>` con id 2 y `pad` con id 0. El tokenizador es un SentencePiece BPE estándar y se carga con `LlamaTokenizer`, no con `GemmaTokenizer`, para preservar los ids correctos de `<bos>`/`<eos>` y el marcador de límite de palabra (`▁`) al inicio del texto jemer.
 
 ## Capacidades
 
-- Generación de texto en jemer con alta consistencia de idioma (LBR del 0,06% en la evaluación reportada).
-- Seguimiento de instrucciones en jemer, incluyendo preguntas y respuestas.
-- Conversación multi-turno en jemer dentro del límite de 1.024 tokens de contexto.
-- Respuesta a preguntas sobre historia y cultura jemer (15/201 correctas en el benchmark reportado).
-- Generación de texto con vocabulario jemer especializado, lo que reduce el número de tokens necesarios frente a tokenizadores multilingües generales.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento explícito.
+- Generación de texto en jemer y continuación de texto causal.
+- Seguimiento de instrucciones de un solo turno en jemer.
+- Respuesta a preguntas (QA) en jemer.
+- Conversación básica en jemer dentro de una ventana de contexto corta.
+- Mantenimiento de la salida en jemer sin derivar a otros idiomas, que es el objetivo central del modelo.
+- No dispone de tool calling ni function calling documentado.
+- No dispone de razonamiento multi-paso ni modo de pensamiento documentado.
+- No dispone de capacidades de visión ni audio.
+- Soporte multilingüe: únicamente jemer.
 
 ## Casos de uso
 
-- Atención al cliente en jemer: el modelo puede gestionar conversaciones de soporte en jemer manteniendo respuestas íntegramente en ese idioma, lo que evita la fuga hacia el inglés típica de modelos multilingües. Adecuado para chatbots de bajo coste con contexto de hasta 1.024 tokens.
-- Asistentes educativos sobre cultura jemer: dado su rendimiento relativo en el benchmark de historia y cultura, puede emplearse como tutor básico o generador de material didáctico introductorio en jemer.
-- Generación de contenido editorial en jemer: redacción de borradores, resúmenes y textos breves en jemer para medios o blogs, aprovechando el tokenizador especializado que reduce el coste por token.
-- Investigación sobre modelos de lenguas de bajos recursos: sirve como referencia reproducible para estudiar el equilibrio entre tamaño reducido, especialización lingüística y calidad de salida.
-- Despliegue en dispositivos de borde: con 109M de parámetros y 0,4 GB de pesos, puede ejecutarse en CPU o en GPU de consumo para tareas de generación de texto en jemer sin conexión.
-- Prototipado rápido de aplicaciones en jemer: su pequeño tamaño permite iterar con bajo coste computacional en fases de prueba de concepto antes de escalar a modelos mayores.
-- Filtrado y normalización de texto jemer: puede emplearse para tareas de reescritura o reformulación de pasajes en jemer dentro de pipelines de procesamiento lingüístico.
+- Respuesta a preguntas en jemer: el modelo puede responder consultas de cultura e historia jemer dentro de su ventana de 2.048 tokens, adecuado para asistentes de contenido local.
+- Generación de texto en jemer para edición y redacción: útil para producir borradores o completar textos donde mantener la salida en jemer es prioritario.
+- Investigación sobre modelos de bajos recursos: sirve como base controlada para estudiar si un modelo monolingüe pequeño preserva el idioma frente a modelos multilingües grandes.
+- Despliegue en hardware limitado: con 109 millones de parámetros y pesos en safetensors de menos de 1 GB, puede servirse en CPU o en GPUs de consumo para prototipos y demos.
+- Filtrado y clasificación de texto jemer mediante generación condicionada: puede emplearse para tareas de normalización o reescritura de contenido en jemer en pipelines ligeros.
+- Evaluación comparativa de tokenizadores específicos de idioma: su tokenizador BPE de 5.000 tokens permite analizar el impacto de la tokenización nativa en la calidad de generación en jemer.
+- Chatbots de dominio acotado en jemer: para conversaciones de un solo turno o de contexto corto con temperatura baja (0,3) y penalización de repetición (1,2).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Bayon Instruct | Qwen2.5-0.5B-Instruct | SEA-LION 27B | GPT-OSS 120B |
-|---|---|---|---|---|
-| Preguntas correctas (201 preguntas de historia y cultura jemer) | 15/201 | 4/201 | no disponible | no disponible |
-| Language Bleed Ratio (LBR) | 0,06% (13/21.031 tokens) | no disponible | 0,54% | 18,25% |
-
-El LBR mide la proporción de tokens generados con caracteres fuera del rango Unicode jemer tras eliminar las trazas de razonamiento. El propio autor advierte que, al calcularse sobre el tokenizador de cada modelo, las comparaciones entre modelos deben interpretarse con cautela.
+La model card menciona una evaluación sobre un banco de 201 preguntas de historia y cultura jemer, pero el texto proporcionado se interrumpe antes de mostrar los resultados. No se han publicado resultados de benchmarks completos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en precisión completa (fp32) para los pesos; en fp16 alrededor de 0,2 GB. Con overhead de activaciones y caché KV para 1.024 tokens, el consumo total es inferior a 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 4050, RTX 3060, RTX 4090, A100 y H100 sin problema. También es viable en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo, e incluso en dispositivos integrados.
-- Opciones de despliegue: transformers (PyTorch) de forma nativa; no se documentan variantes GGUF para llama.cpp u Ollama, ni integración con vLLM o TGI. El autor reporta entrenamiento en RTX 4050 y H100, lo que sugiere compatibilidad con CUDA estándar.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp16 (109M parámetros) y alrededor de 0,25 GB en cuantización de 8 bits; en fp32, cerca de 0,45 GB solo de pesos.
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM es suficiente; A100 y H100 no son necesarias para este tamaño.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: Transformers, vLLM (con `--max-model-len 2048` y plantilla de chat Jinja), y stacks que acepten plantilla Jinja; llama.cpp u Ollama no están documentados en la model card.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño, se espera baja latencia en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma principal | Licencia | Rendimiento reportado |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bayon Instruct | ~109M | 1.024 | Jemer | Apache-2.0 | 15/201 en benchmark cultural jemer; LBR 0,06% |
-| Qwen2.5-0.5B-Instruct | ~500M | 32.768 (no confirmado en la información) | Multilingüe | Apache-2.0 (no confirmado en la información) | 4/201 en el mismo benchmark |
-| SEA-LION 27B | ~27B | no disponible | Multilingüe del sudeste asiático | no disponible | LBR 0,54% |
-| GPT-OSS 120B | ~120B | no disponible | Multilingüe | no disponible | LBR 18,25% |
+| attentionlab/bayon-it | ~109M | 2.048 | Jemer | Apache-2.0 | Hugging Face |
+| Modelos multilingües pequeños (p. ej. familia Gemma pequeña) | del orden de cientos de millones a varios miles de millones | mayor | Multilingüe | licencias variables | Hugging Face |
+| Modelos específicos de idioma de bajos recursos | variable | variable | idioma concreto | variable | Hugging Face |
 
-La comparación con Qwen2.5-0.5B-Instruct es la más directa por tamaño (aunque Bayon es aproximadamente cinco veces menor). Los datos de SEA-LION 27B y GPT-OSS 120B solo cubren la métrica LBR, no el benchmark de conocimiento cultural.
+No se dispone de datos de benchmarks comparativos publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- El modelo es específico de jemer: no se ha entrenado ni evaluado para otros idiomas, y su vocabulario restringido limita inherentemente la generación de caracteres no jemer.
-- Riesgo de alucinación elevado en conocimiento factual: con solo 15/201 respuestas correctas en el benchmark cultural, la fiabilidad en tareas de conocimiento es baja y no debe usarse como fuente de verdad.
-- Contexto muy limitado (1.024 tokens), insuficiente para documentos largos o conversaciones extensas.
-- El ajuste por instrucciones se basa en datos destilados de Gemini, lo que puede introducir sesgos o estilos del modelo profesor y limitar la diversidad de respuestas.
-- El LBR bajo no implica mayor capacidad o fluidez que modelos multilingües mayores; el autor lo atribuye en parte a las propiedades del tokenizador.
-- El entrenamiento se detuvo en el paso 18.000 de 50.000 planificados, por lo que el modelo base podría estar infraentrenado respecto a su configuración prevista.
-- Licencia Apache-2.0 permite uso comercial, pero no se documentan garantías ni evaluaciones de seguridad.
-- No se documentan variantes cuantizadas ni soporte en frameworks de inferencia de alto rendimiento, lo que puede complicar el despliegue en producción a escala.
+- Modelo monolingüe: solo admite jemer; no es adecuado para otros idiomas.
+- Contexto corto: máximo de 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Formato de prompt estricto: requiere la secuencia `{question} || ` sin etiquetas de rol ni prompt de sistema; un formato incorrecto degrada la calidad.
+- Riesgo de alucinación: al ser un modelo de 100M entrenado con 1.361 millones de tokens, su conocimiento factual es limitado y puede generar contenido incorrecto, especialmente en dominios especializados.
+- Sesgos: no se documentan sesgos específicos, pero los datos de FineWeb-2 y la destilación de Gemini pueden introducir sesgos de dominio y de estilo.
+- Datos de instrucción destilados de Gemini: pueden arrastrar sesgos o limitaciones del modelo profesor.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero no se ofrece garantía alguna sobre la calidad o idoneidad para producción.
+- Compatibilidad del tokenizador: debe cargarse con `LlamaTokenizer`; usar `GemmaTokenizer` rompe los ids de `<bos>`/`<eos>` y el marcador `▁`.
+- Guarda de bucle: la secuencia de inferencia del paper detenía la generación en el token 1 como protección, pero el fin de secuencia real es el token 2.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/attentionlab/bayon-it
 - Modelo base: https://huggingface.co/attentionlab/bayon
+- Blog sobre el rendimiento de Bayon: https://panha-ai.vercel.app/news/2026-07-02
+- Plantilla de chat: https://huggingface.co/attentionlab/bayon-it/blob/main/chat_template.jinja
 - Dataset de instrucciones: https://huggingface.co/datasets/attentionlab/bayon-sft
-- Blog del autor sobre el rendimiento de Bayon: https://panha-ai.vercel.app/news/2026-07-02

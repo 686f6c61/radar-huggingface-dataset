@@ -2,48 +2,54 @@
 
 ## Resumen
 
-outetts-0.6B es una conversión al formato ONNX del modelo OuteTTS-1.0-0.6B de OuteAI, publicada por el usuario Phoonnx como parte del repositorio `Phoonnx/phoonnx-outetts`. Se trata de un modelo de síntesis de voz (text-to-speech) de aproximadamente 0,6 mil millones de parámetros, diseñado para generar audio a partir de texto en catorce idiomas. Esta ficha se centra en la variante de 0,6B, que la model card original identifica explícitamente como la de licencia Apache-2.0.
+outetts-0.6B es un modelo de síntesis de voz (text-to-speech) empaquetado en formato ONNX por Phoonnx a partir del modelo original OuteTTS-1.0-0.6B de OuteAI. El modelo resuelve el problema de la conversión de texto a audio en 14 idiomas mediante una arquitectura OuteTTS de 0,6 mil millones de parámetros, distribuida como pesos ONNX optimizados para inferencia en producción. Su relevancia actual radica en que ofrece una alternativa ligera y con licencia Apache-2.0 para integrar TTS multilingüe en aplicaciones Python y en el ecosistema OVOS (Open Voice OS).
 
-El modelo está empaquetado para la librería `phoonnx`, un motor de inferencia de TigreGotico, y se distribuye con los pesos en formato ONNX (`model.onnx` más `model.onnx_data`) junto con el tokenizador. El repositorio ocupa 2,6 GB. Al estar en ONNX, está pensado para despliegue en entornos sin dependencia de PyTorch, lo que facilita su integración en aplicaciones de producción ligeras.
+El paquete incluye la conversión ONNX oficial de OuteAI y una integración con la librería phoonnx, que gestiona la carga del modelo, la normalización del texto mediante scriptconv y la síntesis a WAV. El modelo está pensado para despliegues locales y en dispositivos con recursos limitados, gracias a su tamaño compacto y al formato ONNX, que permite ejecución en CPU y GPU sin depender de frameworks de deep learning pesados.
 
-La relevancia de esta publicación radica en su licencia permisiva (Apache-2.0), que permite uso comercial sin restricciones adicionales, y en su cobertura multilingüe de catorce idiomas, incluyendo español, inglés, francés, alemán (implícito en la lista de voces) y varios idiomas asiáticos y europeos. No obstante, la información pública disponible es muy limitada: no se documentan benchmarks, arquitectura detallada ni composición del dataset de entrenamiento.
+La ficha se centra en el paquete publicado por Phoonnx, que hereda las capacidades del modelo upstream de OuteAI. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada, por lo que varios apartados se marcan explícitamente como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de síntesis de voz; pesos en ONNX) |
-| Parametros totales | 0,6B (según el nombre del modelo) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | OuteTTS (upstream OuteAI/OuteTTS-1.0-0.6B) |
+| Parámetros totales | 0,6 mil millones (0.6B) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | 14 idiomas: en, zh, nl, fr, de (implícito), es, hu, it, ja, ka, ko, lv, pl, ru |
+| Tipos de cuantización | no disponible (pesos ONNX; el repositorio incluye model.onnx y model.onnx_data) |
+| Idiomas soportados | de-DE, en-US, es-ES, fr-FR, hu-HU, it-IT, ja-JP, ka-GE, ko-KR, lv-LV, nl-NL, pl-PL, ru-RU, zh-CN (14 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx_data`), tokenizer.json |
+| Formato de pesos | ONNX (model.onnx + model.onnx_data), tokenizer.json |
+| Tamaño del repositorio | 2,6 GB |
+| Entrada de texto | puntos de código Unicode del texto (UnicodeCodepointPhonemizer) |
+| Pipeline | text-to-speech |
+| Librería | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Se trata de un modelo de text-to-speech de 0,6 mil millones de parámetros, derivado de OuteTTS-1.0-0.6B de OuteAI. La model card de esta conversión no describe la arquitectura (transformer, difusión, codec de audio, etc.), ni los datos de entrenamiento (número de tokens, composición del dataset, horas de audio), ni si se emplearon técnicas de RLHF o DPO.
+El modelo sigue la arquitectura OuteTTS definida por OuteAI en OuteTTS-1.0-0.6B, con 0,6 mil millones de parámetros. La información proporcionada no detalla la composición interna de la arquitectura (número de capas, dimensión de atención, mecanismo de decodificación de audio), por lo que estos datos se consideran no disponibles. El paquete de Phoonnx es una conversión a ONNX del checkpoint original, sin reentrenamiento ni modificación de los pesos.
 
-La única información técnica relevante es el formato de distribución: los pesos se han convertido a ONNX para su uso con la librería `phoonnx`, lo que implica una optimización orientada a inferencia en producción sin dependencia del ecosistema PyTorch. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El front-end de texto es una innovación destacable del paquete: phoonnx delega la normalización y conversión en la librería scriptconv, que utiliza el `UnicodeCodepointPhonemizer` para transformar el texto en la secuencia de puntos de código Unicode que espera el modelo. Este enfoque evita depender de un fonemizador específico por idioma y unifica el tratamiento de los 14 idiomas soportados. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo upstream.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en catorce idiomas.
-- Generación de audio con identidades de voz predefinidas por idioma (voice ids `outetts/0.6B/<código>`).
-- Soporte multilingüe: en, zh, nl, fr, es, hu, it, ja, ka, ko, lv, pl, ru (y de, según la lista de voces).
-- Ejecución mediante la librería `phoonnx` sobre pesos ONNX.
-- No se documentan capacidades de clonación de voz, control de prosodia, tool calling, agentes ni razonamiento multi-paso.
+- Síntesis de voz multilingüe en 14 idiomas: alemán, inglés, español, francés, húngaro, italiano, japonés, georgiano, coreano, letón, neerlandés, polaco, ruso y chino.
+- Generación de audio WAV a partir de texto mediante la API `synthesize_wav` de phoonnx.
+- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Normalización y conversión de texto mediante scriptconv con el fonemizador `UnicodeCodepointPhonemizer`.
+- Gestión de voces por idioma mediante `TTSModelManager` y `merge_default_voices`.
+- Ejecución en formato ONNX, compatible con runtimes ONNX en CPU y GPU.
+- No se dispone de información sobre tool calling, agentes, razonamiento multi-paso ni modos de pensamiento, ya que es un modelo TTS y no un modelo de lenguaje generativo.
 
 ## Casos de uso
 
-- **Locución automatizada para audiolibros**: el modelo puede generar narración en varios idiomas a partir de texto plano, usando la voz predefinida del idioma correspondiente; su tamaño de 0,6B permite procesar grandes volúmenes de texto en servidores modestos.
-- **Asistentes de voz en aplicaciones móviles o embebidas**: al distribuirse en ONNX, puede integrarse en runtimes ligeros sin PyTorch, reduciendo el peso del despliegue en dispositivos con recursos limitados.
-- **Generación de avisos y mensajes de voz en sistemas IVR**: permite sintetizar mensajes dinámicos en catorce idiomas para centralitas telefónicas, con licencia Apache-2.0 que facilita el uso comercial.
-- **Accesibilidad web**: conversión de contenido textual a audio para lectores de pantalla o interfaces de accesibilidad, con soporte para usuarios de distintos idiomas.
-- **Doblaje y localización de contenido**: generación de pistas de voz en varios idiomas para vídeos corporativos o material formativo, usando las voces por idioma incluidas.
-- **Prototipado rápido de interfaces conversacionales**: al estar empaquetado para `phoonnx`, permite montar un servicio TTS de prueba con pocos pasos y sin dependencias pesadas.
-- **Sistemas de notificaciones por voz**: integración en pipelines de alertas que requieran convertir texto a audio en tiempo casi real en múltiples idiomas.
+- Asistentes de voz locales en OVOS: el modelo se integra como plugin TTS (`ovos-tts-plugin-phoonnx`) y permite seleccionar la voz por idioma en `mycroft.conf`, lo que lo hace adecuado para asistentes domésticos que requieren síntesis de voz sin conexión.
+- Síntesis de voz en aplicaciones Python: mediante `TTSModelManager` y `synthesize_wav`, se puede generar audio WAV en tiempo de ejecución para lectores de pantalla, narración de contenido o respuestas habladas en aplicaciones de escritorio.
+- Localización de contenido multilingüe: con 14 idiomas entrenados, el modelo sirve para generar versiones de audio de un mismo texto en varios idiomas, útil en plataformas de aprendizaje de idiomas o en publicaciones multilingües.
+- Despliegue en dispositivos con recursos limitados: el tamaño de 0,6B y el formato ONNX permiten ejecutar la síntesis en CPU o en GPUs de gama baja, lo que encaja en sistemas embebidos, Raspberry Pi o contenedores sin GPU.
+- Generación de audio para accesibilidad: conversión de texto a voz para personas con discapacidad visual o para la lectura de documentos largos en aplicaciones de accesibilidad.
+- Prototipado rápido de interfaces de voz: la instalación con `pip install --pre phoonnx` y la API sencilla permiten integrar TTS en prototipos de chatbots, IVR o sistemas de atención al cliente sin infraestructura compleja.
+- Automatización de contenidos de audio: generación de locuciones para vídeos, pódcast o audiolibros en los idiomas soportados, con control de la voz por idioma.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +57,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma oficial. Para un modelo de 0,6B parámetros, una estimación orientativa en FP16 sería de aproximadamente 1,2-1,5 GB de memoria para los pesos, más el overhead del runtime ONNX y del procesamiento de audio; en cuantización INT8 podría reducirse a menos de 1 GB.
-- **GPU recomendadas**: no se especifican. Por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores; también podría ejecutarse en CPU, dado el formato ONNX.
-- **¿Cabe en GPU de consumo?**: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, aunque no hay confirmación oficial.
-- **Opciones de despliegue**: librería `phoonnx` (TigreGotico); al ser ONNX, es compatible con ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,6 GB, por lo que se requiere al menos ese espacio en disco y una cantidad de memoria proporcional al tamaño del modelo ONNX cargado.
+- GPU recomendadas: no disponibles en la información proporcionada. El formato ONNX permite ejecución en CPU y en GPU compatibles con ONNX Runtime.
+- ¿Cabe en GPU de consumo? No se especifica, pero por el tamaño de 0,6B es plausible que quepa en GPUs de consumo; no se confirma en la información disponible.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y runtimes ONNX compatibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de especificaciones comparables de modelos alternativos en la información proporcionada. La siguiente tabla recoge únicamente los datos conocidos del modelo y marca el resto como no disponible.
+
 | Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| outetts-0.6B (esta ficha) | 0,6B | no disponible | 14 | Apache-2.0 | ONNX |
-| OuteTTS-1.0-0.6B (original) | 0,6B | no disponible | 14 | Apache-2.0 | safetensors/PyTorch |
-| OuteTTS-1.0-1B | 1B | no disponible | no disponible | distinta (según model card) | safetensors/PyTorch |
-
-La comparativa se limita a la familia OuteTTS porque no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada.
+| outetts-0.6B (Phoonnx) | 0,6B | no disponible | 14 | Apache-2.0 | ONNX |
+| OuteAI/OuteTTS-1.0-0.6B (upstream) | 0,6B | no disponible | 14 | Apache-2.0 | safetensors (no confirmado) |
+| Alternativas TTS de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Información muy escasa**: no se documentan arquitectura, datos de entrenamiento, benchmarks ni latencias; evaluar su calidad en producción requiere pruebas propias.
-- **Riesgo de alucinación acústica**: como todo modelo TTS, puede generar pronunciaciones incorrectas, artefactos o prosodia antinatural en textos fuera de dominio.
-- **Sesgos**: no se documentan sesgos conocidos, pero al ser un modelo entrenado con datos no especificados, puede reflejar sesgos de acento, género o registro presentes en el corpus original.
-- **Cobertura de idiomas**: aunque se listan catorce idiomas, no se especifica el nivel de calidad por idioma; el español y otros idiomas pueden tener un rendimiento inferior al inglés.
-- **Licencia**: Apache-2.0 permite uso comercial, pero la model card advierte que las dos variantes de tamaño de OuteTTS tienen licencias distintas; esta ficha cubre solo la 0,6B.
-- **Formato ONNX**: la conversión puede introducir diferencias de comportamiento respecto al modelo original en PyTorch; no se documenta una validación de equivalencia.
-- **Repositorio con 0 descargas y 0 likes**: no hay evidencia de uso comunitario ni de mantenimiento continuo.
+- La información sobre sesgos conocidos no está disponible en la model card; al ser un modelo TTS entrenado con datos no especificados, puede reproducir sesgos de pronunciación o entonación según el idioma y el acento.
+- Riesgo de alucinación en TTS: el modelo puede generar pronunciaciones incorrectas o artefactos de audio en textos con caracteres poco frecuentes, nombres propios o mezclas de idiomas.
+- Limitaciones de idioma: aunque soporta 14 idiomas, no se detalla la calidad por idioma ni el volumen de datos de entrenamiento de cada uno; los idiomas con menos recursos (por ejemplo, georgiano o letón) podrían tener peor calidad.
+- Restricciones de licencia: la licencia Apache-2.0 permite uso comercial, pero la model card advierte que las dos variantes de tamaño de OuteTTS tienen licencias diferentes; el 0.6B es Apache-2.0, pero debe verificarse la licencia del modelo upstream y de los datos de entrenamiento antes de un uso comercial a gran escala.
+- El paquete es una conversión ONNX de terceros (Phoonnx); la responsabilidad sobre la calidad del modelo recae en el upstream OuteAI.
+- El número de descargas (82) y de likes (0) es bajo, lo que sugiere poca validación comunitaria; conviene probar el modelo en el caso de uso concreto antes de desplegarlo en producción.
+- No se dispone de información sobre el contexto máximo de texto de entrada ni sobre el límite de duración del audio generado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/outetts-0.6B
-- Repositorio fuente de la conversión: https://huggingface.co/Phoonnx/phoonnx-outetts
-- Modelo original: https://huggingface.co/OuteAI/OuteTTS-1.0-0.6B-ONNX
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/outetts-0.6B
+- Modelo upstream: https://huggingface.co/OuteAI/OuteTTS-1.0-0.6B
+- Conversión ONNX upstream: https://huggingface.co/OuteAI/OuteTTS-1.0-0.6B-ONNX
 - Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección OuteTTS para phoonnx: https://huggingface.co/collections/Phoonnx/outetts-6af8ecbd9994d1dfbb97f9fa

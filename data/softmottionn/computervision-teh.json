@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "SoftMottionn/ComputerVision-Teh",
+  "slug": "softmottionn-computervision-teh",
+  "author": "SoftMottionn",
+  "url": "https://huggingface.co/SoftMottionn/ComputerVision-Teh",
+  "created_at": "2026-12-06T11:54:43.000Z",
+  "updated_at": "2026-12-06T12:03:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 471847219,
+  "storage_human": "472 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

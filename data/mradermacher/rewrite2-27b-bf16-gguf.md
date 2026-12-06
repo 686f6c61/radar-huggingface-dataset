@@ -2,119 +2,83 @@
 
 ## Resumen
 
-`mradermacher/rewrite2-27b-bf16-GGUF` es una republicación en formato GGUF del modelo `aikexue170/rewrite2-27b-bf16`, un modelo de 26.895.998.464 parámetros (≈26,9 B) orientado a la reescritura y expansión de novelas en chino. Lo desarrolla el usuario aikexue170 y lo cuantiza mradermacher, un conocido distribuidor de cuantizaciones GGUF para inferencia local.
+rewrite2-27b-bf16 es un modelo de lenguaje especializado en la reescritura y expansion de novelas en chino, desarrollado por el usuario beileng y cuantizado a formato GGUF por mradermacher. El modelo parte de una base de 26.895.998.464 parametros (aproximadamente 27B) en precision bf16 y esta afinado especificamente para tareas de reescritura narrativa (novel-rewrite) y expansion de texto literario (novel-expansion), segun las etiquetas declaradas en la model card.
 
-El repositorio no documenta arquitectura, contexto, datos de entrenamiento ni licencia; la model card se limita al proceso de cuantización. Los tags del modelo (`rewrite2`, `novel-rewrite`, `novel-expansion`, `chinese`, `bf16`) sitúan su uso previsto en edición narrativa en lengua china, no en tareas generales de código, matemáticas o agentes.
+El repositorio que nos ocupa no contiene los pesos originales, sino las cuantizaciones estaticas generadas por mradermacher a partir del modelo base beileng/rewrite2-27b-bf16. Se ofrecen once variantes de cuantizacion que van desde Q2_K (10,8 GB) hasta Q8_0 (28,7 GB), lo que permite desplegar el modelo en un rango amplio de hardware, desde equipos con GPU de consumo hasta servidores con aceleradores profesionales.
 
-Su relevancia práctica es que permite ejecutar un modelo de casi 27 B en hardware de consumo mediante 11 cuantizaciones estáticas que van de 10,8 GB (Q2_K) a 28,7 GB (Q8_0), evitando los aproximadamente 54 GB que ocupan los pesos en bf16.
+La relevancia de esta ficha radica en que se trata de un modelo de nicho, orientado a un caso de uso muy concreto (ficcion en chino) y del que la informacion publica disponible es escasa: no se detallan arquitectura interna, contexto, licencia ni resultados de benchmarks. Por tanto, esta ficha recoge de forma rigurosa lo que si se puede verificar a partir de los metadatos y la model card, y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 26.895.998.464 (≈26,9 B) |
-| Parámetros activos | no disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | no disponible (modelo transformer de tipo base, segun tags de transformers) |
+| Parametros totales | 26.895.998.464 (aproximadamente 27B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | chino (`zh`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | chino (zh) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (ficheros `.gguf`); el modelo base se distribuye en bf16, con pesos safetensors según los metadatos del repositorio |
-| Modelo base | aikexue170/rewrite2-27b-bf16 |
-| Cuantizador | mradermacher |
-| Tamaño del repositorio | 186,3 GB (incluye todas las cuantizaciones) |
-| Tipo de cuantización | estática (`quantize_version: 2`, `output_tensor_quantised: 1`) |
-| Cuantizaciones con imatrix | no disponibles en el momento de la publicación |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en bf16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura de la red subyacente, el número de tokens de entrenamiento, la composición del corpus ni si hubo fases de alineación como RLHF o DPO. La model card del repositorio cuantizado no incluye ninguno de estos datos y el repositorio base no aporta detalles en la información proporcionada. El nombre del modelo sugiere una base de 27 B y los tags apuntan a un ajuste específico para reescritura y expansión de narrativa en chino, pero se trata de una inferencia a partir del nombre y las etiquetas, no de una especificación confirmada.
+No se dispone de informacion publicada sobre la arquitectura interna del modelo: la model card no detalla si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida, ni especifica el numero de capas, dimensiones ocultas o mecanismo de atencion. Los tags de Hugging Face indican que el modelo base es compatible con la libreria transformers y que se distribuye en bf16, lo que sugiere un transformer denso convencional de aproximadamente 27B parametros, pero este extremo no esta confirmado por el autor.
 
-La única innovación técnica documentada es el propio proceso de cuantización: se han generado cuantizaciones estáticas a partir del checkpoint en bf16, sin calibración con imatrix. El autor advierte de que las cuantizaciones ponderadas con imatrix no estaban disponibles en el momento de la publicación y que, si no aparecen en aproximadamente una semana, probablemente no las planifique salvo petición en la discusión comunitaria.
+Tampoco se han publicado datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Lo unico verificable es la especializacion declarada mediante etiquetas: rewrite2, novel-rewrite, novel-expansion y chinese, lo que indica un ajuste fino orientado a tareas de reescritura y expansion de ficcion narrativa en chino. El repositorio de cuantizaciones documenta el proceso de conversion (convert_type: hf, output_tensor_quantised: 1), pero no aporta detalles sobre el entrenamiento original.
 
 ## Capacidades
 
-- Reescritura de texto narrativo en chino, según el tag `novel-rewrite`.
-- Expansión de novelas y esquemas argumentales a prosa, según el tag `novel-expansion`.
-- Generación de texto conversacional multi-turno, según el tag `conversational`; no se documenta la plantilla de chat utilizada.
-- Capacidad multilingüe limitada al chino (`zh`); no se declaran otros idiomas.
-- No hay evidencia documentada de tool calling ni function calling.
-- No hay evidencia documentada de uso como agente, razonamiento multi-paso o planificación.
-- No hay evidencia documentada de generación de código, matemáticas, visión, audio ni modo de razonamiento explícito.
-- La cuantización no añade capacidades al modelo base; únicamente reduce el peso y los requisitos de memoria.
+- Generacion de texto en chino, con especializacion en reescritura de novelas (novel-rewrite) y expansion de pasajes narrativos (novel-expansion).
+- Generacion de texto conversacional, segun el tag "conversational" del repositorio.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue como servicio de inferencia.
+- Capacidad de reescritura estilistica y ampliacion de contenido literario, orientada a autores y editores que trabajan con ficcion en chino.
+- Soporte multilingue limitado al chino (zh) segun los metadatos; no se declaran otros idiomas.
+- No se dispone de informacion sobre soporte de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Reescritura de capítulos de novela en chino: el modelo recibe un borrador y devuelve una versión con estilo y estructura revisados, aprovechando su ajuste específico para `novel-rewrite`. Es adecuado para flujos editoriales donde el texto ya existe y se busca pulido, no generación desde cero.
-- Expansión de esquemas y sinopsis: a partir de un outline o de una escena resumida, el modelo desarrolla prosa y diálogo. El tag `novel-expansion` indica que este es el uso previsto, útil para autores que trabajan con escaletas.
-- Generación de variantes de un mismo pasaje: permite producir varias redacciones de una escena para que el autor elija tono, ritmo o registro, ejecutándose en local para no enviar material inédito a servicios externos.
-- Corrección de estilo y coherencia en lotes: con `llama-server` o un script sobre `llama.cpp` se puede procesar por capítulos, pasando contexto previo para mantener nombres y continuidad, siempre que la ventana de contexto real del modelo lo permita (dato no disponible).
-- Asistencia a traducción editorial: el modelo puede reescribir y normalizar el texto chino de origen antes de pasarlo a un traductor automático o humano, reduciendo ambigüedades; no se debe usar como traductor directo, ya que solo declara chino.
-- Prototipado de herramientas de escritura interactiva: el tag `conversational` permite construir un asistente de escritura local con turnos sucesivos, útil para demos y pruebas de producto sin depender de API.
-- Despliegue en entornos con requisitos de privacidad: al caber en una GPU de 24 GB en Q4_K_M o Q5_K_M, se puede ejecutar en una estación de trabajo sin conexión, algo relevante para manuscritos no publicados.
+- Reescritura de capitulos de novela: el modelo puede tomar un borrador de capitulo en chino y reformularlo con un estilo mas pulido, manteniendo la trama y los personajes; su ajuste especifico en novel-rewrite lo hace adecuado frente a modelos generalistas para esta tarea.
+- Expansion de escenas narrativas: a partir de un resumen o esquema breve, el modelo puede desarrollar descripciones, dialogos y transiciones, util para autores que necesitan ampliar un borrador sin perder coherencia con el texto original.
+- Asistencia editorial para editoriales de ficcion en chino: revision y reescritura de manuscritos para mejorar fluidez y estilo antes de la fase de correccion, reduciendo el trabajo manual del editor.
+- Generacion de variantes de un mismo pasaje: produccion de multiples reescrituras de un fragmento para que el autor elija la version que mejor encaje, aprovechando la naturaleza generativa del modelo.
+- Adaptacion de textos entre registros: conversion de un texto narrativo a un registro mas formal o mas coloquial segun el publico objetivo, dentro del ambito del chino.
+- Prototipado de herramientas de escritura creativa: integracion del modelo en aplicaciones de escritura asistida para autores chinos, desplegandolo en local mediante llama.cpp u Ollama con las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y requisitos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K, perplejidad ni evaluaciones específicas de reescritura o calidad narrativa. Tampoco se proporcionan comparaciones con el modelo base en bf16 ni métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones de VRAM para los pesos, sin contar caché KV ni overhead del runtime; el consumo real depende del contexto configurado, que no está documentado.
-
-| Cuantización | Tamaño | VRAM estimada (pesos + margen) | Notas |
-|---|---:|---:|---|
-| bf16 (base) | ≈53,8 GB | ≥60 GB | A100 80GB, H100 80GB o 2× RTX 4090/3090 |
-| Q8_0 | 28,7 GB | ≈32-34 GB | A100 40GB; en 24 GB requiere offload parcial |
-| Q6_K | 22,2 GB | ≈25-27 GB | justo en RTX 3090/4090 de 24 GB con contexto corto |
-| Q5_K_M | 19,3 GB | ≈22-24 GB | cabe en 24 GB con margen ajustado |
-| Q5_K_S | 18,8 GB | ≈21-23 GB | alternativa a Q5_K_M |
-| Q4_K_M | 16,6 GB | ≈19-21 GB | equilibrio recomendado por el autor |
-| Q4_K_S | 15,7 GB | ≈18-20 GB | marcado como rápido y recomendado |
-| IQ4_XS | 15,3 GB | ≈18-20 GB | opción IQ de tamaño similar a Q4_K_S |
-| Q3_K_L | 14,4 GB | ≈17-19 GB | |
-| Q3_K_M | 13,4 GB | ≈16-18 GB | el autor lo marca como calidad inferior |
-| Q3_K_S | 12,2 GB | ≈15-17 GB | |
-| Q2_K | 10,8 GB | ≈13-15 GB | cuantización de mínimos; pérdida de calidad esperable |
-
-- GPU de 24 GB (RTX 3090, RTX 4090, A10G, L4 con menos margen): Q4_K_M y Q5_K_M son las opciones más equilibradas; Q6_K y Q8_0 exigen offload parcial o contextos muy cortos.
-- GPU de 16 GB (RTX 4080, 4070 Ti Super, A4000): viables Q3_K_M, IQ4_XS y, con contexto reducido, Q4_K_S.
-- GPU de 12 GB (RTX 3060 12GB, 4070): solo Q2_K y Q3_K_S, con calidad degradada.
-- CPU y RAM: Q4_K_M necesita unos 16-20 GB de RAM libre; Q8_0, unos 30-32 GB. El rendimiento en CPU para 27 B será bajo y no se dispone de cifras de tokens por segundo.
-- Despliegue: `llama.cpp` (`llama-cli`, `llama-server`), Ollama mediante importación de Modelfile, LM Studio, koboldcpp y text-generation-webui. El repositorio incluye el tag `endpoints_compatible`. vLLM y TGI no son la vía recomendada para GGUF.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 10,8 GB; Q3_K_S 12,2 GB; Q3_K_M 13,4 GB; Q3_K_L 14,4 GB; IQ4_XS 15,3 GB; Q4_K_S 15,7 GB; Q4_K_M 16,6 GB; Q5_K_S 18,8 GB; Q5_K_M 19,3 GB; Q6_K 22,2 GB; Q8_0 28,7 GB. A estas cifras hay que sumar el overhead de contexto y de la propia aplicacion de inferencia.
+- GPU recomendadas: para las cuantizaciones Q4_K_M y Q5_K_M, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permite cargar el modelo completo en VRAM; para Q6_K y Q8_0 se recomienda una A100 40 GB, H100 o similar, o bien repartir el modelo entre varias GPU.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizaciones bajas (Q2_K a Q3_K_L), en GPU con 12-16 GB de VRAM como la RTX 4080 o la RTX 4070 Ti, aunque con perdida de calidad.
+- Opciones de despliegue: llama.cpp y Ollama para las cuantizaciones GGUF; tambien es posible usar el modelo base en bf16 con transformers y, para servicio de alto rendimiento, vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU, la cuantizacion y el backend empleado.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (27 B, chino, reescritura narrativa) con benchmarks públicos en la documentación aportada, por lo que la comparación externa se considera no disponible. Como referencia práctica, la comparación relevante es entre las precisiones del mismo modelo:
-
-| Variante | Parámetros | Contexto | Licencia | Formato | Tamaño | Notas |
-|---|---|---|---:|---|---:|---|
-| rewrite2-27b-bf16 (base) | 26,9 B | no disponible | no disponible | bf16 | ≈53,8 GB | referencia de calidad |
-| rewrite2-27b-bf16 Q8_0 | 26,9 B | no disponible | no disponible | GGUF | 28,7 GB | máxima calidad cuantizada |
-| rewrite2-27b-bf16 Q4_K_M | 26,9 B | no disponible | no disponible | GGUF | 16,6 GB | equilibrio tamaño/calidad |
-| rewrite2-27b-bf16 Q2_K | 26,9 B | no disponible | no disponible | GGUF | 10,8 GB | solo para hardware muy limitado |
+No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria. El modelo esta especializado en reescritura de novelas en chino y no se han publicado benchmarks ni especificaciones de contexto que permitan compararlo con alternativas como modelos generalistas de tamano similar. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución. Es un bloqueo potencial para producción hasta verificarlo en el repositorio base.
-- Modelo monolingüe declarado en chino (`zh`); no hay soporte documentado de castellano ni de otros idiomas.
-- Especialización estrecha en reescritura y expansión de novela; no hay evidencia de buen rendimiento en código, matemáticas, razonamiento factual o tareas de agente.
-- Riesgo de alucinación y de inconsistencia narrativa: el modelo puede inventar detalles, alterar nombres o romper la continuidad de la trama, especialmente con contextos largos no verificados.
-- Longitud de contexto desconocida: planificar pipelines por capítulos con contexto acotado y validación manual.
-- No se documenta plantilla de chat, tokens especiales ni configuración de muestreo recomendada; el tag `conversational` no garantiza un formato concreto.
-- Las cuantizaciones son estáticas y sin imatrix; a 2-3 bits la pérdida de calidad es probable y el propio autor marca Q3_K_M como de calidad inferior.
-- El repositorio ocupa 186,3 GB por incluir todas las variantes; descargar solo el fichero necesario.
-- No hay evaluación de sesgos, seguridad ni alineación. Un modelo entrenado sobre corpus narrativo puede reproducir estereotipos presentes en el material original.
-- Con 27 B, la inferencia en CPU es lenta y el despliegue en GPU de 12 GB obliga a cuantizaciones de baja calidad.
+- La licencia no esta publicada en la informacion disponible, por lo que no se puede confirmar si se permite el uso comercial; es imprescindible contactar con el autor del modelo base antes de usarlo en produccion.
+- El modelo esta orientado exclusivamente al chino; su rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Al ser un modelo generativo de ficcion, existe riesgo de alucinacion: puede inventar detalles, contradecir el texto original o introducir incoherencias narrativas en pasajes largos.
+- No se han publicado datos sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de casos de uso con documentos largos.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- El repositorio de cuantizaciones tiene 186,3 GB de tamano total, por lo que conviene descargar solo la variante necesaria.
+- No hay informacion sobre el pipeline de la tarea ni sobre el formato de prompt recomendado; habra que consultar el modelo base para obtener la plantilla de chat adecuada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/rewrite2-27b-bf16-GGUF
-- Modelo base: https://huggingface.co/aikexue170/rewrite2-27b-bf16
-- Página de descarga y visión general del cuantizador: https://hf.tst.eu/model#rewrite2-27b-bf16-GGUF
-- Peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Catálogo de modelos de mradermacher: https://huggingface.co/mradermacher/models
-- Guía de uso de GGUF citada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de perplejidad entre cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- nethype GmbH: https://www.nethype.de/
+- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/rewrite2-27b-bf16-GGUF
+- Modelo base: https://huggingface.co/beileng/rewrite2-27b-bf16
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/rewrite2-27b-bf16-i1-GGUF
+- Pagina de resumen del modelo en el sitio de mradermacher: https://hf.tst.eu/model#rewrite2-27b-bf16-GGUF
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

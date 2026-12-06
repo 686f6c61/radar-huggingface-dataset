@@ -2,94 +2,111 @@
 
 ## Resumen
 
-TRELLIS-image-large-diffusers-3d es una conversión del modelo microsoft/TRELLIS-image-large al formato de la librería diffusers, publicada por el usuario suvadityamuk. No se trata de un modelo entrenado desde cero, sino de una redistribución de los pesos originales de Microsoft reorganizados como componentes estándar de Diffusers (carpetas con `config.json` y ficheros `safetensors`) más un fichero lateral `object3d_model_index.json` que el cargador automático del paquete valida antes de descargar nada. El repositorio ocupa 4,2 GB y no requiere código remoto para su ejecución.
+TRELLIS-image-large-diffusers-3d es un port no oficial del modelo TRELLIS-image-large de Microsoft al ecosistema Diffusers, empaquetado como pipeline de generación 3D imagen-a-3D dentro del paquete diffusers-3d. El modelo original, presentado en el paper "Structured 3D Latents for Scalable and Versatile 3D Generation" (arXiv:2412.01506), resuelve la generación de activos 3D completos (mallas, gaussian splats y campos de radiancia) a partir de una única imagen RGBA con canal alfa de máscara.
 
-El modelo resuelve la tarea de generación 3D a partir de una única imagen: recibe una imagen RGBA cuya máscara alfa delimita el objeto y produce representaciones 3D en varios formatos (estructura dispersa, latentes SLat, gaussian splats, malla y campo de radiancia). Es relevante porque traslada un pipeline de investigación con dependencias propias al ecosistema Diffusers, con una API de tipo `AutoPipelineForImageTo3D`, lo que facilita su integración en flujos de trabajo ya existentes en PyTorch.
+La conversión, realizada por el usuario suvadityamuk, reorganiza los pesos originales en carpetas de componentes estándar de Diffusers (`config.json` + `safetensors`) junto con un sidecar `object3d_model_index.json` que el cargador automático del paquete valida antes de descargar nada. No requiere código remoto, lo que facilita su integración en pipelines existentes y su auditoría.
 
-La arquitectura combina un codificador de imagen DINOv2 ViT-L/14 con registros, dos modelos de flujo tipo DiT (uno para estructura dispersa y otro para latentes SLat) y tres decodificadores basados en Swin para gaussianas, malla y campo de radiancia. La licencia es MIT para los pesos TRELLIS y Apache-2.0 para el codificador DINOv2. No hay datos publicados sobre número de parámetros, composición del dataset de entrenamiento ni resultados de benchmarks.
+El repositorio ocupa 5,4 GB y redistribuye los pesos bajo licencia MIT (TRELLIS, Microsoft) y Apache-2.0 (el codificador DINOv2, Meta). Es relevante para desarrolladores que quieren incorporar generación 3D en flujos Diffusers sin depender del código de inferencia original de Microsoft.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de generación 3D en dos etapas: codificador DINOv2 ViT-L/14 con registros, modelos de flujo tipo DiT (estructura dispersa y latentes SLat) y decodificadores Swin (gaussianas, malla, campo de radiancia) |
-| Parámetros totales | no disponible (los nombres de los ficheros publicados indican variantes DiT-L y Swin-B, pero no se declara el recuento de parámetros) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generación 3D; la entrada es una imagen RGBA, no una secuencia de texto) |
-| Tipos de cuantización | no se distribuyen versiones cuantizadas; los pesos se almacenan en float16 (transformers) y la precisión de cómputo se selecciona con el argumento `dtype` |
-| Idiomas soportados | no aplica (la condición de entrada es una imagen; no hay entrada de texto ni capacidades multilingües) |
-| Licencia | MIT (pesos y arquitectura TRELLIS, Copyright Microsoft Corporation); Apache-2.0 para los pesos del codificador DINOv2 (Copyright Meta Platforms, Inc.) |
-| Formato de pesos | safetensors, organizados como componentes Diffusers (`config.json` + safetensors) con índice `object3d_model_index.json` |
+| Arquitectura | Pipeline multi-etapa: DINOv2 ViT-L/14 con registers (encoder de imagen) + DiT de flujo para estructura dispersa + decodificador convolucional 3D + DiT de flujo SLat + decodificadores Swin (gaussian, mesh, radiance field) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo imagen-a-3D) |
+| Tipos de cuantizacion | Pesos en float16; carga con `dtype=` para elegir precision de computo (bfloat16, float16, float32) |
+| Idiomas soportados | no aplica (entrada visual) |
+| Licencia | MIT (TRELLIS, Microsoft); Apache-2.0 (DINOv2, Meta) |
+| Formato de pesos | safetensors (carpetas de componentes Diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline reproduce el esquema de TRELLIS en dos fases. Primero, un modelo de flujo (`TrellisSparseStructureFlowModel`, fichero `ss_flow_img_dit_L_16l8_fp16`) genera una estructura dispersa condicionada por las características extraídas de la imagen mediante `TrellisDinov2Conditioner`, que envuelve `facebook/dinov2-with-registers-large`. Esa estructura se convierte en una rejilla densa mediante `TrellisSparseStructureDecoder` (`ss_dec_conv3d_16l8_fp16`). En la segunda fase, un segundo modelo de flujo (`TrellisSLatFlowModel`, `slat_flow_img_dit_L_64l8p2_fp16`) opera sobre los latentes estructurados (SLat), de los que derivan tres decodificadores independientes basados en Swin: `TrellisSLatGaussianDecoder` (`slat_dec_gs_swin8_B_64l8gs32_fp16`), `TrellisSLatMeshDecoder` (`slat_dec_mesh_swin8_B_64l8m256c_fp16`) y `TrellisSLatRadianceFieldDecoder` (`slat_dec_rf_swin8_B_64l8r16_fp16`). Los dos planificadores conservan los ajustes de muestreo originales: 25 pasos, guidance de 5,0 sobre el intervalo 0,5–1,0 y `rescale_t=3`.
+El pipeline encadena siete componentes. Un codificador DINOv2 ViT-L/14 con registers (`facebook/dinov2-with-registers-large`) extrae características de la imagen de entrada. Sobre esas características, un DiT de flujo de 16 capas (`ss_flow_img_dit_L_16l8_fp16`) genera una estructura dispersa que un decodificador convolucional 3D de 16 capas (`ss_dec_conv3d_16l8_fp16`) convierte en una representación de ocupación. A partir de ahí, un segundo DiT de flujo de 64 capas (`slat_flow_img_dit_L_64l8p2_fp16`) produce el SLat (Structured 3D Latent), la representación latente 3D estructurada que da nombre al paper.
 
-No hubo entrenamiento en esta publicación. La conversión se realizó con la herramienta `diffusers-3d-convert-trellis` de `diffusers-3d 0.1.0.dev0` contra la revisión `442aa1e1afb9014e80681d3bf604e8d728a86ee7` de TRELLIS; según la model card, el proceso renombra parámetros al esquema del paquete y reformatea las configuraciones, sin modificar ningún valor de peso. La composición del dataset de entrenamiento original, el número de tokens o imágenes vistas y el uso de RLHF o DPO no se detallan en la información disponible. La innovación técnica aprovechable aquí es la modularización en componentes Diffusers con pruebas de paridad de configuración reducida frente al código upstream fijado, lo que permite ejecutar cada red en PyTorch convencional sin código remoto.
+El SLat se decodifica en tres modalidades mediante decodificadores basados en Swin de 8 capas: gaussian splats (`slat_dec_gs_swin8_B_64l8gs32_fp16`), malla (`slat_dec_mesh_swin8_B_64l8m256c_fp16`) y campo de radiancia (`slat_dec_rf_swin8_B_64l8r16_fp16`). Los schedulers conservan los ajustes del muestreador original: 25 pasos, guidance 5.0 sobre el intervalo 0.5–1.0 y `rescale_t=3`. La conversión renombra parámetros y reformatea configs, pero no altera ningún valor de peso; el paquete incluye pruebas de paridad con configuraciones diminutas contra el código upstream fijado en la revisión `442aa1e1afb9014e80681d3bf604e8d728a86ee7`. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset original.
 
 ## Capacidades
 
-- Generación de geometría 3D a partir de una sola imagen RGBA, con la máscara alfa utilizada para recortar y recentrar el objeto.
-- Salida en cinco formatos seleccionables mediante el argumento `formats`: `sparse_structure`, `slat`, `gaussian`, `mesh` y `radiance_field`.
-- Gaussian splats renderizables mediante el backend opcional `gsplat`.
-- Exportación de mallas y de materiales PBR, que requiere el runtime compilado O-Voxel según la documentación del paquete.
-- Extracción de características de imagen de alta calidad mediante DINOv2 ViT-L/14 con registros.
-- Ejecución en CPU o GPU en PyTorch convencional, con precisión de cómputo configurable mediante `dtype=`.
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso ni modo de pensamiento.
-- No es un modelo de lenguaje: no procesa texto, no genera texto y no tiene capacidades multilingües.
+- Generación de activos 3D a partir de una imagen RGBA con máscara alfa, con recorte y recentrado automático del objeto.
+- Salida en cinco formatos seleccionables: `sparse_structure`, `slat`, `gaussian`, `mesh` y `radiance_field`.
+- Generación de gaussian splats 3D renderizables (requiere backend opcional `gsplat`).
+- Generación de mallas 3D; la malla con texturas PBR corresponde a TRELLIS.2 y requiere CuMesh.
+- Generación de campos de radiancia (radiance fields) para renderizado volumétrico.
+- Ejecución en CPU o GPU en PyTorch puro, sin código remoto.
+- Integración nativa con la API de Diffusers mediante `AutoPipelineForImageTo3D` e `ImageCondition`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Generación de assets 3D para videojuegos y realidad virtual: a partir de un render conceptual o una fotografía se obtienen mallas y campos de radiancia que sirven como base para prototipado rápido de props y decorados antes de la fase de modelado definitivo.
-- Catalogación de producto en comercio electrónico: convertir las fotos de catálogo (con fondo recortado en el canal alfa) en mallas con materiales PBR para visores 3D web, evitando sesiones de fotogrametría con múltiples vistas.
-- Previsualización para impresión 3D: el decodificador de malla permite obtener geometría exportable a partir de una única imagen de referencia, útil para validar silueta y proporciones antes de invertir tiempo en un modelado CAD.
-- Datos sintéticos para robótica y simulación: los formatos `mesh` y `radiance_field` permiten poblar escenas simuladas con objetos generados desde fotografías reales, ampliando la variedad de entornos de entrenamiento sin captura 3D dedicada.
-- Efectos visuales y realidad aumentada: los gaussian splats, renderizados con el backend `gsplat`, ofrecen una representación adecuada para visualización en tiempo real de objetos generados desde imagen.
-- Reconstrucción rápida para gemelos digitales: partiendo de una fotografía de un objeto o componente, generar una representación volumétrica que sirva como aproximación inicial en herramientas de simulación o inventario visual.
-- Investigación y docencia en visión 3D: al estar empaquetado como componentes Diffusers con pruebas de paridad, permite sustituir o analizar etapas concretas (condicionador, modelos de flujo, decodificadores) sin depender del código original de TRELLIS.
-- Integración en herramientas de diseño: uso de los latentes `slat` como representación intermedia editable o recombinable en fases posteriores del flujo de trabajo artístico.
+- Prototipado de activos para videojuegos: a partir de un render o foto de un objeto con fondo transparente, el pipeline genera una malla 3D utilizable como base para modelado posterior, reduciendo el tiempo de bloqueo inicial.
+- Catálogo de e-commerce en 3D: convertir fotografías de producto con máscara alfa en gaussian splats o mallas para visores web interactivos, aprovechando la salida multi-formato del pipeline.
+- Realidad aumentada: generar mallas ligeras de objetos físicos para su colocación en escenas AR, usando el decodificador de malla y ajustando la resolución según el presupuesto de polígonos.
+- Investigación en generación 3D: el port permite experimentar con los componentes por separado (SLat, estructura dispersa, decodificadores) dentro del ecosistema Diffusers, facilitando ablaciones y fine-tuning con LoRA.
+- Reconstrucción para patrimonio y ciencia: digitalizar objetos a partir de una sola imagen cuando no es posible un escaneo multi-vista, usando el campo de radiancia para capturar apariencia y el SLat como representación intermedia.
+- Síntesis de datos 3D para entrenamiento: generar variaciones de mallas y splats a partir de imágenes 2D para aumentar datasets de visión 3D o de robótica.
+- Integración en pipelines de Diffusers existentes: equipos que ya usan Diffusers pueden añadir generación 3D sin adoptar el stack de inferencia original de Microsoft, gracias a la API `AutoPipelineForImageTo3D`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, Chamfer distance, PSNR, etc.) ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- El repositorio de pesos ocupa 4,2 GB en float16, de modo que la carga en memoria de los pesos ronda esa cifra; a ella hay que sumar activaciones y estructuras intermedias.
-- Estimación orientativa de VRAM para inferencia completa con todos los decodificadores: en torno a 10–16 GB, aunque no se publican mediciones oficiales; ejecutar solo una parte del pipeline reduce el requisito.
-- Cabe en GPU de consumo con 12 GB o más de memoria (por ejemplo, RTX 3060 12 GB, RTX 4070 Ti, RTX 4080/4090), ajustando la precisión con `dtype=` a bfloat16 o float16.
-- Para lotes grandes o producción se recomiendan GPU de centro de datos como A100, H100 o L40S.
-- Es posible ejecutar todas las redes en CPU en PyTorch convencional, según la model card, pero sin cifras de latencia publicadas.
-- El renderizado de gaussian splats necesita el backend opcional `gsplat`; el mallado y la exportación PBR de TRELLIS.2 requieren el runtime compilado O-Voxel.
-- Despliegue mediante la API `AutoPipelineForImageTo3D` del paquete `diffusers-3d`, instalado desde el fork de Diffusers del autor. No aplican vLLM, llama.cpp, Ollama ni TGI por no tratarse de un modelo de lenguaje.
-- Latencia y throughput: no disponibles. Se conocen los ajustes de muestreo (25 pasos, guidance 5,0 sobre el intervalo 0,5–1,0, `rescale_t=3`), que condicionan el coste de inferencia.
+- VRAM estimada: no disponible de forma explícita. El repositorio pesa 5,4 GB en float16; en inferencia con bfloat16 se requiere al menos esa cantidad más activaciones, por lo que se estima un mínimo práctico en torno a 8–12 GB, aunque no está confirmado en la información proporcionada.
+- GPU recomendadas: no especificadas. Por el tamaño y la naturaleza de los DiT (16 y 64 capas) y decodificadores Swin, se recomienda una GPU con al menos 16 GB (RTX 4080/4090, A100, H100) para ejecutar el pipeline completo sin offloading.
+- GPU de consumo: probablemente viable en RTX 4090 (24 GB) y posiblemente en RTX 4080 (16 GB) con precisión bfloat16; no confirmado.
+- Opciones de despliegue: paquete `diffusers-3d` instalable vía pip desde GitHub; ejecución en PyTorch puro en CPU o GPU. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo 3D).
+- Backends opcionales: `gsplat` para renderizar gaussian splats y CuMesh para mallas con texturas PBR de TRELLIS.2.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura y tamaño | Contexto / entrada | Licencia | Disponibilidad | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| suvadityamuk/TRELLIS-image-large-diffusers-3d | Pipeline TRELLIS, parámetros no declarados | Imagen RGBA | MIT + Apache-2.0 (DINOv2) | Hugging Face, requiere el fork diffusers-3d | Conversión de pesos sin modificación; salidas en gaussian, mesh, radiance field, slat y sparse_structure |
-| microsoft/TRELLIS-image-large | Mismo pipeline TRELLIS, parámetros no declarados | Imagen RGBA | MIT | Hugging Face | Modelo original; requiere el código de TRELLIS en lugar del empaquetado Diffusers |
-| Otras alternativas de image-to-3D (TripoSR, Stable Fast 3D y similares) | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre estos modelos en la documentación proporcionada |
+| TRELLIS-image-large-diffusers-3d | Imagen-a-3D (port Diffusers) | no disponible | no aplica | MIT + Apache-2.0 | Hugging Face, 91 descargas |
+| microsoft/TRELLIS-image-large | Imagen-a-3D (original) | no disponible | no aplica | MIT | Hugging Face (oficial) |
+| microsoft/TRELLIS.2-4B | Imagen-a-3D (sucesor) | 4B (según nombre) | no aplica | no disponible en la información | Hugging Face (oficial) |
+| suvadityamuk/TRELLIS.2-4B-diffusers-3d | Imagen-a-3D (port Diffusers del sucesor) | 4B (según nombre) | no aplica | no disponible en la información | Hugging Face |
+
+La comparativa se limita a la familia TRELLIS porque la información disponible no incluye otros modelos imagen-a-3D (por ejemplo, TripoSR, InstantMesh o Hunyuan3D) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Conversión comunitaria: el repositorio tiene 0 descargas y 0 «likes», por lo que no cuenta con validación de terceros más allá de las pruebas de paridad declaradas por el propio autor.
-- Dependencia de un fork: la instalación se realiza desde `git+https://github.com/suvadityamuk/diffusers.git` y su subdirectorio `packages/diffusers-3d`, no desde la librería Diffusers oficial; conviene fijar el commit utilizado en producción.
-- Ausencia de datos de rendimiento: no hay benchmarks, métricas de fidelidad geométrica ni comparaciones publicadas en la información disponible, lo que impide estimar la calidad objetiva de las salidas.
-- Calidad de la reconstrucción: al tratarse de un modelo generativo condicionado por una sola vista, son esperables errores de topología, geometría oclusiva inferida y texturas inconsistentes en las zonas no visibles de la imagen de entrada.
-- Dependencias opcionales: el renderizado de gaussian splats requiere `gsplat` y el mallado o la exportación PBR requieren el runtime compilado O-Voxel; sin ellos, los formatos correspondientes no están disponibles.
-- Entrada restringida: solo acepta imágenes RGBA en rango [0, 1] con canal alfa que enmascare el objeto; no admite prompts de texto ni condicionamiento por múltiples vistas.
-- Idiomas: no aplica, ya que el modelo no procesa ni genera lenguaje natural.
-- Licencia: MIT para los pesos TRELLIS y Apache-2.0 para DINOv2, ambas permisivas para uso comercial, pero exigen conservar la atribución a Microsoft Corporation y a Meta Platforms, Inc. El repositorio no está afiliado ni respaldado por ninguna de las dos empresas.
-- Trazabilidad: la conversión se realizó contra una revisión concreta (`442aa1e1afb9014e80681d3bf604e8d728a86ee7`); cambios posteriores en el upstream no se reflejan automáticamente en este repositorio.
+- Es un port no oficial: no está afiliado ni respaldado por Microsoft ni por Meta, aunque redistribuye sus pesos bajo las licencias correspondientes.
+- Depende de un paquete externo (`diffusers-3d`) instalado desde GitHub, no desde PyPI, lo que introduce riesgo de cambios incompatibles en el futuro.
+- La conversión se validó con pruebas de paridad de configuración diminuta contra la revisión fijada; no se documentan pruebas de paridad a escala completa en la información disponible.
+- Requiere imágenes de entrada RGBA con canal alfa de máscara; imágenes sin máscara necesitan preprocesado adicional.
+- El renderizado de gaussian splats requiere el backend opcional `gsplat`; las mallas con texturas PBR requieren CuMesh, lo que añade dependencias nativas.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni razonamiento multi-paso.
+- Riesgo de alucinación geométrica: como modelo generativo, puede producir geometría plausible pero incorrecta para objetos fuera de la distribución de entrenamiento; no se documentan sesgos específicos.
+- La licencia MIT permite uso comercial de los pesos TRELLIS, pero el codificador DINOv2 es Apache-2.0 y debe cumplirse también esa licencia.
+- No se especifican limitaciones de resolución de entrada ni de tamaño de escena en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/suvadityamuk/TRELLIS-image-large-diffusers-3d
-- Modelo base: https://huggingface.co/microsoft/TRELLIS-image-large
-- Fork de Diffusers usado para la conversión: https://github.com/suvadityamuk/diffusers
-- Paquete diffusers-3d (subdirectorio del repositorio anterior): `packages/diffusers-3d`
-- Codificador de imagen DINOv2 con registros: https://huggingface.co/facebook/dinov2-with-registers-large
-- Revisión de TRELLIS empleada en la conversión: `442aa1e1afb9014e80681d3bf604e8d728a86ee7` (citada en la model card)
-- Resultados de la búsqueda web: no aportaron enlaces relevantes, únicamente páginas de inicio del buscador.
+- Repositorio Hugging Face: https://huggingface.co/suvadityamuk/TRELLIS-image-large-diffusers-3d
+- Modelo base oficial: https://huggingface.co/microsoft/TRELLIS-image-large
+- Paper: https://huggingface.co/papers/2412.01506
+- Paquete diffusers-3d: https://github.com/suvadityamuk/diffusers-3d
+- Codificador DINOv2: https://huggingface.co/facebook/dinov2-with-registers-large
+- Sucesor TRELLIS.2-4B: https://huggingface.co/microsoft/TRELLIS.2-4B
+- Port Diffusers de TRELLIS.2: https://huggingface.co/suvadityamuk/TRELLIS.2-4B-diffusers-3d
+- Colección TRELLIS.2 everywhere: https://huggingface.co/collections/hugging-3d/trellis2-everywhere-6b062cf7d5ae3eca49def35b
+- Guía de fine-tuning 3D: https://huggingface.co/blog/3d-lora-finetuning
+- LoRA de calzado: https://huggingface.co/suvadityamuk/trellis-2-finetune-gso
+- Trainer Space: https://huggingface.co/spaces/hugging-3d/3d-model-lora-trainer
+- Constructor de subconjuntos: https://huggingface.co/spaces/hugging-3d/data-finetuning-subset-builder
+- Repo de fine-tuning: https://github.com/suvadityamuk/trellis2-finetuning
+- Dataset GSO footwear: https://huggingface.co/datasets/suvadityamuk/gso-footwear-trellis2-latents
+- Dataset GSO: https://huggingface.co/datasets/hugging-3d/gso-trellis2-latents
+- Dataset Smithsonian: https://huggingface.co/datasets/hugging-3d/smithsonian-trellis2-latents
+- Dataset NASA: https://huggingface.co/datasets/hugging-3d/nasa-trellis2-latents
+- Kernels CUDA: https://huggingface.co/kernels/suvadityamuk/trellis2-cuda
+- Space CUDA: https://huggingface.co/spaces/suvadityamuk/trellis2-cuda
+- Repo CUDA: https://github.com/suvadityamuk/trellis2-cuda
+- Kernels Metal: https://huggingface.co/kernels/suvadityamuk/trellis2-metal
+- Repo Metal: https://github.com/suvadityamuk/trellis2-metal
+- Kernels ROCm: https://huggingface.co/kernels/suvadityamuk/trellis2-rocm
+- Repo ROCm: https://github.com/suvadityamuk/trellis2-rocm

@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 79,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 83.26
     }
   ],
-  "sources": [
-    {
-      "title": "Sumter County Property Appraiser | LinkedIn",
-      "url": "https://si.linkedin.com/company/lake-county-property-appraisers-office",
-      "snippet": "Sumter County Property Appraiser | 45 followers on LinkedIn. The office of the Property Appraiser consist of 28 dedicated and …"
-    }
-  ]
+  "sources": []
 }

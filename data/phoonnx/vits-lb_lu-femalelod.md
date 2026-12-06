@@ -2,92 +2,96 @@
 
 ## Resumen
 
-`vits-lb_lu-femalelod` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por mbarnig y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo está especializado en luxemburgués (código ISO `lb`, variante `lb-LU`) con una voz femenina identificada como `femaleLOD`, y procede del repositorio upstream `mbarnig/lb_rhasspy_piper_tts`, orientado al ecosistema Rhasspy/Piper.
+vits-lb_lu-femalelod es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo original fue entrenado por mbarnig y proviene del proyecto Rhasspy/Piper TTS, concretamente de la variante femaleLOD de tamano medium para luxemburgues (lb-LU). Phoonnx se limita a reempaquetar los pesos en formato ONNX y a integrarlos en su ecosistema de inferencia, que incluye el plugin OVOS para asistentes de voz.
 
-La relevancia de este modelo es acotada pero clara: cubre una lengua de bajos recursos (el luxemburgués, con unos 400 000 hablantes) dentro de un pipeline TTS ligero y desplegable en local. Al estar empaquetado en ONNX y distribuido vía phoonnx, se puede ejecutar en Python, en el asistente OVOS y en el navegador mediante phoonnx.js, sin depender de servicios en la nube.
+El modelo resuelve la sintesis de voz en luxemburgues, un idioma de bajos recursos con escasa cobertura en sistemas TTS comerciales. La entrada de texto no es texto plano directo: el front-end convierte el texto a fonemas IPA mediante espeak-ng (o el port espyak) antes de alimentar el modelo, lo que condiciona tanto la integracion como la calidad de pronunciacion.
 
-El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que se trata de un modelo compacto (variante "medium" del pipeline Piper), adecuado para síntesis en tiempo real en hardware modesto. La información pública disponible es escasa: no se detallan parámetros, contexto ni datos de entrenamiento más allá de lo que declara la model card.
+Es relevante para desarrolladores que construyen asistentes de voz o aplicaciones de accesibilidad en luxemburgues, y como ejemplo de pipeline TTS completo y ligero (repo de 0,1 GB) desplegable en local. No es un modelo de lenguaje: no genera texto, razona ni ejecuta tool calling; su unica funcion es convertir fonemas en audio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS (variational inference TTS, end-to-end) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | luxemburgués (`lb`, variante `lb-LU`) |
+| Longitud de contexto | no disponible (no aplica a TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados; el repo no detalla variantes) |
+| Idiomas soportados | luxemburgues (lb-LU) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
 | Entrada de texto | fonemas espeak (alfabeto IPA) |
-| Tamano del repositorio | ~0,1 GB |
-| Libreria de inferencia | phoonnx (Python, OVOS, phoonnx.js en navegador) |
+| Variante de voz | femaleLOD, tamano medium |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx (Python y OVOS) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y de coincidencia temporal (monotonic alignment search). Este modelo concreto corresponde a la variante "medium" del pipeline Piper de Rhasspy, empaquetada para phoonnx, y acepta como entrada fonemas en IPA generados por espeak-ng a través de la librería `scriptconv`.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial en entrenamiento. El modelo aprende a mapear secuencias de fonemas a formas de onda directamente, sin vocoder externo separado, lo que simplifica el despliegue. La variante empaquetada corresponde al tamano medium del pipeline Rhasspy/Piper, pensada para inferencia rapida en CPU.
 
-No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, el hablante de referencia ni si se aplicaron técnicas de fine-tuning adicionales. La model card solo indica la procedencia (repositorio `mbarnig/lb_rhasspy_piper_tts`, ruta `lb/lb_LU/femaleLOD/medium`) y que el autor original es mbarnig. La innovación técnica relevante aquí no está en el modelo en sí, sino en su empaquetado: conversión a ONNX y adaptación a la interfaz de phoonnx, que permite ejecución multiplataforma (Python, OVOS, navegador).
+No se dispone de informacion sobre el numero de tokens de audio, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o fine-tuning preferencial; la model card solo indica el origen (mbarnig/lb_rhasspy_piper_tts) y el autor. La innovacion practica del paquete es el front-end de texto: phoonnx delega la normalizacion y la fonemizacion en scriptconv, que usa `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`. El modelo consume fonemas IPA, no texto crudo, de modo que la calidad final depende de espeak-ng y de sus diferencias con el port espyak.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en luxemburgués, con salida en formato WAV.
-- Fonemización mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`), con entrada en alfabeto IPA.
-- Voz femenina (`femaleLOD`) de la variante `lb-LU`.
-- Integración con el asistente de voz OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecución en navegador a través de phoonnx.js (demo en tigregotico.pt/demo).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada: es exclusivamente un modelo TTS.
-- No se declaran capacidades multilingües más allá del luxemburgués.
+- Sintesis de voz a partir de texto en luxemburgues, previa conversion a fonemas IPA.
+- Voz femenina (femaleLOD) de tamano medium, orientada a lectura de frases completas.
+- Generacion de audio WAV mediante `voice.synthesize_wav(text, wav_file)`.
+- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx`, seleccionable en `mycroft.conf`.
+- Ejecucion en navegador mediante phoonnx.js, con entrada espeak o Unicode.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
+- Capacidad multilingue limitada al luxemburgues; no se documentan otros idiomas.
+- No dispone de modo thinking ni de funciones de generacion de texto.
 
 ## Casos de uso
 
-- Asistentes de voz locales en luxemburgués: integrado en OVOS mediante `ovos-tts-plugin-phoonnx`, el modelo permite dotar de voz a un asistente doméstico que responda en luxemburgués sin enviar audio a la nube, gracias a su tamaño reducido (~0,1 GB) y a la inferencia ONNX.
-- Lectura de contenido web o documentos en luxemburgués: un pipeline que extraiga texto y lo pase por `voice.synthesize_wav` puede generar audiolibros o versiones habladas de artículos para hablantes de la lengua.
-- Accesibilidad para personas con discapacidad visual: al ser un modelo pequeño y ejecutable en local, se puede desplegar en dispositivos de bajo consumo para leer interfaces o notificaciones en luxemburgués.
-- Señalización y anuncios automatizados: sistemas de megafonía en transporte público o edificios públicos de Luxemburgo que necesiten anuncios dinámicos en luxemburgués, con generación de audio bajo demanda.
-- Prototipado de aplicaciones de aprendizaje de idiomas: generar pronunciaciones de frases en luxemburgués para herramientas de estudio, usando la fonemización IPA de espeak-ng como paso intermedio verificable.
-- Investigación en TTS para lenguas de bajos recursos: sirve como línea base reproducible para comparar con otros modelos VITS o para fine-tuning sobre el corpus upstream de Rhasspy/Piper.
-- Integración en demos web: mediante phoonnx.js se puede ofrecer síntesis en el navegador sin backend, útil para demos interactivas o aplicaciones educativas.
+- Asistentes de voz en luxemburgues: el modelo se integra en OVOS mediante el plugin phoonnx y permite respuestas habladas en un asistente domestico local, sin depender de servicios en la nube.
+- Lectura de contenido web o documentos: dada una frase en lb-LU, el front-end la fonemiza y el modelo genera el WAV correspondiente, util para lectores de pantalla o podcasts automatizados.
+- Accesibilidad para hablantes de luxemburgues: conversion de texto a voz en aplicaciones de lectura para personas con discapacidad visual, con despliegue en local y bajo consumo de recursos.
+- Prototipado de interfaces conversacionales: el tamano reducido del repo (0,1 GB) y la inferencia ONNX permiten iterar rapidamente en demos de voz sin infraestructura GPU.
+- Síntesis en el navegador: mediante phoonnx.js, el modelo puede ejecutarse en el cliente para generar avisos o narraciones sin enviar texto a un servidor.
+- Investigacion en TTS de bajos recursos: sirve como linea base reproducible para comparar tecnicas de fonemizacion (espeak-ng frente a espyak) y su impacto en la pronunciacion del luxemburgues.
+- Generacion de avisos y anuncios pregrabados: sustitucion de locuciones fijas por sintesis dinamica en paneles informativos o sistemas de megafonia en luxemburgues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (~0,1 GB) y la naturaleza de los modelos VITS "medium" de Piper, se espera un consumo de memoria muy bajo (del orden de cientos de MB), aunque no se confirma en la documentación.
-- GPU recomendadas: no disponible. Un modelo de este tamaño puede ejecutarse en CPU sin problemas; no se documentan requisitos de GPU.
-- Compatibilidad con GPU de consumo: previsiblemente sí (cualquier GPU moderna e incluso CPU), aunque no se especifica en la información disponible.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y phoonnx.js en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS ONNX).
+- VRAM estimada para inferencia: no disponible; por el tamano del repo (0,1 GB) y la variante medium de Piper, es previsible que quepa en CPU y en GPU de gama baja, pero no se confirma en la documentacion.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el modelo esta empaquetado en ONNX y el ecosistema phoonnx prioriza inferencia ligera.
+- Opciones de despliegue: phoonnx (Python), plugin OVOS (`ovos-tts-plugin-phoonnx`), phoonnx.js en navegador. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `Phoonnx/vits-lb_lu-femalelod` | VITS | lb-LU | ~0,1 GB | CC-BY-4.0 | ONNX | Voz femenina, empaquetado para phoonnx |
-| `mbarnig/lb_rhasspy_piper_tts` (upstream) | VITS (Piper) | lb-LU | no disponible | CC-BY-4.0 | Piper/ONNX | Repositorio origen con múltiples voces |
-| Otros modelos VITS de la colección Phoonnx | VITS | varios | variable | variable | ONNX | Misma librería de inferencia, distintos idiomas |
+| Modelo | Arquitectura | Idioma | Contexto/entrada | Licencia | Formato |
+|---|---|---|---|---|---|
+| vits-lb_lu-femalelod (este) | VITS | lb-LU | fonemas espeak IPA | CC-BY-4.0 | ONNX |
+| mbarnig/lb_rhasspy_piper_tts (upstream) | VITS (Piper) | lb-LU | fonemas espeak IPA | CC-BY-4.0 | Piper/ONNX |
+| Otras voces VITS de la coleccion Phoonnx | VITS | varios | fonemas espeak IPA | segun modelo | ONNX |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada; la comparacion se limita a arquitectura, idioma, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística muy restringida: solo luxemburgués (`lb-LU`); no es utilizable para otros idiomas.
-- Dependencia de espeak-ng: la calidad de la fonemización afecta directamente a la pronunciación; el port espyak incluido en el extra puede producir fonemas distintos y errores en algunas palabras, según advierte la propia model card.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede generar pronunciaciones incorrectas o artefactos ante texto fuera de dominio, siglas o números mal normalizados.
-- Sin información sobre sesgos: no se documenta la procedencia del hablante ni posibles sesgos de género, acento o registro.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor (mbarnig) y mantener la atribución en obras derivadas.
-- Documentación muy escasa: no hay datos de parámetros, entrenamiento ni evaluación, lo que dificulta estimar su calidad frente a alternativas.
-- Advertencia de producción: al no haber benchmarks publicados, conviene evaluar la inteligibilidad y naturalidad con un conjunto de prueba propio antes de desplegarlo.
+- Solo soporta luxemburgues (lb-LU); no se documentan otros idiomas ni cambio de voz.
+- La entrada debe ser texto en lb-LU que el front-end convierta a fonemas IPA; texto en otros idiomas producira pronunciaciones incorrectas.
+- Diferencias entre espeak-ng y el port espyak pueden provocar errores de pronunciacion en algunas palabras, segun advierte la propia model card.
+- Riesgo de alucinacion acustica: como todo TTS, puede generar prosodia o articulaciones poco naturales en frases fuera de dominio.
+- No se documentan sesgos de genero o acento mas alla de la etiqueta femaleLOD; la voz es exclusivamente femenina.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion al autor (mbarnig) y al empaquetado (Phoonnx); es necesario conservar la atribucion.
+- No hay datos publicados de benchmarks, latencia ni calidad subjetiva (MOS), lo que dificulta evaluar su idoneidad en produccion.
+- Dependencia de espeak-ng instalado en el sistema o del extra `phoonnx[espeak]`; sin el, la sintesis no funciona correctamente.
+- El modelo no realiza normalizacion de texto de alto nivel mas alla de lo que aporte scriptconv; abreviaturas y numeros pueden requerir preprocesado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-lb_lu-femalelod
-- Repositorio upstream: https://huggingface.co/mbarnig/lb_rhasspy_piper_tts/tree/main/lb/lb_LU/femaleLOD/medium
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Modelo upstream: https://huggingface.co/mbarnig/lb_rhasspy_piper_tts/tree/main/lb/lb_LU/femaleLOD/medium
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

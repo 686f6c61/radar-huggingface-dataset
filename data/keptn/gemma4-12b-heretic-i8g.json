@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 94,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -52,16 +52,5 @@
   "renamed_to": "keptn/gemma4-12b-heretic-ara-i8g",
   "renamed_at": "2026-11-16T06:59:41.991Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Uncensored LLM models for local use : r/LocalLLM - Reddit",
-      "url": "https://www.reddit.com/r/LocalLLM/comments/1u2re03/uncensored_llm_models_for_local_use/",
-      "snippet": "11.06.2026 ... I'll see exactly what it was called, but we did download a model called heretic.. ... https://huggingface.co/mradermacher/gemma-4-12b-heretic- ..."
-    },
-    {
-      "title": "StillDeadcode/radiance - Codeberg",
-      "url": "https://codeberg.org/StillDeadcode/radiance",
-      "snippet": "vor 8 Stunden ... Models ; Gemma 4 31B: int8 trunk and lm_head (no calibration), MTP, vision, gemma4-31b-i8g.rad (33 GiB), download, — ; Gemma 4 31B heretic-ara ( ..."
-    }
-  ]
+  "sources": []
 }

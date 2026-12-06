@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mspkrai/NatiBundit",
+  "slug": "mspkrai-natibundit",
+  "author": "mspkrai",
+  "url": "https://huggingface.co/mspkrai/NatiBundit",
+  "created_at": "2026-12-06T10:25:58.000Z",
+  "updated_at": "2026-12-06T10:26:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-generation",
+    "text-generation-inference",
+    "unsloth",
+    "en",
+    "base_model:unsloth/bge-small-en-v1.5",
+    "base_model:finetune:unsloth/bge-small-en-v1.5",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33391290,
+  "parameters_human": "33.4M",
+  "storage_bytes": 66805868,
+  "storage_human": "67 MB",
+  "context_length": null,
+  "base_model": "unsloth/bge-small-en-v1.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,62 +2,65 @@
 
 ## Resumen
 
-LightNav-0.5 es un modelo de navegación encarnada (embodied navigation) desarrollado por LightOriginsHQ, construido sobre el backbone Qwen3.5 de 4B parámetros. Resuelve el problema de la navegación generalista en robots: un único conjunto de pesos capaz de seguir instrucciones de lenguaje natural, buscar objetos de vocabulario abierto y rastrear personas, funcionando a través de distintas configuraciones de cámara, velocidades de desplazamiento y morfologías de robot. Es relevante porque demuestra que el escalado de entornos de entrenamiento (no de episodios) es lo que impulsa la generalización zero-shot en navegación.
+LightNav-0.5 es un modelo de navegacion encarnada (embodied navigation) desarrollado por LightOriginsHQ, construido sobre el backbone Qwen3.5 de 4B parametros. Resuelve el problema de la navegacion generalista en robots: un unico conjunto de pesos es capaz de seguir instrucciones de lenguaje natural de forma extensa, buscar objetos de vocabulario abierto y rastrear personas, funcionando a traves de distintas configuraciones de camara, velocidades de desplazamiento y morfologias de robot. Es la evolucion de LightNav-0, que ya demostro generalizacion zero-shot entre cuerpos, tareas y escenas mediante experiencia sintetizada en simulacion.
 
-El modelo se apoya en el pipeline Real2Sim2Real de LightOrigins, ampliado con el llamado Light World Engine, que añade generación procedural de escenas a la reconstrucción basada en escaneos. En tres meses, los entornos de entrenamiento pasaron de más de 2.000 a más de diez mil, y los datos de post-entrenamiento de más de 4.000 horas a aproximadamente 20.000 horas repartidas en millones de episodios de navegación.
+La innovacion central de esta version es el llamado Light World Engine, que anade generacion procedural de escenas al pipeline Real2Sim2Real junto con la reconstruccion basada en escaneos. En tres meses, los entornos de entrenamiento pasaron de mas de 2.000 a mas de diez mil, y los datos de post-entrenamiento crecieron de mas de 4.000 horas a aproximadamente 20.000 horas repartidas en millones de episodios de navegacion.
 
-La arquitectura es un transformer multimodal (image-text-to-text) con 4.549.853.696 parámetros totales en bf16, que emite tokens de acción discretizados mediante un tokenizador RVQ para producir trayectorias de waypoints locales al robot. La licencia es propietaria (light-license) y el modelo se distribuye en safetensors con soporte para transformers y vLLM.
+El modelo consume una historia de fotogramas RGB egocentricos a 10 Hz junto con una instruccion en lenguaje natural, y emite waypoints locales al robot en forma de tokens de accion RVQ. Con 4.549.853.696 parametros y pesos en bf16, es relevante ahora porque demuestra que escalar entornos de entrenamiento (y no solo episodios) mejora de forma sostenida la generalizacion en navegacion, un cuello de botella clasico del campo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) sobre backbone Qwen3.5 (4B) |
-| Parámetros totales | 4.549.853.696 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | No disponible |
-| Licencia | light-license (propietaria, license_name: light-license) |
-| Formato de pesos | safetensors (bf16) con embeddings de tokens de navegación |
+| Arquitectura | Transformer multimodal (vision-language-action) sobre backbone Qwen3.5 (4B) |
+| Parametros totales | 4.549.853.696 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16 (pesos publicados); otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | light-license (license: other) |
+| Formato de pesos | safetensors (bf16), con index de shards |
+| Entrada | Historia de fotogramas RGB egocentricos a 10 Hz + instruccion en lenguaje natural |
+| Camaras soportadas | Pinhole frontal, ojo de pez, panorama y rigs multicamara calibrados |
+| Salida | Tokens de pointing + 3 tokens de accion RVQ que decodifican a (10, 3) waypoints locales |
+| Tokenizador de accion | RVQ, 3 x 256 codebook residual, horizonte 10 |
+| Libreria | transformers (5.9), compatible con vLLM (0.19.1) |
+| Tamano del repo | 9.1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea el backbone Qwen3.5 de 4B parámetros en bf16, sobre el que se añaden tokens de pointing y de acción como filas ordinarias de la tabla de embeddings. Esto permite que el checkpoint cargue con `transformers` estándar (versión 5.9) y vLLM (0.19.1) sin modificaciones del runtime. La entrada es una historia de fotogramas RGB egocéntricos a 10 Hz junto con una instrucción en lenguaje natural; cada fotograma entra al codificador visual con su propia relación de aspecto bajo un presupuesto de píxeles por cámara. Se soportan cámaras pinhole frontal (cualquier relación de aspecto), ojo de pez, panorama y montajes multicámara calibrados.
+LightNav-0.5 emplea un backbone Qwen3.5 de 4B parametros en bf16 al que se anaden embeddings de tokens de navegacion. Los tokens de pointing y de accion son filas ordinarias de la tabla de embeddings, lo que permite cargar el checkpoint con transformers estandar y con vLLM sin modificaciones. La entrada combina una secuencia de fotogramas RGB egocentricos a 10 Hz con una instruccion en lenguaje natural; cada fotograma entra al encoder de vision con su propia relacion de aspecto bajo un presupuesto de pixeles por camara. El prompt incluye el cuerpo del robot (tipo de base, radio, altura, velocidad lineal maxima y velocidad de giro maxima), y los tokens de accion se expresan relativos a esos limites.
 
-La salida consiste en tokens de pointing (un punto de affordance y un punto de objeto, con dos tokens de eje cada uno, o bien un estado de giro/parada/espera/no visible) seguidos de tres tokens de acción RVQ. Cada bundle de tokenizador de acción contiene un `manifest.json`, los codebooks por nivel (`codebook_l{0,1,2}.npy`) y `jacobian_weights.npy`, con un codebook residual de 3 × 256 y horizonte 10. El modelo emite un token `<act_l{level}_{code}>` por nivel y el bundle los decodifica en un chunk `(10, 3)` de waypoints locales al robot `[forward_m, lateral_m (+izquierda), yaw_rad (+antihorario)]`, escalados por los límites de velocidad del cuerpo del robot. El entrenamiento se realizó sobre aproximadamente 20.000 horas de datos de post-entrenamiento en millones de episodios, generados mediante el Light World Engine (generación procedural de escenas) combinado con reconstrucción basada en escaneos.
+La salida se compone de tokens de pointing (un punto de affordance y un punto de objeto, dos tokens de eje cada uno, o un estado de giro/parada/espera/no visible) seguidos de tres tokens de accion RVQ. El bundle del tokenizador de accion decodifica esos tokens en un chunk (10, 3) de waypoints locales al robot con formato [forward_m, lateral_m (+izquierda), yaw_rad (+antihorario)], escalados por los limites de velocidad del cuerpo. El entrenamiento se apoya en el pipeline Real2Sim2Real ampliado con el Light World Engine, que combina generacion procedural de escenas con reconstruccion basada en escaneos, alcanzando mas de diez mil entornos y aproximadamente 20.000 horas de datos de post-entrenamiento en millones de episodios. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Seguimiento de instrucciones de navegación de formato largo en lenguaje natural.
-- Búsqueda de objetos de vocabulario abierto (open-vocabulary object navigation).
-- Rastreo visual de personas (visual tracking).
-- Navegación encarnada a través de distintas morfologías de robot, configuraciones de cámara y velocidades de desplazamiento con un único conjunto de pesos.
-- Emisión de waypoints locales al robot mediante tokens de acción RVQ (horizonte 10, 3 niveles).
-- Emisión de tokens de pointing (punto de affordance, punto de objeto, estados de giro/parada/espera/no visible).
-- Soporte de cámaras pinhole, ojo de pez, panorama y montajes multicámara calibrados.
-- Adaptación al cuerpo del robot mediante el prompt (tipo de base, radio, altura, velocidad lineal y angular máximas).
-- Integración con transformers (5.9) y vLLM (0.19.1).
-- Servido mediante WebSocket (`lightnav-serve`, `lightnav-ws-client`).
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingües: no disponible.
+- Seguimiento de instrucciones de navegacion de forma extensa (long-form language instructions) en entornos interiores.
+- Busqueda de objetos de vocabulario abierto (open-vocabulary object navigation).
+- Rastreo de personas (visual tracking / person following).
+- Navegacion zero-shot entre morfologias de robot, configuraciones de camara y velocidades de desplazamiento.
+- Procesamiento de multiples tipos de camara: pinhole frontal con cualquier relacion de aspecto, ojo de pez, panorama y rigs multicamara calibrados.
+- Emision de waypoints locales al robot mediante tokens de accion RVQ con horizonte de 10 pasos.
+- Estados de accion explicitos: giro, parada, espera y objeto no visible.
+- Salida de tokens de pointing para affordance y localizacion de objeto.
+- Integracion con vLLM para servicio y con un protocolo WebSocket para control en tiempo real.
 
 ## Casos de uso
 
-- Navegación por instrucciones en interiores: el modelo sigue instrucciones del tipo "pasa la cocina, gira a la derecha al salón y detente junto a la silla roja", usando la historia de fotogramas a 10 Hz y emitiendo waypoints locales que el controlador del robot ejecuta.
-- Búsqueda de objetos de vocabulario abierto: en un almacén o vivienda, el robot recibe la descripción de un objeto no visto en entrenamiento y el modelo lo localiza mediante tokens de pointing y navega hasta él, gracias a su entrenamiento en más de diez mil entornos.
-- Rastreo de personas: con el task `tracking`, el modelo mantiene la posición de una persona objetivo a partir de flujos de vídeo egocéntricos, adecuado para robots de asistencia o seguimiento en ferias y espacios públicos.
-- Robots de servicio con morfologías heterogéneas: al declarar en el prompt el tipo de base, radio, altura y límites de velocidad, un mismo checkpoint controla plataformas de base diferencial, point-turn u otras, sin reentrenamiento por robot.
-- Teleoperación asistida y supervisión remota: el servidor WebSocket (`lightnav-serve`) permite transmitir vídeo y recibir predicciones de waypoints en tiempo real, útil para pilotar un robot desde una estación remota con asistencia del modelo.
-- Evaluación e investigación en simulación: las recetas de Habitat VLN-CE, ObjectNav, HM3D-OVON y EVT-Bench del repositorio permiten reproducir resultados y comparar variantes sobre los mismos benchmarks.
-- Predicción offline sobre clips de vídeo: `lightnav-predict` procesa un vídeo grabado con una instrucción y devuelve la trayectoria de waypoints, útil para análisis post-hoc de rutas o para depurar políticas de navegación.
+- Navegacion por instrucciones en robots de servicio: el modelo recibe una instruccion como "pasa la cocina, gira a la derecha al salon y detente junto a la silla roja" y emite waypoints locales, adecuado por su soporte de instrucciones extensas y su capacidad de operar a 10 Hz.
+- Busqueda de objetos en almacenes o hogares: con ObjectNav de vocabulario abierto, el robot puede localizar objetos no vistos en entrenamiento, util para tareas de recogida o inventario.
+- Rastreo de personas en entornos interiores: el prompt de tracking permite seguir a un usuario a traves de pasillos y salas, apropiado para robots de asistencia o acompanamiento.
+- Robots con configuraciones de camara heterogeneas: al soportar pinhole, ojo de pez, panorama y rigs multicamara, un mismo modelo sirve para flotas con hardware distinto sin reentrenamiento.
+- Despliegue en plataformas con distintos cuerpos: el prompt codifica radio, altura y limites de velocidad, de modo que el mismo checkpoint controla robots con base diferencial o point-turn y distintas velocidades maximas.
+- Evaluacion y simulacion en Habitat: las recetas de VLN-CE, ObjectNav, HM3D-OVON y EVT-Bench del repositorio permiten validar el modelo en simulacion antes de desplegarlo en hardware real.
+- Prototipado rapido con inferencia offline: el comando lightnav-predict permite ejecutar predicciones sobre un clip de video sin montar el stack completo de robotica.
 
 ## Benchmarks y rendimiento
 
-Success rate (%), un único conjunto de pesos, sin fine-tuning por benchmark:
+Tasa de exito (%) con un unico conjunto de pesos y sin fine-tuning por benchmark. Los datos de SPL y las tablas completas con baselines estan en el repositorio de codigo.
 
 | Benchmark | LightNav-0 (pinhole) | LightNav-0.5 (pinhole) | LightNav-0.5 (panorama) |
-|---|---:|---:|---:|
+|---|---|---|---|
 | R2R-CE val-unseen | 68.5 | 76.0 | 79.5 |
 | RxR-CE val-unseen | 73.6 | 82.2 | 85.3 |
 | ObjectNav MP3D | 53.3 | 62.2 | 65.8 |
@@ -68,39 +71,40 @@ Success rate (%), un único conjunto de pesos, sin fine-tuning por benchmark:
 | HM3D-OVON val-unseen | 47.0 | 53.8 | 58.0 |
 | EVT-Bench STT | 91.7 | 90.6 | 91.2 |
 | EVT-Bench DT | 82.6 | 81.7 | 82.8 |
-| INSIGHT-Bench v2 | 58.4 | 69.6 | — |
-| LightWorld-Bench (average) | 22.9 | 72.6 | — |
+| INSIGHT-Bench v2 | 58.4 | 69.6 | no disponible |
+| LightWorld-Bench (media) | 22.9 | 72.6 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4.549.853.696 parámetros en bf16, los pesos ocupan aproximadamente 9,1 GB, por lo que se necesita al menos esa cantidad más el margen para el codificador visual, el KV cache y el procesamiento de fotogramas.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, una GPU con 16-24 GB de VRAM (por ejemplo, RTX 4090, A100 40 GB, H100) sería el rango razonable, aunque el autor no lo confirma.
-- ¿Cabe en GPU de consumo? Probablemente en tarjetas con 24 GB o más en bf16; no confirmado por el autor.
-- Opciones de despliegue: vLLM (0.19.1) y transformers (5.9) según la model card; el paquete `lightnav[vllm,video]` incluye servidor WebSocket (`lightnav-serve`) y cliente (`lightnav-ws-client`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 4.549.853.696 parametros en bf16, los pesos ocupan aproximadamente 9,1 GB; anadiendo cache KV y buffers de vision, se recomienda un minimo de 12-16 GB de VRAM para bf16.
+- GPU recomendadas: A100, H100 o L40S para servicio con vLLM; RTX 4090 (24 GB) para inferencia en bf16 con margen.
+- Cabe en GPU de consumo: si, en RTX 4090 y modelos con 16 GB o mas en bf16; en GPUs de 8-12 GB requeriria cuantizacion, que no esta documentada en la informacion disponible.
+- Opciones de despliegue: transformers (5.9), vLLM (0.19.1), servidor WebSocket propio (lightnav-serve) y cliente lightnav-ws-client; el paquete se instala con el extra [vllm,video].
+- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo opera sobre historia de fotogramas a 10 Hz, lo que fija el ritmo de inferencia en tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LightNav-0.5 | 4,55 B | No disponible | Navegación encarnada VLN/ObjectNav/tracking | light-license (propietaria) | Hugging Face + GitHub |
-| LightNav-0 | No disponible | No disponible | Navegación encarnada (predecesor) | No disponible | Hugging Face |
-| Modelos comparables de navegación VLN | No disponible | No disponible | No disponible | No disponible | No disponible |
+| LightNav-0.5 | 4,55B | no disponible | Navegacion VLA sobre Qwen3.5 | light-license | Hugging Face + GitHub |
+| LightNav-0 | no disponible | no disponible | Navegacion VLA (version previa) | no disponible | Hugging Face |
+| Modelos VLA genericos (p. ej. basados en Qwen-VL) | variable | no disponible | Vision-language-action general | variable | variable |
+
+La comparacion cuantitativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada mas alla de la evolucion respecto a LightNav-0, cuyos resultados se recogen en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria (light-license): es necesario revisar el archivo `LICENSE` del repositorio para conocer las restricciones de uso comercial antes de desplegar en producción.
-- No se han publicado datos sobre sesgos del modelo; al entrenarse sobre datos de simulación (Real2Sim2Real), puede heredar un desajuste entre simulación y realidad (sim-to-real gap) en escenarios no cubiertos.
-- Riesgo de alucinación en la localización de objetos: los tokens de pointing pueden señalar objetos inexistentes o mal identificados, especialmente en vocabulario abierto fuera de distribución.
-- Idiomas soportados no declarados: las instrucciones en lenguaje natural se han evaluado presumiblemente en inglés; el rendimiento en castellano no está documentado.
-- Longitud de contexto no disponible: se desconoce cuántos fotogramas de historia puede procesar simultáneamente.
-- Dependencia de la calibración de cámara y del cuerpo del robot declarado en el prompt: una configuración incorrecta degrada la calidad de los waypoints.
-- Resultados de benchmarks proceden de simulación (Habitat, EVT-Bench, LightWorld-Bench); el rendimiento en robots reales no está cuantificado en la información disponible.
-- El modelo requiere código específico (`lightnav`) para decodificar los tokens RVQ en waypoints; no es un modelo de texto genérico utilizable directamente con un pipeline estándar.
+- La licencia light-license es de tipo "other"; es necesario revisar el archivo LICENSE del repositorio para conocer las restricciones de uso comercial antes de desplegar en produccion.
+- No se especifican los idiomas soportados; el rendimiento multilingue de las instrucciones no esta garantizado mas alla de lo documentado.
+- No se detalla la longitud de contexto del backbone, lo que limita la planificacion de historias de fotogramas largas.
+- Riesgo de alucinacion en la localizacion de objetos y en la interpretacion de instrucciones ambiguas, inherente a los modelos de lenguaje subyacentes.
+- El rendimiento depende de la calibracion de la camara y del cuerpo del robot declarado en el prompt; configuraciones erroneas pueden degradar la navegacion.
+- Los benchmarks se han obtenido en simulacion (Habitat, EVT-Bench); el comportamiento en hardware real puede diferir y requiere validacion.
+- No se han publicado datos de sesgos, cuantizaciones alternativas ni latencias de produccion en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LightOriginsHQ/LightNav-0.5
-- Repositorio de inferencia, servido y evaluación: https://github.com/lightorigins/LightNav-0.5
-- Modelo predecesor LightNav-0: https://huggingface.co/LightOriginsHQ/LightNav-0
-- Licencia (referenciada en el repo): LICENSE
+- Version previa LightNav-0: https://huggingface.co/LightOriginsHQ/LightNav-0
+- Repositorio de codigo (inferencia, serving y evaluacion): https://github.com/lightorigins/LightNav-0.5
+- Licencia: LICENSE (referenciada en el repositorio del modelo)

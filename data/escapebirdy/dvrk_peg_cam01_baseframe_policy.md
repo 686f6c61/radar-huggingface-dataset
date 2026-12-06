@@ -2,93 +2,98 @@
 
 ## Resumen
 
-`escapebirdy/dvrk_peg_cam01_baseframe_policy` es una política de control visuomotor entrenada con LeRobot y publicada en Hugging Face Hub por el usuario escapebirdy. No es un modelo de lenguaje: es una Diffusion Policy (según el paper arXiv 2303.04137) que trata el control visuomotor como un proceso generativo de difusión, produciendo trayectorias de acción multimodales y suaves. Está pensada para manipulación robótica con contacto rico, en este caso una tarea de inserción de clavija (peg-in-hole) sobre un simulador quirúrgico dVRK.
+`escapebirdy/dvrk_peg_cam01_baseframe_policy` es una política de control visuomotor para robótica entrenada con el algoritmo Diffusion Policy, publicada en Hugging Face por el usuario escapebirdy y empaquetada con la librería LeRobot de Hugging Face. El modelo resuelve el problema de generar trayectorias de acción continuas y multimodales en tareas de manipulación con contacto rico, en este caso concreto una tarea de inserción de clavija (peg insertion) sobre un entorno quirúrgico simulado o teleoperado tipo dVRK (da Vinci Research Kit), usando la cámara `cam01` y un sistema de referencia de marco base.
 
-El modelo tiene 367.125.770 parámetros en formato safetensors y ocupa 1,5 GB en el repositorio. Se ha entrenado con el dataset `escapebirdy/dvrk_peg_cam012_baseframe`, aparentemente con una única cámara (cam01) y en un marco de referencia base. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+Técnicamente no es un modelo de lenguaje: es una red neuronal de 367.125.770 parámetros que implementa un proceso generativo de difusión sobre secuencias de acciones, condicionado por observaciones visuales y propioceptivas. El repositorio ocupa 2,9 GB y distribuye los pesos en formato safetensors bajo licencia Apache 2.0. La relevancia actual radica en que ejemplifica el flujo estándar de LeRobot para políticas de imitación: dataset etiquetado, entrenamiento reproducible y evaluación mediante `lerobot-record`.
 
-Su relevancia es acotada: se trata de un checkpoint de investigación con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados ni documentación más allá de la plantilla estándar de LeRobot. Resulta útil como referencia de pipeline de entrenamiento de Diffusion Policy para tareas de ensamblaje, no como componente listo para producción.
+La información disponible es escasa: la model card es prácticamente la plantilla por defecto de LeRobot, sin resultados de evaluación, sin detalle de la arquitectura interna de la red de difusión ni de la composición exacta del dataset de entrenamiento. Todo lo que sigue se limita a lo verificable en los metadatos y en la documentación referenciada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy (modelo generativo de difusión para control visuomotor) |
-| Parámetros totales | 367.125.770 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; política de control, no modelo de lenguaje) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Diffusion Policy (proceso generativo de difusión sobre acciones, condicionado por observaciones; red troncal no especificada en la model card) |
+| Parametros totales | 367.125.770 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; depende del horizonte de observación y predicción configurado en la política) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; LeRobot no documenta cuantizaciones oficiales para esta política) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Librería | LeRobot |
+| Libreria | lerobot |
 | Pipeline | robotics |
-| Dataset de entrenamiento | `escapebirdy/dvrk_peg_cam012_baseframe` |
-| Tamaño del repositorio | 1,5 GB |
+| Dataset de entrenamiento | escapebirdy/dvrk_peg_cam012_baseframe |
+| Tamano del repo | 2,9 GB |
+| Descargas | 78 |
+| Fecha de creacion | 2026-11-24 |
+| Fecha de actualizacion | 2026-11-25 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una Diffusion Policy: en lugar de predecir directamente una acción, el modelo aprende a denoizar una secuencia de acciones condicionada por observaciones visuales y el estado del robot. Esto permite generar trayectorias multimodales (varias soluciones válidas para una misma observación) y suaviza el comportamiento en tareas con contacto, como la inserción de una clavija. El número de parámetros (367 M) es coherente con una red de difusión convolucional o un transformer pequeño con codificador visual, típico de las implementaciones de LeRobot.
+El modelo implementa Diffusion Policy, el método descrito en el paper arXiv:2303.04137, que formula el control visuomotor como un problema de generación: en lugar de predecir una única acción de forma determinista, la política aprende a denoising una trayectoria de acciones completa a partir de ruido gaussiano, condicionada por la observación actual. Esta formulación permite representar distribuciones multimodales de comportamiento (varias formas válidas de realizar la misma tarea) y produce trayectorias suaves, lo que resulta especialmente adecuado en manipulación con contacto, como la inserción de una clavija.
 
-El entrenamiento se ha realizado con LeRobot sobre el dataset `escapebirdy/dvrk_peg_cam012_baseframe`, que por el nombre corresponde a una tarea de peg-in-hole del simulador dVRK (da Vinci Research Kit) con imágenes de cámara. No se especifican en la información disponible el número de episodios, el número de tokens o pasos de entrenamiento, la composición exacta del dataset, ni si hubo ajuste fino con RLHF o DPO (no aplica en este dominio). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizó con LeRobot sobre el dataset `escapebirdy/dvrk_peg_cam012_baseframe`, que por el nombre corresponde a episodios de teleoperación o demostración en un entorno dVRK con vistas de cámara 01 y 02 en marco base. No se especifican en la model card el número de episodios, el número de tokens o pasos de entrenamiento, la composición del dataset, la resolución de las imágenes, la frecuencia de control ni si se aplicaron técnicas de aumento de datos. Tampoco se documenta la red troncal visual (ResNet, ViT u otra) ni el scheduler de difusión utilizado. El comando de entrenamiento incluido en la model card usa `--policy.type=act`, lo que parece un residuo de la plantilla y no refleja necesariamente la configuración real de esta política de difusión.
 
 ## Capacidades
 
-- Generación de trayectorias de acción multimodales para control visuomotor de robots manipuladores.
-- Ejecución de tareas de manipulación con contacto rico, específicamente inserción de clavija (peg-in-hole) en el entorno dVRK.
-- Condicionamiento por observaciones visuales de una cámara (cam01 según el nombre del checkpoint) y estado del robot.
-- Integración nativa con el ecosistema LeRobot para entrenamiento, evaluación e inferencia.
-- Compatible con el flujo `lerobot-record` para evaluación sobre robots tipo `so100_follower` (según la plantilla de la model card).
-- No soporta tool calling, function calling, agentes multi-paso, razonamiento textual ni capacidades multilingües: no es un modelo de lenguaje.
-- No se documentan capacidades de visión general, audio ni modo de razonamiento.
+- Generación de trayectorias de acción continuas y multimodales mediante difusión, adecuadas para manipulación con contacto.
+- Control visuomotor a partir de observaciones de cámara (`cam01`) y, presumiblemente, estado propioceptivo del robot, aunque la model card no detalla las entradas exactas.
+- Ejecución de tareas de inserción de clavija (peg insertion) en entornos tipo dVRK.
+- Integración nativa con el ecosistema LeRobot: entrenamiento con `lerobot-train` y evaluación con `lerobot-record`.
+- Compatibilidad con robots de la familia SO-100/SO-101 en los ejemplos de la plantilla (no confirmado para el robot real de esta política).
+- No soporta tool calling, function calling, razonamiento multi-paso simbólico ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento explícito (thinking mode), visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Investigación en manipulación con contacto: el modelo sirve como punto de partida para reproducir experimentos de Diffusion Policy en tareas de ensamblaje, comparando variantes de arquitectura y datasets.
-- Prototipado de pipelines de imitación con LeRobot: se puede reentrenar con `lerobot-train` sobre un dataset propio y usar este checkpoint como referencia de configuración y número de parámetros.
-- Evaluación de políticas en simulación dVRK: útil para medir la calidad de trayectorias generadas en inserción de clavija antes de transferir a hardware real.
-- Benchmark interno de políticas de difusión: al tener 367 M de parámetros y licencia Apache 2.0, se puede comparar frente a políticas ACT o VQ-BeT en el mismo dataset sin restricciones legales.
-- Docencia y formación: ejemplo didáctico de cómo se publica y se ejecuta una política de imitación con LeRobot, incluyendo el flujo de entrenamiento e inferencia.
-- Base para fine-tuning en tareas de ensamblaje industrial: la licencia permisiva permite adaptar los pesos a tareas de inserción con geometrías similares en entornos controlados.
-- Automatización de experimentos de laboratorio: si se dispone de un banco dVRK, la política puede ejecutar episodios de evaluación de forma repetible con `lerobot-record`.
+- Inserción de clavija en montaje de precisión: la política está entrenada específicamente para esta tarea y genera trayectorias suaves que toleran pequeños errores de alineación, algo crítico cuando las tolerancias son milimétricas.
+- Investigación en aprendizaje por imitación: sirve como punto de partida reproducible para comparar Diffusion Policy frente a ACT u otras políticas de LeRobot sobre el mismo dataset.
+- Benchmark de manipulación con contacto: al estar publicada con dataset asociado, permite evaluar la robustez de métodos generativos en tareas de ensamblaje.
+- Teleoperación asistida en cirugía robótica simulada: el entorno dVRK sugiere aplicaciones de investigación en destrezas quirúrgicas, donde la suavidad de trayectoria es un requisito.
+- Automatización de ensamblaje en línea de producción: con el hardware adecuado y validación previa, podría integrarse en celdas de montaje de piezas con holguras reducidas.
+- Docencia y formación en robótica: el flujo LeRobot (dataset, entrenamiento, evaluación) es lo bastante accesible para usarse en cursos prácticos de aprendizaje por imitación.
+- Reentrenamiento con datos propios: al estar bajo Apache 2.0 y en safetensors, puede ajustarse con nuevos episodios del mismo entorno para adaptarse a variaciones de iluminación o de pieza.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 367 M de parámetros en FP32 se requieren aproximadamente 1,5 GB solo para los pesos, más memoria para activaciones y el codificador visual. En FP16 cabría en torno a 0,8 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para inferencia en FP16; para entrenamiento se recomienda una GPU con 16 GB o más (RTX 4090, A100, H100) según el tamaño de lote y la resolución de las imágenes.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, siempre que el resto del pipeline (simulador, codificador visual) no consuma el grueso de la memoria.
-- Opciones de despliegue: LeRobot (`lerobot-record`, `lerobot-train`) como vía principal; el formato safetensors permite cargarlo con PyTorch directamente. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. En Diffusion Policy la latencia depende del número de pasos de denoización configurados y de la frecuencia de control del robot, parámetros que no se detallan en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 367 millones de parámetros en fp32, los pesos ocupan aproximadamente 1,5 GB; en fp16, unos 0,75 GB. A ello hay que sumar activaciones y el coste del bucle de denoising (múltiples pasos por cada predicción de acción), que puede dominar el consumo de memoria en tiempo de ejecución.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU con 8-16 GB de VRAM debería ser suficiente para inferencia en fp16; para entrenamiento se recomienda al menos 24 GB (RTX 3090/4090, A5000) y, para lotes grandes, A100 o H100.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, aunque no hay confirmación oficial.
+- Opciones de despliegue: LeRobot (`lerobot-record`, `lerobot-train`), que es el camino documentado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: no disponibles. La latencia real depende del número de pasos de difusión, de la frecuencia de control del robot y del hardware; en Diffusion Policy es habitual que la inferencia requiera decenas de milisegundos por acción, lo que condiciona la frecuencia de control alcanzable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `escapebirdy/dvrk_peg_cam01_baseframe_policy` | 367 M | no aplica | sin benchmarks publicados | Apache 2.0 | Hugging Face Hub |
-| Diffusion Policy (implementación de referencia, paper 2303.04137) | no disponible | no aplica | resultados en paper original sobre tareas de manipulación | según repositorio original | código y pesos en el repositorio de los autores |
-| Políticas ACT de LeRobot | no disponible | no aplica | sin datos comparables en esta ficha | Apache 2.0 (LeRobot) | Hugging Face Hub / LeRobot |
+| escapebirdy/dvrk_peg_cam01_baseframe_policy | Diffusion Policy (LeRobot) | 367 M | no disponible | Apache 2.0 | Hugging Face, 78 descargas |
+| Políticas ACT de LeRobot (p. ej. `lerobot/act_*`) | Action Chunking Transformer | del orden de decenas de millones (variable) | horizonte de chunk configurable | Apache 2.0 (segun repo) | Hugging Face / LeRobot |
+| Políticas Diffusion Policy de referencia en LeRobot | Diffusion Policy | variable segun configuracion | horizonte configurable | Apache 2.0 (segun repo) | Hugging Face / LeRobot |
+| Otros checkpoints dVRK publicados por el mismo autor (p. ej. variantes cam012) | Diffusion Policy | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+La comparación cuantitativa de rendimiento no es posible: no hay benchmarks publicados para esta política ni métricas de éxito en la tarea de inserción. La comparación se limita a tipo de arquitectura, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una única tarea (peg-in-hole en dVRK) y en una única cámara (cam01); no generaliza a otras tareas sin reentrenamiento.
-- Sin benchmarks publicados ni métricas de éxito reportadas: no hay evidencia cuantitativa de su rendimiento real.
-- Cero descargas y cero likes en el momento de la consulta: no hay validación por parte de la comunidad.
-- La model card es una plantilla de LeRobot con el ejemplo de entrenamiento usando `--policy.type=act`, lo que puede inducir a confusión: el modelo publicado es de tipo diffusion, no ACT.
-- Riesgo de sobreajuste al dataset de entrenamiento y de fallo ante cambios de iluminación, posición de la cámara o geometría de la pieza.
-- No aplica el riesgo de alucinación textual, pero sí el riesgo de generar trayectorias no válidas fuera de la distribución de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- No se documentan sesgos, limitaciones de idioma ni restricciones adicionales de uso.
+- No hay métricas de éxito ni curvas de aprendizaje publicadas: se desconoce la tasa de acierto real de la política en la tarea de inserción.
+- La model card es la plantilla por defecto de LeRobot y contiene incoherencias (el comando de entrenamiento usa `--policy.type=act` pese a ser una política de difusión), lo que dificulta reproducir el entrenamiento exacto.
+- Especialización estrecha: entrenada para una tarea concreta (peg insertion) con una cámara concreta (`cam01`) y un marco base concreto; no se espera generalización a otras piezas, cámaras o entornos sin reentrenamiento.
+- Dependencia del dataset `escapebirdy/dvrk_peg_cam012_baseframe`: si el dataset cambia o se retira, la reproducibilidad se pierde.
+- Sin información sobre sesgos: al ser un modelo de control, los sesgos relevantes serían de distribución (iluminación, posiciones iniciales, variabilidad de la pieza), no sociales, pero no se documentan.
+- Riesgo de fallo silencioso en producción: un modelo de difusión puede generar trayectorias plausibles pero incorrectas ante observaciones fuera de distribución; se recomienda supervisión humana y límites de seguridad en el robot.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la validación de seguridad en un entorno real es responsabilidad del integrador.
+- El uso en robótica quirúrgica real requiere validación regulatoria y clínica que este checkpoint no aporta en absoluto.
+- No apto para tareas de lenguaje, visión general o razonamiento: cualquier uso fuera del control robótico carece de sentido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/escapebirdy/dvrk_peg_cam01_baseframe_policy
 - Dataset de entrenamiento: https://huggingface.co/datasets/escapebirdy/dvrk_peg_cam012_baseframe
-- Paper de Diffusion Policy: https://huggingface.co/papers/2303.04137
+- Paper de Diffusion Policy: https://huggingface.co/papers/2303.04137 (arXiv:2303.04137)
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
+- Guía de entrenamiento de políticas en LeRobot: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
 - Repositorio de LeRobot: https://github.com/huggingface/lerobot
-- Guía de entrenamiento de políticas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy

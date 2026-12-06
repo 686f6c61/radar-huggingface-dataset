@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 84,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
@@ -58,5 +58,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Ternary - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Ternary",
+      "snippet": "Ternary (from Latin ternarius) or trinary is an adjective meaning \"composed of three items\". It can refer to:"
+    },
+    {
+      "title": "Ternary Operator in Programming - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/dsa/ternary-operator-in-programming/",
+      "snippet": "Mar 26, 2024 · What is a Ternary Operator? The ternary operator is a conditional operator that takes three operands: a condition, a …"
+    },
+    {
+      "title": "TERNARY | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/ternary",
+      "snippet": "TERNARY definition: 1. consisting of three parts 2. using the number three as a base (= the number on which a counting…. Learn more."
+    },
+    {
+      "title": "Technology Investment Intelligence for the CFO | Ternary",
+      "url": "https://ternary.app/",
+      "snippet": "Ternary gives CFOs and finance teams the data infrastructure to govern AI, SaaS, cloud, and on-premise investment at full …"
+    },
+    {
+      "title": "Liquid electricity that beats diesel and batteries | Ternary",
+      "url": "https://ternary.energy/",
+      "snippet": "Deliver hotel load and propulsion energy, emissions free. Ternary's liquid electricity system scales from inshore ferries to deep sea …"
+    }
+  ]
 }

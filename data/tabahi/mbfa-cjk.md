@@ -2,112 +2,99 @@
 
 ## Resumen
 
-mbfa-cjk es un codificador de fonemas y alineador forzado basado en una CNN sin contexto, perteneciente a la familia p4mbfa (sucesora de CUPE / p3cupe) y desarrollado por el autor de GitHub/HuggingFace Tabahi. No es un modelo de lenguaje: clasifica cada fotograma de 5 ms de audio en etiquetas fonéticas y segmenta la señal a partir de una secuencia de fonemas conocida. Está especializado en el grupo de lenguas cjk del proyecto standard_g2p y cubre cmn (mandarín) y yue (cantonés).
+mbfa-cjk es un codificador de fonemas y alineador forzado (forced aligner) basado en una CNN sin contexto, desarrollado por Tabahi como parte del proyecto p4mbfa, sucesor de CUPE (p3cupe). No es un modelo generativo ni un LLM: su funcion es, dada una senal de audio y una secuencia conocida de fonemas, determinar en que instante del audio empieza y termina cada fonema. Cubre el grupo linguistico cjk de standard_g2p, con mandarin (cmn) y cantonés (yue) como idiomas entrenados.
 
-El modelo tiene 14.711.189 parámetros (~14,7 M) almacenados en safetensors, con un tamano de repositorio de 0,1 GB, y se publica bajo licencia AGPL-3.0. Su diseno es deliberadamente restringido: cada fotograma se clasifica usando como máximo 120 ms de audio (campo receptivo de 38,9 ms), de modo que el modelo no puede aprender la fonotáctica de ninguna lengua concreta y depende íntegramente de la secuencia de teléfonos que se le proporciona como entrada.
+La peculiaridad tecnica principal es su caracter local: cada trama de 5 ms se clasifica usando como maximo 120 ms de audio (campo receptivo de 38,9 ms), de modo que el modelo no puede aprender la fonotactica de ningun idioma. Los limites entre fonemas se obtienen con un decodificador de Viterbi segmentai sobre la secuencia de fonemas conocida, refinado a precision sub-trama en el cruce de posteriores vecinas.
 
-Es relevante para quien necesite alineación forzada de audio a nivel de fonema en mandarín y cantonés, incluyendo capa tonal, dentro de un ecosistema open source reproducible (código en bfa_models, inventario fonético estándar y chequeos publicados). Su utilidad principal es la anotación de corpus y el preprocesado para TTS, ASR y análisis fonético. El repositorio no tiene descargas ni valoraciones en el momento de redactar esta ficha.
+Con 14,7 millones de parametros y un peso de repositorio de 0,2 GB, es un modelo muy ligero orientado a tareas de anotacion fonetica, segmentacion y pipelines de sintesis de voz o evaluacion de pronunciacion. Su licencia AGPL-3.0 condiciona el uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN sin contexto (context-free) con tres cabezas de clasificación por fotograma: ph, phg y tone; no es un transformer ni un modelo generativo |
-| Parámetros totales | 14.711.189 (~14,7 M) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica en el sentido de contexto textual: fotogramas de 5 ms y como máximo 120 ms de audio por fotograma (campo receptivo de 38,9 ms) |
-| Tipos de cuantización | no disponible (no se documentan versiones cuantizadas) |
-| Idiomas soportados | cmn (mandarín) y yue (cantonés); otros miembros del grupo cjk podrían alinearse según el autor, sin verificar |
+| Arquitectura | CNN sin contexto (codificador de fonemas por trama), tres cabezas: ph, phg, tone |
+| Parametros totales | 14.717.339 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; campo receptivo de 38,9 ms y ventana maxima de 120 ms por trama de 5 ms |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | cmn (mandarin), yue (cantonés); otros miembros del grupo cjk podrian alinear, sin probar |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (model.safetensors); además se publica un checkpoint de entrenamiento en .ckpt de PyTorch Lightning (pickle) |
-| Cabezas y etiquetas | ph: 48 etiquetas locales de cjk (incluye `<blank>`, `SIL`, `noise`, `<unk>`); phg: 15 grupos fonéticos dorados compartidos entre grupos de lenguas; tone: 22 valores tonales compartidos |
-| Entrada de audio | mono, 16.000 Hz |
-| Publicación en Hugging Face | 9 de octubre de 2026 (según metadatos del repositorio) |
-| Descargas / valoraciones | 0 / 0 |
+| Formato de pesos | safetensors (model.safetensors); checkpoint de entrenamiento en formato pickle PyTorch Lightning (.ckpt) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CNN sin contexto que opera sobre fotogramas de 5 ms. Cada fotograma se clasifica empleando como máximo 120 ms de audio y con un campo receptivo de 38,9 ms, una restricción de diseno explícita: al no disponer de ventanas largas, el modelo no puede aprender la fonotáctica de una lengua y queda forzado a depender de la secuencia de fonemas aportada externamente. Sobre las posteriores por fotograma se aplica un decodificador de Viterbi segmental restringido a la secuencia de teléfonos conocida, y los límites entre teléfonos se refinan a precisión sub-fotograma en el cruce de las posteriores de segmentos vecinos. La salida se organiza en tres cabezas: `ph` (fonemas locales del grupo cjk), `phg` (grupos fonéticos dorados, compartidos por todos los grupos de lenguas) y `tone` (valores tonales, también compartidos y entrenados sobre la capa tonal de este grupo).
+El modelo es un codificador convolucional que clasifica cada trama de 5 ms a partir de un maximo de 120 ms de audio circundante. Dispone de tres cabezas: `ph`, con 54 etiquetas correspondientes a los tokens locales del grupo cjk (incluyendo `<blank>`, `SIL`, `noise` y `<unk>`); `phg`, con 15 grupos de fonemas dorados compartidos por todos los grupos linguisticos; y `tone`, con 22 valores de tono compartidos, entrenada sobre la capa tonal de este grupo. La decodificacion de fronteras se realiza con un decodificador de Viterbi segmentai sobre la secuencia de fonemas conocida, con refinamiento sub-trama.
 
-Los datos de entrenamiento son FLEURS cjk, con una muestra del 62% (`train_limit 100000`), aproximadamente 9 de las 14,9 horas del corpus, y un `noise_level` de 0,02. El checkpoint publicado corresponde al experimento `mc01a`, época 13, seleccionado por `val_loss` sobre FLEURS entre 30 épocas. El tronco y la cabeza `phg` provienen del modelo latin `ma02a` (época final), mientras que `ph_head` y `tone_head` se entrenaron desde cero para este grupo. Las etiquetas son pronunciaciones de diccionario generadas por standard_g2p (inventario dorado `9438371ed6dd`), no transcripciones fonéticas de lo realmente pronunciado. No se documenta RLHF, DPO ni ningún otro ajuste por preferencias, algo esperable en un modelo de este tipo.
+Los datos de entrenamiento son FLEURS cjk, un total de 14,92 horas, con un nivel de ruido de 0,02. El checkpoint corresponde al experimento `mc02a`, epoca 9, seleccionado por `val_loss` sobre FLEURS (mejor de 30 epocas). El tronco y la cabeza `phg` provienen del modelo latin `ma02a` (epoca final), mientras que `ph_head` y `tone_head` se entrenaron desde cero. Las etiquetas son pronunciaciones de diccionario de standard_g2p (inventario dorado `9438371ed6dd`), no transcripciones foneticas de lo realmente pronunciado. Las metricas de validacion son `val_loss` 2,8302, `val_frame_acc` 0,4667 y `val_frame_acc_groups` 0,5797, aunque se calculan contra las propias alineaciones del modelo (no hay etiquetas de frontera fuera del ingles), por lo que miden autoconsistencia y no precision de fronteras.
 
 ## Capacidades
 
-- Clasificación de fonemas por fotograma cada 5 ms, con posteriores por fotograma para las tres cabezas (`aligner.encode(wav)`).
-- Alineación forzada: dado un audio y la secuencia de teléfonos correspondiente, devuelve segmentos con `token`, `start_ms` y `end_ms`.
-- Segmentación de fonemas con precisión sub-fotograma, refinando el límite en el cruce de las posteriores de segmentos vecinos.
-- Reconocimiento de grupos fonéticos mediante la cabeza `phg` (15 clases compartidas entre grupos de lenguas).
-- Modelado tonal mediante la cabeza `tone` (22 valores), relevante para cmn y yue.
-- Integración con el ecosistema standard_g2p para el paso de texto a tokens (`goldG2P.phonemize_sentence` y `lang_group_inventory.to_local`); la lista de tokens está en `config.json` (`labels.tokens`).
-- Multilingüe dentro del grupo cjk: entrenado en cmn y yue. El autor indica que otros miembros del grupo podrían alinearse porque standard_g2p los mapea a los mismos tokens, pero no lo ha probado.
-- Reutilización del tronco para transferencia: se puede continuar el entrenamiento o entrenar un grupo de lenguas nuevo sobre el tronco y la cabeza `phg` compartidas.
-- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio generativo ni generación de texto.
+- Reconocimiento de fonemas por trama a partir de audio a 16 kHz mono.
+- Alineacion forzada de una secuencia de fonemas conocida sobre una senal de audio, con marcas de inicio y fin en milisegundos.
+- Segmentacion con precision sub-trama mediante decodificacion de Viterbi.
+- Prediccion de grupos de fonemas (`phg`) y de valores tonales (`tone`), relevantes para lenguas tonales como el mandarin y el cantonés.
+- Salida de log-posteriores por trama para las tres cabezas mediante `aligner.encode(wav)`.
+- Multilingue dentro del grupo cjk (cmn, yue), con posibilidad teorica de alinear otros miembros del grupo mediante el mapeo de standard_g2p.
+- No soporta generacion de texto, tool calling, agentes ni vision; no es un modelo conversacional.
 
 ## Casos de uso
 
-- Anotación de corpus de voz en mandarín y cantonés: dado un corpus con transcripciones y sus pronunciaciones de diccionario, el modelo produce alineaciones a nivel de teléfono con marcas temporales en milisegundos, listas para alimentar pipelines de investigación fonética o de entrenamiento de modelos acústicos.
-- Preprocesado para síntesis de voz (TTS): los generadores neuronales tipo VITS o FastSpeech necesitan duraciones por fonema; la alineación forzada proporciona esos `start_ms` y `end_ms` a partir de pares audio-texto ya existentes, sin necesidad de un alineador entrenado por separado.
-- Etiquetado de datos para ASR: al alinear transcripciones conocidas con el audio se pueden derivar etiquetas de duración y de límites de segmento, útiles para filtrado de calidad, segmentación de utterances largos y curriculum learning.
-- Evaluación de pronunciación (CAPT): las posteriores de `ph` y `tone` permiten detectar discrepancias entre lo esperado por el diccionario y lo emitido, con resolución de fotograma de 5 ms, lo que resulta adecuado para señalar qué teléfono o tono se desvía en mandarín o cantonés.
-- Investigación fonética y prosódica: la cabeza tonal de 22 clases y la resolución sub-fotograma permiten medir duraciones vocálicas, contactos entre segmentos y realización de tonos en corpus de habla espontánea leída de FLEURS.
-- Segmentación y reconocimiento de fonemas como tarea en sí misma: la cabeza `ph` se puede usar para clasificación de fonemas por fotograma sin necesidad de la etapa de Viterbi, por ejemplo para experimentos comparativos sobre inventarios fonéticos.
-- Búsqueda y recuperación de fragmentos por secuencia fonética: al disponer de posteriores por fotograma y decodificación restringida, se pueden localizar realizaciones de una determinada secuencia de teléfonos dentro de grabaciones largas.
-- Control de calidad de doblaje o de grabaciones de estudio: la detección de tramos clasificados como `SIL` o `noise` dentro de la etiqueta `ph` permite localizar silencios anómalos y ruido en un flujo de 200 fotogramas por segundo de audio.
+- Anotacion fonetica de corpus de voz: dado un audio y su transcripcion fonemica generada con standard_g2p, el modelo devuelve los intervalos de cada fonema, lo que permite construir corpus alineados para entrenar sistemas TTS o ASR.
+- Evaluacion de pronunciacion: comparando la alineacion forzada de la pronunciacion esperada con la senal real se pueden detectar desviaciones de duracion o segmentos mal pronunciados en aprendices de mandarin o cantonés.
+- Pipeline de sintesis de voz (TTS): la alineacion a nivel de fonema y trama sirve para extraer duraciones y construir modelos acusticos o para validar la temporizacion de un sintetizador.
+- Investigacion fonetica: al ser un modelo sin contexto, permite estudiar la senal acustica local de cada fonema sin que el modelo explote regularidades fonotacticas del idioma.
+- Preprocesado para reconocimiento de voz: la segmentacion en fonemas puede alimentar etapas posteriores de un pipeline de ASR o de evaluacion de calidad.
+- Analisis de tono en lenguas tonales: la cabeza `tone` permite extraer informacion tonal por trama, util en estudios de prosodia de mandarin y cantonés.
+- Filtrado y control de calidad de datasets de voz: la alineacion forzada permite descartar clips cuya transcripcion no encaja con el audio.
 
 ## Benchmarks y rendimiento
 
-El autor publica únicamente métricas de validación internas sobre FLEURS, y advierte que se calculan comparando contra las propias alineaciones del modelo (no existen etiquetas de frontera fuera del inglés), por lo que miden autoconsistencia y no exactitud de fronteras.
+No se han publicado resultados de benchmarks comparativos en la informacion disponible. Las unicas metricas reportadas son de validacion interna sobre FLEURS cjk:
 
-| Métrica | Valor | Observación |
-|---|---|---|
-| val_loss | 2,5963 | Sobre clips de FLEURS reservados; selección del checkpoint (época 13 de 30) |
-| val_frame_acc | 0,4795 | Exactitud por fotograma contra las alineaciones propias del modelo |
-| val_frame_acc_groups | 0,612 | Exactitud por fotograma a nivel de grupo fonético, contra las alineaciones propias |
+| Metrica | Valor |
+|---|---|
+| val_loss | 2,8302 |
+| val_frame_acc | 0,4667 |
+| val_frame_acc_groups | 0,5797 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible; no son aplicables a un modelo de alineación fonética. Tampoco se publican métricas de error de frontera (por ejemplo, desviación media absoluta de límites) ni comparaciones frente a Montreal Forced Aligner o WhisperX.
+Estas metricas se calculan contra las propias alineaciones del modelo, por lo que miden autoconsistencia y no precision de fronteras reales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, calculada a partir del número de parámetros (14.711.189): aproximadamente 59 MB en FP32, 29 MB en FP16 y 15 MB en INT8. Son estimaciones aritméticas, no medidas publicadas.
-- Tamaño del repositorio: 0,1 GB, de los cuales el peso principal es `model.safetensors`; `from_pretrained` descarga solo `config.json` y `model.safetensors`.
-- GPU: cabe con holgura en cualquier GPU con soporte CUDA, incluidas GTX 1050 y posteriores y toda la serie RTX 20/30/40. No requiere A100, H100 ni GPU de centro de datos.
-- CPU: la inferencia es viable en CPU dado el tamano del modelo y el coste por fotograma (200 fotogramas por segundo de audio, cada uno calculado sobre un máximo de 120 ms de audio). No hay mediciones de latencia publicadas.
-- Opciones de despliegue: el uso previsto es el paquete `p4mbfa` del repositorio [bfa_models](https://github.com/tabahi/bfa_models) mediante `MbfaAligner.from_pretrained(...)` y `aligner.align(...)`. No hay soporte documentado para vLLM, llama.cpp, Ollama, TGI, ONNX Runtime ni TensorRT, y ninguno de ellos es aplicable a este tipo de modelo.
-- GPU recomendadas por escenario: cualquier GPU consumer para uso interactivo o por lotes; CPU suficiente para procesamiento por lotes offline. No se publican cifras de throughput ni de latencia.
-- Preprocesado obligatorio: audio mono a 16.000 Hz (`aligner.load_audio`).
+- VRAM estimada para inferencia: inferior a 1 GB; el modelo tiene 14,7 millones de parametros y el repositorio pesa 0,2 GB.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1060, RTX 2060, RTX 3060, RTX 4090, e incluso en CPU para inferencia por lotes pequenos.
+- GPU recomendadas: no requiere GPU de datacenter; una GPU consumer moderna es mas que suficiente. A100 o H100 solo tendrian sentido para procesar grandes volumenes en paralelo.
+- Opciones de despliegue: la libreria oficial `p4mbfa` (repositorio `bfa_models`), con carga via `MbfaAligner.from_pretrained`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea y enfoque | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mbfa-cjk | 14,7 M | Alineación forzada y reconocimiento de fonemas con CNN sin contexto y decodificador de Viterbi segmental | cmn, yue | AGPL-3.0 | Hugging Face y código en bfa_models |
-| p3cupe / CUPE (predecesor) | no disponible | Alineación forzada y fonemas; predecesor directo de p4mbfa | no disponible | no disponible | Repositorio bfa_models |
-| latin ma02a | no disponible | Alineación forzada; de aquí proceden el tronco y la cabeza `phg` reutilizados en mbfa-cjk | grupo de lenguas latinas (no detallado) | no disponible | Repositorio bfa_models |
-| Alineadores clásicos tipo HMM-GMM (por ejemplo Montreal Forced Aligner) | no disponible | Alineación forzada con modelos acústicos HMM-GMM sobre diccionarios de pronunciación | varios idiomas según diccionario | no disponible en la información consultada | Distribución independiente del ecosistema de este modelo |
-| Alineadores neuronales sobre modelos de voz auto-supervisados (por ejemplo enfoques tipo wav2vec2) | no disponible | Alineación por CTC sobre representaciones auto-supervisadas | varios idiomas | no disponible en la información consultada | Distribución independiente del ecosistema de este modelo |
+No se dispone de datos de rendimiento de alternativas en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada; la comparación anterior es estructural y de disponibilidad, no de exactitud de fronteras.
+| Modelo | Tipo | Parametros | Idiomas | Licencia |
+|---|---|---|---|---|
+| mbfa-cjk (Tabahi) | CNN de alineacion forzada | 14,7 M | cmn, yue | AGPL-3.0 |
+| Montreal Forced Aligner (MFA) | Alineador GMM-HMM clasico | no disponible | multilingue con diccionarios | MIT |
+| wav2vec2 / MMS (Meta) | Modelos acusticos auto-supervisados | cientos de millones | multilingue | MIT / CC-BY-NC segun variante |
+
+No se han publicado comparaciones directas de precision de fronteras entre mbfa-cjk y estas alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Las métricas de validación publicadas miden autoconsistencia frente a las propias alineaciones del modelo, no exactitud de fronteras. No existen etiquetas de frontera fuera del inglés, según el autor.
-- Las etiquetas de entrenamiento son pronunciaciones de diccionario de standard_g2p, no transcripciones fonéticas de lo pronunciado. Si el hablante se desvía del diccionario, la alineación puede reflejar la forma canónica y no la realización real.
-- Volumen de entrenamiento reducido: aproximadamente 9 de 14,9 horas de FLEURS cjk, con una muestra del 62% del corpus.
-- Solo se ha entrenado y probado en cmn y yue. Otros miembros del grupo cjk podrían funcionar según el autor, pero no están verificados.
-- Modelo sin contexto por diseno: no aprende fonotáctica alguna y depende por completo de que el usuario proporcione la secuencia de teléfonos correcta. Una secuencia errónea produce una alineación errónea.
-- Entrada restringida a audio mono a 16.000 Hz.
-- Licencia AGPL-3.0: es copyleft y, al tratarse de un servicio de red, impone obligaciones de liberación del código fuente a quien lo ofrezca como servicio. Conviene revisar las implicaciones antes de integrarlo en productos propietarios o de uso comercial cerrado.
-- El checkpoint de entrenamiento `.ckpt` es un pickle de PyTorch Lightning: cargarlo implica ejecutar código arbitrario, por lo que solo debería cargarse si se confía en el repositorio, tal como advierte el propio autor.
-- El repositorio no tiene descargas ni valoraciones, por lo que no existe validación independiente de la comunidad.
-- No se documentan versiones cuantizadas, exportaciones a ONNX ni integraciones con runtimes de inferencia habituales.
-- La exactitud por fotograma publicada (`val_frame_acc` de 0,4795) es moderada y corresponde a una métrica interna; no debe interpretarse como una tasa de acierto de fronteras en producción.
-- No se publican mediciones de latencia ni de throughput, ni análisis de sesgo por acento, género, edad o tipo de micrófono.
+- Las metricas de validacion se calculan contra las propias alineaciones del modelo, no contra etiquetas de frontera humanas; la precision real de fronteras no esta cuantificada.
+- Las etiquetas de entrenamiento son pronunciaciones de diccionario de standard_g2p, no transcripciones de lo realmente pronunciado; el modelo alinea lo que se espera decir, no necesariamente lo que se dijo.
+- Solo se ha entrenado con 14,92 horas de FLEURS cjk; la cobertura de acentos, ruido y estilos de habla es limitada.
+- Los idiomas validados son cmn y yue; otros miembros del grupo cjk podrian alinear pero no se han probado.
+- No es un modelo generativo: no responde preguntas, no genera texto ni codigo, y no soporta tool calling.
+- Riesgo de alucinacion no aplica en el sentido habitual, pero si puede producir alineaciones incorrectas cuando la secuencia de fonemas no coincide con el audio.
+- Licencia AGPL-3.0: el uso comercial exige cumplir las obligaciones de copyleft del software, lo que puede ser restrictivo para productos propietarios.
+- El checkpoint de entrenamiento se distribuye como pickle de PyTorch Lightning; debe cargarse solo si se confia en el repositorio, por el riesgo de ejecucion de codigo arbitrario.
+- No se documentan sesgos especificos, pero el corpus FLEURS puede introducir sesgos de dominio (lectura de frases, condiciones de estudio).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Tabahi/mbfa-cjk
-- Código de inferencia y entrenamiento (p4mbfa): https://github.com/tabahi/bfa_models
-- standard_g2p / CharsiuG2P: https://github.com/tabahi/CharsiuG2P
-- Perfil de GitHub del autor: https://github.com/tabahi
-- Dataset de entrenamiento: https://huggingface.co/datasets/google/fleurs
-- Resultados de la búsqueda web: no se han encontrado enlaces técnicos relevantes sobre este modelo; los resultados devueltos correspondían a contenido no relacionado (perfiles de redes sociales y canales de vídeo) y no se incluyen por no ser fuentes verificables sobre el modelo.
+- Codigo de inferencia y entrenamiento (p4mbfa): https://github.com/tabahi/bfa_models
+- Proyecto standard_g2p: https://github.com/tabahi/Standard-G2P
+- Dataset de entrenamiento FLEURS: https://huggingface.co/datasets/google/fleurs
+- DOI del modelo: 10.57967/hf/12104

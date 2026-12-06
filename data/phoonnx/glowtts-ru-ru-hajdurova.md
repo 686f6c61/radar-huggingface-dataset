@@ -2,88 +2,93 @@
 
 ## Resumen
 
-`glowtts-ru-ru-hajdurova` es un modelo de sintesis de voz (text-to-speech) en ruso, publicado por el usuario Phoonnx en Hugging Face. Se trata de una extraccion de una carpeta concreta (`ru-ru-hajdurova`) del repositorio agregado `Phoonnx/phoonnx-glowtts`, que empaqueta varias voces del sistema Larynx en formato ONNX para su uso con la libreria `phoonnx`. El modelo corresponde a la voz "hajdurova" del proyecto Larynx, un conjunto de voces TTS de codigo abierto desarrollado originalmente en el ecosistema Mycroft.
+GlowTTS-ru-RU-Hajdurova es un modelo de sintesis de voz (text-to-speech) en ruso, empaquetado en formato ONNX por Phoonnx a partir de un modelo original de Rhasspy perteneciente al proyecto Larynx. El modelo toma fonemas del idioma ruso en notacion IPA generados por el fonemizador gruut y produce un espectrograma que posteriormente convierte en audio mediante el vocoder HiFi-GAN multi-VCTK small. No se trata de un modelo de lenguaje generativo, sino de un sistema acustico especializado en la conversion de texto a voz para una unica voz y un unico idioma.
 
-La relevancia de esta ficha es limitada: el repositorio tiene 0 descargas y 0 likes, un tamano de 0.1 GB y una model card minima que no documenta arquitectura, datos de entrenamiento ni resultados. La informacion disponible se reduce a metadatos de Hugging Face y a la referencia al repositorio de origen. Por tanto, la mayor parte de los campos tecnicos se marcan como "no disponible" y las secciones de capacidades, benchmarks y hardware se construyen a partir de lo que se puede inferir de la familia GlowTTS y del formato ONNX, sin atribuir datos no verificados al modelo.
+La relevancia de este modelo reside en su empaquetado: Phoonnx lo distribuye como un artefacto ONNX listo para ejecutarse en Python y en el ecosistema OVOS (Open Voice OS), lo que simplifica su integracion en asistentes de voz y aplicaciones de sintesis sin requerir el stack original de entrenamiento. El repositorio ocupa aproximadamente 0,1 GB, lo que indica un modelo compacto orientado a inferencia en CPU o GPU de gama baja.
 
-La ficha se dirige a desarrolladores que evalúen rapidamente si esta voz encaja en un pipeline TTS en ruso. La conclusion practica es que se trata de un artefacto de empaquetado para inferencia ONNX, no de un modelo con documentacion tecnica propia, y que su uso comercial queda condicionado por una licencia `other` sin texto asociado en la model card.
+La ficha se basa exclusivamente en la model card publicada por Phoonnx. No se dispone de informacion sobre el proceso de entrenamiento, el numero de parametros, los datos utilizados ni los resultados de benchmarks, por lo que esos apartados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (TTS no autorregresivo basado en normalizing flows; inferido del nombre y de la familia Larynx) |
+| Arquitectura | Glow-TTS (modelo acustico normalizing flow) con vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (en TTS, la longitud se refiere a la secuencia de fonemas de entrada, no a un contexto de tokens) |
-| Tipos de cuantizacion | no disponible; el artefacto se distribuye en ONNX, formato que admite cuantizacion posterior pero no se documenta ninguna |
-| Idiomas soportados | ruso (por el identificador `ru-ru`) |
-| Licencia | `other` (la model card no especifica el texto de la licencia para esta carpeta) |
-| Formato de pesos | ONNX (libreria `phoonnx`) |
-| Tamano del repositorio | 0.1 GB |
-| Pipeline declarado | text-to-speech |
-| Voice ID de phoonnx | `larynx/ru-ru-hajdurova-glow_tts` |
-| Fecha de creacion | 2026-11-14 |
-| Fecha de actualizacion | 2026-11-14 |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes) |
+| Idiomas soportados | ruso (ru-RU) |
+| Licencia | other (sin licencia registrada; consultar el release upstream) |
+| Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Vocoder | hifigan-multi-vctk-small |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna, el numero de parametros, los datos de entrenamiento, el numero de tokens o el proceso de alineacion y entrenamiento. El nombre del modelo y la referencia a `phoonnx-glowtts` indican que se trata de una voz de la familia GlowTTS, un modelo TTS no autorregresivo que emplea normalizing flows para modelar la duracion y la conversion de fonemas a mel-espectrogramas, seguido habitualmente de un vocoder para generar la forma de onda. Esta descripcion es una inferencia a partir de la familia de modelos, no un dato documentado en el repositorio.
+El modelo sigue la arquitectura Glow-TTS, un modelo acustico basado en normalizing flows que aprende una correspondencia alineada entre secuencias de fonemas y espectrogramas mel sin necesidad de un alineador externo explicito, gracias a su mecanismo de busqueda de alineamiento monotono. La salida del modelo es un espectrograma que se convierte en forma de onda mediante el vocoder HiFi-GAN multi-VCTK small, descargado automaticamente por phoonnx junto con la voz.
 
-El modelo se distribuye como artefacto ONNX para la libreria `phoonnx`, un runtime de sintesis de voz del ecosistema TigreGotico. Los ficheros conservan las rutas del repositorio agregado `Phoonnx/phoonnx-glowtts`, lo que sugiere que esta publicacion es una extraccion de una carpeta para facilitar su descarga y uso individual, sin reentrenamiento ni modificacion documentada de los pesos.
+El modelo original procede del proyecto Larynx de Rhasspy (release v1.0, archivo `ru-ru_hajdurova-glow_tts.tar.gz`). Phoonnx lo ha convertido a ONNX y lo ha integrado en su libreria de sintesis. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el hablante concreto (la denominacion "hajdurova" sugiere un nombre de voz, pero no se detalla), ni sobre el uso de tecnicas de ajuste como RLHF o DPO, que no aplican a este tipo de modelo.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en ruso a partir de texto de entrada.
-- Integracion con la libreria `phoonnx` mediante el voice ID `larynx/ru-ru-hajdurova-glow_tts`.
-- Inferencia en formato ONNX, apta para despliegue con runtimes ONNX en CPU o GPU.
-- Voz identificada como "hajdurova", procedente del conjunto de voces Larynx.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelos de lenguaje.
-- No se documentan capacidades multimodales, clonacion de voz, control de emocion ni SSML.
-- No se documenta soporte multilingue mas alla del ruso.
+- Sintesis de voz en ruso (ru-RU) a partir de texto escrito.
+- Conversion de texto a fonemas IPA mediante el fonemizador gruut integrado en scriptconv.
+- Generacion de espectrogramas mel y sintesis de audio WAV mediante el vocoder HiFi-GAN.
+- Integracion en Python a traves de `phoonnx.model_manager.TTSModelManager`.
+- Integracion en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Una unica voz identificada como `larynx/ru-ru-hajdurova-glow_tts`.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Lectura de articulos y noticias en ruso: el modelo convierte texto plano en audio para aplicaciones de accesibilidad o de consumo de contenido, usando la voz "hajdurova" como una de las opciones disponibles del catalogo Larynx.
-- Asistentes de voz para aplicaciones en ruso: al exponerse como voice ID dentro de `phoonnx`, puede integrarse en un pipeline de asistente que seleccione la voz segun el idioma detectado.
-- Generacion de audiolibros o narracion por lotes: el formato ONNX permite ejecutar la sintesis en servidores sin GPU dedicada y procesar grandes volumenes de texto de forma offline.
-- Sistemas de aviso y anuncios automatizados en ruso: por ejemplo, locuciones para transporte publico, comercio o telefonia, donde se requiere una voz consistente y un despliegue ligero.
-- Pruebas de integracion en pipelines TTS: util para desarrolladores que evaluan `phoonnx` como runtime y necesitan una voz rusa de referencia del repositorio agregado.
-- Prototipado de interfaces de voz en entornos de investigacion: el tamano reducido del repositorio (0.1 GB) facilita su descarga y ejecucion en maquinas de desarrollo.
+- Asistentes de voz en ruso: el modelo puede integrarse en OVOS como modulo TTS para leer respuestas del asistente, seleccionando la voz mediante la configuracion de `mycroft.conf`.
+- Lectura de notificaciones y alertas: en aplicaciones de escritorio o domotica que necesiten anunciar eventos en ruso, el modelo genera audio WAV de forma local sin depender de servicios en la nube.
+- Accesibilidad: conversion de texto a voz para personas con discapacidad visual que consuman contenido en ruso, aprovechando la ejecucion local y el reducido tamano del modelo (0,1 GB).
+- Generacion de audiolibros o podcasts automatizados: sintesis por lotes de parrafos en ruso, concatenando los WAV generados por cada frase.
+- Pruebas de integracion en pipelines de CI: al ser un artefacto ONNX pequeno, puede desplegarse en contenedores ligeros para validar flujos de TTS en pruebas automatizadas.
+- Prototipado de interfaces conversacionales en ruso: desarrolladores que necesiten una voz rapida y local para demos o pruebas de usabilidad sin coste de API.
+- Educacion de idiomas: generacion de pronunciaciones de referencia en ruso a partir de texto, usando la conversion a fonemas IPA de gruut.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad (MOS, MCD, WER), latencia ni throughput, y no se dispone de comparaciones con otras voces del catalogo Larynx o de otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repositorio (0.1 GB) sugiere un modelo pequeno que probablemente cabe en memoria de CPU, pero no se documenta el consumo real.
-- GPU recomendadas: no disponibles. Al ser un artefacto ONNX de un modelo TTS de la familia GlowTTS, es esperable que funcione en CPU y en GPU consumer, pero no hay datos publicados que lo confirmen.
-- Compatibilidad con GPU consumer: no confirmada por el autor.
-- Opciones de despliegue: runtime `phoonnx` (libreria declarada); al estar en ONNX, podria ejecutarse con ONNX Runtime, aunque no se documenta ninguna integracion adicional.
+- VRAM estimada: no disponible. El repositorio ocupa 0,1 GB, por lo que la inferencia deberia caber en GPU consumer con pocos GB de VRAM, pero no se documenta una cifra concreta.
+- GPU recomendadas: no disponible. Por el tamano del artefacto, es plausible su ejecucion en CPU y en GPUs de gama baja, pero no se confirma en la model card.
+- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio, aunque no se especifica.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de otras voces del catalogo Larynx ni de sistemas TTS alternativos en ruso, y no se dispone de metricas para establecer una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto |
 |---|---|---|---|---|---|
-| glowtts-ru-ru-hajdurova | no disponible | no aplica | other | ONNX | Hugging Face, 0 descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| glowtts-ru-ru-hajdurova (este) | Glow-TTS + HiFi-GAN | ru-RU | ONNX | other (sin registrar) | no aplica |
+| Otras voces Glow-TTS de la coleccion Phoonnx | Glow-TTS + HiFi-GAN | varios | ONNX | variable | no aplica |
+| Modelos TTS de Rhasspy Larynx originales | Glow-TTS | varios | tar.gz (stack Larynx) | variable | no aplica |
+
+No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de los modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la licencia concreta de esta carpeta: indica `other` y remite al repositorio de origen, por lo que el uso comercial requiere verificar los terminos del proyecto Larynx y del repositorio `Phoonnx/phoonnx-glowtts`.
-- No hay informacion sobre sesgos, calidad de la voz, cobertura fonetica ni comportamiento ante texto fuera de dominio.
-- No se documentan limitaciones de longitud de entrada ni de manejo de numeros, siglas o caracteres especiales.
-- Al ser un modelo TTS, puede producir pronunciaciones incorrectas en palabras ambiguas o nombres propios; no hay evaluacion publicada que lo cuantifique.
-- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el mismo dia, lo que indica que no ha pasado por una validacion comunitaria.
-- No se documenta el vocoder ni el pipeline completo de audio; el artefacto podria requerir componentes adicionales del repositorio de origen para generar la forma de onda final.
-- No se debe asumir soporte de otros idiomas distintos del ruso.
+- Modelo mono-idioma: solo sintetiza ruso (ru-RU); el texto en otros idiomas no se procesara correctamente.
+- Una unica voz: no hay seleccion de hablante ni control de estilo mas alla de la voz `hajdurova`.
+- Licencia sin registrar: la model card indica explicitamente que no hay licencia registrada y recomienda consultar el release upstream antes de usarlo. El uso comercial no esta garantizado.
+- Dependencia del front-end gruut: la calidad de la sintesis depende de la correcta fonemizacion del texto de entrada; errores en la normalizacion afectan al audio.
+- Riesgo de artefactos acusticos: como todo modelo TTS basado en Glow-TTS con vocoder HiFi-GAN, puede producir pronunciaciones imprecisas en palabras poco frecuentes o nombres propios.
+- Sin informacion de sesgos: no se documentan sesgos del hablante ni caracteristicas del dataset de entrenamiento.
+- Sin datos de rendimiento: no hay benchmarks publicados que permitan estimar la calidad objetiva (MOS, WER) frente a alternativas.
+- Fecha de creacion futura en los metadatos (2026): conviene verificar la vigencia del repositorio antes de integrarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-ru-ru-hajdurova
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Vocoder HiFi-GAN multi-VCTK small: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Release upstream de Rhasspy Larynx v1.0: https://github.com/rhasspy/larynx/releases/download/v1.0/ru-ru_hajdurova-glow_tts.tar.gz

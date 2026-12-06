@@ -2,117 +2,127 @@
 
 ## Resumen
 
-MiDashengLM-7B 국악 (kculture) es un ajuste fino mediante LoRA del modelo de audio-lenguaje MiDashengLM-7B de Xiaomi (mispeech), especializado en música tradicional coreana (국악, gugak). Lo desarrolla el usuario xriverAI y resuelve un problema concreto: los modelos de audio generalistas rinden muy mal en dominios musicales específicos, y este ajuste les aporta capacidad de describir, clasificar y responder preguntas sobre piezas de música tradicional coreana.
+MiDashengLM-7B 국악 (midashenglm-7b-kculture) es un modelo de lenguaje audio-texto desarrollado por xriverAI mediante ajuste fino con LoRA sobre el modelo base mispeech/midashenglm-7b-0804-bf16, creado originalmente por Xiaomi Research. El modelo está especializado en el análisis de música tradicional coreana (국악, gugak): recibe como entrada fragmentos de audio de hasta 30 segundos y genera descripciones, clasificaciones y respuestas en coreano e inglés sobre instrumentos, género, región del folclore, intérprete, ritmo (장단), tonalidad (조), tempo y letra.
 
-El modelo parte de una arquitectura de audio-lenguaje que combina un codificador de audio con un LLM de ~7B parámetros (8.281.739.904 parámetros totales según los pesos en safetensors). Se distribuye como modelo completo con los pesos LoRA ya fusionados en el modelo base, de modo que puede cargarse directamente sin necesidad de aplicar el adaptador por separado. El contexto y la arquitectura interna heredan las del modelo base MiDashengLM, orientado a comprensión de audio general con descripciones ("general audio captions").
+El modelo resuelve un problema concreto: los modelos de audio generalistas tienen un rendimiento muy bajo en música tradicional coreana. Según la propia model card, el modelo base obtiene un 0,00 de precisión en clasificación de género y un 0,35 en identificación de región sobre este dominio, mientras que esta versión ajustada alcanza 58,50 y 86,51 respectivamente. La relevancia actual reside en que demuestra que un ajuste LoRA ligero (rank 32, una época) sobre un modelo de audio generalista puede transformar por completo su comportamiento en un dominio cultural específico y de nicho.
 
-Es relevante ahora porque demuestra que un ajuste LoRA ligero (rank 32, una época) sobre un corpus de ~35.000 clips de música tradicional puede multiplicar el rendimiento en tareas de dominio (por ejemplo, FENSE en captioning inglés pasa de 17,11 a 46,91), y porque publica una evaluación comparativa explícita frente al modelo base. Su alcance es deliberadamente estrecho: audio de música coreana tradicional, con salidas en coreano e inglés.
+Arquitectura y tamaño: el modelo cuenta con 8.281.739.904 parámetros totales (aproximadamente 8,3 mil millones) y se distribuye en formato safetensors con un repositorio de 16,6 GB. Los pesos LoRA están fusionados con el modelo base, por lo que puede cargarse directamente sin necesidad del modelo original. La longitud de contexto no está especificada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Audio-lenguaje (codificador de audio + LLM); detalles internos del backbone no disponibles en la información proporcionada |
-| Parametros totales | 8.281.739.904 |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; el autor no documenta cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | coreano (ko), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers, requiere `trust_remote_code=True`) |
+| Arquitectura | Modelo de lenguaje audio-texto basado en transformer (MiDashengLM), ajustado con LoRA y fusionado |
+| Parametros totales | 8.281.739.904 (aproximadamente 8,3 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en bf16; no se documentan otras cuantizaciones) |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | Safetensors (transformers, con trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste LoRA del base `mispeech/midashenglm-7b-0804-bf16`, un modelo de audio-lenguaje de Xiaomi presentado en el paper "MiDashengLM: Efficient Audio Understanding with General Audio Captions" (arXiv:2508.03983). La arquitectura exacta del backbone (tipo de codificador de audio, transformer del LLM, mecanismos de atención) no se detalla en la información proporcionada; lo que sí se indica es que procesa audio a 16 kHz mono de hasta 30 segundos y genera texto.
+El modelo hereda la arquitectura de MiDashengLM, un modelo de comprensión de audio que combina un codificador de audio con un modelo de lenguaje para generar descripciones de audio generales. Sobre esta base, xriverAI aplicó un ajuste fino con LoRA de rango 32 y alpha 32, con una tasa de aprendizaje de 1e-4, una sola época y un tamaño de lote de 8. Los pesos LoRA resultantes se fusionaron con el modelo base, de modo que el artefacto publicado es un modelo completo listo para usar.
 
-El entrenamiento consistió en un LoRA de rank 32 y alpha 32, con tasa de aprendizaje 1e-4, una sola época y tamaño de lote 8, sobre un corpus de aproximadamente 35.000 clips de música tradicional coreana (sumando entrenamiento y evaluación), en formato 16 kHz mono con duración máxima de 30 segundos. Los pesos LoRA se fusionaron posteriormente en el modelo base, por lo que el repositorio contiene un modelo completo listo para cargar. No se documenta en la información disponible el uso de RLHF, DPO ni otras etapas de alineación adicionales sobre el ajuste.
+Los datos de entrenamiento consisten en fuentes de audio de música tradicional coreana: aproximadamente 35.000 pistas entre entrenamiento y evaluación, en formato de 16 kHz, mono y con una duración máxima de 30 segundos por fragmento. La model card no detalla la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; tampoco se especifica el número total de tokens de entrenamiento. La innovación principal no es arquitectónica sino metodológica: demuestra que un ajuste LoRA de bajo coste sobre un modelo de audio generalista basta para especializarlo en un dominio cultural concreto con mejoras muy sustanciales en todas las tareas evaluadas.
 
 ## Capacidades
 
-- Generación de descripciones (captioning) de piezas musicales en coreano e inglés.
-- Clasificación de instrumento musical, género, sexo del intérprete vocal y región de origen de la canción folclórica.
-- Respuesta a preguntas de opción múltiple y de formato abierto sobre la pieza (장단 jangdan, 조 jo, velocidad, ambiente).
-- Transcripción de letras cantadas (reconocimiento de voz aplicado a canto).
+- Generación de texto descriptivo (captioning) sobre audio musical, en coreano e inglés.
+- Clasificación de instrumentos musicales (por ejemplo, gayageum).
+- Clasificación de género musical.
+- Identificación de la región de origen de canciones folclóricas coreanas.
+- Reconocimiento del género del intérprete vocal.
+- Verificación e identificación de hablante.
 - Etiquetado de audio multiobjetivo (audio tagging).
-- Verificación e identificación de hablante/intérprete.
-- Procesamiento de audio de 1 a 30 segundos, en wav, flac, ogg o mp3 (m4a/aac requieren ffmpeg).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Capacidades de visión o audio general más allá de música: orientado específicamente a música tradicional coreana.
+- Respuesta a preguntas musicales de opción múltiple (Music QA).
+- Respuesta a preguntas abiertas sobre audio (Audio QA).
+- Transcripción de letras (reconocimiento automático de voz sobre canto).
+- Respuesta a preguntas específicas sobre ritmo (장단), tonalidad (조), tempo y atmósfera de la pieza.
+- Soporte de conversación multimodal audio-texto mediante plantilla de chat.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente multi-paso.
+- No se documenta modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- Catalogación de archivos de música tradicional: el modelo puede recibir cada clip de hasta 30 segundos y devolver instrumento, género y región, lo que permite etiquetar automáticamente fondos de archivo musical coreano con un coste muy inferior al etiquetado manual.
-- Descripción automatizada para plataformas de streaming o museos: genera captions en coreano e inglés que pueden mostrarse junto a cada pieza, aprovechando su FENSE de 68,11 en coreano y 46,91 en inglés frente al modelo base.
-- Asistencia a investigadores en etnomusicología: responde preguntas sobre jangdan, jo, velocidad y ambiente, sirviendo como primer filtro o herramienta de exploración sobre grandes colecciones.
-- Transcripción de letras para subtitulado o karaoke: la tarea de ASR sobre canto alcanza un CER de 39,45 frente a 137,21 del base, lo que la hace viable como borrador que un humano revisa.
-- Enriquecimiento de metadatos en pipelines de gestión de derechos: clasificación de género e instrumento para agrupar y detectar duplicados en catálogos de sellos discográficos.
-- Generación de fichas descriptivas combinando análisis y redacción: el autor documenta un flujo en el que este modelo analiza el audio y pasa los resultados a un LLM de texto (Gemma 4) para redactar la caption final, útil cuando se quiere un texto más elaborado.
-- Clasificación de voces por sexo y verificación de intérprete en estudios de música tradicional, con precisiones de 96,76 y 87,10 respectivamente en la evaluación del autor.
+- Catalogación automatizada de archivos de música tradicional coreana: el modelo puede procesar fragmentos de hasta 30 segundos y generar etiquetas de instrumento, género y región, lo que permite indexar grandes fonotecas sin intervención manual. Es adecuado porque las métricas de clasificación en este dominio superan el 58 % en género y el 86 % en región, frente a valores cercanos a cero del modelo base.
+
+- Generación de descripciones para plataformas de streaming o archivos culturales: a partir del análisis del audio, el modelo produce captions en coreano e inglés que pueden acompañar a cada pista. La model card incluye un flujo de ejemplo en el que el análisis de este modelo se pasa a Gemma 4 para redactar la caption final, lo que indica que el modelo está pensado como componente de un pipeline más amplio.
+
+- Investigación musicológica asistida: el modelo responde preguntas sobre 장단, 조, tempo y atmósfera, lo que puede servir de apoyo a investigadores que necesiten una primera clasificación rápida de grabaciones antes de un análisis manual detallado.
+
+- Transcripción de letras de canciones tradicionales: la tarea de ASR sobre canto obtiene un CER de 39,45 frente a 137,21 del modelo base, lo que lo hace útil para digitalizar repertorios vocales y generar subtítulos o transcripciones aproximadas.
+
+- Preservación y divulgación del patrimonio cultural: la identificación de región y de género del intérprete permite enriquecer fichas de archivo y facilitar búsquedas por procedencia geográfica o tipo de voz, algo relevante para museos, universidades y organismos culturales.
+
+- Docencia y aplicaciones educativas: el modelo puede emplearse en herramientas que expliquen al usuario qué instrumento suena o a qué región pertenece una melodía, con respuestas en coreano o inglés según el público.
+
+- Moderación y organización de contenido generado por usuarios: en plataformas que reciban subidas de audio, el modelo puede clasificar automáticamente si una pieza pertenece al repertorio de música tradicional coreana y etiquetarla en consecuencia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando el modelo base sin ajuste frente a este modelo sobre el corpus de música tradicional coreana:
+Resultados publicados en la model card, comparando el modelo base sin ajuste (zero-shot) con esta versión ajustada. La evaluación sigue el código del paper de MiDashengLM; la métrica FENSE en coreano emplea un modelo de frases multilingüe.
 
 | Tarea | Métrica | MiDashengLM-7B (base) | Este modelo |
 |---|---|---|---|
-| Music captioning (inglés) | FENSE | 17,11 | 46,91 |
-| Music captioning (coreano) | FENSE | 41,56 | 68,11 |
-| Clasificación de instrumento | ACC | 0,90 | 86,20 |
-| Clasificación de género | ACC | 0,00 | 58,50 |
+| Music Captioning (inglés) | FENSE | 17,11 | 46,91 |
+| Music Captioning (coreano) | FENSE | 41,56 | 68,11 |
+| Clasificación de instrumento musical | ACC | 0,90 | 86,20 |
+| Clasificación de género musical | ACC | 0,00 | 58,50 |
 | Music QA (opción múltiple) | ACC | 37,30 | 68,90 |
-| Audio tagging multiobjetivo | mAP | 39,61 | 51,33 |
-| Reconocimiento de sexo | ACC | 89,88 | 96,76 |
+| Audio Tagging (multiobjetivo) | mAP | 39,61 | 51,33 |
+| Reconocimiento de género del intérprete | ACC | 89,88 | 96,76 |
 | Verificación de hablante | ACC | 53,60 | 87,10 |
 | Identificación de región | ACC | 0,35 | 86,51 |
-| ASR de letras | CER | 137,21 | 39,45 |
+| ASR (letra) | CER | 137,21 | 39,45 |
 | Audio QA (abierto) | FENSE | 64,88 | 91,37 |
 
-El autor advierte que estas cifras se obtuvieron con su propio conjunto de evaluación y el mismo código que el paper, por lo que no son directamente comparables con los resultados publicados del modelo base en datasets estándar (MusicCaps, NSynth, FMA, MuChoMusic, FSD50K, VoxCeleb, AISHELL-2), que se listan en la model card como referencia.
+La model card incluye además una tabla de referencia con los resultados del modelo base sobre los conjuntos de datos del paper original (MusicCaps, NSynth, FMA, MuChoMusic, FSD50K, VoxCeleb, AISHELL-2, MusicQA). El propio autor advierte que esos datos no son directamente comparables con la tabla anterior porque proceden de conjuntos distintos.
 
-Throughput medido por el autor (audio de 30 s, 100 tokens nuevos, H200, bf16):
+Throughput medido con audio de 30 segundos, 100 tokens nuevos, en una GPU H200 con bf16:
 
 | Tamaño de lote | 1 | 8 | 64 | 512 |
 |---|---|---|---|---|
-| Muestras/segundo | 0,39 | 2,98 | 14,21 | 21,15 |
+| Muestras por segundo | 0,39 | 2,98 | 14,21 | 21,15 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 16 GB para el modelo en bf16, según indica el autor.
-- GPU recomendadas: H200 para el throughput medido; cualquier GPU con al menos 16 GB de VRAM para inferencia en bf16 (A100, H100, L40S, RTX 4090, RTX A6000).
-- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más (RTX 4090, RTX 4080 Super, RTX 3090/4090). No cabe en GPUs de 8-12 GB sin cuantización, y no se documentan cuantizaciones oficiales.
-- Despliegue: transformers con `AutoModelForCausalLM` y `AutoProcessor`, `trust_remote_code=True`, `torch_dtype=torch.bfloat16`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo; el autor usa vLLM únicamente para el LLM de texto auxiliar (Gemma 4) del ejemplo de captioning.
-- Latencia y throughput: 0,39 muestras/s con lote 1 y 21,15 muestras/s con lote 512 en H200, para clips de 30 s y 100 tokens generados.
-- El flujo de captioning con Gemma 4 31B requiere además unos 86 GB de VRAM para el servidor auxiliar.
+- VRAM estimada para inferencia: aproximadamente 16 GB según la model card (pesos en bf16). Con cuantización a 8 bits podría reducirse a unos 8-9 GB y a 4 bits a unos 5-6 GB, aunque el autor no documenta estas opciones.
+- GPU recomendadas: el rendimiento se midió en una NVIDIA H200. Para uso en producción se recomienda A100 (40/80 GB) o H100/H200.
+- Compatibilidad con GPU de consumo: con 16 GB en bf16 cabe en una RTX 4090 (24 GB) y en una RTX 4080 (16 GB) al límite. En GPUs de 8-12 GB sería necesario recurrir a cuantización, no documentada oficialmente.
+- Opciones de despliegue: la model card solo documenta el uso mediante transformers con trust_remote_code y AutoModelForCausalLM. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo. El flujo de ejemplo sí usa vLLM, pero únicamente para servir Gemma 4 como componente auxiliar del pipeline de captioning.
+- Latencia y throughput: 0,39 muestras por segundo con lote de 1 y 21,15 con lote de 512 en H200 (audio de 30 segundos, 100 tokens nuevos). El requisito de audio es de 16 kHz mono, con una duración máxima efectiva de 30 segundos (si el audio es más largo se recortan los primeros 30 segundos).
+- El pipeline de captioning completo con Gemma 4 31B requiere además unos 86 GB de VRAM para el servidor auxiliar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| xriverAI/midashenglm-7b-kculture | 8,28B | no disponible | Audio-lenguaje especializado en música tradicional coreana | Apache 2.0 |
-| mispeech/midashenglm-7b-0804-bf16 | ~7B (base) | no disponible | Audio-lenguaje general (captioning de audio) | Apache 2.0 |
-| google/gemma-4-31B-it | 31B | no disponible | LLM multimodal de texto (usado como auxiliar en el ejemplo del autor) | Gemma 4 License |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| xriverAI/midashenglm-7b-kculture | 8,3 mil millones | No disponible | Música tradicional coreana (audio-texto) | CC BY-SA 4.0 | Hugging Face |
+| mispeech/midashenglm-7b-0804-bf16 | 8,3 mil millones (aproximado) | No disponible | Comprensión de audio general | No disponible en la información proporcionada | Hugging Face |
+| Modelos de audio-texto generalistas de tamaño similar (Qwen-Audio, SALMONN, etc.) | Variable | Variable | Audio general, sin especialización en gugak | Variable | No disponible en la información proporcionada |
 
-La comparación directa más relevante es con el modelo base: este ajuste mejora de forma drástica en todas las tareas de dominio evaluadas, a costa de un rendimiento presumiblemente peor fuera del dominio de música tradicional coreana (no evaluado en la información disponible). No se dispone de comparaciones con otros modelos de audio-lenguaje especializados en música coreana.
+La comparación más directa y documentada es con el modelo base MiDashengLM-7B, del que este modelo hereda arquitectura y tamaño. La diferencia fundamental es el ajuste LoRA sobre música tradicional coreana, que mejora todas las tareas evaluadas en el dominio. No se dispone de datos de benchmarks que permitan comparar esta versión con otros modelos de audio-texto especializados en música, por lo que esa comparación se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo responde con letra y sexo del intérprete incluso en piezas instrumentales, según reconoce el autor.
-- Puede inventar nombres de escuelas o títulos de piezas en las captions (alucinación documentada por el autor).
-- Dominio muy estrecho: música tradicional coreana; el rendimiento en otros géneros o en audio general no está evaluado y probablemente sea inferior al del base.
-- Solo soporta coreano e inglés como idiomas de salida.
-- Audio limitado a 30 segundos; los clips más largos se truncan a los primeros 30 segundos.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar antes de usarlo en producción.
-- No se documentan cuantizaciones oficiales ni soporte de motores de inferencia de alto rendimiento distintos de transformers.
-- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento (audio y captions) no se distribuyen con el repositorio, por lo que la procedencia y los derechos del corpus no son verificables desde la información disponible.
-- El flujo de captioning documentado depende de un segundo modelo (Gemma 4 31B) con su propia licencia y requisitos de hardware.
+- El modelo tiende a responder con letra e información sobre el género del intérprete incluso en piezas puramente instrumentales, según reconoce el autor.
+- Puede inventar nombres de escuelas o estilos musicales y títulos de canciones que no se corresponden con la realidad (alucinación documentada en las captions).
+- La ventana de audio efectiva es de 30 segundos: los fragmentos más largos se recortan y se pierde el resto de la pieza.
+- El modelo está especializado en música tradicional coreana; su rendimiento fuera de ese dominio no se documenta y probablemente sea inferior al del modelo base.
+- Solo se declaran los idiomas coreano e inglés; no hay soporte documentado de castellano ni de otras lenguas.
+- La licencia CC BY-SA 4.0 permite uso comercial y modificación con atribución, pero obliga a redistribuir las obras derivadas bajo la misma licencia. Los datos de entrenamiento (audio y captions) no se incluyen en el repositorio.
+- El uso requiere trust_remote_code=True, lo que implica ejecutar código personalizado del autor; conviene revisarlo antes de desplegar en producción.
+- El flujo de captioning de ejemplo depende de Gemma 4, que se rige por su propia licencia (Gemma 4 License) y no por la CC BY-SA 4.0 del modelo principal.
+- La model card no documenta sesgos específicos ni evaluaciones de robustez fuera del dominio gugak.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xriverAI/midashenglm-7b-kculture
 - Modelo base: https://huggingface.co/mispeech/midashenglm-7b-0804-bf16
-- Paper MiDashengLM: https://arxiv.org/abs/2508.03983
-- Paper FENSE: https://arxiv.org/abs/2110.04684
-- Repositorio GitHub: https://github.com/xiaomi-research/dasheng-lm
-- Gemma 4 (modelo auxiliar del ejemplo): https://huggingface.co/google/gemma-4-31B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Paper de MiDashengLM: https://arxiv.org/abs/2508.03983
+- Paper de la métrica FENSE: https://arxiv.org/abs/2110.04684
+- Repositorio GitHub de Xiaomi Research: https://github.com/xiaomi-research/dasheng-lm
+- Gemma 4 (usado en el ejemplo de captioning): https://huggingface.co/google/gemma-4-31B-it
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/deed.ko

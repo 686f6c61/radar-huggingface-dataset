@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 91,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": 35212875824,
   "parameters_human": "35.21B",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "shotshot.ai — Turn 3D models into product images and videos",
-      "url": "https://shotshot.ai/en",
-      "snippet": "An AI visual creation workspace for product designers and brand teams. Use 3D model views as references, generate images and …"
-    },
-    {
-      "title": "Free AI 3D Model Generator - MeshGPT",
-      "url": "https://meshgpt.io/",
-      "snippet": "Generate game-ready assets, stylized characters, product prototypes, and printable meshes with advanced AI. From anime …"
-    },
-    {
-      "title": "hitem3d — AI 3D Model Generator for Real Work",
-      "url": "https://hitem3d.online/",
-      "snippet": "hitem3d turns prompts and images into detailed, editable, print-ready 3D models for makers, designers, creators, and real-world …"
-    },
-    {
-      "title": "Fast 3D — AI 3D Model Generator | Text to 3D & Image to 3D in …",
-      "url": "https://www.fast3d.org/en",
-      "snippet": "Fast 3D is the fast AI 3D model generator that turns text prompts or images into fully-textured, production-ready 3D models in ~10 …"
-    },
-    {
-      "title": "AI 3D Model Generator: Create 3D from Text & Images | Meshy",
-      "url": "https://www.meshy.ai/",
-      "snippet": "Meshy's AI 3D model generator turns text and images into production-ready 3D models in 20-30 seconds. Export to FBX, OBJ, GLB, …"
-    }
-  ]
+  "sources": []
 }

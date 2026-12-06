@@ -2,91 +2,95 @@
 
 ## Resumen
 
-`Phoonnx/coqui-vits-de-thorsten-vits` es un modelo de síntesis de voz (text-to-speech) en alemán derivado de la familia Coqui VITS, empaquetado en formato ONNX para su uso con la librería [phoonnx](https://github.com/TigreGotico/phoonnx). Lo publica el usuario Phoonnx como un subconjunto extraído del repositorio agregador `Phoonnx/phoonnx-coqui-vits`, conservando la ruta interna `de-thorsten-vits`. No se trata de un modelo entrenado desde cero por el autor, sino de una conversión y redistribución de un checkpoint VITS de Coqui entrenado sobre la voz "Thorsten".
+El modelo `coqui-vits-de-thorsten-vits`, publicado por el usuario Phoonnx en Hugging Face, es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, originalmente desarrollado por Coqui a partir de su toolkit TTS (version 0.7.0). Phoonnx lo ha empaquetado en formato ONNX para su uso con su propia libreria de inferencia `phoonnx`, lo que permite ejecutar el modelo sin depender del framework original de Coqui. El modelo sintetiza voz en aleman (`de`) a partir de texto normalizado y fonemas IPA generados mediante el fonemizador gruut.
 
-La relevancia de esta ficha es acotada: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, el repositorio pesa aproximadamente 0,1 GB y la model card es mínima, limitándose a declarar la licencia y el identificador de voz. No se documentan parámetros, arquitectura detallada, datos de entrenamiento ni métricas de evaluación.
+La relevancia de esta ficha es practica: se trata de un artefacto de despliegue, no de un modelo entrenado desde cero por Phoonnx. El interes reside en que permite integrar un TTS aleman de calidad en entornos Python y en el ecosistema OVOS (Open Voice OS) mediante un plugin especifico, con una licencia Apache 2.0 declarada por el upstream. El repositorio ocupa aproximadamente 0,1 GB y acumula 82 descargas en el momento de la consulta.
 
-La licencia declarada es Apache-2.0, heredada del repositorio de origen según indica la propia model card. Al ser un modelo VITS, se espera una arquitectura de síntesis extremo a extremo con generador adversarial condicionado por texto, pero los detalles concretos (número de parámetros, tasa de muestreo, tamaño de vocabulario fonético) no están disponibles en la información proporcionada.
+No se dispone de informacion publica sobre el numero de parametros, la longitud de contexto (concepto poco aplicable a TTS) ni los datos exactos de entrenamiento del modelo original. Esta ficha refleja unicamente lo documentado en la model card y en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coqui VITS (text-to-speech extremo a extremo), exportado a ONNX |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS; entrada limitada por la longitud del texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | alemán (según identificador `de-thorsten-vits` y la model card) |
-| Licencia | Apache-2.0 |
+| Longitud de contexto | no aplica (modelo TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos exportados a ONNX) |
+| Idiomas soportados | aleman (`de`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Libreria de inferencia | phoonnx (Python) |
 | Tamano del repositorio | ~0,1 GB |
 | Pipeline | text-to-speech |
-| Libreria | phoonnx |
-| Voz / identificador | `coqui/de-thorsten-vits` |
-| Fecha de creacion | 2026-11-14 |
-| Descargas / likes | 0 / 0 |
+| Autor upstream | Coqui |
+| Version upstream | TTS v0.7.0 (`tts_models--de--thorsten--vits`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Coqui VITS, un modelo de síntesis de voz condicional de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial durante el entrenamiento. Esta familia de modelos genera波形 de audio directamente a partir de texto sin necesidad de un vocoder externo en cascada, lo que simplifica el despliegue. El checkpoint aquí publicado se distribuye en formato ONNX, lo que permite inferencia portable sin depender del framework original de Coqui.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un decoder de audio HiFi-GAN, entrenados de forma adversarial junto con un discriminador multi-periodo. El resultado es un modelo que genera waveform directamente a partir de fonemas, sin necesidad de un vocoder separado en inferencia. Esta ficha no incluye detalles sobre el numero de tokens de audio, la composicion del dataset Thorsten ni si hubo ajuste con RLHF, ya que la model card no los proporciona.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplicable en TTS) ni innovaciones técnicas específicas más allá de la conversión a ONNX. La model card únicamente referencia el repositorio origen `Phoonnx/phoonnx-coqui-vits` y la carpeta `de-thorsten-vits`, e indica que la licencia es la que registra el repositorio fuente (Apache-2.0). El nombre "Thorsten" sugiere el uso del corpus de voz alemana Thorsten, pero este dato no se confirma explícitamente en la información proporcionada.
+El empaquetado de Phoonnx convierte los pesos originales de Coqui a ONNX y delega la normalizacion de texto y la fonemizacion en la libreria `scriptconv`, usando el fonemizador `GruutPhonemizer` del modulo `scriptconv.phonemizers.mul` (extra `scriptconv[gruut]`). El modelo upstream `de-thorsten-vits` forma parte del catalogo de voces de Coqui TTS y esta asociado al corpus Thorsten, un dataset de voz alemana de dominio publico ampliamente usado en TTS. No se documentan innovaciones adicionales como decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en alemán.
-- Generación de audio en formato estándar mediante inferencia ONNX.
-- Integración con la librería phoonnx a través del identificador de voz `coqui/de-thorsten-vits`.
-- Ejecución portable en entornos que soporten ONNX Runtime (CPU y GPU).
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, multilingüismo ni tool calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Sintesis de voz en aleman a partir de texto plano, con salida en formato WAV mediante `voice.synthesize_wav`.
+- Fonemizacion automatica de entrada mediante gruut (IPA), lo que abstrae al usuario de la conversion texto-fonema.
+- Integracion con el ecosistema OVOS a traves del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecucion en Python puro mediante la libreria `phoonnx`, sin dependencia del framework Coqui TTS en tiempo de inferencia.
+- Formato ONNX, lo que facilita el despliegue en entornos con runtime ONNX y potencialmente en CPU.
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
+- Capacidad multilingue limitada a un unico idioma (`de`); no se documentan otras voces en este repositorio.
 
 ## Casos de uso
 
-- Síntesis de voz para asistentes en alemán: el modelo puede generar locuciones a partir de texto en aplicaciones de lectura en voz alta o asistentes conversacionales, aprovechando su formato ONNX para despliegue ligero.
-- Generación de audiolibros y contenido narrado: al ser un modelo VITS de un solo hablante, es adecuado para narración consistente de textos largos en alemán, troceando la entrada en fragmentos.
-- Accesibilidad web: integración en sitios o aplicaciones para leer contenido en voz alta a usuarios con discapacidad visual, con inferencia local vía ONNX Runtime.
-- Prototipado de interfaces de voz: al pesar ~0,1 GB, permite iterar rápidamente en entornos de desarrollo sin infraestructura pesada.
-- Sistemas embebidos y edge computing: la exportación ONNX y el tamaño reducido facilitan su ejecución en dispositivos con recursos limitados.
-- Pruebas de integración con phoonnx: sirve como voz de referencia para validar pipelines de TTS dentro del ecosistema phoonnx antes de desplegar otras voces.
+- Asistentes de voz en aleman sobre OVOS: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar la voz `coqui/de-thorsten-vits` en `mycroft.conf` para que un asistente domestico responda en aleman sin infraestructura adicional.
+- Lectura de articulos y documentos: integracion en pipelines de Python que convierten texto a WAV con `voice.synthesize_wav`, adecuado para generar audiolibros o versiones accesibles de contenido escrito en aleman.
+- Sistemas de anuncios automatizados: generacion de locuciones para transporte publico, aeropuertos o comercios donde se requiere una voz alemana consistente y de baja latencia en CPU.
+- Pruebas de integracion continua para TTS: al ser un artefacto ONNX pequeno (~0,1 GB), es viable incluirlo en tests automatizados que verifiquen la sintesis sin depender de servicios en la nube.
+- Prototipado de interfaces conversacionales en aleman: desarrolladores que necesitan una voz local para validar flujos de dialogo antes de invertir en modelos comerciales.
+- Educacion de idiomas: generacion de ejemplos de pronunciacion alemana a partir de frases de texto, con control sobre el texto de entrada y salida WAV reproducible.
+- Despliegue en dispositivos con recursos limitados: el formato ONNX y el tamano reducido permiten ejecucion en entornos sin GPU dedicada, aunque no se publican cifras de latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamaño del repositorio (~0,1 GB) se espera un consumo muy bajo, probablemente inferior a 1 GB, pero no se confirma.
-- GPU recomendadas: no disponible. Cualquier GPU con soporte de ONNX Runtime (CUDA o ROCm) debería poder ejecutarlo; también es viable en CPU.
-- Compatibilidad con GPU de consumo: probablemente sí en la mayoría de tarjetas consumer modernas, dado el tamaño reducido, aunque no hay confirmación oficial.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU) y la librería phoonnx. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio pesa ~0,1 GB, por lo que la huella de memoria es reducida y probablemente ejecutable en CPU.
+- GPU recomendadas: no documentadas. Por el tamano del artefacto, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria suficiente, pero no hay cifras oficiales.
+- Cabe en GPU consumer: si, segun el tamano del repositorio, aunque no se confirma con datos de rendimiento.
+- Opciones de despliegue: libreria `phoonnx` (Python), runtime ONNX, plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Phoonnx/coqui-vits-de-thorsten-vits | Coqui VITS | Alemán | ~0,1 GB (repo) | Apache-2.0 | ONNX | Hugging Face |
-| Coqui TTS (family) | VITS / otros | Multilingüe | Variable | MPL-2.0 / Apache-2.0 según checkpoint | PyTorch / ONNX | Coqui / HF |
-| Piper (rhasspy) | VITS | Multilingüe | Decenas de MB | MIT / varias | ONNX | GitHub / HF |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| coqui-vits-de-thorsten-vits (este) | VITS | de | Apache 2.0 | ONNX (phoonnx) | Empaquetado para phoonnx/OVOS |
+| Coqui TTS `de-thorsten-vits` (upstream) | VITS | de | Apache 2.0 | Checkpoint Coqui | Requiere framework Coqui TTS |
+| Otros VITS de la coleccion Phoonnx | VITS | varios | Apache 2.0 | ONNX | Mismo empaquetado, distinto idioma/voz |
+| Modelos TTS comerciales (p. ej. servicios cloud) | no disponible | multi | propietaria | API | No comparables en licencia ni despliegue local |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, throughput) para este checkpoint concreto, por lo que la comparativa se limita a parámetros estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card mínima: no se documentan parámetros, datos de entrenamiento, tasa de muestreo ni métricas de calidad.
-- Sin datos de evaluación: no hay MOS, comparativas subjetivas ni benchmarks publicados.
-- Un solo hablante: el identificador "Thorsten" sugiere una voz concreta; no se documenta control de estilo ni emoción.
-- Idioma limitado al alemán según el identificador; no se confirma soporte multilingüe.
-- Riesgo de alucinación en TTS: posible generación de pronunciaciones incorrectas o artefactos en textos fuera del dominio de entrenamiento.
-- Sesgos: no documentados; al derivar de un corpus concreto, puede reflejar sesgos prosódicos o de pronunciación de dicho corpus.
-- Licencia Apache-2.0 declarada, pero heredada del repositorio fuente; conviene verificar la procedencia del checkpoint original antes de uso comercial.
-- Sin mantenimiento aparente: 0 descargas y 0 likes, creado y actualizado el mismo día, lo que sugiere un artefacto de publicación automática sin soporte activo.
-- No apto para clonación de voz ni para aplicaciones que requieran control fino de prosodia sin trabajo adicional.
+- Modelo monoidioma: solo aleman (`de`); no sintetiza otros idiomas.
+- No se documentan sesgos especificos, pero al derivar del corpus Thorsten la voz y prosodia estan condicionadas por ese dataset.
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero si puede producir pronunciaciones incorrectas ante texto no normalizado o fuera de dominio.
+- La licencia Apache 2.0 la declara el upstream (Coqui) en su lista de modelos; conviene verificar los terminos del corpus Thorsten antes de uso comercial a gran escala.
+- El modelo depende de la libreria `phoonnx` y del extra `scriptconv[gruut]`; no es un artefacto autonomo fuera de ese ecosistema sin conversion adicional.
+- No hay informacion sobre parametros, cuantizaciones disponibles ni rendimiento medido, lo que limita la planificacion de capacidad en produccion.
+- La fecha de creacion indicada (2026) y la ausencia de likes/descargas altas sugieren un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-de-thorsten-vits
-- Repositorio origen: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-de-thorsten-vits
+- Upstream Coqui TTS v0.7.0: https://github.com/coqui-ai/TTS/releases/download/v0.7.0_models/tts_models--de--thorsten--vits.zip
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

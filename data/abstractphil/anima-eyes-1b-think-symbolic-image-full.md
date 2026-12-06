@@ -2,17 +2,17 @@
 
 ## Resumen
 
-Anima Eyes 1B v1.2 es un ajuste fino completo (full fine-tune) de un modelo vision-lenguaje construido a partir de dos modelos: OpenGVLab/InternVL3_5-1B-HF y Qwen/Qwen3-0.6B-Base. Lo desarrolla AbstractPhil y su proposito es ocupar la ranura de codificador de texto de Anima, un modelo texto-a-imagen cuyo codificador de texto es Qwen3-0.6B-Base. El modelo mira una imagen y produce una lectura estructurada: una cadena corta de pensamientos en lenguaje llano, un paso nombrado por linea, seguida de formulaciones (caption, prompt, etiquetas, critica por profundidad) y de preguntas que un observador cuidadoso aun se haria, cada una con su respuesta y lo que la sustenta.
+Anima Eyes 1B v1.2 es un ajuste fino completo (full fine-tune) de un modelo de vision-lenguaje disenado para ocupar la ranura de codificador de texto del modelo de generacion de imagenes Anima. Su funcion es mirar una imagen y producir una lectura estructurada de la misma: una cadena breve de pensamientos en lenguaje natural, una linea por paso nombrado, seguida de formulaciones (caption, prompt, etiquetas, critica, por profundidad) y de las preguntas que un observador cuidadoso aun se haria, cada una con su respuesta y lo que la resuelve. Lo desarrolla AbstractPhil, con lanzamiento oficial bajo el perfil AbstractPowered.
 
-La arquitectura es un hibrido de dos modelos: InternVL3.5-1B aporta la torre de vision, el proyector, la tabla de palabras y las capas de lenguaje 0 a 23; Qwen3-0.6B-Base aporta las capas 24 a 27 y la normalizacion final, y su tabla de palabras actua como cabeza de salida. El objetivo es que los estados finales del modelo, que es lo que Anima lee de su codificador de texto, procedan de las propias capas superiores de Anima y se mantengan proximos a los de su codificador original.
+El modelo combina dos arquitecturas en una: la torre de vision, el proyector, la tabla de palabras y las capas de lenguaje 0 a 23 provienen de OpenGVLab/InternVL3_5-1B-HF, mientras que las capas 24 a 27 y la normalizacion final provienen de Qwen/Qwen3-0.6B-Base, el codificador de texto nativo de Anima. Esta hibridacion busca que los estados finales del modelo, que es lo que Anima lee de su codificador, se mantengan proximos a los del codificador original de Anima.
 
-El modelo tiene 1.060.897.792 parametros y un repositorio de 3,3 GB en formato safetensors. Esta pensado para generacion de texto a partir de imagen (image-text-to-text) con razonamiento en cadena, orientado a fotografia y descripcion de imagenes. Su relevancia actual reside en el enfoque de preservar la compatibilidad con el codificador de texto de un modelo generativo concreto mediante congelacion de capas y una segunda funcion de perdida que ancla las elecciones de siguiente palabra al modelo de partida.
+Con 1.060.897.792 parametros y licencia Apache-2.0, el modelo es relevante porque demuestra una tecnica de injerto de capas para preservar la compatibilidad con un codificador de texto congelado, manteniendo a la vez capacidades de vision-lenguaje y razonamiento en cadena. El repositorio es un registro de investigacion del entrenamiento, no la release oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje hibrida: torre de vision y proyector de InternVL3.5-1B + capas de lenguaje 0-23 de InternVL3.5-1B + capas 24-27 y norm final de Qwen3-0.6B-Base |
+| Arquitectura | Transformer vision-lenguaje hibrido (InternVL3.5-1B + capas superiores de Qwen3-0.6B-Base) |
 | Parametros totales | 1.060.897.792 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
@@ -23,78 +23,83 @@ El modelo tiene 1.060.897.792 parametros y un repositorio de 3,3 GB en formato s
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos arquitecturas transformer. InternVL3.5-1B aporta la torre de vision, el proyector, la tabla de palabras y las capas de lenguaje 0 a 23; Qwen3-0.6B-Base aporta las capas 24 a 27 y la normalizacion final, y su tabla de palabras se usa como cabeza de salida. La justificacion del autor es que el modelo de lenguaje de InternVL3.5-1B es un Qwen3-0.6B entrenado junto con su codificador de imagen, y sus capas superiores se alejaron del Base durante ese entrenamiento. Sobre 24 prompts de estilo Anima, los estados finales de InternVL3.5-1B coinciden con los del Base en 0,497 (coseno medio, token a token, de estados centrados por el estado medio del Base); reinsertando las cuatro capas superiores y la norm final del Base, la coincidencia sube a 0,805 antes de cualquier entrenamiento.
+El modelo ensambla dos sistemas. De OpenGVLab/InternVL3_5-1B-HF toma la torre de vision, el proyector, la tabla de palabras y las capas de lenguaje 0 a 23. De Qwen/Qwen3-0.6B-Base toma las capas de lenguaje 24 a 27 y la normalizacion final, y la tabla de palabras del Base actua como cabeza de salida. El razonamiento declarado es que el modelo de lenguaje de InternVL3.5-1B es un Qwen3-0.6B entrenado conjuntamente con su codificador de imagen, y sus capas superiores se alejaron del Base durante ese entrenamiento. Sobre 24 prompts estilo Anima, los estados finales de InternVL3.5-1B concuerdan con los del Base en 0,497 (coseno medio, token a token); reinsertando las cuatro capas superiores y la normalizacion final del Base, la concordancia sube a 0,805 antes de cualquier entrenamiento.
 
-Durante el entrenamiento, las capas 24 a 27 y la norm final (45 tensores) se congelaron y quedaron identicas bit a bit al archivo del codificador de texto de Anima. Se anadio una segunda funcion de perdida que mantiene las elecciones de siguiente palabra cerca de las del modelo de partida (la construccion de dos modelos antes de entrenar) en peticiones ordinarias. Se entreno con 91.138 filas, las mismas que Lucia 0.8B v1.2: la parte Apache-2.0 de la release 5 del dataset thought-symbolic-image-recaptioned (95.481 filas), menos 3.718 filas de fotografias COCO 2017 bajo otras licencias, 609 filas de imagenes reservadas para evaluacion y 16 filas cuyas imagenes no estan en ningun almacen. Las filas son lecturas de fotografias DOCCI y COCO 2017, de cuadros de la National Gallery of Art y de especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega; 30.250 son lecturas largas. Ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados con filas de Claude. Se entreno una sola pasada (10.137 pasos). En peticiones ordinarias reservadas, las elecciones de siguiente palabra quedan a 0,096 nats por token del modelo de partida, y de las preguntas y peticiones de texto entre ellas no responde ninguna en la forma de la lectura.
+Las capas 24 a 27 y la normalizacion final (45 tensores) se congelaron durante todo el entrenamiento y son identicas bit a bit al archivo del codificador de texto de Anima. Ademas, un segundo objetivo de entrenamiento mantiene las elecciones de siguiente palabra cerca de las del modelo de partida en peticiones ordinarias; en peticiones retenidas, la divergencia es de 0,096 nats por token. Tras el entrenamiento, la concordancia de estados finales con el codificador de Anima en 24 prompts no vistos es de 0,948 (0,805 antes).
+
+El entrenamiento uso 91.138 filas: la parte Apache-2.0 de la release 5 del dataset thought-symbolic-image-recaptioned (95.481 filas) menos 3.718 filas de fotografias COCO 2017 bajo otras licencias, 609 filas retenidas y 16 filas sin imagen disponible. Son lecturas de fotografias DOCCI y COCO 2017, de cuadros de la National Gallery of Art y de especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega; 30.250 son "long looks". Ninguna fila fue escrita por un modelo Claude. El modelo se entreno en una sola pasada (10.137 pasos).
 
 ## Capacidades
 
-- Generacion de texto a partir de imagen con razonamiento en cadena: produce pasos nombrados (see, relate, mood) seguidos de formulaciones.
-- Descripcion de imagenes (captioning) y generacion de prompts para modelos texto-a-imagen.
-- Generacion de etiquetas (tags) y criticas por profundidad.
-- Formulacion de preguntas de seguimiento con respuesta y justificacion.
-- Especializado en fotografia (DOCCI, COCO 2017) y pintura (National Gallery of Art).
-- Capacidad de codificador de texto: sus estados finales estan alineados con los del codificador de Anima (0,948 de coincidencia en 24 prompts no entrenados, frente a 0,805 antes de entrenar).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente; el razonamiento en cadena es de un solo turno.
+- Generacion de descripciones de imagen (image captioning) en formato estructurado por pasos nombrados.
+- Razonamiento en cadena de pensamiento (chain-of-thought) aplicado a la lectura visual: pasos `see`, `relate`, `mood`, entre otros.
+- Produccion de formulaciones multiples: caption, prompt de generacion, etiquetas y critica por profundidad.
+- Generacion de preguntas y respuestas sobre la imagen, con justificacion de lo que resuelve cada respuesta.
+- Capacidad de actuar como codificador de texto de Anima, manteniendo los estados finales proximos a los del codificador original.
+- Soporte de conversacion multi-turno (tag conversational).
 - Capacidades multilingues: solo ingles.
-- Capacidades especiales: modo de pensamiento simbolico estructurado; integracion en ComfyUI como codificador de texto de Anima.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso autonomo: no disponible en la informacion proporcionada.
+- Vision: si, mediante la torre de vision de InternVL3.5-1B.
+- Audio: no.
 
 ## Casos de uso
 
-- Generacion de prompts para Anima: el modelo mira una imagen de referencia y produce un prompt en texto que Anima puede usar para generar imagenes similares, gracias a que sus estados finales estan alineados con el codificador de texto de Anima (0,948 de coincidencia).
-- Descripcion automatica de fotografias: genera captions detalladas y etiquetas para catalogos de imagenes, aprovechando su entrenamiento sobre DOCCI y COCO 2017.
-- Catalogacion de obras de arte: produce lecturas estructuradas de cuadros de la National Gallery of Art, con pasos de observacion, relacion y tono.
-- Generacion de criticas visuales: emite criticas por profundidad sobre una imagen, util en flujos de revision de contenido visual.
-- Entrenamiento o ajuste de modelos texto-a-imagen: al compartir espacio de estados con el codificador de Anima, puede servir como codificador alternativo en pipelines de generacion.
-- Analisis de especificaciones dibujadas: interpreta dibujos tecnicos y genera lecturas estructuradas (aunque estas filas no incluyen imagen durante el entrenamiento).
-- Formulacion de preguntas de verificacion: genera preguntas de seguimiento con respuesta y justificacion, util en sistemas de control de calidad de descripciones.
+- Generacion de captions estructurados para catalogos de imagenes: el modelo produce una lectura por pasos con caption, prompt y etiquetas, adecuada para indexar y describir lotes de fotografias de forma consistente.
+- Creacion de prompts de generacion de imagenes: dado que emite una linea `prompt` derivada de la imagen, puede usarse para construir prompts de text-to-image a partir de referencias visuales.
+- Integracion como codificador de texto en Anima: el modelo puede sustituir al codificador de texto original de Anima en ComfyUI, con resultados visuales casi identicos segun el autor, util para experimentar con el pipeline de generacion.
+- Analisis critico de imagenes: la salida incluye una critica por profundidad, aprovechable en revision de fotografia o curaduria de arte.
+- Generacion de preguntas de verificacion sobre imagenes: las preguntas con respuesta y justificacion sirven para tareas de auditoria visual o control de calidad de descripciones.
+- Anotacion asistida de datasets de vision: el formato por pasos y las etiquetas facilitan generar metadatos estructurados para entrenamiento de otros modelos.
+- Descripcion de obras de arte: entrenado con cuadros de la National Gallery of Art, puede emplearse en catalogacion de patrimonio cultural.
+- Lectura de especificaciones dibujadas: el modelo fue entrenado con especificaciones dibujadas, lo que permite interpretar diagramas tecnicos simples.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas internas de alineacion:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta metricas internas de concordancia de estados finales con el codificador de Anima:
 
 | Metrica | Antes del entrenamiento | Despues del entrenamiento |
 |---|---|---|
-| Coincidencia de estados finales con el codificador de Anima (24 prompts, coseno medio) | 0,805 | 0,948 |
-| Distancia de elecciones de siguiente palabra al modelo de partida (nats/token) | no disponible | 0,096 |
+| Coseno medio con el codificador de Anima (24 prompts no vistos) | 0,805 | 0,948 |
+| Divergencia de siguiente palabra respecto al modelo de partida (nats/token) | no disponible | 0,096 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 1.060.897.792 parametros, en fp16 requeriria aproximadamente 2,1 GB solo para pesos, mas el coste de la torre de vision y activaciones.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano (1B), pero no se confirma en la informacion disponible.
-- Opciones de despliegue: transformers (libreria indicada); compatible con endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 1.060.897.792 parametros, en precision completa (fp16/bf16) requiere aproximadamente 2,1 GB solo para pesos, mas el coste de la torre de vision y las activaciones; en cuantizacion de 8 bits rondaria 1,1 GB y en 4 bits unos 0,6 GB, aunque no se han publicado cuantizaciones oficiales.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabe en GPUs de consumo con 8 GB o mas.
+- Cabe en GPU de consumo: si, por el reducido numero de parametros.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Relacion |
 |---|---|---|---|---|
-| AbstractPhil/anima-eyes-1b-think-symbolic-image-full | 1.060.897.792 | no disponible | apache-2.0 | Fine-tune hibrido InternVL3.5-1B + Qwen3-0.6B-Base, alineado con Anima |
-| OpenGVLab/InternVL3_5-1B-HF | no disponible | no disponible | no disponible | Modelo base de vision-lenguaje |
-| Qwen/Qwen3-0.6B-Base | no disponible | no disponible | no disponible | Codificador de texto base de Anima |
-| AbstractPhil/qwen3.5-0.8b-think-symbolic-image (Lucia 0.8B v1.2) | no disponible | no disponible | no disponible | Misma receta, tamano cercano |
+| AbstractPhil/anima-eyes-1b-think-symbolic-image-full | 1.060.897.792 | no disponible | apache-2.0 | Este modelo |
+| AbstractPhil/qwen3.5-0.8b-think-symbolic-image (Lucia 0.8B v1.2) | 0,8B (aproximado) | no disponible | no disponible | Misma receta, tamano menor |
+| OpenGVLab/InternVL3_5-1B-HF | 1B (aproximado) | no disponible | no disponible | Modelo base de vision-lenguaje |
+| Qwen/Qwen3-0.6B-Base | 0,6B (aproximado) | no disponible | no disponible | Codificador de texto de Anima, aporta capas superiores |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles.
-- Entrenado exclusivamente con lecturas de fotografias y pinturas; puede degradarse en otros dominios visuales.
-- Riesgo de alucinacion: en el ejemplo de la model card, el modelo describe "a single yellow truck" cuando hay al menos dos mas, y confunde pickups con "yellow ambulances".
-- Las filas de entrenamiento excluyen imagenes COCO 2017 bajo licencias distintas de Attribution o sin restricciones conocidas; el modelo solo vio esas imagenes.
-- No se entreno con filas escritas por modelos Claude ni por modelos del proyecto entrenados con filas de Claude.
-- La segunda funcion de perdida ancla las elecciones de siguiente palabra al modelo de partida, lo que puede limitar la creatividad fuera del formato de lectura.
-- No hay datos publicos de benchmarks estandar (MMLU, HumanEval, GSM8K), lo que dificulta la comparacion objetiva.
-- La licencia apache-2.0 permite uso comercial, pero deben respetarse las licencias de los datos subyacentes (COCO 2017, National Gallery of Art).
-- El modelo esta disenado para la ranura de codificador de texto de Anima; su uso fuera de ese contexto no esta validado.
+- Solo soporta ingles; no se declaran otros idiomas.
+- El modelo esta disenado especificamente para la ranura de codificador de texto de Anima; su uso fuera de ese contexto no esta validado.
+- El repositorio es un registro de investigacion; la release oficial es AbstractPowered/finetune-anima-eyes-1b-think-symbolic-image.
+- Riesgo de alucinacion en las descripciones y en las preguntas-respuesta generadas; no se han publicado evaluaciones de fidelidad.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Las fotografias COCO 2017 usadas en entrenamiento se restringen a las de licencia Attribution o sin restricciones conocidas, lo que puede limitar la diversidad de escenas.
+- No se declaran cuantizaciones oficiales ni soporte para motores de inferencia distintos de transformers.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los datasets subyacentes pueden imponer condiciones adicionales.
+- El modelo no fue entrenado con filas escritas por modelos Claude, lo que puede sesgar el estilo de las lecturas generadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AbstractPhil/anima-eyes-1b-think-symbolic-image-full
-- Modelo base InternVL3.5-1B: https://huggingface.co/OpenGVLab/InternVL3_5-1B-HF
-- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Release oficial: https://huggingface.co/AbstractPowered/finetune-anima-eyes-1b-think-symbolic-image
+- Modelo base de vision-lenguaje: https://huggingface.co/OpenGVLab/InternVL3_5-1B-HF
+- Codificador de texto de Anima: https://huggingface.co/Qwen/Qwen3-0.6B-Base
 - Modelo Anima: https://huggingface.co/circlestone-labs/Anima
-- Modelo Lucia 0.8B v1.2: https://huggingface.co/AbstractPhil/qwen3.5-0.8b-think-symbolic-image
+- Modelo Lucia 0.8B v1.2 (misma receta): https://huggingface.co/AbstractPhil/qwen3.5-0.8b-think-symbolic-image
 - Dataset thought-symbolic-image-recaptioned: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned
 - Dataset thought-symbolic-image-captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Imagen de ejemplo COCO 2017: https://cocodataset.org/#explore?id=376084
+- Imagen de ejemplo COCO 2017 (id 376084): https://cocodataset.org/#explore?id=376084

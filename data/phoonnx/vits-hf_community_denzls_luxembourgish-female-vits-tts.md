@@ -2,53 +2,55 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo de síntesis de voz (text-to-speech) de tipo VITS, empaquetado en formato ONNX y distribuido bajo la librería `phoonnx`. Se trata de una extracción concreta del repositorio agregador `Phoonnx/phoonnx-vits`, en la carpeta `hf_community__denZLS__luxembourgish-female-vits-tts`, que corresponde a una voz femenina en luxemburgués. El autor del empaquetado es la organización Phoonnx, mientras que la voz original procede de la comunidad (identificador `denZLS`).
+El modelo `vits-hf_community_denZLS_luxembourgish-female-vits-tts` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por denZLS y empaquetado por Phoonnx para su librería ONNX de TTS. Su propósito es convertir texto en luxemburgués (`lb-LU`) en audio con una voz femenina, empleando una entrada basada en grafemas (caracteres del texto) en lugar de fonemas. El repositorio pesa aproximadamente 0,1 GB y se distribuye en formato ONNX, lo que facilita su ejecución en entornos de inferencia ligeros.
 
-El modelo resuelve la generación de audio hablado a partir de texto en luxemburgués, un idioma de bajos recursos con escasa cobertura en sistemas TTS comerciales. Su relevancia radica en que amplía el catálogo de voces disponibles para `phoonnx`, un motor de inferencia orientado a modelos VITS exportados a ONNX, lo que facilita su despliegue en entornos ligeros sin depender de frameworks de aprendizaje profundo pesados.
+Este modelo resulta relevante para la comunidad de código abierto por dos motivos. Primero, cubre un idioma con escasos recursos tecnológicos como el luxemburgués, facilitando aplicaciones de accesibilidad y asistentes de voz en esa lengua. Segundo, su integración con el ecosistema phoonnx y OVOS permite desplegarlo como plugin de TTS en asistentes de voz open source sin necesidad de infraestructura pesada.
 
-La información publicada es mínima: no se detallan parámetros, longitud de contexto (no aplica en TTS), datos de entrenamiento ni resultados de benchmarks. El repositorio ocupa aproximadamente 0,1 GB y la licencia declarada es MIT, aunque la model card advierte que las licencias del repositorio origen se heredan por subcarpeta y que algunas voces del agregador carecen de licencia explícita.
+No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplicable en TTS) ni los detalles del corpus de entrenamiento en la documentación proporcionada. La ficha se limita a los datos verificables de la model card y de los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech), exportado a ONNX |
+| Arquitectura | VITS (end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplicable (modelo TTS) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | luxemburgués (voz femenina); resto no disponible |
-| Licencia | MIT (declarada en el repo; la model card remite a las licencias del repositorio origen por subcarpeta) |
+| Longitud de contexto | no disponible (no aplicable a TTS) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | luxemburgues (`lb-LU`) |
+| Licencia | CC-BY-NC-4.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | grafemas (caracteres) |
 | Tamano del repositorio | ~0,1 GB |
 | Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
+| Autor original | denZLS |
+| Empaquetado por | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción y alineamiento monotónico. El resultado es un modelo que genera waveforms directamente desde fonemas o texto, sin necesidad de un vocoder separado. En este caso, el modelo se distribuye exportado a ONNX para su ejecución con el motor `phoonnx`.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz condicional variacional que combina un codificador de texto, un prior normalizing flow, un decodificador generativo y un discriminador adversarial multiperiodo. Permite generar audio de forma end-to-end a partir de texto, con un modelo de duración estocástico que mejora la naturalidad prosódica. En este caso, la entrada se realiza a nivel de grafemas mediante el `GraphemePhonemizer` de la librería scriptconv, sin conversión fonética explícita.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el corpus de audio empleado para la voz luxemburguesa, ni sobre si se aplicaron técnicas de ajuste como RLHF (no habitual en TTS) o fine-tuning sobre un modelo base multilingüe. La model card únicamente indica que los archivos conservan las rutas del repositorio origen `Phoonnx/phoonnx-vits` y que la voz pertenece a la carpeta `denZLS`. Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de VITS.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino. El modelo se distribuye ya exportado a ONNX para inferencia, y la model card no documenta el proceso de entrenamiento más allá de atribuir la autoría a denZLS.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en luxemburgués con voz femenina.
-- Generación de audio en formato waveform mediante inferencia ONNX.
-- Integración con el motor `phoonnx` a través del identificador de voz `hf_community/denZLS/luxembourgish-female-vits-tts`.
-- Ejecución ligera gracias al formato ONNX, apta para entornos sin GPU dedicada.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documentan capacidades multilingües más allá del luxemburgués.
-- No se documentan modos especiales como thinking mode, visión o audio de entrada.
+- Síntesis de voz a partir de texto en luxemburgués (`lb-LU`) con voz femenina.
+- Entrada basada en grafemas: acepta texto en caracteres, sin requerir transcripción fonética manual.
+- Generación de audio en formato WAV mediante la API de phoonnx (`voice.synthesize_wav`).
+- Integración como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`), configurable vía `mycroft.conf`.
+- Ejecución en Python a través de `TTSModelManager` con gestión de voces.
+- No soporta tool calling, agentes, visión, audio de entrada ni modo de razonamiento (es un modelo exclusivamente TTS).
+- Capacidad multilingüe limitada al luxemburgués.
 
 ## Casos de uso
 
-- Lectura de contenido web en luxemburgués: el modelo puede convertir artículos, noticias o documentación en audio para usuarios del idioma, cubriendo un nicho con poca oferta TTS comercial.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla que necesiten una voz femenina en luxemburgués, ejecutable localmente en formato ONNX.
-- Asistentes de voz para administración pública luxemburguesa: generación de respuestas habladas en aplicaciones de atención ciudadana, aprovechando que el modelo es ligero y desplegable en servidores modestos.
-- Audiolibros y contenido educativo: síntesis de material didáctico o narrativo en luxemburgués, con la ventaja de una licencia MIT que facilita su uso en proyectos abiertos.
-- Sistemas de anuncios y señalización: generación de mensajes pregrabados o dinámicos para transporte público, comercios o eventos en regiones donde se habla luxemburgués.
-- Prototipado de aplicaciones de voz: al ser un modelo ONNX de ~0,1 GB, permite iterar rápidamente en demos y pruebas de concepto sin infraestructura pesada.
-- Investigación en TTS para lenguas de bajos recursos: sirve como punto de partida o referencia para estudiar la calidad de VITS en luxemburgués y comparar con otros sistemas.
+- Asistentes de voz en luxemburgués: integrado en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, permite dotar a un asistente doméstico open source de respuestas habladas en `lb-LU` con una voz femenina.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de textos, noticias o documentos en luxemburgués, aprovechando que la entrada es a nivel de grafemas y no requiere preprocesado fonético.
+- Señalización y anuncios públicos: generación de avisos pregrabados en estaciones, aeropuertos o comercios de Luxemburgo, donde el luxemburgués es lengua oficial.
+- Aplicaciones educativas de aprendizaje de idiomas: producción de audio de referencia para estudiantes de luxemburgués, con pronunciación sintetizada a partir de texto escrito.
+- Localización de contenidos digitales: conversión de artículos, blogs o subtítulos en luxemburgués a audio para podcasts o versiones accesibles de sitios web.
+- Prototipado de interfaces conversacionales: al ser un modelo ligero (~0,1 GB en ONNX), permite iterar rápidamente en el desarrollo de chatbots de voz para nichos lingüísticos sin grandes recursos de GPU.
+- Generación de audiolibros o narraciones: síntesis por lotes de textos largos en luxemburgués con una voz consistente.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (~0,1 GB) y la naturaleza ONNX de VITS, la inferencia puede ejecutarse en CPU con consumo de memoria del orden de cientos de MB.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superior) podría acelerar la inferencia, aunque no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño reducido, aunque no se confirma en la documentación.
-- Opciones de despliegue: motor `phoonnx` (https://github.com/TigreGotico/phoonnx); también podría ejecutarse con ONNX Runtime directamente si se respetan las rutas y el preprocesado del repositorio origen.
+- VRAM estimada: no disponible en la documentación; por el tamaño del repositorio (~0,1 GB en ONNX), la huella de memoria es reducida y probablemente inferior a 1 GB en inferencia.
+- GPU recomendadas: no especificadas; al ser un modelo ONNX ligero, puede ejecutarse en CPU y en GPUs de consumo.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 1-2 GB de memoria, aunque no se documenta oficialmente.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; al estar en ONNX, es compatible con runtimes ONNX Runtime.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Phoonnx/vits-hf_community_denZLS_luxembourgish-female-vits-tts) | VITS (ONNX) | Luxemburgués | MIT (con caveats del origen) | ONNX | Hugging Face, 0 descargas |
-| Piper (voces comunitarias) | VITS (ONNX) | Múltiples, incluidas lenguas minoritarias | Variable por voz | ONNX | Repositorio Piper y Hugging Face |
-| Coqui TTS (modelos VITS) | VITS | Múltiples | MPL 2.0 / variable | PyTorch, ONNX | GitHub Coqui |
-| MMS-TTS (Meta) | VITS | Más de 1.100 idiomas | CC-BY-NC 4.0 | PyTorch | Hugging Face |
+| vits-hf_community_denZLS_luxembourgish-female-vits-tts | VITS | lb-LU | ONNX | CC-BY-NC-4.0 | Hugging Face (Phoonnx) |
+| denZLS/luxembourgish-female-vits-tts (upstream) | VITS | lb-LU | no disponible | CC-BY-NC-4.0 | Hugging Face (denZLS) |
+| Otros modelos VITS de la colección Phoonnx | VITS | varios | ONNX | variable | Hugging Face (Phoonnx) |
 
-La comparación es aproximada: no se dispone de datos de rendimiento de este modelo que permitan una comparación cuantitativa con las alternativas. La principal diferencia es la especialización en luxemburgués y el empaquetado para `phoonnx`.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no se documentan parámetros, datos de entrenamiento ni evaluación, lo que dificulta valorar su calidad real.
-- Licencia ambigua en el origen: aunque el repositorio declara MIT, la model card advierte que las licencias del repositorio `Phoonnx/phoonnx-vits` se heredan por subcarpeta y que algunas voces carecen de licencia explícita; conviene revisar el README de la carpeta antes de un uso comercial.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- Cobertura lingüística limitada al luxemburgués; no se documentan otros idiomas.
-- Riesgo de artefactos y pronunciación incorrecta en palabras fuera del dominio de entrenamiento, habitual en modelos VITS con datasets pequeños.
-- No apto para clonación de voz ni para control de estilo, según las capacidades documentadas.
-- Posibles sesgos de la voz femenina y del corpus de entrenamiento original, no documentados.
-- No se garantiza compatibilidad con versiones futuras de `phoonnx` ni con otros motores ONNX sin adaptación del preprocesado.
+- Licencia CC-BY-NC-4.0: prohíbe el uso comercial; cualquier despliegue en producto o servicio de pago requiere autorización expresa del titular.
+- Idioma único: solo soporta luxemburgués (`lb-LU`); no es multilingüe y no se debe esperar calidad en otras lenguas.
+- Entrada por grafemas: al no usar fonemas, la pronunciación de palabras irregulares o extranjeras puede ser incorrecta.
+- Voz única femenina: no hay variedad de voces ni control de estilo o emoción documentado.
+- Riesgo de alucinación acústica: como todo modelo generativo de audio, puede producir artefactos, prosodia anómala o pronunciaciones erróneas en textos fuera de dominio.
+- Sin datos de sesgos: no se documenta la composición del corpus de entrenamiento, por lo que no se puede evaluar el sesgo demográfico o dialectal.
+- Documentación escasa: no hay información sobre parámetros, dataset ni benchmarks, lo que dificulta la evaluación rigurosa antes de producción.
+- Dependencia del ecosistema phoonnx/scriptconv: la integración está ligada a estas librerías, lo que puede limitar la portabilidad a otros frameworks.
+- Repositorio con pocas descargas (85) y sin likes: comunidad reducida, menor probabilidad de mantenimiento o soporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_denZLS_luxembourgish-female-vits-tts
-- Repositorio origen del agregador: https://huggingface.co/Phoonnx/phoonnx-vits
-- Motor phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio kasanoma (referenciado en la model card): https://github.com/michsethowusu/kasanoma
+- Modelo upstream: https://huggingface.co/denZLS/luxembourgish-female-vits-tts
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

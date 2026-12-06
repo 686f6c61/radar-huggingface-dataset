@@ -2,109 +2,110 @@
 
 ## Resumen
 
-SolarHive E4B es un ajuste fino por LoRA del modelo multimodal google/gemma-4-e4b-it, desarrollado por Truthseeker87 para el Gemma 4 Good Hackathon (Google DeepMind x Kaggle). El modelo está especializado en el dominio de la energía solar comunitaria: responde preguntas sobre instalaciones fotovoltaicas, predice producción energética a partir de datos meteorológicos y enruta llamadas a herramientas (function calling) hacia APIs como Open-Meteo, PVWatts, OpenWeatherMap y EIA. Se distribuye como checkpoint fusionado en safetensors BF16 (8.000 millones de parámetros), pensado como artefacto fuente para conversión a GGUF y despliegue local.
+SolarHive E4B es un ajuste fino mediante LoRA del modelo multimodal Gemma 4 E4B de Google, especializado en el dominio de la energía solar comunitaria. Lo desarrolla Truthseeker87 como artefacto de referencia para el hackathon Gemma 4 Good (Google DeepMind x Kaggle) y se distribuye como safetensors BF16 fusionados de 8.000 millones de parámetros (arquitectura densa con PLE, 4.500 millones efectivos). Su propósito es servir de companero de borde del modelo mayor SolarHive 26B A4B, permitiendo inferencia local en hardware de consumo.
 
-La arquitectura es la del Gemma 4 E4B: un transformer denso con una capa de embeddings posicionales (PLE, Per-Layer Embeddings) que da 8.000 millones de parámetros totales con aproximadamente 4.500 millones efectivos. El ajuste LoRA se aplicó sobre todas las capas lineales con rango 16, entrenando únicamente 41,2 millones de parámetros (0,51 % del total) en 420 segundos sobre una RTX PRO 6000. El corpus de entrenamiento es modesto: 1.727 ejemplos, mayoritariamente texto con grounding en APIs reales, más 14 turnos de Q&A sobre imágenes del cielo de Ann Arbor.
+El modelo resuelve el problema de desplegar un asistente conversacional especializado en energía solar —con capacidad de llamada a funciones contra APIs de Open-Meteo, PVWatts, OpenWeatherMap y EIA— en equipos sin GPU de datacenter. Para ello el repositorio actúa como fuente canónica de conversión a GGUF mediante llama.cpp, de modo que la variante Q4_K_M (5,34 GB) pueda ejecutarse en Ollama sobre un portátil con 16 GB de RAM.
 
-Su relevancia práctica está en el despliegue en el borde: el repo hermano solarhive-e4b-gguf publica una cuantización Q4_K_M de 5,34 GB más un proyector multimodal de 992 MB, lo que permite ejecutar el modelo con visión y audio en un portátil de 16 GB de RAM mediante Ollama o llama.cpp. La licencia del artefacto es MIT, aunque el modelo base Gemma 4 se rige por su propia licencia de Google.
+Es relevante ahora porque demuestra un flujo completo de ajuste fino multimodal con Unsloth (420 segundos de entrenamiento, pérdida convergida de 0,9218) sobre un corpus pequeño y curado de 1.727 ejemplos, y porque documenta con transparencia las limitaciones de su propia ruta de despliegue experimental en Ollama. La licencia del artefacto es MIT, mientras que el modelo base queda sujeto a la licencia Gemma 4 de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con PLE (Per-Layer Embeddings); base Gemma 4 E4B |
-| Parametros totales | 7.996.156.490 (8B) |
-| Parametros activos | No aplica (modelo denso); ~4,5B efectivos según el autor |
-| Longitud de contexto | No disponible (el entrenamiento usó max_seq_length 2048, pero no se especifica la ventana de inferencia del modelo base) |
-| Tipos de cuantizacion | BF16 (safetensors, repo principal); Q4_K_M GGUF con receta Q6_K-PLE (repo hermano); mmproj BF16 para visión y audio |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT para los archivos SolarHive; Apache 2.0 para el modelo base Gemma 4 según la model card (verificar en la página oficial de licencia de Google) |
-| Formato de pesos | safetensors (BF16 fusionado); GGUF disponible en repo separado |
-| Pipeline | image-text-to-text |
-| Modelo base | google/gemma-4-e4b-it |
-| Fine-tuning | LoRA (Unsloth FastVisionModel), rango 16, alpha 16, dropout 0, todas las capas lineales |
-| Datos de entrenamiento | 1.727 ejemplos (dataset Truthseeker87/solarhive-community-solar-multimodal) |
-| Tamaño del repo | 64,0 GB |
-| Descargas / likes | 29 / 0 |
+| Arquitectura | Transformer denso con PLE (Per-Layer Embeddings); multimodal imagen + audio + texto |
+| Parametros totales | 7.996.156.490 (8,0 B) |
+| Parametros activos | No aplica (modelo denso); 4,5 B efectivos segun model card |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF Q4_K_M (receta Q6_K-PLE) en repo companero |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (archivos SolarHive) / Apache 2.0 (modelo base Gemma 4) |
+| Formato de pesos | safetensors (transformers); GGUF en repo companero |
+| Parametros entrenables (LoRA) | 41,2 M / 8,0 B (0,51 %) |
+| Rango LoRA / alpha | 16 / 16, dropout 0 |
+| Longitud maxima de secuencia en entrenamiento | 2048 |
+| Tamano del repositorio | 64,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 4 E4B, un transformer denso de 8.000 millones de parámetros con Per-Layer Embeddings, una variante que reparte información de embedding a lo largo de las capas y reduce el coste efectivo de cómputo (el autor cita 4,5B efectivos). El codificador visual del modelo base, de unos 150 millones de parámetros, no fue modificado por el LoRA: el ajuste es solo de texto, y la capacidad de VQA en inferencia proviene del encoder original de Gemma 4, siguiendo la receta de SFT de Vertex AI.
+El modelo parte de google/gemma-4-E4B-it, un transformer denso de 8.000 millones de parametros con embeddings por capa (PLE) y 4.500 millones efectivos, que incorpora una torre de vision de aproximadamente 150 millones de parametros. El ajuste fino se realizo con LoRA de rango 16 y alpha 16 sobre todas las capas lineales, usando Unsloth `FastVisionModel` en precision BF16 sobre una RTX PRO 6000 Blackwell (96 GB), con optimizador AdamW de 8 bits, tasa de aprendizaje 2e-4, 3 epocas, warmup de 5 pasos y semilla 3407. El entrenamiento completo requirio 324 pasos y 420 segundos en Google Colab Pro.
 
-El entrenamiento se realizó con Unsloth FastVisionModel en BF16 sobre una RTX PRO 6000 (96 GB), con AdamW de 8 bits, learning rate 2e-4, 3 épocas, 5 pasos de warmup, semilla 3407 y longitud máxima de secuencia 2048. Se entrenaron 41,2M de parámetros (0,51 %) en 324 pasos y 420 segundos. La pérdida convergió a 0,9218 (media de los últimos 20 pasos); el autor advierte que la pérdida del paso final (0,0635) es una estadística puntual de un solo batch y no debe interpretarse como indicador de convergencia. El corpus combina 413 ejemplos manuales sobre 15+ ciudades estadounidenses y 9 dominios energéticos, unos 1.117 ejemplos con grounding en APIs en vivo (Open-Meteo, PVWatts, OWM, EIA), 183 ejemplos de tool calling (positivos, rechazos, aclaraciones de seguimiento y recuperación de fallos) y 14 turnos de Q&A sobre 7 fotografías del cielo etiquetadas manualmente.
+El corpus de entrenamiento, `solarhive-community-solar-multimodal`, contiene 1.727 filas: 413 ejemplos creados manualmente que cubren mas de 15 ciudades estadounidenses y 9 dominios energeticos, aproximadamente 1.117 ejemplos anclados a APIs reales (Open-Meteo, PVWatts, OpenWeatherMap, EIA), 183 ejemplos de llamada a herramientas (positivos, rechazos negativos, aclaraciones de seguimiento y recuperacion de fallos) y 14 turnos de pregunta-respuesta fundamentados en imagen a partir de 7 fotografias del cielo de Ann Arbor etiquetadas manualmente. Es importante senalar que el ajuste fino fue solo de texto: el codificador de vision del modelo base no se modifico, siguiendo la receta SFT de Vertex AI. La perdida convergida (media de los ultimos 20 pasos) fue de 0,9218.
 
 ## Capacidades
 
-- Generación de texto conversacional especializado en energía solar comunitaria y sostenibilidad.
-- Razonamiento sobre datos meteorológicos y de producción fotovoltaica (irradiancia, nubosidad, estimaciones PVWatts).
-- Tool calling / function calling: enrutamiento de llamadas a APIs externas, con ejemplos de entrenamiento para rechazos negativos, aclaraciones de seguimiento y recuperación tras fallos.
-- Respuesta a preguntas visuales (VQA) sobre imágenes del cielo mediante el encoder visual del modelo base, sin ajuste específico.
-- Procesamiento de audio a través del proyector multimodal incluido en el repo GGUF (mmproj BF16).
-- Capacidad multimodal image-text-to-text en transformers nativo con AutoModelForCausalLM.
-- Base para extender el ajuste con nuevos datos mediante Unsloth FastVisionModel.
+- Generacion de texto conversacional en ingles sobre energia solar, energia comunitaria y dominios energeticos relacionados.
+- Respuesta visual a preguntas (VQA) sobre imagenes del cielo y condiciones meteorologicas, usando el codificador de vision original de Gemma 4.
+- Entrada de audio mediante el proyector multimodal incluido en el GGUF companero (`mmproj-BF16.gguf`).
+- Llamada a funciones y enrutamiento de herramientas: el corpus incluye 183 ejemplos de tool calling con casos positivos, rechazos, aclaraciones y recuperacion de fallos.
+- Razonamiento multi-paso para encadenar consultas a APIs meteorologicas y energeticas.
+- Capacidad multimodal imagen-texto-a-texto declarada en el pipeline (`image-text-to-text`).
+- No se documenta modo de razonamiento extendido ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de consulta para instalaciones solares comunitarias: el modelo responde preguntas sobre producción, ubicación y condiciones meteorológicas apoyándose en datos de APIs en vivo, con prompts que no salen del dispositivo en despliegue local.
-- Enrutador de herramientas en pipelines de datos energéticos: dado un mensaje de usuario, decide qué API invocar (Open-Meteo, PVWatts, EIA) y con qué parámetros, gracias a los 183 ejemplos de tool calling del corpus.
-- Predicción asistida de generación fotovoltaica: combina la consulta meteorológica con la estimación de producción y presenta el resultado en lenguaje natural para operadores de plantas comunitarias.
-- Punto de información en el borde para técnicos de campo: desplegado vía Ollama en un portátil de 16 GB, permite consultar el estado de una instalación sin conexión a servicios de inferencia en la nube.
-- Clasificación y descripción de condiciones del cielo a partir de fotografías: usa el encoder visual para interpretar imágenes y relacionarlas con la irradiancia esperada.
-- Base de prototipado para hackathons y proyectos de sostenibilidad: al ser un LoRA pequeño (41,2M entrenables) y con licencia MIT, sirve como plantilla para adaptar Gemma 4 a otros dominios verticales con presupuesto de cómputo mínimo.
-- Módulo de recuperación ante fallos en agentes: los ejemplos de failure-recovery del dataset permiten al modelo reformular o escalar cuando una llamada a API devuelve error.
+- Asistente solar domestico en local: desplegado con Ollama sobre el GGUF Q4_K_M, responde consultas sobre produccion estimada de paneles y condiciones meteorologicas sin enviar los prompts a la nube, manteniendo la privacidad del usuario domestico.
+- Enrutamiento de herramientas en pipelines energeticos: el modelo decide que API invocar (PVWatts para simulacion de produccion, Open-Meteo para irradiancia, EIA para precios) y gestiona aclaraciones y fallos de llamada, gracias a los 183 ejemplos de tool calling del corpus.
+- Evaluacion de viabilidad de instalaciones comunitarias: a partir de una fotografia del cielo y datos de ubicacion, el modelo combina VQA con consultas a APIs para estimar condiciones de instalacion en proyectos de energia comunitaria.
+- Demo educativa en hardware de consumo: con 5,34 GB de GGUF y un proyector de 992 MB, cabe en un portatil de 16 GB de RAM y sirve para talleres y prototipos de sostenibilidad sin GPU dedicada.
+- Base para ajuste fino adicional: al distribuirse como safetensors fusionados, permite extender el LoRA con nuevos datos mediante Unsloth `FastVisionModel` para dominios energeticos adicionales o nuevos idiomas.
+- Referencia de conversion GGUF: el repositorio documenta el flujo `convert_hf_to_gguf.py` y `convert_hf_to_gguf.py --mmproj`, util para equipos que necesiten reproducir el pipeline de cuantizacion para otros modelos Gemma 4.
+- Prototipado de agentes de sostenibilidad: integrable en flujos de agentes que consulten datos en vivo de Open-Meteo y EIA mientras el razonamiento permanece en el dispositivo.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| Evaluación interna (mayo 2026) | 9/10 | 5/5 Q&A registrados (no puntuados) + 4/5 tool routing + 2/3 When2Call |
-| Tool routing (run local GGUF) | 5/5 | Ejecución local con Q4_K_M; la mitad de Q&A no se puntuó y el archivo de resultados no está en el repo |
+| Evaluacion final (mayo 2026) | 9/10 | 5/5 Q&A registrados (no calificados) + 4/5 enrutamiento de herramientas |
+| When2Call | 2/3 | Ejecucion unica, prompts del proyecto, no retenidos |
+| Enrutamiento de herramientas (ejecucion local) | 5/5 | Sobre el GGUF Q4_K_M; la mitad de Q&A no se califico |
+| Perdida convergida (ultimos 20 pasos) | 0,9218 | Metrica canonica de convergencia |
+| Perdida del paso final | 0,0635 | Estadistico puntual de un solo lote |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores proceden de una única ejecución con los prompts del propio proyecto, sin conjunto de validación reservado, por lo que no son comparables con evaluaciones independientes.
+El autor advierte explicitamente que la mitad de Q&A de las puntuaciones 8/8, 9/10 y 10/10 no esta calificada: el script registra 5 de 5 en cuanto genera cinco respuestas. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en BF16 con transformers: ~16,9 GB de VRAM medidos en una RTX PRO 6000 durante la ejecución de mayo de 2026; requiere 24 GB o más de RAM de sistema para cargar.
-- Despliegue en el borde: GGUF Q4_K_M de 5,34 GB más mmproj BF16 de 992 MB; funciona en un portátil con CPU y 16 GB de RAM.
-- GPU recomendadas: RTX PRO 6000 (usada en entrenamiento e inferencia BF16), A100/H100 para BF16 en servidor; en consumer, RTX 4090/3090 con 24 GB para BF16, o cualquier GPU con 6-8 GB para el GGUF Q4_K_M.
-- Cabe en GPU consumer: sí, con la cuantización Q4_K_M; en BF16 requiere 24 GB o más de VRAM.
-- Opciones de despliegue: llama.cpp (convert_hf_to_gguf.py + llama-quantize), Ollama (Modelfile listo en el repo GGUF), transformers con AutoModelForCausalLM.
-- Advertencia de despliegue: la ruta experimental de importación directa en Ollama agota la memoria en máquinas de 16 GB o menos; en equipos de 24 GB o más funciona, pero el pipeline GGUF es el recomendado.
+- Inferencia en BF16 con transformers: aproximadamente 16,9 GB de VRAM en una RTX PRO 6000; requiere 24 GB o mas de RAM de sistema para cargar.
+- Inferencia en GGUF Q4_K_M: 5,34 GB de pesos mas 992 MB del proyector multimodal, apto para portatiles con 16 GB de RAM y CPU.
+- La ruta experimental de importacion directa en Ollama (`ollama create` sobre los safetensors BF16) agota la memoria en equipos con 16 GB o menos de RAM; funciona con 24 GB o mas.
+- GPU recomendadas: RTX PRO 6000 (entrenamiento y BF16), A100 o H100 para servir en BF16 con transformers; RTX 4090 viable para inferencia BF16 con margen ajustado.
+- Cabe en GPU de consumo unicamente mediante el GGUF cuantizado; en BF16 no cabe en tarjetas de 16 GB.
+- Opciones de despliegue: Ollama y llama.cpp (ruta recomendada para borde), transformers con `AutoModelForCausalLM` (multimodal completo en Python), vLLM y TGI no documentados en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SolarHive E4B | 8B (4,5B efectivos) | No disponible | Imagen, audio, texto | MIT (artefacto) / Apache 2.0 (base) | Hugging Face, GGUF en repo hermano |
-| google/gemma-4-e4b-it | 8B (4,5B efectivos) | No disponible | Imagen, audio, texto | Licencia Gemma 4 de Google | Hugging Face, Kaggle |
-| SolarHive 26B A4B | 26B (MoE, 4B activos) | No disponible | Imagen, audio, texto | No disponible | Hugging Face |
+| SolarHive E4B | 8,0 B (4,5 B efectivos) | No disponible | Energia solar multimodal, tool calling | MIT / Apache 2.0 (base) | Hugging Face, GGUF en repo companero |
+| SolarHive 26B A4B | 26 B (A4B, MoE) | No disponible | Energia solar multimodal en nube | No disponible en la informacion | Hugging Face |
+| google/gemma-4-E4B-it | 8,0 B (4,5 B efectivos) | No disponible | Multimodal generalista | Gemma 4 (Google) | Hugging Face, Kaggle |
 
-La comparación con modelos de la misma categoría fuera de la familia SolarHive no está disponible en la información proporcionada.
+La comparacion con otros ajustes finos de dominio energetico o con modelos de 8 B de proposito general no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste LoRA es solo de texto: la capacidad visual y de audio proviene del modelo base sin adaptar al dominio solar, por lo que la precisión en VQA específica puede ser limitada.
-- Corpus de entrenamiento pequeño (1.727 ejemplos) y centrado en ciudades estadounidenses; el rendimiento fuera de EE. UU. o en otros idiomas no está validado.
-- Solo inglés: no hay evidencia de calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación en cifras energéticas: aunque el modelo está entrenado para invocar APIs, puede generar estimaciones plausibles sin llamada real a herramienta.
-- Los resultados de benchmark son de una única ejecución con prompts del proyecto y sin conjunto reservado; no deben tomarse como medida de calidad general.
-- La licencia del artefacto es MIT, pero el modelo base Gemma 4 se rige por la licencia de Google; conviene verificar las condiciones de uso comercial del modelo base antes de desplegar en producción.
-- La ruta de importación experimental en Ollama falla por falta de memoria en equipos de 16 GB o menos; usar el GGUF.
-- El repositorio ocupa 64 GB, lo que encarece la descarga y el almacenamiento frente al GGUF de 5,34 GB.
+- El ajuste fino es solo de texto: el codificador de vision no se entreno, de modo que la calidad VQA depende enteramente del modelo base.
+- Solo soporta ingles; no se documenta capacitacion multilingue.
+- El corpus de entrenamiento es pequeno (1.727 filas) y esta centrado en ciudades estadounidenses, lo que puede limitar la generalizacion a otras geografias y mercados energeticos.
+- Riesgo de alucinacion en datos energeticos y meteorologicos: las respuestas ancladas a APIs dependen de la calidad de la llamada a herramientas, y el modelo puede inventar cifras si la herramienta falla.
+- Las metricas de benchmark son de una unica ejecucion, con prompts del propio proyecto y sin conjunto retenido; la mitad de Q&A no esta calificada, por lo que las puntuaciones no deben interpretarse como rendimiento general.
+- La ruta de importacion experimental en Ollama agota la memoria en equipos con 16 GB o menos de RAM; debe usarse el GGUF companero.
+- Licencia dual: los archivos SolarHive son MIT, pero el modelo base Gemma 4 se rige por la licencia de Google, que debe revisarse antes de uso comercial.
+- No se documenta longitud de contexto ni regimen de cuantizaciones mas alla de BF16 y Q4_K_M.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Truthseeker87/solarhive-e4b-ollama
-- Repo GGUF compañero: https://huggingface.co/Truthseeker87/solarhive-e4b-gguf
-- Modelo 26B A4B: https://huggingface.co/Truthseeker87/solarhive-26b-a4b-lora
+- Repositorio GGUF companero: https://huggingface.co/Truthseeker87/solarhive-e4b-gguf
+- Modelo SolarHive 26B A4B: https://huggingface.co/Truthseeker87/solarhive-26b-a4b-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/Truthseeker87/solarhive-community-solar-multimodal
-- Modelo base: https://kaggle.com/models/google/gemma-4
-- Documentación de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Blog de receta SFT: https://huggingface.co/blog/gemma4
-- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Modelo base Gemma 4: https://kaggle.com/models/google/gemma-4
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Model card de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
+- Blog de receta SFT de Gemma 4: https://huggingface.co/blog/gemma4
 - Unsloth: https://unsloth.ai
+- llama.cpp: https://github.com/ggerganov/llama.cpp
 - Hackathon Gemma 4 Good: https://kaggle.com/competitions/gemma-4-good-hackathon
 - Paper referenciado (arXiv 2504.18851): https://arxiv.org/abs/2504.18851
 - Paper referenciado (arXiv 2211.17192): https://arxiv.org/abs/2211.17192

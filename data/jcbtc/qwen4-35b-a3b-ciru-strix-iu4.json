@@ -30,8 +30,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 3,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": 35084792960,
   "parameters_human": "35.08B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Qwen4-35B-A3B-CIRU-STRIX-IU4",
+  "renamed_at": "2026-12-06T08:37:22.277Z",
   "benchmarks": [],
   "sources": []
 }

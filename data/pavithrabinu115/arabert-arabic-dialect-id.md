@@ -2,113 +2,104 @@
 
 ## Resumen
 
-AraBERT Arabic Dialect ID es un modelo de clasificación de texto que identifica la variedad dialectal de una frase en árabe entre cinco clases: egipcio (EGY), del Golfo (GLF), levantino (LAV), norteafricano/tunecino (NOR) y árabe estándar moderno (MSA). Lo desarrolla el usuario pavithrabinu115 como proyecto de aprendizaje y práctica, en preparación del hackathon HF NeurIPS 2026 ML Intern Reproductions, y se publica bajo licencia CC-BY-4.0.
+AraBERT Arabic dialect identification es un modelo de clasificación de texto derivado de `aubmindlab/bert-base-arabertv02` (BERT-base, ~135 millones de parámetros) afinado por pavithrabinu115 para identificar la variedad dialectal de una frase en árabe entre cinco clases: egipcio (EGY), del Golfo (GLF), levantino (LAV), norteafricano/tunecino (NOR) y árabe estándar moderno (MSA). El modelo resuelve una tarea concreta de procesamiento del árabe: distinguir dialectos regionales que comparten escritura pero difieren en léxico, morfología y sintaxis, algo crítico para sistemas de moderación, análisis de opinión o atención al cliente en el mundo árabe.
 
-Técnicamente es un ajuste fino completo de aubmindlab/bert-base-arabertv02, un transformer BERT-base de aproximadamente 135 millones de parámetros, al que se le sustituye la cabeza por un clasificador lineal de cinco clases. El entrenamiento se realizó sobre el corpus drelhaj/Arabic-Dialects (El-Haj, Rayson y Aboelezz, LREC 2018), con 8.079 frases de entrenamiento, 1.010 de validación y 1.013 de test, y una longitud máxima de 128 tokens.
+El proyecto se presenta explícitamente como un trabajo de aprendizaje y reproducción para el hackathon de preparación del programa de prácticas de Hugging Face NeurIPS 2026. Se entrenó con fine-tuning completo sobre el conjunto `drelhaj/Arabic-Dialects` (El-Haj, Rayson y Aboelezz, LREC 2018) y se distribuye con licencia CC-BY-4.0, en formatos safetensors y ONNX, con soporte para transformers.js. Es relevante ahora porque demuestra un flujo completo y reproducible de clasificación dialectal árabe con métricas auditadas, incluido un análisis de solapamiento entre train y test poco habitual en modelos de este tamaño.
 
-Su relevancia práctica es acotada pero concreta: ofrece una solución compacta y desplegable en navegador (incluye exportaciones ONNX fp32 e int8 para Transformers.js) para una tarea lingüística difícil, con un rendimiento declarado de 0,803 de accuracy y 0,751 de macro-F1 en el conjunto de test. No es un modelo generativo ni un LLM: es un clasificador discriminativo de cinco etiquetas.
+El modelo no es un LLM generativo: es un encoder BERT-base con una cabeza de clasificación de 5 clases, pensado para inferencia rápida y ligera. Su utilidad principal es como componente de preprocesado o enrutado en pipelines de PLN árabe, no como modelo conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (AraBERT v0.2) con cabeza de clasificación lineal de 5 clases |
+| Arquitectura | BERT-base (transformer encoder bidireccional) con cabeza de clasificación de 5 clases |
 | Parametros totales | 135.197.189 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens (truncado en entrenamiento e inferencia) |
-| Tipos de cuantizacion | fp32 (ONNX), int8 per-channel dynamic quantization (ONNX, 136 MB); pesos safetensors en fp32 |
-| Idiomas soportados | Árabe (ar), incluyendo variedades dialectales EGY, GLF, LAV, NOR y MSA |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors, ONNX (fp32 e int8) |
+| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento); límite arquitectónico de BERT-base: 512 tokens |
+| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; no se documentan cuantizaciones GGUF/INT8) |
+| Idiomas soportados | árabe (ar) |
+| Licencia | CC-BY-4.0 (pesos); código de entrenamiento en GitHub bajo MIT |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de aubmindlab/bert-base-arabertv02, un BERT-base preentrenado específicamente para árabe, y aplica un ajuste fino completo con una nueva cabeza de clasificación de cinco vías. El entrenamiento usó 3 épocas, learning rate 3e-5, scheduler lineal con 10% de warmup, weight decay 0,01, batch size 32, longitud máxima de 128 tokens, precisión fp16 y semilla 42. Se seleccionó el mejor checkpoint según macro-F1 en el conjunto de validación y se entrenó en un Mac con Apple Silicon usando el backend MPS de PyTorch.
+El modelo parte de `aubmindlab/bert-base-arabertv02`, un BERT-base preentrenado específicamente para árabe, al que se le sustituye la cabeza por una capa de clasificación de 5 salidas. El fine-tuning es completo (no LoRA ni adaptadores), durante 3 épocas con learning rate 3e-05, schedule lineal con 10 % de warmup, weight decay 0.01, batch size 32, longitud máxima de 128 tokens, precisión fp16 y semilla 42. El checkpoint se selecciona por macro-F1 en el split de desarrollo (mejor valor: 0.781). El entrenamiento se ejecutó en un Mac con backend MPS de PyTorch.
 
-No se aplicó preprocesamiento de texto específico de AraBERT (por ejemplo, normalización de caracteres árabes o segmentación), lo que es un detalle relevante para quien quiera reproducir o mejorar el resultado. Tampoco hubo búsqueda de hiperparámetros ni múltiples semillas: es una única ejecución. El dataset de origen presenta desequilibrio de clases (EGY representa aproximadamente el 40% del test), lo que explica en parte la diferencia entre accuracy y macro-F1.
-
-Como innovación destacable, el autor incluye exportaciones ONNX optimizadas para el navegador: un modelo fp32 y un modelo int8 con cuantización dinámica per-channel que mantiene exactamente las mismas métricas que el modelo original (0,803 de accuracy y 0,751 de macro-F1). El autor documenta que una exportación int8 per-tensor ingenua bajaba a 0,759 de accuracy y 0,710 de macro-F1, por lo que la cuantización per-channel es determinante en este caso.
+Los datos provienen de `drelhaj/Arabic-Dialects`, con splits de 8.079 frases de entrenamiento, 1.010 de desarrollo y 1.013 de test (filas vacías eliminadas). Según el paper del dataset, las frases EGY, GLF, LAV y MSA son comentarios de lectores del Arabic Online Commentary dataset etiquetados por anotadores, mientras que las NOR proceden del foro de internet del corpus Tunisiya de árabe tunecino. El autor documenta un análisis de solapamiento train/test: 29 frases de test aparecen en train tras normalización (22 EGY, 6 LAV, 1 NOR), y reporta métricas con y sin esas frases. No se documenta RLHF, DPO ni innovaciones arquitectónicas adicionales; es un fine-tuning estándar de BERT.
 
 ## Capacidades
 
-- Clasificación de texto en árabe en cinco variedades dialectales: EGY, GLF, LAV, NOR y MSA.
-- Inferencia en navegador mediante Transformers.js con el modelo ONNX int8 (136 MB).
-- Despliegue en servidor con la librería transformers y la pipeline de text-classification.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
-- No soporta generación de texto, tool calling, agentes, visión ni audio: es un clasificador discriminativo.
-- Capacidad multilingüe limitada al árabe; no se declaran otras lenguas.
-- No dispone de modo thinking ni razonamiento multi-paso.
+- Clasificación de texto en árabe en 5 clases dialectales: EGY, GLF, LAV, MSA y NOR.
+- Inferencia rápida y ligera: encoder de ~135 M de parámetros, apto para CPU y dispositivos de borde.
+- Exportación a ONNX y compatibilidad con transformers.js para ejecución en navegador o Node.js.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face (según tags del repo).
+- No soporta generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
+- Capacidad multilingüe limitada al árabe; no se documenta soporte de otros idiomas.
+- No se documentan etiquetas think ni capacidades de razonamiento multi-paso.
 
 ## Casos de uso
 
-- Enrutamiento de atención al cliente por dialecto: clasificar el mensaje entrante de un usuario para dirigirlo a agentes o respuestas predefinidas adaptadas a la variedad (por ejemplo, egipcio frente a del Golfo), aprovechando que el modelo distingue EGY con una F1 de 0,993.
-- Análisis de sentimiento y moderación por segmento dialectal: preetiquetar corpus de redes sociales por variedad antes de aplicar modelos de sentimiento específicos, lo que permite comparar opiniones entre regiones.
-- Investigación lingüística y sociolingüística: etiquetar automáticamente corpus de árabe para estudiar distribución de dialectos, code-switching y bivalencia entre MSA y variedades locales.
-- Filtrado y curación de datasets: separar automáticamente frases en árabe estándar (MSA, F1 0,862) de frases dialectales para construir conjuntos de entrenamiento más limpios para otros modelos.
-- Aplicaciones web sin backend: integrar el modelo ONNX int8 en una aplicación de navegador con Transformers.js para clasificar texto en el cliente, sin enviar datos a un servidor, útil en contextos de privacidad o conectividad limitada.
-- Preprocesamiento en pipelines de NLP árabe: usar la etiqueta de dialecto como característica de entrada para sistemas de traducción, ASR o TTS que necesiten seleccionar un modelo o léxico específico por variedad.
-- Docencia y reproducción de experimentos: servir como referencia reproducible (script de entrenamiento, curvas en Trackio, matriz de confusión) para cursos de NLP y para comparar técnicas de ajuste fino en modelos BERT multilingües.
+- Enrutado dialectal en atención al cliente: clasificar el mensaje entrante de un usuario árabe para derivarlo a un agente o plantilla de respuesta en el dialecto adecuado (por ejemplo, egipcio frente a del Golfo), usando la inferencia ligera del encoder.
+- Moderación y análisis de comentarios: etiquetar grandes volúmenes de comentarios en foros y redes árabes por variedad lingüística para segmentar análisis de opinión o detectar contenido por región.
+- Preprocesado en pipelines de PLN árabe: usar la etiqueta dialectal como característica de entrada para modelos posteriores de traducción, resumen o análisis de sentimiento que necesiten normalizar a MSA.
+- Investigación sociolingüística: cuantificar la distribución de dialectos en corpus de comentarios o foros, con métricas por clase y matriz de confusión documentadas.
+- Filtrado de datos de entrenamiento: separar corpus por dialecto antes de entrenar modelos generativos árabes, aprovechando la distinción EGY/MSA/GLF/LAV/NOR.
+- Demos en navegador: integración vía transformers.js u ONNX para una demo interactiva de identificación dialectal sin backend pesado.
+- Evaluación de robustez lingüística: usar el modelo como baseline reproducible en experimentos de identificación dialectal árabe, con código de entrenamiento y análisis de errores publicados.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de drelhaj/Arabic-Dialects (no verificados de forma independiente):
+Resultados declarados por el autor sobre el split de test de `drelhaj/Arabic-Dialects` (no verificados de forma independiente):
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0,803 |
-| Macro-F1 | 0,751 |
-| Mejor macro-F1 en dev | 0,781 |
+| Metrica | Test completo (n=1013) | Sin solapamiento con train (n=984) |
+|---|---|---|
+| Accuracy | 0.803 | 0.801 |
+| Macro-F1 | 0.751 | 0.753 |
+| F1 EGY | 0.993 | 0.992 |
+| F1 GLF | 0.634 | 0.636 |
+| F1 LAV | 0.600 | 0.600 |
+| F1 MSA | 0.862 | 0.862 |
+| F1 NOR | 0.667 | 0.673 |
 
-Rendimiento por clase en test:
-
-| Clase | Precision | Recall | F1 | Soporte |
-|---|---|---|---|---|
-| EGY | 0,990 | 0,995 | 0,993 | 407 |
-| GLF | 0,619 | 0,649 | 0,634 | 168 |
-| LAV | 0,643 | 0,562 | 0,600 | 176 |
-| MSA | 0,797 | 0,940 | 0,862 | 100 |
-| NOR | 0,679 | 0,654 | 0,667 | 162 |
-
-El autor indica que el artículo del dataset reporta aproximadamente un 76% de accuracy con su método de Subtractive Bivalency Profiling, si bien señala que no es una comparación equivalente por diferencias de método y configuración de evaluación. No se han publicado otros resultados de benchmarks en la información disponible.
+Mejor macro-F1 en dev (selección de checkpoint): 0.781. El paper del dataset reporta 76,3 % de accuracy con SVM y validación cruzada de 10 folds sobre 16.494 frases, por lo que no es directamente comparable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6-1 GB en fp32 (135M parámetros) y menos de 0,5 GB en int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 y H100, aunque no necesita ninguna de estas para funcionar.
-- Cabe en GPU de consumo y también en CPU; el entrenamiento se realizó en un Mac con Apple Silicon (backend MPS).
-- Opciones de despliegue: transformers (pipeline de text-classification), Transformers.js en navegador con el modelo ONNX int8, text-embeddings-inference y endpoints compatibles; también es posible servir el ONNX con runtime propio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo y la longitud máxima de 128 tokens, se espera una latencia de milisegundos en GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp16: en torno a 270 MB de pesos más activaciones; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, Apple Silicon (MPS) y GPUs consumer como RTX 3060, RTX 4090 o superiores.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1 GB de memoria libre, e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (pipeline de text-classification), ONNX Runtime, transformers.js, text-embeddings-inference y endpoints de Hugging Face. No se documenta soporte de vLLM, llama.cpp ni Ollama (no aplica a un encoder de clasificación).
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera inferencia de milisegundos por frase en CPU moderna y por lotes en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pavithrabinu115/arabert-arabic-dialect-id | 135M | 128 tokens | Clasificación de dialecto árabe (5 clases) | CC-BY-4.0 | Hugging Face, ONNX, Transformers.js |
-| aubmindlab/bert-base-arabertv02 | ~136M | 512 tokens (BERT estándar) | Modelo base de representaciones en árabe | Apache-2.0 (según el modelo original) | Hugging Face |
-| drelhaj/Arabic-Dialects (método SBP del artículo) | no aplica (método estadístico) | no aplica | Identificación de dialecto árabe | según el artículo | Corpus y método publicados |
-| Clasificadores de dialecto árabe basados en MARBERT | no disponible en la información | no disponible | Identificación de dialecto árabe | no disponible | no disponible |
+| pavithrabinu115/arabert-arabic-dialect-id | ~135 M | 128 tokens (entrenamiento) | Clasificación dialectal árabe (5 clases) | CC-BY-4.0 | Hugging Face, ONNX |
+| aubmindlab/bert-base-arabertv02 | ~136 M | 512 tokens | Modelo base árabe (MLM) | no disponible en la información | Hugging Face |
+| MARBERT (UBC-NLP) | ~163 M | 512 tokens | Modelo base árabe (dialectal y MSA) | no disponible en la información | Hugging Face |
+| CAMeLBERT-DA | ~110 M | 512 tokens | Modelo base dialectal árabe | no disponible en la información | Hugging Face |
 
-La comparación con alternativas específicas de identificación de dialecto árabe no está disponible en la información proporcionada. El modelo base AraBERT v0.2 sí es un punto de referencia claro: este ajuste añade una cabeza de clasificación de cinco clases y reduce el contexto efectivo a 128 tokens.
+No se dispone de resultados de benchmarks comparables de estos modelos sobre el mismo split de test en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dataset pequeño (unas 8.000 frases de entrenamiento) y procedente de un único corpus de 2018; puede no generalizar a otros dominios, estilos de redes sociales, arabizi (árabe en alfabeto latino) ni a dialectos fuera del conjunto de etiquetas (iraquí, sudanés, yemení, etc.).
-- La clase NOR agrupa variedades norteafricanas, mayoritariamente tunecinas; no debe interpretarse como identificación fina del magrebí.
-- Solapamiento intenso entre dialecto y MSA (bivalencia y code-switching): frases cortas pueden ser genuinamente ambiguas y una única etiqueta puede ser incorrecta aunque el modelo sea razonable.
-- Entrada truncada a 128 tokens y sin preprocesamiento específico de AraBERT, lo que puede degradar el rendimiento en textos largos o con normalización no estándar.
-- Resultados de una sola ejecución con una sola semilla y sin búsqueda de hiperparámetros: deben tratarse como indicativos, no como resultado de benchmark.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza, especialmente en GLF, LAV y NOR (F1 entre 0,60 y 0,67).
-- Sesgos derivados del desequilibrio del dataset (EGY domina con aproximadamente el 40% del test), lo que infla la accuracy global frente al macro-F1.
-- Advertencia explícita del autor: no usar el modelo para tomar decisiones sobre personas, como inferir nacionalidad u origen.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar las condiciones del corpus de origen y del modelo base AraBERT antes de un despliegue en producción.
+- El modelo se declara como proyecto de aprendizaje y reproducción, no como producto validado en producción.
+- Desequilibrio de clases: EGY representa ~40 % del test, lo que infla la accuracy global; el macro-F1 (0.751) es la métrica más representativa.
+- Rendimiento desigual por dialecto: F1 de 0.993 en EGY frente a 0.600 en LAV y 0.634 en GLF; las confusiones GLF/LAV son frecuentes (17-21 % de errores cruzados).
+- Solapamiento train/test documentado: 29 frases de test aparecen en train tras normalización; el autor reporta métricas con y sin ellas, con impacto mínimo, pero conviene tenerlo en cuenta al comparar.
+- Longitud máxima de entrenamiento de 128 tokens; frases más largas se truncan y pueden perder señal dialectal.
+- Solo árabe; no se documenta soporte de code-switching árabe-inglés ni de transliteración.
+- Riesgo de alucinación no aplica (no es generativo), pero sí de clasificación errónea en textos cortos, ambiguos o con ruido de scraping (el propio autor documenta fragmentos de página web como «طباعة» o «شارك»).
+- Licencia CC-BY-4.0: permite uso comercial con atribución; el código de entrenamiento es MIT, pero conviene revisar la licencia del dataset subyacente para usos derivados.
+- No se documentan cuantizaciones GGUF/INT8 ni benchmarks de latencia, lo que limita la planificación de despliegue a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pavithrabinu115/arabert-arabic-dialect-id
-- Modelo base AraBERT v0.2: https://huggingface.co/aubmindlab/bert-base-arabertv02
-- Dataset drelhaj/Arabic-Dialects: https://huggingface.co/datasets/drelhaj/Arabic-Dialects
-- Demo en navegador (Space): https://huggingface.co/spaces/pavithrabinu115/arabic-dialect-id
+- Modelo base: https://huggingface.co/aubmindlab/bert-base-arabertv02
+- Dataset: https://huggingface.co/datasets/drelhaj/Arabic-Dialects
+- Código de entrenamiento y análisis: https://github.com/pavithrabinu5/arabic-dialect-id
 - Dashboard de entrenamiento (Trackio): https://huggingface.co/spaces/pavithrabinu115/trackio-dashboard
-- Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
-- Artículo de referencia del dataset (El-Haj, Rayson y Aboelezz, LREC 2018): Arabic Dialect Identification in the Context of Bivalency and Code-Switching, actas de LREC 2018, páginas 3622-3627
-- Script de entrenamiento: train.py incluido en el repositorio del modelo
+- Paper del dataset (El-Haj, Rayson y Aboelezz, LREC 2018): no disponible como enlace directo en la información proporcionada
+- Paper del Arabic Online Commentary (Zaidan y Callison-Burch, 2014): no disponible como enlace directo en la información proporcionada

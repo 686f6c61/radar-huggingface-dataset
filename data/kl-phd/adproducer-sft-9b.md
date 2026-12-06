@@ -2,91 +2,90 @@
 
 ## Resumen
 
-AdProducer-SFT-9B es un ajuste fino supervisado (SFT) de Qwen3.5-9B desarrollado por KL-PHD como parte del trabajo *AdProducer: Towards Agentic Advertising Video Generation*. El modelo resuelve un problema concreto: convertir un brief creativo corto en un guion grafico (storyboard) detallado y fundamentado en el producto real, descubriendo y verificando informacion del producto, recuperando referencias visuales oficiales y disenando plano a plano la narrativa visual. Ese storyboard se entrega despues a un generador de video congelado que lo materializa.
+AdProducer-SFT-9B es un ajuste fino de parámetros completos de Qwen3.5-9B, desarrollado por KL-PHD en el marco del trabajo *AdProducer: Towards Agentic Advertising Video Generation*. El modelo actúa como un agente intermedio que transforma un brief creativo breve en un storyboard visual fundamentado en el producto: descubre y verifica información real del producto, recupera referencias visuales oficiales y construye una secuencia de planos que destaca sus características definitorias. Un generador de vídeo congelado posterior convierte ese storyboard en vídeo.
 
-El modelo es multimodal (image-text-to-text) y actua como agente de planificacion previa a la generacion de video publicitario. Segun la model card, los storyboards de AdProducer mejoran la precision del producto (forma, colores, logotipo correctos), la precision informativa (datos y especificaciones en pantalla), la expresion de argumentos de venta, el diseno de planos y la calidad visual frente a enviar el brief directamente al generador de video, y son transferibles a otros generadores sin reentrenamiento.
+La relevancia del modelo reside en su enfoque agéntico: en lugar de enviar el brief directamente al generador de vídeo, AdProducer mejora la precisión del producto (forma, colores, logotipo), la precisión informativa (datos y especificaciones en pantalla), la expresión de los puntos de venta, el diseño de planos y la calidad visual. Los storyboards generados son transferibles a otros generadores de vídeo sin reentrenamiento.
 
-Se trata de un fine-tune de parametros completos sobre Qwen3.5-9B con el vision tower congelado, entrenado sobre 3.710 trayectorias agenticas durante 2 epocas con ms-swift. Es el checkpoint de partida de la etapa de RL que produjo AdProducer-RL-9B. La ficha de Hugging Face reporta 1.469.680 parametros en safetensors, un dato que no es coherente con el tamano nominal de 9B del modelo base y que probablemente refleja un recuento parcial o un error de publicacion; el tamano del repositorio es de 18,8 GB.
+Este checkpoint es la fase de arranque supervisado (cold-start) que sirve de punto de partida para la etapa de RL que produjo AdProducer-RL-9B. Es un modelo multimodal de tipo image-text-to-text construido sobre la arquitectura Qwen3.5, con 9B de parámetros nominales y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivada de Qwen3.5-9B |
-| Parametros totales | 9B nominales (modelo base); el recuento safetensors publicado es 1.469.680, no coherente con el tamano nominal |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (Qwen3.5), vision tower congelado durante el ajuste |
+| Parametros totales | 9B (nominales, según nombre y modelo base); el recuento de safetensors del repo (1.469.680) no es coherente con el tamaño del repo (18,8 GB) y probablemente refleja un error de metadatos |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizar; el repo solo publica el checkpoint en precisión completa) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-AdProducer-SFT-9B es un ajuste fino de parametros completos de Qwen3.5-9B, un modelo multimodal de tipo image-text-to-text, con el vision tower congelado durante el entrenamiento. El entrenamiento se realizo con ms-swift sobre 3.710 trayectorias agenticas durante 2 epocas. El repositorio incluye `args.json` con la configuracion completa de ms-swift y `trainer_state.json` con el registro de entrenamiento, ademas de los detalles de comando, datos y enmascaramiento de perdida en el directorio `training/sft/` del repositorio de GitHub.
+AdProducer-SFT-9B es un ajuste fino de parámetros completos de Qwen3.5-9B con la torre de visión congelada. El entrenamiento se realizó con ms-swift sobre 3.710 trayectorias agénticas durante 2 épocas. El modelo base Qwen3.5 es un transformer multimodal de tipo image-text-to-text, por lo que el modelo hereda capacidad de procesar tanto texto como imágenes, necesaria para verificar referencias visuales del producto y construir el storyboard.
 
-El modelo se entrena para comportamiento agentico: descubrir y verificar informacion real de producto, recuperar referencias visuales oficiales y componer un storyboard plano a plano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset mas alla de su identificador (`KL-PHD/AdProducer-Train-Data`), ni sobre el uso de RLHF o DPO en esta etapa; el RL se aplico en la etapa posterior que dio lugar a AdProducer-RL-9B. Tampoco se detallan innovaciones de decodificacion o atencion en la informacion disponible.
+El entrenamiento se apoya en el dataset AdProducer/AdProducer-Train-Data y forma parte de un pipeline en dos fases: este checkpoint SFT sirve de arranque para la etapa de RL que genera AdProducer-RL-9B. La innovación principal no está en la arquitectura del modelo en sí, sino en el flujo agéntico que aprende: verificación de información del producto, recuperación de referencias visuales oficiales y diseño de storyboard plano a plano. El comando de entrenamiento y los datos están disponibles en `training/sft/` del repositorio de GitHub.
 
 ## Capacidades
 
-- Generacion de storyboards publicitarios: convierte un brief creativo breve en una secuencia de planos con descripcion visual, argumentos de venta y datos en pantalla.
-- Fundamentacion en producto: descubre y verifica informacion real del producto y recupera referencias visuales oficiales antes de planificar.
-- Razonamiento agentico multi-paso: encadena busqueda, verificacion y planificacion dentro de una misma trayectoria.
-- Procesamiento multimodal image-text-to-text: acepta imagenes junto con texto como entrada.
-- Transferencia de storyboards: los guiones generados pueden alimentar distintos generadores de video sin reentrenamiento.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode), audio u otras modalidades: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
+- Comprensión de briefs creativos publicitarios y transformación en storyboards estructurados.
+- Verificación de información de producto y recuperación de referencias visuales oficiales.
+- Diseño de planos con foco en puntos de venta y precisión de producto (forma, colores, logotipo).
+- Soporte de tool calling / function calling: implícito en el comportamiento agéntico descrito (descubrimiento y verificación de información), aunque no se detalla la interfaz exacta.
+- Razonamiento multi-paso orientado a agentes (trayectorias agénticas de entrenamiento).
+- Capacidades multilingües: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Generacion de storyboards para anuncios: a partir de un brief de producto, el modelo produce un guion plano a plano que un generador de video congelado convierte en video, mejorando la precision del producto y de los datos en pantalla respecto a enviar el brief directamente al generador.
-- Verificacion de informacion de producto en campanas: el modelo descubre y contrasta especificaciones y caracteristicas reales antes de incorporarlas al guion, reduciendo errores factuales en el material publicitario.
-- Recuperacion de referencias visuales oficiales: integra imagenes oficiales del producto como entrada multimodal para que el storyboard respete forma, colores y logotipo.
-- Prototipado rapido de creatividades: permite a equipos de marketing iterar sobre distintos enfoques de storyboard para un mismo brief antes de comprometer recursos de produccion de video.
-- Pipeline con generadores de video externos: al ser los storyboards transferibles, el modelo puede situarse como etapa de planificacion en pipelines que usen distintos generadores sin reentrenar.
-- Investigacion en generacion agentica de video: sirve como checkpoint SFT de referencia y punto de partida reproducible para experimentos de RL en tareas de planificacion visual, con datos y codigo publicados.
-- Evaluacion comparativa con AdCreation-Bench: el modelo puede usarse como baseline en el benchmark de 305 briefs publicitarios en ocho dominios publicado junto al trabajo.
+- Generación automática de storyboards publicitarios: el modelo recibe un brief breve y produce una secuencia de planos con referencias visuales verificadas, adecuado para equipos creativos que necesitan prototipar campañas rápidamente.
+- Verificación de información de producto en campañas: el modelo descubre y contrasta especificaciones reales antes de incluirlas en el storyboard, reduciendo errores factuales en el material publicitario.
+- Preproducción de vídeo publicitario: el storyboard generado se pasa a un generador de vídeo congelado, lo que permite separar la fase creativa de la fase de renderizado y reutilizar el mismo storyboard con distintos generadores.
+- Automatización de pipelines creativos en agencias: integración como paso intermedio entre la recepción del brief y la generación de vídeo, con evaluación mediante AdCreation-Bench (305 briefs en ocho dominios).
+- Investigación en agentes multimodales: el checkpoint SFT y su sucesor RL, junto con los datos y el código, permiten reproducir y extender el pipeline agéntico para otras tareas de generación visual.
+- Evaluación comparativa de generadores de vídeo: al ser los storyboards transferibles sin reentrenamiento, el modelo sirve para comparar la calidad de distintos generadores de vídeo sobre una misma base creativa.
+- Formación y experimentación académica: al ser un ajuste fino completo con licencia Apache 2.0 y datos publicados, es adecuado para estudiar el efecto del SFT frente al RL en tareas agénticas multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona AdCreation-Bench (305 briefs publicitarios en ocho dominios) como benchmark asociado al trabajo, pero no se incluyen cifras numéricas de rendimiento en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de 9B en precision completa, se requieren del orden de 18-20 GB solo para pesos; en cuantizacion de 8 bits, unos 9-10 GB, y en 4 bits, unos 5-6 GB, mas overhead de contexto y del vision tower.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, un modelo de 9B en BF16 encaja en A100 40/80 GB, H100 y GPUs consumer de 24 GB (RTX 3090/4090) con cuantizacion o precision reducida.
-- Cabe en GPU consumer: previsiblemente si, en GPUs de 24 GB o mas con cuantizacion; no confirmado por el autor.
-- Opciones de despliegue: transformers (libreria declarada) y ms-swift para entrenamiento; otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Para un modelo de 9B en precisión completa (fp16/bf16) se requiere aproximadamente 18-20 GB de VRAM, coherente con el tamaño del repo (18,8 GB); en cuantización de 8 bits rondaría 9-10 GB y en 4 bits unos 5-6 GB, aunque estas cifras son estimaciones generales y no datos publicados por el autor.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar A100, H100 o RTX 4090 para precisión completa; GPU consumer de 24 GB o más para fp16.
+- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) en fp16 y en GPUs de 8-12 GB con cuantización, pero no confirmado por el autor.
+- Opciones de despliegue: transformers (librería declarada); ms-swift para entrenamiento; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia. No se confirman vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AdProducer-SFT-9B | 9B (base Qwen3.5-9B) | no disponible | Planificacion agentica de storyboards publicitarios (image-text-to-text) | Apache 2.0 | Hugging Face (KL-PHD/AdProducer-SFT-9B) |
-| AdProducer-RL-9B | 9B (base Qwen3.5-9B) | no disponible | Misma tarea, tras etapa de RL | Apache 2.0 (segun el mismo proyecto) | Hugging Face (KL-PHD/AdProducer-RL-9B) |
-| Qwen3.5-9B | 9B | no disponible | Modelo multimodal generalista | no disponible en esta ficha | Hugging Face (Qwen/Qwen3.5-9B) |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| AdProducer-SFT-9B | 9B (nominal) | No disponible | Apache 2.0 | Agente de storyboard publicitario (SFT) |
+| AdProducer-RL-9B | 9B (nominal) | No disponible | No disponible | Agente de storyboard publicitario (RL, sucesor) |
+| Qwen3.5-9B (base) | 9B | No disponible | No disponible | Modelo multimodal generalista |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparación se limita a parámetros, licencia y enfoque.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros publicado en safetensors (1.469.680) no es coherente con el tamano nominal de 9B; conviene verificar la integridad de los pesos antes de usarlos en produccion.
-- Modelo especializado en una unica tarea (planificacion de storyboards publicitarios); su rendimiento fuera de ese dominio no esta documentado.
-- No se especifican los idiomas soportados; el comportamiento multilingue es incierto.
-- No se detalla la longitud de contexto, lo que limita la planificacion de pipelines con briefs largos o muchas referencias visuales.
-- Riesgo de alucinacion en la verificacion de informacion de producto: aunque el modelo esta disenado para contrastar datos, no se documentan tasas de error ni mecanismos de salvaguarda.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0, que permite uso comercial, pero el modelo base Qwen3.5-9B debe cumplir sus propios terminos.
-- El paper esta anunciado como "coming soon"; la citation figura como anonima, por lo que la referencia academica aun no es estable.
-- Sin descargas ni likes en el momento de la consulta (0/0), lo que indica ausencia de validacion por parte de la comunidad.
+- El recuento de parámetros en safetensors del repo (1.469.680) es incoherente con el tamaño del repo y con el nombre del modelo; conviene verificar los metadatos antes de confiar en ellos.
+- No se especifican los idiomas soportados; el rendimiento en castellano es desconocido.
+- No se publica la longitud de contexto, lo que dificulta planificar casos de uso con briefs o historiales largos.
+- Riesgo de alucinación en la verificación de información de producto: aunque el modelo está entrenado para verificar datos, no se documentan mecanismos de garantía ni tasas de error.
+- El modelo es un checkpoint intermedio (SFT) pensado como arranque para RL; su rendimiento final puede ser inferior al de AdProducer-RL-9B.
+- Dependencia de un generador de vídeo externo congelado para producir el resultado final; el modelo por sí solo no genera vídeo.
+- Licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre los datos de entrenamiento ni sobre el uso de las referencias visuales recuperadas.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KL-PHD/AdProducer-SFT-9B
-- Modelo RL del mismo proyecto: https://huggingface.co/KL-PHD/AdProducer-RL-9B
-- Pagina del proyecto: https://lky-ang.github.io/AdProducer-page/
-- Codigo en GitHub: https://github.com/lky-ang/AdProducer
-- Dataset de entrenamiento: https://huggingface.co/datasets/KL-PHD/AdProducer-Train-Data
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Hugging Face: https://huggingface.co/KL-PHD/AdProducer-SFT-9B
+- Modelo sucesor (RL): https://huggingface.co/AdProducer/AdProducer-RL-9B
+- Página del proyecto: https://lky-ang.github.io/AdProducer-page/
+- Código: https://github.com/lky-ang/AdProducer
+- Paper: https://arxiv.org/abs/2611.31466
+- Dataset: AdProducer/AdProducer-Train-Data (referenciado en la model card; sin URL directa en la información disponible)

@@ -2,94 +2,92 @@
 
 ## Resumen
 
-AX-EmbeddingGemma-2-MLX-AXQ-MXFP8 es un checkpoint de embeddings cuantizado en precision mixta (formato MXFP8) para Apple Silicon, desarrollado por AutomatosX a partir del modelo base google/embeddinggemma-2. Se distribuye como pesos MLX en safetensors y esta pensado exclusivamente para tareas de extraccion de caracteristicas (feature-extraction) y similitud semantica, no para generacion de texto. El modelo conserva la torre de vision y la torre de audio en BF16 mientras optimiza la ruta de texto, de modo que texto, imagen, video y audio comparten un unico espacio de embeddings de 768 dimensiones.
+AX-EmbeddingGemma-2-MLX-AXQ-MXFP8 es un checkpoint de embeddings multimodal cuantizado en formato MLX, desarrollado por AutomatosX a partir del modelo base google/embeddinggemma-2. Se trata de una conversión de precisión mixta (AXQuant 2.1.0) pensada para ejecución nativa en Apple Silicon, que optimiza la ruta de texto mientras preserva en BF16 la torre de visión y la torre de audio. El resultado es un artefacto de 744,37 millones de parámetros lógicos con un tamaño de pesos de 1,23 GB y un BPW medido de 13,1855.
 
-El artefacto registra 744,37 millones de parametros logicos y un BPW medido de 13,1855, con un tamano de pesos de 1,23 GB y una descarga completa de aproximadamente 1,27 GB. La longitud de contexto configurada es de 262.144 tokens, si bien el limite practico depende de la memoria unificada del equipo. Es relevante para desarrolladores que despliegan busquedas semanticas o pipelines RAG en Mac con chip Apple Silicon y quieren una variante cuantizada de EmbeddingGemma-2 sin salir del ecosistema MLX.
+El modelo resuelve el problema de desplegar un encoder de embeddings multimodal (texto, imagen, vídeo y audio en un único espacio de 768 dimensiones) en hardware de Apple con memoria unificada, manteniendo las torres no textuales a alta precisión para no degradar la calidad multimodal. Su relevancia actual radica en la creciente demanda de recuperación aumentada (RAG) local y de índices vectoriales que no dependan de GPU de datacenter.
 
-Conviene subrayar que el propio autor lo etiqueta como evidencia de desarrollo, no como una release AXQuant certificada: no publica resultados de calidad, de contexto largo, de velocidad de kernels ni de MTP. Por tanto, es un paquete util para evaluacion e integracion temprana, pero no debe tratarse como una afirmacion de rendimiento validada.
+No obstante, el propio autor lo etiqueta explícitamente como "evidencia de desarrollo, no un release certificado": no publica resultados de calidad medidos, ni de contexto largo, ni de velocidad de kernels. La ficha debe leerse con esa advertencia presente en todo momento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EmbeddingGemma2Model (densa); ruta de texto optimizada, torres de vision y audio preservadas en BF16 |
-| Parametros totales | 744.371.512 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens configurados; limite practico dependiente de la memoria unificada |
-| Tipos de cuantizacion | MXFP8 (precision mixta: 8bit affine + bf16), group size 32; cuantizador AXQuant 2.1.0 |
+| Arquitectura | EmbeddingGemma2Model (dense); ruta de texto optimizada, torres de visión y audio preservadas |
+| Parametros totales | 744.371.512 (744,37 M lógicos) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens configurados; límite práctico sujeto a memoria unificada |
+| Tipos de cuantizacion | Precisión mixta AXQuant: 8 bits afín (grupo 32) en 36,34 % de pesos + BF16 en 63,66 %; BPW medido 13,1855 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX); no incluye PyTorch ni GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors MLX (no incluye PyTorch ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de la arquitectura densa EmbeddingGemma2Model y aplica un esquema de cuantizacion de precision mixta sobre la ruta de texto. Segun el desglose publicado, el 36,34% de los parametros (270,53 millones) se almacenan en 8bit y el 63,66% (473,84 millones) permanecen en bf16, con tamanos de grupo de 32 y metodos `affine` y `bf16`. Las torres de vision y audio se preservan en BF16 dentro de los shards principales; no se incluye sidecar de MTP ni sidecar de vision. El proceso de conversion registro 218 de 218 conversiones de modulo correctas, sin fallbacks.
+El modelo base es `EmbeddingGemma2Model`, un transformer denso orientado a la extracción de features y a la similitud semántica. La conversión de AutomatosX aplica AXQuant 2.1.0 con una política de precisión mixta: 270,53 M de parámetros (36,34 %) quedan en 8 bits con cuantización afín y tamaño de grupo 32, mientras que 473,84 M (63,66 %) se mantienen en BF16. Las torres de visión y de audio permanecen íntegramente en BF16 dentro de los shards principales, y el alcance de optimización se limita a la ruta de texto.
 
-No hay informacion sobre un entrenamiento propio: se trata de una conversion y cuantizacion del modelo base google/embeddinggemma-2 (revision `914f7f89142e33e77833254d9c9b90c3cef7303b`), no de un modelo reentrenado. La asignacion de precision no uso calibracion, sino priors de arquitectura, y el ambito de optimizacion declarado es la ruta de texto. El paquete no incluye un `model-manifest.json` nativo validado, por lo que la ejecucion mediante AX Engine no queda establecida por esta release.
+La asignación de precisiones se basa en priors de arquitectura, sin calibración: el autor indica explícitamente "Calibration: none; the allocation is based on architecture priors". La ejecución del cuantizador registró 218 de 218 conversiones de módulos correctas, sin fallbacks. No se documenta en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se incluye sidecar MTP ni sidecar de visión, y el modelo no incorpora decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de embeddings densos para similitud semantica y extraccion de caracteristicas (pipeline feature-extraction).
-- Representacion multimodal unificada: texto, imagen, video y audio comparten un mismo embedding de 768 dimensiones.
-- Embeddings Matryoshka con anchuras soportadas de 768, 512, 256 y 128 (re-normalizar tras el truncado).
-- Uso de prefijos de tarea definidos en `config_sentence_transformers.json` para orientar el embedding segun la tarea.
-- Recuperacion y busqueda semantica mediante comparacion de vectores.
-- No soporta generacion de texto: `mlx_lm.generate` y las metricas de text-generation no aplican.
-- No hay informacion disponible sobre tool calling, function calling ni razonamiento multi-paso (no es un modelo generativo).
-- No hay informacion disponible sobre modos de pensamiento, ni datos especificos de rendimiento multilingue mas alla de que los idiomas no estan declarados.
+- Generación de embeddings unificados de 768 dimensiones para texto, imagen, vídeo y audio en un mismo espacio vectorial.
+- Soporte de anchos Matryoshka de 768, 512, 256 y 128 dimensiones, con renormalización obligatoria tras el truncado.
+- Búsqueda semántica y similitud de frases (sentence-similarity) mediante prefijos de tarea definidos en `config_sentence_transformers.json`.
+- Extracción de features para pipelines de recuperación y clasificación.
+- Capacidad multimodal de visión y audio integrada en el checkpoint (pesos BF16 protegidos).
+- No soporta generación de texto: `mlx_lm.generate` y las métricas de text-generation no aplican.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Busqueda semantica en documentacion tecnica: indexar un corpus de manuales y recuperar fragmentos relevantes por similitud coseno en el espacio de 768 dimensiones, con la ventaja de ejecutarse en local sobre Apple Silicon.
-- Pipelines RAG en Mac: usar el checkpoint como recuperador dentro de un sistema de generacion aumentada, aprovechando el contexto de 262.144 tokens configurado para trocear documentos largos; recuerda reconstruir el indice con esta misma precision, ya que los vectores de otras precisiones no son intercambiables.
-- Deduplicacion y agrupamiento de contenido: calcular embeddings de un catalogo y aplicar clustering o deteccion de casi duplicados sin servicios en la nube.
-- Busqueda multimodal de activos: indexar imagenes, audio y video junto a texto en un unico espacio de 768 dimensiones para recuperacion cruzada entre modalidades.
-- Clasificacion y enrutado por similitud: comparar la consulta del usuario contra embeddings de referencia para enrutar tickets, intentos o categorias.
-- Sistemas de recomendacion basados en contenido: representar items por su descripcion textual y/o su miniatura visual, y recomendar por proximidad vectorial.
-- Filtrado de seguridad y moderacion: medir similitud con embeddings de referencia de contenido problematico para marcar casos candidatos a revision.
-- Reduccion de coste de almacenamiento vectorial: emplear las anchuras Matryoshka de 512, 256 o 128 para reducir el indice a cambio de algo de fidelidad.
+- Búsqueda semántica local en Mac: el modelo permite construir índices vectoriales de 768 dimensiones ejecutándose íntegramente en Apple Silicon con memoria unificada, sin GPU dedicada, usando el runtime de embeddings de MLX.
+- RAG sobre documentación técnica: al compartir espacio de embeddings entre texto e imagen, se pueden indexar manuales con capturas y diagramas y recuperar ambos tipos de contenido con una sola consulta.
+- Recuperación multimodal de vídeo y audio: la torre de audio en BF16 permite indexar transcripciones o clips sonoros junto a texto para búsquedas cruzadas.
+- Deduplicación y clustering de corpus: los anchos Matryoshka de 128 y 256 dimensiones reducen el coste de almacenamiento y de distancia coseno en agrupaciones a gran escala, renormalizando tras el truncado.
+- Sistemas de recomendación por similitud: embeddings de 512 dimensiones como compromiso entre calidad y latencia para calcular vecinos cercanos en catálogos de productos descritos en texto e imagen.
+- Clasificación zero-shot con prototipos: comparar embeddings de consulta contra embeddings de etiquetas precalculadas para enrutado de tickets o moderación de contenido.
+- Filtro previo en pipelines de visión: usar la ruta de texto cuantizada para descartar candidatos antes de invocar modelos generativos más costosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que no publica evidencia de calidad frente a BF16 o a lineas base uniformes, ni resultados de MTEB, ni mediciones de contexto largo, ni velocidad de kernels, ni aceptacion o velocidad de MTP. Cualquier cifra de rendimiento no esta respaldada por este paquete.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente que el paquete "no publica evidencia medida de calidad, contexto largo, velocidad de kernels ni velocidad MTP" y que "no es un resultado MTEB". No se deben inferir cifras de rendimiento a partir de la etiqueta del producto AXQ.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Silicon con runtime MLX (el artefacto registra MLX 0.32.3).
-- Espacio en disco: al menos 1,27 GB libres; pesos safetensors de 1,23 GB.
-- Memoria: al consumir memoria unificada, el limite practico de contexto depende del equipo; no se proporcionan cifras de VRAM especificas.
-- Precision de activaciones: mantener en BF16 o FP32; no convertir el modelo a float16.
-- Despliegue: cargar con `mlx_vlm.embedding_loader.load_embedding_model` mediante una build de mlx-vlm que exponga `embedding_gemma2`; este checkpoint no usa `mlx_lm` ni formatos GGUF/Ollama/vLLM/TGI.
-- Latencia y throughput: no disponibles.
-- Aceleracion MTP: no presente en el paquete.
+- VRAM/memoria unificada estimada: al menos 1,27 GB de descarga completa; el modelo completo en BF16 ocuparía aproximadamente 1,5 GB, por lo que 2-3 GB de memoria unificada libre son un mínimo razonable para inferencia con activaciones en BF16 o FP32.
+- GPU recomendadas: cualquier chip Apple Silicon (series M1, M2, M3, M4 y superiores) con memoria unificada suficiente; el artefacto está diseñado específicamente para este hardware.
+- GPU NVIDIA (A100, H100, RTX 4090): no aplicables, ya que el checkpoint es MLX Safetensors y no incluye pesos PyTorch ni GGUF.
+- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no es desplegable en GPU consumer NVIDIA sin reconversión previa.
+- Opciones de despliegue: runtime de embeddings de MLX con `mlx-vlm` que proporcione `embedding_gemma2` (`mlx_vlm.embedding_loader.load_embedding_model`); el artefacto registra MLX 0.32.3. No usar `mlx_lm.generate`. No se debe convertir a float16.
+- Latencia y throughput: no disponibles. La ejecución nativa en AX Engine no está establecida (no hay `model-manifest.json` validado), aunque el artefacto registra la versión 7.6.3 de AX Engine.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / precision | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| AX-EmbeddingGemma-2-MLX-AXQ-MXFP8 | 744,37M | 262.144 | MLX safetensors, MXFP8 (13,1855 BPW) | apache-2.0 | Vision y audio en BF16; evidencia de desarrollo |
-| AX-EmbeddingGemma-2-MLX-AXQ-MXFP4 | no disponible | no disponible | MLX, formato de bloque MXFP4 | apache-2.0 | Mismo policy de roles AXQ; vision y audio en BF16 |
-| google/embeddinggemma-2 (base) | 744,37M logicos | no disponible | BF16 (origen de la conversion) | apache-2.0 | Modelo original sin cuantizar |
+| AX-EmbeddingGemma-2-MLX-AXQ-MXFP8 | 744,37 M | 262.144 | Safetensors MLX | Apache 2.0 | Cuantización mixta 13,19 BPW; visión y audio en BF16 |
+| AX-EmbeddingGemma-2-MLX-AXQ-MXFP4 (hermano del mismo autor) | 744,37 M | 262.144 | Safetensors MLX | Apache 2.0 | Misma política de roles AXQ en formato de bloque MXFP4; visión y audio en BF16 |
+| google/embeddinggemma-2 (modelo base) | 744,37 M | 262.144 | BF16 | Apache 2.0 | Referencia de calidad completa; mayor tamaño en disco |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Paquete de evidencia de desarrollo: no es una release AXQuant certificada ni una afirmacion de benchmark.
-- Sin datos publicados de retencion de calidad, contexto largo, velocidad de kernels ni MTP.
-- Sin calibracion: la asignacion de precision se basa en priors de arquitectura.
-- Calidad vision-lenguaje y torre de audio no evaluadas ni reclamadas, aunque sus tensores se preserven en BF16.
-- Ejecucion nativa mediante AX Engine no establecida (falta manifiesto nativo validado); las versiones registradas no constituyen una verificacion de runtime.
-- Los vectores no son intercambiables con los de otra precision: hay que reconstruir los indices de recuperacion.
-- No convertir a float16.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede producir recuperaciones erroneas si el indice se construye con la precision equivocada o sin los prefijos de tarea.
-- Idiomas soportados no declarados.
-- Licencia apache-2.0, que permite uso comercial, pero condicionada a las obligaciones de la propia licencia y a las del modelo base.
+- Paquete de desarrollo, no certificado: el autor lo describe como "evidencia de desarrollo, no un certificado de calidad" y anuncia una reconstrucción futura con el toolkit AXQuant mejorado; los archivos actuales podrían quedar solo en el historial del repositorio.
+- Sin evidencia de calidad: no hay resultados MTEB, de contexto largo ni de velocidad de kernels; la etiqueta AXQ no debe interpretarse como claim de benchmark.
+- Sin calibración: la asignación de precisiones se basa en priors de arquitectura, no en datos de calibración, lo que puede desviar la calidad real respecto a lo esperado.
+- Vectores no intercambiables: los embeddings generados con este checkpoint no son compatibles con los de otra precisión; es obligatorio reconstruir los índices de recuperación.
+- Prohibido convertir a float16: la model card lo indica explícitamente; usar BF16 o FP32 para activaciones.
+- Sesgos y alucinación: no disponibles en la información proporcionada; al ser un modelo de embeddings, el riesgo se manifiesta como recuperación sesgada o falsos positivos semánticos, no como generación de texto.
+- Limitaciones de idioma: no se documentan los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado de desarrollo del paquete desaconseja usarlo en producción sin validación propia.
+- AX Engine no verificado: no hay manifiesto nativo validado; los campos de AX Engine en `axquant_runtime.json` describen un contrato de compatibilidad previsto, no evidencia de ejecución observada.
+- Dependencia de ecosistema: requiere una build de `mlx-vlm` con soporte `embedding_gemma2`; no hay ruta de despliegue en vLLM, llama.cpp, Ollama ni TGI.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AutomatosX/AX-EmbeddingGemma-2-MLX-AXQ-MXFP8
 - Modelo base: https://huggingface.co/google/embeddinggemma-2/tree/914f7f89142e33e77833254d9c9b90c3cef7303b
 - Hermano MXFP4: https://huggingface.co/AutomatosX/AX-EmbeddingGemma-2-MLX-AXQ-MXFP4
-- Colecciones de AutomatosX: https://huggingface.co/AutomatosX/collections
-- Indice completo del catalogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog
+- Colecciones del autor: https://huggingface.co/AutomatosX/collections
+- Índice completo del catálogo MLX: https://huggingface.co/collections/AutomatosX/automatosx-mlx-model-catalog

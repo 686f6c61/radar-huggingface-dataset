@@ -2,116 +2,132 @@
 
 ## Resumen
 
-`pebble-25m` es un modelo de embeddings estáticos para inglés desarrollado por waypoint-ML, destilado del modelo denso `MongoDB/voyage-4-nano` mediante la técnica Tokenlearn. A diferencia de un transformer de codificación, no ejecuta atención ni capas profundas: codifica texto con una simple búsqueda en vocabulario, mean pooling y normalización L2, lo que permite inferencia en CPU a decenas de miles de documentos por segundo. Con 24,6 millones de parámetros (vocabulario de 48.000 tokens por 512 dimensiones), ocupa 98,3 MB en FP32.
+`pebble-25m` es un modelo de embeddings estáticos en inglés desarrollado por waypoint-ML, destilado del modelo neuronal `MongoDB/voyage-4-nano` mediante la técnica Tokenlearn. A diferencia de los modelos de embeddings convencionales, no ejecuta ninguna pasada forward de red neuronal en inferencia: la codificación consiste en una búsqueda pura en vocabulario, un mean pooling y una normalización L2. Esto le permite alcanzar 43.878 documentos por segundo en CPU.
 
-El modelo está pensado para recuperación de alta throughput y pipelines híbridos BM25 + dense, donde el coste de codificar el corpus domina el presupuesto. Incorpora dimensiones Matryoshka (512, 256 y 128) para truncar vectores y reducir el coste del índice. En el benchmark NanoBEIR-en de 13 tareas alcanza 51,99 nDCG@10 y 57,27 MRR@10, situándose en un punto intermedio entre modelos estáticos más pequeños y más rápidos (`minishlab/blink-8M`) y modelos estáticos más grandes y precisos (`hotchpotch/bekko-static-embedding-v1`).
+El modelo cuenta con 24,6 millones de parámetros (vocabulario de 48.000 tokens por dimensión de embedding de 512), con dimensiones Matryoshka truncables a 256 y 128 sin reentrenamiento. Está pensado para pipelines de recuperación de alta throughput en CPU y búsqueda híbrida BM25 + densa, donde el coste computacional del encoder neuronal es el cuello de botella.
 
-Es relevante ahora porque demuestra que la destilación de un modelo denso moderno a una tabla de embeddings estáticos conserva una calidad de recuperación competitiva con una fracción del coste computacional, lo que habilita búsqueda semántica en entornos sin GPU y a gran escala.
+Su relevancia actual radica en que iguala o supera en el benchmark NanoBEIR-en de 13 tareas a modelos estáticos mucho mayores: obtiene 52,62 nDCG@10 frente a los 53,10 de `bekko-static-embedding-v1` (204,8M de parámetros, 8,3 veces más grande) y supera a `blink-8M` y `potion-base-32M`. Todo ello con un checkpoint de 93,8 MB en FP32 y licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Static Token Embedding Lookup (`model2vec` / `StaticEmbedding`) |
+| Arquitectura | Static Token Embedding Lookup (model2vec / StaticEmbedding) |
 | Parametros totales | 24.576.000 (48.000 × 512) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP32; compatible con cuantización a través de las herramientas de model2vec, no documentada en la model card) |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | 16.384 tokens |
+| Tipos de cuantizacion | FP32 en safetensors; al ser una tabla de embeddings estática admite cuantización a FP16/INT8 sin cambios de arquitectura (no documentada en la model card) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, FP32, 98,3 MB) |
+| Formato de pesos | safetensors (93,8 MB, FP32); librería model2vec |
+| Vocabulario | WordPiece en minúsculas de 48.000 tokens, `[PAD]` con ID 0 |
+| Dimensión de embedding | 512, truncable (Matryoshka) a 256 o 128 |
+| Modelo profesor | MongoDB/voyage-4-nano (etapa 1) + scores de mxbai-rerank-large-v2 (etapa 2b, KL) |
+| Pipeline | feature-extraction |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un `StaticEmbedding` de model2vec: cada token se mapea a un vector de 512 dimensiones mediante una tabla de vocabulario (WordPiece en minúsculas de 48.000 entradas, con `[PAD]` en el ID 0); la representación de la frase se obtiene por mean pooling y normalización L2. No hay capas de atención ni cómputo dependiente de la longitud más allá del pooling, de ahí su velocidad en CPU (43.854 documentos/s con lotes de 64 frases). El checkpoint es Matryoshka: los vectores pueden truncarse a 256 o 128 dimensiones.
+La arquitectura es un embedding estático: una única matriz de 48.000 × 512 que asigna un vector a cada token del vocabulario. En inferencia no hay capas transformer ni atención; el pipeline es tokenización WordPiece, lookup de vectores por token, mean pooling y normalización L2. La dimensión Matryoshka permite truncar el vector a 256 o 128 dimensiones recortando las componentes finales, lo que habilita índices vectoriales de menor tamaño con pérdida controlada de calidad.
 
-El entrenamiento se organiza en etapas. La etapa 1 (Tokenlearn) destila `MongoDB/voyage-4-nano` sobre 500.000 documentos de FineWeb-Edu, proyectando de 1024 a 512 dimensiones por PCA y aplicando SIF, y alcanza 43,55 nDCG@10. La etapa 2a aplica preentrenamiento contrastivo multi-dominio con InfoNCE y Matryoshka sobre pares de `lightonai/embeddings-pre-training-curated`. La etapa 2b refina con destilación KL desde las puntuaciones de un cross-encoder (`mxbai-rerank-large-v2`) sobre `lightonai/embeddings-fine-tuning-filtered-en`. El proceso se cierra con model souping con coincidencia de normas. Los conjuntos de evaluación OOD-8 se seleccionaron para no solaparse con los splits de entrenamiento.
+El entrenamiento se realizó en dos fases. La etapa 1 (Tokenlearn) destiló 500.000 documentos de FineWeb-Edu desde `voyage-4-nano`, reduciendo de 1024 a 512 dimensiones mediante PCA y aplicando SIF. La etapa 2a aplicó InfoNCE MRL multi-dominio sobre un slice de preentrenamiento de LightOn decontaminado. La etapa 2b combinó InfoNCE MRL con hard negatives y destilación KL desde los scores del cross-encoder `mxbai-rerank-large-v2` (mezcla 0,8/0,2), seguida de una variante v2 con 9 splits sin cap y finalmente model souping con coincidencia de normas. La progresión medida en NanoBEIR-13 va de 43,55 nDCG@10 en la etapa 1 a 51,39 en la etapa 2b-v2. Los datasets empleados son `ccde/fineweb-edu-sample-500K`, `lightonai/embeddings-pre-training-curated` y `lightonai/embeddings-fine-tuning-filtered-en`.
 
 ## Capacidades
 
-- Generación de embeddings de frase y documento para recuperación densa (feature-extraction).
-- Búsqueda semántica y similitud coseno con vectores normalizados L2.
-- Truncado Matryoshka a 256 y 128 dimensiones con pérdida de calidad controlada (51,99 → 50,50 → 47,28 nDCG@10 en NanoBEIR-13).
-- Integración con `sentence-transformers` y con el ecosistema `model2vec`.
-- Recuperación híbrida junto a BM25 en pipelines de búsqueda léxica + densa.
-- Inferencia en CPU a alta velocidad, sin GPU.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un codificador de embeddings.
-- Capacidad multilingüe: no, solo inglés.
+- Generación de embeddings de frases y documentos para recuperación densa (feature-extraction).
+- Búsqueda semántica de alta throughput en CPU sin acelerador.
+- Truncado Matryoshka a 256 y 128 dimensiones para índices vectoriales compactos.
+- Integración con `sentence-transformers` y con la librería `model2vec`.
+- Soporte de recuperación híbrida combinada con BM25 en pipelines de búsqueda.
+- Contexto de hasta 16.384 tokens por entrada.
+- Solo inglés: no soporta otros idiomas de forma fiable.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es un encoder de embeddings puro sin generación de texto.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción sin GPU: codificar un corpus de millones de documentos en CPU a ~44.000 docs/s permite construir y refrescar índices vectoriales en minutos, sin depender de aceleradores.
-- Recuperación híbrida BM25 + dense: usar `pebble-25m` como rama densa junto a un índice léxico para mejorar el recall en consultas parafraseadas, con coste de codificación despreciable frente a un modelo transformer.
-- Reranking de primera etapa en pipelines de RAG: filtrar los cientos de candidatos iniciales con un codificador estático barato y reservar un cross-encoder o LLM para la etapa final, reduciendo el coste total del pipeline.
-- Deduplicación y clustering de documentos a escala: calcular similitud entre millones de registros con vectores de 128 dimensiones truncados, reduciendo memoria del índice y coste de comparación.
-- Búsqueda en dispositivos con recursos limitados: desplegar búsqueda semántica en portátiles, contenedores pequeños o entornos edge donde no cabe un modelo transformer, gracias a los 98,3 MB del checkpoint.
-- Moderación y enrutado por similitud: clasificar tickets o consultas comparándolas contra un conjunto de prototipos embebidos, con latencia de milisegundos por lote en CPU.
-- Filtrado previo en pipelines de anotación o curación de datasets: seleccionar pares texto-texto candidatos por similitud antes de un etiquetado más caro.
+- Búsqueda semántica a gran escala en CPU: indexación de millones de documentos sin GPU, ya que el encoder procesa 43.878 documentos por segundo y el checkpoint ocupa menos de 100 MB en memoria.
+- Recuperación híbrida BM25 + densa: el modelo puede generar los vectores densos de un pipeline que combine coincidencia léxica y semántica, con latencia de codificación despreciable frente al coste de la búsqueda.
+- Deduplicación y clustering de documentos: al ser un lookup estático, se pueden vectorizar corpus completos en minutos para agrupar textos similares por similitud coseno.
+- Filtrado previo en sistemas RAG: actuar como primera etapa de recuperación barata antes de un reranker neuronal como `mxbai-rerank-large-v2`, reduciendo el número de candidatos que pasan al modelo caro.
+- Búsqueda en dispositivos con recursos limitados: el tamaño de 93,8 MB en FP32 y la ausencia de forward neuronal permiten desplegarlo en entornos edge o contenedores con poca memoria.
+- Clasificación y moderación de contenido por similitud: comparar embeddings de textos contra prototipos de categorías para etiquetado rápido sin entrenar un clasificador dedicado.
+- Índices vectoriales con presupuesto de memoria ajustado: el truncado a 128 dimensiones reduce el tamaño del índice a la cuarta parte manteniendo 47,84 nDCG@10 en NanoBEIR-13.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, con embeddings normalizados y evaluados con `NanoBEIREvaluator` de `sentence-transformers`:
+Resultados en NanoBEIR-en (13 tareas), embeddings L2-normalizados, evaluador `NanoBEIREvaluator` de sentence-transformers:
 
-| Modelo | Parametros | Dim | NanoBEIR-13 nDCG@10 | OOD-8 nDCG@10 | MRR@10 | Recall@10 | Recall@100 | CPU docs/s |
-|---|---|---|---|---|---|---|---|---|
-| `pebble-25m` | 24,6M | 512 | 51,99 | 50,07 | 57,27 | 57,29 | 83,39 | 43.854 |
-| `minishlab/blink-8M` | 7,7M | 256 | 51,82 | 50,25 | 56,29 | 58,38 | 83,81 | 49.248 |
-| `minishlab/potion-base-32M` | 32,3M | 512 | 46,18 | 46,88 | 52,65 | 50,00 | 79,62 | 45.899 |
-| `hotchpotch/bekko-static-embedding-v1` | 204,8M | 1024 | 53,10 | 52,64 | 58,42 | 58,79 | 85,08 | 25.944 |
+| Modelo | Params | Dim | Pesos | NanoBEIR-13 nDCG@10 | OOD-8 nDCG@10 | MRR@10 | Recall@10 | Recall@100 | docs/s CPU |
+|---|---|---|---|---|---|---|---|---|---|
+| pebble-25m | 24,6M | 512 | FP32 (93,8 MB) | 52,62 | 50,81 | 57,71 | 57,76 | 83,87 | 43.878 |
+| minishlab/blink-8M | 7,7M | 256 | FP32 (29,3 MB) | 51,82 | 50,25 | 56,29 | 58,38 | 83,81 | 46.953 |
+| minishlab/potion-base-32M | 32,3M | 512 | FP32 (123,2 MB) | 46,18 | 46,88 | 52,65 | 50,00 | 79,62 | 44.648 |
+| hotchpotch/bekko-static-embedding-v1 | 204,8M | 1024 | FP16 (390,6 MB) | 53,10 | 52,64 | 58,42 | 58,79 | 85,08 | 34.292 |
 
-Comparativa a dimensión truncada (nDCG@10 en NanoBEIR-13):
+Comparativa a dimensión truncada (Matryoshka):
 
-| Dim | `pebble-25m` | `blink-8M` | `bekko-static-v1` |
+| Dim | Modelo | NanoBEIR-13 nDCG@10 | OOD-8 nDCG@10 | MRR@10 | Recall@10 |
+|---|---|---|---|---|---|
+| 512d | pebble-25m | 52,62 | 50,81 | 57,71 | 57,76 |
+| 512d | potion-base-32M | 46,18 | 46,88 | 52,65 | 50,00 |
+| 512d | bekko-static-v1 | 52,17 | 52,10 | 57,69 | 57,55 |
+| 256d | pebble-25m | 51,03 | 49,50 | 56,20 | 56,83 |
+| 256d | blink-8M | 51,82 | 50,25 | 56,29 | 58,38 |
+| 128d | pebble-25m | 47,84 | 47,04 | 52,70 | 54,28 |
+| 128d | bekko-static-v1 | 47,52 | 47,83 | 52,96 | 52,90 |
+
+Progresión de entrenamiento (NanoBEIR-13):
+
+| Etapa | nDCG@10 | MRR@10 | Recall@10 |
 |---|---|---|---|
-| 512d | 51,99 | no aplica | 52,17 |
-| 256d | 50,50 | 51,82 | 50,32 |
-| 128d | 47,28 | no disponible | 47,52 |
-
-Progresión de entrenamiento (NanoBEIR-13): etapa 1 (Tokenlearn) 43,55 nDCG@10; etapa 2a (pares de preentrenamiento) 47,00 nDCG@10 y 52,99 Recall@10; el resultado final tras destilación KL y souping es 51,99 nDCG@10.
+| Stage 1 (Tokenlearn) | 43,55 | 49,02 | 48,79 |
+| Stage 2a (Pretrain Pairs) | 47,00 | 51,85 | 52,99 |
+| Stage 2b-v1 (KL Blend 0,8/0,2) | 49,81 | 55,60 | 54,94 |
+| Stage 2b-v2 (S2a + InfoNCE Blend 0,8/0,2) | 51,39 | 56,70 | 57,37 |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el checkpoint FP32 ocupa 98,3 MB y la inferencia es una búsqueda en tabla, por lo que cabe en memoria principal de cualquier máquina.
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU. En GPU el cuello de botella sería el movimiento de memoria, no el cómputo.
-- GPU de consumo: irrelevante; funciona en cualquier CPU moderna, incluidos portátiles y contenedores pequeños.
-- Despliegue: librería `model2vec` y `sentence-transformers`; al ser un `StaticEmbedding`, no encaja en los motores de serving de LLM (vLLM, TGI) ni en llama.cpp/Ollama, que están orientados a transformers generativos.
-- Rendimiento: 43.854 documentos/s en CPU con lotes de 64 frases (medido por el autor en una única máquina). Por debajo de `blink-8M` (49.248) y por encima de `potion-base-32M` (45.899) y `bekko-static-v1` (25.944).
+- VRAM: no requiere GPU para inferencia; el checkpoint FP32 ocupa 93,8 MB y en memoria puede residir en unos 100 MB.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Cualquier GPU puede alojarlo pero no aporta ventaja significativa al no haber forward neuronal.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.), aunque el caso de uso óptimo es CPU.
+- Despliegue: librería `model2vec`, `sentence-transformers`, y servidores de embeddings compatibles (por ejemplo, contenedores de inferencia que soporten model2vec); no requiere vLLM ni TGI.
+- Throughput: 43.878 documentos por segundo en CPU con lotes de 64 frases (medido en una única máquina). La latencia por lote es del orden de milisegundos.
+- Memoria RAM: mínima; el vocabulario y la matriz de embeddings caben en decenas de MB.
 
 ## Comparativa con modelos similares
 
-| Criterio | `pebble-25m` | `minishlab/blink-8M` | `minishlab/potion-base-32M` | `hotchpotch/bekko-static-embedding-v1` |
+| Criterio | pebble-25m | blink-8M | potion-base-32M | bekko-static-v1 |
 |---|---|---|---|---|
-| Parametros | 24,6M | 7,7M | 32,3M | 204,8M |
-| Dimension | 512 (MRL 256/128) | 256 | 512 | 1024 |
-| NanoBEIR-13 nDCG@10 | 51,99 | 51,82 | 46,18 | 53,10 |
-| OOD-8 nDCG@10 | 50,07 | 50,25 | 46,88 | 52,64 |
-| CPU docs/s | 43.854 | 49.248 | 45.899 | 25.944 |
-| Tamano de pesos | 98,3 MB FP32 | 29,3 MB FP32 | 123,2 MB FP32 | 390,6 MB FP16 |
+| Parámetros | 24,6M | 7,7M | 32,3M | 204,8M |
+| Dimensión | 512 (MRL 128/256) | 256 | 512 | 1024 |
+| Contexto | 16.384 | no disponible | no disponible | no disponible |
+| NanoBEIR-13 nDCG@10 | 52,62 | 51,82 | 46,18 | 53,10 |
+| OOD-8 nDCG@10 | 50,81 | 50,25 | 46,88 | 52,64 |
+| Throughput CPU (docs/s) | 43.878 | 46.953 | 44.648 | 34.292 |
 | Licencia | Apache-2.0 | no disponible | no disponible | no disponible |
+| Disponibilidad | Hugging Face | Hugging Face | Hugging Face | Hugging Face |
 
-`pebble-25m` supera a `potion-base-32M` en calidad con menos parámetros, queda ligeramente por debajo de `blink-8M` en OOD y velocidad a un tercio del tamaño, y se acerca a `bekko-static-v1` con una octava parte de los parámetros.
+`pebble-25m` ofrece el mejor equilibrio calidad/tamaño de la comparativa: supera a `blink-8M` y `potion-base-32M` en nDCG@10 con un tamaño intermedio, y queda a 0,48 puntos de `bekko-static-v1` con 8,3 veces menos parámetros y mayor throughput en CPU.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe documentado; su uso en otros idiomas degradará la recuperación.
-- Ventana de 512 tokens: los documentos largos deben dividirse en fragmentos; el mean pooling diluye la señal en textos muy extensos.
-- Al ser un modelo estático, no captura contexto posicional ni interacciones entre tokens más allá del pooling; el orden de las palabras se pierde.
-- Riesgo de alucinación no aplica (no genera texto), pero sí de falsos positivos en similitud: términos polisémicos pueden quedar próximos en el espacio sin relación semántica real.
-- En OOD-8 rinde ligeramente peor que `blink-8M` (50,07 frente a 50,25), pese a triplicar parámetros; conviene validar en el dominio objetivo antes de adoptarlo.
-- No es adecuado para tareas generativas, tool calling ni agentes.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base `MongoDB/voyage-4-nano` debe verificarse por separado si se redistribuyen derivados.
-- El modelo es muy reciente (creado en noviembre de 2026) y sin descargas ni likes registrados; no hay validación independiente de los resultados publicados.
-- Los benchmarks son NanoBEIR, una versión reducida de BEIR; los resultados pueden no trasladarse a corpus de producción.
+- Solo inglés: no está entrenado ni evaluado en otros idiomas; su uso multilingüe produciría resultados degradados.
+- Al ser un embedding estático por token, pierde el orden y las interacciones contextuales que captura un transformer; el mean pooling no modela negaciones ni dependencias sintácticas complejas.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero la recuperación puede devolver documentos semánticamente próximos pero incorrectos; conviene combinarlo con un reranker.
+- El contexto de 16.384 tokens se refiere a la longitud máxima de entrada admitida, no a una ventana de atención; documentos muy largos se truncan o promedian.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo profesor (`voyage-4-nano`) tiene sus propias condiciones que conviene revisar si se redistribuye el modelo derivado.
+- El modelo es muy reciente (creado en noviembre de 2026) y tiene pocas descargas (82) y un solo like; no hay validación independiente de los resultados más allá de la model card.
+- La cuantización a FP16/INT8 no está documentada por el autor; requiere validación propia antes de usarla en producción.
+- No soporta tool calling, agentes ni generación: no debe emplearse como sustituto de un LLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/waypoint-ML/pebble-25m
-- Modelo base (profesor): https://huggingface.co/MongoDB/voyage-4-nano
-- `minishlab/blink-8M`: https://huggingface.co/minishlab/blink-8M
-- `minishlab/potion-base-32M`: https://huggingface.co/minishlab/potion-base-32M
-- `hotchpotch/bekko-static-embedding-v1`: https://huggingface.co/hotchpotch/bekko-static-embedding-v1
-- Dataset FineWeb-Edu (muestra): https://huggingface.co/datasets/ccde/fineweb-edu-sample-500K
-- Dataset de preentrenamiento: https://huggingface.co/datasets/lightonai/embeddings-pre-training-curated
-- Dataset de fine-tuning: https://huggingface.co/datasets/lightonai/embeddings-fine-tuning-filtered-en
+- Hugging Face: https://huggingface.co/waypoint-ML/pebble-25m
+- Modelo profesor: https://huggingface.co/MongoDB/voyage-4-nano
+- Modelo comparable blink-8M: https://huggingface.co/minishlab/blink-8M
+- Modelo comparable potion-base-32M: https://huggingface.co/minishlab/potion-base-32M
+- Modelo comparable bekko-static-embedding-v1: https://huggingface.co/hotchpotch/bekko-static-embedding-v1
+- Dataset FineWeb-Edu sample: https://huggingface.co/datasets/ccde/fineweb-edu-sample-500K
+- Dataset de preentrenamiento LightOn: https://huggingface.co/datasets/lightonai/embeddings-pre-training-curated
+- Dataset de fine-tuning LightOn: https://huggingface.co/datasets/lightonai/embeddings-fine-tuning-filtered-en
 - Librería model2vec: https://github.com/MinishLab/model2vec
-- Cross-encoder usado en destilación KL: https://huggingface.co/mixedbread-ai/mxbai-rerank-large-v2
+- Librería sentence-transformers: https://github.com/UKPLab/sentence-transformers

@@ -2,114 +2,99 @@
 
 ## Resumen
 
-Warden-S1-752M es un modelo verificador de tipo "System-One" de 752 millones de parámetros, desarrollado por Ryan Joshua Z. Gapac (DevMortimer) y publicado con licencia Apache-2.0. Está construido a partir de Qwen/Qwen3.5-0.8B mediante una cirugía de pesos que elimina el codificador de visión (100,6 M de parámetros) y la cabeza de predicción multi-token (20,5 M de parámetros), reduciendo el modelo de 873,4 M a 752,4 M de parámetros con una paridad de logits exacta de 0,000000. El resultado es un backbone híbrido de 18 capas Gated DeltaNet y 6 capas GQA con una ventana de contexto de 128K tokens.
+Warden-S1-752M es un modelo verifier de 752 millones de parametros desarrollado por DevMortimer (Ryan Joshua Z. Gapac) como fine-tune de Qwen/Qwen3.5-0.8B. A diferencia de los modelos generativos convencionales, no produce texto: realiza una unica pasada forward sobre transcripciones largas de agentes de codigo y emite probabilidades calibradas Yes/No, elecciones de categoria y puntuaciones de severidad, con capacidad de abstenerse cuando la incertidumbre es alta (umbral 0,50). Su proposito es actuar como guardrail local para agentes de codificacion de horizonte largo.
 
-El modelo no genera texto de forma convencional: en lugar de eso, incorpora cinco cabezas de verificación calibradas y de decodificación cero (`noul`, `choice`, `score`, `locus`, `salience`) que evalúan trayectorias de agentes de código de larga duración. Su propósito es actuar como verificador local y ligero que puntúa, clasifica y localiza fallos en pasos intermedios de agentes de programación, abstrayéndose cuando la confianza es baja. Es relevante porque ofrece capacidades de verificación de contexto largo en menos de 1 GiB de memoria en sus versiones cuantizadas, lo que permite desplegarlo en Apple Silicon, WebGPU o entornos sin PyTorch.
+El modelo se construye eliminando la torre de vision y las cabezas de prediccion no utilizadas del modelo base, reduciendo de 873M a 752M parametros con coincidencia exacta de logits. Conserva 18 capas linear-recurrent (Gated DeltaNet) y 6 capas de atencion, lo que le permite sostener una ventana de 128K tokens con un consumo de memoria KV muy inferior al de un transformer denso equivalente.
 
-El modelo se distribuye junto con builds cuantizados MLX-4bit (415,5 MiB) y ONNX-Int4 (461,3 MiB), y está orientado exclusivamente al idioma inglés. Su pipeline declarado en Hugging Face es `text-classification`, aunque funcionalmente se comporta como un verificador de trayectorias con múltiples cabezas de salida.
+Su relevancia actual radica en que resuelve un cuello de botella concreto: las APIs comerciales de guardrails rechazan payloads por encima de ~33K tokens y exigen enviar codigo privado fuera del dispositivo, mientras que un transformer denso de 0,6B consume 14,3 GB de RAM KV a 128K de contexto. Warden-S1 mantiene 10 sesiones concurrentes de 64K a 98K en 858 MB sobre Apple Silicon (461 MB en Chrome WebGPU).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 18 capas Gated DeltaNet + 6 capas GQA (Grouped Query Attention) |
-| Parametros totales | 752.393.024 (752,4 M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Hibrida: 18 capas linear-recurrent (Gated DeltaNet) + 6 capas de atencion, derivada de Qwen3.5-0.8B |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128K tokens |
-| Tipos de cuantizacion | BF16 (referencia), MLX-4bit (415,5 MiB), ONNX-Int4 (461,3 MiB, 6 shards <= 92 MiB) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 1,5 GB), MLX y ONNX en repos separados |
+| Tipos de cuantizacion | BF16 (referencia), MLX 4-bit, ONNX Int4 |
+| Idiomas soportados | en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16), MLX 4-bit, ONNX Int4 sharded |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer híbrido que combina 18 capas de Gated DeltaNet (atención lineal con estado recurrente) y 6 capas de GQA, heredado de Qwen/Qwen3.5-0.8B tras eliminar el codificador de visión y la cabeza de predicción multi-token. La cirugía de pesos se documenta en `strip_vision.py` y verifica una diferencia máxima de logits de 0,000000, lo que garantiza que el backbone de texto es idéntico al del modelo base. Sobre este backbone se añaden cinco cabezas de verificación de decodificación cero (`noul`, `choice`, `score`, `locus`, `salience`) implementadas en `heads.py`, junto con utilidades de troceado de trayectorias y formateo de sondas en `prompts.py`.
+Warden-S1 parte de Qwen/Qwen3.5-0.8B y elimina la torre de vision y las cabezas de prediccion adicionales, pasando de 873M a 752M parametros con coincidencia exacta de logits respecto al recorte. La arquitectura resultante combina 18 capas linear-recurrent basadas en Gated DeltaNet con 6 capas de atencion clasica, una configuracion hibrida que reduce drasticamente el coste de memoria del estado recurrente frente a la cache KV de un transformer denso.
 
-El modelo incorpora caché de estado híbrido con complejidad O(Delta L), lo que permite reutilizar el estado de contexto largo y procesar únicamente el delta incremental. Según la model card, esta técnica logra una aceleración de 18,92x por turno en una NVIDIA A100 (157,6 ms frente a 2.981 ms) al comparar 60K tokens cacheados más 2K de delta frente a un procesamiento en frío de 62K tokens. No se especifica en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; únicamente se menciona el dataset de evaluación `DevMortimer/WardenS1-Bench` y la existencia de calibración de las cabezas (BF16 Cal) y de un benchmark estático externo denominado `pi-warden`.
+El modelo no es generativo: se usa como clasificador/verificador en una sola pasada forward con cero tokens generados. La model card no detalla el volumen de tokens de entrenamiento ni la composicion exacta del dataset, aunque referencia el dataset DevMortimer/WardenS1-Bench. Tampoco se especifica si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el modo de inferencia sin generacion, que permite puntuar trayectorias de agente de hasta 128K tokens con coste de computo y memoria muy contenido, ademas de la calibracion explicita de las probabilidades de salida (ECE de 0,0126 en BF16).
 
 ## Capacidades
 
-- Verificación de trayectorias de agentes de código: evalúa pasos intermedios y finales de agentes de programación de horizonte largo mediante la cabeza `noul`.
-- Clasificación de opciones: la cabeza `choice` selecciona entre alternativas con un Macro-F1 de 0,8726 en el conjunto held-out.
-- Puntuación de calidad: la cabeza `score` produce una puntuación continua con correlación de Spearman de 0,8784.
-- Localización de fallos: la cabeza `locus` identifica el paso o fragmento problemático con un Top-1 de 0,9219.
-- Detección de saliencia: la cabeza `salience` puntúa la relevancia de fragmentos con un AUROC de 0,9998.
-- Abstención calibrada: el modelo puede abstenerse cuando la confianza es baja, con un MAE de abstención de 0,0193 y un ECE de 0,0126.
-- Sensibilidad contrafactual: la métrica de sensibilidad neta contrafactual es de 0,9174, lo que indica que responde a cambios en las premisas.
-- Contexto largo: soporta ventanas de 4K a 128K tokens, con un AUROC de 0,9988 en el tramo de 80K a 128K.
-- No soporta generación de texto libre, tool calling, agentes multi-paso ni capacidades multimodales (la visión fue eliminada).
-- Idiomas: únicamente inglés.
+- Verificacion de transcripciones de agentes de codigo en una sola pasada forward, sin generar texto.
+- Salida de probabilidades Yes/No calibradas y abstención cuando la confianza cae por debajo de 0,50.
+- Eleccion de categoria y puntuacion de severidad sobre la trayectoria evaluada.
+- Localizacion del turno culpable en trayectorias largas (Top-1 del 92,2% en BF16, 93,0% en MLX 4-bit).
+- Puntuacion de que turnos antiguos son seguros de descartar durante compactacion de contexto (AUROC 0,9998).
+- Ventana de contexto de 128K tokens para sesiones de agente de horizonte largo.
+- Capacidad de ejecucion en local (Apple Silicon, navegador WebGPU, CPU, CUDA) sin enviar datos fuera del dispositivo.
+- Soporte de tool calling y agentes: no disponible como capacidad generativa; el modelo actua como componente de verificacion dentro de pipelines de agentes.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Verificación de agentes de código en producción: integrar el modelo como paso de validación entre la propuesta de un agente y la ejecución real, usando la cabeza `noul` para descartar trayectorias defectuosas antes de aplicar cambios en el repositorio.
-- Detección de alucinaciones en pipelines de generación de código: la cabeza `score` puntúa la plausibilidad de cada paso y permite filtrar respuestas con baja confianza antes de mostrarlas al usuario.
-- Localización de errores en trazas largas: la cabeza `locus` señala el paso concreto donde se introdujo un fallo en trayectorias de hasta 128K tokens, útil para depuración automatizada de agentes.
-- Selección entre múltiples candidatos: la cabeza `choice` permite clasificar varias soluciones propuestas por un agente y elegir la más fiable sin necesidad de un LLM adicional.
-- Despliegue en el borde: las versiones MLX-4bit y ONNX-Int4 caben en menos de 1 GiB y permiten ejecutar la verificación en Apple Silicon, navegador con WebGPU o Node sin PyTorch, lo que facilita la integración en entornos de desarrollo locales.
-- Moderación de contenido generado por agentes: la cabeza `salience` y la calibración de abstención permiten marcar fragmentos sospechosos y derivar a revisión humana cuando la confianza es baja.
-- Evaluación continua de agentes: usar el modelo como juez local en pipelines de CI/CD para medir la calidad de las trayectorias generadas por un agente antes de fusionar cambios.
+- Guardrail local para agentes de codigo: el modelo puntua cada transcripcion de sesion y detecta turnos problematicos sin enviar codigo propietario a APIs externas, gracias a su ejecucion on-device en 461-858 MB.
+- Compactacion de contexto en agentes de horizonte largo: con AUROC 0,9998 para identificar turnos descartables, permite recortar el historial de una sesion de 98K tokens preservando la informacion relevante.
+- Deteccion de agentes atascados: con precision del 85,0-87,5% en evaluaciones estaticas out-of-distribution (judge-bench), sirve para disparar intervenciones o reintentos cuando el agente entra en bucle.
+- Verificacion en CI/CD de trayectorias generadas por agentes: integrable mediante la CLI pi-warden (npm install -g pi-warden) para validar automaticamente las salidas de agentes antes de fusionar cambios.
+- Despliegue en navegador como capa de seguridad: la build ONNX Int4 (461,3 MB) permite ejecutar la verificacion en Chrome WebGPU sin backend, util para demos y entornos sin infraestructura.
+- Monitorizacion de sesiones concurrentes en portatiles: 10 sesiones simultaneas de 64K a 98K en 858 MB sobre Apple Silicon lo hacen viable en estaciones de trabajo de desarrollador sin GPU dedicada.
+- Evaluacion comparativa de agentes: usar las puntuaciones calibradas (Brier 0,027 frente a 0,100 de Cloud Jev) para clasificar y priorizar trayectorias en experimentos de investigacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto held-out `WardenS1-Bench` (4K-128K tokens, sin solapamiento de repositorios) y comparación de las variantes BF16, MLX-Q4 y ONNX-Int4:
+| Build | Tamano | AUROC held-out (4K-128K) | ECE calibracion | Choice F1 | Guilty Turn Top-1 |
+|---|---:|---:|---:|---:|---:|
+| Warden-S1-752M (BF16) | 1.458 MB | 0,9964 | 0,0126 | 0,8726 | 92,2% |
+| Warden-S1-752M-MLX-4bit | 415,5 MB | 0,9957 | 0,0175 | 0,8726 | 93,0% |
+| Warden-S1-752M-ONNX-Int4 | 461,3 MB | 0,9923 | 0,0324 | 0,7846 | 91,7% |
 
-| Benchmark / Métrica | BF16 Cal | MLX-Q4 (415,5 MiB) | ONNX-Int4 (461,3 MiB) |
-|---|---:|---:|---:|
-| Noul AUROC held-out (4K-128K) | 0,9964 | 0,9957 | 0,9923 |
-| Noul AUROC tramo 80K-128K | 0,9988 | 0,9947 | 0,9923 (global) |
-| Noul ECE / MAE abstención | 0,0126 / 0,0193 | 0,0175 / 0,0208 | 0,0324 / 0,0% sobreconfianza |
-| Choice Macro-F1 / Score Spearman rho | 0,8726 / 0,8784 | 0,8726 / 0,8814 | 0,7846 / 0,8927 |
-| Sensibilidad neta contrafactual | 0,9174 | 0,9115 | 0,9259 |
-| Locus Top-1 / Salience AUROC | 0,9219 / 0,9998 | 0,9297 / 0,9998 | 0,9167 / 1,0000 |
-
-Datos adicionales de la model card:
-
-| Métrica | Valor |
-|---|---|
-| Paridad BF16 vs MLX-Q4 (32 estados / 352 sondas Noul) | 0,00271 delta medio de probabilidad global; 0,0183 delta medio Noul; 0,9844 acuerdo Locus Top-1 |
-| Aceleración por turno O(Delta L) en A100 (60K cacheados + 2K delta vs 62K en frío) | 18,92x (157,6 ms vs 2.981 ms) |
-| Comparación head-to-head contra Cloud Jev | 100 peticiones estratificadas (resultado no detallado en la información disponible) |
-
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+Comparativa directa contra Cloud Jev (100 peticiones): 100/100 aceptadas hasta 117K tokens frente a rechazos HTTP 400 del 34% de peticiones por encima de 33K en Jev; precision del 96,1% frente a 84,9%; Brier score de 0,027 frente a 0,100. En evaluaciones estaticas out-of-distribution (pi-warden): 85,0-87,5% de precision en deteccion de agentes atascados (judge-bench) y 41,9% de recall@0,5 con 83,8% de precision (rules-bench).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5 GB en BF16 (pesos de 752,4 M de parámetros), 415,5 MiB en MLX-4bit y 461,3 MiB en ONNX-Int4.
-- GPU recomendadas: NVIDIA A100 para el modo BF16 con caché O(Delta L) y contexto largo; cualquier GPU con al menos 2 GB de VRAM para BF16; GPUs integradas o Apple Silicon para las variantes cuantizadas.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares con al menos 2 GB de VRAM en BF16; las versiones MLX-4bit y ONNX-Int4 caben en menos de 1 GiB.
-- Opciones de despliegue: transformers con los scripts incluidos (`modeling_warden_s1.py`, `heads.py`), MLX en Apple Silicon (hasta 10 sesiones concurrentes en Metal según la model card), ONNX Runtime en Linux, Windows, Node y navegador con WebGPU; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 157,6 ms por turno con 60K tokens cacheados más 2K de delta en A100 (18,92x frente a 2.981 ms en frío con 62K tokens). No se dispone de datos de throughput agregado.
+- VRAM/RAM de inferencia: 1.458 MB en BF16; 415,5 MB en MLX 4-bit; 461,3 MB en ONNX Int4.
+- Memoria para sesiones concurrentes: 858 MB para 10 sesiones de 64K-98K en Apple Silicon; 461 MB en Chrome WebGPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en Apple Silicon (MLX), CPU, CUDA y WebGPU en navegador.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos ~1,5 GB de VRAM libre para BF16, o ~0,5 GB en cuantizacion 4-bit.
+- Opciones de despliegue: transformers (PyTorch BF16), MLX (Apple Silicon 4-bit), ONNX Runtime (WebGPU, Node, CPU, CUDA), CLI pi-warden.
+- Latencia y throughput: no se publican cifras explicitas de latencia por peticion; la model card indica cero tokens generados por inferencia y capacidad de 10 sesiones concurrentes en 858 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---:|---|---|---|---|
-| Warden-S1-752M | 752,4 M | 128K | Apache-2.0 | Verificador System-One con 5 cabezas | Hugging Face (BF16, MLX-4bit, ONNX-Int4) |
-| Qwen/Qwen3.5-0.8B | 873,4 M | no disponible en la información | Apache-2.0 | LLM generativo multimodal (base) | Hugging Face |
-| Cloud Jev | no disponible | no disponible | no disponible (comercial) | Verificador comercial en la nube | Servicio comercial |
+| Warden-S1-752M | 752M | 128K | Verificador no generativo, on-device | Apache 2.0 | Hugging Face (BF16, MLX, ONNX) |
+| Qwen/Qwen3.5-0.8B (base) | 873M | no disponible en la informacion | Generativo denso con vision | no disponible en la informacion | Hugging Face |
+| Cloud Jev (API comercial) | no disponible | ~33K practico (rechaza por encima) | Guardrail en la nube | propietaria | API comercial |
 
-La información disponible no permite establecer comparaciones cuantitativas con otros verificadores open source de la misma categoría; los únicos puntos de referencia son el modelo base Qwen3.5-0.8B y el servicio comercial Cloud Jev, del que solo se menciona una comparación head-to-head de 100 peticiones sin resultados detallados.
+Warden-S1 se distingue de su modelo base por eliminar la generacion de texto y la torre de vision a cambio de un modo de verificacion de una sola pasada con menor huella de memoria. Frente a Cloud Jev, ofrece mayor precision (96,1% vs 84,9%), mejor calibracion (Brier 0,027 vs 0,100) y soporte de contexto hasta 117K tokens sin envio de datos externos.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha validado su comportamiento en otros idiomas.
-- No es un modelo generativo: no produce texto libre ni soporta tool calling, agentes multi-paso o razonamiento conversacional.
-- La visión fue eliminada quirúrgicamente, por lo que no procesa imágenes.
-- El rendimiento se ha medido principalmente en `WardenS1-Bench`; el comportamiento fuera de distribución solo se contrasta con el benchmark estático `pi-warden`, lo que limita la generalización a otros dominios.
-- Las versiones cuantizadas muestran degradación en algunas métricas: ONNX-Int4 baja el Macro-F1 de `choice` a 0,7846 y presenta un 0,0% de sobreconfianza en abstención, lo que puede afectar a la calibración en producción.
-- Riesgo de alucinación en las puntuaciones: aunque el ECE es bajo (0,0126 en BF16), las cabezas pueden sobrestimar la calidad de trayectorias fuera de su distribución de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que implica ausencia de validación comunitaria.
-- No se documentan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar riesgos de equidad o contaminación.
-- La caché O(Delta L) requiere gestión de estado explícita; un uso incorrecto puede invalidar las ventajas de latencia.
+- Modelo exclusivamente en ingles; no soporta otros idiomas.
+- No es un modelo generativo: no produce texto, codigo ni razonamiento explicito; su uso esta limitado a tareas de clasificacion y verificacion.
+- Los sesgos conocidos no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las puntuaciones de severidad y las categorias pueden ser incorrectas en distribuciones alejadas del entrenamiento (recall@0,5 del 41,9% en rules-bench sugiere margen de mejora en deteccion de reglas).
+- El rendimiento cae en cuantizacion agresiva: ONNX Int4 reduce Choice F1 de 0,8726 a 0,7846 y empeora la calibracion (ECE 0,0324 frente a 0,0126).
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias explicitas sobre el comportamiento en produccion.
+- Dependencia del ecosistema del autor (CLI pi-warden, builds MLX/ONNX) para el despliegue completo; la build de referencia requiere transformers.
+- El modelo base Qwen3.5-0.8B y sus terminos subyacentes deben verificarse por separado antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DevMortimer/Warden-S1-752M
-- Build MLX-4bit: https://huggingface.co/DevMortimer/Warden-S1-752M-MLX-4bit
-- Build ONNX-Int4: https://huggingface.co/DevMortimer/Warden-S1-752M-ONNX-Int4
-- Dataset de evaluación: https://huggingface.co/datasets/DevMortimer/WardenS1-Bench
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Artículo del autor: https://ryanjoshuagapac.com/writing/warden-s1
-- ORCID del autor: https://orcid.org/0009-0004-2591-0219
-- Contacto: mail@ryanjoshuagapac.com
+- Modelo en Hugging Face: https://huggingface.co/DevMortimer/Warden-S1-752M
+- Build MLX 4-bit: https://huggingface.co/DevMortimer/Warden-S1-752M-MLX-4bit
+- Build ONNX Int4: https://huggingface.co/DevMortimer/Warden-S1-752M-ONNX-Int4
+- Dataset de evaluacion: https://huggingface.co/datasets/DevMortimer/WardenS1-Bench
+- CLI pi-warden: https://github.com/DevMortimer/pi-warden
+- Articulo tecnico y demo en navegador: https://ryanjoshuagapac.com/writing/warden-s1
+- Paper (DOI): https://doi.org/10.5281/zenodo.24494405

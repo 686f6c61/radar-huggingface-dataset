@@ -2,89 +2,86 @@
 
 ## Resumen
 
-SubhaL/gpt2-reuters-scratch es un modelo de generación de texto publicado en Hugging Face por el usuario SubhaL. Se trata de un GPT-2 entrenado desde cero (de ahí el sufijo "scratch") sobre un corpus de noticias de Reuters, según se deduce del identificador del repositorio, aunque la model card no documenta explícitamente la composición del dataset. El modelo cuenta con 16.537.088 parámetros reales según los pesos en safetensors, lo que lo sitúa en el rango de las variantes pequeñas de GPT-2 (aproximadamente la mitad de gpt2 base, que tiene 124 millones), y el repositorio ocupa 0,1 GB.
+`SubhaL/gpt2-reuters-scratch` es un ajuste fino del modelo GPT-2 de OpenAI, publicado por Subhagya Lakshani (usuario SubhaL), orientado a la generación de texto en inglés con estilo periodístico. El modelo parte de la arquitectura transformer autorregresiva original de GPT-2 y se ha entrenado sobre el conjunto de datos `ingeniumacademy/reuters_articles`, compuesto por artículos de la agencia Reuters. Su propósito es generar texto que imite el registro y la estructura de una noticia.
 
-La relevancia de este modelo es limitada y muy específica: no compite con modelos de propósito general, sino que representa un ejemplo de ajuste/entrenamiento de un transformer pequeño para dominio periodístico. Es útil para experimentación académica, prototipado rápido en entornos con recursos mínimos y como caso de estudio de fine-tuning desde cero sobre un corpus concreto. No obstante, la ausencia total de documentación (model card autogenerada sin datos, licencia no declarada, idiomas no especificados, sin benchmarks) obliga a tratar cualquier uso en producción con extrema cautela.
+Se trata de un modelo de tamaño muy reducido: 16.537.088 parámetros en formato safetensors, lo que corresponde a la variante más pequeña de la familia GPT-2 (la de 124M es la estándar, pero este checkpoint declara 16,5M, coherente con una configuración reducida o con pesos parciales). El repositorio ocupa 0,1 GB y la licencia es MIT, lo que permite uso comercial sin restricciones adicionales.
 
-La información disponible no permite confirmar la longitud de contexto, los idiomas soportados ni la licencia. Cualquier evaluación rigurosa requeriría inspeccionar la configuración del modelo (`config.json`) y los pesos directamente desde el repositorio.
+Su relevancia es limitada en el panorama actual de modelos de gran escala: se trata de un experimento académico o didáctico de ajuste fino, con 87 descargas y sin resultados de benchmarks publicados. Resulta útil como ejemplo de fine-tuning sobre un corpus periodístico concreto y para tareas de generación de texto corto en inglés, pero no compite con modelos instructivos modernos en razonamiento, código o multilingüismo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only, según tags del repositorio) |
+| Arquitectura | Transformer autorregresivo (GPT-2) |
 | Parametros totales | 16.537.088 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a GGUF/AWQ no publicada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de GPT-2, típicamente 1.024 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar vía llama.cpp/GGUF, no documentada por el autor) |
+| Idiomas soportados | inglés |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura GPT-2, un transformer decoder-only con atención causal, tal y como indican los tags del repositorio (`gpt2`, `transformers`). El número de parámetros (16,5 millones) sugiere una configuración reducida en número de capas, dimensión de embedding y cabezas de atención respecto al GPT-2 base de 124 millones, aunque la model card no detalla la configuración exacta (n_layer, n_head, n_embd). El sufijo "scratch" indica que el entrenamiento se realizó desde inicialización aleatoria, no como fine-tuning de un checkpoint preentrenado de OpenAI.
+El modelo emplea la arquitectura transformer autorregresiva de GPT-2, con atención causal estándar y decodificación token a token. No incorpora innovaciones como atención lineal, mezcla de expertos ni decodificación especulativa. El ajuste fino se realizó sobre el dataset `ingeniumacademy/reuters_articles`, una colección de artículos de Reuters en inglés, con el objetivo de que el modelo aprenda la distribución de tokens propia del texto periodístico.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset (más allá de la referencia a Reuters en el nombre), la presencia de RLHF/DPO, ni las innovaciones técnicas empleadas. La model card es la plantilla autogenerada de Hugging Face sin rellenar, por lo que todos los apartados de datos de entrenamiento, hiperparámetros y procedimiento figuran como "[More Information Needed]". El paper referenciado en los tags (arXiv:1910.09700) es el artículo de Lacoste et al. sobre impacto ambiental del machine learning, citado en la plantilla, no un paper del modelo.
+La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset, la configuración de hiperparámetros ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documenta si el entrenamiento se hizo desde cero ("scratch", como sugiere el nombre) o como fine-tuning de los pesos de GPT-2; la etiqueta `base_model: openai-community/gpt2` indica que parte de GPT-2 y se ajusta, aunque el nombre del repositorio sugiere un entrenamiento desde cero sobre el corpus. Esta ambigüedad no se resuelve en la información disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, capacidad inherente a la arquitectura GPT-2.
-- Especialización probable en dominio periodístico (noticias de Reuters), aunque no verificada documentalmente.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (idiomas no declarados).
-- No se han documentado capacidades especiales (thinking mode, visión, audio, etc.).
-- El tamaño reducido (16,5 M parámetros) limita severamente la coherencia a largo plazo y la profundidad de razonamiento en comparación con modelos modernos.
+- Generación de texto en inglés con estilo periodístico y registro informativo.
+- Continuación de prompts y generación de párrafos coherentes a corto plazo.
+- Producción de titulares y cuerpos de noticia sintéticos para experimentación.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- Multilingüismo limitado al inglés; no se declaran otros idiomas.
+- Sin modo de razonamiento explícito (thinking mode), visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Prototipado de pipelines de generación de texto: por su tamaño mínimo (0,1 GB), permite iterar rápidamente en entornos de desarrollo sin GPU dedicada, validando la integración con la librería `transformers` antes de escalar a modelos mayores.
-- Generación de titulares o snippets periodísticos sintéticos: el entrenamiento sobre un corpus tipo Reuters lo hace adecuado para experimentar con la generación de texto con estilo informativo, siempre que se valide la calidad de salida manualmente.
-- Investigación educativa sobre entrenamiento desde cero: sirve como caso de estudio reproducible de cómo entrenar un GPT-2 pequeño y qué calidad se obtiene con recursos limitados, útil en cursos de NLP.
-- Aumento de datos para clasificación de noticias: se puede emplear para generar ejemplos sintéticos adicionales en tareas de clasificación temática, con revisión posterior para filtrar alucinaciones.
-- Pruebas de infraestructura de despliegue: su huella mínima permite validar configuraciones de `text-generation-inference`, endpoints compatibles o servidores ligeros sin consumir recursos significativos.
-- Experimentos de destilación o comparación de tokenizadores: al ser un modelo pequeño entrenado desde cero, es útil como línea base en estudios comparativos de arquitecturas o estrategias de tokenización sobre dominios específicos.
+- Generación de texto sintético para aumento de datos: el modelo puede producir titulares y párrafos con estilo de Reuters para ampliar corpus de entrenamiento de clasificadores de noticias, gracias a su ajuste sobre el dominio periodístico.
+- Prototipado de sistemas de generación de noticias: útil para demostrar pipelines de generación de texto corto en inglés antes de migrar a modelos mayores.
+- Experimentación académica sobre fine-tuning: sirve como caso de estudio de ajuste de GPT-2 sobre un corpus específico, con licencia MIT que facilita su reutilización en docencia.
+- Generación de resúmenes breves de noticias: aunque sin garantías de fidelidad, puede emplearse para generar borradores de sumarios en inglés a partir de contexto.
+- Pruebas de infraestructura de despliegue: su tamaño reducido (0,1 GB) permite validar pipelines de inferencia con transformers, TGI o llama.cpp en entornos con recursos mínimos.
+- Generación de contenido de relleno en inglés para maquetación y pruebas de interfaz, donde no se requiere precisión factual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 66 MB solo para pesos (16,5 M × 4 bytes), más overhead de activaciones y KV cache; en la práctica, menos de 1 GB en cualquier configuración.
-- VRAM estimada en FP16/BF16: aproximadamente 33 MB para pesos; holgadamente por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso CPU es suficiente; no requiere A100 ni H100.
-- Cabe en cualquier GPU consumer e integrada; también se ejecuta en CPU con latencia baja.
-- Opciones de despliegue: `transformers` (librería declarada), `text-generation-inference` (tag `text-generation-inference` presente), endpoints compatibles (tag `endpoints_compatible`). Compatibilidad con llama.cpp/Ollama no confirmada al no publicarse pesos GGUF.
-- Latencia y throughput: no disponibles; por el tamaño, se espera throughput muy alto y latencia de milisegundos en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 16,5M de parámetros; menos de 0,5 GB en fp16.
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 3060, RTX 4090) e incluso CPU.
+- Cabe en cualquier GPU consumer y en Raspberry Pi / CPU modesta.
+- Opciones de despliegue: transformers (librería nativa), text-generation-inference, llama.cpp u Ollama previa conversión a GGUF, y endpoints compatibles según los tags del repositorio.
+- Latencia y throughput: no documentados; por el tamaño, la generación en GPU es prácticamente instantánea para secuencias cortas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SubhaL/gpt2-reuters-scratch | 16,5 M | no disponible | no disponible | Hugging Face | Entrenado desde cero sobre corpus tipo Reuters; sin documentación |
-| GPT-2 base (OpenAI) | 124 M | 1024 tokens | MIT | Hugging Face, OpenAI | Modelo de referencia de la familia; ampliamente documentado |
-| GPT-2 small (OpenAI) | 124 M | 1024 tokens | MIT | Hugging Face | Variante estándar; benchmarks públicos (p. ej. perplexity en WebText) |
-| DistilGPT-2 | 82 M | 1024 tokens | Apache 2.0 | Hugging Face | Destilado de GPT-2; documentación completa y benchmarks |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SubhaL/gpt2-reuters-scratch | 16,5M | no disponible | MIT | Hugging Face |
+| openai-community/gpt2 | 124M | 1.024 tokens | MIT | Hugging Face |
+| openai-community/gpt2-medium | 355M | 1.024 tokens | MIT | Hugging Face |
+| distilgpt2 | 82M | 1.024 tokens | Apache 2.0 | Hugging Face |
 
-La comparación es aproximada: el modelo de SubhaL es sustancialmente menor que las alternativas listadas y carece de la documentación, licencia clara y benchmarks que sí ofrecen los modelos de OpenAI y Hugging Face. No se dispone de datos de rendimiento comparativo.
+La comparativa se limita a la familia GPT-2 por tratarse de un ajuste derivado de ella. No se dispone de datos de rendimiento comparativo del modelo ajustado frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Model card autogenerada y sin rellenar: no hay información sobre datos de entrenamiento, sesgos, evaluación ni uso previsto.
-- Licencia no declarada: existe riesgo legal para uso comercial; es imprescindible contactar con el autor o asumir que no hay permiso explícito.
-- Idiomas no declarados: no se puede garantizar un comportamiento correcto fuera del inglés periodístico (si el corpus era en inglés).
-- Riesgo elevado de alucinación y de generar texto incoherente o factualmente incorrecto, especialmente con solo 16,5 M de parámetros.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Sin benchmarks publicados: imposible estimar calidad objetiva frente a alternativas.
-- Sesgos potenciales derivados del corpus Reuters (sesgo editorial, geográfico y temporal), no documentados ni mitigados.
-- Sin garantías de mantenimiento ni soporte por parte del autor.
-- No apto para producción sin una evaluación exhaustiva previa y una revisión legal de la licencia.
+- Hereda los sesgos del corpus de preentrenamiento de GPT-2 y del dataset de Reuters; puede reproducir estereotipos presentes en noticias.
+- Riesgo elevado de alucinación factual: el modelo genera texto plausible pero no verificado, inadecuado para producción periodística real sin revisión humana.
+- Tendencia a la repetición y a la pérdida de coherencia en secuencias largas, propia de modelos de este tamaño.
+- Contexto limitado (heredado de GPT-2, no confirmado) que restringe tareas de contexto largo.
+- Solo inglés; no apto para generación multilingüe.
+- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el contenido generado ni sobre derechos de terceros en los datos de Reuters.
+- Sin datos de evaluación publicados: no se puede certificar su calidad frente a alternativas.
+- El nombre "scratch" y la etiqueta `base_model` resultan contradictorios; conviene verificar el proceso de entrenamiento antes de reutilizarlo.
 
 ## Enlaces
 
-- [Hugging Face: SubhaL/gpt2-reuters-scratch](https://huggingface.co/SubhaL/gpt2-reuters-scratch)
-- [Paper citado en tags (Lacoste et al., 2019, impacto ambiental)](https://arxiv.org/abs/1910.09700)
-- [Calculadora de impacto ambiental ML](https://mlco2.github.io/impact#compute)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/SubhaL/gpt2-reuters-scratch
+- Modelo base GPT-2: https://huggingface.co/openai-community/gpt2
+- Dataset de ajuste fino: https://huggingface.co/datasets/ingeniumacademy/reuters_articles

@@ -51,24 +51,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Triplet",
-      "dataset": "curriculum eval",
-      "metric": "Cosine Accuracy",
-      "value": 1
-    }
-  ],
-  "sources": [
-    {
-      "title": "Osam-2025/quantosimo-curriculum-embeddings-v1 · Hugging Face",
-      "url": "https://huggingface.co/Osam-2025/quantosimo-curriculum-embeddings-v1",
-      "snippet": "A fine-tuned sentence-transformer embedding model for UK curriculum content retrieval. Semantic retrieval of UK curriculum content for QuantOsimo (quantosimo.com) — an AI-powered Maths and Science tutoring platform for UK students KS2 to A-Level. Generated from official AQA, Edexcel, and OCR ..."
-    },
-    {
-      "title": "Osam-2025 (Samuel Osagiede) - Hugging Face",
-      "url": "https://huggingface.co/Osam-2025/models",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 2 months ago ... published a model about 2 months ago"
-    }
-  ]
+  "benchmarks": [],
+  "sources": []
 }

@@ -2,89 +2,98 @@
 
 ## Resumen
 
-El modelo `Farvel28/distilbert-imdb-sentiment` es un modelo de clasificación de texto publicado en Hugging Face por el usuario Farvel28. Por su nombre e identificadores, se trata de un ajuste fino (fine-tuning) de DistilBERT, la variante destilada de BERT desarrollada por Hugging Face, orientado a la clasificación de sentimiento sobre el corpus IMDB, un conjunto de datos ampliamente utilizado en análisis de sentimiento de reseñas cinematográficas. El repositorio contiene 66.955.010 parámetros en formato safetensors y ocupa aproximadamente 0,3 GB.
+distilbert-imdb-sentiment es un modelo de clasificación de sentimiento en inglés desarrollado por el usuario Farvel28 como proyecto de aprendizaje. Se trata de un fine-tuning completo de DistilBERT base uncased sobre un subconjunto del dataset IMDB Large Movie Review Dataset, y clasifica reseñas de cine en dos categorías: POSITIVE o NEGATIVE.
 
-El modelo se distribuye únicamente con los pesos y una model card autogenerada por la plataforma, sin documentación técnica adicional: no se especifican datos de entrenamiento, hiperparámetros, licencia, idiomas soportados ni resultados de evaluación. Esto limita considerablemente la información verificable sobre su rendimiento y procedencia.
+El modelo resuelve una tarea acotada y bien definida: el análisis de sentimiento binario sobre texto en inglés. Con 66.955.010 parámetros y una arquitectura transformer encoder destilada de BERT, ofrece una alternativa ligera frente a modelos BERT completos, manteniendo el 97 % de las capacidades del modelo original según sus autores, aunque en este caso el entrenamiento se ha realizado sobre solo 5.000 reseñas y durante 2 épocas.
 
-Su relevancia es limitada en el ecosistema actual de IA open source: se trata de un modelo pequeño de propósito específico (clasificación binaria de sentimiento), sin métricas publicadas ni tracción en la comunidad (0 descargas, 0 likes en el momento de la consulta). Resulta útil como ejemplo de ajuste fino ligero de DistilBERT para tareas de clasificación, pero no como componente de sistemas de propósito general.
+Es relevante ahora por su simplicidad y bajo coste de despliegue: cabe en cualquier GPU consumer, se integra directamente con la librería transformers y con text-embeddings-inference, y su licencia Apache 2.0 permite uso comercial. No obstante, sus métricas son indicativas y su alcance está limitado al dominio de reseñas de cine en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder destilado de BERT), según los tags del repositorio |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT base uncased) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (DistilBERT admite típicamente hasta 512 tokens, pero no se confirma en la información proporcionada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (longitud máxima de secuencia en entrenamiento; el modelo base admite 512) |
+| Tipos de cuantizacion | no disponible (repo en safetensors fp32/fp16; compatible con cuantización dinámica estándar de PyTorch) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Librería | transformers |
-| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a DistilBERT, un transformer encoder de tipo BERT reducido mediante destilación de conocimiento (paper arXiv:1910.09700, referenciado en los tags del modelo). DistilBERT conserva aproximadamente el 60 % de los parámetros de BERT-base manteniendo una fracción elevada de su rendimiento, lo que lo hace adecuado para inferencia de baja latencia. El modelo cuenta con 66.955.010 parámetros, coherente con la configuración estándar de DistilBERT con una cabeza de clasificación.
+El modelo parte de distilbert-base-uncased, un transformer encoder de 6 capas y 66 millones de parámetros obtenido mediante destilación por conocimiento de BERT base (Sanh et al., 2019). Sobre esta base se realizó un fine-tuning completo de todos los pesos (sin LoRA ni adaptadores) para una tarea de clasificación binaria con cabeza de clasificación sobre el token [CLS].
 
-No se dispone de información sobre el proceso de entrenamiento: ni el número de tokens, ni la composición del dataset (más allá de la referencia a IMDB en el nombre del modelo), ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables en un clasificador). La model card es la plantilla autogenerada por Hugging Face y todos los campos técnicos aparecen como "[More Information Needed]". Tampoco se documentan hiperparámetros, régimen de precisión ni infraestructura de cómputo empleada.
+El entrenamiento se llevó a cabo en una GPU T4 de Kaggle con precisión fp16, durante 2 épocas, batch size de 16, learning rate de 2e-5 y longitud máxima de secuencia de 256 tokens. Los datos provienen del IMDB Large Movie Review Dataset (Maas et al., 2011): 5.000 reseñas muestreadas aleatoriamente del split de entrenamiento (semilla 42) y 1.000 del split de test (semilla 42). No se menciona uso de RLHF, DPO ni técnicas de aumento de datos. La innovación técnica es mínima: se trata de un fine-tuning estándar de clasificación, sin decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es `text-classification`, orientado presumiblemente a la clasificación binaria de sentimiento (positivo/negativo) sobre reseñas.
-- Análisis de sentimiento en dominios de reseñas: por el nombre del modelo, el ajuste se realizó sobre el dataset IMDB, por lo que su uso esperado es el análisis de opiniones en textos de reseñas.
-- Inferencia ligera: con 66,9 millones de parámetros, el modelo es adecuado para entornos con recursos limitados.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
-- No se documenta un modo de razonamiento explícito (thinking mode) ni capacidades multimodales.
+- Clasificación binaria de sentimiento (POSITIVE / NEGATIVE) sobre texto en inglés.
+- Análisis de opiniones en reseñas de cine, con especial afinidad al dominio IMDB.
+- Inferencia rápida y de bajo coste computacional gracias al tamaño reducido del modelo.
+- Integración nativa con el pipeline `sentiment-analysis` de transformers.
+- Compatibilidad con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No dispone de modo thinking, visión ni audio.
+- Capacidad multilingüe inexistente: solo inglés.
 
 ## Casos de uso
 
-- Análisis de sentimiento de reseñas de productos o películas: el modelo puede clasificar textos breves o medios en categorías de polaridad, aprovechando su ajuste sobre IMDB para reseñas cinematográficas y, por transferencia, para dominios similares.
-- Moderación de opiniones en plataformas: filtrado automático de comentarios negativos o tóxicos en flujos de contenido generado por usuarios, con la ventaja de la baja latencia de un modelo de 67 M de parámetros.
-- Enriquecimiento de datasets: etiquetado masivo de grandes volúmenes de texto con polaridad de sentimiento para construir corpus anotados o entrenar modelos posteriores.
-- Monitorización de reputación de marca: procesamiento por lotes de menciones y reseñas para agregar tendencias de sentimiento a lo largo del tiempo.
-- Clasificación en pipelines de CI/CD de NLP: integración como paso de validación o etiquetado en flujos de procesamiento de texto, gracias a su formato safetensors y compatibilidad con `transformers` y text-embeddings-inference.
-- Prototipado rápido en investigación: punto de partida para experimentos de ajuste fino adicional o para comparativas de arquitecturas destiladas en tareas de clasificación.
-- Despliegue en dispositivos con recursos limitados: su tamaño reducido permite ejecución en CPU o GPU de gama baja para tareas de clasificación en tiempo real.
+- Moderación de reseñas de cine: clasificar automáticamente comentarios de usuarios en plataformas de streaming o bases de datos cinematográficas para ordenar por polaridad y detectar opiniones negativas que requieran revisión.
+- Análisis de opiniones en prototipos y demos: integrar el modelo en un notebook o API mínima para validar rápidamente una hipótesis de análisis de sentimiento antes de invertir en un modelo mayor.
+- Enriquecimiento de datasets: etiquetar grandes volúmenes de reseñas no anotadas con polaridad positiva o negativa como paso previo a un análisis estadístico o a un entrenamiento posterior.
+- Filtrado previo en pipelines de NLP: usar el modelo como clasificador de primera etapa para descartar o priorizar textos antes de pasarlos a un LLM más costoso.
+- Educación y experimentación: servir como ejemplo didáctico de fine-tuning de DistilBERT con transformers, útil en cursos y tutoriales de NLP.
+- Sistemas de alerta temprana: monitorizar reseñas recientes de un catálogo y generar alertas cuando la proporción de sentimiento negativo supere un umbral definido.
+- Clasificación por lotes en CPU: al ser un modelo de 66 millones de parámetros, puede ejecutarse en servidores sin GPU para procesar lotes de reseñas con latencia aceptable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de evaluación (accuracy, F1, etc.) ni comparaciones con otros modelos.
+| Epoca | Exactitud (1.000 resenas de test) |
+|---|---|
+| 1 | 0.861 |
+| 2 | 0.878 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras de exactitud proceden de una muestra de 1.000 reseñas del split de test y deben considerarse indicativas, dado el reducido tamaño del conjunto de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (66,9 M de parámetros en fp32 ocupan aproximadamente 268 MB); en fp16, alrededor de 134 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere una GPU de datacenter. Funciona correctamente en CPU para cargas moderadas.
-- Cabe en cualquier GPU de consumo: desde GTX 1050 o superior, incluidas RTX 3060, RTX 4090, etc.
-- Opciones de despliegue: `transformers` (pipeline de text-classification), text-embeddings-inference (según los tags), y potencialmente ONNX o TorchScript tras conversión (no documentado). No se confirma soporte de llama.cpp, Ollama o vLLM.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia de milisegundos en GPU y decenas de milisegundos en CPU, pero no hay datos publicados que lo confirmen.
+- VRAM estimada para inferencia: aproximadamente 270 MB en fp32 (66,9 M de parámetros × 4 bytes) y unos 135 MB en fp16.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona sin problemas en T4, RTX 3060, RTX 4090, A100 o H100, aunque el modelo está sobredimensionado para estas últimas.
+- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1650, RTX 2060 y superiores; también puede ejecutarse en CPU.
+- Opciones de despliegue: transformers (pipeline de text-classification), text-embeddings-inference, endpoints de Hugging Face, TorchServe o FastAPI con PyTorch. No se proporcionan pesos GGUF, por lo que llama.cpp y Ollama no son opciones directas sin conversión.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU para lotes pequeños.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Farvel28/distilbert-imdb-sentiment | 66,9 M | no disponible | Clasificación de sentimiento | no disponible | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 tokens | Clasificación de sentimiento | Apache 2.0 | Hugging Face |
-| bert-base-uncased | 110 M | 512 tokens | Propósito general (encoder) | Apache 2.0 | Hugging Face |
-| roberta-base | 125 M | 512 tokens | Propósito general (encoder) | MIT | Hugging Face |
+| Farvel28/distilbert-imdb-sentiment | 66,9 M | 256 tokens | Sentimiento binario (cine, inglés) | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 tokens | Sentimiento binario (inglés general) | Apache 2.0 | Hugging Face |
+| cardiffnlp/twitter-roberta-base-sentiment-latest | 124,6 M | 512 tokens | Sentimiento triclase (redes sociales) | MIT | Hugging Face |
+| bert-base-uncased | 109,5 M | 512 tokens | Modelo base, sin fine-tuning de sentimiento | Apache 2.0 | Hugging Face |
 
-La comparación se basa en la categoría de modelo (encoder pequeño para clasificación); no hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa con las alternativas.
+Frente a distilbert-base-uncased-finetuned-sst-2-english, el modelo de Farvel28 está especializado en reseñas de cine pero entrenado con muchas menos muestras y menor contexto (256 frente a 512 tokens). Frente a RoBERTa de Cardiff, carece de la clase neutral y del dominio de redes sociales, pero es más ligero. No se dispone de datos de rendimiento comparativos directos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card es la plantilla autogenerada, sin información sobre entrenamiento, evaluación, sesgos o uso previsto.
-- Licencia no especificada: no se puede determinar si el uso comercial está permitido; se debe contactar con el autor antes de usarlo en producción.
-- Idiomas no declarados: se desconoce si el ajuste se realizó solo en inglés (probable, dado el dataset IMDB) o si generaliza a otros idiomas.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado; al ser un clasificador, el riesgo se manifiesta como etiquetas erróneas o sesgadas, no como texto generado.
-- Sin métricas de rendimiento: no hay evidencia publicada de precisión, F1 ni robustez, lo que impide validar su calidad frente a alternativas establecidas.
-- Tracción nula: 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su funcionamiento.
-- Contexto limitado (si se confirma la arquitectura DistilBERT estándar, 512 tokens), lo que restringe su uso en documentos largos sin truncado o segmentación.
-- Fecha de creación futura en los metadatos (2026-11-13), lo que sugiere posibles inconsistencias en el registro del repositorio.
+- Solo admite inglés; el rendimiento en otros idiomas no está evaluado y previsiblemente será deficiente.
+- Entrenado principalmente sobre reseñas de cine: el rendimiento puede degradarse en otros dominios como reseñas de productos, tuits o texto técnico.
+- Clasificación estrictamente binaria: textos neutros o mixtos se fuerzan a POSITIVE o NEGATIVE, a menudo con baja confianza.
+- La ironía y el sarcasmo pueden producir predicciones erróneas.
+- Los textos se truncan a 256 tokens, por lo que las reseñas largas pierden información.
+- Entrenado solo con el 20 % del split de entrenamiento y evaluado sobre una muestra pequeña: las métricas reportadas son indicativas y no garantizan generalización.
+- Hereda los sesgos del modelo base DistilBERT y del dataset IMDB.
+- Riesgo de alucinación no aplica en sentido estricto (es un clasificador), pero sí de clasificaciones erróneas con alta confianza en dominios fuera de distribución.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
+- Proyecto de aprendizaje con 85 descargas y 0 likes: no hay evidencia de validación independiente ni mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Farvel28/distilbert-imdb-sentiment
-- Paper de DistilBERT: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la model card: https://mlco2.github.io/impact#compute
-- Paper de Lacoste et al. (2019): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/Farvel28/distilbert-imdb-sentiment
+- Modelo base DistilBERT: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset IMDB: https://huggingface.co/datasets/stanfordnlp/imdb
+- Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.01108
+- Paper del dataset IMDB (Maas et al., 2011): https://ai.stanford.edu/~amaas/data/sentiment/

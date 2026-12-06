@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B es un modelo denso de lenguaje y visión de 27 000 millones de parámetros desarrollado por el equipo Qwen (Alibaba), presentado como la generación más capaz de la familia abierta Qwen hasta la fecha. Se construye sobre la base arquitectónica de Qwen3.5 y combina atención lineal (Gated DeltaNet) con atención completa (Gated Attention) en un diseño híbrido de 64 capas, además de un codificador visual nativo para comprender imágenes y vídeos. Su contexto nativo es de 262 144 tokens, extensible hasta 1 000 000.
+Qwen3.8-27B-EXL3-4.0bpw-h8 es una cuantizacion EXL3 de 4.0 bits por peso (con cabeza de salida en 8 bits) del modelo denso multimodal Qwen3.8-27B de Alibaba Qwen, convertida por el usuario catonooka con exllamav3 v1.6.6. El objetivo es hacer desplegable un modelo nativo vision-lenguaje de 27B en una unica GPU de consumo, concretamente una RTX 3090 de 24 GB, manteniendo contexto largo y velocidad de decodificacion alta gracias a decodificacion especulativa.
 
-La ficha que nos ocupa, `catonooka/Qwen3.8-27B-EXL3-4.0bpw-h8`, no es el modelo original, sino una **cuantización EXL3 a 4.0 bits por peso con cabeza de salida de 8 bits**, convertida con exllamav3 v1.6.6. Está pensada para inferencia eficiente en GPU de consumo: el autor reporta mediciones en una única RTX 3090 (24 GB) con decodificación especulativa, alcanzando entre 122 y 178 tok/s en cargas de código y entre 64,7 y 75 tok/s en prosa creativa usando el drafter DFlash2.
+El modelo base Qwen3.8-27B es un transformer causal denso con codificador de vision, 64 capas, dimension oculta 5120 y una arquitectura hibrida que combina capas de atencion lineal Gated DeltaNet con capas de atencion con compuerta (Gated Attention). Esta pensado para tareas de codigo, trabajo profesional, investigacion y agentes de horizonte largo, con control flexible del modo de razonamiento y comprension nativa de imagenes y videos.
 
-Es relevante ahora porque demuestra que un modelo de 27B con visión, contexto largo y modo *thinking* puede desplegarse en hardware de gama alta de consumo con velocidades interactivas, gracias a la combinación de cuantización EXL3 y *speculative decoding* con drafters especializados (DFlash2 de z-lab y DSpine de Tencent). La licencia Apache 2.0, heredada del modelo base, facilita su uso comercial.
+La relevancia de este repositorio concreto es practica: demuestra un stack de inferencia medido (DSpine drafter, ventana especulativa de 8 tokens, verificacion dinamica, cache K/V de 8 bits) que alcanza entre 82 y 197 tok/s segun la carga de trabajo en hardware de gama consumer, con una perdida declarada nula en decodificacion greedy especulativa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido causal con codificador visual: 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parámetros totales | 27B (modelo base); 8 413 517 184 parámetros en los safetensors de esta cuantización |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262 144 tokens nativos; extensible hasta 1 000 000 |
-| Tipos de cuantización | EXL3 4.0 bpw con cabeza de salida de 8 bits (h8) |
-| Idiomas soportados | No disponible en la información proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (EXL3, para exllamav3) |
+| Arquitectura | Transformer causal denso con codificador de vision; layout hibrido 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)) |
+| Parametros totales | 27B (modelo base); 8.413.517.184 parametros en los tensores safetensors del repo cuantizado |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 163.840 tokens con cache K/V de 8 bits en una RTX 3090 (pool configurado); el servicio Qwen Cloud del modelo base anuncia 1M por defecto |
+| Tipos de cuantizacion | EXL3 4.0 bits por peso, cabeza de salida en 8 bits (h8); drafter complementario a 5.0 bpw |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (formato EXL3 para exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida de 64 capas con dimensión oculta de 5120 y FFN de dimensión intermedia 17 408. El bloque se repite en un patrón de 16 grupos, cada uno con tres subcapas de Gated DeltaNet (atención lineal con 48 cabezas para V y 16 para QK, dimensión de cabeza 128) seguidas de una capa de Gated Attention completa (24 cabezas para Q y 4 para KV, dimensión de cabeza 256, RoPE de 64 dimensiones). El vocabulario y la cabeza de salida están dimensionados a 248 320 entradas (con padding). Incorpora Multi-Token Prediction (MTP) entrenado con múltiples pasos, lo que facilita la decodificación especulativa.
+El modelo base es un transformer causal denso de 27B con 64 capas, dimension oculta 5120 y embedding de tokens de 248.320 entradas (con padding). La innovacion estructural es el layout hibrido: por cada bloque de cuatro subcapas, tres son Gated DeltaNet (atencion lineal con 48 cabezas para V y 16 para QK, dimension de cabeza 128) y una es Gated Attention clasica (24 cabezas para Q y 4 para KV, dimension de cabeza 256). Esta mezcla reduce el coste de atencion en contextos largos manteniendo capacidad expresiva. Ademas incorpora un codificador de vision para entrada image-text-to-text.
 
-El entrenamiento comprende fases de preentrenamiento y postentrenamiento (los detalles sobre número de tokens, composición del dataset y uso de RLHF/DPO no se especifican en la información disponible). El modelo es nativo multimodal: incluye una torre de visión que se carga bajo demanda mediante `Model.from_config(config, component="vision")`. La cuantización EXL3 se generó con `convert.py` de exllamav3 v1.6.6, y el autor reporta una campaña de ajuste y medición sobre la versión convertida, no sobre el modelo original.
+El modelo base ha pasado por preentrenamiento y postentrenamiento (los detalles de composicion del dataset, numero de tokens y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada). El repositorio cuantizado no reentrena nada: aplica conversion EXL3 con exllamav3 v1.6.6 y anade un stack de inferencia medido, con decodificacion especulativa sin perdida (suite de tests upstream 5/5), graficos CUDA en la pasada de verificacion y cache K/V de 8 bits que multiplica por 1.8 el contexto disponible al mismo VRAM (de 90k a 164k tokens en una 3090).
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos, con modo *thinking* activado por defecto y desactivable por petición.
-- Control flexible del razonamiento mediante `reasoning_effort` y retención del contexto de razonamiento histórico con `preserve_thinking`.
-- Comprensión de imágenes y vídeos de forma nativa: diagramas STEM, documentos y vídeos de hasta una hora.
-- Generación y razonamiento de código, con mejoras declaradas en tareas de programación y trabajo profesional.
-- Ejecución agéntica: planificación autónoma y manejo de retroalimentación del entorno para completar tareas de extremo a extremo.
-- Soporte de *tool calling* y compatibilidad con arneses y herramientas de desarrollo populares (mencionado como "downstream compatibility").
-- Capacidades multilingües: no detalladas en la información disponible.
-- Decodificación especulativa nativa mediante drafters externos (DFlash2 y DSpine) integrados en exllamav3.
+- Generacion de texto y razonamiento con modo de pensamiento activado por defecto, desactivable por peticion y con profundidad ajustable mediante `reasoning_effort`.
+- Retencion de contexto de razonamiento historico mediante `preserve_thinking`.
+- Generacion de codigo, con rendimiento medido especialmente alto en decodificacion (124 tok/s de pico en carga de codigo).
+- Matematicas paso a paso y salida estructurada en JSON estricto (hasta 196,8 tok/s de pico en matematicas y 193,6 en JSON).
+- Comprension nativa de imagenes y videos, incluidos diagramas STEM, documentos y videos de hasta una hora.
+- Ejecucion agentica: planificacion autonoma, manejo de retroalimentacion del entorno y tareas de multiples pasos.
+- Compatibilidad con harnesses y herramientas de desarrollo populares del ecosistema Qwen.
+- Decodificacion especulativa con drafters DFlash2 y DSpine (bloques paralelos de 16).
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Asistencia de código en producción**: con 122–178 tok/s en una RTX 3090 usando el drafter DSpine, el modelo es adecuado para autocompletado, refactorización y generación de tests en pipelines de CI/CD, integrándose mediante tool calling.
-- **Atención al cliente multi-turno**: la ventana de 262 144 tokens permite mantener historiales de conversación extensos y documentación de producto en contexto sin truncamiento.
-- **Análisis de documentos técnicos y científicos**: la torre de visión procesa diagramas STEM y documentos escaneados, permitiendo extraer y razonar sobre figuras y tablas.
-- **Procesamiento de vídeo de larga duración**: con soporte de vídeos de hasta una hora, sirve para resumen, indexación y respuesta a preguntas sobre grabaciones.
-- **Agentes autónomos de larga duración**: el modo thinking con `reasoning_effort` ajustable y la retención de contexto de razonamiento lo hacen apto para tareas de varios pasos con retroalimentación del entorno.
-- **Despliegue local en estación de trabajo**: la cuantización EXL3 4.0 bpw cabe en 24 GB de VRAM, permitiendo inferencia privada en una RTX 3090 o 4090 sin depender de la nube.
-- **Generación de prosa y contenido creativo**: con el drafter DFlash2 y ventana de 7 tokens, alcanza 64,7–75 tok/s, suficiente para generación interactiva de textos largos.
+- Asistente de codigo en local: con 124 tok/s de pico y 110 tipicos en carga de codigo sobre una RTX 3090, es viable integrarlo en un IDE o en un pipeline de CI/CD para revision de parches, generacion de tests y explicacion de diffs sin enviar codigo a la nube.
+- Extraccion y validacion de JSON en produccion: la carga de estructura estricta alcanza 193,6 tok/s de pico y 106 tipicos, adecuado para normalizar documentos, rellenar esquemas y alimentar APIs con salida parseable.
+- Analisis de documentos con vision: al ser un modelo nativo image-text-to-text con contexto de hasta 163.840 tokens, puede procesar lotes de PDFs escaneados, diagramas tecnicos o capturas y responder preguntas sobre ellos en una sola pasada.
+- Agentes de horizonte largo: la planificacion autonoma y el manejo de feedback del entorno del modelo base, junto con el drafter DSpine optimizado para cargas agenticas, lo hacen apto para tareas de varios pasos con herramientas.
+- Razonamiento matematico asistido: la receta de decodificacion paso a paso alcanza 196,8 tok/s de pico, util para tutoria, verificacion de derivaciones y generacion de problemas resueltos.
+- Transcripcion y resumen de video: la comprension de videos de hasta una hora permite generar actas, indices de capitulos o busquedas semantivas sobre grabaciones.
+- Despliegue en estacion de trabajo unica: con prefill de 1.600-1.750 tok/s en prompts de 18k tokens, sirve para prototipado rapido y demos internas sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-El autor de la cuantización reporta las siguientes mediciones en 1× RTX 3090 (24 GB), flujo único y decodificación greedy:
+Rendimiento medido por el autor en 1x RTX 3090 (24 GB), flujo unico, greedy, con stack de produccion DSpine drafter (EXL3 5.0bpw), ventana 8 y verificacion dinamica c0.25:
 
-| Carga de trabajo | Velocidad |
-|---|---|
-| Prefill (texto largo, contexto nuevo) | ~889 tok/s |
-| Prosa creativa + drafter DFlash2 (verificación dinámica, c0.25) | 64,7–75 tok/s |
-| Código + drafter | 122–178 tok/s |
-| Decodificación densa (sin drafter) | 42,4 tok/s |
+| Carga de trabajo | Pico (tok/s) | Tipico (tok/s) |
+|---|---:|---:|
+| Prosa | 82,1 | 59-60 |
+| Codigo | 124,2 | 110 |
+| Estructura (JSON estricto) | 193,6 | 106 |
+| Matematicas (paso a paso) | 196,8 | 125 |
 
-No se han publicado en la información disponible resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) para el modelo base ni para esta cuantización; la model card original incluye una sección de benchmarks de texto que no se ha trasladado con valores numéricos a esta ficha.
+Datos adicionales: prefill de 1.600-1.750 tok/s en estado estacionario con prompt de 18k tokens y ~715 tok/s con prompt de 150k tokens; suelo de decodificacion densa sin drafter de 42,4 tok/s. La cache K/V de 8 bits aporta +11-14% de velocidad de decodificacion y 1,8x de contexto al mismo VRAM. Los graficos CUDA en la pasada de verificacion aportan +5-13% en chat continuo y +11% en codigo.
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio ocupa 16,8 GB en EXL3 4.0 bpw; se recomienda un mínimo de 20–24 GB de VRAM para dejar margen a la caché KV con contexto largo.
-- **GPU recomendadas**: RTX 3090 (24 GB) y RTX 4090 (24 GB) son suficientes para el modelo cuantizado; para contexto completo de 262 144 tokens o despliegue multiusuario se recomiendan A100 (40/80 GB) o H100.
-- **GPU de consumo**: sí cabe en RTX 3090 y RTX 4090; en GPUs de 16 GB no cabría sin reducir contexto o aplicar cuantizaciones más agresivas (no disponibles en este repositorio).
-- **Opciones de despliegue**: exllamav3 es el motor nativo para este formato EXL3; el modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero los pesos EXL3 requieren exllamav3.
-- **Latencia y throughput**: medidos por el autor en RTX 3090: 42,4 tok/s en decodificación densa y hasta 178 tok/s con drafter en código; prefill de ~889 tok/s.
+- VRAM estimada: el repo pesa 16,8 GB en safetensors; con cache K/V de 8 bits y pool de contexto de 163.840 tokens cabe en 24 GB.
+- GPU recomendadas: RTX 3090 (validada por el autor), RTX 4090 (24 GB, deberia caber con margen similar), A100 y H100 para mayor throughput y contexto.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la 3090 o la 4090.
+- Despliegue: exllamav3 es el motor obligatorio para el formato EXL3; no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, que requeririan el modelo base en otro formato.
+- Drafters compatibles: DFlash2 (mejor en prosa) y DSpine b16 (mejor en codigo y cargas agenticas).
+- Latencia y throughput: ver tabla de benchmarks; el suelo sin decodificacion especulativa es de 42,4 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (base) | 27B denso | 262 144 (hasta 1M) | Apache 2.0 | Transformers, vLLM, SGLang, TokenSpeed | Modelo original sin cuantizar; mayor huella de VRAM |
-| Esta cuantización (EXL3 4.0 bpw) | 27B denso (8,41B en safetensors) | 262 144 (heredado del base) | Apache 2.0 | exllamav3 | Optimizada para GPU de consumo con decodificación especulativa |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
+| Qwen3.8-27B-EXL3-4.0bpw-h8 (este) | 27B denso | 163.840 tokens (pool en 3090) | EXL3 safetensors | Apache 2.0 | Cuantizacion comunitaria con stack medido |
+| Qwen/Qwen3.8-27B (base) | 27B denso | 1M en servicio gestionado | Transformers, vLLM, SGLang | Apache 2.0 | Sin cuantizar; requiere mas VRAM |
+| z-lab/Qwen3.8-27B-DFlash2 | Drafter auxiliar | No aplica | No disponible | No disponible | Acelera prosa con decodificacion especulativa |
+| tencent/Qwen3.8-27B-DSpine-b16 | Drafter auxiliar (16 bloques) | No aplica | No disponible | No disponible | Mejor en codigo y agentes; paper arXiv:2609.36173 |
+
+No se dispone de datos de benchmarks de calidad para comparar con alternativas de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no se documentan sesgos específicos en la información disponible; como modelo entrenado con datos web a gran escala, es previsible que herede sesgos de esos corpus.
-- **Alucinación**: no se han publicado tasas de alucinación ni evaluaciones de fidelidad para esta cuantización; la cuantización a 4 bits puede degradar ligeramente la calidad respecto al modelo original.
-- **Idiomas**: la lista de idiomas soportados no está disponible; no se debe asumir cobertura multilingüe sin verificación.
-- **Contexto**: aunque el contexto nativo es de 262 144 tokens, el rendimiento en ventanas muy largas puede degradarse y el coste de VRAM de la caché KV crece con el contexto.
-- **Formato propietario**: los pesos EXL3 solo funcionan con exllamav3; no son directamente cargables en vLLM, SGLang o Transformers, lo que limita la portabilidad.
-- **Drafters externos**: el rendimiento reportado depende de drafters de terceros (DFlash2, DSpine) que deben descargarse por separado y cuya licencia y mantenimiento son independientes.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio y las condiciones del modelo base.
-- **Madurez**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente sin validación comunitaria.
+- El repositorio solo es utilizable con exllamav3; no hay versiones GGUF ni compatibilidad con otros motores, lo que limita la portabilidad.
+- El rendimiento reportado procede de una unica configuracion (1x RTX 3090, flujo unico, greedy) y puede no extrapolarse a otros hardware o lotes.
+- La decodificacion especulativa sin perdida esta verificada en greedy; con muestreo no greedy el comportamiento puede diferir.
+- El contexto de 163.840 tokens depende de la cache K/V de 8 bits; con cache fp16 baja a unos 90k tokens en la misma GPU.
+- Riesgo de alucinacion y sesgos del modelo base: no se documentan en la informacion disponible.
+- Idiomas soportados no documentados en la model card del cuantizado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base y de los drafters de terceros (z-lab, Tencent) por separado.
+- El modelo tiene 85 descargas y 0 likes: ecosistema pequeno, sin validacion comunitaria amplia.
+- El servicio Qwen Cloud con contexto de 1M y herramientas integradas esta anunciado como proximo, no disponible aun.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/catonooka/Qwen3.8-27B-EXL3-4.0bpw-h8
+- Repositorio Hugging Face: https://huggingface.co/catonooka/Qwen3.8-27B-EXL3-4.0bpw-h8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- exllamav3 (motor de inferencia y conversor): https://github.com/turboderp-org/exllamav3
+- Repositorio de campana: https://github.com/catonooka/Dspine-senorita
+- Perfil del autor: https://huggingface.co/catonooka
+- X / Twitter del autor: https://x.com/catonooka
+- exllamav3: https://github.com/turboderp-org/exllamav3
 - Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
-- Drafter DSpine (pesos): https://huggingface.co/tencent/Qwen3.8-27B-DSpine-b16
-- DSpine (código y paper): https://github.com/Tencent/DSpine
-- Paper DSpine: arXiv:2609.36173
-- Perfil del autor: https://huggingface.co/nguyenminhtri99
-- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Overview de Qwen3.8-27B en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b
+- Drafter DSpine b16: https://huggingface.co/tencent/Qwen3.8-27B-DSpine-b16
+- Codigo y paper de DSpine: https://github.com/Tencent/DSpine
+- Paper DSpine (arXiv:2609.36173): https://arxiv.org/abs/2609.36173
+- Qwen Cloud, modelo Qwen3.8-27B: https://www.qwencloud.com/models/qwen3.8-27b

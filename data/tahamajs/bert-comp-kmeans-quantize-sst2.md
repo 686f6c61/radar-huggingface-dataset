@@ -2,108 +2,104 @@
 
 ## Resumen
 
-`tahamajs/bert-comp-kmeans-quantize-sst2` es un checkpoint comprimido de `google-bert/bert-base-uncased` afinado para clasificación de sentimiento binaria en GLUE SST-2. Lo publica Taha Majlesi (usuario `tahamajs`) dentro del proyecto NeuralOps, una librería de compresión de modelos que agrupa un "compressor zoo" con técnicas como cuantización por clustering KMeans, descomposición de bajo rango y recuperación mediante LoRA. El modelo aplica el compresor `kmeans_quantize` (`kmeans_factory`) con rango de showcase `k=32`, reduciendo los parámetros de 109,48 M a 24,57 M (un 77,56 % menos, ratio físico de 4,456x).
+bert-comp-kmeans-quantize-sst2 es un checkpoint comprimido de google-bert/bert-base-uncased, afinado para clasificacion de sentimiento en GLUE SST-2 y comprimido mediante la tecnica kmeans_quantize (kmeans_factory) de la libreria NeuralOps. Lo publica el autor tahamajs como parte de un zoo de modelos comprimidos y "curados" con LoRA. El objetivo es demostrar que se puede reducir drasticamente el numero de parametros de un transformer encoder manteniendo la precision downstream.
 
-El problema que aborda es el de la compresión agresiva de encoders BERT manteniendo la precisión downstream: según la model card, el modelo comprimido alcanza un 91,74 % de accuracy en la validación de SST-2, frente al 91,63 % del profesor original, es decir, una paridad de +0,11 puntos. Es relevante para quienes despliegan clasificadores BERT en entornos con restricciones de memoria o latencia y quieren evaluar técnicas de compresión con telemetría reproducible.
+Parte de un BERT-base (109.483.778 parametros, 12 capas, dimension oculta 768) y lo reduce a 24.567.554 parametros, lo que supone una reduccion del 77,56% y un ratio de compresion fisica de 4,456x. El checkpoint empaquetado corresponde al rank de cuantizacion k=32, seleccionado como showcase tras una evaluacion Pareto multi-rank (k=256, 128, 64 y 32).
 
-La arquitectura subyacente es BERT-base (transformer encoder, 12 capas, dimensión oculta 768), adaptada a clasificación con 2 etiquetas. El repositorio ocupa 0,2 GB y los pesos se serializan en `pytorch_model.bin`. La licencia es MIT. No se dispone de información sobre longitud de contexto nativa más allá de la estándar de BERT (512 tokens), ni sobre cuantizaciones GGUF u otros formatos de despliegue.
+La relevancia actual esta en el angulo de eficiencia: un encoder de clasificacion de 209 MB que alcanza 91,74% de accuracy en la validacion de SST-2, ligeramente por encima del baseline del profesor (91,63%). Es un modelo especializado, de un unico idioma (ingles) y una unica tarea (clasificacion binaria de sentimiento), pensado para despliegues con restricciones de memoria o latencia mas que para uso generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT-base), 12 capas, dimensión oculta 768 |
-| Parametros totales | 24.567.554 (comprimido); profesor original: 109.483.778 |
+| Arquitectura | Transformer encoder (BERT-base), con cuantizacion por clustering KMeans de pesos |
+| Parametros totales | 24.567.554 (comprimido); profesor original 109.483.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (BERT-base estándar: 512 tokens) |
-| Tipos de cuantizacion | Cuantización por clustering KMeans (`kmeans_quantize`, `kmeans_factory`) con estimación de gradiente STE |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de bert-base-uncased, 512 tokens) |
+| Tipos de cuantizacion | kmeans_quantize (kmeans_factory, clustering 1D Lloyd-Max vectorizado con estimacion de gradiente STE) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | `pytorch_model.bin` (PyTorch state dict); tokenizer en `vocab.txt`, `tokenizer.json`, `tokenizer_config.json` |
+| Formato de pesos | pytorch_model.bin (state dict serializado), config.json, compression_summary.json, assets de tokenizer bert-base-uncased |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder de 12 capas y dimensión 768, afinado previamente para clasificación de sentimiento en GLUE SST-2 con 2 etiquetas. Sobre ese checkpoint se aplica el compresor `kmeans_quantize` de NeuralOps, que implementa clustering KMeans 1D vectorizado tipo Lloyd-Max sobre los tensores de pesos, con estimación de gradiente mediante straight-through estimator (STE). El resultado es una topología físicamente comprimida con 24.567.554 parámetros, un 77,56 % menos que el profesor.
+La arquitectura subyacente es BERT-base uncased: un transformer encoder de 12 capas con dimension oculta 768 y 109.483.778 parametros, preentrenado por Google y afinado para clasificacion binaria en GLUE SST-2. Sobre ese checkpoint se aplica la compresion kmeans_quantize de NeuralOps, que sustituye los pesos por centroides de clustering KMeans (Lloyd-Max 1D vectorizado) con estimacion de gradiente mediante straight-through estimator. El resultado es un modelo con 24.567.554 parametros (reduccion del 77,56%, ratio 4,456x).
 
-La model card reporta una evaluación multi-rango en `k=256, 128, 64 y 32` sobre el split de validación de SST-2 (872 muestras) en una NVIDIA GeForce RTX 3090 (24 GB). Para cada rango se aplica, si la caída zero-shot supera el 2,0 % con reducción mayor a 1,10x, un "healing" LoRA dirigido con `r=8`, 50 pasos, `lr=2e-4` y un presupuesto de 45 segundos. En los cuatro rangos evaluados el resultado es idéntico: 91,74 % de accuracy zero-shot y tras healing, con paridad de +0,11 % frente al profesor (91,63 %). El checkpoint serializado en el repositorio corresponde al rango `k=32` y, según la tabla, no requirió recuperación LoRA (`LoRA Recovery Applied: False`).
+El proceso de evaluacion cubre cuatro ranks (k=256, 128, 64 y 32), todos con el mismo recuento de parametros comprimidos (24.567.554) y el mismo ratio fisico de 4,46x. La model card indica que cuando la compresion zero-shot degrada la precision mas de un 2,0% con una reduccion superior a 1,10x, NeuralOps aplica "LoRA healing" dirigido (r=8, 50 pasos, lr=2e-4, presupuesto de 45 segundos). En este checkpoint el campo "LoRA Recovery Applied" figura como False, y la precision zero-shot ya coincide con la final (91,74%). La evaluacion fisica se realizo en una NVIDIA GeForce RTX 3090 (24 GB) sobre el split de validacion de SST-2 (872 muestras).
 
 ## Capacidades
 
-- Clasificación de sentimiento binaria (negativo/positivo) en inglés, sobre textos tipo reseña.
-- Clasificación de texto corto con la cabeza `BertForSequenceClassification` (2 etiquetas).
-- Inferencia en CPU y GPU con PyTorch y Transformers, reconstruyendo la topología comprimida con `compress_model` de NeuralOps.
-- Tokenización estándar `bert-base-uncased` (vocabulario WordPiece, minúsculas).
-- No soporta tool calling, function calling ni agentes.
-- No soporta razonamiento multi-paso, matemáticas, código ni visión.
-- Capacidad multilingüe limitada al inglés (el vocabulario uncased de BERT incluye algunos tokens de otros idiomas, pero el modelo no está entrenado para ellos).
-- No dispone de modo "thinking", audio ni otras modalidades.
+- Clasificacion binaria de sentimiento (positivo/negativo) en ingles, tarea para la que fue afinado en GLUE SST-2.
+- Extraccion de representaciones contextuales de texto en ingles (encoder BERT-base subyacente).
+- Inferencia de baja huella de memoria gracias a la compresion 4,456x (209 MB de pesos).
+- No dispone de generacion de texto, razonamiento multi-paso, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni multi-step reasoning.
+- Capacidades multilingues: solo ingles.
+- No se documenta modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Moderación de reseñas de producto: clasificar automáticamente reseñas de e-commerce como positivas o negativas para enrutar quejas a atención al cliente; el modelo comprimido ocupa una fracción de la memoria del BERT original y mantiene la precisión.
-- Análisis de sentimiento en redes sociales: procesar lotes de tuits o comentarios en inglés con un clasificador de 24,6 M de parámetros que puede ejecutarse en CPU en entornos sin GPU.
-- Filtrado previo en pipelines de NLP: usar el modelo como primera etapa para descartar o priorizar textos antes de pasarlos a un LLM más grande, reduciendo coste computacional.
-- Despliegue en dispositivos de borde: con 24,6 M de parámetros y 209 MB de pesos, es viable en dispositivos con poca memoria (Raspberry Pi, móviles de gama alta) para clasificación local de opiniones.
-- Investigación en compresión de modelos: servir como checkpoint de referencia para reproducir la evaluación Pareto multi-rango de NeuralOps y comparar técnicas de cuantización.
-- Monitorización de opinión de marca: clasificar menciones en inglés de una marca en tiempo casi real con un modelo ligero que cabe holgadamente en una GPU consumer.
-- Evaluación comparativa de compressores: usar el `compression_summary.json` y los cuatro rangos evaluados como banco de pruebas para medir el impacto de KMeans frente a otras técnicas del zoo.
+- Moderacion de comentarios en ingles: clasificar rapidamente opiniones de usuarios en positivas o negativas para priorizar revision humana, aprovechando el bajo coste de inferencia del modelo comprimido.
+- Analisis de sentimiento en resenas de producto: procesar lotes de resenas en ingles con un encoder de 24,5 M de parametros que cabe en cualquier GPU consumer y ofrece latencia baja.
+- Enrutamiento de tickets de soporte: usar la prediccion de sentimiento como senal para escalar tickets negativos a agentes humanos, integrándolo en un pipeline de NLP ligero.
+- Clasificacion en dispositivos con memoria limitada: desplegar el modelo en entornos edge o instancias CPU pequenas gracias a sus 209 MB de pesos y su reduccion del 77,56% de parametros.
+- Filtrado previo en pipelines de datos: etiquetar grandes volumenes de texto en ingles como paso de preprocesado antes de modelos mayores, reduciendo coste computacional.
+- Baseline de investigacion en compresion de modelos: servir como referencia reproducible para comparar tecnicas de cuantizacion (KMeans frente a otras) sobre BERT-base en SST-2.
+- Deteccion de polaridad en redes sociales: clasificar menciones o posts en ingles para dashboards de monitorizacion de marca con throughput alto.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente, `verified: false`):
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente, campo "verified": false).
 
-| Modelo | Dataset | Split | Métrica | Valor |
-|---|---|---|---|---|
-| `bert-comp-kmeans-quantize-sst2` (k=32) | GLUE SST-2 | validation | Accuracy | 91,74 % |
-| Profesor `bert-base-uncased` SST-2 | GLUE SST-2 | validation | Accuracy | 91,63 % |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| GLUE SST-2 (validation) | Accuracy | 91,74% |
 
-Evaluación multi-rango reportada por el autor (RTX 3090, 872 muestras de validación):
+Comparativa interna de ranks declarada por el autor (evaluacion fisica en RTX 3090, split de validacion SST-2, 872 muestras):
 
-| Rango (k) | Ratio físico | Parámetros comprimidos | Accuracy zero-shot | Accuracy tras healing | Paridad vs profesor |
+| Rank (k) | Ratio fisico | Parametros comprimidos (reduccion) | Accuracy zero-shot | Accuracy curada | Delta vs profesor (91,63%) |
 |:---:|:---:|---:|---:|---:|---:|
-| 256 | 4,46x | 24.567.554 (-77,6 %) | 91,74 % | 91,74 % | +0,11 % |
-| 128 | 4,46x | 24.567.554 (-77,6 %) | 91,74 % | 91,74 % | +0,11 % |
-| 64 | 4,46x | 24.567.554 (-77,6 %) | 91,74 % | 91,74 % | +0,11 % |
-| 32 (checkpoint) | 4,46x | 24.567.554 (-77,6 %) | 91,74 % | 91,74 % | +0,11 % |
+| 256 | 4,46x | 24.567.554 (-77,6%) | 91,74% | 91,74% | +0,11% |
+| 128 | 4,46x | 24.567.554 (-77,6%) | 91,74% | 91,74% | +0,11% |
+| 64 | 4,46x | 24.567.554 (-77,6%) | 91,74% | 91,74% | +0,11% |
+| 32 (checkpoint publicado) | 4,46x | 24.567.554 (-77,6%) | 91,74% | 91,74% | +0,11% |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el modelo no está orientado a esas tareas.
+Nota: los cuatro ranks muestran identicos recuento de parametros y precision en la model card, lo que conviene tratar con cautela hasta verificacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 24,6 M de parámetros y pesos de 209 MB, la inferencia en FP32 requiere del orden de 0,25-0,5 GB incluyendo activaciones y overhead de runtime.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en RTX 3090, RTX 4090, A100, H100 y GPUs integradas.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en iGPU; también en CPU.
-- Opciones de despliegue: PyTorch + Transformers con la librería NeuralOps para reconstruir la topología comprimida (según el Quick Start de la model card). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no se ofrecen pesos GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card menciona un presupuesto de 45 s para el healing LoRA, pero no reporta latencia de inferencia.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los 24,5 M de parametros (unos 98 MB de pesos); el repo ocupa 209 MB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el autor evaluo en NVIDIA GeForce RTX 3090 (24 GB), aunque el modelo es sobradamente pequeno para GPUs menores.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante) e incluso en CPU.
+- Opciones de despliegue: la carga requiere la libreria NeuralOps (neuralops.hub.load_surgeried_model o reconstruccion via compress_model) ademas de PyTorch y transformers; no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/bert-comp-kmeans-quantize-sst2` | 24,57 M (comprimido) | no disponible | 91,74 % | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` (profesor) | 109,48 M | 512 tokens | 91,63 % (según el autor) | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased` | 66 M | 512 tokens | no disponible en la información | Apache 2.0 | Hugging Face |
-| `prajjwal1/bert-tiny` | 4,4 M | 512 tokens | no disponible en la información | Apache 2.0 | Hugging Face |
+| bert-comp-kmeans-quantize-sst2 | 24,5 M (comprimido) | no disponible (heredado 512) | 91,74% | MIT | Hugging Face (libreria neuralops) |
+| google-bert/bert-base-uncased (profesor) | 109,5 M | 512 | 91,63% (declarado) | Apache 2.0 | Hugging Face (transformers) |
+| DistilBERT-base-uncased | 66 M | 512 | no disponible en la informacion | Apache 2.0 | Hugging Face (transformers) |
 
-La comparación se limita a referencias de tamaño y licencia; no se dispone de resultados SST-2 verificados de los modelos alternativos en la información proporcionada, por lo que no se incluyen cifras de rendimiento para ellos.
+La comparativa con DistilBERT se ofrece como referencia de categoria (encoder comprimido para clasificacion), pero no se dispone de su resultado SST-2 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo clasifica sentimiento binario en inglés; no es un modelo generativo ni sirve para otras tareas sin reentrenamiento.
-- Los resultados (91,74 % de accuracy) están declarados por el autor y marcados como `verified: false`; no han sido reproducidos de forma independiente.
-- La tabla multi-rango muestra resultados idénticos para k=256, 128, 64 y 32, lo que resulta llamativo y conviene tratar con cautela hasta verificar la telemetría de `compression_summary.json`.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí puede producir predicciones erróneas en textos ambiguos, sarcasmo, dominios distintos al de reseñas o inglés no estándar.
-- Sesgos heredados de `bert-base-uncased` y de los datos de GLUE SST-2 (reseñas de películas), que pueden no generalizar a otros dominios.
-- La licencia MIT permite uso comercial, pero el modelo base `google-bert/bert-base-uncased` se distribuye bajo Apache 2.0; conviene revisar ambas.
-- Requiere la librería NeuralOps y un paso de reconstrucción de la topología comprimida antes de cargar el state dict; no es un checkpoint estándar cargable directamente con `from_pretrained` sin ese paso.
-- No se ofrecen pesos en formatos GGUF u ONNX, lo que limita el despliegue con runtimes alternativos.
-- Sin datos de latencia ni throughput publicados, no se puede garantizar un SLA de producción sin medirlo previamente.
+- Modelo de un unico idioma (ingles) y una unica tarea (clasificacion binaria de sentimiento); no es un modelo generalista.
+- Riesgo de sesgo heredado de bert-base-uncased y del dataset SST-2 (resenas de pelicula), que puede no generalizar a otros dominios.
+- Riesgo de alucinacion no aplica a generacion, pero si de clasificaciones erroneas en textos fuera de dominio o con sarcasmo/ironia.
+- La carga no es directa con transformers: requiere reconstruir la topologia de compresion con NeuralOps antes de cargar el state dict (strict=False), lo que anade complejidad de despliegue.
+- Los resultados de benchmark estan declarados por el autor y no verificados de forma independiente (verified: false); los cuatro ranks muestran metricas identicas, lo que conviene validar.
+- Licencia MIT permite uso comercial, pero el modelo base google-bert/bert-base-uncased esta bajo Apache 2.0; conviene revisar ambas.
+- Longitud de contexto no documentada explicitamente en la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tahamajs/bert-comp-kmeans-quantize-sst2
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Implementación del compresor KMeans: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/kmeans_quantize.py
+- Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-comp-kmeans-quantize-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
+- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
+- Implementacion kmeans_quantize: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/kmeans_quantize.py
+- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue

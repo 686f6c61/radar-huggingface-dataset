@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "pbomaster/Qwen4-35B-A3B-KO-Gate-Basalt",
+  "slug": "pbomaster-qwen4-35b-a3b-ko-gate-basalt",
+  "author": "pbomaster",
+  "url": "https://huggingface.co/pbomaster/Qwen4-35B-A3B-KO-Gate-Basalt",
+  "created_at": "2026-12-04T08:39:10.000Z",
+  "updated_at": "2026-12-06T07:43:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "basalt",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "basalt",
+    "q8_0",
+    "text-generation",
+    "ko",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 1867,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 61802759899,
+  "storage_human": "61.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Korean extractive question answering",
+      "dataset": "KorQuAD 1.0 (500-item seeded development subset)",
+      "metric": "Exact Match (0-100)",
+      "value": 42
+    },
+    {
+      "task": "Korean extractive question answering",
+      "dataset": "KorQuAD 1.0 (500-item seeded development subset)",
+      "metric": "Official character F1 (0-100)",
+      "value": 68.04
+    }
+  ],
+  "sources": []
+}

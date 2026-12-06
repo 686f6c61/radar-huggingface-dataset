@@ -2,107 +2,111 @@
 
 ## Resumen
 
-Liquid-Fusion-VL-2B es un modelo de lenguaje y vision de 1.918 millones de parametros (aproximadamente 2B) publicado por el desarrollador independiente adriandj3 (Adrian Ciprian Iancu). Se trata de una fusión (model merge) de dos modelos de Liquid AI: el modelo de texto LFM3-1.7B y el modelo vision-language LFM3-VL-2B, reparada posteriormente mediante destilación on-policy y knowledge distillation usando ambos modelos parentales como profesores. El objetivo es conservar simultáneamente las capacidades de texto y de visión en un único modelo de 2B, evitando cargar dos modelos separados.
+Liquid-Fusion-VL-2B es un modelo de visión-lenguaje (VLM) de aproximadamente 1.918 millones de parámetros publicado por el desarrollador independiente adriandj3 (Adrian Ciprian Iancu). Se trata de una fusión de dos modelos de Liquid AI: el modelo de texto LFM3-1.7B y el modelo de visión LFM3-VL-2B. El objetivo es resolver un problema clásico de los modelos pequeños: los VLM compactos suelen perder capacidades de texto, mientras que los modelos de texto pequeños no procesan imágenes. La fusión se "reparó" mediante destilación con ambos modelos padre como profesores, de modo que el resultado conserva competencias de ambos.
 
-El modelo se distribuye con pesos en safetensors para transformers y en GGUF (desde BF16 hasta Q4_K_M) para llama.cpp, e incluye el proyector de visión. Está orientado a despliegue en dispositivo y en el borde (edge), con soporte declarado de tool calling, function calling, agentes GUI, computer use y GUI grounding. El autor declara velocidades superiores a 100 tokens por segundo en una GTX 1080.
+El modelo está orientado a despliegue en dispositivo (on-device) y en el borde (edge), con un tamaño que le permite ejecutarse a más de 100 tokens por segundo en una GPU consumer antigua como la GTX 1080. Incorpora capacidades de tool calling, agentes GUI, grounding de pantalla, razonamiento multimodal y decodificación especulativa mediante un draft propio de 446M (DSpark). Es relevante ahora porque demuestra que un modelo de 2B puede competir en benchmarks de su clase con resultados destacados en invocación de funciones, instrucciones estrictas y localización de elementos en pantalla.
 
-La relevancia actual del modelo reside en su perfil de rendimiento por tamaño: según los datos autodeclarados por el autor, obtiene resultados competitivos en tool calling, instrucciones estrictas y localización de elementos en pantalla frente a modelos de su clase e incluso de hasta 4B. Se trata de la versión v1, primera release de reparación, con una v2 anunciada.
+La versión publicada es la v1 (primera release de reparación); el autor anuncia una v2 en camino. La licencia es lfm1.0 (etiquetada como "other"), lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model basado en LFM3 (familia Liquid Foundation Models), resultante de un model merge de LFM3-1.7B y LFM3-VL-2B con reparación por destilación; etiqueta de arquitectura `lfm3_vl` |
-| Parametros totales | 1.918.181.888 (aproximadamente 2B) |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF desde BF16 hasta Q4_K_M; safetensors en precisión completa |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (17 idiomas) |
-| Licencia | lfm1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | safetensors (transformers), GGUF (llama.cpp), proyector de visión incluido |
+| Arquitectura | Transformer multimodal (fusión de LFM3-1.7B y LFM3-VL-2B), tipo lfm3_vl |
+| Parametros totales | 1.918.181.888 (≈1,92B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 y GGUF hasta Q4_K_M (según model card); incluye proyector de visión |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | safetensors (transformers) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de una fusión de pesos entre un modelo de texto (LFM3-1.7B) y un modelo vision-language (LFM3-VL-2B), ambos de Liquid AI. El autor describe un barrido de la ratio de injerto (graft-ratio sweep): insertar los pesos de texto íntegramente en el modelo de visión mejora la capacidad de código pero degrada la percepción visual (ScreenSpot-v2 cae de 93,0 a 0,7), por lo que se selecciona una ratio intermedia. Tras la fusión, el modelo se repara mediante destilación on-policy y knowledge distillation empleando ambos modelos parentales como profesores, con el fin de recuperar las capacidades de texto sin perder las visuales.
+El modelo es el resultado de una fusión (model merge) de dos modelos de la familia LFM3 de Liquid AI: el modelo de texto LFM3-1.7B y el modelo de visión LFM3-VL-2B. La arquitectura subyacente es un transformer multimodal con pipeline image-text-to-text, que integra un codificador visual y un proyector de visión junto con el decodificador de lenguaje. La model card indica que la fusión se reparó mediante destilación con los dos modelos padre como profesores, incluyendo destilación on-policy y de conocimiento (on-policy distillation, knowledge distillation), de forma que el modelo fusionado recupera las capacidades de ambos progenitores.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. La arquitectura subyacente corresponde a la familia LFM3 de Liquid AI, etiquetada como `lfm3_vl` y con código personalizado (`custom_code`) en transformers. El repositorio incluye tanto los pesos en safetensors como archivos GGUF cuantizados para llama.cpp y el proyector de visión.
+El autor menciona además la publicación de un draft de decodificación especulativa propio, Liquid-Fusion-VL-2B-DSpark, de 446M parámetros, entrenado sobre las respuestas del propio modelo. Según la model card, el modelo acepta el 24,2% de sus conjeturas, un 24% más que el draft de LFM3-1.7B, manteniendo que cada token de la respuesta final es generado por el modelo principal. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF/DPO.
 
 ## Capacidades
 
 - Generación de texto y razonamiento conversacional multi-turno.
-- Comprensión de imágenes y texto (image-text-to-text), con soporte de razonamiento matemático visual.
-- Tool calling y function calling, incluyendo llamadas en paralelo y uso de herramientas multi-turno.
-- Capacidades de agente: GUI agent, computer use y GUI grounding (localización de elementos en pantallas de escritorio y web).
-- Generación de código y razonamiento científico (evaluado en LiveCodeBench y SciCode).
+- Comprensión de imágenes (image-text-to-text): descripción, respuesta a preguntas visuales y razonamiento visual.
+- Matemáticas visuales y razonamiento sobre diagramas (MathVista).
+- Tool calling y function calling, incluida la invocación de herramientas en paralelo (BFCL V4).
+- Capacidades de agente GUI y computer use: localización de elementos en pantalla (ScreenSpot-v2), orientado a automatización de escritorio y web.
+- Comprensión de vídeo (Video-MME, LVBench, MotionBench, MMVU).
 - Seguimiento de instrucciones estrictas (IFEval, IFBench).
-- Capacidades multilingües en 17 idiomas, incluyendo español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Despliegue en dispositivo y en el borde gracias a su tamaño de 2B y a las cuantizaciones GGUF.
+- Generación de código y resolución de problemas de programación (LiveCodeBench).
+- Soporte multilingüe en 17 idiomas, incluido el español.
+- Modo de razonamiento (tag reasoning) según los tags de la model card.
+- Compatible con decodificación especulativa mediante el draft DSpark.
 
 ## Casos de uso
 
-- Agentes de automatización de escritorio: el modelo puede localizar elementos de interfaz en capturas de pantalla (96,1 en ScreenSpot-v2 desktop según datos del autor) y emitir acciones de clic, lo que permite construir agentes de computer use que operan sobre aplicaciones reales sin infraestructura de visión adicional.
-- Asistentes de atención al cliente multimodales: al combinar comprensión de imágenes y texto en un solo modelo de 2B, puede gestionar conversaciones multi-turno donde el usuario adjunta capturas o documentos, reduciendo el coste de servir dos modelos separados.
-- Automatización de pruebas de interfaz web: con 91,2 en ScreenSpot-v2 web, puede integrarse en pipelines de testing para identificar y validar elementos de UI a partir de capturas, sustituyendo selectores frágiles por grounding visual.
-- Agentes con tool calling en producción: su resultado de 67,1 en BFCL V4 (sin contexto largo) y 89,5 en llamadas paralelas lo hacen adecuado para orquestar APIs y funciones en flujos de trabajo automatizados con latencia baja.
-- Despliegue en el borde y on-device: con cuantizaciones desde BF16 hasta Q4_K_M y más de 100 tokens por segundo declarados en una GTX 1080, es viable en equipos de gama consumer para asistentes locales con visión.
-- Extracción de información de documentos e imágenes: tareas de image-text-to-text como transcripción, respuesta a preguntas sobre capturas o análisis de gráficos en entornos con recursos limitados.
-- Razonamiento matemático visual en educación: con 82,8 en MathVista testmini, puede resolver problemas matemáticos a partir de imágenes de ejercicios en aplicaciones educativas locales.
+- Agentes de automatización de escritorio: el modelo puede localizar botones, campos y elementos de interfaz en capturas de pantalla (92,4 en ScreenSpot-v2), lo que permite construir agentes que rellenan formularios o navegan aplicaciones por instrucción en lenguaje natural.
+- Asistente de atención al cliente multimodal: puede gestionar conversaciones multi-turno y, además, interpretar capturas o imágenes que envíe el usuario (por ejemplo, una factura o un error en pantalla) para dar una respuesta contextualizada.
+- Automatización de pipelines con tool calling: con 67,1 en BFCL V4 y buen rendimiento en llamadas paralelas, es adecuado para orquestar APIs y funciones en flujos de trabajo de CI/CD o back-office donde se encadenan varias herramientas.
+- Extracción de información de documentos e imágenes: lectura de tablas, gráficos y formularios escaneados para poblar bases de datos o generar resúmenes estructurados, aprovechando sus capacidades image-text-to-text.
+- Asistente educativo de matemáticas y ciencias: resolución de problemas visuales (82,8 en MathVista) explicando el razonamiento paso a paso sobre figuras y diagramas.
+- Despliegue en dispositivo y edge: al ser un modelo de 2B con cuantización GGUF hasta Q4_K_M, puede ejecutarse en portátiles y equipos con GPU consumer para asistentes locales sin conexión, con latencia baja (más de 100 tokens/s en una GTX 1080 según el autor).
+- Moderación y análisis de vídeo: clasificación y descripción de contenido audiovisual en tareas de vigilancia o catalogación, gracias a sus resultados en Video-MME y MotionBench.
 
 ## Benchmarks y rendimiento
 
-Resultados autodeclarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor del modelo (self-reported, no verificados):
 
-| Benchmark | Liquid-Fusion-VL-2B | LFM3-VL-2B (parental) |
-|---|---|---|
-| BFCL V4, parallel calls | 89,5 | 15,5 |
-| BFCL V4, overall (no long context) | 67,1 | 50,8 |
-| BFCL V4, multi-turn | 55,3 | 43,6 |
-| LiveCodeBench v6 (150 problemas) | 46,7 | 31,3 |
-| GPQA Diamond | 49,5 | 43,9 |
-| IFBench | 62,3 | 58,3 |
-| IFEval | 93,2 | no disponible |
-| SciCode (steps) | 11,1 | 6,9 |
-| ScreenSpot-v2 desktop | 96,1 | 95,3 |
-| ScreenSpot-v2 web | 91,2 | 91,2 |
-| MathVista testmini | 82,8 | 84,3 |
-| MMMU val | 55,4 | 56,7 |
+| Benchmark | Tarea | Metrica | Valor |
+|---|---|---|---|
+| BFCL V4 (non-live, live, multi-turn; sin contexto largo) | Tool calling | accuracy | 67,1 |
+| IFBench | Instrucciones estrictas | accuracy | 62,3 |
+| IFEval | Instrucciones | accuracy | 93,2 |
+| GPQA Diamond | Razonamiento científico | accuracy | 49,5 |
+| LiveCodeBench v6 (150 problemas) | Código | pass@1 | 46,7 |
+| MathVista testmini | Matemáticas visuales | accuracy | 82,8 |
+| MMMU val | Razonamiento multimodal | accuracy | 55,4 |
+| ScreenSpot-v2 (desktop y web, 656 casos) | Grounding GUI | accuracy | 92,4 |
+| Video-MME (sin subtítulos) | Comprensión de vídeo | accuracy | 61,9 |
+| LVBench | Vídeo de contexto largo | accuracy | 41,1 |
+| MotionBench dev | Movimiento en vídeo | accuracy | 63,5 |
+| MMVU val (preguntas abiertas juzgadas por Claude Haiku) | Razonamiento en vídeo | accuracy | 52,0 |
 
-El autor declara además 66,0 en BFCL multi-turn en la comparación con otros modelos (cifra que difiere de la tabla interna de 55,3) y sitúa al modelo en el podio de los 10 benchmarks comparados de la clase 2B de visión (5 primeros puestos, 4 segundos, 1 tercero). No se dispone de verificación independiente de estos resultados.
+La model card afirma que el modelo obtiene 5 primeros puestos, 4 segundos y 1 tercero en los 10 benchmarks de su clase (2B de visión), y que frente a modelos de hasta 4B sigue siendo primero en tool calling, clic en escritorio y web e instrucciones estrictas, con 6 podios de 10. También declara 89,5 en llamadas paralelas frente a 15,5 del modelo padre LFM3-VL-2B, y 96,1 en clic en escritorio (ScreenSpot-v2 desktop). No se dispone de los resultados completos de los modelos comparados en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de aproximadamente 2B, las cuantizaciones GGUF Q4_K_M requieren del orden de 1,5-2 GB de VRAM, y BF16 en torno a 4 GB, aunque el autor no publica cifras exactas.
-- GPU recomendadas: el autor declara más de 100 tokens por segundo en una GTX 1080 (8 años de antigüedad), lo que indica compatibilidad con GPU consumer antiguas; también sería ejecutable en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problema por tamaño.
-- Cabe en GPU consumer: sí, según el dato de la GTX 1080 aportado por el autor.
-- Opciones de despliegue: llama.cpp (archivos GGUF incluidos), transformers (safetensors con `custom_code`), y por compatibilidad de formato, servidores compatibles con GGUF como Ollama o vLLM para la variante safetensors; el autor solo menciona explícitamente llama.cpp y transformers.
-- Latencia y throughput: más de 100 tokens por segundo en GTX 1080 según el autor; no se publican cifras para otras GPU.
+- VRAM estimada para inferencia: con cuantización Q4_K_M, el modelo de ~1,92B ocupa aproximadamente 1,2-1,5 GB de pesos, más el proyector de visión y el contexto; en BF16 requiere unos 4 GB. El draft DSpark de 446M añade un consumo adicional pequeño si se usa decodificación especulativa.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060 Ti, RTX 4090) puede ejecutarlo con holgura; el autor indica más de 100 tokens/s en una GTX 1080 de 8 años. Para despliegue en servidor, A100 o H100 no son necesarias por tamaño, pero ofrecerían mayor throughput por batch.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU con 6 GB o más de VRAM, e incluso en iGPU o CPU con cuantización Q4.
+- Opciones de despliegue: llama.cpp (archivos GGUF incluidos), transformers (safetensors), Ollama y servidores compatibles con la API de OpenAI (endpoints_compatible). vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput: más de 100 tokens/s en GTX 1080 según el autor; el resto de cifras no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling (BFCL V4) | ScreenSpot-v2 desktop | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Liquid-Fusion-VL-2B | ~2B | no disponible | 67,1 (overall) | 96,1 | lfm1.0 | Hugging Face (safetensors + GGUF) |
-| LFM3-VL-2B | ~2B | no disponible | 50,8 (overall) | 95,3 | lfm1.0 | Hugging Face |
-| LFM3-1.7B | ~1,7B | no disponible | no disponible | no aplica (solo texto) | lfm1.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tool calling (BFCL V4) | Grounding GUI (ScreenSpot-v2) | Licencia |
+|---|---|---|---|---|---|
+| Liquid-Fusion-VL-2B | ~1,92B | no disponible | 67,1 | 92,4 | lfm1.0 |
+| LFM3-VL-2B (padre) | ~2B | no disponible | no disponible (15,5 en llamadas paralelas) | no disponible | lfm1.0 |
+| LFM3-1.7B (padre) | ~1,7B | no disponible | no disponible | no aplica (solo texto) | lfm1.0 |
 
-El autor menciona comparaciones frente a modelos de hasta 4B y cita a Claude Sonnet 4.5 y GPT-5.6 Luna como referencias externas, pero no se dispone en la información proporcionada de sus especificaciones completas para construir una comparativa detallada y verificable.
+La model card menciona comparaciones con otros modelos de la clase 2B de visión y con modelos de hasta 4B, pero no se detallan sus nombres ni resultados completos en la información disponible. Tampoco se dispone de datos verificados de alternativas como Qwen2.5-VL-3B o SmolVLM para esta comparativa.
 
 ## Limitaciones y advertencias
 
-- Todos los benchmarks son autodeclarados por el autor y no han sido verificados de forma independiente.
-- La model card indica que se trata de la versión v1, primera release de reparación, con una v2 en desarrollo; puede presentar regresiones respecto a los modelos parentales en algunas tareas (por ejemplo, MathVista 82,8 frente a 84,3 y MMMU 55,4 frente a 56,7 del parental vision-language).
-- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con ventanas largas.
-- La licencia lfm1.0 es una licencia "other" heredada de Liquid AI; es necesario revisar sus términos antes de un uso comercial, ya que puede imponer restricciones adicionales.
-- Al ser un modelo de 2B, es previsible un mayor riesgo de alucinación en razonamiento complejo y conocimiento factual que en modelos de mayor tamaño; no se documentan sesgos específicos en la información disponible.
-- El resultado de BFCL multi-turn aparece con dos valores distintos en la documentación del autor (55,3 en la tabla y 66,0 en el texto destacado), lo que introduce incertidumbre sobre la cifra real.
-- El soporte multilingüe está declarado para 17 idiomas, pero no se publican evaluaciones por idioma que permitan garantizar la calidad en todos ellos.
-- Requiere `custom_code` en transformers, lo que implica confiar en código personalizado del repositorio para cargar el modelo.
+- Los benchmarks son autodeclarados por el autor y no han sido verificados de forma independiente.
+- Es una versión v1 de una fusión reparada; el autor anuncia una v2, por lo que pueden existir regresiones o comportamientos inestables en tareas no evaluadas.
+- Riesgo de alucinación inherente a los modelos de ~2B, especialmente en razonamiento científico (GPQA 49,5) y vídeo de contexto largo (LVBench 41,1).
+- La longitud de contexto no está documentada, lo que dificulta planificar casos de uso con entradas largas.
+- La licencia lfm1.0 ("other") puede imponer restricciones al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar en producción.
+- El modelo deriva de LFM3 de Liquid AI, por lo que hereda los sesgos y limitaciones de sus datos de entrenamiento, no documentados en detalle.
+- El soporte multilingüe está declarado para 17 idiomas, pero no se aportan métricas por idioma; el rendimiento en español no está cuantificado.
+- La decodificación especulativa requiere descargar y configurar el draft DSpark por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/adriandj3/Liquid-Fusion-VL-2B
-- Perfil del autor en Hugging Face: https://huggingface.co/adriandj3
-- GitHub del autor: https://github.com/ArtyomITA
-- LinkedIn del autor: https://www.linkedin.com/in/adrian-ciprian-iancu-a2a477391
+- Draft de decodificación especulativa: https://huggingface.co/adriandj3/Liquid-Fusion-VL-2B-DSpark
 - Modelo base de texto: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Modelo base de visión: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Perfil de LinkedIn del autor: https://www.linkedin.com/in/adrian-ciprian-iancu-a2a477391
+- GitHub del autor: https://github.com/ArtyomITA
+- Perfil de Hugging Face del autor: https://huggingface.co/adriandj3

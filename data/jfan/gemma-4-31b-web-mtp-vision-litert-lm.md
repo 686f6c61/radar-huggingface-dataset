@@ -2,93 +2,85 @@
 
 ## Resumen
 
-`jfan/gemma-4-31b-web-mtp-vision-litert-lm` es un paquete de pesos cuantizados de Gemma 4 31B publicados en formato `.litertlm` y orientados a la ejecución en navegador mediante LiteRT-LM Web con aceleración WebGPU. El repositorio lo mantiene el usuario jfan, no el equipo de Google que desarrolla la familia Gemma: se trata, por tanto, de una redistribución/empaquetado de terceros de un checkpoint de 31 000 millones de parámetros, no del lanzamiento oficial del modelo base. El repositorio ocupa 77,6 GB e incluye cuatro variantes que se diferencian en las modalidades empaquetadas.
+Gemma 4 31B WebGPU MTP Vision es una conversión del modelo `gemma-4-31B-it` de Google al formato LiteRT-LM, optimizada para ejecución en navegador mediante WebGPU. La publica el usuario jfan en Hugging Face y no es un modelo nuevo entrenado desde cero, sino un empaquetado de inferencia del Gemma 4 31B instruct con dos innovaciones: decodificación especulativa mediante predicción neuronal multi-token (MTP) y un codificador visual con presupuestos de tokens configurables de hasta 1120 tokens por imagen.
 
-La propuesta técnica del paquete es doble. Por un lado incorpora decodificación especulativa mediante Multi-Token Prediction (MTP) neuronal sobre el decodificador de texto, identificada en la model card como `gpu_artisan`, lo que apunta a una ruta de inferencia optimizada para GPU dentro del runtime LiteRT-LM. Por otro lado añade dos torres multimodales: visión (`vision_encoder` + `vision_adapter`) con presupuestos de tokens variables de 70, 140, 280, 560 y 1120, y audio (`audio_encoder_hw`, un Conformer, más `audio_adapter`).
+El problema que resuelve es la ejecución local de un modelo multimodal de 31 000 millones de parámetros dentro de un navegador, sin servidor y sin instalar dependencias nativas. Para ello se apoya en LiteRT-LM (el runtime de Google sucesor de TensorFlow Lite) y en WebGPU como backend de cómputo, con pesos cuantizados y un decoder visual exportado con recuperación de pesos Int8 tras entrenamiento con cuantización (QAT).
 
-Es relevante ahora porque sitúa un modelo de clase 30B multimodal ejecutándose en el cliente (navegador, WebGPU) en lugar de en servidores con GPUs dedicadas. Ese patrón interesa a quien quiera reducir coste de inferencia y mantener los datos en el dispositivo, aunque el precio es un repositorio grande y un ecosistema de herramientas mucho más joven que el de GGUF o safetensors. La información pública disponible sobre el modelo es muy escasa: la model card no documenta contexto, idiomas, esquema de cuantización ni datos de entrenamiento.
+Es relevante ahora porque demuestra que la inferencia multimodal de gran escala en el cliente es viable con las herramientas oficiales de exportación de Google, aunque el repositorio ocupa 314,1 GB y los artefactos individuales rondan los 19,5 GB y 20,2 GB. La licencia es Gemma, con las restricciones de uso que esta implica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador de texto + encoder de vision + encoder de audio Conformer), segun la model card; no se detalla la variante exacta del transformer |
-| Parametros totales | 31B (nominal, segun el nombre del repositorio); no disponible el desglose por componente |
-| Parametros activos | No aplicable segun la informacion disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only multimodal (Gemma 4) con decodificación especulativa MTP y encoder visual ViT |
+| Parametros totales | 31 000 millones (según el nombre del modelo; no se detalla en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizado (indicado en la model card), pero no se especifica el esquema ni el numero de bits |
+| Tipos de cuantizacion | Pesos Int8 con recuperación QAT en el encoder visual; FP16 en el adaptador visual para seguridad de precisión en WebGPU; cuantización del decoder de texto no detallada |
 | Idiomas soportados | no disponible |
-| Licencia | gemma (Terminos de uso de Gemma) |
-| Formato de pesos | `.litertlm` (bundle de LiteRT-LM); no hay safetensors ni GGUF en el repositorio |
-
-Datos adicionales del repositorio: tamano de 77,6 GB, 0 descargas, 0 likes, creado y actualizado el 2026-10-04, biblioteca declarada `litert-lm`, region `us`.
+| Licencia | Gemma |
+| Formato de pesos | `.litertlm` (LiteRT-LM); variantes `gemma-4-31B-it-web-mtp.litertlm` (19 506 085 888 bytes) y `gemma-4-31B-it-web-mtp-vision.litertlm` (20 204 656 244 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un ensamblaje modular más que una arquitectura monolítica. El componente de texto es un decodificador con Multi-Token Prediction (MTP) neuronal usado para decodificación especulativa, un mecanismo en el que un cabezal auxiliar propone varios tokens por paso y el modelo principal los verifica, reduciendo el número de pasos de decodificación. El componente de visión combina un `vision_encoder` con un `vision_adapter` y un token delimitador `end_of_vision`, y admite presupuestos de tokens de imagen configurables en cinco niveles (70, 140, 280, 560, 1120), lo que permite intercambiar latencia y detalle de percepción. El componente de audio usa un encoder Conformer (`audio_encoder_hw`), un `audio_adapter` y un token `end_of_audio`.
+El modelo subyacente es `gemma-4-31B-it`, un transformer decoder-only de la familia Gemma 4 de Google. Sobre él se aplica predicción neuronal multi-token (MTP), una técnica de decodificación especulativa en la que una cabeza auxiliar propone varios tokens por paso y el modelo principal los verifica, reduciendo el número de pasos de decodificación secuencial. La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden al Gemma 4 original y no se reproducen aquí.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el checkpoint base pasó por RLHF, DPO u otra fase de alineamiento. Tampoco se documentan innovaciones adicionales de atención (por ejemplo atención lineal o híbrida) ni detalles de la tokenizacion. Todo lo que se conoce sobre el entrenamiento corresponde al modelo base Gemma 4 31B, cuyos detalles técnicos no están recogidos en la información proporcionada.
+La parte multimodal emplea un `vision_encoder` con múltiples firmas (`vision_70`, `vision_140`, `vision_280`, `vision_560`, `vision_1120`), exportado mediante el pipeline oficial `export_vit` con recuperación de pesos Int8 tras QAT, atención fragmentada por consultas (`max_query_chunk_size = 630`, `k = 16` en `vision_1120`) y normalización RMS sin parámetros (`Rsqrt`) al final del encoder (`mm_standardize_soft_tokens = True`). El `vision_adapter` y el token `end_of_vision` se exportan con `export_vision_adapter`, con `standardize_embeddings = True` y la escala RMS de `vision_exit` plegada en el peso de la proyección lineal para evitar problemas de precisión FP16 en WebGPU. El decoder visual usa `vision_tokens_num = 1121` (es decir, `tokens_num = 1120`).
 
 ## Capacidades
 
-- Generacion de texto conversacional a partir de un checkpoint de instrucciones (las variantes se nombran con el sufijo `-it`).
-- Decodificacion especulativa con Multi-Token Prediction (MTP) para acelerar la generacion de texto en WebGPU.
-- Comprension de imagenes mediante `vision_encoder` + `vision_adapter`, con presupuestos de tokens variables de 70 a 1120.
-- Procesamiento de audio mediante un encoder Conformer con adaptador dedicado.
-- Entrada multimodal combinada en la variante `vision-audio`, que integra ambas torres en un unico bundle.
-- Ejecucion en navegador sobre WebGPU a traves de LiteRT-LM Web.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Comportamiento agentico o razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
+- Generación de texto conversacional en modo instruct (`-it`).
+- Comprensión de imágenes con presupuesto de tokens visuales seleccionable entre 70, 140, 280, 560 y 1120, lo que permite intercambiar latencia por detalle visual.
+- Decodificación especulativa MTP para acelerar la generación en el navegador.
+- Ejecución íntegra en cliente mediante WebGPU, sin backend remoto.
+- Formato LiteRT-LM compatible con el runtime LiteRT y el pipeline de conversión oficial de Google.
+- Capacidades de tool calling, agentes, matemáticas o razonamiento multi-paso: no documentadas en la información disponible.
+- Idiomas soportados: no disponibles en la model card.
 
 ## Casos de uso
 
-- Asistentes integrados en aplicaciones web: al empaquetarse como `.litertlm` para LiteRT-LM Web, el modelo puede ejecutarse en el navegador del usuario sobre WebGPU, de modo que la conversacion no sale del dispositivo. Es adecuado cuando hay requisitos estrictos de privacidad o cuando se quiere evitar coste de servidor por token.
-- Descripcion de imagenes en herramientas de accesibilidad: el presupuesto de tokens de vision configurable permite generar descripciones rápidas con 70 o 140 tokens en flujos interactivos, y descripciones detalladas con 1120 tokens cuando el usuario lo solicita.
-- Analisis de capturas de pantalla o documentos escaneados en una aplicacion de escritorio web: el usuario sube una imagen y el modelo la procesa localmente, sin subirla a un servicio externo.
-- Transcripcion y resumen de audio en aplicaciones de notas: la torre de audio basada en Conformer permite convertir voz en texto y resumirla dentro del mismo bundle en la variante `audio` o `vision-audio`.
-- Prototipado de interfaces multimodales: el paquete cubre texto, vision y audio en un unico formato, lo que simplifica el desarrollo de demos que combinan las tres modalidades sin gestionar varios ficheros de pesos.
-- Despliegue en entornos con conectividad limitada o sin acceso a APIs en la nube: al ser un bundle local, el modelo puede operar sin llamadas a servicios externos, siempre que el dispositivo tenga una GPU compatible con WebGPU.
-- Evaluacion comparativa de decodificacion especulativa: al incorporar MTP, sirve para medir en condiciones reales la ganancia de throughput frente a decodificacion autoregresiva estandar en el mismo hardware.
+- Asistente multimodal en navegador: el modelo puede procesar capturas de pantalla o fotografías subidas por el usuario y responder sin enviar los datos a un servidor, usando el presupuesto visual de 280 o 560 tokens para equilibrar latencia y detalle.
+- Análisis de documentos escaneados en el cliente: con `vision_1120` se dispone de hasta 1120 tokens visuales por imagen, suficiente para leer formularios o tablas densas en aplicaciones de gestión documental que requieren privacidad.
+- Demostraciones y prototipos de IA generativa sin infraestructura: un equipo puede desplegar una demo estática en GitHub Pages o un CDN y cargar el bundle `.litertlm` en el navegador, eliminando costes de GPU en servidor.
+- Herramientas de accesibilidad: descripción de imágenes en tiempo real para usuarios con discapacidad visual, ejecutada localmente en el dispositivo con WebGPU.
+- Evaluación de técnicas de decodificación especulativa: el bundle MTP sirve como banco de pruebas para medir la ganancia de throughput de la predicción multi-token frente a decodificación autoregresiva estándar en WebGPU.
+- Investigación en cuantización y exportación: los scripts y firmas documentados (`export_vit`, `export_vision_adapter`, `litertlm_builder_cli`) permiten reproducir el pipeline y estudiar el impacto de QAT Int8 en la calidad visual.
+- Moderación de contenido visual en el borde: clasificación y descripción de imágenes en el propio navegador antes de decidir si se envían a un servicio central.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye cifras de MMLU, HumanEval, GSM8K, MMMU ni de ninguna otra evaluacion, y la busqueda web no ha devuelto ninguna fuente tecnica relevante sobre este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa basada en el numero de parametros, un modelo de 31B en precision de 16 bits ocuparia del orden de 62 GB solo en pesos, en 8 bits unos 31 GB y en 4 bits unos 16-18 GB, a lo que habria que sumar el coste de las torres de vision y audio y de la cache KV. Estas cifras son estimaciones, no datos publicados.
-- El repositorio completo ocupa 77,6 GB, pero ese tamano corresponde a la suma de las cuatro variantes; cada bundle individual es sustancialmente menor.
-- GPU recomendadas: no disponible. El objetivo declarado del formato es WebGPU, por lo que el hardware destinatario es una GPU de consumo compatible con WebGPU en el navegador, no aceleradores de centro de datos.
-- Compatibilidad con GPU de consumo: no confirmada. Por tamano, un modelo de 31B cuantizado puede caber en GPUs de gama alta con 24 GB o mas, pero no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: LiteRT-LM Web sobre WebGPU es la ruta documentada. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato `.litertlm` no es directamente compatible con esas herramientas.
-- Latencia y throughput: no disponible. No se publican mediciones del ratio de aceleracion aportado por MTP.
+- VRAM estimada: los artefactos pesan 19,5 GB (texto) y 20,2 GB (texto + visión); en WebGPU la memoria se asigna desde la RAM del sistema y la memoria de la GPU integrada o dedicada, por lo que se necesita un equipo con al menos 24 GB de memoria gráfica disponible o memoria unificada equivalente.
+- GPU recomendadas: no disponibles en la model card. Por el tamaño, se requiere una GPU con soporte WebGPU robusto y suficiente memoria; las GPU integradas de portátiles convencionales probablemente no sean suficientes.
+- ¿Cabe en GPU de consumo? No hay confirmación del autor; el tamaño de 20 GB descarta la mayoría de GPU de consumo con 8-12 GB. Una RTX 4090 (24 GB) o una GPU Apple con memoria unificada de 32 GB o más son los candidatos plausibles, pero no está verificado.
+- Opciones de despliegue: runtime LiteRT-LM con backend WebGPU en navegador; el pipeline de conversión oficial de Google (`export_vit`, `export_vision_adapter`, `converter_main`, `litertlm_builder_cli`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Multimodal | Formato | Licencia | Ejecución en navegador |
 |---|---|---|---|---|---|---|
-| gemma-4-31b-web-mtp-vision-litert-lm (este repo) | 31B | no disponible | Texto, vision, audio | `.litertlm` | gemma | Repositorio de terceros, 0 descargas |
-| Gemma 4 31B (checkpoint base) | 31B | no disponible | no disponible | no disponible | gemma | No se aportan datos en la informacion disponible |
-| Alternativas de clase 30B multimodal | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Gemma 4 31B WebGPU MTP Vision (esta ficha) | 31 000 M | no disponible | Sí (hasta 1120 tokens visuales) | LiteRT-LM | Gemma | Sí, WebGPU |
+| Gemma 4 31B instruct original | 31 000 M | no disponible | Sí | Safetensors y otros | Gemma | No de forma nativa |
+| Alternativas de tamaño similar con soporte web | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El propio repositorio contiene cuatro variantes que funcionan como alternativas dentro del mismo paquete: `gemma-4-31B-it-web-mtp.litertlm` (solo texto con MTP), `gemma-4-31B-it-web-mtp-vision.litertlm` (texto con MTP y vision), `gemma-4-31B-it-web-mtp-audio.litertlm` (texto con MTP y audio) y `gemma-4-31B-it-web-mtp-vision-audio.litertlm` (las tres modalidades). No se dispone de datos de rendimiento que permitan comparar este paquete con otros modelos de su categoria.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no está disponible.
 
 ## Limitaciones y advertencias
 
-- La informacion publicada es muy escasa: no hay datos de contexto, idiomas, cuantizacion, dataset ni evaluaciones, lo que dificulta valorar el modelo para produccion.
-- Es un empaquetado de terceros (autor jfan), no una publicacion oficial de Google. La procedencia exacta del checkpoint base no se documenta en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje generativos; no hay evaluaciones publicadas que lo cuantifiquen para este paquete.
-- Sesgos conocidos: no disponible. No se documenta ninguna evaluacion de sesgo ni de seguridad.
-- Limitaciones de contexto e idioma: no disponible, al no publicarse ni la ventana de contexto ni la lista de idiomas.
-- Restricciones de licencia: el modelo se distribuye bajo la licencia Gemma, que impone condiciones de uso, obligaciones de atribucion y una politica de uso prohibido. Es imprescindible revisar los terminos antes de cualquier uso comercial.
-- Compatibilidad: el formato `.litertlm` esta ligado al ecosistema LiteRT-LM y WebGPU, por lo que no se puede cargar directamente en vLLM, llama.cpp, Ollama o TGI sin conversion, y la conversion no esta documentada en la informacion disponible.
-- Madurez del ecosistema: al no registrar descargas ni likes en el momento de la consulta, no hay evidencia de uso en comunidad ni de mantenimiento continuado.
-- Requisitos de cliente: la ejecucion en navegador depende de la disponibilidad de WebGPU en el dispositivo del usuario, lo que excluye navegadores y equipos antiguos.
-- En la busqueda web realizada no se ha encontrado ninguna fuente tecnica, articulo o repositorio relacionado con este modelo; los resultados obtenidos eran contenido no relacionado y sin valor tecnico.
+- La model card no documenta sesgos, tasas de alucinación ni evaluación de calidad; se heredan los del Gemma 4 31B original, no verificados aquí.
+- El repositorio ocupa 314,1 GB; la descarga y el almacenamiento local requieren planificación de espacio.
+- La ejecución en navegador depende de WebGPU, cuya disponibilidad y estabilidad varían entre navegadores y sistemas operativos; no hay garantía de funcionamiento en todos los equipos.
+- El presupuesto visual máximo es de 1120 tokens por imagen; imágenes con mucho texto o detalles finos pueden perder información.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar sus términos antes de desplegar en producción.
+- No se especifican los idiomas soportados; el comportamiento multilingüe no está verificado.
+- El autor es un particular (jfan), no Google; la conversión no tiene el respaldo oficial del fabricante y puede contener desviaciones respecto al modelo original.
+- Las fechas de creación (2026-10-04) y actualización (2026-10-14) del repositorio deben contrastarse con la disponibilidad real del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jfan/gemma-4-31b-web-mtp-vision-litert-lm
-- Paper, blog oficial, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/jfan/gemma-4-31b-web-mtp-vision-litert-lm
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -2,96 +2,91 @@
 
 ## Resumen
 
-El toxic-comment-classifier de MikaeelT es un modelo de clasificación de texto multietiqueta construido mediante el ajuste fino de `answerdotai/ModernBERT-base` sobre el conjunto de datos Jigsaw Toxic Comment Classification Challenge. Su propósito es detectar de forma simultánea seis categorías de toxicidad en comentarios en inglés: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult` e `identity_hate`. Se trata de un modelo de moderación de contenido, no generativo, pensado para integrarse en pipelines de filtrado automático.
+El toxic comment classifier es un modelo de clasificación de texto multi-etiqueta desarrollado por MikaeelT, pensado para detectar toxicidad en comentarios en inglés. Está construido sobre una base DistilBERT y clasifica cada entrada en seis categorías independientes: toxic, severe_toxic, obscene, threat, insult e identity_hate. Es, por tanto, una herramienta de moderación de contenido y filtrado de comentarios, no un modelo generativo.
 
-El modelo emplea la arquitectura ModernBERT, una evolución del transformer encoder clásico que incorpora atención con rotación posicional (RoPE), alternancia entre atención local y global y un contexto nativo ampliado respecto a BERT original. Con 149,6 millones de parámetros, se sitúa en la misma escala que BERT-base pero con mejoras de eficiencia y ventana de contexto. La salida es un vector de seis logits que deben transformarse con sigmoid y compararse con umbrales por etiqueta.
+El modelo cuenta con 66.958.086 parámetros y se distribuye en formato ONNX y safetensors, con soporte explícito para transformers.js, lo que permite ejecutarlo directamente en el navegador o en entornos JavaScript sin backend Python. El repositorio ocupa 1,2 GB y tiene una licencia MIT, lo que facilita su integración tanto en proyectos comerciales como de investigación.
 
-Es relevante por su licencia MIT, su reducido tamaño (0,6 GB en safetensors) y su naturaleza discriminativa, que lo hace desplegable en hardware modesto para tareas de moderación en producción. No obstante, el autor lo describe como un proyecto de fin de asignatura (AIC354 Machine Learning Fundamentals, COMSATS University Islamabad), lo que conviene tener en cuenta al evaluar su madurez para entornos críticos.
+Su relevancia práctica radica en la combinación de un tamaño contenido (apto para inferencia en CPU y en el navegador) con un rendimiento declarado de Macro-F1 0,6093 y ROC-AUC medio de 0,9848 en el conjunto de test. La información pública disponible es escasa: la model card es mínima y no detalla la composición del dataset ni el proceso de entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer encoder) |
-| Parámetros totales | 149.609.478 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | DistilBERT (transformer encoder destilado), cabeza de clasificación multi-etiqueta |
+| Parametros totales | 66.958.086 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no especificada en la model card; típico de DistilBERT: 512 tokens) |
+| Tipos de cuantizacion | no disponible (se distribuye ONNX y safetensors; no se detallan variantes cuantizadas) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX (compatible con transformers.js) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base` y se ajusta como clasificador multietiqueta: se añade una cabeza de clasificación que proyecta la representación del token `[CLS]` (o equivalente) a seis logits, uno por categoría. ModernBERT incorpora innovaciones respecto a BERT clásico como embeddings posicionales rotatorios (RoPE), capas de atención que alternan entre ventanas locales y atención global, y una mayor eficiencia en secuencias largas. El modelo base tiene 149 millones de parámetros, coherente con el recuento del safetensors.
+La arquitectura es DistilBERT, una versión destilada de BERT con aproximadamente la mitad de parámetros que BERT-base, sobre la que se añade una cabeza de clasificación multi-etiqueta con seis salidas independientes (una por categoría de toxicidad). Al ser multi-etiqueta, cada salida se activa de forma independiente, de modo que un mismo comentario puede ser simultáneamente obsceno e insultante, por ejemplo.
 
-El entrenamiento se realizó sobre el dataset `tcapelle/jigsaw-toxic-comment-classification-challenge`, derivado del conocido reto de Jigsaw y Google. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de reequilibrado de clases, aunque la naturaleza multietiqueta y el fuerte desbalanceo del corpus Jigsaw hacen probable el uso de umbrales ajustados por etiqueta (el autor publica un `thresholds.json` para la inferencia). No se documenta el uso de RLHF ni DPO, algo esperable en un modelo discriminativo. La evaluación se realizó sobre 63.978 comentarios de test.
+No se dispone de información pública sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de las clases ni si se aplicaron técnicas de ajuste fino adicionales como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia destilación de DistilBERT y la exportación a ONNX para inferencia en JavaScript.
 
 ## Capacidades
 
-- Clasificación multietiqueta de toxicidad en seis categorías: `toxic`, `severe_toxic`, `obscene`, `threat`, `insult`, `identity_hate`.
-- Detección simultánea de múltiples categorías en un mismo comentario (un texto puede ser a la vez obsceno e insultante, por ejemplo).
-- Salida de logits por etiqueta que, tras aplicar sigmoid y umbrales por etiqueta, permiten calibrar la sensibilidad del filtro.
-- Moderación de contenido en inglés: filtrado de comentarios en plataformas, foros y sistemas de comentarios.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades de visión, audio ni modo "thinking".
-- Capacidad multilingüe limitada al inglés según la model card.
+- Clasificación de texto multi-etiqueta en seis categorías: toxic, severe_toxic, obscene, threat, insult e identity_hate.
+- Detección simultánea de múltiples tipos de toxicidad en un mismo comentario.
+- Inferencia en navegador y en entornos JavaScript mediante transformers.js y ONNX.
+- Funcionamiento en CPU sin necesidad de GPU, dado el tamaño reducido del modelo.
+- Soporte de texto en inglés exclusivamente.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Moderación de comentarios en foros y plataformas: el modelo clasifica cada comentario entrante en las seis categorías y, aplicando los umbrales de `thresholds.json`, permite bloquear o marcar comentarios para revisión humana antes de su publicación.
-- Filtrado previo en sistemas de comentarios de medios de comunicación: al ser un modelo de 149 millones de parámetros y 0,6 GB, puede ejecutarse en CPU o GPU modesta para prefiltrar grandes volúmenes de comentarios y reducir la carga de los moderadores humanos.
-- Detección de discurso de odio en redes sociales: la etiqueta `identity_hate` permite identificar ataques dirigidos a colectivos, útil para sistemas de escalado y análisis de tendencias.
-- Análisis de toxicidad en datasets de investigación: investigadores pueden usar el modelo para etiquetar corpus en inglés y estudiar la prevalencia de distintas formas de toxicidad, aprovechando la salida multietiqueta.
-- Enrutamiento inteligente de quejas y reportes: en un sistema de atención al usuario, el modelo puede clasificar reportes de abuso y derivarlos al equipo adecuado según la categoría detectada (amenaza frente a insulto, por ejemplo).
-- Auditoría de contenido generado por usuarios en comunidades técnicas: integrado como paso previo en pipelines de revisión, marca comentarios tóxicos antes de que lleguen a herramientas de análisis o a la vista pública.
-- Señal auxiliar en sistemas de confianza y seguridad: combinado con otras señales (reputación del usuario, historial), el modelo aporta una puntuación de toxicidad por categoría que alimenta políticas de moderación configurables.
+- Moderación de comentarios en foros y comunidades: el modelo clasifica cada comentario entrante en las seis categorías y permite aplicar reglas automáticas (ocultar, revisar o bloquear) según la etiqueta activada y su probabilidad.
+- Filtrado en tiempo real en el navegador: gracias a la exportación ONNX y transformers.js, puede ejecutarse del lado del cliente para advertir al usuario antes de publicar un comentario tóxico, sin enviar el texto a un servidor.
+- Pre-moderación en plataformas de contenido generado por usuarios: se usa como primera capa de filtrado que reduce la carga de revisión humana, derivando solo los casos dudosos a moderadores.
+- Análisis de toxicidad en conjuntos de datos históricos: permite etiquetar grandes volúmenes de comentarios ya almacenados para estudios de evolución de la toxicidad o auditorías de comunidad.
+- Integración en pipelines de CI/CD de documentación o issues: puede clasificar automáticamente comentarios en repositorios y sistemas de tickets para alertar sobre amenazas o insultos.
+- Filtrado de reseñas y feedback de producto: clasifica reseñas de usuarios para separar el feedback legítimo del contenido abusivo antes de que llegue a los equipos de soporte.
+- Enmascarado o cuarentena de contenido en aplicaciones de chat: combinado con reglas de negocio, permite retener mensajes con alta probabilidad de amenaza o identidad odiosa.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card sobre 63.978 comentarios de test:
+Los únicos datos publicados en la model card son los siguientes:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Macro-F1 | 0,6137 |
-| Micro-F1 | 0,6811 |
-| ROC-AUC media | 0,9848 |
+| Macro-F1 (test) | 0,6093 |
+| ROC-AUC medio (test) | 0,9848 |
 
-No se han publicado en la información disponible comparaciones directas con otros modelos de moderación (por ejemplo, variantes de BERT ajustadas al mismo dataset) ni resultados por etiqueta individual.
+No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en fp32, aproximadamente 0,6 GB para los pesos (149,6 M de parámetros); en fp16, alrededor de 0,3 GB. Con overhead de activaciones y batch, un despliegue típico requiere menos de 2 GB de VRAM para lotes moderados.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece buen throughput. Para altos volúmenes, A10G o L4 son adecuadas.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 2060 en adelante) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: Hugging Face `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (TEI) para clasificación, ONNX Runtime, o exportación a GGUF no documentada. vLLM y TGI están orientados a modelos generativos y no son la vía natural para este clasificador.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU (miles de secuencias cortas por segundo en lote), pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (66,9 M de parámetros); en la práctica puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es más que suficiente si se desea acelerar el procesamiento por lotes.
+- Cabe holgadamente en cualquier GPU consumer e incluso en dispositivos móviles mediante ONNX/transformers.js.
+- Opciones de despliegue: transformers.js (navegador y Node.js), ONNX Runtime, y cualquier runtime compatible con safetensors (PyTorch, Hugging Face Transformers). No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en CPU para entradas cortas, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MikaeelT/toxic-comment-classifier | 149,6 M | no disponible | Clasificación multietiqueta de toxicidad (6 etiquetas) | MIT | Hugging Face |
-| BERT-base ajustado a Jigsaw | ~110 M | 512 tokens (BERT estándar) | Clasificación multietiqueta de toxicidad | variable según ajuste | Múltiples variantes en Hugging Face |
-| RoBERTa-base ajustado a Jigsaw | ~125 M | 512 tokens | Clasificación multietiqueta de toxicidad | variable según ajuste | Múltiples variantes en Hugging Face |
-| Detoxify (unitary/toxic-bert) | ~110 M | 512 tokens | Clasificación de toxicidad (6 etiquetas Jigsaw) | Apache 2.0 | Hugging Face, pip |
+| MikaeelT/toxic-comment-classifier | 66,9 M | no disponible | Multi-etiqueta (6 categorías) sobre DistilBERT | MIT | Hugging Face, ONNX, transformers.js |
+| Jigsaw toxic comment models (referencia de la tarea) | variable | no disponible | Multi-etiqueta sobre BERT/RoBERTa | variable | Hugging Face |
+| DistilBERT-base-uncased | 66,9 M | 512 tokens | Clasificación general (base) | Apache 2.0 | Hugging Face |
 
-No se dispone de comparaciones de rendimiento publicadas entre este modelo y las alternativas en la información proporcionada; los datos de Macro-F1 y ROC-AUC del modelo solo pueden contrastarse ejecutando las alternativas sobre el mismo conjunto de test.
+No se dispone de datos de rendimiento comparativos publicados en la información proporcionada para establecer una comparación cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el dataset Jigsaw contiene sesgos demográficos y de anotación documentados en la literatura; el modelo puede sobrerreaccionar a determinadas variedades dialectales o a menciones de colectivos, especialmente en la etiqueta `identity_hate`.
-- Riesgo de falsos positivos y falsos negativos: el Macro-F1 de 0,6137 indica un rendimiento moderado; las etiquetas minoritarias (`threat`, `severe_toxic`) probablemente tienen un rendimiento inferior, aunque no se publican métricas por etiqueta.
-- Alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza; se recomienda calibrar los umbrales con datos propios.
-- Limitación de idioma: solo inglés; no debe usarse con textos en castellano u otros idiomas sin reevaluación.
-- Longitud de contexto: no documentada; los comentarios muy largos pueden truncarse y perder señal.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo se presenta como proyecto académico sin garantías de mantenimiento ni validación en producción.
-- Caveat para producción: es un proyecto de asignatura con 0 descargas y 0 likes en el momento de la ficha; conviene validarlo exhaustivamente con datos propios y considerar alternativas con historial de uso en producción antes de desplegarlo en sistemas críticos de moderación.
+- Solo soporta inglés; el rendimiento en otros idiomas no está garantizado ni documentado.
+- El Macro-F1 de 0,6093 indica un rendimiento moderado: las categorías minoritarias (threat, identity_hate, severe_toxic) probablemente tienen peor recall que toxic u obscene, aunque no se publican métricas por clase.
+- Riesgo de falsos positivos y falsos negativos en lenguaje irónico, sarcástico o contextual; la clasificación de toxicidad es sensible al contexto y este modelo no lo modela más allá de la ventana de DistilBERT.
+- No se documenta el dataset de entrenamiento, por lo que no se pueden evaluar sesgos demográficos ni de dominio.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos del de entrenamiento.
+- No es un modelo generativo: no debe usarse para generar respuestas ni para tareas distintas de la clasificación.
+- La model card es mínima; no hay información sobre versiones, limitaciones conocidas ni evaluación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MikaeelT/toxic-comment-classifier
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Dataset de entrenamiento: https://huggingface.co/datasets/tcapelle/jigsaw-toxic-comment-classification-challenge
-- Paper de ModernBERT: no disponible en la información proporcionada
-- Repositorio o demo: no disponible en la información proporcionada
+- Documentación de transformers.js: https://huggingface.co/docs/transformers.js
+- Documentación de DistilBERT: https://huggingface.co/docs/transformers/model_doc/distilbert

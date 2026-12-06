@@ -5,7 +5,7 @@
   "author": "SynthFairCLIP",
   "url": "https://huggingface.co/SynthFairCLIP/clip-vit-base-patch16-hybrid-mixed-s1.28b",
   "created_at": "2026-12-05T18:04:44.000Z",
-  "updated_at": "2026-12-05T18:05:59.000Z",
+  "updated_at": "2026-12-05T18:20:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-image-classification",

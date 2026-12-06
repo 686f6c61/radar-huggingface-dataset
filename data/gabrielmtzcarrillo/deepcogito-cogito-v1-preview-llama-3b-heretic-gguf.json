@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 182,
   "trending_score": 0,
   "parameters": 3212749888,
   "parameters_human": "3.21B",
@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tracking Your Shipment or Packages | FedEx",
-      "url": "https://www.fedex.com/en-us/tracking.html",
-      "snippet": "Enter your FedEx tracking number, track by reference, obtain proof of delivery, or TCN. See FedEx Express, Ground, Freight, and …"
-    },
-    {
-      "title": "Track & Ship Online or Find Nearby Locations | FedEx",
-      "url": "https://www.fedex.com/en-us/home.html",
-      "snippet": "With thousands of convenient FedEx locations, it's easy to fit shipping into your day. Find a nearby location, drop off your package, …"
-    },
-    {
-      "title": "Package Tracking - Courier Tracking | FedEx Canada",
-      "url": "https://www.fedex.com/en-ca/tracking.html",
-      "snippet": "To receive notifications for a specific shipment, you can enable and receive the following standard tracking notifications through the …"
-    },
-    {
-      "title": "Advanced Shipment Tracking | FedEx",
-      "url": "https://www.fedex.com/en-us/tracking/advanced.html",
-      "snippet": "Get visibility of up to 20,000 active FedEx shipments. Access documents, images, and detailed status-tracking information, including …"
-    },
-    {
-      "title": "Track Your Shipment | FedEx Freight",
-      "url": "https://www.fedexfreight.com/en-us/tracking",
-      "snippet": "See up to 20,000 active FedEx Freight shipments at a time, including estimated delivery dates. View tracking details for any shipment …"
-    }
-  ]
+  "sources": []
 }

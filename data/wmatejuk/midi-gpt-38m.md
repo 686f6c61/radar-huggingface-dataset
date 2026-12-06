@@ -2,84 +2,93 @@
 
 ## Resumen
 
-MIDI GPT 38M es un modelo de lenguaje basado en la arquitectura GPT-2, publicado por el usuario wmatejuk en Hugging Face, orientado a la generación de secuencias en formato MIDI. El identificador del repositorio indica un total de aproximadamente 38 millones de parámetros y la model card describe el contenido como "checkpoints de producción para modelos MIDI", organizados por carpetas correspondientes a distintas ejecuciones de entrenamiento.
+midi-gpt-38M es un checkpoint de un modelo de lenguaje de arquitectura GPT-2 entrenado por el usuario wmatejuk (Hugging Face) dentro de un experimento de scaling laws aplicado al dominio de la música MIDI. El modelo tiene 38.616.064 parámetros totales (38.091.776 sin contar embeddings) y una configuración de 12 capas, 8 cabezas de atención y una anchura de 512. Se entrenó con un presupuesto de cómputo de 1,433e+19 FLOPs y vio 62.895.685.632 tokens durante 479.856 iteraciones, alcanzando una pérdida de validación final de 1,3055 y una mejor pérdida de validación de 1,3046.
 
-El modelo se distribuye a través de la librería transformers con el pipeline `text-generation`, pero su dominio de aplicación declarado es la música simbólica (MIDI) y no el texto natural. La model card documenta únicamente la estructura del repositorio (carpetas por run, archivo `latest.json`, checkpoints `iter-NNNNNNN` con estado del optimizador y exportaciones en `hf/`) y un ejemplo mínimo de carga con `AutoModelForCausalLM` y `AutoTokenizer` usando el subfolder `d512-l12`, que sugiere una configuración de 512 dimensiones de modelo oculto y 12 capas.
+El modelo se publica bajo el pipeline de text-generation y la librería transformers, con pesos en safetensors y un tamaño de repositorio de 0,2 GB. Su relevancia es acotada: no es un modelo de propósito general, sino un artefacto de investigación sobre cómo escalan los modelos pequeños cuando se entrenan sobre datos musicales representados como texto (MIDI tokenizado). Sirve como referencia para estudiar curvas de escalado, eficiencia de cómputo y comportamiento de modelos de ~38M de parámetros en un dominio especializado.
 
-La información pública disponible es muy escasa: no se declaran licencia, idiomas, datos de entrenamiento ni resultados de benchmarks. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 24 de noviembre de 2026, por lo que se trata de un artefacto reciente y sin validación comunitaria. Su interés es fundamentalmente como checkpoint experimental de generación musical simbólica a pequeña escala.
+No hay información sobre licencia, idiomas soportados ni datos de benchmarks en la información disponible. El modelo acumula 81 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo GPT-2 (causal, decoder-only) |
-| Parametros totales | ~38M (según el identificador del repositorio) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | GPT-2 (transformer decoder-only) |
+| Parámetros totales | 38.616.064 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en formato transformers estándar) |
-| Idiomas soportados | no disponible (el dominio declarado es MIDI, no texto natural) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors/bin de transformers (exportación `hf/` dentro de cada run); no se confirma GGUF |
+| Formato de pesos | safetensors |
+| Capas / cabezas / anchura | 12 / 8 / 512 |
+| Parámetros sin embeddings | 38.091.776 |
+| Presupuesto de cómputo | 1,433e+19 FLOPs |
+| Tokens vistos | 62.895.685.632 |
+| Iteraciones | 479.856 |
+| Pérdida de validación final | 1,3055148315429688 |
+| Mejor pérdida de validación | 1,3046023559570312 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal decoder-only de la familia GPT-2, según la etiqueta `gpt2` de la model card. El sufijo del subfolder de ejemplo (`d512-l12`) sugiere una anchura de modelo oculto de 512 y 12 capas, coherente con un modelo de ~38M de parámetros. No se especifican el número de cabezas de atención, la longitud de contexto máxima, el vocabulario ni la tokenización empleada; dado el dominio MIDI, es probable que el tokenizador no sea el BPE de texto estándar de GPT-2, pero este extremo no está documentado.
+El modelo sigue la arquitectura GPT-2 estándar: un transformer decoder-only con 12 capas, 8 cabezas de atención y una dimensión de modelo de 512. Con 38,6M de parámetros totales, se sitúa en la gama baja de los modelos de lenguaje, lo que lo hace apto para experimentación en hardware modesto. La tokenización y el vocabulario no se detallan en la información disponible, aunque el dominio declarado (MIDI) sugiere una tokenización específica de eventos musicales.
 
-No hay información sobre el volumen de datos de entrenamiento, la composición del corpus MIDI, el uso de RLHF/DPO ni innovaciones técnicas (atención lineal, decodificación especulativa, etc.). La model card solo describe la organización de los checkpoints de producción: carpetas por ejecución, un `latest.json` que apunta al checkpoint de reanudación más reciente, carpetas `iter-NNNNNNN` con estado del optimizador y exportación `hf/`, y una exportación final en la raíz de la carpeta del run al terminar.
+El entrenamiento se describe en la model card con métricas de scaling laws: 62.895.685.632 tokens procesados en 479.856 iteraciones bajo un presupuesto de cómputo de 1,433e+19 FLOPs. La pérdida de validación final (1,3055) y la mejor (1,3046) son muy cercanas, lo que indica que el modelo no estaba sobreajustando de forma significativa al final del entrenamiento. No se especifica la composición del dataset, si hubo RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de secuencias simbólicas en formato MIDI (eventos, notas, timing), según el dominio declarado en las etiquetas.
-- Generación autoregresiva causal mediante `AutoModelForCausalLM` de transformers.
-- Carga modular por subfolder, lo que permite seleccionar entre distintos checkpoints de una misma ejecución o de ejecuciones distintas.
+- Generación de texto autoregresiva mediante el pipeline de text-generation de transformers.
+- Modelado de secuencias MIDI tokenizadas (dominio declarado en las tags: midi, gpt2, scaling-laws).
+- Compatible con text-generation-inference y endpoints_compatible, según las tags del repositorio.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe ni de texto natural.
-- No se documentan capacidades de visión, audio ni modo "thinking".
+- Capacidades multilingües: no disponible.
+- No se documentan modos especiales (thinking mode, visión, audio).
 
 ## Casos de uso
 
-- Generación de acompañamientos MIDI: dado un fragmento inicial de eventos MIDI, el modelo puede continuar la secuencia de forma autoregresiva; es adecuado por su tamaño reducido y su entrenamiento específico en el dominio simbólico musical.
-- Prototipado rápido de ideas musicales: al ser un modelo de ~38M de parámetros, se puede ejecutar en local en CPU o GPU modesta para generar variaciones de patrones rítmicos o melódicos en un bucle de exploración creativa.
-- Aumentación de datasets musicales: generar secuencias MIDI sintéticas para ampliar corpus de entrenamiento de otros modelos o para pruebas de pipelines de procesamiento musical.
-- Investigación en modelado musical simbólico: servir como baseline ligero para comparar arquitecturas o estrategias de tokenización MIDI frente a modelos mayores.
-- Fine-tuning sobre un estilo concreto: al ser pequeño, se puede reentrenar o adaptar con LoRA sobre un corpus reducido de un género o instrumento específico con recursos de hardware limitados.
-- Generación de secuencias de relleno en herramientas de producción musical: integrado como servicio de generación de clips MIDI cortos en un DAW o herramienta web, donde la latencia y el coste por inferencia son críticos.
+- Investigación en scaling laws: el modelo sirve como punto de datos en la curva de escalado para estudiar la relación entre cómputo, tokens y pérdida en dominios musicales. Su configuración y métricas explícitas lo hacen reproducible como referencia.
+- Generación de secuencias MIDI experimentales: dado que se entrenó sobre datos MIDI tokenizados, puede emplearse para generar continuaciones de eventos musicales en prototipos de composición asistida.
+- Baseline en experimentos académicos: con 38M de parámetros cabe en una sola GPU consumer, lo que permite comparar técnicas de tokenización o regularización frente a un modelo de referencia pequeño.
+- Pruebas de pipelines de inferencia: su reducido tamaño (0,2 GB en safetensors) lo hace útil para validar integraciones con transformers, TGI o endpoints compatibles antes de escalar a modelos mayores.
+- Docencia y divulgación: permite ilustrar el funcionamiento de un transformer decoder-only completo sin requerir infraestructura costosa.
+- Fine-tuning sobre datasets musicales pequeños: al ser un checkpoint de dominio específico, puede servir como punto de partida para ajuste fino en tareas de generación simbólica musical.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento (pérdida de validación final y mejor pérdida de validación).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 150 MB para los pesos (~38M parámetros × 4 bytes), más overhead de activaciones y del tokenizador.
-- VRAM estimada en fp16/bf16: en torno a 75-80 MB para los pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o incluso una GTX 1650 pueden alojar el modelo con holgura. También es viable en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1-2 GB de VRAM libre; también en Raspberry Pi y entornos embebidos con suficiente RAM.
-- Opciones de despliegue: transformers (carga directa con `AutoModelForCausalLM`), y potencialmente llama.cpp/Ollama si se convierte a GGUF (no se distribuye en ese formato). No se documenta compatibilidad con vLLM ni TGI.
-- Latencia y throughput: no disponibles; por el tamaño, se espera latencia de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,15 GB solo para pesos (38,6M × 4 bytes), más overhead de activaciones y KV cache; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- VRAM estimada en fp16/bf16: aproximadamente 0,08 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso CPU para inferencia por lotes pequeños.
+- Cabe en GPU consumer: sí, en todas las gamas actuales e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (AutoModelForCausalLM), text-generation-inference (según tags), endpoints compatibles; llama.cpp/Ollama requerirían conversión a GGUF, no documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wmatejuk/midi-gpt-38M | ~38M | no disponible | MIDI | no disponible | Hugging Face (0 descargas) |
-| GPT-2 small (OpenAI) | 124M | 1024 tokens | Texto | MIT | Amplia, ampliamente validado |
-| Modelos MIDI de investigación (p. ej. Music Transformer, MusicLM simbólico) | variable (mayores) | no disponible | MIDI | variable | Papers y repos, no siempre pesos abiertos |
+| midi-gpt-38M | 38,6M | no disponible | MIDI / texto | no disponible | Hugging Face |
+| GPT-2 small | 124M | 1024 | texto general | MIT | Hugging Face |
+| distilgpt2 | 82M | 1024 | texto general | Apache 2.0 | Hugging Face |
+| GPT-2 medium | 355M | 1024 | texto general | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento del modelo para una comparación cuantitativa con alternativas. La comparación se limita a parámetros, dominio y disponibilidad.
+La comparación con GPT-2 small y distilgpt2 es orientativa por tamaño de la familia; no se dispone de datos de rendimiento comparables para midi-gpt-38M. La ventaja diferencial de midi-gpt-38M es su especialización en MIDI y su documentación explícita de métricas de scaling laws, algo que los modelos generalistas no ofrecen.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de datos de evaluación: no hay benchmarks, métricas de calidad musical ni validación comunitaria (0 descargas, 0 likes).
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de integrarlo en producción.
-- Idiomas y tokenización no documentados: no se puede confirmar que el tokenizador sea el estándar de GPT-2 ni cómo se representan los eventos MIDI.
-- Riesgo de alucinación y de generar secuencias MIDI inválidas o musicalmente incoherentes, especialmente sin guía de prompt ni validación posterior.
-- Model card mínima: no se documentan sesgos, datos de entrenamiento ni limitaciones conocidas por el autor.
-- Contexto máximo desconocido: limita el diseño de aplicaciones que requieran condicionar sobre fragmentos musicales largos.
-- Checkpoints organizados por subfolder: requiere conocer la estructura del repositorio (`latest.json`, carpetas `iter-NNNNNNN`) para cargar la versión correcta; un uso incorrecto del subfolder puede fallar.
+- No se especifica la licencia, por lo que el uso comercial queda sin garantías legales hasta que el autor la declare.
+- El modelo está entrenado sobre un dominio muy específico (MIDI tokenizado); su utilidad fuera de ese dominio es dudosa.
+- No hay información sobre sesgos, toxicidad o composición del dataset de entrenamiento.
+- Riesgo de alucinación en generación de texto general: al ser un modelo pequeño y especializado, no debe usarse para tareas de conocimiento factual.
+- Longitud de contexto no documentada; probablemente limitada por la configuración GPT-2, pero no confirmado.
+- Idiomas soportados no disponibles; no se recomienda asumir multilingüismo.
+- Sin benchmarks publicados, no es posible evaluar su calidad frente a alternativas.
+- El modelo tiene 0 likes y 81 descargas, lo que sugiere escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wmatejuk/midi-gpt-38M
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

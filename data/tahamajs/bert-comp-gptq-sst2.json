@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,11 @@
       "value": 90.48
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Walmart Near Me: Locations & Directions | isitnearme.com",
+      "url": "https://isitnearme.com/walmart-near-me/",
+      "snippet": "6 days ago · Find Walmart near you, compare addresses and distance, and check hours, contact details and directions when available."
+    }
+  ]
 }

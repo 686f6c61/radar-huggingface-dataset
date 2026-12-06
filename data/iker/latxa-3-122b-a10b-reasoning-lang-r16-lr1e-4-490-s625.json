@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Iker/Latxa-3-122B-A10B-reasoning-lang-r16-lr1e-4-490-s625",
+  "slug": "iker-latxa-3-122b-a10b-reasoning-lang-r16-lr1e-4-490-s625",
+  "author": "Iker",
+  "url": "https://huggingface.co/Iker/Latxa-3-122B-A10B-reasoning-lang-r16-lr1e-4-490-s625",
+  "created_at": "2026-12-05T08:11:57.000Z",
+  "updated_at": "2026-12-06T10:35:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "eu",
+    "es",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_moe",
+    "image-text-to-text",
+    "reasoning",
+    "basque",
+    "spanish",
+    "english",
+    "lora",
+    "merged",
+    "text-generation",
+    "conversational",
+    "eu",
+    "es",
+    "en",
+    "base_model:HiTZ/Latxa-3-122B-A10B",
+    "base_model:adapter:HiTZ/Latxa-3-122B-A10B",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 122562817776,
+  "parameters_human": "122.56B",
+  "storage_bytes": 248854098743,
+  "storage_human": "248.9 GB",
+  "context_length": null,
+  "base_model": "HiTZ/Latxa-3-122B-A10B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Énergie | Ikos",
+      "url": "https://www.ikosconsulting.com/energie/",
+      "snippet": "IKOS, via son entité IKER, se présente ainsi comme un acteur unique en son genre, par son positionnement et ses choix de projets, …"
+    },
+    {
+      "title": "Prénom Iker : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/iker-43107",
+      "snippet": "Le prénom Iker est assez récent dans l'Hexagone, et le premier à porter ce prénom naît en 1975. Il rencontre son plus grand succès …"
+    },
+    {
+      "title": "Prénom Iker (garçon) : signification, origine, caractère, saint, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/iker/prenom-7476",
+      "snippet": "Du fait de ses origines basques, Iker est essentiellement attribué aux garçons venant du pays basque, en France comme en …"
+    },
+    {
+      "title": "HOME - IKER_UMR5478",
+      "url": "https://iker.cnrs.fr/",
+      "snippet": "Based in Bayonne on the Nive campus (UPPA), IKER is the only laboratory in France which specialises in Basque Studies. The …"
+    }
+  ]
+}

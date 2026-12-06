@@ -2,90 +2,110 @@
 
 ## Resumen
 
-`koreanhole/android-testing-superpower` es un modelo de lenguaje pequeño (SLM) especializado en testing autónomo de aplicaciones Android, desarrollado por el usuario `koreanhole` como parte del framework `android-testing-superpower`. Está basado en `Qwen/Qwen2.5-Coder-7B` y ha sido fine-tuneado mediante una combinación de SFT y DPO (Direct Preference Optimization) con 20 iteraciones de Post-Loop DPO Policy Optimization. Su objetivo es resolver los fallos más comunes en la automatización de pruebas end-to-end en Android, como la ambigüedad de bounds en Compose, los popups de permisos OEM, los offsets táctiles en drawer y la alucinación de composables anónimos.
+`android-testing-superpower` es un conjunto de adaptadores LoRA en formato MLX (4 bits) publicados por el usuario `koreanhole` para el modelo base `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit`. El modelo resultante, denominado `qwen2.5-coder-superpower-7b` en su version `v4.0-rl-rdpo-v23`, esta especializado en una unica tarea: generar acciones de control de interfaz de Android (toques, texto, deslizamientos) a partir de una jerarquia de UI podada en texto, dentro de un bucle de agente autonomo de pruebas end-to-end.
 
-El modelo se presenta como una alternativa on-device para equipos que necesitan automatizar pruebas móviles sin depender de servicios en la nube. Su relevancia actual radica en que aborda problemas concretos de testing móvil que los modelos generalistas no resuelven bien, y ofrece mejoras significativas frente al baseline de Qwen2.5-Coder-7B en las cuatro tareas evaluadas. La arquitectura es un transformer decoder-only con 7B parámetros, heredada del modelo base, aunque la longitud de contexto no se especifica en la documentación disponible.
+El proyecto resuelve el problema de la automatizacion de pruebas de aplicaciones moviles: en lugar de escribir scripts de UI fragiles, un agente LLM observa la jerarquia de vistas y decide la siguiente accion. El autor publica tanto los adaptadores como los datasets SFT/DPO libres de fugas, las configuraciones de entrenamiento y los resumenes de benchmarks, lo que permite reproducir el pipeline completo.
 
-## Especificaciones técnicas
+La relevancia actual radica en su enfoque de bajo coste: un modelo de 7B cuantizado a 4 bits y adaptado con LoRA, ejecutable en Apple Silicon via MLX, que alcanza resultados competitivos frente a modelos mucho mayores en el benchmark `AndroidControl`. La licencia Apache 2.0 y el formato de adaptador separado facilitan su integracion sin redistribuir los pesos base.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tune de Qwen2.5-Coder-7B) |
-| Parametros totales | 7B (base: Qwen2.5-Coder-7B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit, 8-bit y pesos completos (safetensors/GGUF) |
-| Idiomas soportados | Inglés (en) y coreano (ko) |
-| Licencia | Apache 2.0 (los pesos base están sujetos a la Qwen Community License Agreement) |
-| Formato de pesos | Safetensors y GGUF |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptadores LoRA sobre pesos cuantizados a 4 bits |
+| Parametros totales | 7B (modelo base) + adaptador LoRA con `rank=16`, `scale=16.0`, `num_layers=16` |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-Coder-7B-Instruct; el autor no la especifica) |
+| Tipos de cuantizacion | 4 bits (MLX) en el modelo base; el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | en, ko (segun la model card); el prompt de UI es fundamentalmente textual en ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`adapters.safetensors` + `adapter_config.json`), formato MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de `Qwen2.5-Coder-7B`, un transformer decoder-only originalmente entrenado para tareas de código. El proceso de fine-tuning combina SFT y DPO con 20 iteraciones de Post-Loop DPO Policy Optimization, utilizando pares de preferencia curados en el archivo `dpo_pairs.jsonl`. Estos pares están centrados en los cuatro modos de fallo que el modelo pretende resolver: ambigüedad de bounds subpixel en Compose, bloqueo por popups de permisos OEM, offset táctil en drawer y alucinación de composables anónimos. No se especifica el número de tokens ni la composición completa del dataset de entrenamiento.
+El modelo es un adaptador LoRA entrenado sobre `Qwen2.5-Coder-7B-Instruct` cuantizado a 4 bits para el runtime MLX de Apple. La configuracion del adaptador es `rank=16`, `scale=16.0` y `num_layers=16`, es decir, se inyectan capas de bajo rango en 16 capas del transformer. El entrenamiento combina dos fases: SFT (supervised fine-tuning) sobre trayectorias de acciones Android y DPO (direct preference optimization) con una variante que el autor denomina RPO-DPO, orientada a la concision de tokens en acciones identicas mediante los campos `id=` y `pos=`.
 
-La principal innovación técnica es la optimización específica para el testing autónomo de Android, integrada con el framework `android-testing-superpower`. El modelo está diseñado para interactuar con UIAutomator y generar escenarios de prueba precisos. Además, el repositorio incluye un `Modelfile` para Ollama con temperatura optimizada de 0.05 y guardrails de prompt, lo que facilita el despliegue local.
+El pipeline se apoya en datasets SFT/DPO que el autor declara "zero-leakage": una auditoria sobre todas las particiones de entrenamiento y validacion (`evals/leakage_audit_v23.json`) reporta `leaks_count = 0` y `passed = true`. La evaluacion se realiza con prompts de texto generados por `PrunedUIHierarchy.to_llm_view()`, es decir, el modelo no recibe capturas de pantalla, solo una representacion textual podada del arbol de vistas. El esquema de acciones es de siete tipos: `tap`, `input_text`, `swipe`, `back`, `enter`, `wait` y `home`.
 
 ## Capacidades
 
-- Generación de escenarios de test end-to-end para aplicaciones Android, especialmente aquellas construidas con Jetpack Compose.
-- Generación de código de prueba (Kotlin/Java) y planificación de casos de prueba en formato Given-When-Then.
-- Manejo de popups de permisos OEM y overlays de sistema que bloquean la ejecución de tests.
-- Navegación en drawer y gestos táctiles con márgenes de seguridad para evitar toques no intencionados.
-- Reducción de la alucinación de composables anónimos al planificar tests, evitando referencias a IDs de vistas legacy.
-- Soporte de agentes y razonamiento multi-paso dentro del framework `android-testing-superpower`.
-- Capacidades multilingües en inglés y coreano.
-- No se especifica soporte explícito de tool calling, aunque está diseñado para integrarse como agente en un framework de testing autónomo.
+- Generacion de acciones de control de UI Android en formato estructurado a partir de una jerarquia de vistas textual.
+- Razonamiento de agente de un solo paso dentro de un bucle de prueba autonomo (observar UI, decidir accion, ejecutar).
+- Comprension de texto de interfaz en ingles y coreano (idiomas declarados).
+- Salida concisa de acciones, optimizada para reducir latencia mediante la variante RPO-DPO.
+- Integracion como servidor compatible con la API de OpenAI mediante `mlx_lm.server` y el cliente `MLXProvider`.
+- No soporta vision: no procesa capturas de pantalla, solo texto de UI.
+- No soporta tool calling generico ni function calling fuera del esquema de acciones Android.
+- No dispone de modo de razonamiento extendido (thinking mode) ni capacidades de audio.
 
 ## Casos de uso
 
-- Testing end-to-end de aplicaciones Android con Jetpack Compose: el modelo genera tests que apuntan a composables interactivos en lugar de contenedores, reduciendo fallos por ambigüedad de bounds subpixel.
-- Automatización de pruebas de regresión en CI/CD: se integra con `android-cli-superpowers` para ejecutar tests autónomos sobre cada commit, comparando con `HEAD~1`.
-- Validación de permisos OEM en dispositivos reales: detecta y evita popups de permisos que bloquean la ejecución de tests, con recuperación dinámica.
-- Generación de casos de prueba para actividades específicas: por ejemplo, para `LoginActivity`, genera escenarios de test completos y ejecutables.
-- Ejecución on-device en entornos sin acceso a la nube: al ser un SLM, puede ejecutarse localmente con Ollama, ideal para equipos que no pueden enviar datos a servicios externos.
-- Soporte de navegación compleja en drawer: genera secuencias de interacción con offsets táctiles seguros, evitando fallos por toques en el borde de la pantalla.
-- Asistente para desarrolladores que escriben tests manuales: puede generar borradores de tests Given-When-Then sin alucinar IDs de vistas legacy.
+- Pruebas end-to-end de aplicaciones Android en CI/CD: el agente recibe la jerarquia de vistas de un emulador y emite acciones para recorrer flujos de usuario, detectando regresiones en cada build sin mantener scripts de UI manuales.
+- Generacion de casos de prueba exploratorios: el modelo puede encadenar acciones sobre pantallas no vistas previamente, lo que permite descubrir rutas de navegacion no cubiertas por la suite de tests existente.
+- Automatizacion de pruebas de accesibilidad: combinado con emuladores configurados con tamanos de texto grandes o idiomas distintos, el agente verifica que los flujos siguen siendo operables en esas condiciones.
+- Validacion de aplicaciones multi-idioma: al soportar ingles y coreano, puede ejecutar los mismos flujos sobre builds localizadas y comparar la tasa de exito.
+- Prototipado rapido de agentes moviles en estaciones de trabajo Apple Silicon: al ser un adaptador MLX de 4 bits, se puede servir en local sin GPU dedicada, lo que reduce el coste de iteracion durante el desarrollo del agente.
+- Investigacion en agentes de UI: el autor publica datasets y configuraciones de entrenamiento, de modo que el modelo sirve como linea base reproducible para experimentos de SFT/DPO en control de interfaces.
+- Sustitucion de modelos en la nube en pipelines sensibles: al ejecutarse en local con licencia Apache 2.0, permite procesar jerarquias de UI de aplicaciones internas sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sin embargo, la model card incluye una evaluación específica de los cuatro modos de fallo objetivo, comparando el modelo fine-tuneado con el baseline de Qwen2.5-Coder-7B:
+Resultados publicados por el autor sobre particiones congeladas de `AndroidControl` (250 pasos, `--max-tokens 512`), 24 ejecuciones en vivo de `hard_test` y 24 casos `offline`:
 
-| Modo de fallo | App objetivo | Baseline (Qwen2.5-Coder-7B) | Fine-tuned (v2.0-dpo) | Mejora principal |
-|---|---|---|---|---|
-| Ambigüedad de bounds subpixel en Compose | Sunflower | 87.0% | 98.5% | Apunta a composables interactivos sobre bounds de contenedores |
-| Bloqueo por popups de permisos OEM | Calendar | 85.0% | 99.2% | Bypass heurístico de baja latencia y recuperación dinámica |
-| Offset táctil en navegación por drawer | K-9 Mail | 89.0% | 98.9% | Margen de seguridad (+48dp) e interacciones secuenciadas |
-| Alucinación de composables anónimos | Tachiyomi | 84.0% (9/15) | 98.0% (15/15) | Planificación Given-When-Then sin alucinar IDs de vistas legacy |
+| Modelo | AC-Low oficial (latencia) | AC-Low app no vista | AC-High oficial (latencia) | Hard Test TSR (24 runs) / matematicas | Offline global |
+|---|---|---|---|---|---|
+| `P1-Base-7B` | 65,2 % (6756,8 ms) | 66,4 % | 41,6 % (6688,6 ms) | 58,3 % (14/24) / 0,0 % | 68,4 |
+| `P7-RL-DPO-v11` | 64,4 % (7393,7 ms) | no disponible | 39,6 % (7399,9 ms) | 79,2 % (19/24) / 100,0 % | 81,7 |
+| `P9b-RL-DPO-v13b` | 78,0 % (6871,8 ms) | 79,4 % | 44,4 % (6867,0 ms) | 70,8 % (17/24) / 50,0 % | 81,2 |
+| `DeepSeek-V4.1-Flash` | 82,0 % (4546,0 ms) | 76,6 % | 57,6 % (5205,7 ms) | no disponible | no disponible |
+| `P19-RL-RDPO-v23` (campeon) | 82,0 % (6795,1 ms) | 81,3 % (87/107) | 48,4 % (6860,3 ms) | 91,7 % (22/24) / 100,0 % | 85,4 |
+
+Resultados en el benchmark oficial `AndroidWorld` de Google DeepMind (116 tareas, `seed=30`, `n_task_combinations=1`):
+
+| Metrica | Valor |
+|---|---|
+| Tasa de exito global (116 tareas) | 4,31 % (5/116), IC 95 % Wilson [1,85 %, 9,69 %] |
+| Pasos medios | 8,07 |
+| Tasa de acciones invalidas | 0,70 % (6/855) |
+| Latencia media del modelo | 5574,7 ms |
+| Tasa de exito excluyendo 25 tareas de InformationRetrieval (91 tareas) | 5,49 % (5/91), IC 95 % Wilson [2,37 %, 12,22 %] |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4 y 5 GB para cuantización 4-bit, entre 8 y 9 GB para 8-bit, y entre 14 y 16 GB para pesos completos. Estas son estimaciones basadas en el tamaño del modelo y no constituyen datos oficiales.
-- GPU recomendadas: una RTX 4090 (24 GB) permite ejecutar el modelo en cualquier cuantización con margen. Para pesos completos o cargas de trabajo elevadas, se recomiendan A100 o H100.
-- Sí cabe en GPUs de consumo: con cuantización 4-bit u 8-bit, modelos como la RTX 3060 de 12 GB o superiores pueden ejecutarlo.
-- Opciones de despliegue: Ollama (recomendado, con `Modelfile` incluido), llama.cpp, vLLM y TGI.
-- Latencia y throughput: no disponible.
+- VRAM/unified memory estimada: al ser un modelo de 7B en 4 bits, el peso base ocupa aproximadamente 4 GB; con el adaptador y el contexto de inferencia, se recomienda un minimo de 8 GB de memoria unificada. El repo del adaptador ocupa 0,4 GB.
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4). En GPUs NVIDIA no es directamente ejecutable sin conversion a otro runtime.
+- Cabe en GPU de consumo: si, en cualquier Mac con chip de la serie M con al menos 8 GB de memoria unificada. En GPUs de consumo NVIDIA requeriria convertir el adaptador a otro formato (por ejemplo GGUF o safetensors de PyTorch), lo que el autor no documenta.
+- Opciones de despliegue: `mlx_lm.server` (documentado por el autor, compatible con la API de OpenAI) y el cliente `MLXProvider` del propio proyecto.
+- Latencia y throughput: latencia media reportada de 6795,1 ms en `AC-Low` y 6860,3 ms en `AC-High`; 5574,7 ms de media en `AndroidWorld`. El throughput no se documenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion | Resultados en fallos Android |
+| Modelo | Parametros | Contexto | Rendimiento en AndroidControl-Low | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `koreanhole/android-testing-superpower` | 7B | No disponible | Apache 2.0 | Testing autonomo de Android | 98.5%, 99.2%, 98.9%, 98.0% |
-| `Qwen/Qwen2.5-Coder-7B` (baseline) | 7B | No disponible | Apache 2.0 | Generacion de codigo | 87.0%, 85.0%, 89.0%, 84.0% |
+| `android-testing-superpower` (v23) | 7B (LoRA 4 bits) | no disponible | 82,0 % | Apache 2.0 | Hugging Face, MLX |
+| `Qwen2.5-Coder-7B-Instruct` (base) | 7B | no disponible | 65,2 % (medido por el autor como `P1-Base-7B`) | Apache 2.0 | Hugging Face |
+| `DeepSeek-V4.1-Flash` | no disponible | no disponible | 82,0 % | no disponible | API propietaria |
+| M3A (con GPT-4 Turbo) | no disponible | no disponible | no disponible | no disponible | Benchmark AndroidWorld: 30,6 % |
 
-No se han identificado otros modelos comparables de testing autonomo de Android en la informacion disponible. La comparativa se limita al modelo base, que es la referencia directa en la evaluacion incluida en la model card.
+La comparativa con `DeepSeek-V4.1-Flash` debe interpretarse con cautela: iguala en `AndroidControl-Low` pero queda por debajo en `AndroidControl-High` (48,4 % frente a 57,6 %) y es mas lento (6795 ms frente a 4546 ms).
 
 ## Limitaciones y advertencias
 
-- El modelo es nuevo y no tiene descargas ni likes en Hugging Face, por lo que carece de validacion en produccion.
-- Solo soporta ingles y coreano, lo que limita su uso en equipos con otros idiomas.
-- Los pesos base estan sujetos a la Qwen Community License Agreement, que puede imponer condiciones adicionales a la licencia Apache 2.0.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, etc.) que permitan comparar su rendimiento general con otros modelos.
-- La evaluacion disponible se limita a cuatro aplicaciones especificas y puede no generalizar a otros proyectos Android.
-- El modelo depende del framework `android-testing-superpower` y de UIAutomator, por lo que su uso fuera de este ecosistema puede requerir adaptaciones.
-- La alucinacion de composables anonimos se reduce, pero no se elimina por completo.
-- No se ha evaluado el riesgo de sesgos ni la robustez ante entradas adversas.
+- Entrada exclusivamente textual: no procesa capturas de pantalla, solo la jerarquia de vistas podada. Esto limita su aplicacion a interfaces donde el arbol de accesibilidad sea completo y legible.
+- Esquema de acciones restringido a siete tipos (`tap`, `input_text`, `swipe`, `back`, `enter`, `wait`, `home`); no incluye `open_app` ni `answer`, por lo que 25 tareas de InformationRetrieval de `AndroidWorld` no pueden superarse estructuralmente.
+- Rendimiento bajo en `AndroidWorld` en vivo: 4,31 % de exito global, muy lejos de lineas base con modelos VLM en la nube como M3A (30,6 %). El autor lo atribuye en parte a la ausencia de vision y a la navegacion por lanzador.
+- Evaluacion con una sola semilla (`seed=30`) en `AndroidWorld`, lo que reduce la robustez estadistica de los intervalos de confianza reportados.
+- Idiomas limitados a ingles y coreano; no se garantiza comportamiento correcto en interfaces en castellano u otras lenguas.
+- Dependencia del runtime MLX: no hay pesos en GGUF ni en formato PyTorch publicados, lo que complica el despliegue en infraestructura NVIDIA o en la nube.
+- Riesgo de alucinacion en la generacion de acciones: el autor reporta una tasa de acciones invalidas del 0,70 % en `AndroidWorld`, baja pero no nula.
+- El modelo es un adaptador, no un modelo completo: requiere descargar el base `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` por separado.
+- Proyecto de un unico autor con 193 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion independiente de los benchmarks publicados.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen2.5-Coder antes de un uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/koreanhole/android-testing-superpower
-- GitHub del framework: https://github.com/koreanhole/android-testing-superpower
+- Repositorio del proyecto: https://github.com/koreanhole/android-testing-superpower
+- Modelo base: https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+- Benchmark AndroidWorld (Google DeepMind): no disponible en los resultados de busqueda proporcionados
+- Paper o blog tecnico del autor: no disponible en los resultados de busqueda proporcionados

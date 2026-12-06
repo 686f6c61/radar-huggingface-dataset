@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 86,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 27872753616,
   "parameters_human": "27.87B",
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Edifice - Connexion ENT HDF, accès à votre espace scolaire",
-      "url": "https://enthdf.fr/",
-      "snippet": "Connexion à votre espace numérique scolaire : un accès simple, sécurisé et intuitif pour toute la communauté éducative."
-    },
-    {
-      "title": "CAS - Central Authentication Service Connexion",
-      "url": "https://ent.univ-lille.fr/etu",
-      "snippet": "Informations Pour des raisons de sécurité, fermez votre navigateur web après avoir accédé aux services protégés. Méfiez-vous de …"
-    },
-    {
-      "title": "Service d'authentification web - ÉduConnect",
-      "url": "https://moncompte.educonnect.education.gouv.fr/educt-self-service/profil/consultationProfil",
-      "snippet": "Puisque votre navigateur ne supporte pas JavaScript, vous devez appuyer sur le bouton Continuer pour poursuivre."
-    },
-    {
-      "title": "Somme Numérique : Accès ENT",
-      "url": "http://amienslapaix.entsomme.fr/",
-      "snippet": "Réseau public pour les communications numériques Accéder au portail ENT 83 rue St Fuscien - 80000 Amiens - Tél. : 03 22 22 27 …"
-    },
-    {
-      "title": "mon ent occitanie",
-      "url": "http://mon-ent-occitanie.fr/",
-      "snippet": ""
-    }
-  ]
+  "sources": []
 }

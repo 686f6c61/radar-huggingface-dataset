@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 85,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 5543447,
   "parameters_human": "5.5M",
@@ -48,5 +48,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to Go Viral on Instagram Reels: Practical Strategy",
+      "url": "https://socialgrow.app/blog/how-to-go-viral-instagram-reels/",
+      "snippet": "May 10, 2026 · Learn how to make Instagram Reels go viral. Tips on hooks, editing, trends, posting times, and algorithm signals that …Read more"
+    },
+    {
+      "title": "How to Make Instagram Reels Go Viral in 2026: Proven Strategies",
+      "url": "https://zawa.ai/resources/how-to-make-instagram-reels-go-viral",
+      "snippet": "Jun 30, 2026 · Learn how to make Instagram reels go viral using simple tips today. Use strong hooks and trending ideas to boost …Read more"
+    }
+  ]
 }

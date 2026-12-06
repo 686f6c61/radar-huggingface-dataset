@@ -2,87 +2,103 @@
 
 ## Resumen
 
-El modelo `gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft` es un ajuste fino (fine-tuning) del modelo base Llama 3.2 de 3B parametros, publicado por el grupo de investigacion GPLSI. El nombre del repositorio indica que ha sido entrenado para una tarea muy especifica de aprendizaje de ontologias (ontology learning), empleando datos derivados de DBpedia Archivo y una configuracion experimental que combina TDSelect, MatOnto y una seleccion Top10 de candidatos, en una primera epoca (e1) de entrenamiento.
+El modelo `gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft` es un clasificador binario de secuencias desarrollado por el grupo GPLSI de la Universidad de Alicante, construido sobre Llama 3.2 3B. Su tarea concreta es predecir si un concepto hijo es subclase de un concepto padre propuesto dentro de MatOnto, una ontologia del dominio de ciencia e ingenieria de materiales. No es un modelo generativo de proposito general, sino un checkpoint especializado en descubrimiento de taxonomias (taxonomy discovery) que devuelve una puntuacion softmax para la etiqueta de subclase.
 
-Se trata, por tanto, de un modelo de investigacion orientado a la extraccion y estructuración de conocimiento ontologico a partir de texto, no de un modelo de proposito general. Su relevancia actual es limitada y acotada al ambito academico: el repositorio no registra descargas, cuenta con un unico "like" y la model card publicada es practicamente vacia (solo declara la licencia Apache 2.0), por lo que la mayor parte de las especificaciones tecnicas no estan documentadas por el autor.
+El modelo parte de `meta-llama/Llama-3.2-3B`, al que se le aplico una epoca de preentrenamiento continuado (CPT) sobre un subconjunto del snapshot de DBpedia Archivo del 15 de julio de 2025, en formato Turtle, seleccionado mediante un pipeline de ranking por metricas ontologicas, textuales y semanticas. Posteriormente se realizo un ajuste supervisado completo con pares dirigidos de subclase del benchmark LLMs4OL 2025 Task C y negativos dificiles, anadiendo una cabeza de clasificacion binaria.
 
-La ficha que sigue se ha elaborado a partir de la informacion disponible en Hugging Face y de las caracteristicas conocidas del modelo base Llama 3.2 3B. Cualquier dato no confirmado por el autor se marca explicitamente como "no disponible".
+Es relevante porque demuestra que el CPT selectivo sobre ontologias mejora de forma medible la deteccion de relaciones jerarquicas frente al ajuste supervisado directo: el F1 pasa de 0,436 a 0,578 en el split de test de MatOnto. El checkpoint tiene 3.212.755.968 parametros y un tamano de repositorio de 6,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base Llama 3.2 3B; no confirmada en la model card) |
-| Parametros totales | 3B (aproximado, segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el modelo base Llama 3.2 3B soporta 128k tokens; no confirmado para este fine-tuning) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otros) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) con cabeza de clasificacion binaria de secuencias |
+| Parametros totales | 3.212.755.968 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; el CPT uso ventana de 8.192 tokens y la inferencia de ejemplo trunca a 128 tokens |
+| Tipos de cuantizacion | no disponible (pesos safetensors en el repo) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; los conceptos de MatOnto son en ingles) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card publicada por el autor no describe la arquitectura ni el proceso de entrenamiento. Por el nombre del repositorio se deduce que se parte del modelo Llama 3.2 3B (transformer decoder-only con atencion causal, desarrollado por Meta) y se aplica un ajuste fino supervisado para la tarea de aprendizaje de ontologias. El sufijo `e1` sugiere una unica epoca de entrenamiento, y la secuencia `DBpediaArchivo-TDSelect-MatOnto-Top10` apunta a un pipeline experimental concreto: uso de DBpedia Archivo como fuente de datos, una etapa de seleccion de terminos (TDSelect), una herramienta de matching ontologico (MatOnto) y una restriccion a los 10 mejores candidatos.
+El modelo es un transformer decoder-only de la familia Llama 3.2 con 3.212.755.968 parametros, adaptado a clasificacion mediante `AutoModelForSequenceClassification` con dos etiquetas (no subclase / subclase). El entrenamiento se estructura en dos fases. Primero, un preentrenamiento continuado con objetivo de modelado de lenguaje causal sobre una ventana de 8.192 tokens, usando el snapshot de DBpedia Archivo del 15 de julio de 2025 en formato Turtle. El corpus se fragmento y filtro para retener afirmaciones explicitas de subclase que coincidian con los pares dirigidos del benchmark; los ficheros se ordenaron por dominio segun metricas ontologicas, textuales y semanticas ponderadas por su asociacion con el F1 downstream. El subconjunto Top10 incluye los ficheros mejor rankeados hasta aproximadamente el 10 % del corpus filtrado en numero de tokens, dominado por la Protein Ontology (PR), el NCI Thesaurus (NCIt) y NCBI Taxonomy.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. Tampoco se documenta si se congelaron capas, se aplico LoRA u otra tecnica de adaptacion eficiente. Todos estos datos deben considerarse no disponibles.
+En la segunda fase se realizo un ajuste supervisado completo con pares dirigidos de subclase del benchmark LLMs4OL 2025 Task C (MatOnto) y negativos dificiles extraidos de padres candidatos cercanos. Las entradas contienen unicamente los nombres del hijo y del padre, y la cabeza de clasificacion puntua cada par dirigido. En evaluacion, el clasificador puntua hasta 100 candidatos padre recuperados semanticamente por hijo y se aplica un umbral de decision calibrado sobre el split de desarrollo. El codigo del pipeline de seleccion y del CPT esta disponible en los repositorios `gplsi/OntoSelect4CPT` y `gplsi/LMTK` (rama `deterministic`).
 
 ## Capacidades
 
-- Generacion de texto en lenguaje natural (capacidad heredada del modelo base Llama 3.2 3B).
-- Extraccion de terminos y relaciones para construccion de ontologias, segun el proposito declarado en el nombre del repositorio.
-- Seleccion de candidatos ontologicos (componente TDSelect) y matching con ontologias existentes (componente MatOnto).
-- Razonamiento basico y respuesta a instrucciones (capacidad del modelo base, no verificada tras el fine-tuning).
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponible (no documentado).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Clasificacion binaria de pares concepto hijo / concepto padre para descubrimiento de taxonomias en el dominio de materiales (MatOnto).
+- Puntuacion softmax de la etiqueta de subclase para cada par dirigido, apta para ranking de candidatos padre.
+- Deteccion de relaciones jerarquicas a partir unicamente de los nombres de los conceptos, sin necesidad de contexto adicional.
+- Integracion con etapas de recuperacion semantica de candidatos (hasta 100 candidatos padre por hijo en la evaluacion).
+- No soporta generacion de texto libre, tool calling, agentes, vision ni audio: es un clasificador, no un modelo de proposito general.
+- Capacidades multilingues: no disponibles; el dominio y los datos de entrenamiento son en ingles.
+- Capacidad especial: incorpora conocimiento ontologico inducido por CPT sobre ontologias de ciencias de la vida y materiales (PR, NCIt, NCBI Taxonomy).
 
 ## Casos de uso
 
-- Aprendizaje de ontologias a partir de corpus textuales: el modelo puede emplearse para extraer conceptos candidatos y relaciones taxonomicas de documentos, alimentando un pipeline de ontology learning en entornos de investigacion.
-- Enriquecimiento de bases de conocimiento tipo DBpedia: dado que el entrenamiento se apoya en DBpedia Archivo, el modelo puede alinearse con entidades y propiedades de esta base para tareas de poblado o validacion.
-- Seleccion de terminos candidatos (TDSelect): util para filtrar terminos relevantes de un corpus antes de pasarlos a una herramienta de matching.
-- Matching ontologico (MatOnto): puede asistir en la alineacion de conceptos entre una ontologia fuente y una ontologia destino en tareas de integracion de datos.
-- Experimentacion academica reproducible: sirve como punto de partida para comparar configuraciones de fine-tuning en tareas de ontology learning dentro de un grupo de investigacion.
-- Prototipado de pipelines de extraccion de conocimiento: al ser un modelo de 3B, puede desplegarse en entornos con recursos limitados para validar rapidamente una idea antes de escalar a modelos mayores.
+- Construccion y mantenimiento de ontologias en ciencia de materiales: dado un concepto nuevo, el modelo puntua posibles padres en MatOnto y permite a los curadores priorizar revisiones, reduciendo el trabajo manual de inspeccion de jerarquias.
+- Enriquecimiento de grafos de conocimiento RDF/OWL: integrado en un pipeline que recupera candidatos padre y filtra con el clasificador, se pueden proponer axiomas `rdfs:subClassOf` de forma automatica antes de validacion humana.
+- Normalizacion de vocabularios controlados: al mapear terminos de catalogos internos de materiales contra MatOnto, el modelo ayuda a decidir bajo que concepto jerarquico encaja cada termino.
+- Alineamiento entre ontologias: para emparejar clases de una ontologia propia con MatOnto, se usa el clasificador como verificador de relaciones de subclase entre pares candidatos recuperados semanticamente.
+- Investigacion en aprendizaje de ontologias (LLMs4OL): el checkpoint sirve como linea base reproducible para el Task C de descubrimiento de taxonomias y para comparar estrategias de CPT selectivo.
+- Filtrado de negativos en pipelines de extraccion: combinado con recuperacion de candidatos, descarta pares padre-hijo espurios antes de pasarlos a un revisor o a un sistema de razonamiento OWL.
+- Auditoria de calidad de taxonomias existentes: puntuar pares ya declarados permite detectar relaciones debiles o inconsistentes que merezcan revision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en el split de test de MatOnto (mismo protocolo supervisado y formato de entrada; hasta 100 candidatos padre recuperados semanticamente por hijo; umbral seleccionado en desarrollo):
+
+| Configuracion | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| Modelo base original con ajuste supervisado | 0,307 | 0,756 | 0,436 |
+| CPT Top10, una epoca, mas ajuste supervisado | 0,483 | 0,720 | 0,578 |
+
+Los resultados son especificos de este benchmark y de la configuracion de recuperacion de candidatos; el benchmark tambien informo la seleccion del corpus de CPT, por lo que miden el rendimiento dentro de ese entorno experimental. La cobertura del clasificador depende de la etapa de recuperacion de candidatos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa para un modelo de 3B, en FP16 requeriria aproximadamente 6-8 GB de VRAM, y en cuantizacion de 4 bits alrededor de 2-3 GB (estimaciones no confirmadas por el autor).
-- GPU recomendadas: no disponibles; por tamano, seria viable en GPUs consumer como RTX 3060, RTX 4060, RTX 4090, asi como en A100 o H100 para despliegues de mayor throughput.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPUs con 8 GB o mas de VRAM, aunque no esta verificado.
-- Opciones de despliegue: no documentadas; por compatibilidad con Llama 3.2 cabria esperar soporte en vLLM, llama.cpp, Ollama y TGI, pero el formato de pesos no se especifica.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6,4 GB solo para pesos, mas overhead de activaciones y tokenizador; en la practica, unos 8-10 GB para lotes pequenos.
+- En cuantizacion de 8 bits cabria en torno a 3,5-4 GB de pesos; en 4 bits, en torno a 2 GB, aunque no se han publicado ficheros GGUF ni cuantizaciones oficiales en el repo.
+- GPU recomendadas: A100, H100 o L40S para despliegue con throughput alto; RTX 4090, RTX 3090 o RTX A6000 para inferencia en fp16 con lotes moderados.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante); en 4 bits cabria en GPUs de 4-6 GB.
+- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`; el tag `text-embeddings-inference` y `endpoints_compatible` sugiere compatibilidad con TEI y endpoints gestionados; vLLM y llama.cpp no estan confirmados para esta cabeza de clasificacion.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft | 3B (aprox.) | no disponible | apache-2.0 | Hugging Face, sin descargas |
-| meta-llama/Llama-3.2-3B | 3B | 128k | Llama 3.2 Community License | Hugging Face, ampliamente utilizado |
-| Modelos especializados en ontology learning | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | F1 MatOnto | Licencia |
+|---|---|---|---|---|---|
+| Este modelo (Top10 CPT + SFT) | 3,21 B | no disponible | Clasificacion de subclase MatOnto | 0,578 | Llama 3.2 Community |
+| Modelo base con SFT (misma familia) | 3,21 B | no disponible | Clasificacion de subclase MatOnto | 0,436 | Llama 3.2 Community |
+| Llama 3.2 3B (generativo) | 3,21 B | 128 K (modelo original) | Generacion de proposito general | no aplica | Llama 3.2 Community |
 
-No se dispone de datos de rendimiento para comparar este fine-tuning con alternativas de la misma tarea. La comparacion se limita a parametros, contexto y licencia del modelo base.
+No se dispone de datos publicados de otros clasificadores comparables especificos de MatOnto en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es practicamente vacia: no se documentan datos de entrenamiento, hiperparametros ni evaluacion, lo que impide reproducir o validar el ajuste.
-- Riesgo elevado de sobreajuste a la configuracion experimental concreta (una sola epoca, Top10 candidatos, DBpedia Archivo), lo que limita su generalizacion a otros dominios.
-- No hay informacion sobre sesgos; al derivar de Llama 3.2, hereda los sesgos del modelo base, agravados por un fine-tuning de dominio muy especifico.
-- Riesgo de alucinacion en la generacion de conceptos y relaciones ontologicas no presentes en el corpus de entrenamiento.
-- Idiomas soportados no documentados; probablemente centrado en ingles por el origen de DBpedia, aunque no confirmado.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion desaconseja su uso en produccion sin una evaluacion previa.
-- Cero descargas y un unico "like" indican que el modelo no ha sido validado por la comunidad.
-- No se especifica el formato de pesos, lo que puede complicar su carga en frameworks estandar sin conversion previa.
+- Modelo altamente especializado: solo predice relaciones de subclase en el dominio de MatOnto; no debe usarse como generador de texto ni como asistente general.
+- Dependencia de la recuperacion de candidatos: la cobertura y el rendimiento dependen de la etapa que propone padres candidatos; el propio autor lo advierte.
+- Sesgo de seleccion del corpus: el benchmark informo la seleccion del corpus de CPT, por lo que los resultados pueden estar optimizados para ese entorno experimental y no generalizar a otras ontologias.
+- Dominio limitado: el CPT se apoyo en PR, NCIt y NCBI Taxonomy, ontologias de ciencias de la vida; el comportamiento en otros dominios de materiales no esta validado.
+- Riesgo de falsos positivos y negativos: precision de 0,483 y recall de 0,720 en test; no es apto para insercion automatica sin revision humana.
+- Idiomas: no se declaran idiomas soportados; los conceptos de entrenamiento son en ingles.
+- Licencia Llama 3.2 Community: impone restricciones de uso comercial (incluida la clausula de 700 millones de usuarios mensuales) y obligaciones de atribucion ("Built with Llama"); revisar antes de produccion.
+- Entrada limitada a nombres de conceptos: no aprovecha definiciones, axiomas ni contexto estructural de la ontologia.
+- No se han publicado cuantizaciones oficiales ni datos de latencia/throughput.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft
-- Modelo base Llama 3.2 3B: https://huggingface.co/meta-llama/Llama-3.2-3B
-- DBpedia Archivo: https://archivo.dbpedia.org/
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1-ft
+- Modelo base (checkpoint CPT): https://huggingface.co/gplsi/Llama-3.2-3B-OntologyLearning-DBpediaArchivo-TDSelect-MatOnto-Top10-e1
+- Modelo original: https://huggingface.co/meta-llama/Llama-3.2-3B
+- Dataset MatOnto Full: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-MatOnto-Full
+- Dataset MatOnto Top10: https://huggingface.co/datasets/gplsi/DBpediaOntoTrain-for-TaxonomyDiscovery-MatOnto-Top10
+- Pipeline de seleccion: https://github.com/gplsi/OntoSelect4CPT
+- Codigo de CPT: https://github.com/gplsi/LMTK/tree/deterministic
+- Codigo de ajuste fino e inferencia: https://github.com/gplsi/decoder-taxonomy-discovery-ft/tree/main/src/MatOnto
+- Benchmark LLMs4OL 2025 Task C (MatOnto): https://github.com/sciknoworg/LLMs4OL-Challenge/tree/main/2025/TaskC-TaxonomyDiscovery/MatOnto
+- DBpedia Archivo: https://www.dbpedia.org/resources/archivo/
+- Licencia Llama 3.2: https://huggingface.co/meta-llama/Llama-3.2-3B/blob/main/LICENSE.txt

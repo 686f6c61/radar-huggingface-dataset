@@ -2,85 +2,98 @@
 
 ## Resumen
 
-TheDrainFlorist/Qwen3.8-27B-VQ-4.8bpw es una cuantización vectorial (VQ) del modelo Qwen3.8-27B, un modelo denso de 27 mil millones de parámetros desarrollado por Qwen, especializado en tareas de lenguaje y visión. Esta variante, creada por TheDrainFlorist, está diseñada específicamente para Apple Silicon y se distribuye en formato MLX, lo que permite ejecutarla con la librería `mlx-lm` sin parches adicionales. El checkpoint incluye la torre de visión bf16 original (0.859 GiB) y aplica cuantización vectorial únicamente a los MLP densos, con codebooks de 512 entradas y una precisión efectiva de 4.75 bits por peso.
+Qwen3.8-27B-VQ-4.8bpw es una cuantización vectorial (vector quantization, VQ) del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario TheDrainFlorist para su ejecución en Apple Silicon mediante MLX. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos que comprime el modelo original de aproximadamente 51,7 GiB en bf16 hasta 15,45 GiB, manteniendo el tokenizador, la torre de visión (333 tensores, 0,859 GiB) y el resto de la arquitectura intactos. El objetivo es hacer viable un modelo de gran tamaño en equipos con memoria unificada limitada sin degradar en exceso la fidelidad respecto al profesor bf16.
 
-La relevancia de este modelo radica en que, al momento de su publicación, no existía ninguna cuantización en formato MLX de Qwen3.8-27B, por lo que esta build llena un vacío para usuarios de Mac que necesitan ejecutar un modelo de 27B con calidad cercana al original. Según las mediciones del autor, esta versión es un 28% más cercana al teacher bf16 que una cuantización afín de 4 bits, con un coste de solo un 3.3% más de bytes. El modelo está pensado para entornos con 24 GB de memoria unificada, siendo una opción práctica para desarrollo local, prototipado y aplicaciones de producción ligera en hardware de Apple.
+La relevancia de esta publicación reside en su metodología de evaluación: el autor mide la calidad de la cuantización mediante divergencia KL respecto a las top-64 del profesor bf16 sobre tres corpus (prosa, código y literatura), en lugar de confiar únicamente en la perplejidad. Según sus mediciones, la perplejidad no ordena correctamente estas conversiones, mientras que la KL sí. El resultado es un build que, con 3,3 % más bytes que una cuantización afín de 4 bits, se sitúa un 28 % más cerca del bf16 en KL.
+
+El modelo subyacente es un transformer denso de Qwen con capacidades multimodales (visión) y de generación de texto conversacional. El repositorio incluye un `model.py` autocontenido que implementa el runtime VQ dentro del propio checkpoint, de modo que funciona con `mlx-lm` estándar sin parches. La licencia es Apache 2.0 y el idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención híbrida (16 de 64 capas con atención completa, 48 con atención lineal) |
-| Parametros totales | 27B (modelo base); checkpoint cuantizado: 4.665.658.608 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | VQ 4.8 bpw (4.75 bits por peso en superficie cuantizada, codebooks fp16 de 512 entradas, resto 8-bit) |
-| Idiomas soportados | Inglés |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX) |
+| Arquitectura | Transformer denso (familia Qwen3.8), con torre de visión bf16 de 333 tensores (0,859 GiB) |
+| Parametros totales | 12.918.033.648 (según safetensors del repo cuantizado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Vector quantization (VQ) a 4,8 bits por peso; se mencionan builds VQ de 3,9 y 4,5 bpw y afines q2, q3, q4, q6 y q8 del mismo autor |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), con `model.py` incluido en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura de atención híbrida: solo 16 de las 64 capas utilizan atención completa (con un intervalo de 4), mientras que las otras 48 usan atención lineal con un estado recurrente constante. Esta combinación reduce el coste computacional manteniendo la capacidad de modelado de dependencias a largo plazo. La cuantización vectorial aplicada por TheDrainFlorist se centra en el trío de MLP densos, utilizando una geometría uniforme: cada subvector de 2 pesos se codifica con un índice de 9 bits en un codebook de 512 entradas por tensor, más una escala fp16 por cada 64 pesos. El proceso de ajuste se realiza mediante k-means en el espacio de pesos, sin usar Hessian, estadísticas de activación ni corpus de calibración. El fit está sembrado (seed fija), lo que garantiza reproducibilidad bit a bit del artefacto. La torre de visión se injerta desde el checkpoint base y se verifica clave por clave, incluyendo el layout de patch-embedding en canales-last.
+El modelo base Qwen3.8-27B es un transformer denso de la familia Qwen, con una torre de visión que se conserva en bf16 en todas las conversiones del autor. Esta publicación no entrena ni afina el modelo: aplica cuantización vectorial (k-means con semilla fija, según la model card) sobre los pesos, agrupando vectores en codebooks en lugar de usar escalas afines por grupo. El runtime VQ se distribuye como `model.py` dentro del checkpoint, de forma que `mlx-lm` estándar puede cargarlo sin modificaciones.
+
+La model card documenta varias revisiones del runtime: una reparación del bundle para eliminar dependencias de un módulo inyectado en el entorno interno del autor, una actualización de kernels (lectura directa de activaciones desde memoria del dispositivo, prefill incremental) y una actualización posterior con kernels para geometrías de codebook grande y subvectores irregulares, con ganancias de hasta 1,46x y 1,34x en prefill en las configuraciones afectadas. También se menciona decodificación especulativa mediante un sidecar MTP (`mtp-head-q6.safetensors`) compatible con un fork de exo, aunque con la advertencia de que, al activarlo, exo sirve peticiones de forma secuencial.
 
 ## Capacidades
 
-- Generación de texto y conversación: el modelo base es un modelo de lenguaje instructivo, capaz de mantener diálogos multi-turno y seguir instrucciones complejas.
-- Razonamiento y matemáticas: evaluado en tareas como MathVision, donde se le pide razonar paso a paso y dar respuestas en formato `\boxed{}`.
-- Codigo: el modelo base presenta mejoras significativas en tareas de programación, tanto en modalidad textual como visual.
-- Vision: incluye una torre de visión bf16 completa, lo que permite procesar imágenes y responder preguntas visuales, aunque la cuantización se aplica solo a los MLP densos.
-- Productividad ofimatica: el modelo base está optimizado para tareas de oficina, como generación de documentos, hojas de cálculo y presentaciones.
-- Multilingue: aunque la model card indica solo inglés, el modelo base Qwen3.8-27B soporta múltiples idiomas; sin embargo, esta build no declara explícitamente otros idiomas.
+- Generación de texto conversacional en inglés.
+- Procesamiento multimodal de imágenes gracias a la torre de visión bf16 conservada íntegramente.
+- Razonamiento y generación de código, evaluados por el autor en su corpus de código público.
+- Ejecución en Apple Silicon mediante MLX, con pesos y runtime incluidos en el mismo repositorio.
+- Decodificación especulativa opcional (MTP) en despliegues con el fork de exo.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Asistente de codigo en Mac: un desarrollador puede ejecutar este modelo localmente en un Mac con 24 GB de RAM para autocompletar código, generar funciones y explicar fragmentos, aprovechando la baja huella de memoria (14.59 GiB residentes) y la integración con `mlx-lm`.
-- Analisis de imagenes y documentos: gracias a la torre de visión incluida, se puede usar para extraer texto de capturas, describir diagramas o responder preguntas sobre imágenes en entornos sin conexión.
-- Prototipado rapido de agentes conversacionales: al ser un modelo instructivo, permite construir chatbots de atención al cliente o asistentes virtuales con razonamiento multi-paso, ejecutándose en hardware de Apple sin necesidad de GPU dedicada.
-- Generacion de informes y contenido ofimatico: el modelo base está afinado para tareas de productividad, por lo que puede redactar correos, resumir actas o generar borradores de documentos directamente en la máquina local.
-- Educacion y formacion: sirve como herramienta de tutoría para explicar conceptos de programación, matemáticas o ciencias, con la ventaja de funcionar sin conexión y con privacidad de datos.
-- Evaluacion de modelos cuantizados: para investigadores interesados en técnicas de compresión, este artefacto ofrece un caso de estudio reproducible de VQ aplicada a un modelo de 27B, con métricas de divergencia KL y acuerdo top-1 frente al teacher bf16.
+- Inferencia local en Mac con memoria unificada: el build ocupa 15,45 GiB y, según la model card, la memoria pico iguala el tamaño en disco, por lo que encaja en equipos de 32 GB o más sin swapping agresivo.
+- Asistentes conversacionales en local para desarrollo: permite probar prompts multi-turno en inglés sin depender de APIs externas, con un modelo de 12.900 millones de parámetros y calidad cercana a bf16 según la KL medida.
+- Análisis de documentos con imágenes: la torre de visión se mantiene en bf16, de modo que tareas de descripción de imágenes o extracción de información visual conservan la fidelidad del modelo original.
+- Evaluación de técnicas de cuantización: el repositorio sirve como referencia reproducible para comparar VQ frente a cuantización afín con la misma instrumentación de KL sobre tres corpus.
+- Prototipado de pipelines de código: útil para generar y revisar fragmentos de código en local antes de integrarlos en flujos de CI/CD, aunque sin garantías de tool calling documentadas.
+- Investigación en compresión de modelos: el `model.py` autocontenido y el sidecar MTP permiten experimentar con kernels VQ y decodificación especulativa sobre MLX.
+- Despliegue en clústeres pequeños de Macs: la model card describe instrucciones multi-Mac con el fork de exo, adecuadas para servir el modelo entre varios nodos.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona mediciones propias del autor, comparando esta build VQ con conversiones afines del mismo modelo y con el teacher bf16. Los resultados se obtuvieron con `mlx-lm` sin modificar, sobre el mismo corpus.
+La model card proporciona mediciones de divergencia KL (millinats por token) respecto al profesor bf16, sobre las top-64 cacheadas y 12.288 tokens, en tres corpus. La tabla siguiente reproduce los datos publicados:
 
-| Build | Tamano | KL a bf16 (mnats/tok) | Acuerdo top-1 | Perplejidad |
-|---|---|---|---|---|
-| Afin q2 (propia) | 8.69 GiB | 1426.9 | 46.1% | 16.435 |
-| Afin q3 (propia) | 11.82 GiB | 187.8 | 79.5% | 5.832 |
-| Afin q4 (propia) | 14.95 GiB | 45.8 | 89.8% | 5.206 |
-| **Este modelo (VQ 4.8)** | **15.45 GiB** | **32.8** | **90.8%** | 5.162 |
-| Afin q6 (propia) | 21.21 GiB | 3.71 | 96.8% | 5.260 |
-| Afin q8 (propia) | 27.48 GiB | 1.25 | 98.5% | 5.241 |
-| bf16 | 51.7 GiB | 0 | 100% | — |
+| Build | GiB | Prosa | Código | Literatura | Media | Top-1 |
+|---|---|---|---|---|---|---|
+| VQ-3.9bpw | 12,47 | 140,4 | 39,8 | 581,7 | 254,0 | 86,0 % |
+| Afín q4 (del autor) | 14,95 | 67,4 | 23,2 | 314,3 | 135,0 | 90,5 % |
+| VQ-4.5bpw | 14,45 | 54,4 | 20,9 | 287,6 | 120,9 | 90,9 % |
+| VQ-4.8bpw (este modelo) | 15,45 | 61,2 | 16,5 | 207,3 | 95,0 | 91,1 % |
+| Afín q8 (del autor) | 27,48 | 3,2 | 0,6 | 4,9 | 2,9 | 98,5 % |
 
-El autor advierte que la perplejidad apenas varía entre builds de 3 bits en adelante (entre 5.19 y 5.35), por lo que recomienda clasificar por KL, que mide la divergencia directa con la distribución del teacher. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, etc.) para esta cuantización específica.
+El autor señala que el daño de la cuantización se concentra en texto literario y que la perplejidad no ordena estos builds correctamente. En la medición antigua (solo prosa, 2.048 tokens) este modelo obtenía 32,8 mnats/token y 90,8 % de acuerdo top-1, frente a 45,8 mnats y 89,8 % del afín q4. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria residente: aproximadamente 14.59 GiB (el tamaño en disco de 15.45 GiB menos la torre de visión, que `mlx-lm` no carga).
-- RAM unificada recomendada: 24 GB, según el autor ("Runs on a 24 GB, comfortably sized machine").
-- GPU: no requiere GPU dedicada; funciona en Apple Silicon (M1, M2, M3, M4) con memoria unificada.
-- Despliegue: se ejecuta con `mlx-lm` (pip install mlx-lm) y el comando `python -m mlx_lm generate`.
-- Latencia y throughput: no medidos en este artefacto; el autor no proporciona cifras de prefill ni decode.
+- VRAM/memoria unificada estimada: 15,45 GiB en disco y, según la model card, memoria pico equivalente al tamaño en disco en la revisión actual.
+- Hardware objetivo: Apple Silicon con MLX; se recomienda un Mac con al menos 32 GB de memoria unificada para dejar margen al sistema y al contexto.
+- GPU NVIDIA: no disponible; el formato es MLX y no se distribuyen pesos GGUF ni safetensors para CUDA.
+- Opciones de despliegue: `mlx-lm` estándar (sin parches), y el fork de exo (`mtp-stage1`) para decodificación especulativa y despliegue multi-Mac.
+- Throughput: no se publican cifras absolutas de tokens por segundo; solo mejoras relativas de prefill de hasta 1,46x y 1,34x en geometrías afectadas por los nuevos kernels.
 
 ## Comparativa con modelos similares
 
-La comparativa más directa es con las cuantizaciones afines del mismo modelo base, ya que no existen otras builds MLX de Qwen3.8-27B publicadas. Frente a la cuantización afín de 4 bits (la más cercana en tamaño), esta VQ ofrece una KL 28% menor (32.8 vs 45.8 mnats) y un acuerdo top-1 1.0 punto superior, con solo un 3.3% más de bytes. Sin embargo, por encima de ~5 bits por peso, la cuantización afín supera a la VQ en este modelo, como se observa en la build q6 (3.71 mnats a 21.2 GiB). En términos de modelo base, Qwen3.8-27B compite con otros modelos densos de 27B como Llama 3.1 27B o Mistral Large, pero no se dispone de datos comparativos en esta información.
+| Modelo | Parámetros | Contexto | Calidad relativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-VQ-4.8bpw | 12.918 M | no disponible | 95,0 mnats KL medio (3 corpus) | Apache 2.0 | MLX, Apple Silicon |
+| Afín q4 del mismo autor | 12.918 M (aprox.) | no disponible | 135,0 mnats KL medio | Apache 2.0 | MLX, Apple Silicon |
+| Afín q8 del mismo autor | 12.918 M (aprox.) | no disponible | 2,9 mnats KL medio | Apache 2.0 | MLX, Apple Silicon |
+| Qwen3.8-27B bf16 (base) | no disponible | no disponible | referencia (0 mnats) | Apache 2.0 | safetensors |
+
+No se dispone de comparaciones con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La perplejidad no es un indicador fiable para clasificar builds de esta familia de modelos; se debe usar la divergencia KL.
-- No se han medido throughput ni latencia en este artefacto; los datos de rendimiento de builds hermanas no son extrapolables.
-- Los comparadores afines son conversiones propias del autor, no artefactos de terceros, lo que debilita la evidencia comparativa.
-- Por encima de ~5 bits por peso, la cuantización afín es superior en este modelo; esta colección se detiene deliberadamente por debajo de ese umbral.
-- La model card solo declara inglés como idioma soportado, aunque el modelo base es multilingüe; no se garantiza el rendimiento en otros idiomas.
-- No se proporcionan datos sobre sesgos, alucinaciones o riesgos específicos de esta cuantización; se heredan las limitaciones del modelo base Qwen3.8-27B, que no están documentadas en la información disponible.
+- Solo se declara soporte de inglés; el rendimiento en castellano no está verificado.
+- El daño de la cuantización es notablemente mayor en texto literario (207,3 mnats) que en prosa o código, por lo que no es adecuado para generación creativa de alta fidelidad.
+- La perplejidad no es un indicador fiable para elegir entre estos builds; el autor recomienda ordenar por KL.
+- El número de parámetros reportado por safetensors (12.918 millones) no coincide con la denominación comercial "27B" del modelo base; conviene verificar la configuración exacta antes de dimensionar el hardware.
+- La decodificación especulativa MTP obliga a servir peticiones de forma secuencial en exo, lo que la inhabilita para cargas concurrentes o multiagente.
+- El repositorio tiene muy poca tracción (84 descargas, 0 likes) y las revisiones del runtime se han sucedido con correcciones de errores de carga; conviene fijar una revisión concreta en producción.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar también las condiciones del modelo base Qwen3.8-27B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.8-27B-VQ-4.8bpw
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Qwen3.8-27B en vLLM Recipes: https://recipes.vllm.ai/Qwen/Qwen3.8-27B
-- Benchmarks y velocidad de Qwen3.8-27B: https://benchlm.ai/models/qwen3-8-27b
+- Repositorio Hugging Face: https://huggingface.co/TheDrainFlorist/Qwen3.8-27B-VQ-4.8bpw
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Fork de exo con soporte MTP: https://github.com/noahzelezny/exo
+- Herramienta Knurlogic: https://github.com/noahzelezny/Knurlogic

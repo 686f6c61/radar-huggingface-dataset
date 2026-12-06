@@ -2,86 +2,94 @@
 
 ## Resumen
 
-styletts2-gl_es-celtia es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura StyleTTS2, desarrollado originalmente por Proxecto Nós y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. El modelo está especializado en gallego (`gl-ES`) y toma como entrada fonemas generados por el fonemizador Cotovia, lo que lo hace adecuado para aplicaciones de voz en ese idioma.
+StyleTTS2-gl_es-celtia es un modelo de sintesis de voz (text-to-speech) en gallego empaquetado en formato ONNX por Phoonnx para su libreria de inferencia `phoonnx`. El modelo original, desarrollado por Proxecto Nos bajo el nombre `Nos_StyleTTS2-Celtia-GL`, se ha reconvertido y distribuido con el identificador `Phoonnx/styletts2-gl_es-celtia` para facilitar su ejecucion en Python y en el ecosistema OVOS (Open Voice OS) sin necesidad de dependencias de entrenamiento.
 
-El modelo se distribuye como un paquete listo para producción dentro del ecosistema phoonnx, que permite cargarlo y sintetizar audio en formato WAV mediante una API en Python, así como integrarlo en asistentes de voz basados en OVOS a través del plugin `ovos-tts-plugin-phoonnx`. Su licencia Apache 2.0 facilita el uso comercial sin restricciones adicionales.
+La arquitectura subyacente es StyleTTS2, un sistema TTS neuronal que combina un modelo acustico con un decoder basado en difusion y un discriminador de estilo para generar voz natural. El modelo esta especializado en gallego (`gl-ES`) y utiliza fonemas del alfabeto Cotovia como entrada de texto, lo que lo vincula a la cadena de procesamiento `scriptconv` del mismo ecosistema.
 
-La relevancia de este modelo radica en cubrir una lengua con recursos limitados como el gallego dentro de un stack moderno de TTS, con clonación de voz a partir de audio de referencia y una integración directa en pipelines de asistentes de voz open source.
+Su relevancia actual radica en que cubre un hueco practico: TTS neuronal de calidad para gallego con licencia Apache 2.0, empaquetado para despliegue en produccion mediante ONNX Runtime. El repositorio ocupa 0,8 GB y acumula 88 descargas, lo que indica un uso incipiente pero real en proyectos de sintesis de voz para esta lengua.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | StyleTTS2 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | gallego (`gl`, `gl-ES`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas Cotovia (alfabeto Cotovia) |
+| Tamano del repositorio | 0,8 GB |
+| Libreria de inferencia | phoonnx |
+| Pipeline | text-to-speech |
+| Autor original | Proxecto Nos |
+| Empaquetador | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-StyleTTS2 es una arquitectura de síntesis de voz que combina un generador acústico basado en difusión con un discriminador de estilo y un modelo de duración fonética, orientada a producir habla natural con control de estilo y prosodia. El modelo empaquetado por Phoonnx se distribuye en formato ONNX para inferencia portable, y su entrada textual se procesa mediante el fonemizador Cotovia (`CotoviaPhonemizer` de `scriptconv.phonemizers.gl`), que normaliza el texto y lo convierte a fonemas del alfabeto Cotovia.
+StyleTTS2 es una arquitectura TTS neuronal que integra un encoder de estilo y un decoder basado en difusion para modelar prosodia y timbre de forma mas expresiva que los sistemas TTS clasicos basados en Tacotron o FastSpeech. El modelo emplea un discriminador de estilo durante el entrenamiento que permite separar contenido linguistico de caracteristicas del hablante, lo que habilita clonacion de voz a partir de audio de referencia.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. El modelo upstream es `proxectonos/Nos_StyleTTS2-Celtia-GL`, desarrollado por Proxecto Nós, y esta versión es un empaquetado para la librería phoonnx.
+En el caso de esta ficha, el modelo es una reconversion del checkpoint original `proxectonos/Nos_StyleTTS2-Celtia-GL` al formato ONNX para su ejecucion con `phoonnx`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La unica innovacion tecnica documentada es el empaquetado ONNX con integracion del fonemizador Cotovia mediante `scriptconv[gl]`, que normaliza el texto y lo convierte a fonemas antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en gallego a partir de texto de entrada.
-- Fonemización mediante Cotovia, con normalización de texto previa vía `scriptconv`.
-- Clonación de voz a partir de audio de referencia (el modelo clona un hablante desde audio de referencia).
-- Salida de audio en formato WAV mediante `synthesize_wav`.
-- Integración con asistentes de voz OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento (thinking mode), ya que es un modelo exclusivamente TTS.
+- Sintesis de voz en gallego (`gl-ES`) a partir de texto.
+- Clonacion de voz zero-shot a partir de audio de referencia, segun la model card del empaquetado.
+- Normalizacion y fonemizacion de texto mediante el fonemizador Cotovia (`CotoviaPhonemizer` de `scriptconv_copyleft.phonemizers.gl`).
+- Generacion de audio WAV mediante la API `voice.synthesize_wav(text, wav_file)`.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en Python con la libreria `phoonnx` y pesos ONNX.
+- No se documentan capacidades de vision, audio de entrada distinto de la referencia de voz, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Asistentes de voz en gallego: integración en OVOS mediante `ovos-tts-plugin-phoonnx` para dotar de voz sintética a asistentes domésticos o de escritorio en gallego, seleccionando la voz `proxectonos/celtia-styletts2` en `mycroft.conf`.
-- Lectura de contenido accesible: conversión de artículos, noticias o documentos a audio en gallego para usuarios con discapacidad visual o para consumo en formato podcast.
-- Clonación de voz para doblaje o locución: uso del audio de referencia para generar una voz personalizada y sintetizar guiones en gallego con esa identidad vocal.
-- Sistemas de atención al cliente telefónica: generación de respuestas habladas en gallego dentro de IVR o chatbots de voz, aprovechando la licencia Apache 2.0 para despliegue comercial.
-- Aplicaciones educativas: síntesis de material didáctico y ejercicios de pronunciación en gallego, con salida WAV fácilmente integrable en plataformas de e-learning.
-- Prototipado rápido de interfaces de voz: al estar empaquetado en ONNX y con una API Python sencilla (`TTSModelManager`), permite iterar rápidamente en demos y pruebas de concepto sin infraestructura pesada.
-- Localización de contenido multimedia: generación de pistas de audio en gallego para vídeos, tutoriales o presentaciones a partir de texto.
+- **Asistentes de voz en gallego:** el modelo puede integrarse en OVOS mediante `ovos-tts-plugin-phoonnx` para dotar de voz a asistentes domesticos en gallego, aprovechando la configuracion JSON de `mycroft.conf` documentada en la model card.
+- **Lectura de contenido web y documentos:** sintesis de articulos, noticias o documentacion en gallego para accesibilidad o consumo en audio, usando la API `synthesize_wav` sobre texto normalizado por Cotovia.
+- **Clonacion de voz para locuciones personalizadas:** a partir de un audio de referencia, el modelo permite generar locuciones con el timbre de un hablante concreto, util para audiolibros o contenido de marca.
+- **Subtitulado y doblaje automatizado:** generacion de pistas de audio en gallego para videos previamente transcritos, integrándose en pipelines de postproduccion.
+- **Sistemas de navegacion y avisos hablados:** sintesis de instrucciones cortas en gallego para aplicaciones de movilidad o kioscos interactivos, donde la latencia de un modelo ONNX es adecuada.
+- **Investigacion en TTS para lenguas minorizadas:** uso del checkpoint como base para experimentos de adaptacion, fine-tuning o evaluacion de prosodia en gallego, dado que la licencia Apache 2.0 permite modificaciones y redistribucion.
+- **Prototipado de interfaces conversacionales:** integracion en bots de voz o IVR en gallego para pruebas de concepto, gracias a la instalacion ligera (`pip install --pre phoonnx "scriptconv[gl]"`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 0,8 GB, lo que sugiere un modelo relativamente ligero.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el formato ONNX permite inferencia en CPU, aunque no se documentan requisitos mínimos.
-- Opciones de despliegue: librería `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución ONNX en general.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada:** no disponible de forma explicita; el repositorio ocupa 0,8 GB, por lo que la inferencia ONNX deberia caber en GPUs consumer con 4-8 GB de VRAM, aunque no se confirma en la documentacion.
+- **GPU recomendadas:** no disponible. Al ejecutarse en ONNX Runtime, puede correr en CPU y en GPUs NVIDIA/AMD compatibles con ONNX Runtime.
+- **GPU consumer:** probablemente compatible con RTX 3060, RTX 4060 o superiores, dado el tamano del modelo, aunque no se documenta oficialmente.
+- **Opciones de despliegue:** `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS.
+- **Latencia y throughput:** no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| styletts2-gl_es-celtia | StyleTTS2 | gallego | Apache 2.0 | ONNX | no aplica |
-| proxectonos/Nos_StyleTTS2-Celtia-GL | StyleTTS2 | gallego | Apache 2.0 | no disponible | no aplica |
-| Otros modelos de la colección StyleTTS2 de Phoonnx | StyleTTS2 | varios | según modelo | ONNX | no aplica |
+| Phoonnx/styletts2-gl_es-celtia | StyleTTS2 | Gallego | Apache 2.0 | ONNX | Hugging Face |
+| proxectonos/Nos_StyleTTS2-Celtia-GL | StyleTTS2 | Gallego | Apache 2.0 | no disponible | Hugging Face |
+| Otros modelos StyleTTS2 de la coleccion Phoonnx | StyleTTS2 | Multiples | Apache 2.0 | ONNX | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado únicamente en gallego (`gl-ES`); no se documenta soporte multilingüe.
-- La entrada textual debe pasar por el fonemizador Cotovia; un texto mal normalizado o fuera de ese alfabeto puede degradar la calidad de la síntesis.
-- No se dispone de información sobre sesgos de género, acento o hablante en el dataset de entrenamiento.
-- Riesgo de alucinación acústica o artefactos en la síntesis ante textos atípicos, aunque no se documenta explícitamente.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo upstream `proxectonos/Nos_StyleTTS2-Celtia-GL` y de las dependencias (`scriptconv`, `phoonnx`).
-- El número de descargas (29) y la ausencia de likes sugieren un modelo poco validado por la comunidad; conviene evaluar la calidad de síntesis antes de usarlo en producción.
-- No se documentan requisitos de hardware ni latencias, por lo que el rendimiento en producción debe medirse empíricamente.
+- **Idioma unico:** el modelo solo soporta gallego (`gl-ES`); no se documenta soporte multilingue.
+- **Dependencia del fonemizador Cotovia:** la calidad de la sintesis depende de la normalizacion y fonemizacion de `scriptconv[gl]`; textos con abreviaturas, numeros o simbolos no cubiertos pueden degradar la salida.
+- **Clonacion de voz:** la capacidad de clonar hablantes a partir de audio de referencia conlleva riesgos de uso indebido (suplantacion, deepfakes); no se documentan salvaguardas en la model card.
+- **Sesgos:** no se documentan sesgos conocidos, pero al entrenarse presumiblemente con voces de Proxecto Nos, el timbre y prosodia pueden estar limitados a un registro concreto.
+- **Alucinacion en TTS:** no aplica en el sentido textual, pero pueden aparecer artefactos acusticos o pronunciaciones incorrectas en palabras fuera del vocabulario de entrenamiento.
+- **Licencia:** Apache 2.0 permite uso comercial y modificacion, pero se recomienda verificar la licencia del checkpoint original `proxectonos/Nos_StyleTTS2-Celtia-GL` antes de produccion.
+- **Madurez:** 88 descargas y 0 likes indican un modelo poco validado por la comunidad; conviene evaluar la calidad acustica antes de desplegarlo en produccion.
+- **Formato ONNX:** aunque facilita el despliegue, limita el fine-tuning directo; para reentrenar habria que partir del checkpoint original.
 
 ## Enlaces
 
 - [Hugging Face: Phoonnx/styletts2-gl_es-celtia](https://huggingface.co/Phoonnx/styletts2-gl_es-celtia)
-- [Modelo upstream: proxectonos/Nos_StyleTTS2-Celtia-GL](https://huggingface.co/proxectonos/Nos_StyleTTS2-Celtia-GL)
+- [Checkpoint original: proxectonos/Nos_StyleTTS2-Celtia-GL](https://huggingface.co/proxectonos/Nos_StyleTTS2-Celtia-GL)
 - [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
 - [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
-- [Colección StyleTTS2 de Phoonnx](https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7)
+- [Coleccion StyleTTS2 de Phoonnx](https://huggingface.co/collections/Phoonnx/styletts2-6af8ea97037f3d7eaf4b89c7)

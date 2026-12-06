@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2720,
+  "downloads_30d": 2733,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -56,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "THOX.ai - GitHub",
-      "url": "https://github.com/Thox-ai/",
-      "snippet": "Pick your machine or THOX device, filter by memory and workload, and compare the evidence on each card: measured throughput, …Read more"
-    }
-  ]
+  "sources": []
 }

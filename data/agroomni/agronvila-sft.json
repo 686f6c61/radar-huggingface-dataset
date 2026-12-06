@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AgroOmni/AgroNVILA-SFT · Hugging Face",
-      "url": "https://huggingface.co/AgroOmni/AgroNVILA-SFT",
-      "snippet": "Supervised fine-tuned checkpoint of AgroNVILA, built on NVILA-Lite-8B. AgroMind benchmark, 13 tasks: 59.52 overall micro-average. After GRPO alignment the same recipe reaches 59.86; that checkpoint is AgroOmni/AgroNVILA ..."
-    },
-    {
-      "title": "AgroOmni/AgroNVILA · Hugging Face",
-      "url": "https://huggingface.co/AgroOmni/AgroNVILA",
-      "snippet": "AgroNVILA (GRPO) Final checkpoint of AgroNVILA: supervised fine-tuning on AgroOmni, then Group Relative Policy Optimization (GRPO) alignment."
-    }
-  ]
+  "sources": []
 }

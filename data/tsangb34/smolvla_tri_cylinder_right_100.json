@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 88,
+  "downloads_30d": 90,
   "trending_score": 0,
   "parameters": 450046176,
   "parameters_human": "450.0M",
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "tsangb34 (Sang Nguyen) - Hugging Face",
-      "url": "https://huggingface.co/tsangb34/models",
-      "snippet": "User profile of Sang Nguyen on Hugging Face"
-    },
-    {
-      "title": "SmolVLA · Hugging Face",
-      "url": "https://huggingface.co/docs/lerobot/smolvla",
-      "snippet": "SmolVLA SmolVLA is Hugging Face’s lightweight foundation model for robotics. Designed for easy fine-tuning on LeRobot datasets, it helps accelerate your development! Figure 1. SmolVLA takes as input (i) multiple cameras views, (ii) the robot’s current sensorimotor state, and (iii) a natural language instruction, encoded into contextual features used to condition the action expert when ..."
-    }
-  ]
+  "sources": []
 }

@@ -2,89 +2,90 @@
 
 ## Resumen
 
-T-Decision-1-4B es un modelo de decisión especializado, desarrollado por t-tech, que deriva del modelo base Qwen/Qwen3.5-4B mediante fine-tuning. A diferencia de un modelo generativo convencional, su función principal es recibir un contexto junto con una o varias preguntas y emitir una decisión estructurada: seleccionar una opción entre varias, responder sí/no con una probabilidad asociada o puntuar una respuesta según una rúbrica. Forma parte de la familia T-Decision-1, compuesta por cinco tamaños que comparten el mismo formato de entrada y salida.
+T-Decision-1-4B es un modelo de decisión desarrollado por t-tech (T-Bank), un fine-tune del modelo base Qwen/Qwen3.5-4B orientado especificamente a tareas de clasificacion, enrutamiento y puntuacion estructurada. A diferencia de los modelos generativos convencionales, su proposito es recibir un contexto y una o varias preguntas, y devolver una opcion seleccionada, una respuesta si/no con probabilidad asociada, o una puntuacion segun una rubrica. Forma parte de la familia T-Decision-1, que comparte formato de entrada y salida entre cinco tamanos distintos.
 
-El modelo está orientado a tareas de clasificación, reranking y decisión en ruso e inglés, e incorpora capacidades de visión según los tags del repositorio. Su relevancia radica en ofrecer una alternativa ligera y de licencia permisiva (Apache 2.0) para integrar decisiones automáticas en pipelines de producción, donde un modelo generativo completo resultaría sobredimensionado o menos fiable para tareas de selección cerrada.
+El modelo esta especializado en ruso e ingles, y su diseno prioriza la calibracion de probabilidades y la salida estructurada tipada, lo que lo hace adecuado para integrarse como componente de decision dentro de pipelines mas amplios (routing de herramientas, reranking, moderacion, evaluacion automatica). Incorpora atencion bidireccional, una eleccion arquitectonica coherente con tareas de clasificacion y comprension, donde el contexto completo esta disponible antes de emitir la decision.
 
-Con 5.174.964.736 parámetros reales en safetensors y un tamaño de repositorio de 11,6 GB, el modelo se posiciona en la gama media, adecuado para despliegues con requisitos moderados de hardware. No obstante, la información pública disponible sobre arquitectura interna, datos de entrenamiento y resultados numéricos de benchmarks es limitada.
+Con 5.174.964.736 parametros reales en safetensors (superiores a los 4B nominales del nombre, probablemente por el componente de vision y cabezas adicionales) y licencia Apache 2.0, el modelo se posiciona como una alternativa open source para sustituir clasificadores especializados o llamadas a LLM generativos en tareas de decision acotadas, con menor coste y mayor consistencia de formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3.5 (transformer, detalles no disponibles) |
+| Arquitectura | Transformer basado en Qwen3.5 con atencion bidireccional (fine-tune de Qwen/Qwen3.5-4B) |
 | Parametros totales | 5.174.964.736 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | bf16 (pesos publicados); no se detallan otras cuantizaciones oficiales |
 | Idiomas soportados | ruso (ru), ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen/Qwen3.5-4B, según indica la model card con la relación `base_model_relation: finetune`. La arquitectura subyacente corresponde a la familia Qwen3.5, si bien no se detallan en la información proporcionada aspectos como el tipo exacto de transformer, el mecanismo de atención ni la presencia de componentes MoE. El tag `qwen3_5` confirma la familia, pero no se especifican capas, dimensiones ocultas ni configuración de cabezas de atención.
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante fine-tune supervisado para tareas de decision. La model card destaca el uso de atencion bidireccional, lo que implica que el modelo procesa el contexto completo sin enmascaramiento causal, un enfoque habitual en clasificadores y modelos de reranking donde la salida depende de toda la secuencia de entrada. El tag `qwen3_5` y la referencia al modelo base confirman la arquitectura subyacente de la familia Qwen3.5.
 
-En cuanto al entrenamiento, la información disponible no incluye el número de tokens utilizados, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado convencional. La model card menciona que el modelo forma parte de una familia de cinco tamaños con formato de entrada y salida compartido, y que su evaluación se realiza mediante el T Decision Index, con 52 bancos de pruebas en ruso y 54 en inglés organizados en ocho grupos temáticos (conocimiento y razonamiento, lenguaje y contexto, enrutamiento y clasificación, recuperación y relevancia, herramientas y acciones, afecto y postura, juicio y preferencias, y seguridad y política). No se aportan detalles sobre la innovación técnica del entrenamiento más allá de la naturaleza de decisión del modelo.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona explicitamente capacidades de calibracion y salida estructurada tipada, lo que sugiere un entrenamiento orientado a producir distribuciones de probabilidad bien calibradas y respuestas en formatos tipados (seleccion de opcion, si/no con probabilidad, puntuacion por rubrica). No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Selección de opciones: dado un contexto y una pregunta con varias alternativas, el modelo elige una opción.
-- Respuesta sí/no con probabilidad: emite una decisión binaria acompañada de una probabilidad asociada.
-- Puntuación por rúbrica: evalúa una respuesta según criterios definidos y asigna una puntuación.
-- Clasificación: etiquetado de textos en categorías predefinidas (emociones, sentimiento, temas sensibles, etc.).
-- Reranking: reordenación de candidatos en tareas de recuperación y relevancia.
-- Capacidades de visión: el tag `vision` sugiere soporte para entradas multimodales, aunque no se detalla su alcance.
-- Multilingüe limitado: ruso e inglés como idiomas soportados.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Seleccion de opcion entre un conjunto de candidatos dado un contexto.
+- Respuesta si/no con probabilidad calibrada asociada.
+- Puntuacion de respuestas segun una rubrica definida.
+- Clasificacion de texto en multiples dominios (emociones, toxicidad, sentimiento, temas sensibles, PII, etc.).
+- Reranking de pares contexto-respuesta o consulta-documento.
+- Enrutamiento y seleccion de herramientas (tool selection) en pipelines de agentes.
+- Procesamiento multimodal imagen-texto (tag `vision` y `image-text-to-typed-output`).
+- Salida estructurada tipada orientada a integracion programatica.
+- Capacidades multilingues limitadas a ruso e ingles.
 
 ## Casos de uso
 
-- Moderación de contenido en ruso e inglés: el modelo puede clasificar comentarios o publicaciones según categorías de toxicidad, NSFW o temas sensibles, apoyándose en los bancos de evaluación del T Decision Index que cubren estas áreas. Es adecuado por su naturaleza de clasificador y su licencia permisiva.
-- Enrutamiento de consultas en sistemas de atención al cliente: dado un contexto de conversación y una lista de intenciones, el modelo selecciona la opción más probable, permitiendo derivar la consulta al departamento o flujo adecuado.
-- Reranking en motores de búsqueda y RAG: tras una recuperación inicial de documentos, el modelo puntúa la relevancia de cada candidato respecto a la consulta, mejorando la precisión del pipeline de recuperación aumentada.
-- Evaluación automática de respuestas generadas: con formato de rúbrica, el modelo puede puntuar la calidad de respuestas de otros sistemas, útil en pipelines de control de calidad o evaluación de asistentes.
-- Análisis de sentimiento y emoción en redes sociales: clasificación de tuits y reseñas en ruso (RuSentiTweet, RuReviews, Kinopoisk Sentiment) para monitorización de opinión pública.
-- Verificación de afirmaciones y preguntas de sí/no: el modelo responde con probabilidad a preguntas de tipo sí/no sobre un contexto dado, aplicable en tareas de fact-checking o validación de información.
-- Clasificación de documentos legales o médicos: los bancos LegalBench-RU y RuMedBench indican capacidad para etiquetar documentos en dominios especializados, útil en triaje documental.
+- Enrutamiento de consultas en sistemas de atencion al cliente: dado un mensaje de usuario, el modelo selecciona la categoria o el flujo de atencion adecuado entre opciones predefinidas, aprovechando su capacidad de clasificacion calibrada para decidir con umbrales de confianza.
+- Seleccion de herramientas en agentes: en un pipeline con multiples tools disponibles, el modelo recibe el contexto de la conversacion y las descripciones de las herramientas y devuelve cual invocar, sustituyendo llamadas a LLM generativos de mayor coste.
+- Reranking en busqueda y recuperacion: dado un conjunto de documentos candidatos y una consulta, el modelo puntua la relevancia de cada par, mejorando el orden final antes de presentar resultados al usuario.
+- Moderacion de contenido en ruso e ingles: clasificacion de toxicidad, discurso de odio, temas sensibles y contenido NSFW, con probabilidad asociada para ajustar umbrales de bloqueo o revision humana.
+- Evaluacion automatica de respuestas generadas: puntuacion segun rubrica de respuestas de un LLM en entornos de evaluacion o control de calidad, con salida estructurada que facilita el agregado y la auditoria.
+- Deteccion de PII y clasificacion de entidades sensibles: el modelo puede etiquetar tokens o fragmentos con categorias de informacion personal para pipelines de anonimizacion previos a almacenamiento o envio a terceros.
+- Analisis de sentimiento y emociones en resenas: clasificacion de resenas de producto o servicio en ruso, con intensidad emocional y polaridad, para dashboards de voz del cliente.
+- Filtrado y clasificacion de documentos medicos o legales: uso en tareas de dominio especifico (RuMedBench, LegalBench-RU) para triaje o categorizacion de documentos antes de su procesamiento posterior.
 
 ## Benchmarks y rendimiento
 
-La model card describe el T Decision Index con 52 bancos en ruso y 54 en inglés, pero no se han publicado los resultados numéricos del modelo en dichos bancos en la información disponible.
+La model card define el "T Decision Index", con 52 bancos de prueba en ruso y 54 en ingles, organizados en ocho grupos (conocimiento y razonamiento, lenguaje y contexto, enrutamiento y clasificacion, recuperacion y relevancia, herramientas y acciones, afecto y postura, juicio y preferencias, seguridad y politica). Sin embargo, en la informacion proporcionada no se incluyen los valores numericos de dichos indices ni resultados comparativos con otros modelos.
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks numericos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 5.174.964.736 parámetros en precisión completa (FP32) se requerirían aproximadamente 20,7 GB; en FP16/BF16 unos 10,3 GB; en cuantización de 8 bits unos 5,2 GB; en 4 bits unos 2,6 GB. Estas cifras son estimaciones a partir del número de parámetros, no datos publicados por el autor.
-- GPU recomendadas: para FP16, una GPU con al menos 16 GB de VRAM (RTX 4090, A100 40GB, H100). Para cuantización 4 bits, una GPU consumer con 8 GB podría ser suficiente.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más si se aplica cuantización; en FP16 requiere al menos 12-16 GB.
-- Opciones de despliegue: no se especifican en la información proporcionada. Al ser un modelo safetensors basado en Qwen, podría desplegarse con frameworks compatibles (vLLM, TGI, llama.cpp si se generan GGUF), pero no hay confirmación del autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 10-11 GB solo para pesos, mas overhead de activaciones y cache, por lo que se recomienda un minimo de 16 GB de VRAM.
+- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para uso individual o desarrollo.
+- Cabe en GPU de consumo: si, en modelos con 16 GB o mas de VRAM en bf16; con cuantizacion a 8 bits o 4 bits (si se generan pesos GGUF/AWQ) cabria en GPUs de 8-12 GB, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: la model card menciona sglang y vLLM como frameworks soportados; tambien seria desplegable via TGI o llama.cpp si se generan pesos compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Enfoque |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| T-Decision-1-4B | 5,17 B | no disponible | Apache 2.0 | ru, en | Decisión/clasificación |
-| Qwen3.5-4B (base) | ~4 B | no disponible | no disponible | multilingüe | Generación general |
-| Otros modelos de decisión de la familia T-Decision-1 | 5 tamaños (no detallados) | no disponible | Apache 2.0 | ru, en | Decisión/clasificación |
+| T-Decision-1-4B | 5.174.964.736 | no disponible | ru, en | Apache 2.0 | Decision, clasificacion, reranking, vision |
+| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | multilingue | no disponible en esta ficha | Generativo generalista |
+| Clasificadores especializados (p. ej. ruBERT-based) | 100-300M tipicamente | 512 tokens tipicamente | ru | variable | Clasificacion de una sola tarea |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, licencia e idiomas.
+La comparativa con alternativas directas de la misma categoria (modelos de decision multi-tarea) no esta disponible en la informacion proporcionada. Frente al modelo base Qwen3.5-4B, T-Decision-1-4B sacrifica generacion abierta a cambio de salida estructurada y calibracion; frente a clasificadores especializados, ofrece cobertura multi-tarea con un unico modelo y soporte multimodal.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al entrenarse sobre datos rusos e ingleses, puede reflejar sesgos culturales y lingüísticos de esas fuentes.
-- Riesgo de alucinación: al ser un modelo de decisión, el riesgo se manifiesta como decisiones incorrectas o probabilidades mal calibradas, especialmente en contextos fuera de la distribución de entrenamiento.
-- Limitaciones de contexto o idioma: solo se declaran ruso e inglés; no se garantiza un rendimiento adecuado en otros idiomas. La longitud máxima de contexto no está disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor advierte que la responsabilidad de incorporar el modelo a soluciones industriales o comerciales recae enteramente en quien lo despliega, y que debe ejercerse cautela y supervisión adicional para garantizar estándares éticos y de seguridad.
-- Caveats para producción: no se especifican requisitos de calibración de probabilidades, ni se documentan procesos de validación frente a datos adversarios. La falta de datos sobre cuantización y despliegue limita la planificación de infraestructura.
+- Solo soporta ruso e ingles; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
+- La model card advierte explicitamente que los usuarios son responsables del entrenamiento adicional y la supervision necesarios para cumplir estandares eticos y de seguridad; el despliegue en soluciones industriales o comerciales recae en quien lo integra.
+- Riesgo de alucinacion en tareas fuera de su dominio de decision, especialmente si se usa como modelo generativo en lugar de clasificador.
+- No se documentan sesgos conocidos, pero al entrenarse sobre datasets publicos rusos e ingleses puede heredar sesgos de esas fuentes.
+- La longitud de contexto no esta especificada, lo que limita la planificacion de casos con documentos largos.
+- No se detallan cuantizaciones oficiales; el uso en hardware limitado requiere generar pesos cuantizados por cuenta propia, con posible perdida de calibracion.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el cumplimiento normativo y etico recae en el desplegador.
+- El numero de parametros reales (5.17B) difiere del nominal del nombre (4B), lo que puede afectar a estimaciones de VRAM y throughput si se asumen los 4B.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/t-tech/T-Decision-1-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de bancos de evaluación rusos (referencias en la model card): https://github.com/deepvk/goat, https://github.com/sag111/CEDR, https://github.com/ai-forever/LIBRA, https://github.com/RussianNLP/RuBLiMP, https://github.com/sberbank-ai-lab/RuMedBench
-- Conjuntos de datos de referencia: https://huggingface.co/datasets/RussianNLP/russian_super_glue, https://huggingface.co/datasets/ai-forever/ru-reviews-classification, https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories

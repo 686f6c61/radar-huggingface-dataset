@@ -5,7 +5,7 @@
   "author": "Z3NN001",
   "url": "https://huggingface.co/Z3NN001/finQwen0.5-GGUF",
   "created_at": "2026-12-05T12:42:40.000Z",
-  "updated_at": "2026-12-05T12:56:49.000Z",
+  "updated_at": "2026-12-05T16:32:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,6 +27,8 @@
     "lora",
     "qwen3.5",
     "llama.cpp",
+    "8-bit",
+    "q8_0",
     "text-generation",
     "es",
     "en",
@@ -58,8 +60,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Z3NN001/FinQwen3.5-4B-GGUF-8Bits",
+  "renamed_at": "2026-12-06T05:57:58.629Z",
   "benchmarks": [],
   "sources": []
 }

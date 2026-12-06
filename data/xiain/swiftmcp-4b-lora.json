@@ -1,0 +1,129 @@
+{
+  "schema": 2,
+  "id": "xiain/SwiftMCP-4B-LoRA",
+  "slug": "xiain-swiftmcp-4b-lora",
+  "author": "xiain",
+  "url": "https://huggingface.co/xiain/SwiftMCP-4B-LoRA",
+  "created_at": "2026-12-04T22:04:58.000Z",
+  "updated_at": "2026-12-06T07:44:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "mcp",
+    "model-context-protocol",
+    "function-calling",
+    "tool-calling",
+    "agent",
+    "router",
+    "guardrail",
+    "dify",
+    "n8n",
+    "qwen3",
+    "lora",
+    "transformers",
+    "text-generation",
+    "conversational",
+    "en",
+    "zh",
+    "dataset:Team-ACE/ToolACE",
+    "dataset:argilla/apigen-function-calling",
+    "dataset:MadeAgents/xlam-irrelevance-7.5k",
+    "dataset:glaiveai/glaive-function-calling-v2",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6354067314,
+  "storage_human": "6.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Function Calling & Tool Routing (BFCL v3 Stratified)",
+      "dataset": "Berkeley-Function-Calling-Leaderboard (BFCL-600)",
+      "metric": "BFCL-600 Overall Accuracy (System + 1-Shot Guardrail)",
+      "value": 79.83
+    },
+    {
+      "task": "Function Calling & Tool Routing (BFCL v3 Stratified)",
+      "dataset": "Berkeley-Function-Calling-Leaderboard (BFCL-600)",
+      "metric": "BFCL-600 Overall Accuracy (Standalone JSON)",
+      "value": 80.67
+    },
+    {
+      "task": "Function Calling & Tool Routing (BFCL v3 Stratified)",
+      "dataset": "Berkeley-Function-Calling-Leaderboard (BFCL-600)",
+      "metric": "BFCL AST Function-Call Accuracy",
+      "value": 83.5
+    },
+    {
+      "task": "Function Calling & Tool Routing (BFCL v3 Stratified)",
+      "dataset": "Berkeley-Function-Calling-Leaderboard (BFCL-600)",
+      "metric": "BFCL Irrelevance Abstention Accuracy",
+      "value": 87.5
+    },
+    {
+      "task": "Live MCP Multi-Server Execution & Missing-Parameter Clarification",
+      "dataset": "SwiftMCP-Live-MCP-360 (180 EN + 180 ZH, 10 Mock MCP Servers)",
+      "metric": "Live-MCP-360 Overall Accuracy",
+      "value": 96.94
+    },
+    {
+      "task": "Live MCP Multi-Server Execution & Missing-Parameter Clarification",
+      "dataset": "SwiftMCP-Live-MCP-360 (180 EN + 180 ZH, 10 Mock MCP Servers)",
+      "metric": "Live MCP Execution Equivalence (EX)",
+      "value": 98.08
+    },
+    {
+      "task": "Live MCP Multi-Server Execution & Missing-Parameter Clarification",
+      "dataset": "SwiftMCP-Live-MCP-360 (180 EN + 180 ZH, 10 Mock MCP Servers)",
+      "metric": "Chinese Cross-Lingual MCP Execution (ZH EX)",
+      "value": 96.15
+    },
+    {
+      "task": "Live MCP Multi-Server Execution & Missing-Parameter Clarification",
+      "dataset": "SwiftMCP-Live-MCP-360 (180 EN + 180 ZH, 10 Mock MCP Servers)",
+      "metric": "Same-Domain Namespace Collision Trap EX",
+      "value": 100
+    },
+    {
+      "task": "Live MCP Multi-Server Execution & Missing-Parameter Clarification",
+      "dataset": "SwiftMCP-Live-MCP-360 (180 EN + 180 ZH, 10 Mock MCP Servers)",
+      "metric": "Missing-Parameter Clarification F1",
+      "value": 86.08
+    },
+    {
+      "task": "Live MCP Multi-Server Execution & Missing-Parameter Clarification",
+      "dataset": "SwiftMCP-Live-MCP-360 (180 EN + 180 ZH, 10 Mock MCP Servers)",
+      "metric": "Strict JSON Contract Compliance",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

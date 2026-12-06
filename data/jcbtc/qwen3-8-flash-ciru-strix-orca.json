@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 47,
-  "downloads_30d": 9217,
+  "downloads_30d": 10309,
   "trending_score": 10,
   "parameters": 125875774336,
   "parameters_human": "125.88B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Qwen3.8-Flash-CIRU-STRIX-Orca",
+  "renamed_at": "2026-12-06T08:37:21.679Z",
   "benchmarks": [],
   "sources": []
 }

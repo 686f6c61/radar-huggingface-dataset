@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mradermacher/UrduparaSeqV1-GGUF",
+  "slug": "mradermacher-urduparaseqv1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/UrduparaSeqV1-GGUF",
+  "created_at": "2024-12-29T09:28:36.000Z",
+  "updated_at": "2026-12-06T07:33:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Ontario/UrduparaSeqV1",
+    "base_model:quantized:Ontario/UrduparaSeqV1",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 95,
+  "trending_score": 0,
+  "parameters": 582401280,
+  "parameters_human": "582.4M",
+  "storage_bytes": 5613757056,
+  "storage_human": "5.6 GB",
+  "context_length": 512,
+  "base_model": "Ontario/UrduparaSeqV1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

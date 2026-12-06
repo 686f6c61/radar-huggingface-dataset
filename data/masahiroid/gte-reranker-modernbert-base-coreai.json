@@ -39,16 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Alibaba-NLP/gte-reranker-modernbert-base · Hugging Face",
-      "url": "https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Alibaba-NLP/gte-reranker-modernbert-base · Hugging Peers",
-      "url": "https://huggingpeers.co/models/Alibaba-NLP/gte-reranker-modernbert-base",
-      "snippet": "Model card gte-reranker-modernbert-base We are excited to introduce the gte-modernbert series of models, which are built upon the latest modernBERT pre-trained encoder-only foundation models. The gte-modernbert series models include both text embedding models and rerank models."
-    }
-  ]
+  "sources": []
 }

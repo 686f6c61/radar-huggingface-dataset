@@ -2,102 +2,104 @@
 
 ## Resumen
 
-`modernbert-banking77-intent` es un modelo de clasificación de texto especializado en la detección de intenciones (intent classification) dentro del dominio bancario y de atención al cliente financiero. Lo publica el usuario `vennyvirtuoso` en Hugging Face y se construye mediante fine-tuning del modelo base `answerdotai/ModernBERT-base` sobre el dataset `PolyAI/banking77`, que contiene consultas reales de clientes etiquetadas en 77 categorías de intención distintas.
+modernbert-banking77-intent es un modelo de clasificación de texto afinado a partir de answerdotai/ModernBERT-base por el usuario vennyvirtuoso. Su tarea es la clasificación de intenciones en el dominio bancario y de atención al cliente, con 77 clases finas que cubren operaciones como tarjetas, transferencias, disputas o activación de productos financieros. El modelo se entrenó sobre el conjunto de datos PolyAI/banking77 y se publica con licencia Apache 2.0.
 
-El modelo resuelve un problema muy concreto y de alto valor operativo: enrutar automáticamente consultas de clientes bancarios hacia el departamento, agente o flujo de resolución adecuado. Con 149.664.077 parámetros, una arquitectura encoder-only derivada de ModernBERT y una licencia Apache 2.0, está pensado para despliegues de producción de baja latencia y alto throughput, no para generación de texto.
+Arquitectura ModernBERT (transformer encoder con atención de ventana deslizante y RoPE, sin capa generativa) con aproximadamente 149,7 millones de parámetros. Al ser un encoder de clasificación, no genera texto: produce una etiqueta entre 77 intenciones con una puntuación de confianza. Su relevancia actual radica en que ofrece latencia muy baja y un rendimiento declarado de 95,40 % de accuracy en el split de test, lo que lo hace apto para enrutamiento de consultas en producción.
 
-Es relevante ahora porque ModernBERT introduce mejoras de eficiencia (atención con RoPE, contextos largos, kernels optimizados) sobre BERT clásico, y este checkpoint concreto ofrece un clasificador de 77 clases con métricas declaradas de 95,40 % de accuracy y 95,19 % de macro-F1 en el split de test, lo que lo hace directamente utilizable como componente de routing en pipelines de soporte.
+El modelo está pensado para microservicios de atención al cliente, análisis de transcripciones de call center y chatbots financieros. Su tamaño reducido y su licencia permisiva facilitan el despliegue en infraestructura modesta, incluidas GPU de consumo o incluso CPU con cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (ModernBERT) |
+| Arquitectura | ModernBERT (transformer encoder, bidireccional, con atención de ventana deslizante y RoPE) |
 | Parametros totales | 149.664.077 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base ModernBERT-base soporta hasta 8192 tokens; el valor efectivo de entrenamiento de este checkpoint no se especifica) |
-| Tipos de cuantizacion | no disponible (el autor menciona precisión mixta bfloat16/fp16 en entrenamiento; no se listan cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (el dataset Banking77 es predominantemente en inglés) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (ModernBERT-base soporta hasta 8192 tokens, dato del modelo base) |
+| Tipos de cuantizacion | no disponible (entrenado en bfloat16/fp16; admite cuantizacion estándar de transformers/ONNX) |
+| Idiomas soportados | no disponible (el dataset banking77 es predominantemente en inglés) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de clasificación sobre `answerdotai/ModernBERT-base`, un encoder transformer de la familia ModernBERT que incorpora mejoras sobre BERT clásico como rotary positional embeddings (RoPE), atención con ventana local y global alternada, y kernels optimizados para mayor eficiencia en secuencias largas. La cabeza de clasificación se ajusta para producir 77 clases correspondientes a las intenciones del dataset Banking77. El tamaño del repo es de 0,6 GB y los pesos están en safetensors.
+El modelo parte de answerdotai/ModernBERT-base, un encoder transformer de 149,7 millones de parámetros que incorpora innovaciones como atención con ventana deslizante alternada, embeddings rotatorios (RoPE) y mayor eficiencia en secuencias largas respecto a BERT clásico. Sobre esta base se añade una cabeza de clasificación de 77 clases y se afina de forma supervisada sobre PolyAI/banking77.
 
-El entrenamiento se realiza sobre `PolyAI/banking77`, un corpus de consultas de clientes bancarios con 77 etiquetas de intención. La model card menciona precisión mixta (bfloat16/fp16) durante el entrenamiento y una evaluación sobre splits de test "group-disjoint" para evitar fuga de datos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF/DPO (poco habituales en clasificación). Tampoco se detallan hiperparámetros, épocas o estrategia de augmentación.
+Según la model card, el entrenamiento se realizó con precisión mixta (bfloat16/fp16) durante 4 épocas. El autor declara que la evaluación se hizo sobre un split de test con separación por grupos (group-disjoint) para evitar fuga de datos, garantizando así una estimación de generalización fuera de distribución. No se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un encoder de clasificación). Tampoco se especifican hiperparámetros como learning rate, batch size o scheduler.
 
 ## Capacidades
 
-- Clasificación de texto en 77 clases de intención bancaria (por ejemplo, `transfer_fee_charged`, `activate_my_card`, `card_swallowed`).
-- Salida de etiqueta y puntuación de confianza por consulta, apta para umbrales de derivación a humano.
-- Integración con `transformers`, `sentence-transformers`, `peft` y pipelines estándar de Hugging Face.
-- Inferencia de alta velocidad: el autor declara 487,3 muestras/segundo en evaluación.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso: es un clasificador discriminativo, no un modelo generativo.
-- Capacidades multilingües: no documentadas; el dataset de entrenamiento es en inglés, por lo que el rendimiento en castellano no está garantizado.
+- Clasificación de texto en 77 intenciones bancarias finas (por ejemplo, transfer_fee_charged, activate_my_card, card_swallowed).
+- Salida de etiqueta con puntuación de confianza por consulta, apta para umbrales de enrutamiento.
+- Procesamiento de consultas de atención al cliente en lenguaje natural, incluidas preguntas con contexto financiero.
+- Integración con el pipeline text-classification de Hugging Face transformers.
+- Compatibilidad declarada con sentence-transformers, peft y accelerate.
+- Despliegue en ONNX Runtime, TorchScript y Triton Inference Server según la model card.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
+- Capacidades multilingües: no disponibles; el dataset de origen es en inglés.
 
 ## Casos de uso
 
-- Enrutamiento automático de tickets de soporte bancario: cada consulta entrante se clasifica en una de las 77 intenciones y se deriva al equipo o flujo correspondiente (tarjetas, transferencias, fraude, etc.), reduciendo el tiempo de triaje manual.
-- Chatbots y asistentes conversacionales financieros: el clasificador actúa como primer módulo de NLU que determina la intención del usuario antes de invocar la respuesta o el servicio adecuado.
-- Sistemas IVR y atención telefónica: transcripción de la consulta del cliente y clasificación en tiempo real para dirigir la llamada al agente especializado, aprovechando la baja latencia declarada.
-- Analítica de intenciones a gran escala: procesamiento por lotes de históricos de consultas para identificar los motivos de contacto más frecuentes y priorizar mejoras de producto o documentación.
-- Moderación y compliance: detección de consultas relacionadas con cargos, disputas o fraude para activar protocolos regulatorios o de escalado.
-- Microservicios de clasificación en producción: despliegue con ONNX Runtime, TensorRT o Text Embeddings Inference para inferencia sub-5 ms en CPU/GPU según el autor, integrándose en backends FastAPI o Triton.
+- Enrutamiento automático de tickets de soporte: el modelo clasifica cada consulta entrante en una de las 77 intenciones y la dirige al equipo adecuado; su latencia baja (declarada en torno a 487 muestras por segundo en el test) permite procesar colas grandes en tiempo real.
+- Chatbot bancario de primera línea: identifica la intención del usuario en cada turno para seleccionar el flujo de respuesta o el artículo de ayuda correspondiente, sin necesidad de un LLM generativo.
+- Análisis de transcripciones de call center: categoriza miles de interacciones para medir volumetría por tipo de consulta (tarjetas, transferencias, disputas) y priorizar mejoras de producto.
+- Triaje previo a un modelo generativo: usar el clasificador como primera etapa para decidir si se invoca un LLM mayor, reduciendo coste y latencia en producción.
+- Detección de consultas de alto riesgo: identificar intenciones como disputas o cargos no reconocidos para escalarlas a agentes humanos con prioridad.
+- Monitorización de calidad y compliance: etiquetar conversaciones para auditar que las respuestas cubren la intención real del cliente y detectar desviaciones.
+- Microservicio de clasificación en edge o CPU: al ser un encoder de 150M parámetros, puede servirse en contenedores ligeros sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (evaluación sobre el split de test oficial):
+Resultados declarados por el autor en el split de test oficial de PolyAI/banking77:
 
 | Metrica | Valor |
 |---|---|
-| Accuracy zero-shot del modelo base | 1,40 % |
-| Macro-F1 zero-shot del modelo base | 0,04 % |
-| Accuracy del modelo fine-tuned (test) | 95,40 % |
-| Macro-F1 del modelo fine-tuned (test) | 95,19 % |
-| Ganancia absoluta de accuracy | +94,00 % |
-| Loss en test | 0,1813 |
-| Clases de intención | 77 |
-| Throughput de evaluación | 487,3 muestras/s |
+| test_loss | 0.1813 |
+| test_accuracy | 0.9540 |
+| test_f1 | 0.9519 |
+| test_runtime | 2.0523 |
+| test_samples_per_second | 487.2540 |
+| test_steps_per_second | 7.7960 |
+| epoch | 4.0000 |
 
-No se han publicado en la información disponible comparaciones con otros modelos (por ejemplo, BERT-base fine-tuned sobre Banking77) ni resultados desglosados por clase.
+No se han publicado comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 0,3 GB de pesos (149,7 M de parámetros), más overhead de activaciones; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: RTX 3060/4060 o superiores para producción; A100/H100 no son necesarias para este tamaño, aunque pueden usarse para batch masivo.
-- Cabe en GPU consumer: sí, en cualquier GPU con 2 GB o más de VRAM; también es viable en CPU para cargas moderadas.
-- Opciones de despliegue: `transformers`, Text Embeddings Inference (TEI), ONNX Runtime, TensorRT, FastAPI, Triton Inference Server; el autor menciona compatibilidad con `sentence-transformers` y `peft`.
-- Latencia y throughput: el autor declara 487,3 muestras/s en evaluación y afirma inferencia sub-5 ms en CPU/GPU con ONNX/TensorRT, aunque estas cifras no están verificadas de forma independiente.
+- VRAM estimada para inferencia: en fp16, aproximadamente 0,3 GB de pesos (150M parámetros × 2 bytes) más activaciones; en fp32, alrededor de 0,6 GB. Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100 o H100 para lotes grandes; también funciona en CPU para volúmenes moderados.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 2 GB o más de VRAM; incluso en iGPU o CPU con ONNX Runtime.
+- Opciones de despliegue: pipeline text-classification de transformers, ONNX Runtime, TorchScript, Triton Inference Server, FastAPI con batching dinámico.
+- Latencia y throughput: el autor reporta 487,25 muestras por segundo y 7,80 pasos por segundo en el test; la latencia por muestra no se detalla, pero es coherente con un encoder de este tamaño (del orden de milisegundos en GPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Accuracy declarada |
 |---|---|---|---|---|---|
-| modernbert-banking77-intent | 149,7 M | no disponible (base hasta 8192) | Clasificación 77 intenciones bancarias | Apache 2.0 | Hugging Face |
-| answerdotai/ModernBERT-base | ~149 M | 8192 | Encoder base (sin fine-tuning de tarea) | Apache 2.0 | Hugging Face |
-| BERT-base fine-tuned en Banking77 (referencias de la comunidad) | ~110 M | 512 | Clasificación 77 intenciones | Apache 2.0 (BERT) | Hugging Face |
-| DistilBERT fine-tuned en Banking77 | ~66 M | 512 | Clasificación 77 intenciones | Apache 2.0 | Hugging Face |
+| modernbert-banking77-intent | 149,7M | no disponible (base: 8192) | Clasificación 77 intenciones | Apache 2.0 | 95,40 % |
+| answerdotai/ModernBERT-base (sin afinar) | 149,7M | 8192 | Base encoder | Apache 2.0 | no disponible |
+| BERT-base fine-tuned en banking77 (referencia habitual) | 110M | 512 | Clasificación 77 intenciones | Apache 2.0 | no disponible en la informacion |
 
-No se dispone en la información proporcionada de métricas comparativas de estos modelos alternativos sobre Banking77, por lo que la comparación se limita a parámetros, contexto y licencia.
+No se dispone de datos comparativos verificados con otros checkpoints afinados en banking77 dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo discriminativo: no genera texto ni mantiene conversaciones; solo asigna una etiqueta de entre 77 clases.
-- Entrenado sobre Banking77, un dataset en inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
-- Riesgo de sesgo heredado del dataset: las consultas de Banking77 no representan necesariamente la distribución real de todos los clientes ni de todos los mercados.
-- Riesgo de clasificación errónea en consultas ambiguas o fuera de distribución; se recomienda umbral de confianza y derivación a humano.
-- No se documentan cuantizaciones publicadas ni versiones GGUF/ONNX en el repo; habría que generarlas.
-- Aunque la licencia Apache 2.0 permite uso comercial, el autor no ofrece garantías ni soporte; verificar el cumplimiento de las condiciones del dataset Banking77 para uso comercial.
-- Las métricas (95,40 % accuracy, 487,3 muestras/s, sub-5 ms) son declaraciones del autor y no han sido verificadas de forma independiente.
-- El modelo se publicó en 2026-11-17 con 0 descargas y 1 like en el momento de la consulta: madurez y adopción comunitaria muy limitadas.
+- Entrenado sobre banking77, un dataset en inglés: el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- Solo clasifica entre 77 intenciones predefinidas; consultas fuera de ese conjunto recibirán una etiqueta forzada con posible baja confianza.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea en consultas ambiguas o con jerga no vista.
+- No se documentan sesgos específicos ni evaluación de equidad; conviene auditar el comportamiento por segmentos antes de producción.
+- La model card declara evaluación group-disjoint, pero no se publican detalles del split ni del proceso de selección de hiperparámetros.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El modelo es un encoder de clasificación: no debe usarse para generar respuestas ni para tareas de razonamiento o tool calling.
+- No se especifican limitaciones de longitud de entrada más allá del máximo del modelo base; secuencias muy largas pueden degradar la precisión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vennyvirtuoso/modernbert-banking77-intent
+- Modelo en Hugging Face: https://huggingface.co/vennyvirtuoso/modernbert-banking77-intent
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
 - Dataset: https://huggingface.co/datasets/PolyAI/banking77
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- ONNX Runtime: https://github.com/microsoft/onnxruntime
-- TensorRT: https://github.com/NVIDIA/TensorRT
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Documentación del pipeline de clasificación: https://huggingface.co/docs/transformers/main_classes/pipelines
+- ONNX Runtime: https://github.com/microsoft/onnxruntime
+- TorchScript: https://pytorch.org/docs/stable/jit.html
+- Triton Inference Server: https://github.com/triton-inference-server/server

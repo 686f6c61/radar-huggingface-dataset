@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 3881244016,
   "parameters_human": "3.88B",
@@ -49,31 +49,5 @@
   "renamed_to": "stancsz/Wrench-4B-Qwen3.6-8E-Experimental-Preview",
   "renamed_at": "2026-11-11T07:37:10.258Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "Google Переводчик – ваш личный переводчик в телефоне и …",
-      "url": "https://translate.google.com/intl/ru/about/",
-      "snippet": "Google Переводчик поможет вам понимать других и выражать себя на разных языках. Переводите живую речь, текст, …"
-    },
-    {
-      "title": "Google 번역: 휴대전화나 컴퓨터에서 만나는 나만의 통역사",
-      "url": "https://translate.google.com/intl/ko/about/",
-      "snippet": "Google 번역을 사용해 텍스트, 음성, 이미지, 문서, 웹사이트 등을 번역하는 방법을 알아보세요."
-    },
-    {
-      "title": "谷歌翻译 - 手机或计算机上的个人随身口译工具",
-      "url": "https://translate.google.com/intl/zh-CN/about/",
-      "snippet": "谷歌翻译助您了解世界，与不同语言的人士轻松交流。在各种设备上翻译文本、语音内容、图片、文档、网站和其他内容。"
-    },
-    {
-      "title": "Google Translate - Een persoonlijke tolk op je telefoon of computer",
-      "url": "https://translate.google.com/intl/nl/about/",
-      "snippet": "Meer informatie over hoe je tekst, spraak, afbeeldingen, documenten, websites en meer kunt vertalen met Google Translate."
-    }
-  ]
+  "sources": []
 }

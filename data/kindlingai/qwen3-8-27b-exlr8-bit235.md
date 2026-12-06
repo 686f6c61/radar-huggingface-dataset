@@ -2,111 +2,119 @@
 
 ## Resumen
 
-Qwen3.8-27B exlr8 (`bit235`) es una cuantización mixta de tipo trellis del modelo Qwen/Qwen3.8-27B, publicada por KindlingAI (kindlingai) con créditos a Albert Lee / BertholomusAI. El objetivo es hacer viable un modelo denso de 27.000 millones de parámetros con contexto completo de 262.144 tokens en Macs Apple Silicon con 24 GB de memoria unificada, usando una cuantización `exlr8-v4` PMCGX que promedia 2,350 bits por peso (bpw) en las 400 capas lineales densas.
+Qwen3.8-27B exlr8 (`bit235`) es una cuantizacion extrema del modelo Qwen/Qwen3.8-27B desarrollada por kindlingai, orientada especificamente a ejecutar un modelo multimodal de 27.000 millones de parametros en Macs con Apple Silicon de 24 GB de memoria unificada. Emplea una tecnica propietaria de cuantizacion en trellis denominada `exlr8-v4` con mezcla PMCGX de tipos `K2` y `K3`, alcanzando una media de 2,350 bits por peso (bpw) sobre las 400 capas lineales densas del modelo base.
 
-El paquete incluye los pesos densos cuantizados (7,33 GB), vocabulario y cabeza de salida (5,09 GB), un drafter MTP nativo de una capa (0,85 GB) para decodificación especulativa sin pérdida, y la torre de visión ViT BF16 de 27 capas (0,94 GB). La descarga total es de 14,21 GB con visión y 13,27 GB en modo solo texto.
+El resultado es un artefacto de 14,21 GB (vision incluida) que preserva la ventana de contexto nativa completa de 262.144 tokens, soporta cuatro slots concurrentes y mantiene decodificacion especulativa MTP (multi-token prediction) de una capa con paridad exacta token a token frente a la inferencia sin MTP. La torre de vision nativa de Qwen3.5 (ViT de 27 capas en BF16 con merger espacial 2x2) se incluye por defecto, de modo que el modelo sirve peticiones multimodales con `image_url` a traves del motor Tessera.
 
-La relevancia de esta ficha radica en que demuestra una receta concreta de cuantización extrema combinada con decodificación especulativa y caché KV en FP8 para servir un modelo multimodal de 27B con 262K de contexto en hardware de consumo, con métricas de calidad frente a BF16 publicadas (KLD 0,1216, perplejidad 5,7219, acuerdo top-1 del 83,51 %).
+La relevancia de esta ficha radica en que demuestra que un modelo denso de 27B con contexto de 256K y vision puede caber y funcionar en hardware de consumo de gama alta (un Mac mini M4 de 24 GB), algo que hasta hace poco requeria GPUs de datacenter. El precio a pagar es una tasa de generacion modesta (10-18 tok/s en decodificacion pura) y una fidelidad respecto a BF16 limitada (KLD 0,1216, acuerdo top-1 del 83,51%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3.8-27B) con torre de visión ViT de 27 capas y drafter MTP de 1 capa; cuantización trellis `exlr8-v4` PMCGX |
-| Parametros totales | 27B (modelo base); pesos cuantizados a 2,350 bpw promedio en 400 capas lineales densas |
+| Arquitectura | Transformer denso (Qwen3.5) con torre de vision ViT de 27 capas y drafter MTP de 1 capa |
+| Parametros totales | 27.000 millones (modelo base); cuantizado a 2,350 bpw medios |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Trellis mixta `K2`/`K3` (`bit235`: 165/400 matrices a K3, 235/400 a K2); cabeza `lm_head` en BF16 repackada a `int4_g32` en Metal; caché KV en FP8 |
-| Idiomas soportados | No disponible (la model card no detalla el listado; el modelo base Qwen3.8-27B es multilingüe) |
+| Tipos de cuantizacion | Trellis `exlr8-v4` PMCGX mixto `K2`/`K3` (165 matrices en K3, 235 en K2); cabeza `lm_head` en int4_g32 sobre Metal; KV cache en FP8 |
+| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base Qwen3.8-27B es multilingue, pero la model card no detalla la lista) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards `dense/exlr8-dense-000..063.safetensors`, `exlr8-vocab.safetensors`, `exlr8-extra-mtp.safetensors`, `exlr8-extra-vision.safetensors`) + manifiesto JSON y hashes SHA256 |
+| Formato de pesos | Safetensors (shards densos de 64 KiB alineados, vocab, MTP y vision separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Qwen3.8-27B denso, no un reentrenamiento: no se aportan datos sobre el corpus de entrenamiento original ni sobre fases de RLHF/DPO. La contribución técnica está en la cuantización `exlr8-v4` PMCGX, que asigna `K2` o `K3` a cada una de las 400 matrices lineales densas según la relación `(herr_k2 - herr_k3) / bytes`, es decir, priorizando precisión donde el error de cuantización a K2 es mayor por byte consumido. Los shards densos están alineados a 64 KiB y el `embed_tokens` no está atado a la cabeza de salida (untied), servido desde el `PleStore` del host.
+El modelo base es un transformer denso de 64 capas perteneciente a la familia Qwen3.5, con atencion 3D M-RoPE para el tratamiento multimodal y una torre de vision ViT de 27 capas en BF16 con merger espacial 2x2. Sobre esta base, kindlingai aplica una cuantizacion trellis de tipo `exlr8-v4` que asigna a cada una de las 400 matrices lineales densas un tipo `K2` o `K3` en funcion de la relacion entre la reduccion de error de reconstruccion (`herr_k2 - herr_k3`) y el coste en bytes, priorizando `K3` (mayor precision) en las 165 matrices mas sensibles y `K2` en las 235 restantes.
 
-Sobre el modelo base se añaden dos componentes: un drafter MTP (multi-token prediction) nativo de una capa que comparte la `lm_head` del modelo objetivo mediante un prefijo adaptativo `DraftVocab`, y la torre de visión nativa de Qwen3.5 (ViT BF16 de 27 capas con merger espacial 2×2). La decodificación especulativa MTP-7 es sin pérdida: la model card reporta paridad greedy del 100 % token a token frente a la ejecución sin MTP. El motor de inferencia es `tesserax` (KindlingAI Tessera), que exige la versión v0.4.16 o superior para cargar la torre de visión.
+El artefacto incluye un drafter MTP nativo de una capa (0,85 GB) que comparte la `lm_head` del modelo objetivo mediante un prefijo adaptativo `DraftVocab`, lo que permite decodificacion especulativa sin duplicar el vocabulario. Los embeddings de tokens estan destados (untied) y se sirven desde el host `PleStore`, mientras que la cabeza de salida se repackea en carga a `int4_g32` sobre Metal. La model card no detalla el volumen de tokens de entrenamiento ni la composicion del dataset del modelo base, ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original Qwen/Qwen3.8-27B y no se reproduce aqui.
+
+La innovacion tecnica destacable es la combinacion de cuantizacion trellis agresiva (2,350 bpw) con un pipeline de inferencia 100% en la ruta rapida de Metal (cero operaciones en fallback), cache KV paginada en FP8 y decodificacion especulativa adaptativa (`--spec-adaptive`). Segun la model card, la paridad codiciosa entre MTP y no-MTP es del 100% exacto token a token.
 
 ## Capacidades
 
-- Generación de texto en prosa, código (Python), matemáticas y JSON estructurado, con modos directo y de razonamiento (thinking).
-- Decodificación especulativa nativa MTP-7 con paridad exacta respecto a la generación sin drafter.
-- Visión multimodal: localización espacial, OCR de gráficos y razonamiento sobre múltiples imágenes, mediante la torre ViT Qwen3.5 y M-RoPE 3D.
-- Soporte de contexto largo de hasta 262.144 tokens con caché KV paginada en FP8.
-- Servicio concurrente con 4 slots y hasta 512 filas de batch (`--max-batch-rows 512`).
-- Capacidades multilingües heredadas del modelo base (la model card no detalla el listado de idiomas; se reporta throughput específico para CJK).
-- Integración con la API de chat multimodal de OpenAI (`image_url`) a través de `tesserax`.
+- Generacion de texto en prosa, codigo (Python), matematicas y JSON estructurado.
+- Modo de razonamiento extendido (thinking) con suite de QA propia que reporta 10/10 en thinking y 9/10 en directo.
+- Vision multimodal nativa: localizacion espacial exacta, OCR de graficos y razonamiento sobre multiples imagenes, servida via peticiones `image_url` compatibles con la API de chat de OpenAI.
+- Decodificacion especulativa MTP-7 adaptativa con paridad exacta frente a inferencia estandar.
+- Soporte de contexto largo de hasta 262.144 tokens con cuatro slots concurrentes.
+- Capacidad multilingue: la model card reporta throughput en CJK (11,91 tok/s), lo que confirma manejo de chino/japones/coreano, aunque no se detalla la lista completa de idiomas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la model card, aunque el modo thinking y el contexto largo lo habilitan tecnicamente.
 
 ## Casos de uso
 
-- Asistente de código local en Mac: el modelo alcanza 15,27–18,74 tok/s en Python, entre 3,0× y más rápido que sin MTP, lo que permite autocompletado y generación de funciones en un portátil o mini de 24 GB sin GPU dedicada.
-- Análisis de documentos largos: con 262.144 tokens de contexto se pueden procesar contratos, informes o bases de código completas en una sola pasada, manteniendo el contexto íntegro gracias a la caché KV en FP8.
-- Extracción de datos estructurados: la generación de JSON estructurado a 18,62 tok/s lo hace adecuado para pipelines de parsing de facturas, currículos o tickets hacia esquemas definidos.
-- Razonamiento matemático asistido: 16,53 tok/s en tareas de matemáticas y suite de QA en modo thinking con 10/10 de acierto, útil para tutoría o verificación de cálculos paso a paso.
-- Procesamiento multimodal de capturas y gráficos: la torre de visión permite OCR de gráficos y localización espacial exacta, aplicable a digitalización de tablas, revisión de dashboards o accesibilidad de imágenes.
-- Servicio multiusuario en un solo equipo: con 4 slots concurrentes y 21,63–24,34 tok/s agregados en cargas mixtas, puede atender a un pequeño equipo de desarrollo o investigación desde una única máquina de 24 GB.
-- Prototipado de agentes con tool calling: el formato de chat de Qwen y el soporte de contexto largo permiten encadenar llamadas a herramientas y razonamiento multi-paso en local antes de desplegar en infraestructura mayor.
+- Asistente de codigo en local sobre Mac: el modelo alcanza 15,27-18,74 tok/s en Python (3,0x respecto a no-MTP), lo que lo hace viable para autocompletado, generacion de funciones y revision de parches en un Mac mini M4 de 24 GB sin GPU dedicada.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto se pueden ingerir contratos, informes o libros completos en una sola pasada para resumen, extraccion de entidades o QA sobre el documento.
+- Analisis de graficos y capturas: la torre de vision con OCR de graficos y localizacion espacial exacta permite extraer tablas y datos de imagenes de dashboards o papers.
+- Generacion de JSON estructurado para pipelines: a 18,62 tok/s en JSON estructurado, es adecuado para tareas de extraccion y formateo en flujos de automatizacion locales.
+- Razonamiento matematico asistido: 16,53 tok/s en tareas de matematicas y modo thinking con 10/10 en la suite de QA permiten usarlo como tutor o verificador de calculos.
+- Servicio multiusuario ligero: con cuatro slots concurrentes y 21,63 tok/s agregados en prosa (N=4), puede atender a un pequeno equipo en una estacion de trabajo Apple Silicon.
+- Prototipado multimodal sin nube: al incluir vision y contexto largo en 14,21 GB de descarga, sirve para experimentar con modelos multimodales en entornos con requisitos de privacidad o sin conectividad.
 
 ## Benchmarks y rendimiento
 
 Calidad frente a BF16 (datos de la model card):
 
-| Métrica | `bit235` + cabeza `int4_g32` |
+| Metrica | `bit235` + cabeza `int4_g32` |
 |---|---:|
 | KLD vs BF16 | 0,1216 |
 | Perplejidad | 5,7219 |
-| Acuerdo top-1 | 83,51 % |
-| Suite QA directa / thinking | 9/10 directa, 10/10 thinking |
-| Paridad greedy MTP vs sin MTP | 100 % de coincidencia exacta token a token |
+| Acuerdo top-1 | 83,51% |
+| Suite QA directa / thinking | 9/10 directo, 10/10 thinking |
+| Paridad codiciosa MTP vs no-MTP | 100% exacto token a token |
 
-Throughput en Apple M4 Mac mini de 24 GB (contexto 262.144, 4 slots, MTP-7 adaptativo):
+Rendimiento en Mac mini M4 de 24 GB (contexto 262.144, 4 slots, KV FP8, MTP-7):
 
-| Carga | Rendimiento |
+| Carga de trabajo | Throughput |
 |---|---:|
-| Prosa en solitario (4 categorías) | 10,36–12,17 tok/s |
-| CJK en solitario | 11,91 tok/s |
-| Código Python en solitario | 15,27–18,74 tok/s (3,0× vs sin MTP) |
-| Matemáticas en solitario | 16,53 tok/s |
+| Prosa en solitario (caliente) | 10,36 - 12,17 tok/s |
+| CJK en solitario (caliente) | 11,91 tok/s |
+| Codigo Python en solitario | 15,27 - 18,74 tok/s (3,0x vs no-MTP) |
+| Matematicas en solitario | 16,53 tok/s |
 | JSON estructurado en solitario | 18,62 tok/s |
-| QA thinking (mediana) | 12,69 tok/s (rango 10,74–15,15) |
+| QA thinking (mediana) | 12,69 tok/s (10,74 - 15,15) |
 | Prosa concurrente N=1/2/3/4 | 10,73 / 16,23 / 20,46 / 21,63 tok/s |
-| Mixta concurrente N=2/3/4 | 18,24 / 23,67 / 24,34 tok/s |
+| Mixto concurrente N=2/3/4 | 18,24 / 23,67 / 24,34 tok/s |
+| Huella de memoria en vivo (con vision / solo texto) | 12 GB / 10 GB (0 OOM) |
+| `tesserax size` estatico (262K ctx, 4 slots, texto + MTP) | fits: true (18,92 GB <= 19,07 GB) |
 
-Memoria: 12 GB en uso con visión y 10 GB en modo texto, sin OOM. Verificación estática de `tesserax size` con 262K de contexto y 4 slots: 18,92 GB frente a 19,07 GB disponibles (`fits: true`).
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Objetivo: Macs Apple Silicon con 24 GB de memoria unificada (`iogpu.wired_limit_mb=0`, working set Metal de 17,76 GiB). El caso medido es un Mac mini M4 de 24 GB.
-- VRAM/memoria estimada: 12 GB en uso con visión y 10 GB en modo texto; el paquete completo ocupa 14,21 GB en disco.
-- GPU recomendadas: Apple Silicon de 24 GB o superior (M4 y familia). No hay datos de despliegue en GPU NVIDIA en la información disponible.
-- Cabe en GPU de consumo: sí, en Apple Silicon de 24 GB; no se reporta soporte para GPUs de consumo NVIDIA.
-- Opciones de despliegue: `tesserax` v0.4.16 o superior (motor Tessera). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 10,36–18,74 tok/s en solitario según carga y 21,63–24,34 tok/s agregados con 4 slots concurrentes.
+- Memoria unificada: disenado para Macs Apple Silicon de 24 GB (`iogpu.wired_limit_mb=0`, conjunto de trabajo Metal de 17,76 GiB). Huella en vivo de 12 GB con vision y 10 GB solo texto.
+- GPU recomendadas: Apple M4 (validado en Mac mini M4 de 24 GB); cualquier Mac Apple Silicon con al menos 24 GB de memoria unificada deberia poder ejecutarlo, aunque no se han publicado pruebas en M1/M2/M3 ni en configuraciones de 32/64 GB.
+- GPU de consumo x86 (RTX 4090, etc.): no disponible; el formato trellis y el motor Tessera estan orientados a Metal, no se documenta soporte CUDA.
+- Opciones de despliegue: exclusivamente el motor `tesserax` v0.4.16 o superior (repositorio kindlingai/tessera). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificacion pura de 10,36 a 18,74 tok/s segun carga; agregado concurrente de hasta 24,34 tok/s con 4 slots en carga mixta.
+- Almacenamiento: descarga total de 14,21 GB con vision; 13,27 GB solo texto + MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen3.8-27B exlr8 `bit235` (este) | 27B densos, 2,350 bpw | 262.144 | Apache 2.0 | Hugging Face, motor `tesserax` | Cuantización para Apple Silicon de 24 GB con visión y MTP |
-| Qwen/Qwen3.8-27B (BF16) | 27B densos | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base sin cuantizar; requiere más memoria que 24 GB |
-| Alternativas de 27B cuantizadas para Apple Silicon | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
+| kindlingai/qwen3.8-27b-exlr8-bit235 | 27B densos | 262.144 | Trellis 2,350 bpw | Apache 2.0 | Apple Silicon 24 GB |
+| Qwen/Qwen3.8-27B (base) | 27B densos | 262.144 | BF16 | Apache 2.0 | GPUs de datacenter (A100/H100) |
+| Alternativas de 27B en GGUF Q4 | ~27B | Variable | ~4-5 bpw | Segun modelo | GPU consumer 16-24 GB VRAM |
+
+La comparativa con otros modelos de la misma categoria (por ejemplo, variantes GGUF de 27B en Q4_K_M) no esta disponible en la informacion proporcionada: no se han publicado datos de rendimiento cruzado ni de calidad frente a esos formatos. La unica comparacion documentada es frente al modelo base en BF16, resumida en la tabla de calidad de la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un motor específico: requiere `tesserax` v0.4.16 o superior; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- La descarga integrada del Hub (`--model hf:...`) omite los ficheros de la torre de visión en v0.4.16; es necesario usar `hf download` para obtener la funcionalidad multimodal.
-- La cuantización a 2,350 bpw introduce degradación medible: KLD de 0,1216, perplejidad de 5,7219 y acuerdo top-1 del 83,51 % frente a BF16. No es equivalente al modelo original en precisión.
-- Riesgo de alucinación inherente al modelo base; no se aportan evaluaciones específicas de sesgo ni de robustez.
-- La model card no detalla el listado de idiomas soportados ni evaluaciones por idioma; solo se reporta throughput en CJK.
-- El rendimiento está medido exclusivamente en Apple Silicon; no hay datos de latencia o throughput en GPUs NVIDIA o AMD.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen3.8-27B y de las dependencias del motor `tesserax`.
-- El modelo fue creado y actualizado el 30 de noviembre de 2026; conviene comprobar si existen revisiones posteriores del manifiesto o del motor.
+- Fidelidad reducida: KLD de 0,1216 y acuerdo top-1 del 83,51% frente a BF16 implican que aproximadamente 1 de cada 6 tokens predichos difiere del modelo original; no es apto para tareas que exijan paridad exacta con BF16.
+- Perplejidad de 5,7219, superior a la del modelo base, lo que se traduce en mayor riesgo de degradacion en generaciones largas o dominios alejados de la distribucion de entrenamiento.
+- Riesgo de alucinacion: no se documentan evaluaciones de veracidad ni de calibracion; el modo thinking puede mitigarlo parcialmente pero no lo elimina.
+- Dependencia de un motor propietario: requiere `tesserax` v0.4.16+, un runtime especifico de Apple Silicon; no hay soporte documentado para CUDA, ROCm ni otros backends.
+- Limitacion de plataforma: validado unicamente en Mac mini M4 de 24 GB; el rendimiento en otros chips Apple o en configuraciones de memoria distintas no esta publicado.
+- Idiomas: la model card no detalla la lista de idiomas soportados; solo se confirma throughput en CJK. El rendimiento en castellano no esta medido.
+- Tool calling y uso agentico: no se documenta soporte explicito de function calling ni de razonamiento multi-paso con herramientas, lo que limita su uso en pipelines agenticos sin validacion previa.
+- Licencia Apache 2.0 permisiva para uso comercial, pero el modelo base Qwen3.8-27B debe verificarse por separado; la model card no incluye terminos adicionales del autor de la cuantizacion.
+- Bug conocido: la carga integrada via `--model hf:...` en `tesserax` v0.4.16 omite los ficheros de la torre de vision; es necesario descargar con `hf download` para obtener multimodalidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kindlingai/qwen3.8-27b-exlr8-bit235
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Motor Tessera (KindlingAI): https://github.com/kindlingai/tessera
-- Pull request de soporte de visión: https://github.com/kindlingai/tessera/pull/1377
+- Repositorio del motor Tessera: https://github.com/kindlingai/tessera
+- Pull request de soporte de vision: https://github.com/kindlingai/tessera/pull/1377
+- Perfil del autor de la cuantizacion (Albert Lee / BertholomusAI): no disponible como enlace directo en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

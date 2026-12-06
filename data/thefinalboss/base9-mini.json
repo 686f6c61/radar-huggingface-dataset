@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "thefinalboss/Base9-Mini",
+  "slug": "thefinalboss-base9-mini",
+  "author": "thefinalboss",
+  "url": "https://huggingface.co/thefinalboss/Base9-Mini",
+  "created_at": "2026-12-06T10:05:29.000Z",
+  "updated_at": "2026-12-06T10:15:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": [
+    "gguf",
+    "base-9",
+    "llama-cpp",
+    "text-generation",
+    "en",
+    "fr",
+    "base_model:microsoft/Phi-4-mini-instruct",
+    "base_model:quantized:microsoft/Phi-4-mini-instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9842688,
+  "parameters_human": "9.8M",
+  "storage_bytes": 2100468937,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": "microsoft/Phi-4-mini-instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

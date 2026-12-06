@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "awais22/hunar-qwen2.5-3b-career",
+  "renamed_at": "2026-12-06T06:31:45.261Z",
   "benchmarks": [],
   "sources": []
 }

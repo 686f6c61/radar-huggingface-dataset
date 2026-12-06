@@ -2,50 +2,51 @@
 
 ## Resumen
 
-gulliver-1.0 es un adaptador LoRA de tipo QLoRA (rango 8) desarrollado por Metalloid Labs sobre el modelo base Qwen3.8-27B, orientado a la generación de prosa literaria condicionada por autor. No se trata de un checkpoint independiente de 27B, sino de un adaptador PEFT que debe cargarse junto al modelo base. Su objetivo es la continuación de texto con estilo de autor: dado un prefijo y una etiqueta de autor, el modelo genera prosa imitando la voz de uno de los 21 autores victorianos y decimonónicos incluidos en el corpus.
+gulliver-1.0 es un adaptador LoRA de estilo literario desarrollado por Metalloid Labs sobre el modelo base Qwen3.8-27B. No se trata de un checkpoint independiente de 27B, sino de un adaptador PEFT de rango 8 entrenado mediante QLoRA que se carga sobre el modelo base para condicionar la generacion de prosa literaria segun el autor seleccionado. El objetivo declarado es la prediccion del siguiente token condicionada por etiqueta de autor sobre un corpus de prosa literaria en ingles, no el ajuste por instrucciones.
 
-El adaptador se entrenó sobre un subconjunto curado del corpus Gutenberg/books de AllenAI Dolma v1_7, con 38.349.312 tokens de entrenamiento y 5.868.066 de validación, repartidos en 357 y 48 registros respectivamente. La selección pasó por un proceso de atribución de autoría, limpieza determinista y agrupación para reducir fugas entre particiones. El checkpoint publicado corresponde al paso 1.183, tras una época completa de entrenamiento sobre cuatro GPU NVIDIA L40S.
+El adaptador cubre 21 autores de la literatura anglosajona del siglo XIX y principios del XX, desde Jane Austen y Charles Dickens hasta Herman Melville, Arthur Conan Doyle o H. G. Wells. El corpus de entrenamiento procede exclusivamente de la porcion de libros de AllenAI Dolma v1_7, con 38.349.312 tokens de entrenamiento repartidos en 357 registros fuente y 5.868.066 tokens de evaluacion en 48 registros. La revision del checkpoint publicado corresponde al paso 1.183, tras una epoca completa de entrenamiento sobre cuatro GPU NVIDIA L40S.
 
-Es relevante como experimento de adaptación de estilo sobre un modelo grande: demuestra cómo un adaptador de bajo rango puede especializar un modelo de 27B en un dominio estilístico concreto con un coste de entrenamiento moderado. No es un asistente de escritura instruido ni un modelo conversacional; su uso previsto es la continuación literaria y la escritura original con control de estilo.
+El modelo es relevante como experimento de adaptacion de estilo sobre un modelo grande contemporaneo, pero conviene subrayar que sus capacidades de asistente de escritura no estan establecidas: el autor lo describe explicitamente como un experimento de preentrenamiento continuado y adaptacion de estilo, no como un asistente afinado por instrucciones. La originalidad y la fidelidad al estilo de cada autor no han sido verificadas mediante evaluacion sistematica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (QLoRA, rango 8) sobre transformer Qwen3.8-27B |
-| Parametros totales | No disponible (adaptador; el base es 27B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.8-27B; rango 8, QLoRA |
+| Parametros totales | No disponible para el adaptador (el base Qwen3.8-27B tiene 27B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del base Qwen3.8-27B) |
-| Tipos de cuantizacion | No disponible (adaptador en safetensors; cuantizacion del base segun despliegue) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen3.8-27B) |
+| Tipos de cuantizacion | QLoRA durante entrenamiento; cuantizaciones del base no especificadas |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 entrenado con QLoRA sobre Qwen3.8-27B, con revisión fijada del base y del tokenizador (`1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`). El objetivo de entrenamiento es predicción del siguiente token condicionada por autor: cada ejemplo incluye una etiqueta de autor como prefijo, y los tokens de ese prefijo se enmascaran en la pérdida (219.835 tokens de prefijo enmascarados), con 357 objetivos EOS. El entrenamiento se ejecutó en cuatro NVIDIA L40S.
+El adaptador se entrena con QLoRA de rango 8 sobre Qwen3.8-27B, con la revision del tokenizer y del base fijada en `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`. El objetivo es prediccion del siguiente token condicionada por etiqueta de autor: cada ejemplo antepone un prefijo de autor (219.835 tokens enmascarados en total) seguido del texto de prosa, con 357 objetivos EOS. Los totales de tokens se calculan con el tokenizer de Qwen fijado y `add_special_tokens=False`, y los 44.217.378 tokens de contenido excluyen el sobrecoste de prefijos y EOS.
 
-El corpus procede exclusivamente de la porción Gutenberg/books de AllenAI Dolma v1_7 (revisión `7f48140530a023e9ea4c5cfb141160922727d4d3`), con 55.434 IDs únicos cribados, 507 candidatos auditados y 475 registros atribuidos retenidos tras descartar 32 por problemas de atribución o integridad. Se excluyeron 70 registros con límites editoriales dudosos, quedando 405 registros que se agruparon en 376 grupos de partición, con un split estratificado por autor de 357 registros de entrenamiento y 48 de evaluación. La limpieza fue determinista y conservadora: eliminación de envoltorios de Gutenberg, normalización de saltos de línea y reparación de cortes de párrafo, sin reescritura por LLM ni modernización. Los totales de tokens (44.217.378 de contenido) usan el tokenizador Qwen fijado con `add_special_tokens=False`.
+El corpus procede exclusivamente de los shards `books-0000`, `books-0001` y `books-0002` de Dolma v1_7 (revision `7f48140530a023e9ea4c5cfb141160922727d4d3`). El proceso de seleccion partio de 55.434 identificadores unicos, exigio evidencia de catalogo/titulo, byline de apertura explicito y concordancia entre titulo del texto y atribucion propuesta; se auditaron 507 candidatos y se retuvieron 475 registros atribuidos tras poner en cuarentena 32 por problemas de atribucion o integridad. Se excluyeron 70 registros con limites editoriales inciertos, quedando 405 registros que cubren los 21 autores. Tras agrupar titulos y volumenes relacionados y detectar pasajes compartidos, se generaron 376 grupos de split y se aplico un split agrupado y estratificado por autor: 357 registros de entrenamiento y 48 de evaluacion. La limpieza fue determinista y conservadora: se eliminaron envoltorios de Gutenberg y artefactos de produccion, se normalizaron finales de linea y se reparo el ajuste duro de linea dentro de parrafo, preservando ortografia, puntuacion, dialogos y formato. No hubo reescritura ni modernizacion por LLM.
 
 ## Capacidades
 
-- Generación de prosa literaria en inglés condicionada por autor, con 21 voces disponibles (Austen, Eliot, Dickens, Trollope, Hardy, las hermanas Brontë, James, Wharton, Twain, Melville, Hawthorne, Poe, Conan Doyle, Stevenson, Wells, Conrad, London, Wilde y Swift).
-- Continuación de texto a partir de un prefijo, con control de estilo mediante etiqueta de autor.
-- Escritura original en estilo de época, aunque la fidelidad estilística y la originalidad no se han evaluado sistemáticamente.
-- Capacidades del modelo base Qwen3.8-27B heredadas por el adaptador (no documentadas en la información disponible para este adaptador).
-- No es un modelo instruido: no hay soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
-- Sin capacidades de visión, audio ni modo thinking documentadas.
-- Multilingüe: no; solo inglés.
+- Continuacion de prosa literaria en ingles condicionada por etiqueta de autor entre 21 voces disponibles.
+- Generacion de texto de estilo decimonono y de principios del siglo XX (novela, relato, ensayo y prosa breve).
+- Adaptacion de estilo mediante preentrenamiento continuado, no ajuste por instrucciones.
+- Etiquetas de autor soportadas: Jane Austen, George Eliot, Charles Dickens, Anthony Trollope, Thomas Hardy, Charlotte Bronte, Emily Bronte, Anne Bronte, Henry James, Edith Wharton, Mark Twain, Herman Melville, Nathaniel Hawthorne, Edgar Allan Poe, Arthur Conan Doyle, Robert Louis Stevenson, H. G. Wells, Joseph Conrad, Jack London, Oscar Wilde y Jonathan Swift.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Generación de prosa de época para ficción histórica: el adaptador permite continuar escenas en el registro de un autor concreto (por ejemplo, Dickens o Hardy) partiendo de un prefijo, útil para autores que quieran explorar voces del siglo XIX.
-- Prototipado de estilo en edición literaria: un editor puede generar variantes de un pasaje en distintas voces para comparar registros y decidir el tono de una obra.
-- Creación de contenido derivado y pastiche declarado: generación de textos de homenaje o ejercicios de estilo claramente atribuidos, aprovechando la condición por autor.
-- Investigación en adaptación de estilo: el adaptador sirve como caso de estudio reproducible de QLoRA rango 8 sobre un modelo de 27B con corpus pequeño y curado.
-- Generación de datos sintéticos estilísticos: producción de corpus etiquetados por autor para entrenar clasificadores de estilo o evaluar detectores de imitación.
-- Docencia y talleres de escritura: ejercicios de imitación controlada donde el alumno compara su texto con la continuación generada en la voz de un autor de referencia.
-- Experimentación con prompts largos: al heredar el contexto del base Qwen3.8-27B, permite continuaciones sobre prefijos extensos (longitud exacta no disponible).
+- Generacion de prosa de estilo victoriano para talleres literarios: el adaptador permite continuar un fragmento con la etiqueta del autor deseado, de modo que un taller pueda comparar variantes de estilo sobre un mismo pasaje de partida.
+- Prototipado de ficcion historica ambientada en el siglo XIX: escritores que necesiten calibrar registro, ritmo y sintaxis de la epoca pueden usar el adaptador para producir borradores y luego reescribir manualmente.
+- Experimentacion academica en adaptacion de estilo: investigadores que estudien transferencia de estilo autoral pueden comparar el comportamiento del adaptador entre los 21 autores y analizar hasta que punto la etiqueta condiciona la salida.
+- Generacion de dialogos de epoca para guiones o narrativa interactiva: la preservacion de dialogo y puntuacion en el corpus permite obtener intercambios con registro coherente con la etiqueta de autor seleccionada.
+- Creacion de material de lectura sintetico para evaluacion de modelos de estilo: el adaptador puede generar pasajes etiquetados por autor que sirvan como conjunto de prueba controlado en estudios de deteccion de estilo.
+- Ejercicios de pastiche controlado en docencia literaria: profesores pueden generar continuaciones etiquetadas y pedir al alumnado que identifique rasgos estilisticos, usando el adaptador como generador de ejemplos.
+- Exploracion de corpus y aumentacion de datos: equipos que necesiten ampliar un corpus de prosa de una determinada voz pueden generar fragmentos etiquetados y filtrarlos posteriormente con criterios humanos.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,2 GB (repo safetensors); requiere cargar el base Qwen3.8-27B, cuyo peso en precisión completa ronda decenas de GB (cifra exacta no disponible).
-- VRAM estimada: depende de la cuantización del base; en 4 bits el base de 27B requiere aproximadamente 14-16 GB solo para pesos, más overhead de activaciones y KV cache.
-- GPU recomendadas: NVIDIA L40S (la usada en entrenamiento), A100 40/80 GB, H100; en consumer, RTX 4090 (24 GB) puede alojar el base en 4 bits con contexto moderado.
-- Despliegue: PEFT sobre transformers; compatible con vLLM y TGI si se fusiona el adaptador o se carga como módulo LoRA (soporte exacto no documentado); llama.cpp/Ollama requerirían conversión a GGUF del base fusionado.
-- Latencia y throughput: no disponibles.
+- El adaptador en si ocupa 0,2 GB en el repositorio; el coste real lo determina el modelo base Qwen3.8-27B.
+- VRAM estimada para inferencia del base en BF16: en torno a 54 GB solo para pesos, mas overhead de activaciones y cache KV; no disponible una cifra oficial del autor.
+- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o varias L40S (el entrenamiento se hizo en cuatro L40S).
+- En GPU de consumo: el base de 27B no cabe en BF16 en tarjetas de 24 GB; requeriria cuantizacion agresiva (por ejemplo, 4 bits) y aun asi el margen es ajustado. No disponible confirmacion del autor sobre cuantizaciones soportadas del adaptador.
+- Opciones de despliegue: carga del adaptador con PEFT sobre el base; el base puede servirse con vLLM, TGI o llama.cpp si se convierte a los formatos correspondientes, aunque la informacion no confirma compatibilidad del adaptador con esos runners.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gulliver-1.0 | Adaptador LoRA sobre 27B | No disponible | Prosa literaria condicionada por autor | Apache 2.0 | Hugging Face (adaptador) |
-| Qwen3.8-27B (base) | 27B | No disponible | Modelo general | No disponible en la informacion | Hugging Face |
-| Alternativas de adaptación de estilo | No disponible | No disponible | No disponible | No disponible | No disponible |
+| gulliver-1.0 | Adaptador LoRA sobre 27B | No disponible | Prosa literaria condicionada por autor (21 voces) | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B (base) | 27B | No disponible | Modelo generalista | No disponible en la informacion | Hugging Face |
+| Adaptadores LoRA de estilo genericos | Variable | Heredado del base | Estilo sin condicionamiento por autor | Variable | Hugging Face |
 
-No se dispone de información sobre adaptadores comparables de estilo literario en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre gulliver-1.0 y alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un asistente instruido: no sigue instrucciones complejas ni mantiene conversaciones; su uso previsto es la continuación de prosa.
-- La originalidad y la fidelidad al estilo de autor no se han establecido mediante evaluación sistemática.
-- Riesgo de reproducción de pasajes del corpus de entrenamiento; la desduplicación por agrupación no es exhaustiva y persisten solapamientos dentro del split de entrenamiento.
-- Anne y Emily Brontë solo tienen un registro cada una y únicamente en entrenamiento, sin evaluación independiente retenida.
-- A pesar del nombre, *Gulliver's Travels* no forma parte del corpus aceptado; los registros de Swift son otros cuatro títulos.
-- Solo inglés; sin soporte multilingüe documentado.
-- Licencia Apache 2.0 permite uso comercial, pero deben tenerse en cuenta las implicaciones de derechos de autor sobre las obras de origen del corpus (Gutenberg/Dolma) al generar texto derivado.
-- Sesgos de época: el corpus victoriano y decimonónico puede reflejar sesgos culturales, de género y raciales propios de las obras originales.
-- No hay datos de benchmarks, latencia ni contexto máximo específicos del adaptador.
+- No es un asistente de escritura afinado por instrucciones; el modo de uso previsto es la continuacion condicionada por autor, no el dialogo instruccional.
+- La originalidad y la fidelidad al estilo de cada autor no han sido establecidas mediante evaluacion sistematica; el propio autor lo advierte.
+- Solo se declara soporte de ingles; no hay evidencia de comportamiento en otros idiomas.
+- Anne y Emily Bronte cuentan con un unico registro aceptado cada una y solo en entrenamiento, por lo que no existe evaluacion independiente de esas voces.
+- El agrupamiento reduce el riesgo de fuga, pero no es una deduplicacion difusa exhaustiva; no se han eliminado todos los pasajes solapados dentro del split de entrenamiento.
+- Pese al nombre, *Gulliver's Travels* no forma parte del corpus aceptado; los cuatro registros de Swift son *A Modest Proposal*, *A Tale of a Tub*, *Three Prayers and Sermons* y *The Battle of the Books, and other Short Pieces*.
+- Riesgo de alucinacion y de deriva estilistica fuera de la ventana de contexto del base; no disponible una evaluacion cuantitativa.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B tiene su propia licencia que debe verificarse por separado antes de un despliegue en produccion.
+- No se incluyen corpus de entrenamiento, estado del optimizador ni registros operativos privados, lo que limita la reproducibilidad exacta del entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/metalloidlabs/gulliver-1.0
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Dataset Dolma: https://huggingface.co/datasets/allenai/dolma
-- Distribución de datos Dolma v1_7 (books): https://olmo-data.org/dolma-v1_7/books/
-- Organización Metalloid Labs: https://huggingface.co/metalloidlabs
+- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Organizacion Metalloid Labs: https://huggingface.co/metalloidlabs
+- Dataset AllenAI Dolma: https://huggingface.co/datasets/allenai/dolma
+- Distribucion de datos Dolma v1_7 (shards books): https://olmo-data.org/dolma-v1_7/books/

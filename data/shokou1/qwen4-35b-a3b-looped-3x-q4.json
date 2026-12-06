@@ -5,7 +5,7 @@
   "author": "Shokou1",
   "url": "https://huggingface.co/Shokou1/Qwen4-35B-A3B-Looped-3x-Q4",
   "created_at": "2026-12-04T06:43:37.000Z",
-  "updated_at": "2026-12-05T04:56:54.000Z",
+  "updated_at": "2026-12-06T03:58:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,8 +42,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 2,
-  "downloads_30d": 0,
+  "likes": 3,
+  "downloads_30d": 344,
   "trending_score": 0,
   "parameters": 55518065792,
   "parameters_human": "55.52B",
@@ -60,8 +60,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Shokou1/LOOPED-Qwen4-35B-A3B-3X-Q4_K_M",
-  "renamed_at": "2026-12-05T05:20:51.861Z",
+  "renamed_to": "Shokou1/Looped-Qwen4-35B-A3B-3x-q4",
+  "renamed_at": "2026-12-06T05:15:16.131Z",
   "benchmarks": [],
   "sources": []
 }

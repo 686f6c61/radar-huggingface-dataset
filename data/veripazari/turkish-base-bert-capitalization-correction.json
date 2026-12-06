@@ -5,7 +5,7 @@
   "author": "veripazari",
   "url": "https://huggingface.co/veripazari/turkish-base-bert-capitalization-correction",
   "created_at": "2026-12-04T20:13:55.000Z",
-  "updated_at": "2026-12-04T20:13:57.000Z",
+  "updated_at": "2026-12-06T10:05:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": 110029059,
   "parameters_human": "110.0M",

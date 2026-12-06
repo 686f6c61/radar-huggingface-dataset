@@ -54,11 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "google mail",
-      "url": "https://mail.google.com/mail?hl=de",
-      "snippet": "We would like to show you a description here but the site won’t allow us."
-    }
-  ]
+  "sources": []
 }

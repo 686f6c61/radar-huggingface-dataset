@@ -2,96 +2,109 @@
 
 ## Resumen
 
-Depth Anything 3 Small Multi-View Core ML es una conversión a Core ML del modelo Depth Anything 3 Small (DA3-SMALL) de ByteDance, publicada por el desarrollador shu223. A diferencia de otras conversiones disponibles en el Hub, esta conserva la ruta multivista del modelo original: recibe dos o tres fotografías junto con sus poses de cámara (por ejemplo, obtenidas de ARKit) y devuelve un mapa de profundidad y otro de confianza por cada vista, además de la pose estimada. La profundidad de todas las vistas sale en un marco consistente, lo que permite fusionarla en una malla o nube de puntos y escalarla a metros con las poses de entrada.
+Depth Anything 3 Small Multi-View Core ML es una conversión a Core ML del modelo Depth Anything 3 Small (DA3-SMALL) de ByteDance, realizada por el desarrollador independiente shu223. El modelo original es un estimador de profundidad monocular y multivista basado en transformer con condicionamiento por pose de cámara; esta versión conserva la ruta multivista y de condicionamiento por pose, de modo que acepta dos o tres imágenes junto con sus poses (por ejemplo, obtenidas de ARKit) y devuelve un mapa de profundidad y un mapa de confianza por vista, además de la pose estimada, todo en un marco métrico consistente.
 
-El modelo base DA3-SMALL tiene 0,08 mil millones de parámetros y combina un backbone DINOv2 ViT-S/14 con una cabeza DualDPT. Esta conversión reescribe el grafo para ejecutarse en el Neural Engine del iPhone: la atención entre vistas se calcula por cortes (slices), la cabeza de profundidad y el tamaño de entrada se modifican para ganar velocidad, y los pesos se mantienen en FP16. El paquete ocupa 0,2 GB en total, con ficheros individuales de 72 a 87 MB.
+La relevancia de esta ficha está en que traslada un modelo de investigación a inferencia totalmente local en el Neural Engine de Apple, con latencias de decenas a centenas de milisegundos en iPhone. El grafo se ha reescrito para el dispositivo: la atención entre vistas se calcula por sectores (slices) y la cabeza de profundidad y el tamaño de entrada se han modificado para ganar velocidad, manteniendo los pesos originales en FP16. El paquete pesa 72-87 MB según variante y requiere iOS 17 o 18.
 
-Su relevancia es práctica: permite reconstrucción 3D y escaneo en dispositivo sin conexión, con latencias de 91 ms en un iPhone 17 Pro y 183 ms en un iPhone 12 Pro para la variante recomendada de 3 vistas a 392 × 392. La licencia Apache 2.0 facilita su integración en aplicaciones comerciales.
+El modelo resuelve un problema concreto: reconstrucción 3D y escaneo en el dispositivo sin depender de la nube, fusionando las profundidades de varias vistas en una malla o nube de puntos. Frente a la otra conversión Core ML disponible en el Hub, que procesa una imagen cada vez, esta mantiene la geometría multivista, lo que permite coherencia entre vistas y escala métrica a partir de las poses.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con backbone DINOv2 ViT-S/14 y cabeza DualDPT; ruta multivista condicionada por pose |
-| Parametros totales | 0,08 mil millones (80 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de 2 o 3 vistas de 392 × 392 o 504 × 504) |
-| Tipos de cuantizacion | FP16 (pesos originales); conversión Core ML |
+| Arquitectura | Transformer de estimación de profundidad multivista con condicionamiento por pose de cámara (Depth Anything 3 Small), convertido a Core ML |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (entrada de 2 o 3 vistas a 392 × 392 o 504 × 504 píxeles) |
+| Tipos de cuantización | FP16 (pesos originales); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML `.mlpackage` / `.mlmodelc` |
-| Pipeline | depth-estimation |
+| Formato de pesos | Core ML (`.mlpackage`, con `weight.bin` interno) |
 | Modelo base | depth-anything/DA3-SMALL |
-| Tamano del repositorio | 0,2 GB |
-| Requisitos minimos | iOS 17 (variante 504 sin cortes) / iOS 18 (resto) |
+| Tamaño del repositorio | 0,2 GB |
+| Entrada | 2 o 3 imágenes + poses de cámara (p. ej. ARKit) |
+| Salida | Mapa de profundidad y mapa de confianza por vista + pose estimada |
+| Requisito mínimo | iOS 17 (variante 504 sin optimizar) / iOS 18 (resto) |
+| Descargas / likes | 79 / 1 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Depth Anything 3 Small: un transformer de visión con backbone DINOv2 ViT-S/14 y una cabeza DualDPT que produce profundidad y confianza. La innovación de DA3 frente a versiones anteriores es la ruta multivista condicionada por pose: el modelo procesa simultáneamente varias vistas, inyecta las poses de cámara como condicionamiento y genera profundidad en un marco de referencia común, lo que permite fusionar las predicciones sin estimar escalas relativas entre vistas.
+El modelo base DA3-SMALL es un transformer de estimación de profundidad que, en su ruta multivista, procesa conjuntamente varias imágenes y sus poses de cámara para producir profundidades en un marco común. La conversión a Core ML conserva los pesos originales en FP16 y reescribe el grafo para el Neural Engine: la atención entre vistas se ejecuta en 8 sectores (variantes `fast` a 392) o en 16 sectores (variante `504-sliced`), y en las variantes `fast` se sustituye además la cabeza de profundidad y se reduce la entrada a 392 × 392. La variante `504-sliced` solo reordena operaciones y comparte `weight.bin` con la conversión plana, con una diferencia de profundidad media de 0,03-0,05 % respecto al modelo PyTorch original en un Mac.
 
-Esta conversión no reentrena el modelo: parte de los pesos originales en FP16 y reescribe el grafo para Core ML. Los cambios incluyen atención entre vistas calculada por cortes (8 cortes para 3 vistas a 392, 16 cortes para 504), rediseño de la cabeza de profundidad y ajuste del tamaño de entrada. La variante `504-sliced` mantiene exactamente el mismo `weight.bin` que la conversión plana y solo reordena operaciones, con una diferencia de profundidad media de 0,03–0,05 % frente al modelo PyTorch original en Mac. Las variantes `fast` sacrifican algo de precisión en bordes de objetos a cambio de velocidad (la salida de pose no cambia). No se dispone de información sobre el dataset de entrenamiento original ni sobre si hubo RLHF o DPO, ya que es un modelo de visión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La innovación técnica destacable de esta ficha no está en el entrenamiento sino en la ingeniería de despliegue: troceado de la atención para evitar fallos del Neural Engine (una atención a 504 con 16 sectores no retorna en el iPhone 17 Pro si se aplica a 2 vistas, y una a 392 con 16 sectores tampoco, de ahí la elección de 2 vistas a 392 y 3 vistas a 392 en 8 sectores), y versionado del modelo en los metadatos de Core ML para permitir actualizaciones controladas desde la app.
 
 ## Capacidades
 
-- Estimación de profundidad multivista con 2 o 3 imágenes de entrada en una sola inferencia.
-- Condicionamiento por pose de cámara: acepta extrínsecos (mundo-a-cámara normalizados) e intrínsecos como entrada.
-- Salida de mapa de profundidad y mapa de confianza por cada vista, en un marco consistente entre vistas.
-- Estimación de pose de cámara a partir de las imágenes.
-- Fusión de profundidad en malla (TSDF) o nube de puntos, con escala métrica derivada de las poses de entrada.
-- Integración con ARKit para obtener poses en dispositivos iOS.
-- Ejecución en dispositivo en el Neural Engine de Apple (iPhone y Apple Silicon).
-- No soporta texto, tool calling, agentes ni capacidades multilingües: es un modelo puramente visual.
+- Estimación de profundidad multivista con 2 o 3 imágenes de entrada y salida coherente entre vistas en un único marco geométrico.
+- Condicionamiento por pose de cámara: acepta poses externas (ARKit) y también estima la pose, lo que permite escala métrica a partir de las poses suministradas.
+- Generación de mapas de confianza por vista, útiles para filtrar píxeles poco fiables antes de fusionar.
+- Fusión a malla o nube de puntos: las profundidades de todas las vistas salen en el mismo sistema de referencia.
+- Inferencia totalmente local en el Neural Engine de Apple, sin conexión a red.
+- Ejecución en iOS 17/18 y en Apple Silicon; pensado para iPhone 12 Pro y iPhone 17 Pro como dispositivos de referencia.
+- No soporta tool calling, agentes ni procesamiento de lenguaje: es un modelo puramente visual.
+- No se documentan capacidades multilingües ni modos de razonamiento.
 
 ## Casos de uso
 
-- Escaneo 3D con ARKit en iPhone: la variante `3views-392-fast` está pensada para capturar varias vistas con poses de ARKit y fusionar la profundidad en una malla TSDF en tiempo real; el autor reporta 270–293 ms por inferencia en un iPhone 12 Pro dentro de una app de escaneo que además construye la malla en GPU.
-- Reconstrucción de nubes de puntos: con 2 o 3 fotos y sus poses, la profundidad consistente entre vistas permite generar una nube de puntos directamente, sin alinear escalas manualmente.
-- Digitalización de objetos y espacios: captura de un objeto desde varios ángulos para obtener geometría aproximada en el dispositivo, sin subir imágenes a un servidor.
-- Realidad aumentada: estimación de profundidad por fotograma para oclusión y colocación de objetos virtuales, con latencias de 53,6–54,6 ms en la variante de 2 vistas en iPhone 17 Pro.
-- Aplicaciones de fotografía computacional: generación de mapas de profundidad para efectos de desenfoque o recorte que requieran coherencia entre varias tomas de la misma escena.
-- Procesamiento offline y privado: al ejecutarse íntegramente en el Neural Engine, es adecuado para aplicaciones donde las imágenes no pueden salir del dispositivo (salud, industria, documentación de campo).
-- Prototipado en Apple Silicon: las variantes Core ML pueden ejecutarse en Mac para validar la integración antes de desplegar en iPhone.
+- Escaneo 3D con ARKit en iPhone: la variante recomendada `DA3-Small-3views-392-fast` se integra en una app de escaneo que captura tres vistas con sus poses y fusiona las profundidades en una malla TSDF; el autor reporta 270-293 ms por inferencia en un iPhone 12 Pro dentro de una app de escaneo con malla TSDF en GPU.
+- Reconstrucción de nube de puntos en el dispositivo: al compartir marco las vistas, las profundidades se pueden proyectar con las poses y convertir a metros sin postproceso en servidor.
+- Escaneo de interiores y objetos para AR: la coherencia métrica entre vistas permite alinear la reconstrucción con el mundo real usando las poses de ARKit.
+- Digitalización de patrimonio o documentación de campo: captura de 2-3 fotos con poses y generación de geometría in situ, sin subir imágenes a la nube por privacidad.
+- Previsualización rápida de profundidad en apps de fotografía computacional: la variante `2views-392-fast` ofrece 53,6-54,6 ms por inferencia en iPhone 17 Pro, adecuada para retroalimentación en tiempo real.
+- Control de calidad de reconstrucción: el mapa de confianza por vista permite descartar regiones con bordes de objeto poco fiables antes de fusionar.
+- Prototipado en Apple Silicon: las variantes `504-sliced` reproducen la salida del modelo PyTorch original con una diferencia media de 0,03-0,05 %, útil para validar pipelines antes de pasar a dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de visión. Sí se han publicado mediciones de latencia en dispositivo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de profundidad y no de lenguaje. Sí se documentan métricas de latencia y memoria en dispositivo:
 
 | Dispositivo | Comparación | Condición | Resultado |
 |---|---|---|---|
 | iPhone 17 Pro (A19 Pro) | `3views-504-sliced` → `3views-392-fast` | Imágenes fijas, build Debug | 224 → 91 ms |
 | iPhone 12 Pro (A14) | `3views-504-sliced` → `3views-392-fast` | Imágenes fijas, build Debug | 579,5 → 183,4 ms |
-| iPhone 17 Pro (A19 Pro) | `2views-392-fast` | Imágenes fijas, build Debug | 53,6–54,6 ms |
+| iPhone 17 Pro (A19 Pro) | `2views-392-fast` | Imágenes fijas, build Debug | 53,6-54,6 ms |
 | iPhone 17 Pro (A19 Pro) | `3views-504` → `3views-504-sliced` | Release, ARKit, a mano, 120 s desde estado térmico nominal | 464,3 → 310,5 ms; memoria de app 1.121 → 762 MB |
 | iPhone 12 Pro (A14) | `3views-504` → `3views-504-sliced` | Release, ARKit, a mano, 1 min | 774 → 566 ms; memoria del Neural Engine 760 → 367 MB |
-| iPhone 12 Pro (A14) | `3views-392-fast` | App de escaneo con malla TSDF en GPU, Debug, a mano 1–2 min, estado térmico serio | 270–293 ms por inferencia; memoria de app 330–356 MB |
+| iPhone 12 Pro (A14) | `3views-392-fast` | App de escaneo con malla TSDF en GPU, Debug, a mano 1-2 min, estado térmico serio | 270-293 ms por inferencia; memoria de app 330-356 MB |
 
-Precisión relativa: la variante `504-sliced` presenta una diferencia de profundidad media de 0,03–0,05 % frente al modelo PyTorch original en Mac. Con poses de ARKit, la escala métrica de los ficheros de 392 difiere de la del fichero `504-sliced` en una mediana del 2,6 % (3 vistas) y del 4,5 % (2 vistas).
+Precisión relativa: con poses de ARKit, la escala métrica de los ficheros a 392 difiere de la del `504-sliced` en una mediana del 2,6 % (3 vistas) y del 4,5 % (2 vistas). Las variantes `fast` sacrifican algo de precisión en bordes de objeto (la salida de pose no cambia).
+
+## Requisitos de hardware
+
+- Inferencia pensada para el Neural Engine de Apple: iPhone con A14 (iPhone 12 Pro) o superior; referencia en A19 Pro (iPhone 17 Pro).
+- Memoria de app observada: 330-356 MB en un iPhone 12 Pro con la variante `3views-392-fast` dentro de una app de escaneo; 762 MB en iPhone 17 Pro con `3views-504-sliced`.
+- Memoria del Neural Engine: 367 MB en iPhone 12 Pro con `3views-504-sliced` (frente a 760 MB sin trocear).
+- No se documentan requisitos de VRAM para GPU de escritorio; el modelo está orientado a Core ML en Apple Silicon y dispositivos iOS.
+- Opciones de despliegue: Core ML en iOS 17/18 y en Apple Silicon; descarga mediante `hf download` del `.mlpackage`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia: 53,6-54,6 ms (2 vistas, 392, iPhone 17 Pro) hasta 566 ms (3 vistas, 504 troceado, iPhone 12 Pro en condiciones ARKit).
+- Advertencia de carga: la primera compilación del modelo para el Neural Engine puede tardar de uno a varios minutos en un iPhone 12 Pro; las cargas posteriores son rápidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Vistas | Entrada | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Depth-Anything-3-Small-MultiView-CoreML (este) | 80 M | 2 o 3 | 392 × 392 o 504 × 504 | Core ML | Apache 2.0 | Ruta multivista con poses; latencias de 91–566 ms en iPhone |
-| mlboydaisuke/Depth-Anything-3-Small-CoreML | 80 M | 1 | no disponible | Core ML | no disponible | Primera conversión pública de DA3 a Core ML; una imagen por inferencia |
-| depth-anything-small (Core ML, vía coreml-examples) | no disponible | 1 | configurable | Core ML | no disponible | Conversión de Depth Anything v1; solo profundidad monocular |
-| depth-anything-v2-small (Core ML, vía coreml-examples) | no disponible | 1 | configurable | Core ML | no disponible | Conversión de Depth Anything v2; solo profundidad monocular |
+| Modelo | Vistas | Entrada | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| shu223/Depth-Anything-3-Small-MultiView-CoreML (esta ficha) | 2 o 3 | 392 × 392 o 504 × 504 | Core ML FP16 | Apache 2.0 | Hugging Face, iOS 17/18 |
+| mlboydaisuke/Depth-Anything-3-Small-CoreML | 1 | no disponible | Core ML | no disponible | Hugging Face (a noviembre de 2026) |
+| depth-anything/DA3-SMALL (original) | multivista | 504 × 504 nativo | PyTorch | Apache 2.0 (según modelo base) | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos entre estas variantes más allá de las diferencias de profundidad y escala métrica reportadas por el autor (0,03-0,05 % frente a PyTorch en Mac; 2,6 % y 4,5 % de desviación de escala métrica de las variantes `fast` frente a `504-sliced`). La comparación con otros estimadores de profundidad (p. ej. MiDaS, Depth Anything V2) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las variantes `fast` degradan ligeramente la profundidad y la confianza, sobre todo en bordes de objetos; la salida de pose no se ve afectada.
-- Con poses de ARKit, la escala métrica de los ficheros de 392 difiere de la del `504-sliced` en una mediana del 2,6 % (3 vistas) y del 4,5 % (2 vistas), lo que puede acumular error en fusiones a gran escala.
-- La primera carga compila el modelo para el Neural Engine y puede tardar de uno a varios minutos en un iPhone 12 Pro.
-- Ciertas combinaciones no funcionan en el Neural Engine del iPhone 17 Pro: un fichero de 2 vistas a 504 cortado en 16 y un fichero de 3 vistas a 392 cortado en 16 no completan la primera inferencia; por eso el autor publica 2 vistas a 392 y 3 vistas a 392 con 8 cortes.
-- El modelo solo admite 2 o 3 vistas por inferencia; no está pensado para secuencias largas ni para muchas vistas simultáneas.
-- Es un modelo de visión: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- No se han publicado evaluaciones de sesgo ni de robustez frente a escenas difíciles (superficies reflectantes, texturas repetitivas, iluminación extrema).
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base DA3-SMALL y de los pesos originales.
-- Las mediciones de latencia proceden de dos dispositivos y condiciones heterogéneas; no deben extrapolarse sin validación en el hardware objetivo.
+- Modelo puramente visual: no procesa texto, no soporta tool calling ni agentes; no debe evaluarse con benchmarks de lenguaje.
+- Las variantes `fast` degradan ligeramente la profundidad y la confianza, sobre todo en bordes de objeto, y desvían la escala métrica un 2,6 % (3 vistas) y un 4,5 % (2 vistas) respecto a `504-sliced`.
+- Restricciones del Neural Engine: ciertas combinaciones de vistas, resolución y número de sectores no retornan (2 vistas a 504 con 16 sectores y 3 vistas a 392 con 16 sectores fallan en iPhone 17 Pro); hay que ceñirse a las variantes publicadas.
+- Primera carga lenta por compilación del modelo para el Neural Engine (de uno a varios minutos en iPhone 12 Pro).
+- Estado térmico: en sesiones largas de escaneo el dispositivo entra en estado térmico serio y la latencia sube (270-293 ms en iPhone 12 Pro con malla TSDF en GPU).
+- Solo se han medido dos dispositivos (iPhone 12 Pro e iPhone 17 Pro); el rendimiento en otros modelos de iPhone o en Apple Silicon no está documentado.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base DA3-SMALL y de los datos de entrenamiento originales, no detallados aquí.
+- No se documentan sesgos, tasas de alucinación (no aplica a un modelo de profundidad) ni comportamiento en idiomas; la ausencia de información no implica ausencia de limitaciones.
+- El versionado del modelo se gestiona por metadatos (`versionString`); una app debe comparar la versión descargada con `models.json` para actualizar, ya que el nombre de fichero no cambia.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/shu223/Depth-Anything-3-Small-MultiView-CoreML)
-- [Modelo base DA3-SMALL](https://huggingface.co/depth-anything/DA3-SMALL)
-- [Conversión Core ML monocular de DA3 (mlboydaisuke)](https://huggingface.co/mlboydaisuke/Depth-Anything-3-Small-CoreML)
-- [Tutorial de conversión Depth Anything a Core ML (huggingface/coreml-examples)](https://github.com/huggingface/coreml-examples/blob/main/tutorials/depth-anything-coreml-guide.ipynb)
-- [Paper de Depth Anything 3 (arXiv:2511.10647)](https://arxiv.org/abs/2511.10647)
+- Modelo en Hugging Face: https://huggingface.co/shu223/Depth-Anything-3-Small-MultiView-CoreML
+- Modelo base DA3-SMALL: https://huggingface.co/depth-anything/DA3-SMALL
+- Conversión Core ML alternativa (monovista): https://huggingface.co/mlboydaisuke/Depth-Anything-3-Small-CoreML
+- Paper de referencia (arXiv:2511.10647): https://arxiv.org/abs/2511.10647
+- Ficheros del repositorio (carpeta `models/`): https://huggingface.co/shu223/Depth-Anything-3-Small-MultiView-CoreML/tree/main/models

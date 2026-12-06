@@ -2,122 +2,127 @@
 
 ## Resumen
 
-`phelipescript/ddsd-ptbr-albertina-sem-correcao` es un clasificador binario de texto en portugués brasileño para detección de habla dirigida a dispositivos (DDSD, *device-directed speech detection*). Distingue entre **DD** (frases dirigidas a un asistente de voz) y **NDD** (cualquier otra habla). El modelo se construye mediante *fine-tuning* del encoder `PORTULAN/albertina-100m-portuguese-ptbr-encoder` sobre el corpus `phelipescript/ddsd-ptbr-corpus`, en su configuración `sem_correcao`.
+El modelo `phelipescript/ddsd-ptbr-albertina-sem-correcao` es un clasificador de texto en portugues de Brasil disenado para la tarea de deteccion de habla dirigida a dispositivos (device-directed speech detection, DDSD): distinguir si una frase va dirigida a un asistente de voz (clase DD) o es cualquier otra intervencion (clase NDD). Lo desarrolla el usuario de Hugging Face phelipescript como parte de un trabajo de fin de carrera, y se apoya en el encoder `PORTULAN/albertina-100m-portuguese-ptbr-encoder` de 139,2 millones de parametros reales.
 
-El modelo es explícitamente un **modelo de control** y no está pensado para uso en producción. Su propósito es servir de referencia en un trabajo de fin de carrera para medir el efecto de la corrección del sesgo de longitud: en el corpus sin corregir, el tamaño de la frase predice por sí solo la clase con un AUC de 0,86. Publicado con licencia MIT y pesos en safetensors, cuenta con 139.193.858 parámetros y una longitud máxima de entrada de 128 tokens.
+La particularidad de esta variante es que se publica explicitamente como modelo de control, no como modelo de uso. Se entrena sobre la configuracion `sem_correcao` del corpus, en la que la longitud de la frase correlaciona con la etiqueta hasta el punto de que el tamano por si solo predice la clase con un AUC de 0,86. Su proposito es servir de referencia para medir, en el TCC del autor, cuanto del rendimiento aparente se debe a ese atajo espurio y cuanto a senal linguistica real.
 
-Su relevancia es metodológica: permite cuantificar cuánto del rendimiento aparente de un clasificador DDSD se debe a atajos espurios (longitud de la frase) y no a señal acústica o lingüística real. El modelo corregido asociado, `phelipescript/ddsd-ptbr-albertina`, es el recomendado para cualquier uso real.
+Es relevante ahora porque documenta con numeros un problema clasico en la construccion de clasificadores de voz: el sesgo de longitud del enunciado. Frente al modelo corregido de la misma familia, este control cae del 98,0% al 92,0% de exactitud en el test sin atajo y dispara las falsas activaciones en transcripciones reales del 5,4% al 22,0%. La ficha, por tanto, debe leerse como una pieza metodologica reproducible, no como un componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo DeBERTa (familia Albertina PT-BR), clasificación de secuencias con cabeza binaria |
-| Parametros totales | 139.193.858 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento e inferencia) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | portugués (variante brasileña, `pt`) |
+| Arquitectura | Transformer encoder (familia DeBERTa, base Albertina-100m) para clasificacion de secuencias |
+| Parametros totales | 139.193.858 (139,2 M en los pesos; el "100m" del nombre base cuenta solo el codificador sin embeddings) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128 tokens (max_length de entrenamiento y ejemplo de inferencia) |
+| Tipos de cuantizacion | No disponible (el repo solo publica safetensors en fp32) |
+| Idiomas soportados | Portugues de Brasil (pt) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors |
+| Clases de salida | 2: DD (habla dirigida al dispositivo) y NDD (cualquier otra habla) |
+| Umbral de decision | 0,49 (campo `config.decision_threshold`) |
+| Tamano del repo | 0,6 GB |
+| Libreria | transformers |
+| Pipeline | text-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de la familia BERT/DeBERTa, concretamente la versión Albertina PT-BR de 100M (el nombre "100m" cuenta solo el codificador, sin las embeddings; los pesos reales suman 139,2 millones de parámetros). Sobre el encoder se añade una cabeza de clasificación binaria `AutoModelForSequenceClassification` con dos etiquetas: DD y NDD. La entrada se trunca a 128 tokens y se normaliza antes de tokenizar: eliminación de diacríticos (NFKD sin marcas combinantes), conversión a minúsculas y sustitución de puntuación y símbolos por espacios, colapsando espacios múltiples.
+La arquitectura es un encoder transformer de la familia DeBERTa, heredado del modelo base Albertina-100m-portuguese-ptbr-encoder, con una cabeza de clasificacion de dos clases sobre la representacion del token de agregacion. El entrenamiento parte de ese checkpoint preentrenado y aplica un ajuste fino supervisado con la receta del autor: tasa de aprendizaje 2e-5, lote 32, hasta 4 epocas, secuencias de hasta 128 tokens, calentamiento del 10%, dropout 0,1, weight decay 0,01, planificador lineal y precision mixta en fp32. Se ejecuto sobre una Apple M5 con GPU via MPS y 16 GB de memoria unificada, con un tiempo total de 2 h 44 min, semilla unica 42 y parada temprana con paciencia 2. El checkpoint publicado es el paso 11.644 (epoca 4 de 4), el de mayor F1 macro en validacion.
 
-El entrenamiento usa la configuración `sem_correcao` del corpus `phelipescript/ddsd-ptbr-corpus`: 93.144 frases de entrenamiento (46.573 DD y 46.571 NDD) y 11.664 de validación (5.833 DD y 5.831 NDD), con balanceo 1:1 global y no por franja de longitud. Hiperparámetros: tasa de aprendizaje 2e-5, lote 32, hasta 4 épocas, hasta 128 tokens, calentamiento del 10%, dropout 0,1, weight decay 0,01, planificador lineal y precisión mixta fp32. Semilla única 42. El checkpoint seleccionado es el paso 11.644 (época 4 de 4), el de mayor F1 macro en validación, con parada temprana de paciencia 2. El umbral de decisión se fija en 0,49, elegido por maximización de F1 macro en validación sobre una rejilla de 0,005 a 0,995 con paso 0,005. El entrenamiento se ejecutó en una Apple M5 (GPU vía MPS, 16 GB de memoria unificada) durante 2 h 44 min. No se documenta RLHF, DPO ni decodificación especulativa; es un clasificador supervisado estándar.
+Los datos proceden de la configuracion `sem_correcao` del corpus `phelipescript/ddsd-ptbr-corpus`: 93.144 frases de entrenamiento (46.573 DD y 46.571 NDD) y 11.664 de validacion (5.833 DD y 5.831 NDD), con balanceo 1:1 global en lugar de balanceo por tramos de longitud. Esa decision es precisamente la que introduce el atajo: al no estratificar por longitud, el tamano de la frase queda correlacionado con la etiqueta. El umbral de decision se selecciono maximizando el F1 macro sobre la validacion en una rejilla de 0,005 a 0,995 con paso 0,005, lo que dio 0,49. No se documenta RLHF ni DPO; es un ajuste fino supervisado convencional con normalizacion de texto fija (sin acentos, en minusculas, puntuacion y simbolos convertidos en espacio).
 
 ## Capacidades
 
-- Clasificación binaria de texto: asigna una probabilidad de pertenencia a la clase DD frente a NDD.
-- Detección de habla dirigida a dispositivos en portugués brasileño (frases como "Abre o navegador e procura a previsão do tempo").
-- Salida calibrada con umbral configurable (`config.decision_threshold` = 0,49); el `pipeline` de `transformers` decide por argmax (equivalente a 0,5), lo que no es el modo previsto.
-- Normalización de texto integrada en el flujo de uso (sin acentos, minúsculas, puntuación como separador).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo *thinking*.
-- Capacidad multilingüe limitada al portugués brasileño; no se documenta rendimiento en otras variantes del portugués ni en otras lenguas.
+- Clasificacion binaria de enunciados en portugues de Brasil: DD frente a NDD.
+- Deteccion de habla dirigida a un asistente de voz a partir de una unica frase de hasta 128 tokens.
+- Salida de probabilidad calibrada por softmax, con umbral de decision ajustado a 0,49 en lugar del argmax por defecto.
+- Normalizacion de texto integrada en el flujo de inferencia (minusculas, sin diacriticos, puntuacion como separador).
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agentico.
+- No tiene modo thinking, vision ni audio; es un clasificador de texto puro.
+- Multilingue limitado: solo portugues de Brasil; no se ha entrenado ni evaluado en otras lenguas.
+- No genera texto: la cabeza de clasificacion devuelve dos logits.
 
 ## Casos de uso
 
-- **Reproducción de resultados académicos**: el modelo existe para replicar la comparación de tesis entre corpus con y sin corrección del sesgo de longitud; se usaría cargando los pesos y evaluando sobre el conjunto de test `com_correcao` con el umbral 0,49.
-- **Auditoría de sesgos en datasets de DDSD**: sirve para medir cuánto del rendimiento de un clasificador proviene del atajo de longitud de frase (AUC 0,86 del propio corpus), comparando sus métricas con las del modelo corregido.
-- **Línea base (baseline) en experimentos de detección de *wake words* semánticas**: útil como referencia inferior frente a la que medir mejoras de arquitectura o de datos.
-- **Análisis de falsas activaciones en transcripciones conversacionales**: permite cuantificar el porcentaje de activaciones espurias sobre corpus como CORAA, NURC-SP y TAGARELA (22,0 % global en este modelo).
-- **Estudio del efecto del umbral de decisión**: al tener un umbral calibrado distinto de 0,5, se puede analizar la sensibilidad de la precisión y del recall al mover el umbral en tareas de activación por voz.
-- **Docencia en evaluación de clasificadores**: ejemplo práctico de cómo un dataset desbalanceado por longitud infla métricas y de cómo detectarlo mediante análisis por franjas de tamaño de frase.
-- **Validación de pipelines de preprocesado**: comprobar que la función de normalización (NFKD, minúsculas, puntuación a espacio) se aplica correctamente antes de la tokenización, dado que el modelo se entrenó con ese preprocesado exacto.
+- Reproduccion metodologica de un TCC: el modelo sirve para replicar la comparacion entre corpus con y sin correccion del sesgo de longitud, midiendo la diferencia de exactitud (92,01% frente a 98,00%) y de falsas activaciones (22,0% frente a 5,4%). Es su unico uso previsto por el autor.
+- Auditoria de sesgos en datasets de voz: al ser un control entrenado sobre datos con atajo, permite cuantificar cuanto del rendimiento de un clasificador DDSD proviene de la longitud del enunciado y no del contenido lexico.
+- Docencia en evaluacion de modelos: sirve como ejemplo practico de por que el balanceo global 1:1 no elimina la correlacion con variables confusoras, y de como un AUC de 0,86 en una variable trivial contamina el resultado final.
+- Prueba de conceptos de deteccion de wake-word textual: con la normalizacion y el umbral adecuados puede clasificar frases cortas en portugues, aunque con una tasa de falsos positivos del 22,0% en conversacion espontanea que lo desaconseja fuera de laboratorio.
+- Analisis de transcripciones CORAA, NURC-SP y TAGARELA: el modelo se uso para medir falsas activaciones por tramos de longitud (83,3% en frases de 2 palabras, 75,7% en 3, 50,0% en 4, 33,2% en 5), lo que ilustra el efecto del atajo en frases cortas.
+- Referencia negativa en pipelines de evaluacion: puede integrarse en un banco de pruebas que compare clasificadores candidatos contra un control conocido, verificando que el modelo corregido supera sistematicamente al no corregido en el test sin atajo.
+- No se recomienda su uso en produccion: el propio autor lo declara modelo de control y remite a `phelipescript/ddsd-ptbr-albertina` para cualquier despliegue real.
 
 ## Benchmarks y rendimiento
 
-Test `com_correcao` (11.616 frases; ninguna presente en el entrenamiento de este modelo, ya que los 9.527 textos en común se retiraron del corpus sin corrección antes del balanceo):
+Test `com_correcao` (11.616 frases sin el atajo del tamano, ninguna presente en el entrenamiento de este modelo):
 
-| Métrica | Este modelo (sem correção) | Albertina con corrección |
+| Metrica | Este modelo (control) | Albertina con correccion |
 |---|---|---|
-| Acurácia | 92,01 % | 98,00 % |
+| Exactitud | 92,01% | 98,00% |
 | F1 macro | 0,9199 | 0,9800 |
 | ROC-AUC | 0,9692 | 0,9971 |
-| EER | 8,78 % | 2,10 % |
+| EER | 8,78% | 2,10% |
 
-Test del propio corpus sin corrección (11.630 frases, con el atajo de longitud presente): accuracy 98,65 %, valor inflado por el atajo.
+Test del propio corpus `sem_correcao` (11.630 frases, con el atajo del tamano): exactitud del 98,65%, valor inflado por la correlacion entre longitud y etiqueta.
 
-Falsas activaciones sobre transcripciones reales (todas las frases son NDD, de modo que toda activación es falsa):
+Falsas activaciones en transcripciones reales (todas las frases son NDD, de modo que toda activacion es falsa):
 
-| Corpus | Frases | Este modelo | Albertina con corrección |
+| Corpus | Frases | Este modelo | Albertina con correccion |
 |---|---|---|---|
-| CORAA | 1.000 | 28,1 % | 3,5 % |
-| NURC-SP | 1.000 | 16,2 % | 5,3 % |
-| TAGARELA | 912 | 21,7 % | 7,5 % |
-| **Total** | **2.912** | **22,0 %** | **5,4 %** |
+| CORAA | 1.000 | 28,1% | 3,5% |
+| NURC-SP | 1.000 | 16,2% | 5,3% |
+| TAGARELA | 912 | 21,7% | 7,5% |
+| Total | 2.912 | 22,0% | 5,4% |
 
 Falsas activaciones por longitud de frase:
 
-| Palabras | Frases | Este modelo | Albertina con corrección |
+| Palabras | Frases | Este modelo | Albertina con correccion |
 |---|---|---|---|
-| 2 | 144 | 83,3 % | 9,7 % |
-| 3 | 210 | 75,7 % | 8,1 % |
-| 4 | 266 | 50,0 % | 1,5 % |
-| 5 | 226 | 33,2 % | 3,1 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible.
+| 2 | 144 | 83,3% | 9,7% |
+| 3 | 210 | 75,7% | 8,1% |
+| 4 | 266 | 50,0% | 1,5% |
+| 5 | 226 | 33,2% | 3,1% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,56 GB para los pesos (139,2 M de parámetros × 4 bytes), más activaciones y overhead del runtime; en la práctica cabe en cualquier GPU con 2 GB o más.
-- En fp16/bf16: alrededor de 0,28 GB de pesos; cuantización a int8 reduciría a ~0,14 GB, aunque no se publican variantes cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo se entrenó en Apple M5 con MPS y 16 GB unificados, lo que da una idea de la escala.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090, e incluso en CPU con latencias aceptables para clasificación de frases cortas.
-- Opciones de despliegue: `transformers` (referencia), `optimum`/ONNX Runtime, TorchScript; `vLLM` y `llama.cpp` no están documentados para este modelo y no se recomiendan sin validación previa.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (139 M de parámetros y 128 tokens máximos), se espera un throughput alto en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,56 GB solo para pesos (139,2 M de parametros), mas activaciones y overhead del runtime; en la practica cabe en cualquier GPU con 2 GB o mas.
+- En fp16 o bf16 el peso baja a unos 0,28 GB, aunque el repo no publica pesos en esos formatos.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el autor entreno y ejecuto en una Apple M5 con 16 GB de memoria unificada via MPS. Tambien funciona en CPU sin problema por el reducido tamano.
+- Cabe holgadamente en GPUs consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: transformers con `AutoModelForSequenceClassification` y `AutoTokenizer` (flujo documentado); al ser un encoder DeBERTa, tambien es compatible con ONNX Runtime y con TGI, aunque no se documentan configuraciones especificas.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano y la longitud maxima de 128 tokens, se espera un throughput alto en lote, pero no hay cifras publicadas.
+- Requisito critico de integracion: aplicar la funcion `normalizar` del ejemplo y decidir con `config.decision_threshold` (0,49); el `pipeline("text-classification")` usa argmax, equivalente a un umbral de 0,5, y degrada el comportamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `phelipescript/ddsd-ptbr-albertina-sem-correcao` (este) | 139,2 M | 128 tokens | Clasificación DD/NDD (control) | MIT | Hugging Face |
-| `phelipescript/ddsd-ptbr-albertina` | 139,2 M (mismo base) | 128 tokens | Clasificación DD/NDD (corregido) | MIT | Hugging Face |
-| `PORTULAN/albertina-100m-portuguese-ptbr-encoder` | 139,2 M en pesos | 512 tokens (típico en BERT) | Encoder base, sin cabeza de clasificación | no disponible en la información | Hugging Face |
-| `PORTULAN/albertina-900m-portuguese-ptbr-encoder-brwac` | ~900 M (encoder) | no disponible | Encoder base de mayor tamaño | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto | Exactitud (test sin atajo) | Falsas activaciones (total) | Licencia | Uso previsto |
+|---|---|---|---|---|---|---|
+| phelipescript/ddsd-ptbr-albertina-sem-correcao (este) | 139,2 M | 128 tokens | 92,01% | 22,0% | MIT | Control, no uso |
+| phelipescript/ddsd-ptbr-albertina | 139,2 M (misma base) | 128 tokens | 98,00% | 5,4% | MIT | Produccion |
+| PORTULAN/albertina-100m-portuguese-ptbr-encoder | 139,2 M (encoder) | No disponible | No aplica (modelo base, sin cabeza de clasificacion) | No aplica | No disponible en la informacion | Preentrenamiento / ajuste fino |
 
-La comparación directa más relevante es con `phelipescript/ddsd-ptbr-albertina`, que comparte receta, corpus base y arquitectura, y difiere solo en la corrección del sesgo de longitud: 98,00 % frente a 92,01 % de accuracy en el test corregido, y 5,4 % frente a 22,0 % de falsas activaciones en conversación real.
+La comparacion directa con el modelo corregido de la misma familia es la mas informativa: misma arquitectura, mismos hiperparametros y misma semilla, con la unica diferencia del corpus de entrenamiento. La brecha de 6 puntos de exactitud y de 16,6 puntos de falsas activaciones aisla el efecto del sesgo de longitud. No se dispone de otros clasificadores DDSD en portugues de Brasil en la informacion proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- **Modelo de control, no apto para producción**: el propio autor lo declara explícitamente; debe usarse solo para reproducir la comparación de la tesis.
-- **Sesgo de longitud de frase**: en el corpus de entrenamiento, la longitud predice la clase con AUC 0,86; el modelo aprende ese atajo y lo explota en inferencia (83,3 % de falsas activaciones en frases de 2 palabras).
-- **Alto índice de falsas activaciones en conversación real**: 22,0 % global en CORAA, NURC-SP y TAGARELA, frente al 5,4 % del modelo corregido.
-- **Riesgo de alucinación**: no aplica en el sentido generativo (es un clasificador), pero sí existe riesgo de clasificaciones erróneas por sobreajuste a la longitud.
-- **Longitud de contexto limitada a 128 tokens**: frases más largas se truncan, lo que puede alterar la predicción.
-- **Dependencia estricta del preprocesado**: sin la normalización del entrenamiento (sin acentos, minúsculas, puntuación a espacio), el rendimiento puede degradarse de forma no documentada.
-- **Umbral distinto de 0,5**: usar el `pipeline` por defecto (argmax) equivale a umbral 0,5 y no es el modo previsto; debe usarse `config.decision_threshold` (0,49).
-- **Idioma único**: solo portugués brasileño; no se documenta comportamiento en portugués europeo ni en otras lenguas.
-- **Licencia MIT**: permite uso comercial, pero al tratarse de un modelo de control, su uso comercial no está recomendado por el propio autor.
-- **Sin datos de cuantización ni despliegue alternativo**: no se publican variantes GGUF, ONNX ni AWQ; cualquier conversión corre por cuenta del usuario.
+- Modelo de control declarado explicitamente como no apto para uso por el autor; la model card lo desaconseja y remite al modelo corregido.
+- Sesgo de longitud severo: entrenado sobre un corpus en el que el tamano de la frase predice la etiqueta con AUC 0,86, lo que infla el rendimiento aparente y penaliza frases cortas.
+- Falsas activaciones del 22,0% en conversacion espontanea real, con picos del 83,3% en frases de dos palabras; inaceptable en un asistente de voz en produccion.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de clasificacion erronea sistematica por el atajo aprendido.
+- Cobertura limitada a portugues de Brasil; no se ha evaluado en portugues europeo ni en otras lenguas.
+- Ventana de contexto de solo 128 tokens: enunciados mas largos se truncan y pueden perder la senal relevante.
+- Requiere normalizacion de texto obligatoria (sin acentos, minusculas, puntuacion como separador); omitirla altera la distribucion de entrada respecto al entrenamiento.
+- Requiere decision por umbral 0,49, no por argmax; usar el pipeline por defecto cambia el punto de operacion.
+- Licencia MIT permite uso comercial, pero el propio autor desaconseja el despliegue por los motivos anteriores.
+- Entrenado con una unica semilla (42), sin intervalos de confianza ni validacion cruzada; la varianza entre semillas no esta caracterizada.
+- No se publican pesos cuantizados ni versiones ONNX, lo que limita el despliegue en entornos con restricciones de tamano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/phelipescript/ddsd-ptbr-albertina-sem-correcao
-- Modelo recomendado (corregido): https://huggingface.co/phelipescript/ddsd-ptbr-albertina
+- Modelo corregido recomendado: https://huggingface.co/phelipescript/ddsd-ptbr-albertina
 - Dataset del corpus: https://huggingface.co/datasets/phelipescript/ddsd-ptbr-corpus
-- Modelo base: https://huggingface.co/PORTULAN/albertina-100m-portuguese-ptbr-encoder
-- Albertina 900M PT-BR BRWaC: https://huggingface.co/PORTULAN/albertina-900m-portuguese-ptbr-encoder-brwac
-- Página de modelos Albertina PT-* de PORTULAN CLARIN: https://portulanclarin.net/models/
-- Métricas de entrenamiento: `treinamento.json` (incluido en el repositorio del modelo)
+- Modelo base Albertina: https://huggingface.co/PORTULAN/albertina-100m-portuguese-ptbr-encoder
+- Registro de entrenamiento (referenciado en la model card): `treinamento.json` dentro del repositorio del modelo

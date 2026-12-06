@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "41yannik/air-writing-hmm",
+  "slug": "41yannik-air-writing-hmm",
+  "author": "41yannik",
+  "url": "https://huggingface.co/41yannik/air-writing-hmm",
+  "created_at": "2026-12-06T10:02:45.000Z",
+  "updated_at": "2026-12-06T10:03:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "other",
+  "library": "hmmlearn",
+  "languages": [],
+  "tags": [
+    "hmmlearn",
+    "gesture-recognition",
+    "hidden-markov-model",
+    "air-writing",
+    "mediapipe",
+    "computer-vision",
+    "tabular-classification",
+    "other",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Air-writing letter recognition (A-Z)",
+      "dataset": "GestureRecognitionMPT recordings (4 people, 26 letters)",
+      "metric": "Accuracy, held-out test split (known people)",
+      "value": 0.916
+    },
+    {
+      "task": "Air-writing letter recognition (A-Z)",
+      "dataset": "GestureRecognitionMPT recordings (4 people, 26 letters)",
+      "metric": "Accuracy, leave-one-person-out (mean of 4)",
+      "value": 0.73
+    }
+  ],
+  "sources": []
+}

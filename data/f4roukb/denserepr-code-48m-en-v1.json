@@ -5,7 +5,7 @@
   "author": "f4roukb",
   "url": "https://huggingface.co/f4roukb/denserepr-code-48M-EN-v1",
   "created_at": "2026-11-23T06:01:28.000Z",
-  "updated_at": "2026-12-05T07:44:04.000Z",
+  "updated_at": "2026-12-05T07:51:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 113,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": 47662464,
   "parameters_human": "47.7M",

@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Xiaomi-Lens-0 es un modelo de lenguaje multimodal de aproximadamente 4.622 millones de parametros (4,6B) desarrollado por el equipo SeerRay-Lab de Xiaomi, construido como un finetune sobre Qwen3.5-4B. Su propuesta central es unificar la comprension visual con la segmentacion de imagenes dentro de un unico modelo conversacional: anade un decodificador ligero de mascaras de pixeles que transforma determinados tokens generados (`<|mask|>`) en mascaras de segmentacion, de modo que el modelo puede senalar regiones concretas de una imagen mientras razona o al emitir su respuesta final.
+Xiaomi-Lens-0 es un modelo de lenguaje multimodal de 4B parámetros construido sobre Qwen3.5-4B mediante fine-tuning. Lo desarrolla el laboratorio SeerRay-Lab (el repositorio de Hugging Face figura bajo la cuenta `guarin`, pero la model card y los enlaces apuntan a SeerRay-Lab). Su rasgo distintivo es que añade un decodificador ligero de máscaras de píxeles y se entrena con supervisión conjunta de lenguaje y máscaras: cada token `<|mask|>` que genera el modelo identifica una región de la imagen que el decodificador convierte en una máscara de segmentación.
 
-El modelo cubre tareas de referring expression comprehension y segmentation, grounding multi-instancia, reasoning segmentation, referring embodied y percepcion visual de grano fino. Frente a pipelines clasicos que encadenan un detector, un segmentador y un LLM, Xiaomi-Lens-0 integra las tres capacidades en una sola pasada autorregresiva, lo que simplifica el despliegue y permite que el razonamiento del modelo guie directamente la mascara resultante.
+El modelo resuelve tareas de comprensión y segmentación de expresiones referidas (referring expression comprehension y segmentation), grounding multi-instancia, segmentación con razonamiento, referring encarnado (embodied referring) y percepción visual de grano fino. Puede emitir máscaras tanto en la respuesta final como durante el razonamiento, lo que lo hace útil para pipelines que necesitan localizar objetos y razonar sobre ellos en el mismo paso.
 
-Es relevante porque demuestra que un modelo de tamano contenido (4,6B) puede asumir tareas de grounding y segmentacion tradicionalmente reservadas a sistemas especializados de mayor tamano, manteniendo licencia Apache 2.0 y pesos en safetensors. La longitud de contexto, los idiomas soportados y los detalles de cuantizacion no estan publicados en la informacion disponible.
+Es relevante ahora porque combina en un único modelo de 4B tareas que tradicionalmente requerían un VLM más un segmentador separado (tipo SAM), reduciendo la complejidad del stack. Con licencia Apache-2.0 y pesos en safetensors, es desplegable en hardware modesto, aunque la inferencia requiere el paquete de código específico `XiaomiLensQwen3_5ForConditionalGeneration`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con decodificador ligero de mascaras de pixeles y supervision conjunta de lenguaje y mascara |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con decodificador ligero de máscaras de píxeles |
 | Parametros totales | 4.622.144.192 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-4B (finetune) |
+| Pipeline | image-text-to-text |
+| Tamaño del repo | 9,3 GB |
 
 ## Arquitectura y entrenamiento
 
-Xiaomi-Lens-0 parte de Qwen3.5-4B y le incorpora un decodificador ligero de mascaras de pixeles. El entrenamiento combina supervision de lenguaje y de mascara de forma conjunta: cada token especial `<|mask|>` que emite el modelo identifica una region de la imagen que el decodificador convierte en una mascara de segmentacion binaria. De este modo, la generacion de texto y la produccion de mascaras comparten el mismo proceso autorregresivo, y el modelo puede emitir mascaras tanto en la respuesta final como durante el razonamiento intermedio.
+Xiaomi-Lens-0 parte de Qwen3.5-4B, un transformer de 4B parámetros, y le añade un decodificador ligero de máscaras de píxeles. El entrenamiento combina supervisión de lenguaje y de máscaras de forma conjunta: el modelo aprende a emitir tokens especiales `<|mask|>` que el decodificador traduce a máscaras de segmentación sobre la imagen de entrada. Esta integración permite que el modelo produzca máscaras dentro de su razonamiento o en la respuesta final, sin un módulo de segmentación externo.
 
-No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal. La inferencia requiere la clase `XiaomiLensQwen3_5ForConditionalGeneration` del repositorio de codigo asociado, que es necesario instalar para cargar el modelo y decodificar las mascaras.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. La model card no detalla innovaciones adicionales como decodificación especulativa o atención lineal. La inferencia requiere cargar el modelo mediante la clase `XiaomiLensQwen3_5ForConditionalGeneration` del repositorio de código asociado, que gestiona la decodificación de máscaras.
 
 ## Capacidades
 
-- Generacion de texto conversacional multimodal a partir de imagen y texto (pipeline `image-text-to-text`).
-- Referring expression comprehension: localizar el objeto descrito por una expresion en lenguaje natural.
-- Referring expression segmentation: devolver la mascara de pixeles del objeto referido.
-- Multi-instance grounding: identificar y segmentar varias instancias en una misma imagen.
-- Reasoning segmentation: producir mascaras durante el razonamiento intermedio, no solo en la respuesta final.
-- Referring embodied: referencias visuales orientadas a escenarios de robotica y agentes encarnados.
-- Percepcion visual de grano fino: discriminacion de atributos como color, posicion relativa o tamano dentro de un grupo de objetos.
-- Generacion de mascaras en la respuesta final o intercaladas en el razonamiento.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Comprensión de expresiones referidas (referring expression comprehension): localiza el objeto descrito por una frase.
+- Segmentación de expresiones referidas (referring expression segmentation): genera máscaras de píxeles del objeto referido.
+- Grounding multi-instancia: identifica y segmenta varias instancias en la misma imagen.
+- Segmentación con razonamiento (reasoning segmentation): emite máscaras durante el razonamiento, no solo en la respuesta final.
+- Referring encarnado (embodied referring): localización de objetivos en contextos de agente encarnado.
+- Percepción visual de grano fino.
+- Generación de texto conversacional multimodal (pipeline image-text-to-text).
+- Emisión de máscaras tanto en la respuesta final como en pasos intermedios de razonamiento.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Anotacion automatica de datasets de segmentacion: dado un conjunto de imagenes y expresiones en lenguaje natural, el modelo genera mascaras listas para preentrenar o evaluar otros sistemas, reduciendo el coste de etiquetado manual.
-- Edicion de imagenes asistida por lenguaje: el usuario describe una region ("la taza roja a la izquierda del portatil") y la mascara generada se usa como entrada para herramientas de inpainting o retoque selectivo.
-- Robotica y agentes encarnados: en tareas de manipulacion, el modelo traduce una instruccion como "coge la pieza junto al tornillo" en una mascara del objeto, que el modulo de percepcion del robot usa para planificar la aprehension.
-- Analisis de imagenes medicas o industriales: la segmentacion guiada por lenguaje permite aislar estructuras o defectos descritos textualmente por un operador, con la mascara como salida verificable.
-- Asistentes de accesibilidad: descripcion y localizacion de objetos en el entorno del usuario a partir de una foto y una pregunta, devolviendo tanto la respuesta textual como la region exacta a la que se refiere.
-- Control de calidad en retail o logistica: verificacion de que un producto concreto aparece en una estanteria o cinta transportadora, segmentando cada instancia para contar y clasificar articulos.
-- Busqueda visual conversacional: un usuario pregunta por un objeto dentro de una imagen y el sistema responde senalando la region, util en catalogos, archivos fotograficos o documentacion tecnica.
+- Anotación automática de datasets de segmentación: dado un dataset de imágenes con descripciones en lenguaje natural, el modelo genera máscaras de los objetos referidos, acelerando el etiquetado para entrenar segmentadores o detectores.
+- Robótica y agentes encarnados: el referring encarnado permite que un agente localice el objeto descrito por una instrucción ("la taza roja junto a la nevera") y obtenga su máscara para planificar la manipulación.
+- Edición de imagen asistida por lenguaje: la segmentación de expresiones referidas permite aislar regiones concretas ("el segundo gajo de pomelo de izquierda a derecha") para aplicar ediciones localizadas en herramientas de retoque.
+- Control de calidad visual en industria: grounding multi-instancia para localizar y segmentar múltiples defectos o componentes en una imagen de inspección, con la ventaja de razonar sobre la escena.
+- Asistentes de accesibilidad: describir y localizar objetos en una imagen para usuarios con discapacidad visual, combinando generación de texto y máscaras de los objetos mencionados.
+- Búsqueda visual y recuperación: generar máscaras de objetos referidos para indexar y recuperar imágenes por descripción de regiones concretas.
+- Investigación en percepción visual: modelo de 4B con licencia Apache-2.0 para experimentar con segmentación con razonamiento sin depender de infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 4,6B parametros, en FP16 se situa en torno a 9-10 GB solo para pesos, mas el coste del codificador visual y del decodificador de mascaras, por lo que conviene reservar margen adicional.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, una A100 o H100 ofrecen holgura para FP16 y lotes mayores, mientras que una RTX 4090 (24 GB) deberia acomodar el modelo en FP16 con margen limitado.
-- Cabe en GPU de consumo: previsiblemente si en GPUs de 24 GB o mas; en tarjetas de 16 GB requeriria cuantizacion, cuyos formatos no estan documentados.
-- Opciones de despliegue: la model card solo menciona `transformers` con la clase `XiaomiLensQwen3_5ForConditionalGeneration` del repositorio de codigo asociado; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): en torno a 9-10 GB solo para pesos, más el decodificador de máscaras y las activaciones; se recomienda al menos 16 GB para margen.
+- GPU recomendadas: A100, H100 o L40S para producción; RTX 4090 (24 GB) para desarrollo e inferencia en fp16.
+- Cabe en GPU de consumo: sí, en RTX 4090 y potencialmente en GPUs de 16 GB con cuantización, aunque los tipos de cuantización no están documentados.
+- Opciones de despliegue: la inferencia requiere el paquete `XiaomiLensQwen3_5ForConditionalGeneration` del repositorio de código; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Segmentacion integrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xiaomi-Lens-0 | 4,6B | no disponible | Si (decodificador de mascaras) | Apache 2.0 | Hugging Face, demo en Spaces |
-| Qwen3.5-4B (base) | 4B | no disponible | No | no disponible | Hugging Face |
-| Alternativas multimodales de grounding de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xiaomi-Lens-0 | 4,6B | no disponible | VLM + segmentación con máscaras | Apache-2.0 | Hugging Face + código |
+| Qwen3.5-4B (base) | ~4B | no disponible | VLM general | según Qwen | Hugging Face |
+| Segmentadores dedicados (p. ej. SAM) | variable | no aplica | Segmentación sin lenguaje | variable | Hugging Face |
 
-No se dispone en la informacion proporcionada de resultados de benchmarks ni de especificaciones de modelos comparables de la misma categoria, por lo que la comparativa cuantitativa de rendimiento queda como no disponible.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al heredar el entrenamiento de Qwen3.5-4B, puede reproducir sesgos presentes en los datos del modelo base.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo generativo, puede describir objetos o regiones inexistentes, y la mascara asociada puede no corresponder a ningun objeto real.
-- Limitaciones de contexto e idioma: no se publican la ventana de contexto ni los idiomas soportados, lo que impide garantizar un comportamiento multilingue fiable.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B y de los datasets de entrenamiento, no detalladas en la informacion disponible.
-- Dependencia de codigo externo: la inferencia exige instalar el paquete del repositorio Xiaomi-Lens-0; no basta con `transformers` estandar, lo que anade complejidad al despliegue en produccion.
-- Madurez: repositorio con 66 descargas y 0 likes en el momento de la consulta, creado en octubre de 2026; no hay evidencia de validacion independiente ni de soporte en motores de inferencia de alto rendimiento.
-- Ausencia de benchmarks publicos: no es posible verificar el rendimiento frente a alternativas, lo que desaconseja su adopcion en produccion sin una evaluacion propia.
+- No se documentan sesgos conocidos; al derivar de Qwen3.5-4B, puede heredar los sesgos del modelo base.
+- Riesgo de alucinación en la localización: puede generar máscaras para objetos inexistentes o mal localizados, especialmente en escenas densas.
+- Idiomas soportados no documentados; la capacidad multilingüe es incierta.
+- Longitud de contexto no documentada, lo que dificulta planificar casos con muchas imágenes o conversaciones largas.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B.
+- La inferencia depende de un paquete de código específico; no hay soporte documentado para runtimes estándar como vLLM o llama.cpp, lo que limita el despliegue en producción.
+- Modelo con pocas descargas (90) y sin likes: ecosistema y validación comunitaria muy limitados.
+- No se documentan tipos de cuantización, lo que complica el despliegue en hardware restringido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/guarin/Xiaomi-Lens-0
-- Pagina del proyecto: https://seerray-lab.github.io/Xiaomi-Lens-0/
-- Repositorio de codigo: https://github.com/SeerRay-Lab/Xiaomi-Lens-0
-- Informe tecnico (arXiv): https://arxiv.org/abs/2610.23279
+- Hugging Face: https://huggingface.co/guarin/Xiaomi-Lens-0
+- Página del proyecto: https://seerray-lab.github.io/Xiaomi-Lens-0/
+- Repositorio de código: https://github.com/SeerRay-Lab/Xiaomi-Lens-0
+- Paper (arXiv): https://arxiv.org/abs/2610.23279
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/hugging-apps/xiaomi-lens-0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

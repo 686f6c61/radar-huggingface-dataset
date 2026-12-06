@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Diamegs/PIT-4B-FT-202012 · Hugging Face",
-      "url": "https://huggingface.co/Diamegs/PIT-4B-FT-202012",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Diamegs/PIT-4B-202112 · Hugging Face",
-      "url": "https://huggingface.co/Diamegs/PIT-4B-202112",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "financial-llm/README.md at main · jia-shan/financial-llm · GitHub",
-      "url": "https://github.com/jia-shan/financial-llm/blob/main/README.md",
-      "snippet": "The project starts from Diamegs/PIT-4B-FT-202212 and compares math-reasoning, finance-reasoning, earnings-call, and RLVR-style variants. We evaluate the models both as language models and as embedding models for an earnings-call portfolio experiment."
-    },
-    {
-      "title": "GitHub - jia-shan/financial-llm",
-      "url": "https://github.com/jia-shan/financial-llm",
-      "snippet": "The project starts from Diamegs/PIT-4B-FT-202212 and compares math-reasoning, finance-reasoning, earnings-call, and RLVR-style variants. We evaluate the models both as language models and as embedding models for an earnings-call portfolio experiment."
-    },
-    {
-      "title": "Scaling Point-in-Time Language Models - arXiv.org",
-      "url": "https://arxiv.org/html/2607.11889v2",
-      "snippet": "The fine-tuned PIT-4B model (PIT-4B-FT) outperforms its base counterpart across all size groups. This suggests that fine-tuning might improve robustness and generalization of the extracted signals across the cross-section."
-    }
-  ]
+  "sources": []
 }

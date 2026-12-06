@@ -2,96 +2,101 @@
 
 ## Resumen
 
-X-VLA + Recap (round 1) es un ajuste fino del modelo de visión-lenguaje-acción (VLA) X-VLA, desarrollado por el usuario muhammad-ibraheem y publicado en Hugging Face bajo el identificador `xvla-recap-v1`. El modelo está especializado en robótica de manipulación fina, concretamente en la tarea de inserción de cables (cable insertion) dentro del entorno AIC, y se distribuye con la librería LeRobot. Cuenta con 879.687.256 parámetros (aproximadamente 880 millones) y un repositorio de 1,8 GB en formato safetensors.
+X-VLA RECAP v1 es un ajuste fino de un modelo de visión-lenguaje-acción (VLA) orientado a robótica de manipulación, concretamente a la tarea de inserción de cables (cable insertion) en el entorno de competición AIC. Lo desarrolla el usuario muhammad-ibraheem y se distribuye en formato LeRobot con pesos safetensors de 879.687.256 parámetros (aproximadamente 880 millones). El modelo parte del checkpoint base `xvla-aic-v4` y aplica un ajuste fino con condicionamiento por ventaja (advantage-conditioned fine-tuning) inspirado en el método RECAP descrito en el artículo de Physical Intelligence "π*0.6: a VLA That Learns From Experience" (arXiv:2511.14759).
 
-El modelo aplica una técnica de ajuste fino condicionado por ventaja (advantage-conditioned fine-tuning) inspirada en el enfoque Recap de Physical Intelligence (π*0.6). Para ello se emplearon 120 rollouts grabados del modelo base X-VLA con recompensas ground-truth, una función de valor privilegiada y fragmentos etiquetados como `Advantage: positive` o `Advantage: negative`, complementados con 585 demostraciones CheatCode. El entrenamiento se realizó durante 20.000 pasos partiendo del checkpoint `xvla-aic-v4`.
+El problema que aborda es el de mejorar una política robótica a partir de datos de experiencia propia: en lugar de depender solo de demostraciones humanas, el modelo se entrena con rollouts grabados en simulador con recompensas ground-truth y una función de valor privilegiada, y luego se condiciona la política en tiempo de inferencia sobre acciones etiquetadas como ventajosas. El resultado es una mejora medible sobre el modelo base en la métrica de la competición (1163 puntos frente a 1052 en 36 ensayos), aunque el propio autor lo marca como superado por una segunda ronda (`xvla-recap-v2-20k`, 1229 puntos).
 
-La relevancia de este modelo es acotada y experimental: se trata de la primera ronda de un ciclo de ajuste por refuerzo sobre X-VLA, y el propio autor la marca como superada por su versión posterior `xvla-recap-v2-20k`. Resulta útil como referencia para investigadores que estudien técnicas de RL aplicadas a políticas VLA en tareas de inserción precisa, no como un modelo de propósito general.
+Es relevante ahora porque ejemplifica una receta reproducible de RL sobre modelos VLA de tamaño medio (sub-1000M) en un dominio de manipulación fina, con código público y dataset asociado, y porque demuestra que el condicionamiento por ventaja puede aplicarse con un solo token binario de texto en lugar de un esquema de pesos más complejo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) basada en X-VLA |
+| Arquitectura | Vision-Language-Action (X-VLA), transformer multimodal con cabeza de acciones; detalles internos no disponibles |
 | Parametros totales | 879.687.256 |
 | Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (la tarea se especifica en texto, presumiblemente inglés; no confirmado) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (librería LeRobot) |
+| Tamaño del repositorio | 1,8 GB |
+| Pipeline declarado | reinforcement-learning |
+| Dataset de ajuste | `aic-recap-v1` (120 rollouts X-VLA con recompensas + 585 demos CheatCode) |
+| Checkpoint base | `xvla-aic-v4` |
+| Pasos de entrenamiento | 20.000 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de X-VLA, una política de visión-lenguaje-acción que procesa observaciones visuales junto con instrucciones en lenguaje natural para producir acciones de control robótico. Sobre esta base se aplica un ajuste fino condicionado por ventaja al estilo Recap: se recopilaron 120 rollouts del modelo X-VLA con recompensas ground-truth, se entrenó una función de valor privilegiada y se etiquetaron fragmentos de trayectoria como `Advantage: positive` (el 30 % superior más las inserciones exitosas) o `Advantage: negative`. A este conjunto se añadieron 585 demostraciones CheatCode, conformando el dataset `aic-recap-v1`.
+El modelo es un VLA construido sobre X-VLA, una familia de políticas que combinan un codificador visual, un codificador de instrucciones en lenguaje y un decodificador de acciones. No se dispone de detalles publicados sobre el número de capas, dimensión oculta, mecanismo de atención ni resolución de entrada visual en la información proporcionada; lo único verificable es el recuento de parámetros (≈880M) y el hecho de que se carga mediante la librería LeRobot, lo que implica una interfaz estándar de políticas robóticas con observaciones de imagen y estado y salidas de acción continua.
 
-El entrenamiento se ejecutó durante 20.000 pasos partiendo del checkpoint `xvla-aic-v4`. En inferencia, la condición de ventaja se introduce como texto añadiendo el sufijo `" Advantage: positive"` a la instrucción de la tarea, tal como se define en `aic_context.json`. El código de entrenamiento y evaluación está disponible en el repositorio GitHub del autor. No se dispone de información sobre el número total de tokens, la composición detallada del dataset más allá de lo indicado, ni sobre el uso de RLHF o DPO convencionales.
+El entrenamiento aplica RECAP (RL with Experience and Corrections via Advantage-conditioned Policies): se parte de `xvla-aic-v4`, se recogen 120 rollouts con recompensas ground-truth del simulador, se entrena una función de valor con validación cruzada sobre estado privilegiado del simulador y se etiqueta cada fragmento de trayectoria con un token de texto `Advantage: positive` o `Advantage: negative`, considerando positivos el 30% superior de recompensa más las inserciones completadas. A esto se suman 585 demostraciones CheatCode. El ajuste fino se ejecuta durante 20.000 pasos y en inferencia se antepone `" Advantage: positive"` al texto de la tarea (definido en `aic_context.json`). La variante implementada corresponde al caso β = 1 del artículo original (token binario siempre presente) y sustituye las correcciones humanas por rollouts grabados.
 
 ## Capacidades
 
-- Control robótico de manipulación fina orientado a la tarea de inserción de cables en el entorno AIC.
-- Procesamiento conjunto de observaciones visuales e instrucciones en lenguaje natural (paradigma VLA).
-- Condicionamiento por ventaja en inferencia mediante el sufijo `" Advantage: positive"` en el texto de la tarea.
-- Aprendizaje por refuerzo offline a partir de rollouts con recompensas ground-truth y función de valor privilegiada.
-- Ejecución de políticas multi-paso dentro de episodios de manipulación.
-- No se ha documentado soporte de tool calling, function calling, agentes generales, capacidades multilingües ni modos de razonamiento extendido (thinking).
+- Control robótico de manipulación fina: genera acciones continuas para inserción de cables a partir de observaciones visuales y texto de tarea.
+- Condicionamiento por ventaja: acepta el token textual `Advantage: positive` para sesgar la política hacia acciones de alta recompensa.
+- Aprendizaje a partir de experiencia propia: la receta permite iterar sobre rollouts del propio modelo sin necesidad de correcciones humanas adicionales.
+- Ejecución de tareas especificadas en lenguaje: la tarea se pasa como texto junto al contexto de la competición.
+- Integración con LeRobot: compatible con el ecosistema de políticas y datasets de Hugging Face LeRobot.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito; el alcance es la política robótica del benchmark AIC.
 
 ## Casos de uso
 
-- Investigación en RL aplicado a políticas VLA: sirve como punto de comparación reproducible para estudiar cómo el ajuste condicionado por ventaja mejora la tasa de éxito frente al modelo base X-VLA en una tarea concreta.
-- Inserción de cables en entornos de laboratorio: el modelo está entrenado específicamente para esta tarea y puede desplegarse en un banco de pruebas AIC para evaluar tasas de inserción completa o parcial.
-- Reproducción de experimentos de Recap: junto con el dataset `aic-recap-v1` y el código del repositorio, permite replicar el pipeline de etiquetado por ventaja y el ajuste fino sobre X-VLA.
-- Evaluación comparativa de checkpoints: útil para contrastar la ronda 1 con la ronda 2 (`xvla-recap-v2-20k`) y con el modelo base `xvla-aic-v4` bajo el mismo protocolo de 36 ensayos.
-- Generación de datos de entrenamiento: los rollouts y recompensas asociados pueden reutilizarse para entrenar funciones de valor o para aumentar el conjunto de demostraciones en tareas de ensamblaje.
-- Docencia y divulgación técnica: ejemplo práctico y de pequeño tamaño (880 M de parámetros) para explicar técnicas de RL offline en robótica sin requerir infraestructura de gran escala.
+- Investigación en RL para robótica: reproducir la receta RECAP sobre un VLA de ~880M parámetros usando el dataset `aic-recap-v1` y el código público, como línea base para experimentos de condicionamiento por ventaja.
+- Benchmark de inserción de cables: evaluar políticas en el entorno AIC con las semillas 100 y 101 y los tableros de entrenamiento, comparando contra `xvla-aic-v4` y `xvla-recap-v2-20k`.
+- Ajuste fino sobre política preentrenada: servir como punto de partida (`xvla-aic-v4` → este modelo) para nuevas rondas de RECAP con más rollouts o recompensas refinadas.
+- Estudio de funciones de valor privilegiadas: analizar cómo una value function entrenada con estado de simulador mejora la selección de acciones en tiempo de despliegue.
+- Prototipado de pipelines de datos de RL: usar los 120 rollouts etiquetados y las 585 demos CheatCode como ejemplo de composición de dataset para entrenamiento con señales de ventaja.
+- Docencia y divulgación técnica: ilustrar de forma concreta y reproducible la diferencia entre imitación pura y RL con condicionamiento por ventaja en un dominio acotado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 36 ensayos (semillas 100 y 101, más tableros de entrenamiento):
+Resultados reportados por el autor en la model card (métrica de la competición AIC, 36 ensayos):
 
 | Modelo | Semilla 100 | Semilla 101 | Tableros de entrenamiento | Total (36 ensayos) | Inserciones |
 |---|---|---|---|---|---|
-| Recap round 2, 20k pasos (`xvla-recap-v2-20k`) — mejor | 393 | 409 | 427 | 1229 | 2 completas |
-| Recap round 1 (este modelo) | 368 | 348 | 447 | 1163 | 2 completas |
-| X-VLA (`xvla-aic-v4`) | 327 | 364 | 361 | 1052 | 2 completas + 1 parcial |
+| `xvla-recap-v2-20k` (ronda 2, mejor) | 393 | 409 | 427 | 1229 | 2 completas |
+| `xvla-recap-v1` (este modelo) | 368 | 348 | 447 | 1163 | 2 completas |
+| `xvla-aic-v4` (base) | 327 | 364 | 361 | 1052 | 2 completas + 1 parcial |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible; la evaluación es específica del entorno AIC.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 879,7 M de parámetros, una estimación razonable en FP16 ronda los 1,8 GB de pesos, más el overhead de las observaciones visuales y del procesador VLA.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño de parámetros podría caber en GPUs consumer con suficiente VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: la librería indicada es LeRobot; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no son el marco habitual para políticas VLA.
+- VRAM estimada para inferencia: con 879,7M parámetros, en FP16 se requieren aproximadamente 1,8 GB solo para pesos; sumando codificador visual, buffers de activaciones y contexto, un presupuesto realista de 4-6 GB es razonable (estimación, no dato del autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16; A100, H100, L40S o RTX 4090 para entrenamiento y evaluación a mayor throughput.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090; no confirmado por el autor.
+- Opciones de despliegue: LeRobot (librería declarada); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que además no aplican de forma directa a políticas VLA con salidas de acción.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (36 ensayos) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento AIC (36 ensayos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `xvla-recap-v1` (este modelo) | 879,7 M | no disponible | 1163 | no disponible | Hugging Face |
+| `xvla-recap-v1` (este) | 879,7M | no disponible | 1163 | no disponible | Hugging Face |
 | `xvla-recap-v2-20k` | no disponible | no disponible | 1229 | no disponible | Hugging Face |
-| `xvla-aic-v4` (X-VLA base) | no disponible | no disponible | 1052 | no disponible | Hugging Face |
+| `xvla-aic-v4` | no disponible | no disponible | 1052 | no disponible | Hugging Face |
+| π*0.6 (referencia metodológica) | no disponible | no disponible | no disponible | no disponible | paper arXiv |
 
-La comparación se limita a los tres checkpoints reportados por el autor en la misma tarea y protocolo de evaluación. No se dispone de datos para comparar con otras familias de modelos VLA ajenas a este proyecto.
+La comparación se limita a los checkpoints de la misma familia X-VLA evaluados en el mismo entorno; no se dispone de datos para comparar con otros VLA (OpenVLA, π0, RT-2) en esta tarea.
 
 ## Limitaciones y advertencias
 
-- Modelo superado por su propia versión posterior (`xvla-recap-v2-20k`), que obtiene 1229 frente a 1163 en el total de 36 ensayos; el autor lo indica explícitamente en la model card.
-- Especialización muy estrecha: entrenado para inserción de cables en el entorno AIC, no es un modelo de propósito general ni transferible sin ajuste a otras tareas.
-- El condicionamiento por ventaja requiere añadir el sufijo `" Advantage: positive"` a la instrucción de la tarea; omitirlo puede degradar el comportamiento esperado.
-- Licencia no especificada, lo que impide determinar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas soportados no documentados; las instrucciones de tarea parecen estar en inglés según el formato del sufijo.
-- Riesgo de sobreajuste a los tableros de entrenamiento: el rendimiento en la columna de tableros de entrenamiento (447) es superior al de las semillas independientes (368 y 348).
-- Solo 2 inserciones completas en 36 ensayos, lo que indica una tasa de éxito baja en la tarea final.
-- No hay información sobre sesgos, alucinaciones en el componente de lenguaje ni sobre el volumen y diversidad del dataset de entrenamiento.
-- Sin métricas de latencia ni requisitos de hardware documentados, lo que dificulta planificar un despliegue en tiempo real.
+- Modelo superado por su propia versión posterior (`xvla-recap-v2-20k`); el autor lo indica explícitamente en la model card.
+- Especializado en una única tarea (inserción de cables en AIC); no es un VLA de propósito general.
+- Solo dos inserciones completas en 36 ensayos: la tasa de éxito absoluta es baja y los totales agregados pueden ocultar varianza alta entre semillas.
+- Sin correcciones humanas en el bucle: la receta depende de recompensas del simulador, con el riesgo de sobreajuste a la dinámica simulada y brecha sim-to-real no evaluada.
+- Licencia no especificada: no se puede asumir uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
+- Idiomas y contexto no documentados; la interfaz de texto se limita presumiblemente a instrucciones cortas en inglés.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí de acciones erróneas o inseguras fuera de la distribución de entrenamiento.
+- Repositorio con 80 descargas y 0 likes: validación externa muy limitada; los resultados provienen únicamente del autor.
+- Requiere anteponer el token `Advantage: positive` al texto de la tarea; omitirlo cambia el comportamiento de la política.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/muhammad-ibraheem/xvla-recap-v1
 - Versión posterior: https://huggingface.co/muhammad-ibraheem/xvla-recap-v2-20k
 - Código del proyecto: https://github.com/ibraheem-111/eee598-aic
-- Dataset: `aic-recap-v1` (referenciado en la model card; no se proporciona URL directa)
-- Modelo base X-VLA: `xvla-aic-v4` (referenciado en la model card; no se proporciona URL directa)
-- Referencia técnica del enfoque Recap: Physical Intelligence, π*0.6 (citado en la model card; no se proporciona URL directa)
+- Artículo RECAP / π*0.6: https://arxiv.org/abs/2511.14759
+- Librería LeRobot: https://github.com/huggingface/lerobot

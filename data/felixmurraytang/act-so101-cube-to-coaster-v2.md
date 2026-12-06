@@ -2,99 +2,78 @@
 
 ## Resumen
 
-ACT-SO101-Cube-to-Coaster-v2 es una política robótica entrenada con el algoritmo ACT (Action Chunking with Transformers) mediante la librería LeRobot 0.6.1. La desarrolla el usuario felixmurraytang y resuelve una tarea de manipulación muy concreta: recoger un cubo verde y depositarlo sobre un posavasos con un brazo robótico SO-101. No es un modelo de lenguaje ni un modelo fundacional multimodal, sino un checkpoint de control motor que mapea observaciones visuales y propioceptivas a secuencias de acciones.
+ACT SO-101 cube to coaster v2 es una política de imitación (imitation learning) basada en la arquitectura ACT (Action Chunking with Transformers) y entrenada para controlar un brazo robótico de bajo coste SO-101 en una tarea concreta de pick-and-place: recoger un cubo y colocarlo sobre un posavasos. Lo desarrolla el usuario felixmurraytang y se distribuye a través de Hugging Face dentro del ecosistema LeRobot, la librería de robótica de Hugging Face que estandariza el entrenamiento y despliegue de políticas robóticas.
 
-El modelo tiene 51.668.614 parámetros y se distribuye en formato safetensors dentro de un repositorio de 0,2 GB. Se entrenó con 22 demostraciones de teleoperación grabadas a 15 fps, usando dos cámaras (vista cenital en /dev/video2 y vista de muñeca en /dev/video0), durante 25.000 pasos con batch de 8 en una GPU Kaggle T4, alcanzando una pérdida final de aproximadamente 0,094.
+No se trata de un modelo de lenguaje: es un modelo de política visomotora que mapea observaciones (imágenes de cámara y estado de las articulaciones) a acciones de control del robot. Con 51.668.614 parámetros y un repositorio de 0,4 GB, es un modelo compacto pensado para ejecutarse en hardware modesto junto al brazo.
 
-Su relevancia es acotada pero práctica: demuestra el flujo completo de entrenamiento y despliegue de políticas de imitación en hardware de bajo coste (SO-101) y ofrece resultados reales en brazo físico, con 2 de 6 ensayos exitosos en la configuración de 50 pasos de acción. Es un artefacto de investigación reproducible, no un componente listo para producción general.
+Su relevancia radica en que demuestra el flujo completo de LeRobot aplicado a un robot de código abierto y bajo coste (SO-101), con datos de demostración teleoperados y una política entrenada durante 25.000 pasos que alcanzó una pérdida final de aproximadamente 0,099. La model card indica que este checkpoint completó un pick-and-place completo bajo la iluminación principal de la habitación el 5 de noviembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | ACT (Action Chunking with Transformers) |
-| Parámetros totales | 51.668.614 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (política de control, no modelo de contexto textual) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros totales | 51.668.614 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de robótica, no lingüístico) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un transformer diseñado para imitación robótica que predice bloques de acciones futuras (action chunks) a partir de observaciones multimodales. En este caso, la política consume imágenes de dos cámaras y el estado del robot, y emite secuencias de acciones articulares. El entrenamiento se realizó con LeRobot 0.6.1 sobre el dataset `felixmurraytang/so101_cube_to_coaster_v2` en formato LeRobot v3, con 22 demostraciones de teleoperación a 15 fps.
+ACT, o Action Chunking with Transformers, es una política de imitación que predice secuencias de acciones (chunks) en lugar de acciones individuales, lo que reduce el error de acumulación y mejora la estabilidad del control. La política consume observaciones visuales y el estado de las articulaciones del robot y produce comandos de acción para el brazo SO-101. El modelo tiene 51.668.614 parámetros, un tamaño coherente con una política visomotora ligera orientada a inferencia en tiempo real.
 
-La configuración de entrenamiento fue de 25.000 pasos con batch de 8 en una T4 de Kaggle, con pérdida final en torno a 0,094. No se documenta el uso de RLHF, DPO ni técnicas de refinamiento posteriores; se trata de aprendizaje por imitación supervisado puro. La innovación principal es el propio esquema de action chunking, que permite ejecutar horizontes de acción de 50 pasos, configuración que empíricamente superó a 25 pasos (con la que el robot no llegaba a iniciar el movimiento).
+El entrenamiento se realizó durante 25.000 pasos sobre el conjunto de datos felixmurraytang/so101-cube-to-coaster-v3-trim, un dataset de demostraciones teleoperadas de la tarea cubo a posavasos, con una pérdida final de aproximadamente 0,099. No se dispone de información sobre el número de episodios, la composición exacta del dataset, el uso de RLHF o DPO (no aplicables en este contexto) ni detalles sobre aumentos de datos. La evaluación se realiza con el script teleop/eval_act.py del repositorio mayphus/so101.
 
 ## Capacidades
 
-- Control robótico de manipulación: recogida de un cubo verde y colocación sobre un posavasos con un brazo SO-101.
-- Predicción de secuencias de acciones (action chunks) con horizonte configurable; el mejor resultado se obtuvo con `n_action_steps=50`.
-- Fusión de dos vistas de cámara (cenital y de muñeca) más estado propioceptivo del robot.
-- Ejecución autónoma en brazo físico con una tasa de éxito parcial documentada (2 de 6 ensayos completos).
-- Generalización limitada a posiciones del cubo vistas durante las demostraciones.
-- No soporta tool calling, function calling, razonamiento multi-paso simbólico, capacidades multilingües, visión general, audio ni modo thinking.
+- Control visomotor de un brazo robótico SO-101 para la tarea específica de recoger un cubo y colocarlo sobre un posavasos.
+- Predicción de chunks de acciones a partir de observaciones visuales y estado de articulaciones.
+- Ejecución de pick-and-place completo verificado bajo iluminación principal de habitación.
+- Integración con el ecosistema LeRobot para entrenamiento, evaluación y despliegue.
+- No soporta tool calling, function calling, razonamiento multi-paso simbólico ni generación de texto.
+- No dispone de capacidades multilingües ni de modalidades de audio.
+- No dispone de modo de razonamiento explícito (thinking mode) ni de visión general más allá de la observación de la escena de la tarea.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: servir como referencia reproducible de un pipeline ACT completo con LeRobot, desde la recogida de datos hasta el despliegue en hardware, útil para comparar hiperparámetros como el horizonte de acción.
-- Prototipado de pick-and-place en laboratorio: el modelo puede integrarse en una celda con brazo SO-101 y dos cámaras para validar la viabilidad de una tarea de recogida y colocación antes de escalar a un dataset mayor.
-- Docencia y formación: permite ilustrar de forma tangible el ciclo de aprendizaje por imitación, incluyendo la captura de demostraciones por teleoperación y la evaluación en brazo real.
-- Benchmark de hardware de bajo coste: al haberse entrenado en una T4 de Kaggle, sirve para medir qué rendimiento se obtiene con recursos muy limitados en robótica de manipulación.
-- Base para fine-tuning: el checkpoint puede reutilizarse como inicialización para tareas similares (otros objetos o destinos) con un dataset reducido de demostraciones adicionales.
-- Estudio de robustez y generalización: útil para analizar cómo varía la tasa de éxito según la posición inicial del objeto, dado que el autor documenta que funciona mejor en posiciones vistas durante las demos.
+- Automatización de pick-and-place en laboratorio: el modelo permite reproducir la tarea cubo a posavasos sobre un SO-101 sin reentrenamiento, útil para validar montajes y calibraciones de cámaras y brazos.
+- Base para fine-tuning en tareas similares: al ser una política ACT entrenada con LeRobot, sirve como punto de partida para reentrenar con nuevos datasets de demostraciones sobre el mismo robot.
+- Docencia y formación en robótica de imitación: permite a estudiantes ejecutar una política entrenada de extremo a extremo y comparar con sus propias demostraciones teleoperadas.
+- Pruebas de robustez ante iluminación y posiciones: el checkpoint está verificado bajo una condición de luz concreta, lo que lo hace adecuado para experimentos controlados de variación de condiciones.
+- Benchmark de referencia para el ecosistema SO-101: al estar publicado en Hugging Face con licencia Apache 2.0, puede usarse como línea base en comparativas de políticas sobre el mismo robot.
+- Integración en pipelines de evaluación automatizada: el script eval_act.py permite lanzar evaluaciones repetibles y medir tasas de éxito de la tarea en entornos de laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento es la evaluación en brazo real:
-
-| Métrica | Resultado |
-|---|---|
-| Ensayos totales | 6 |
-| Éxitos completos (pick-and-place) | 2 (uno en el borde del posavasos, otro en el borde exterior) |
-| Agarres con transporte sin liberación | 1 |
-| Fallos o ausencia de movimiento | 3 |
-| Configuración óptima | `n_action_steps=50` |
-| Configuración con `n_action_steps=25` | el robot no iniciaba el movimiento |
-| Pérdida final de entrenamiento | ~0,094 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros en safetensors el checkpoint ocupa una fracción de los 0,2 GB del repositorio, por lo que cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: el entrenamiento se realizó en una NVIDIA T4 (Kaggle); para inferencia basta una GPU de gama media o incluso CPU, aunque no se documentan latencias.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con varios GB de VRAM (GTX 1660, RTX 3060, RTX 4090, etc.); no se especifican requisitos mínimos exactos.
-- Opciones de despliegue: LeRobot 0.6.1 es la librería de referencia; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput: no disponibles. La captura de datos se hizo a 15 fps, pero no se publica la frecuencia de inferencia en el brazo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 millones de parámetros en safetensors y un repositorio de 0,4 GB, la huella de memoria es reducida y compatible con GPU de gama media y con CPU para inferencia.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, una GPU consumer moderna es suficiente para inferencia en tiempo real.
+- Cabe en GPU consumer: sí, por el reducido número de parámetros; no se especifican modelos concretos.
+- Opciones de despliegue: librería LeRobot, con el script teleop/eval_act.py del repositorio mayphus/so101 para evaluación.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ACT-SO101-Cube-to-Coaster-v2 (este) | 51,7 M | Pick-and-place de cubo sobre posavasos con SO-101 | no aplica | no disponible | Hugging Face, 0 descargas |
-| Otras políticas ACT en LeRobot Hub | variable | Tareas de manipulación diversas | no aplica | variable según autor | Hugging Face |
-| Políticas Diffusion Policy en LeRobot | variable | Manipulación por difusión de acciones | no aplica | variable según autor | Hugging Face |
-| Políticas VLA (p. ej. RT-2, OpenVLA) | miles de millones | Manipulación generalista guiada por lenguaje | contexto textual amplio | variable | Hugging Face / investigación |
-
-No se dispone de datos comparativos de rendimiento entre este checkpoint y alternativas concretas en la información proporcionada; la comparación se limita a categoría y escala.
+No disponible. La información proporcionada no incluye otros checkpoints ACT para SO-101 ni datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Tasa de éxito baja y variable: 2 de 6 ensayos completos en la mejor configuración, con un caso de agarre sin liberación y varios fallos o ausencias de movimiento.
-- Generalización muy limitada: el propio autor indica que funciona mejor cuando el cubo está en posiciones vistas durante las demostraciones.
-- Alta sensibilidad al horizonte de acción: con `n_action_steps=25` el robot no llegaba a moverse, lo que exige ajuste manual del parámetro.
-- Dataset pequeño: solo 22 demostraciones de teleoperación, insuficiente para robustez ante variaciones de iluminación, posición u objetos.
-- Licencia no disponible: no puede asumirse uso comercial; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- Riesgo de alucinación en el sentido de acciones incorrectas o inseguras: como toda política de imitación, puede ejecutar movimientos no previstos ante observaciones fuera de distribución.
-- Sin soporte documentado de lenguaje, tool calling ni razonamiento simbólico; no es adecuado para tareas que requieran interpretación de instrucciones.
-- Sin métricas de latencia, throughput ni consumo energético publicadas, lo que dificulta planificar su integración en un sistema en tiempo real.
-- Fecha de creación y actualización muy próximas (2026-11-04), con 0 descargas y 0 likes: no hay validación independiente de la comunidad.
+- Modelo específico de tarea: entrenado únicamente para cubo a posavasos; no generaliza a otras tareas sin reentrenamiento.
+- Verificación limitada: la model card solo confirma un pick-and-place completo bajo la iluminación principal de la habitación el 5 de noviembre de 2026; no hay datos de tasa de éxito ni de robustez ante cambios de luz, posición u oclusión.
+- Sin información sobre sesgos: no se documentan sesgos, pero al depender de demostraciones teleoperadas puede heredar sesgos de las trayectorias humanas.
+- Riesgo de fallo en producción: al ser una política de imitación sin benchmarks publicados, no hay garantías de fiabilidad fuera del entorno de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se documentan patentes ni condiciones adicionales del robot SO-101.
+- Idiomas: no aplica; el modelo no procesa lenguaje.
+- Contexto: no disponible; no se especifica la ventana de observación ni la longitud de los chunks de acción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/felixmurraytang/act-so101-cube-to-coaster-v2
-- Dataset de entrenamiento: https://huggingface.co/datasets/felixmurraytang/so101_cube_to_coaster_v2
-- LeRobot (librería): https://github.com/huggingface/lerobot
-- Documentación de LeRobot: https://huggingface.co/docs/lerobot
-- Paper de ACT (Action Chunking with Transformers): https://arxiv.org/abs/2304.13705
-- SO-101 (brazo robótico de bajo coste): https://github.com/TheRobotStudio/SO-ARM100
+- Dataset de entrenamiento: https://huggingface.co/datasets/felixmurraytang/so101-cube-to-coaster-v3-trim
+- Repositorio de evaluación: https://github.com/mayphus/so101

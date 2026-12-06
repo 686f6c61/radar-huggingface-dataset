@@ -2,84 +2,85 @@
 
 ## Resumen
 
-anlp-a3-deltanet es un modelo de secuencia decoder-only de tipo DeltaNet desarrollado por el usuario vipenl26 como parte de la asignación 3 (Parte A) del curso ANLP Monsoon 2026. Se trata de una implementación desde cero en PyTorch, sin dependencias de `mamba-ssm` ni `fla`, con 4.016.640 parámetros, 12 capas y una dimensión de modelo de 256. El modelo fue entrenado como prefix LM sobre pares cifrado-texto plano para una tarea de descifrado académico.
+`anlp-a3-deltanet` es un modelo de secuencia decoder-only de arquitectura DeltaNet implementado desde cero en PyTorch (sin dependencias de `mamba-ssm` ni `fla`) por el usuario vipenl26. Se trata de un artefacto academico desarrollado para la asignatura ANLP Monsoon 2026, Assignment 3 (Part A), y no de un modelo de proposito general: su tarea consiste en descifrar un cifrado de flujo determinista condicionado por el prefijo del texto plano. Con 4.016.640 parametros, 12 capas y una dimension de modelo de 256, es un modelo muy pequeno orientado a un unico problema de investigacion.
 
-La relevancia del modelo es exclusivamente didáctica: sirve como referencia de implementación de una arquitectura DeltaNet a pequeña escala y como artefacto reproducible de una práctica universitaria. No está pensado para uso en producción ni como modelo de propósito general. Su ventana de contexto es de solo 256 tokens y su vocabulario y datos de entrenamiento no están documentados en la información disponible.
+El modelo se entrena como prefix LM sobre la secuencia `[BOS] ciphertext [SEP] plaintext [EOS]`, calculando la perdida unicamente sobre el tramo de texto plano. La ventana de contexto maxima es de 256 tokens y el mejor accuracy de validacion a nivel de token alcanzo 0,8216. El autor advierte explicitamente de que, pese a esa cifra, los modelos de ~4M parametros solo recuperan completos los textos planos que ya aparecen en el conjunto de entrenamiento: ninguno descifra por completo un texto plano no visto.
 
-Cabe destacar una advertencia del propio autor: el cifrado liberado es un one-time pad por posición estadísticamente independiente del texto plano, por lo que los checkpoints se comportan como modelos de lenguaje a nivel de carácter con una señal exacta de longitud, no como descifradores reales. La accuracy de validación reportada es de 0,7118 a nivel de token.
+Su relevancia es, por tanto, didactica y experimental: sirve como referencia reproducible para estudiar arquitecturas de atencion lineal (DeltaNet) en tareas de modelado de secuencias, y como ejemplo de los limites de los modelos pequenos ante tareas que requieren generalizacion real. La licencia MIT y el formato de checkpoint propio facilitan su inspeccion y reutilizacion en docencia o investigacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeltaNet decoder-only (implementación propia en PyTorch) |
-| Parámetros totales | 4.016.640 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | DeltaNet (decoder-only, atencion lineal) |
+| Parametros totales | 4.016.640 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0,0 GB en Hugging Face; se carga mediante `load_checkpoint`) |
+| Formato de pesos | checkpoint propio cargado via `part1.hf_utils.load_checkpoint` (no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con mecanismo de atención DeltaNet, una variante de atención lineal con actualización delta sobre el estado recurrente. La implementación es desde cero en PyTorch, sin usar las librerías `mamba-ssm` ni `fla`, lo que la hace útil como referencia educativa. La configuración es de 12 capas con `d_model = 256` y una longitud máxima de secuencia de 256 tokens. El coste analítico es de 2.586.574.840 FLOPs por secuencia de 256 tokens.
+DeltaNet es una variante de atencion lineal con regla de actualizacion delta, pensada para modelar secuencias con coste lineal en lugar del coste cuadratico de la atencion softmax. En este caso el modelo se implemento desde cero en PyTorch, con 12 capas y `d_model` de 256, y un coste analitico de 2.586.574.840 FLOPs por secuencia de 256 tokens. El entrenamiento usa un esquema de prefix LM: la secuencia de entrada es `[BOS] ciphertext [SEP] plaintext [EOS]` y la perdida se aplica solo al tramo de texto plano, de modo que el modelo aprende a condicionar la generacion del descifrado en el criptograma previo.
 
-El entrenamiento se realizó como prefix LM sobre secuencias con el formato `[BOS] ciphertext [SEP] plaintext [EOS]`, calculando la pérdida únicamente sobre el span de texto plano. Se usó una tasa de aprendizaje de 0,001 y se reporta una accuracy de validación a nivel de token de 0,7118. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La condicionalización por cifrado está marcada como "real" en la model card.
+Los datos proceden del dataset revisado `data_new` (publicado el 2026-11-11), con pares que cumplen `len(cipher) + len(plain) <= 253`; se usaron 200.000 pares durante 2 epocas con una tasa de aprendizaje de 0,001. La "cipher conditioning" es real: el cifrado es un cifrado de flujo determinista con clave derivada del prefijo del texto plano, y tras eliminar los 18 simbolos nulos de puntuacion el criptograma queda alineado 1:1 con el texto plano. No se mencionan RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Modelado de lenguaje a nivel de carácter sobre secuencias cortas (hasta 256 tokens).
-- Condicionalización por un prefijo de cifrado para predecir el texto plano asociado, en el formato prefix LM.
-- Aprendizaje de la longitud del texto plano a partir del cifrado, según el análisis del autor.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe; el vocabulario y los idiomas no están disponibles.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- Descifrado condicionado: dado un criptograma, genera el texto plano correspondiente mediante decodificacion autorregresiva con prefijo.
+- Modelado de secuencias cortas: contexto maximo de 256 tokens, adecuado para pares criptograma/texto plano de hasta 253 tokens combinados.
+- Precision alta en los primeros caracteres del descifrado, segun la model card.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingues: no documentadas; el modelo esta entrenado sobre un corpus sintetico de cifrado, no sobre lenguaje natural general.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reproducción académica de la asignación: el checkpoint permite verificar los resultados de la práctica ANLP Monsoon 2026 (Parte A) y comparar la implementación propia de DeltaNet con otras variantes.
-- Estudio de arquitecturas de atención lineal: sirve como ejemplo mínimo y ejecutable de DeltaNet en PyTorch para quienes quieran inspeccionar el flujo de estado recurrente sin depender de librerías externas.
-- Referencia para prácticas de prefix LM: el formato `[BOS] ciphertext [SEP] plaintext [EOS]` con pérdida solo en el span de salida es un patrón reutilizable en ejercicios de modelado condicionado.
-- Análisis de límites del cifrado one-time pad: el propio autor documenta que el modelo solo recupera la longitud del texto plano, lo que lo convierte en un caso de estudio sobre qué información es estadísticamente recuperable de un cifrado.
-- Docencia de tokenización a nivel de carácter: con contexto de 256 tokens y vocabulario pequeño, es adecuado para demostrar pipelines completos de entrenamiento e inferencia en un portátil.
-- Pruebas de infraestructura de carga de checkpoints: el helper `load_checkpoint` y el patrón de `snapshot_download` sirven para validar flujos de descarga y carga en CUDA en entornos docentes.
+- Docencia de arquitecturas de atencion lineal: el modelo sirve como implementacion de referencia de DeltaNet en PyTorch puro para estudiar su comportamiento en el aula o en un laboratorio.
+- Reproduccion de experimentos: permite replicar el pipeline de entrenamiento (prefix LM, dataset `data_new`, 2 epocas) y comparar variantes arquitectonicas bajo las mismas condiciones.
+- Analisis de generalizacion: util para estudiar por que un modelo de ~4M parametros memoriza los textos planos de entrenamiento pero no descifra secuencias no vistas, un fenomeno documentado por el autor.
+- Pruebas de alineacion criptograma/texto plano: sirve para validar la hipotesis de que eliminar los 18 simbolos nulos de puntuacion produce una correspondencia 1:1.
+- Benchmark de eficiencia: con 2.586.574.840 FLOPs por secuencia de 256 tokens, puede usarse como referencia de coste computacional frente a transformers clasicos en tareas sinteticas.
+- Base para experimentos de cifrado de flujo: punto de partida para investigar si modelos mayores o con mas datos logran descifrar textos planos no vistos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado es la accuracy de validación a nivel de token de 0,7118.
+| Metrica | Valor |
+|---|---|
+| Accuracy de validacion a nivel de token | 0,8216 |
+| Parametros | 4.016.640 |
+| FLOPs analiticos por secuencia de 256 tokens | 2.586.574.840 |
+| Descifrado completo de textos planos no vistos | 0 (segun el autor) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 dado el tamaño de 4.016.640 parámetros (aproximadamente 16 MB de pesos en fp32), más el estado recurrente y activaciones para secuencias de 256 tokens.
-- GPU recomendadas: cualquier GPU con CUDA disponible; el ejemplo de la model card usa `device="cuda"`, pero el modelo es lo bastante pequeño para ejecutarse en CPU.
-- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 3050 o superiores, y en la mayoría de portátiles.
-- Opciones de despliegue: carga mediante `huggingface_hub.snapshot_download` y el helper `part1.hf_utils.load_checkpoint` del repositorio del autor. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (4M parametros), trivial en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con CUDA; el ejemplo de la model card usa `device="cuda"`.
+- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o integradas con soporte CUDA.
+- Opciones de despliegue: carga mediante `snapshot_download` y `part1.hf_utils.load_checkpoint`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| anlp-a3-deltanet | 4.016.640 | 256 | MIT | Hugging Face (repo vacío de 0,0 GB) | Implementación propia de DeltaNet, uso académico |
-| Alternativas DeltaNet de referencia | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
-| Modelos de descifrado tipo seq2seq | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
-
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (DeltaNet academico de ~4M parametros para descifrado sintetico).
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el cifrado es un one-time pad por posición estadísticamente independiente del texto plano: el modelo solo recupera la longitud, no descifra. No debe interpretarse como un descifrador funcional.
-- Contexto muy limitado: 256 tokens, insuficiente para la mayoría de aplicaciones reales.
-- Entrenado para una tarea académica concreta; no es un modelo de propósito general.
-- No se documentan idiomas soportados, composición del dataset ni sesgos conocidos.
-- Riesgo de alucinación inherente a cualquier modelo de lenguaje, agravado por el tamaño reducido y la falta de documentación sobre los datos.
-- El repositorio aparece con tamaño de 0,0 GB en Hugging Face, lo que puede indicar que los pesos no están publicados o que la información de tamaño no es fiable; conviene verificar antes de depender de él.
-- Licencia MIT permite uso comercial, pero el modelo no está diseñado ni validado para producción.
-- No se documentan restricciones adicionales de uso, pero la naturaleza académica del artefacto desaconseja su despliegue en entornos reales.
+- El modelo no descifra textos planos no vistos: solo recupera completos los que aparecen en el conjunto de entrenamiento.
+- El accuracy de 0,8216 a nivel de token no implica descifrado correcto de secuencias completas.
+- Ventana de contexto muy limitada (256 tokens), insuficiente para textos largos.
+- Entrenado sobre un corpus sintetico de cifrado; no es un modelo de lenguaje general ni multilingue.
+- No se documentan sesgos, pero tampoco evaluaciones de robustez o seguridad.
+- Riesgo de alucinacion alto en cualquier uso fuera de la tarea de descifrado para la que fue entrenado.
+- Licencia MIT: permite uso comercial, pero el modelo carece de garantias y de soporte.
+- Es un artefacto academico sin mantenimiento previsto; el repositorio ocupa 0,0 GB y no incluye pipeline declarado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vipenl26/anlp-a3-deltanet
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- Modelo en Hugging Face: https://huggingface.co/vipenl26/anlp-a3-deltanet
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.

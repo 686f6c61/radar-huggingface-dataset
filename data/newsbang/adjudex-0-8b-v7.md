@@ -2,105 +2,99 @@
 
 ## Resumen
 
-Adjudex 0.8B v7 es un modelo de decisión tipada desarrollado por newsbang, un fine-tune de Qwen/Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`) orientado a resolver preguntas de opción múltiple con hasta 255 alternativas. A diferencia de un modelo generativo convencional, Adjudex recibe un `state` (contexto) y un conjunto de `questions` tipadas, y devuelve una distribución de probabilidad sobre cada opción disponible. El modelo se publica bajo licencia Apache 2.0 y se distribuye con código de servicio propio (un servidor `/v1/systemone` derivado de Perplexity Decider v1.1).
+Adjudex 0.8B v7 es un modelo de decisión tipado ("decision engine") desarrollado por newsbang, un fine-tune de Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`). Su función no es la generación de texto libre, sino recibir un estado (`state`) y un conjunto de preguntas tipadas de opción múltiple (hasta 255 opciones) y devolver una distribución de probabilidad sobre cada opción. Se enmarca en la categoría de modelos "decider", orientados a la selección entre alternativas discretas en pipelines de agentes.
 
-Con 852.985.920 parámetros, Adjudex se posiciona en el segmento de modelos pequeños especializados, donde el coste de inferencia y el despliegue en una sola GPU son factores críticos. Su relevancia actual radica en la creciente demanda de "deciders" o motores de decisión que se integren como componentes deterministas dentro de pipelines de agentes, sistemas de enrutamiento o evaluadores automáticos, en lugar de depender de la generación libre de texto.
+El modelo cuenta con 852.985.920 parámetros (aproximadamente 0,85B) y un repositorio de 1,7 GB en formato safetensors y PyTorch. Está publicado bajo licencia Apache 2.0 y su código de servicio deriva de perplexity-ai/pplx-decider-v1.1-27b, también Apache 2.0, con una máscara de atención bidireccional añadida.
 
-El modelo se evaluó con el benchmark Decision Index 0.3 (suite pública), obteniendo un índice global de 54.77 (raw 66.09) sobre 140.620 peticiones. La ficha técnica refleja las especificaciones declaradas por el autor y los datos extraídos del repositorio de Hugging Face.
+Su relevancia radica en la especialización: en lugar de competir en benchmarks generativos, ofrece una interfaz de decisión probabilística con un índice propio (Decision Index 0.3) que evalúa habilidades como conocimiento, lenguaje, recuperación, herramientas y artes. El checkpoint fue entrenado y evaluado con una máscara de atención concreta (`block_bidirectional`), lo que lo hace dependiente de su propio servidor para reproducir resultados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3_5Model) con modo de atención `block_bidirectional` y pooling de último token |
+| Arquitectura | Transformer híbrido (Qwen3_5Model) con atención `block_bidirectional` en capas de atención completa y causal en capas de atención lineal |
 | Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (límite del servidor de referencia) |
-| Tipos de cuantizacion | no disponible (el run de evaluación usa BF16) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 8.192 tokens (límite del servidor; las peticiones que lo exceden se rechazan con HTTP 422) |
+| Tipos de cuantizacion | BF16 (entrenamiento y evaluación); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), `readout.safetensors` para la cabeza de decisión |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Cabeza de decisión | `[255, hidden]` en BF16 |
-| Pipeline | text-classification |
-| Tamaño del repositorio | 1.7 GB |
+| Formato de pesos | safetensors (BF16), PyTorch; incluye `readout.safetensors` y `decision_config.json` |
 
 ## Arquitectura y entrenamiento
 
-Adjudex 0.8B v7 emplea el backbone `Qwen3_5Model` con un modo de atención denominado `block_bidirectional`, configurado en `decision_config.json`, y pooling sobre el último token. Sobre el backbone se añade una cabeza de decisión lineal (`readout.safetensors`) de forma `[255, hidden]` en BF16, que proyecta el estado oculto final a un logit por cada una de las hasta 255 opciones posibles. La configuración incluye además códigos de opción, una temperatura de calibración y hashes de procedencia, lo que sugiere un proceso de calibración post-entrenamiento para ajustar las probabilidades emitidas.
+El backbone es `Qwen3_5Model` con un modo de atención denominado `block_bidirectional`, definido en `decision_config.json`. En las capas de atención completa, el prefijo (system prompt más sección `State:`) y el sufijo (pregunta, opciones y línea de respuesta) son bidireccionales internamente, pero el prefijo nunca atiende al sufijo y el sufijo atiende a todo. Las capas de atención lineal permanecen causales. El pooling es de último token.
 
-No se dispone de información pública sobre el volumen de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otras variantes de alineación. El modelo se distribuye como fine-tune del base Qwen3.5-0.8B, pero la model card no detalla la receta de ajuste ni los datos utilizados. La innovación técnica destacable es el enfoque de "motor de decisión tipada": en lugar de generar texto libre, el modelo produce una distribución de probabilidad normalizada sobre un conjunto cerrado de opciones, lo que facilita su integración en sistemas que requieren decisiones deterministas y auditables.
+La cabeza de decisión es un tensor BF16 de forma `[255, hidden]` almacenado en `readout.safetensors`, que produce una probabilidad por cada una de las hasta 255 opciones. El archivo `decision_config.json` incluye los códigos de opción, la temperatura de calibración y hashes de procedencia. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; solo se indica que es un fine-tune del modelo base Qwen3.5-0.8B.
+
+El código de servicio proviene de Perplexity Decider v1.1 (perplexity-ai/pplx-decider-v1.1-27b), con la máscara de atención añadida en `source/src/autojev/model.py`. El checkpoint se entrenó y evaluó con esa máscara concreta, por lo que el servidor incluido (`/v1/systemone`) es necesario para reproducir el comportamiento.
 
 ## Capacidades
 
-- Decisión tipada sobre preguntas de opción múltiple con hasta 255 alternativas, devolviendo una probabilidad por opción.
-- Clasificación de texto en sentido amplio (pipeline `text-classification`).
-- Procesamiento de un `state` de contexto junto con preguntas estructuradas.
-- Cabeza de decisión calibrada con temperatura configurable.
-- Integración con servidor HTTP propio (`/v1/systemone`) para despliegue como servicio.
-- Soporte de modo de atención bidireccional por bloques (`block_bidirectional`).
-- No se documentan capacidades de generación de texto libre, tool calling, agentes multi-paso, visión, audio ni modo "thinking".
+- Decisión tipada: recibe un estado y preguntas de opción múltiple (hasta 255 opciones) y devuelve una probabilidad por opción.
+- Clasificación de texto: la pipeline declarada es `text-classification`, orientada a selección entre alternativas.
+- Recuperación y selección: la evaluación incluye un área de Retrieval con puntuación de 67,94.
+- Uso de herramientas: área Tools con 76,04 en el Decision Index, lo que sugiere capacidad para decidir invocaciones de herramientas.
+- Razonamiento sobre conocimiento: área Knowledge con 30,88, la más baja del suite.
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio: no disponibles.
+- Tool calling y agentes multi-paso: no se documentan como capacidades generativas; el modelo decide opciones, no genera llamadas.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en sistemas de atención al cliente: el modelo recibe el estado de la conversación y una pregunta tipada (por ejemplo, "¿qué departamento debe gestionar esta consulta?") con las opciones posibles, y devuelve la probabilidad de cada una para derivar al equipo adecuado.
-- Evaluación automática de respuestas en pipelines de anotación: dado un estado con la pregunta original y la respuesta candidata, Adjudex puede clasificar la calidad o corrección entre un conjunto cerrado de categorías, reduciendo el coste frente a un LLM generativo.
-- Selección de herramienta en agentes: con una lista de herramientas disponibles como opciones (hasta 255), el modelo emite la probabilidad de que cada herramienta sea la adecuada para el estado actual, permitiendo un enrutamiento determinista y auditable.
-- Clasificación de intenciones en asistentes conversacionales: el estado incluye el historial reciente y la pregunta tipada define las intenciones posibles; el modelo devuelve la distribución sobre intenciones para alimentar el diálogo.
-- Moderación y triaje de contenido: clasificación de textos en categorías predefinidas (spam, tóxico, legítimo, etc.) con probabilidades calibradas que permiten fijar umbrales de decisión.
-- Sistemas de recomendación con opciones discretas: cuando el catálogo de acciones o ítems es finito y acotado (hasta 255), el modelo puede puntuar cada opción dado un estado de usuario.
-- Evaluación de recuperación en pipelines RAG: dado un estado con la consulta y un documento recuperado, el modelo puede decidir entre opciones como "relevante", "parcialmente relevante" o "irrelevante", con probabilidades para umbralizar.
+- Enrutamiento de consultas en agentes: dado un estado de conversación y un conjunto de posibles rutas o herramientas, el modelo devuelve la probabilidad de cada una, permitiendo seleccionar la acción con mayor confianza y umbral de calibración.
+- Selección de documentos en pipelines RAG: con un estado de consulta y opciones candidatas, se usa la probabilidad por opción para ordenar o filtrar documentos antes de la generación, aprovechando el área de Retrieval (67,94).
+- Clasificación de intenciones en atención al cliente: el modelo asigna probabilidad a cada intención predefinida (hasta 255), lo que permite umbrales de derivación a humano cuando la confianza es baja.
+- Decisión de invocación de herramientas: en un orquestador, el modelo evalúa qué herramienta de un catálogo debe activarse según el estado, con la ventaja de devolver distribución completa en lugar de una única etiqueta.
+- Control de calidad y adjudicación: dado un estado con varias respuestas candidatas, el modelo puntúa cada una como opción, sirviendo como adjudicador en pipelines de evaluación.
+- Filtrado previo en sistemas de moderación: con categorías tipadas como opciones, se obtiene una probabilidad por categoría para decidir la acción, aunque con cautela por el bajo rendimiento en Knowledge.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (Decision Index 0.3, suite pública, ejecución completa con 140.620 peticiones):
+Resultados del Decision Index 0.3 (suite pública), ejecución completa con 140.620 peticiones:
 
 | Area | Skill |
 |---|---:|
-| Knowledge | 30.88 |
-| Language | 55.37 |
-| Retrieval | 67.94 |
-| Tools | 76.04 |
-| Arts | 49.76 |
-| **Decision Index 0.3** | **54.77** (raw 66.09) |
+| Knowledge | 30,88 |
+| Language | 55,37 |
+| Retrieval | 67,94 |
+| Tools | 76,04 |
+| Arts | 49,76 |
+| **Decision Index 0.3** | **54,77** (raw 66,09) |
 
-Notas sobre la ejecución: 345 peticiones (311 ToolRet, 25 POP909-CL, 6 BRIGHT, 2 API-Bank, 1 HLE) contienen una rama de pregunta que supera el límite de 8.192 tokens; el servidor las rechaza con HTTP 422 sin truncar y cuentan como incorrectas. El run se realizó con el motor `http` del kit, BF16 sobre CUDA, configuración por defecto del servidor (longitud máxima 8.192) y una A800 de 80 GB por proceso de servidor.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Nota: 345 peticiones (311 ToolRet, 25 POP909-CL, 6 BRIGHT, 2 API-Bank, 1 HLE) tenían una rama de pregunta por encima del límite de 8.192 tokens; el servidor las rechaza con HTTP 422 sin truncar y cuentan como incorrectas. No se han publicado resultados de MMLU, HumanEval, GSM8K ni comparativas con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,7 GB para los pesos (852.985.920 parámetros × 2 bytes) más overhead de activaciones y contexto; el run de referencia usa una A800 de 80 GB por proceso de servidor, aunque el modelo es mucho más pequeño que la GPU empleada.
-- GPU recomendadas: A800 80 GB (configuración usada en la evaluación), A100, H100 para despliegues de alta concurrencia; RTX 4090 y GPUs consumer con ≥8 GB de VRAM para inferencia en BF16 o cuantizada.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, dado el tamaño de pesos inferior a 2 GB en BF16.
-- Opciones de despliegue: servidor propio `/v1/systemone` incluido en el repositorio (`python -m autojev.server`); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. El autor no publica métricas de latencia ni de throughput.
+- VRAM estimada para inferencia en BF16: aproximadamente 1,7 GB de pesos más overhead de activaciones y servidor; el repo ocupa 1,7 GB.
+- GPU recomendadas para evaluación: una A800 80GB por proceso de servidor, según la model card.
+- GPU de consumo: por tamaño (0,85B) cabe previsiblemente en GPUs de consumo con 8 GB o más en BF16, aunque no se documenta oficialmente.
+- Despliegue: servidor incluido `/v1/systemone` (`python -m autojev.server`), con variables `AUTOJEV_CHECKPOINT`, `AUTOJEV_HOST` y `PORT`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Adjudex 0.8B v7 | 852.985.920 | 8.192 | Decisor tipado (fine-tune Qwen3.5-0.8B) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B | no disponible en la información | no disponible | LLM generativo base | no disponible en la información | Hugging Face |
-| perplexity-ai/pplx-decider-v1.1-27b | 27B (según nombre) | no disponible | Decisor (código de servicio reutilizado) | Apache 2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. El modelo base Qwen/Qwen3.5-0.8B es el referente directo, pero no se aportan sus métricas ni las de otros "deciders" para establecer una comparación cuantitativa.
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Adjudex 0.8B v7 | 852.985.920 | 8.192 | Apache 2.0 | Decision Index 0.3: 54,77 |
+| Qwen/Qwen3.5-0.8B | no disponible | no disponible | no disponible | Modelo base del fine-tune |
+| perplexity-ai/pplx-decider-v1.1-27b | no disponible | no disponible | Apache 2.0 | Origen del código de servicio |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en decisión sobre opciones cerradas (hasta 255); no es un generador de texto libre y no debe usarse como tal.
-- El límite de contexto del servidor de referencia es de 8.192 tokens; las peticiones que lo superan se rechazan con HTTP 422 y cuentan como incorrectas en la evaluación (345 casos en el run publicado).
-- El rendimiento en la categoría Knowledge es bajo (30.88), lo que sugiere limitaciones en conocimiento factual.
-- No se documentan sesgos conocidos, pero al derivar de Qwen3.5-0.8B hereda los sesgos del modelo base, no cuantificados en la información disponible.
-- Riesgo de alucinación: al emitir probabilidades sobre opciones cerradas, el riesgo se traslada a una calibración incorrecta; la temperatura de calibración está configurada pero no se documenta su validación fuera del suite público.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero el código de servicio proviene de perplexity-ai/pplx-decider-v1.1-27b (Apache 2.0); debe revisarse el archivo NOTICE para cumplir con las atribuciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No se documentan opciones de cuantización ni soporte para motores de inferencia estándar (vLLM, llama.cpp, Ollama, TGI), lo que limita las opciones de despliegue a la solución propietaria incluida.
+- El límite de contexto es de 8.192 tokens y las peticiones que lo exceden se rechazan con HTTP 422 sin truncar, contabilizándose como incorrectas (345 casos en la evaluación).
+- El rendimiento en Knowledge es bajo (30,88), lo que desaconseja su uso para decisiones que dependan de conocimiento factual.
+- El modelo requiere su servidor y la máscara `block_bidirectional` para reproducir el comportamiento entrenado; otros runners pueden alterar los resultados.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgos específicos de alucinación; al ser un modelo de clasificación probabilística, el riesgo se traslada a la calibración de las probabilidades.
+- La licencia Apache 2.0 permite uso comercial, pero el código de servicio deriva de un proyecto de terceros con su propio NOTICE, que debe respetarse.
+- El número de descargas (78) y likes (0) indica adopción muy limitada; no hay validación comunitaria independiente.
+- No se especifican cuantizaciones alternativas ni soporte en herramientas de despliegue estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/newsbang/adjudex-0.8b-v7
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Código de servicio de referencia: https://huggingface.co/perplexity-ai/pplx-decider-v1.1-27b
+- Código de servicio de origen: https://github.com/perplexity-ai/pplx-decider-v1.1-27b
+- Paper, blog o demo: no disponibles en la información proporcionada.

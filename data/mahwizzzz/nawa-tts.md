@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Nawa-TTS es un modelo de sintesis de voz (text-to-speech) para urdu desarrollado por el usuario mahwizzzz, publicado bajo licencia MIT. Se trata de un modelo compacto con dos voces (femenina y masculina) disenado para ejecutarse de forma totalmente offline sobre CPU mediante ONNX Runtime. Su principal singularidad es que es un modelo *estudiante* entrenado exclusivamente sobre habla generada por un profesor (OmniVoice) mediante destilacion de conocimiento a nivel de datos, sin requerir el profesor, un alineador forzado ni un lexico de pronunciacion en el despliegue.
+Nawa-TTS es un modelo de síntesis de voz (text-to-speech) para urdu desarrollado por mahwizzzz (Mahwiz Khalil, con Adnan Zaidi y Danish Mahdi como coautores). Se trata de un modelo compacto que ofrece dos voces, femenina y masculina, y que se ejecuta íntegramente en CPU mediante ONNX Runtime, sin necesidad de GPU ni de conexión a internet. El modelo se distribuye bajo licencia MIT y su repositorio ocupa apenas 0,1 GB.
 
-La arquitectura combina un modelo acustico transformer no autorregresivo de estilo FastPitch con predictores de duracion, tono y energia a nivel de token, embeddings de hablante aprendidos, y un vocoder ConvNeXt de estilo Vocos con cabeza de STFT inversa. El modelo se distribuye en varios formatos (FP32, FP16 e INT8 dinamico en ONNX, ademas de checkpoints PyTorch), con un peso INT8 de apenas 8,6 MB, lo que lo hace apto para entornos con recursos muy limitados.
+La relevancia de Nawa radica en su enfoque de destilación a nivel de datos: se entrenó a partir de habla sintética generada por el modelo profesor OmniVoice, lo que permite prescindir del profesor, de un alineador forzado y de un léxico de pronunciación durante la inferencia. Con un tamaño de pesos de entre 8,6 MB (INT8) y 20,3 MB (FP32), el modelo logra una velocidad de síntesis muy superior al tiempo real en CPU (hasta 249x en FP16) y una inteligibilidad competitiva con su profesor en el conjunto de evaluación interno.
 
-El modelo es relevante por su enfoque en un idioma con escasa cobertura en TTS (urdu) y por su diseno orientado a eficiencia: sintesis en CPU, tamano minimo y control de velocidad de habla (`pace`), con evaluacion publicada sobre 200 frases de test retenidas y dos voces.
+Arquitectónicamente es un transformer acústico no autorregresivo de estilo FastPitch, con predictores de duración, tono y energía, embeddings de hablante aprendidos y un vocoder ConvNeXt de estilo Vocos. Genera audio mono a 22,05 kHz y está pensado para despliegues ligeros en entornos con recursos limitados, especialmente para la comunidad lingüística urdu parlante.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer acustico no autorregresivo estilo FastPitch (predictores de duracion, tono y energia a nivel de token, embeddings de hablante) + vocoder ConvNeXt estilo Vocos con cabeza de STFT inversa |
-| Parametros totales | Variantes de 4M, 8M y 12M (variante seleccionada: 8M; recuentos exactos en `config.json`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS a nivel de frase) |
-| Tipos de cuantizacion | FP32, FP16 (almacenamiento de pesos FP16, computo FP32), INT8 dinamico |
-| Idiomas soportados | Urdu (`ur`) |
+| Arquitectura | Transformer acústico no autorregresivo estilo FastPitch con predictores de duración, tono y energía; vocoder ConvNeXt estilo Vocos |
+| Parámetros totales | 8M (variante Nawa-8M, la principal); existen variantes de 4M y 12M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | FP32, FP16, INT8 dinámica (ONNX); checkpoints PyTorch |
+| Idiomas soportados | Urdu (ur) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`nawa_fp32.onnx`, `nawa_fp16.onnx`, `nawa_int8.onnx`), PyTorch (`acoustic.pt`, `vocoder.pt`), `tokenizer.json`, `config.json` |
+| Formato de pesos | ONNX (FP32, FP16, INT8) y PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo acustico sigue el paradigma FastPitch: un transformer no autorregresivo que predice representaciones mel a partir de tokens de grafema, con prediccion explicita de duracion, tono (F0) y energia a nivel de token. Las duraciones provienen de un alineador aprendido conjuntamente durante el entrenamiento mediante forward-sum y MAS (Monotonic Alignment Search), que no forma parte del modelo desplegado. La salida mel se convierte en waveform a 22,05 kHz mono mediante un vocoder ConvNeXt de estilo Vocos con cabeza de STFT inversa. El control de hablante se realiza mediante embeddings aprendidos para las voces `female` y `male`.
+Nawa es un modelo TTS no autorregresivo que sigue el paradigma FastPitch: un transformer acústico que predice representaciones mel a partir de texto tokenizado en grafemas, con predictores explícitos de duración, tono (pitch) y energía que permiten controlar la prosodia. Incorpora embeddings de hablante aprendidos para las dos voces (femenina y masculina) y un vocoder ConvNeXt de estilo Vocos que convierte las representaciones mel en audio mono a 22,05 kHz. El modelo se entrenó mediante destilación de conocimiento a nivel de datos: se generó habla sintética con el modelo profesor OmniVoice y se entrenó al estudiante sobre esas muestras, de modo que en inferencia no se necesita el profesor, ni un alineador forzado, ni un léxico de pronunciación.
 
-El entrenamiento emplea destilacion de conocimiento a nivel de datos: el estudiante se entrena unicamente sobre habla generada por el profesor OmniVoice, usando el dataset `mahwizzzz/sig`, que contiene 64.749 enunciados tras filtrado (111 horas de entrenamiento), con las mismas frases en ambas voces y mayoritariamente texto formal y religioso. El texto de entrada se normaliza (conversion de puntos de codigo arabes a formas urdu, eliminacion de diacriticos, expansion de digitos a palabras numericas urdu en el sistema lakh/crore) y se tokeniza en grafemas. Se publican ablaciones que aislan el efecto de los predictores de tono y energia, los embeddings de hablante y la fusion de tokens aspirados.
+Los datos de entrenamiento provienen del dataset `mahwizzzz/sig`, con 64.749 enunciados filtrados que suman 111 horas de audio, con las mismas frases presentes en ambas voces. La model card menciona ablaciones sobre la contribución de los predictores de tono y energía, los embeddings de hablante, la fusión de tokens y el diseño del vocoder, así como una receta de entrenamiento del vocoder en dos fases (espectral y luego adversarial) inspirada en la implementación Paradee. No se especifica en la información disponible el número exacto de tokens de texto ni la composición detallada del corpus más allá de la descripción del dataset.
 
 ## Capacidades
 
-- Sintesis de voz en urdu a partir de texto, con salida de waveform mono a 22,05 kHz.
-- Dos voces seleccionables: `female` y `male`.
-- Control de velocidad de habla mediante el parametro `pace`.
-- Normalizacion de texto integrada: conversion de puntos de codigo arabes, eliminacion de diacriticos y expansion de digitos a palabras urdu (sistema lakh/crore).
-- Ejecucion offline en CPU mediante ONNX Runtime, sin dependencia del profesor ni de alineador forzado.
-- Multiples formatos de despliegue: ONNX FP32/FP16/INT8 y checkpoints PyTorch.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingues: limitadas a urdu.
-- Capacidades especiales: destilacion de conocimiento a nivel de datos, vocoder adversarial opcional en variantes de investigacion.
+- Síntesis de voz en urdu a partir de texto normalizado tokenizado en grafemas.
+- Dos voces seleccionables: femenina y masculina.
+- Control de la velocidad de habla (pace ajustable).
+- Ejecución offline en CPU mediante ONNX Runtime, sin dependencias de red.
+- Tres formatos de cuantización ONNX (FP32, FP16, INT8) más checkpoints PyTorch.
+- Interfaz de línea de comandos y API de Python (`nawa.Nawa`).
+- No soporta tool calling, function calling ni razonamiento multi-step (no es un modelo de lenguaje).
+- No soporta visión ni audio de entrada; es exclusivamente texto a voz.
+- No soporta habla con mezcla de código (code-mixed); las palabras en inglés con alfabeto latino se descartan.
 
 ## Casos de uso
 
-- Lectura de contenido en urdu en aplicaciones moviles offline: el modelo INT8 de 8,6 MB se puede embeber en apps Android/iOS o de escritorio y sintetizar frases sin conexion, gracias a su ejecucion en CPU via ONNX Runtime.
-- Accesibilidad para personas con discapacidad visual: conversion de texto urdu (noticias, documentos, interfaces) a voz en tiempo real en dispositivos de bajos recursos, con eleccion de voz femenina o masculina.
-- Asistentes de voz locales para urdu: integracion en asistentes de escritorio o domoticos que requieran privacidad total y funcionamiento sin red, usando el checkpoint INT8 o FP16.
-- Sistemas de anuncios y senaletica: generacion de avisos hablados en urdu para transporte publico, aeropuertos o comercios, con control de velocidad (`pace`) para adaptar la locucion al entorno.
-- Preproduccion de audiolibros y material educativo en urdu: sintesis de texto formal con las dos voces disponibles para generar borradores de narracion antes de una grabacion humana.
-- Investigacion en TTS de bajos recursos: el modelo y sus recetas de entrenamiento (destilacion a nivel de datos, ablaciones publicadas) sirven como base para experimentar con otros idiomas de escasa cobertura o para estudiar el equilibrio entre tamano y calidad.
-- Prototipado rapido de interfaces de voz en urdu: su API Python (`from nawa import Nawa`) y su CLI permiten integrar sintesis en pipelines de prueba sin infraestructura GPU.
+- Lectura de contenidos en urdu para accesibilidad: el modelo puede convertir artículos, noticias o documentación a audio en CPU, lo que permite integrarlo en aplicaciones de lectura por voz para personas con discapacidad visual sin requerir hardware especializado.
+- Asistentes de voz embebidos: con pesos de 8,6 MB en INT8 y una velocidad de hasta 107x tiempo real en CPU, puede desplegarse en dispositivos de bajo consumo (Raspberry Pi, routers, televisiones) para respuestas habladas en urdu.
+- Audiolibros y narración automatizada: la posibilidad de elegir voz femenina o masculina y ajustar la velocidad permite generar narraciones con consistencia de hablante a lo largo de textos largos.
+- Sistemas de anuncios y megafonía: generación de avisos pregrabados o dinámicos en urdu para transporte público, aeropuertos o comercios, con síntesis más rápida que el tiempo real.
+- Prototipado de interfaces conversacionales: al ser un modelo MIT de pequeño tamaño, sirve para experimentar con pipelines de voz (ASR + TTS) en investigación lingüística del urdu sin costes de infraestructura.
+- Educación y aprendizaje de idiomas: puede generar pronunciaciones de frases en urdu para materiales didácticos, aunque con las limitaciones de prosodia y vocales breves que se indican más abajo.
+- Localización de contenido: conversión de textos formales en urdu a audio para publicaciones, boletines o comunicados institucionales.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 200 frases de test retenidas y dos voces, sin solapamiento de texto con el entrenamiento. La inteligibilidad se mide con CER/WER de Whisper-medium tras normalizacion urdu identica de referencia y transcripcion; la similitud de hablante es coseno ECAPA frente a la rendition del profesor; UTMOS se reporta solo como senal relativa (no validado para urdu).
+Evaluación de inteligibilidad sobre 200 frases de test retenidas, sin solapamiento de texto con el entrenamiento, medida con CER/WER de Whisper-medium tras normalización del urdu:
 
-| Sistema | WER % | CER % | Sim. hablante | UTMOS | F0 RMSE (cents) | DTW mel |
-|---|---|---|---|---|---|---|
-| OmniVoice (profesor) | 12,0 [10,8; 13,2] | 3,3 [2,9; 3,8] | 1,000 | 3,72 | - | - |
-| Copy-synthesis, vocoder espectral | 12,3 [11,1; 13,6] | 3,7 [3,1; 4,6] | 0,930 | 1,81 | 81 | 0,199 |
-| Copy-synthesis, vocoder adversarial | 12,5 [11,4; 13,8] | 3,5 [3,1; 4,0] | 0,900 | 2,28 | 100 | 0,281 |
-| Nawa-4M | 13,9 [12,7; 15,2] | 3,9 [3,6; 4,3] | 0,705 | 2,26 | 186 | 0,604 |
-| Nawa-8M | 12,0 [10,8; 13,2] | 3,1 [2,8; 3,5] | 0,755 | 2,42 | 183 | 0,590 |
-| Nawa-12M | 11,8 [10,7; 13,1] | 3,0 [2,7; 3,5] | 0,767 | 2,44 | 184 | 0,588 |
+| Sistema | WER (%) | CER (%) | Similitud de hablante |
+|---|---:|---:|---:|
+| OmniVoice (profesor) | 12,0 | 3,3 | 1,000 |
+| Nawa-4M | 13,9 | 3,9 | 0,705 |
+| Nawa-8M | 12,0 | 3,1 | 0,755 |
+| Nawa-12M | 11,8 | 3,0 | 0,767 |
 
-Resultados por hablante (seleccion y ONNX INT8):
+Rendimiento en CPU (4 hilos):
 
-| Sistema | Hablante | WER % | CER % | Sim. mismo hablante | Sim. cruzada | UTMOS |
-|---|---|---|---|---|---|---|
-| Nawa (seleccionado) | female | 13,3 [11,7; 15,0] | 3,6 [3,2; 4,1] | 0,716 | 0,152 | 2,32 |
-| Nawa (seleccionado) | male | 14,6 [12,8; 16,5] | 4,2 [3,6; 4,9] | 0,694 | 0,202 | 2,20 |
-| Nawa INT8 ONNX | female | 14,1 [12,4; 16,0] | 3,9 [3,4; 4,4] | 0,716 | 0,151 | 2,30 |
-| Nawa INT8 ONNX | male | 14,3 [12,7; 16,1] | 4,1 [3,6; 4,7] | 0,693 | 0,205 | 2,16 |
+| Formato | Tamaño | RTF | Velocidad |
+|---|---:|---:|---:|
+| PyTorch FP32 | 16,0 MB | 0,0057 | 175,6x |
+| ONNX FP32 | 20,3 MB | 0,0044 | 226,1x |
+| ONNX FP16 | 12,4 MB | 0,0040 | 249,3x |
+| ONNX INT8 | 8,6 MB | 0,0093 | 107,7x |
 
-Ablaciones destacadas (Nawa-8M): eliminar los embeddings de hablante degrada la similitud de hablante a 0,443 y el F0 RMSE a 496 cents; eliminar tono y energia sube el F0 RMSE a 208 cents; un vocoder solo espectral mejora el CER a 2,9 pero reduce UTMOS a 1,90.
+Evaluación fuera de dominio sobre 100 frases de FLEURS en urdu: Nawa-8M obtuvo un 4,4 % de CER en voz femenina, 4,4 % en masculina y 4,4 % combinado; las grabaciones humanas obtuvieron un 10,3 % de CER bajo la misma evaluación con Whisper. En una prueba de escucha ciega con un único oyente y 32 clips, Nawa-8M obtuvo una puntuación media de naturalidad de 3,25/5, siendo la voz masculina la más débil.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el camino ONNX CPU; para los checkpoints PyTorch, el modelo de 8M parametros ocupa decenas de MB, por lo que cabe en cualquier GPU consumer.
-- GPU recomendadas: no necesarias; el modelo esta disenado para CPU via ONNX Runtime. En GPU, cualquier tarjeta moderna (RTX 4090, A100, H100) ejecutaria la inferencia con margen amplio.
-- Cabe en GPU consumer: si, en cualquier GPU consumer, e incluso en CPU de gama baja.
-- Opciones de despliegue: ONNX Runtime (via paquete `nawa`), PyTorch (`Nawa(backend="torch")`), CLI `python -m nawa`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada (la tabla de eficiencia CPU aparece truncada en la model card).
+- VRAM: no requiere GPU; el modelo está diseñado para inferencia en CPU. Los pesos ocupan entre 8,6 MB (INT8) y 20,3 MB (FP32).
+- GPU recomendadas: no aplica; cualquier GPU compatible con ONNX Runtime podría usarse, pero no es el objetivo del modelo.
+- Cabe en cualquier CPU consumer moderna; no se especifican requisitos mínimos de RAM más allá de los propios pesos.
+- Opciones de despliegue: ONNX Runtime (FP32, FP16, INT8) y PyTorch; instalación vía `pip install git+https://github.com/mwzkhalil/nawa-tts`.
+- Latencia y throughput: RTF de 0,0040 a 0,0093 según formato (4 hilos), es decir, entre 107x y 249x más rápido que el tiempo real. El formato FP16 es el más rápido (249,3x); el INT8 es el más pequeño pero también el más lento (107,7x).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Nawa-TTS | 4M / 8M / 12M | No aplica | Urdu | MIT | ONNX, PyTorch | TTS compacto en CPU, dos voces, destilado de OmniVoice |
-| OmniVoice (profesor) | No disponible | No aplica | No disponible | No disponible | No disponible | Profesor usado para generar los datos de entrenamiento; mejor WER/CER y similitud de hablante en la evaluacion |
-| Alternativas TTS multilingues de gran tamano | No disponible | No aplica | Multiples | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nawa-8M | 8M | No disponible | Urdu | MIT | ONNX y PyTorch |
+| OmniVoice (profesor) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Nawa-4M | 4M | No disponible | Urdu | MIT | ONNX y PyTorch |
+| Nawa-12M | 12M | No disponible | Urdu | MIT | ONNX y PyTorch |
 
-No se dispone de informacion sobre otros modelos TTS de urdu comparables en la documentacion facilitada.
+No se dispone en la información proporcionada de otros modelos TTS comparables de la misma categoría (urdu, ligero, CPU) para establecer una comparación externa. La comparación más directa es con el propio profesor OmniVoice, que obtiene un WER de 12,0 % y un CER de 3,3 % frente al 12,0 % y 3,1 % de Nawa-8M, con una similitud de hablante de 1,000 frente a 0,755.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta urdu; no es multilingue.
-- La similitud de hablante respecto al profesor es moderada (0,69-0,72), inferior a la de sistemas de copy-synthesis.
-- El F0 RMSE es elevado (aproximadamente 183-186 cents en las variantes de 8M y 12M), lo que indica desviaciones de entonacion respecto al profesor.
-- UTMOS no esta validado para urdu; debe interpretarse solo como senal relativa.
-- Las valoraciones humanas provienen de un unico oyente ciego (el autor), por lo que no constituyen una evaluacion subjetiva robusta.
-- El dataset de entrenamiento es mayoritariamente texto formal y religioso, lo que puede limitar la naturalidad en registros coloquiales o informales.
-- Riesgo de alucinacion o errores de pronunciacion en palabras fuera del dominio de entrenamiento o en neologismos.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias explicitas sobre sesgos o adecuacion a dominios sensibles.
-- El modelo depende de la normalizacion de texto incluida; entradas con caracteres no contemplados pueden producir pronunciaciones incorrectas.
-- No se documentan datos de latencia o throughput completos, lo que dificulta estimar requisitos de produccion a gran escala.
+- Los datos de entrenamiento son predominantemente urdu formal y religioso, lo que puede sesgar el estilo y el vocabulario hacia ese registro.
+- El modelo hereda errores de pronunciación de su profesor OmniVoice.
+- Las vocales breves no escritas pueden pronunciarse incorrectamente.
+- Las palabras en inglés con alfabeto latino se descartan; no se soporta habla con mezcla de código.
+- La evaluación humana se realizó con un único oyente y 32 clips, por lo que requiere validación con oyentes nativos independientes y un conjunto de test mayor.
+- UTMOS está entrenado en inglés y solo debe interpretarse como métrica relativa.
+- La similitud de hablante (0,755) es notablemente inferior a la del profesor (1,000), lo que puede afectar a aplicaciones que requieran una identidad de voz muy fiel.
+- Aunque la licencia es MIT, el modelo genera voces sintéticas derivadas de grabaciones de referencia; deben respetarse los derechos de las grabaciones originales, divulgar que el habla es sintética y no usarlo para suplantar a personas reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mahwizzzz/Nawa-TTS
-- Repositorio GitHub (codigo, recetas de entrenamiento y evaluacion completa): https://github.com/mwzkhalil/nawa-tts
-- Dataset de entrenamiento: https://huggingface.co/datasets/mahwizzzz/sig
-- Paper referenciado en los tags: arXiv:2604.00688 (https://arxiv.org/abs/2604.00688)
-- Muestras de audio: carpeta `samples/` del repositorio de Hugging Face (indice en `samples/index.csv`)
-- Declaracion de datos: `DATA_STATEMENT.md` en el repositorio de Hugging Face
+- Repositorio GitHub: https://github.com/mwzkhalil/nawa-tts
+- Dataset: https://huggingface.co/datasets/mahwizzzz/sig
+- Paper de OmniVoice: arXiv:2604.00688

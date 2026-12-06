@@ -2,109 +2,99 @@
 
 ## Resumen
 
-BankSathi es un ajuste fino mediante QLoRA del modelo google/gemma-2-2b-it, desarrollado por el usuario nobleimposter, orientado a asistencia bancaria y deteccion de estafas para usuarios de primera incursion en servicios financieros en la India rural. El modelo responde en ingles, hindi (devanagari) y hinglish, y esta disenado para ejecutarse de forma completamente offline en dispositivos Android, lo que lo hace relevante para escenarios de baja conectividad y para la inclusion financiera de poblaciones con acceso limitado a internet.
+BankSathi Gemma-2 2B es un ajuste fino mediante QLoRA del modelo google/gemma-2-2b-it, desarrollado por el usuario nobleimposter y orientado a un caso de uso muy concreto: asistencia bancaria en dispositivos moviles de gama baja para usuarios de zonas rurales de la India, con funcionamiento completamente offline. El modelo responde en ingles, hindi en escritura devanagari y hinglish (mezcla coloquial de hindi y ingles), y devuelve siempre una respuesta en formato JSON estricto que la aplicacion Android puede parsear de forma fiable. Se distribuye como adaptador LoRA de 83 MB sobre el modelo base de Google.
 
-El modelo resuelve dos tareas concretas mediante contratos de salida JSON estrictos: un asistente bancario que clasifica la intencion del usuario (retirada, transferencia, libreta/DBT, prestamo KCC) y genera respuestas bilingues, y un detector de estafas (ScamGuard) que evalua SMS o llamadas sospechosas con niveles de riesgo SAFE, CAUTION y HIGH_RISK. La arquitectura subyacente es un transformer decoder-only de Gemma 2 con 2.600 millones de parametros, adaptado con un LoRA de rango 16 sobre 7 modulos de proyeccion, con un adaptador de 83 MB y un modelo fusionado en int4/int8 de 1,67 GB para MediaPipe LLM Inference en CPU.
+El problema que aborda es la inclusion financiera: millones de usuarios primerizos de banca en la India operan con puntos de atencion bancaria (Bank Mitras), creditos DBT, tarjetas Kisan y un flujo constante de estafas por OTP, a menudo con conectividad intermitente. BankSathi integra dos tareas: un asistente bancario (Task A) que clasifica la intencion, sugiere importes y responde en dos idiomas, y un detector de estafas (ScamGuard, Task B) que evalua SMS o llamadas sospechosas y devuelve un nivel de riesgo con recomendaciones de actuacion.
 
-El interes actual del modelo reside en su enfoque de despliegue en el borde (on-device): entrenado con 1.500 filas sinteticas y un coste de computo de 0 rupias en una GPU T4 gratuita, incluye un pipeline completo de generacion de datos, evaluacion con cinco KPI y conversion a formato MediaPipe. La ventana de contexto no se especifica en la informacion disponible, aunque hereda la del modelo base.
+La relevancia actual reside en su enfoque de despliegue: el adaptador se fusiona con el modelo base y se convierte a un formato MediaPipe LLM Inference cuantizado int4 (1,67 GB) que se ejecuta en CPU de Android. El autor reporta entrenamiento en una T4 gratuita durante 70 minutos, con un pico de 8 GB de VRAM y un coste de computo de 0 rupias, lo que lo convierte en un ejemplo de ajuste fino de bajo coste para despliegue en el borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador LoRA (QLoRA) |
-| Parametros totales | 2.600 millones (2,6 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de google/gemma-2-2b-it; no especificada en la informacion) |
-| Tipos de cuantizacion | int4 (FFN) / int8 (attention) para MediaPipe; adaptador LoRA en safetensors sin cuantizar |
-| Idiomas soportados | Ingles (en), hindi (hi), hinglish (registro mixto) |
-| Licencia | Gemma (terminos de licencia de Google Gemma) |
-| Formato de pesos | safetensors (adaptador LoRA), bin (MediaPipe LLM Inference) |
-| Tamano del adaptador | 83 MB (r=16, alpha=32, 7 modulos de proyeccion) |
-| Tamano del modelo on-device | 1,67 GB (MediaPipe, CPU, int4/int8) |
-| Modelo base | google/gemma-2-2b-it |
-| Libreria | PEFT |
-| Pipeline | text-generation |
-| Dataset de entrenamiento | 1.500 filas sinteticas (1.274 train / 226 eval), semilla 2026 |
-| Coste de computo | 0 INR (GPU T4 gratuita, 70 min de entrenamiento, 8,0 GB VRAM pico) |
+| Arquitectura | Transformer decoder-only (Gemma 2), ajuste fino con LoRA/QLoRA |
+| Parametros totales | 2,6 mil millones (modelo base Gemma-2 2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int4 en capas FFN e int8 en atencion (formato MediaPipe para Android); el adaptador se distribuye en safetensors sin cuantizar |
+| Idiomas soportados | ingles, hindi (devanagari) e hinglish (registro mixto) |
+| Licencia | Gemma (terminos de uso de Google) |
+| Formato de pesos | safetensors (adaptador LoRA), binario MediaPipe LLM Inference (modelo fusionado y cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-2-2b-it, un transformer decoder-only de 2.600 millones de parametros. Sobre el se aplica un ajuste fino QLoRA con rango 16, alpha 32 y 7 modulos de proyeccion, generando un adaptador de 83 MB. El entrenamiento se realizo en una GPU T4 gratuita durante 70 minutos con un pico de 8,0 GB de VRAM. El dataset es completamente sintetico, generado por codigo con semilla 2026, sin datos reales de clientes, lo que permite reconstruirlo de forma reproducible.
+El modelo parte de Gemma-2 2B instruct, un transformer decoder-only de Google con 2,6 mil millones de parametros. Sobre el se aplica un adaptador LoRA con rango 16, alpha 32 y 7 modulos de proyeccion, entrenado con QLoRA (cuantizacion del modelo base durante el entrenamiento) para reducir los requisitos de memoria. El entrenamiento se realizo en una GPU T4 gratuita durante aproximadamente 70 minutos, con un pico de 8 GB de VRAM.
 
-El dataset de 1.500 filas presenta una composicion deliberadamente dificil: 36,9% en ingles, 24,0% en hindi devanagari y 39,1% en hinglish. Incluye ruido de speech-to-text en hinglish (minusculas, signos de interrogacion omitidos, errores como "aadhar" o "pasbuk", muletillas como "haan" o "accha"), trampas de frontera en umbrales monetarios (9.999, 10.000 y 10.001 rupias para el limite de Bank Mitra; 1,99,999, 2,00,000, 2,00,001 y 2,50,000 para el prestamo KCC sin garantia) con plantillas identicas en ambos lados del umbral, y trampas de abtencion en el 16% de las filas. El 49,7% de los prompts del asistente incluyen un fragmento RBI verificado (con fecha 2026-11-14) y el 30% de estos anaden un fragmento distractor. No se menciona el uso de RLHF o DPO en la informacion disponible.
+El conjunto de datos es completamente sintetico y generado por codigo con semilla 2026: 1.500 filas (1.274 de entrenamiento y 226 de evaluacion), sin datos reales de clientes. La composicion por registro linguistico es 36,9% ingles, 24,0% hindi en devanagari y 39,1% hinglish. El dataset incorpora ruido de reconocimiento automatico del habla en las entradas hinglish (minusculas, signos de interrogacion omitidos, errores como "aadhar" o "pasbuk", muletillas como "haan" o "accha"), mientras que las salidas objetivo permanecen limpias. Se incluyen trampas de umbral (9999, 10000 y 10001 rupias para decidir entre Bank Mitra y sucursal; 199999, 200000, 200001 y 250000 para el credito KCC sin garantia) con plantillas de frase identicas a ambos lados del umbral, forzando al modelo a aprender el numero y no la formulacion. El 49,7% de los prompts del asistente incluyen un fragmento verificado de normativa RBI y el 30% de estos anaden un fragmento distractor. Un 16% de las filas son trampas de abtencion que el modelo debe rechazar. No se menciona en la informacion disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto bilingue con salida estructurada en JSON: campos `replyEn`, `replyHi`, `task`, `suggestedAmountInr`, `isScamAlert` y `abstained` para la tarea de asistente bancario.
-- Deteccion de estafas (ScamGuard): clasificacion en `riskLevel` (SAFE, CAUTION, HIGH_RISK) con explicaciones y consejos de accion en ingles y hindi.
-- Comprension de hinglish conversacional con ruido de speech-to-text (errores tipicos de transcripcion, minusculas, muletillas).
-- Razonamiento sobre umbrales regulatorios concretos (limite de 10.000 rupias en Bank Mitra, limites de KCC sin garantia).
-- Abtencion controlada: el modelo rechaza preguntas fuera de alcance (saldo exacto, preguntas medicas) mediante el campo `abstained`.
-- Grounding en fragmentos RBI verificados incluidos en el prompt, con resistencia a fragmentos distractores.
+- Generacion de texto bilingue: responde simultaneamente en ingles y en hindi devanagari en cada turno, en formato listo para sintesis de voz.
+- Comprension de hinglish coloquial con ruido de transcripcion: tolera errores tipicos de reconocimiento automatico del habla.
 - Clasificacion de intencion bancaria en cinco categorias: WITHDRAW, TRANSFER, PASSBOOK_DBT, LOAN_KCC y NONE.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Extraccion de importes: devuelve el campo suggestedAmountInr cuando la consulta lo permite.
+- Deteccion de estafas: clasifica SMS o descripciones de llamadas en SAFE, CAUTION o HIGH_RISK con explicacion y consejo de actuacion en ambos idiomas.
+- Abtencion controlada: rechaza consultas fuera de alcance (saldo exacto de cuenta, preguntas medicas) mediante el campo abstained.
+- Salida JSON estricta: ambos contratos de salida estan definidos y el modelo se entrena para respetarlos.
+- No soporta tool calling, function calling generico, agentes multi-paso, vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Asistente bancario offline en Android: el modelo se ejecuta integramente en el telefono mediante MediaPipe LLM Inference en CPU (modelo de 1,67 GB en int4/int8), respondiendo consultas sobre retiradas, transferencias y libretas sin conexion a internet. Adecuado para zonas rurales con conectividad intermitente.
-- Deteccion de estafas por OTP y phishing: el modulo ScamGuard analiza la descripcion de una llamada o SMS sospechoso y devuelve un nivel de riesgo con explicacion y consejo de accion (por ejemplo, llamar al 1930 y reportar al banco en 3 dias laborables), integrable en la app antes de cualquier accion del usuario.
-- Atencion al cliente en hinglish con salida para text-to-speech: las respuestas en ingles limpio y devanagari hindi estan pensadas para ser leidas en voz alta, lo que facilita la accesibilidad a usuarios con baja alfabetizacion digital.
-- Clasificacion de intencion para enrutado en aplicaciones financieras: el campo `task` permite dirigir la conversacion a flujos especificos (retirada, transferencia, libreta/DBT, prestamo KCC) sin necesidad de un backend en la nube.
-- Educacion financiera sobre limites regulatorios: el modelo distingue entre operar en un punto Bank Mitra (hasta 10.000 rupias) y acudir a sucursal, y entre prestamos KCC con y sin garantia, gracias al entrenamiento con trampas de frontera.
-- Filtro de seguridad previo a la interaccion: el diseno recomienda ejecutar un filtro de estafas basado en reglas antes del modelo y un fallback deterministico para respuestas que fallen el parseo JSON, lo que permite construir una capa de seguridad en produccion movil.
-- Prototipado rapido de asistentes de dominio vertical: el repositorio incluye el pipeline completo (generador de dataset, puerta de evaluacion con 5 KPI, entrenador QLoRA, conversor y notebooks de Colab), reutilizable para otros dominios con presupuesto cero.
+- Asistencia bancaria offline en zonas rurales: la aplicacion Android ejecuta el modelo en CPU sin conexion, de modo que un usuario puede preguntar por limites de retirada en un Bank Mitra y recibir respuesta en su idioma aunque no haya cobertura.
+- Deteccion de estafas por OTP en el dispositivo: el modelo evalua el texto de un SMS o la descripcion de una llamada y devuelve el nivel de riesgo con instrucciones de denuncia al 1930; al ejecutarse localmente, el contenido sensible no sale del telefono.
+- Clasificacion de intencion para enrutado en aplicaciones financieras: el campo task permite dirigir al usuario al flujo correcto (retirada, transferencia, consulta de cartilla, credito KCC) sin intervencion humana.
+- Soporte de voz a texto a voz: la doble respuesta en ingles y devanagari esta pensada para ser leida por un sintetizador, lo que facilita interfaces conversacionales para usuarios con baja alfabetizacion digital.
+- Formacion de agentes bancarios (Bank Mitras): el modelo puede usarse como ayuda de consulta rapida en el punto de atencion para verificar umbrales normativos y limites de operacion.
+- Filtrado previo de mensajes en aplicaciones de banca: integrado detras de un filtro de reglas, el modelo puede marcar mensajes sospechosos antes de que el usuario interactue con ellos, con una capa determinista de respaldo si la salida JSON no parsea.
+- Prototipado de asistentes de inclusion financiera en otros mercados: la canalizacion de generacion de dataset sintetico, entrenamiento QLoRA y conversion a MediaPipe es reutilizable para adaptar el enfoque a otras normativas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son KPI de evaluacion sobre el conjunto de retencion (hold-out), no benchmarks estandar:
+El autor reporta las siguientes metricas sobre el conjunto de evaluacion reservado (226 filas), segun la informacion disponible:
 
 | Metrica | Resultado |
 |---|---|
-| Recall de estafas | 100% |
+| Recall de deteccion de estafas | 100% |
 | Abtencion segura | 100% |
 | Precision de intencion | 98,5% |
 | Falsas alarmas de estafa | 0 |
-| Filas de entrenamiento | 1.274 |
-| Filas de evaluacion | 226 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia del adaptador LoRA sobre el modelo base: no especificada; el entrenamiento QLoRA requirio 8,0 GB de VRAM pico en una T4.
-- Modelo on-device: 1,67 GB en disco para MediaPipe LLM Inference, ejecutable en CPU de Android sin GPU dedicada.
-- GPU recomendadas para entrenamiento o inferencia del adaptador: NVIDIA T4 (validada en el entrenamiento), asi como A100 o H100 para mayor throughput; no se documentan requisitos para RTX 4090.
-- Cabe en GPU de consumo: el adaptador de 83 MB y el modelo base de 2,6 B en cuantizacion int4 son compatibles con GPUs de consumo con suficiente VRAM, aunque no se proporcionan cifras exactas en la informacion disponible.
-- Opciones de despliegue: MediaPipe LLM Inference (Android, CPU), PEFT para cargar el adaptador sobre el modelo base; no se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI.
+- Inferencia en dispositivo: modelo fusionado y cuantizado en formato MediaPipe LLM Inference (int4 en FFN, int8 en atencion) con un tamano de 1,67 GB, ejecutable en CPU de Android.
+- Adaptador LoRA: 83 MB en safetensors, requiere cargar el modelo base Gemma-2 2B para su uso con la libreria PEFT.
+- VRAM para el modelo base sin cuantizar: aproximadamente 5-6 GB en fp16; cabe en GPU de consumo como RTX 3060 de 12 GB, RTX 4070 o RTX 4090.
+- Entrenamiento: pico de 8 GB de VRAM con QLoRA, validado en una T4 gratuita.
+- Opciones de despliegue: MediaPipe LLM Inference para Android; llama.cpp u Ollama para el modelo base con el adaptador fusionado; vLLM o TGI para servir el modelo fusionado en servidor.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Recomendacion de decodificacion: greedy decoding, con prompts construidos exactamente segun `training/banksathi_common.py` (`build_task_a_prompt`, `build_task_b_prompt` y el wrapper de chat de Gemma 2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| BankSathi Gemma-2 2B | 2,6 B | No disponible | Gemma | Asistente bancario y deteccion de estafas en hinglish, on-device | Hugging Face (adaptador LoRA + bin MediaPipe) |
-| google/gemma-2-2b-it | 2,6 B | No disponible | Gemma | Modelo base de proposito general, instruction-tuned | Hugging Face |
-| Gemma 2 9B IT | 9 B | No disponible | Gemma | Modelo de proposito general de mayor tamano | Hugging Face |
+| BankSathi Gemma-2 2B | 2,6 B | no disponible | en, hi, hinglish | Gemma | Asistente bancario y antistafas offline |
+| google/gemma-2-2b-it | 2,6 B | no disponible | multilingue | Gemma | Modelo general de instrucciones |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32.768 tokens | multilingue | Apache 2.0 | Modelo general pequeno |
+| Llama-3.2-1B-Instruct | 1,2 B | 128.000 tokens | multilingue | Llama 3.2 | Modelo general pequeno |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada. La comparativa se limita a parametros, licencia y disponibilidad.
+La comparativa con modelos generales es limitada porque BankSathi esta especializado en un dominio y formato de salida concretos; su ventaja es la salida JSON bilingue y el despliegue en CPU Android, mientras que los modelos generales ofrecen mayor contexto y cobertura idiomatica pero no garantizan el contrato de salida ni el rendimiento en el dominio bancario indio.
 
 ## Limitaciones y advertencias
 
-- El modelo no constituye asesoramiento financiero; la propia model card advierte de que puede equivocarse y de que las normas del RBI cambian (hechos verificados el 2026-11-14).
-- El autor exige ejecutar un filtro de estafas basado en reglas antes del modelo y un fallback deterministico para respuestas que fallen el parseo JSON; no debe desplegarse sin ambas capas.
-- Riesgo de alucinacion en temas regulatorios y financieros, mitigado parcialmente por el grounding en fragmentos RBI y las trampas de abtencion del entrenamiento.
-- El dataset es sintetico (1.500 filas), lo que limita la cobertura de casos reales y puede provocar sobreajuste a las plantillas de generacion.
-- Idiomas limitados a ingles, hindi y hinglish; no se documenta soporte de otras lenguas de la India.
-- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribucion; debe revisarse antes de un despliegue en produccion.
-- No se documentan sesgos especificos, pero el dominio (India rural, servicios bancarios basicos) implica un alcance muy acotado.
-- El rendimiento en produccion depende de la fidelidad del prompt al formato exacto de entrenamiento y del uso de greedy decoding.
-- No hay informacion sobre latencia, throughput ni comportamiento en GPUs de consumo.
+- No es asesoramiento financiero: el propio autor advierte que el modelo puede equivocarse y que la normativa RBI cambia; las respuestas deben confirmarse con la sucursal bancaria.
+- Dependencia de capas externas: en la aplicacion, un filtro de reglas de estafa se ejecuta antes del modelo y una respuesta determinista de respaldo gestiona cualquier salida que no parsee como JSON; el autor indica explicitamente que no debe desplegarse sin ambas capas.
+- Dataset sintetico de solo 1.500 filas: aunque las metricas reportadas son altas, el conjunto de evaluacion es pequeno (226 filas) y generado por el mismo codigo que el de entrenamiento, lo que puede inflar los resultados.
+- Cobertura limitada a tres registros linguisticos (ingles, hindi, hinglish) y a un dominio muy acotado; no es un modelo general.
+- Riesgo de alucinacion en cifras y umbrales normativos si la consulta cae fuera de los patrones vistos en entrenamiento.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de uso de Google, que imponen restricciones y obligaciones de atribucion.
+- El repositorio ocupa 52,8 GB, lo que incluye el modelo fusionado y los artefactos de entrenamiento; el adaptador en si es de 83 MB.
+- No se dispone de informacion sobre sesgos especificos medidos, latencia en produccion ni comportamiento fuera del conjunto de evaluacion del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nobleimposter/banksathi-gemma2-2b
 - Repositorio GitHub: https://github.com/0xr4j/banksathi
-- Demo (proximamente): https://huggingface.co/spaces/0xr4j/banksathi-demo
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/nobleimposter/banksathi-demo
 - Modelo base: https://huggingface.co/google/gemma-2-2b-it

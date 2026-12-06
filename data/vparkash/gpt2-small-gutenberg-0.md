@@ -2,94 +2,104 @@
 
 ## Resumen
 
-`vparkash/gpt2-small-gutenberg.0` es un ajuste fino del modelo GPT-2 Small (124M de parametros teoricos, 163.037.184 parametros reales en los pesos safetensors) publicado por el usuario Vidur Parkash en Hugging Face. El modelo parte de la arquitectura GPT-2 original presentada por OpenAI en el paper "Language Models are Unsupervised Multitask Learners" (Radford et al., 2019) y ha sido reentrenado o ajustado sobre un corpus en ingles extraido de Project Gutenberg, la biblioteca de libros de dominio publico.
+gpt2-small-gutenberg.0 es un modelo de lenguaje de tipo GPT-2 small, con 163 millones de parámetros reales en sus pesos (la model card indica 124M, la cifra canónica de la arquitectura original), desarrollado por Vidur Parkash. Se trata de un ajuste fino del GPT-2 small original sobre un corpus de libros en inglés de Project Gutenberg, es decir, literatura de dominio público mayoritariamente del siglo XIX y principios del XX. El modelo se publica con licencia MIT y formato safetensors, listo para su uso con la librería transformers.
 
-El interes de esta publicacion es limitado pero concreto: se trata de un modelo pequeno, de licencia no declarada y sin model card sustantiva (la mayoria de secciones del README siguen el template automatico de Hugging Face con la etiqueta "More Information Needed"). No se documentan hiperparametros, numero de tokens de entrenamiento, composicion exacta del dataset ni resultados de evaluacion. Su relevancia practica es la de un artefacto de experimentacion: util para estudiar como se comporta un GPT-2 Small cuando se especializa en texto literario clasico en ingles, y como base para tareas de generacion de prosa con un estilo cercano al de los libros de Gutenberg.
+Su relevancia es acotada y muy específica: no compite con modelos de gran escala, sino que sirve como referencia de dominio para generación de prosa con estilo literario clásico, y como caso de estudio de ajuste fino sobre corpus históricos. La model card incluye un perfil de evaluación con perplejidades sobre tres conjuntos de datos, lo que permite cuantificar tanto el ajuste al dominio de entrenamiento como la generalización a ficción moderna y a texto enciclopédico.
 
-No debe confundirse con un modelo de proposito general ni con una alternativa a modelos instruct modernos. Con 163 millones de parametros, contexto nativo de 1024 tokens (heredado de GPT-2) y entrenamiento unicamente en ingles, su ambito de aplicacion es acotado: generacion de texto creativo en ingles, experimentacion academica y fine-tuning posterior sobre dominios especificos.
+El contexto, la tokenización y la arquitectura son los del GPT-2 small estándar: transformer decoder-only con 12 capas, 12 cabezas de atención y una ventana de contexto de 1024 tokens. El modelo está entrenado únicamente en inglés y no incorpora alineación por RLHF ni instrucciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2 Small) |
-| Parametros totales | 163.037.184 (segun safetensors) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; arquitectura GPT-2 base: 1024 tokens |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; admite cuantizacion estandar via llama.cpp/GGUF, pero el autor no la proporciona) |
-| Idiomas soportados | ingles (corpus de Project Gutenberg); no se declaran otros |
-| Licencia | no disponible |
+| Arquitectura | Transformer decoder-only (GPT-2 small) |
+| Parámetros totales | 163.037.184 (según safetensors); la model card declara 124M |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | 1024 tokens (estándar de GPT-2) |
+| Tipos de cuantización | no disponible en la información proporcionada; compatible con cuantizaciones estándar de transformers/GGUF al ser arquitectura GPT-2 |
+| Idiomas soportados | inglés |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
+| Librería | transformers |
 | Pipeline | text-generation |
-| Tamano del repositorio | 0,7 GB |
-| Fecha de publicacion | 2026-11-14 |
+| Tamaño del repositorio | 0,7 GB |
+| Descargas | 288 |
+| Fecha de creación | 2026-11-14 |
+| Última actualización | 2026-12-05 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de GPT-2 Small: un transformer decoder-only con atencion multi-cabeza causal, normalizacion de capas pre-LN, embeddings posicionales aprendidos y activacion GELU. GPT-2 Small consta de 12 capas, 12 cabezas de atencion y una dimension oculta de 768, con un vocabulario BPE de 50.257 tokens. El checkpoint publicado tiene 163.037.184 parametros, cifra ligeramente superior a los 124M nominales del GPT-2 original, lo que sugiere que el autor ha modificado la configuracion (posiblemente ampliando el vocabulario o la matriz de embeddings) o que el conteo incluye buffers adicionales.
+La arquitectura es la de GPT-2 small: un transformer decoder-only con 12 capas, 12 cabezas de atención, dimensión de embedding de 768 y 1024 tokens de contexto, con tokenizador BPE byte-level. No hay innovaciones arquitectónicas respecto al modelo original de OpenAI; el interés del modelo reside en el ajuste fino, no en el diseño.
 
-En cuanto al entrenamiento, la unica informacion disponible es que el modelo fue entrenado sobre "an english language corpus of Project Gutenberg". No se especifican el numero de tokens, la mezcla del dataset, la longitud de las secuencias, el regimen de precision (fp32, fp16, bf16) ni si hubo fases de RLHF, DPO o instruccion. Tampoco se documenta si se trato de un preentrenamiento desde cero o de un fine-tuning sobre los pesos oficiales de GPT-2. No se declaran innovaciones tecnicas adicionales.
+El entrenamiento se realizó sobre un corpus de libros en inglés de Project Gutenberg. La model card no especifica el número de tokens, la composición exacta del dataset, la configuración de hiperparámetros ni si hubo fases de ajuste supervisado o preferencias. Tampoco se documentan técnicas de alineación (RLHF, DPO) ni de decodificación especulativa. La evaluación publicada sugiere que el corpus de entrenamiento solapa con `emozilla/pg19-test`, lo que explica la baja perplejidad en ese conjunto, mientras que los conjuntos `rojagtap/bookcorpus` y `Salesforce/wikitext` se presentan como evaluaciones sin solapamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con estilo proximo al de la literatura clasica de dominio publico.
-- Continuacion de prompts literarios y generacion de prosa narrativa (ficcion, ensayo, descripcion).
-- Modelado de lenguaje base: util como componente en pipelines de perplexity, scoring o generacion condicionada.
-- No dispone de modo "thinking", tool calling, function calling ni capacidades de agente.
-- No soporta vision, audio ni modalidades distintas del texto.
-- Capacidades multilingues: unicamente ingles; no se declaran otros idiomas.
-- No es un modelo instruct: no sigue instrucciones de forma fiable ni esta alineado con preferencias humanas.
+- Generación de texto autocompletivo en inglés, con especial fluidez en prosa narrativa y estilo literario decimonónico.
+- Continuación de pasajes, diálogos y descripciones con coherencia local dentro de la ventana de 1024 tokens.
+- Modelado de lenguaje puro: no está ajustado para seguir instrucciones ni para formato conversacional.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso.
+- Multilingüe: no; únicamente inglés.
+- Sin modo de razonamiento explícito, sin visión y sin audio.
 
 ## Casos de uso
 
-- Generacion de prosa literaria en ingles: el modelo puede continuar pasajes con un registro cercano al de los libros de Gutenberg, util para prototipos de escritura asistida o generacion de variantes estilisticas.
-- Experimentacion academica sobre especializacion de dominio: sirve para estudiar como un GPT-2 Small se desvia del modelo base al entrenarse sobre un corpus literario concreto, comparando distribuciones de tokens y perplejidad.
-- Base para fine-tuning posterior: al ser pequeno (0,7 GB en safetensors) y compatible con `transformers`, es un punto de partida economico para ajustes sobre generos literarios o autores especificos.
-- Generacion de datos sinteticos de estilo clasico: util para aumentar datasets de texto con registro literario en ingles en tareas de aumento de datos.
-- Educacion y demostraciones: su tamano permite ejecutarlo en CPU o en GPU consumer para clases y talleres sobre modelos de lenguaje.
-- Evaluacion de tecnicas de decodificacion: al ser un modelo pequeno y rapido, sirve para comparar estrategias de sampling (top-k, top-p, temperature) en generacion creativa.
-- No se recomienda para atencion al cliente, codigo, matematicas, agentes ni tareas multilingues, dado que no ha sido entrenado ni alineado para ello.
+- Generación de prosa de estilo clásico: el modelo puede continuar pasajes con registro literario del siglo XIX, útil para experimentos de escritura asistida con estética victoriana, gracias al ajuste sobre el corpus Gutenberg.
+- Aumento de datos para dominios históricos: generar variantes de texto con vocabulario y sintaxis de época para entrenar o evaluar clasificadores de estilo o de época.
+- Investigación sobre perplejidad y dominio: su perfil de evaluación publicado (PG-19, BookCorpus, WikiText-2) lo convierte en una línea base reproducible para estudiar la transferencia fuera de dominio en modelos pequeños.
+- Prototipado rápido y educativo: con 163M parámetros y 0,7 GB de pesos, se puede cargar y ejecutar en CPU o en GPU de gama baja para demostraciones de generación de texto en cursos y tutoriales.
+- Evaluación de técnicas de cuantización: al ser una arquitectura GPT-2 estándar, sirve como banco de pruebas para medir el impacto de cuantizaciones en perplejidad sobre texto literario.
+- Generación de texto para entornos con recursos limitados: su tamaño permite desplegarlo en dispositivos edge o en contenedores pequeños donde modelos mayores no caben, aceptando la limitación de calidad y de contexto.
+- Análisis de sesgos de corpus históricos: al estar entrenado solo con literatura de dominio público, permite estudiar qué sesgos de época y de selección introduce ese material en un modelo pequeño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion con datos, y no se dispone de cifras de MMLU, HumanEval, GSM8K ni perplejidad sobre validacion.
+Datos publicados en la model card del autor:
+
+| Benchmark | Solapamiento | Dominio | Avg loss | Perplejidad |
+|---|---|---|---|---|
+| emozilla/pg19-test | En datos de entrenamiento | Libros del siglo XIX | 3,7214 | 41,32 |
+| rojagtap/bookcorpus | Sin solapamiento | Ficción moderna | 4,3340 | 76,25 |
+| Salesforce/wikitext:wikitext-2-v1 | Sin solapamiento | Wikipedia moderna | 4,8755 | 131,04 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,65 GB solo para pesos (163M parametros x 4 bytes), mas overhead de activaciones y cache KV; en la practica, menos de 2 GB.
-- VRAM estimada en fp16/bf16: aproximadamente 0,33 GB para pesos; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3060, RTX 4090, A100, H100). En la practica, tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, e incluso en Raspberry Pi o entornos CPU-only para inferencia por lotes pequenos.
-- Opciones de despliegue: `transformers` (PyTorch), `text-generation-inference` (el tag `text-generation-inference` esta presente), `llama.cpp`/`Ollama` previa conversion a GGUF (no proporcionada por el autor), y `vLLM` (soporte de GPT-2 en versiones recientes).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Por tamano, se espera un throughput alto en GPU moderna (cientos de tokens por segundo por peticion en A100/H100) y decenas de tokens por segundo en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,65 GB solo para pesos; en fp16, unos 0,33 GB. Con caché de atención y overhead de runtime, el consumo real ronda 1-2 GB.
+- Cabe holgadamente en cualquier GPU consumer: GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4090, así como en Apple Silicon y en CPU.
+- GPU de datacenter (A100, H100) no necesarias; el modelo está sobredimensionado para ese hardware en términos de coste.
+- Opciones de despliegue: transformers con PyTorch, text-generation-inference (el repo está marcado como compatible con endpoints), llama.cpp u Ollama mediante conversión a GGUF, y vLLM para serving por lotes.
+- Latencia y throughput: no disponibles en la información proporcionada; por tamaño, se espera decodificación en tiempo real en GPU consumer y decenas de tokens por segundo en CPU moderna, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `vparkash/gpt2-small-gutenberg.0` | 163M | no declarado (base GPT-2: 1024) | Project Gutenberg (ingles) | no disponible | Hugging Face |
-| GPT-2 Small (OpenAI) | 124M | 1024 | WebText (40 GB, ingles) | MIT | Hugging Face (`openai-community/gpt2`) |
-| GPT-2 Medium (OpenAI) | 355M | 1024 | WebText | MIT | Hugging Face |
-| DistilGPT-2 | 82M | 1024 | Destilacion de GPT-2 | Apache 2.0 | Hugging Face |
+| gpt2-small-gutenberg.0 | 163M (declarado 124M) | 1024 | Ajuste fino sobre Project Gutenberg (inglés) | MIT | Hugging Face |
+| GPT-2 small original (OpenAI) | 124M | 1024 | WebText (inglés) | MIT | Hugging Face, OpenAI |
+| DistilGPT-2 | 82M | 1024 | Destilación de GPT-2 | Apache 2.0 | Hugging Face |
+| GPT-Neo 125M (EleutherAI) | 125M | 2048 | The Pile | MIT | Hugging Face |
 
-La comparativa se limita a la familia GPT-2 porque no se dispone de datos de rendimiento del modelo para contrastarlo con alternativas mas recientes (Llama, Qwen, Mistral). Frente a GPT-2 Small original, este checkpoint cambia el corpus de entrenamiento (Gutenberg en lugar de WebText) y el conteo de parametros, pero carece de la documentacion y la licencia explicita del modelo de OpenAI.
+No se dispone de comparaciones de rendimiento publicadas entre estos modelos y gpt2-small-gutenberg.0 en los mismos benchmarks; la comparativa se limita a parámetros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al entrenarse sobre Project Gutenberg, el modelo hereda sesgos de genero, raza, clase y epoca presentes en la literatura clasica en ingles; no se documenta ninguna mitigacion.
-- Riesgo de alucinacion: alto en tanto que modelo de lenguaje base sin alineacion; genera texto plausible pero no verificado.
-- Limitaciones de contexto e idioma: contexto nativo de 1024 tokens (heredado de GPT-2) y entrenamiento exclusivamente en ingles; no se declaran capacidades multilingues.
-- Restricciones de licencia: la licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido. Antes de cualquier uso en produccion es necesario contactar con el autor o asumir el riesgo legal.
-- Model card incompleta: la mayoria de secciones del README son el template automatico con "More Information Needed"; no hay hiperparametros, datos de evaluacion ni recomendaciones de uso.
-- Sin alineacion: no sigue instrucciones de forma fiable, no soporta tool calling ni agentes, y no debe usarse en aplicaciones de atencion al cliente o generacion de codigo en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- El conteo de parametros (163M) difiere del nominal de GPT-2 Small (124M), lo que sugiere modificaciones en la configuracion no documentadas; conviene inspeccionar `config.json` antes de reutilizarlo.
+- Entrenado exclusivamente con literatura inglesa de dominio público: el vocabulario, los temas y los sesgos reflejan ese corpus, con posible sobrerrepresentación de autores y obras canónicas occidentales.
+- Riesgo alto de alucinación factual: es un modelo de continuación de texto sin conocimiento verificado ni alineación; no debe usarse como fuente de información.
+- Ventana de contexto de 1024 tokens: insuficiente para documentos largos o conversaciones multi-turno extensas.
+- No sigue instrucciones ni mantiene formato conversacional; requiere prompts de continuación.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías del autor.
+- La discrepancia entre los parámetros declarados (124M) y los reales en safetensors (163M) conviene verificarla antes de integrarlo en pipelines con presupuestos de memoria ajustados.
+- El solapamiento del conjunto de evaluación PG-19 con los datos de entrenamiento invalida esa métrica como indicador de generalización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vparkash/gpt2-small-gutenberg.0
-- Paper de GPT-2 (Radford et al., 2019): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/vparkash/gpt2-small-gutenberg.0
 - Project Gutenberg: https://www.gutenberg.org/
-- Modelo GPT-2 Small original en Hugging Face: https://huggingface.co/openai-community/gpt2
-- Calculadora de impacto ambiental ML (Lacoste et al., 2019): https://mlco2.github.io/impact
+- Conjunto de evaluación PG-19: https://huggingface.co/datasets/emozilla/pg19-test
+- Conjunto BookCorpus: https://huggingface.co/datasets/rojagtap/bookcorpus
+- WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Paper de GPT-2 (OpenAI): https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf

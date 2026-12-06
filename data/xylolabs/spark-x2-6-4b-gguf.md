@@ -2,57 +2,53 @@
 
 ## Resumen
 
-Spark-X2.6-4B-GGUF es la escalera de cuantizaciones GGUF publicada por Xylolabs para el modelo base XHToken/Spark-X2.6-4B, un transformer de 4.112.079.360 parametros (aproximadamente 4,1 mil millones) orientado a generacion de texto conversacional. El repositorio no contiene pesos originales, sino ocho ficheros GGUF calibrados con imatrix (Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K y Q8_0) listos para ejecutarse con llama.cpp.
+Spark-X2.6-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo base XHToken/Spark-X2.6-4B, publicada por Xylolabs para su uso con llama.cpp. El modelo original cuenta con 4.112.079.360 parametros (aproximadamente 4,1 mil millones) y esta pensado para generacion de texto conversacional. Esta version GGUF resuelve el problema de desplegar el modelo en hardware de consumo y estaciones de trabajo sin necesidad de GPUs de datacenter, manteniendo una fidelidad medible frente a la referencia BF16.
 
-La relevancia de esta publicacion es practica: permite desplegar un modelo de 4B en hardware de consumo con perdida de calidad medible y documentada. El autor aporta una tabla de divergencia KL y acuerdo top-1 frente a la referencia BF16 sobre WikiText-2 y prosa reservada, lo que permite elegir la cuantizacion segun el presupuesto de VRAM y la tolerancia a degradacion. La ventana de contexto indicada en la tabla de hardware es de 32K tokens.
+La relevancia de esta publicacion radica en su escalera de cuantizaciones calibradas con imatrix, que va desde Q2_K (1,79 GB) hasta Q8_0 (4,38 GB), acompanada de una evaluacion cuantitativa de divergencia KL y acuerdo top-1 frente al modelo de referencia. Esto permite a los desarrolladores elegir el punto de equilibrio entre tamano y calidad con datos objetivos, algo que no siempre se publica en las distribuciones GGUF.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial sin restricciones adicionales conocidas. El repo ocupa 22,1 GB en total (suma de todas las cuantizaciones) y no registra descargas ni likes en el momento de la consulta. No se dispone de informacion sobre composicion del dataset de entrenamiento, idiomas soportados ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
+La model card indica soporte de contexto de hasta 32K tokens segun la tabla de hardware, y el modelo se distribuye bajo licencia Apache 2.0, lo que facilita su adopcion en entornos comerciales. No se detalla en la informacion disponible la arquitectura interna del modelo base ni la composicion de sus datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); cuantizacion GGUF para llama.cpp |
-| Parametros totales | 4.112.079.360 (~4,1B) |
+| Arquitectura | no disponible (modelo base transformer, no confirmado) |
+| Parametros totales | 4.112.079.360 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K tokens (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix) |
+| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
-| Commit del modelo base | 3460bfa8 |
-| Tamano del repo | 22,1 GB (todas las cuantizaciones) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 4,1B parametros del que no se detallan en la informacion disponible ni la composicion del dataset, ni el numero de tokens de entrenamiento, ni si hubo fases de RLHF o DPO. La model card del repositorio GGUF se centra exclusivamente en el proceso de cuantizacion, no en el entrenamiento del modelo original.
+La informacion disponible no detalla la arquitectura interna del modelo base XHToken/Spark-X2.6-4B (tipo de transformer, atencion, posibles componentes MoE o hibridos). Lo que si se documenta es el proceso de cuantizacion: las versiones GGUF han sido calibradas con imatrix, una tecnica que ajusta los factores de cuantizacion por capa usando estadisticas de activaciones, lo que mejora la fidelidad respecto a cuantizaciones sin calibracion.
 
-La innovacion tecnica documentada es el uso de calibracion imatrix para generar las cuantizaciones, una tecnica que ajusta los pesos cuantizados usando estadisticas de activaciones sobre un corpus de calibracion, mejorando la fidelidad respecto a la cuantizacion ingenua en rangos bajos (Q2_K, Q3_K_M, IQ4_XS). El autor evalua cada variante midiendo divergencia KL media y acuerdo top-1 frente a la referencia BF16 en WikiText-2 y en prosa reservada, lo que constituye una validacion cuantitativa poco habitual en publicaciones de GGUF.
+La evaluacion publicada compara cada cuantizacion contra una referencia BF16 en GGUF sobre WikiText-2 y prosa reservada, midiendo divergencia KL media y acuerdo top-1. No se aportan datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
-- Ejecucion local con llama.cpp, incluida la carga directa desde Hugging Face mediante `llama-cli -hf`.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion en servicios de inferencia.
-- Ventana de contexto de 32K tokens segun la tabla de hardware del autor.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso o modo thinking: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
+- Generacion de texto conversacional, segun el pipeline declarado (text-generation) y la etiqueta "conversational".
+- Despliegue local mediante llama.cpp, incluida la ejecucion directa desde Hugging Face con llama-cli.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Capacidades multilingues: no disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: con la cuantizacion Q4_K_M (2,60 GB) el modelo cabe en GPUs de consumo y permite desplegar un chatbot multi-turno en estaciones de trabajo sin GPU dedicada de datacenter, usando llama.cpp como backend.
-- Generacion de texto en el borde (edge): la variante Q2_K (1,79 GB) permite ejecutar el modelo en equipos con poca VRAM o en CPU, adecuada para prototipos y tareas de baja criticidad donde prima la latencia y el coste.
-- Procesamiento de documentos largos: la ventana de 32K tokens permite resumir o extraer informacion de contratos, informes o transcripciones de decenas de paginas en una sola pasada.
-- Clasificacion y etiquetado de texto por lotes: el bajo coste de inferencia de un 4B cuantizado a Q5_K_M (2,98 GB) lo hace viable para pipelines de etiquetado a gran escala en CPU o GPU modesta.
-- Prototipado rapido de aplicaciones LLM: la disponibilidad de ocho niveles de cuantizacion con metricas de fidelidad permite al desarrollador elegir el punto de equilibrio entre calidad y recursos antes de comprometerse con un despliegue mayor.
-- Evaluacion comparativa de cuantizaciones: el repositorio sirve como caso de estudio para medir el impacto real de imatrix y de cada nivel de cuantizacion sobre la calidad, util para equipos que calibran sus propios despliegues.
-- Despliegue en Apple Silicon: la tabla de hardware incluye Mac Studio M5 Max con 128 GB, lo que permite ejecutar Q8_0 (4,38 GB) con contexto completo de 32K en hardware de escritorio.
+- Asistente conversacional local: el modelo puede ejecutarse en una RTX 4090 o 3090 con 24 GB usando Q8_0 y contexto de 32K, lo que permite mantener conversaciones multi-turno con historial extenso sin depender de servicios en la nube.
+- Prototipado en estaciones de trabajo sin GPU dedicada: con la cuantizacion Q4_K_M (2,60 GB) el modelo cabe en equipos con poca VRAM o incluso en CPU mediante llama.cpp, facilitando pruebas rapidas de ideas.
+- Generacion de texto en aplicaciones de escritorio: al ser un GGUF de 4B, puede integrarse en herramientas de escritorio o plugins que requieran inferencia local con baja latencia y sin conexion.
+- Despliegue en Mac Studio: la model card contempla Mac Studio M5 Max con 128 GB, lo que permite usar Q8_0 con contexto completo en entornos de desarrollo sobre Apple Silicon.
+- Evaluacion comparativa de cuantizaciones: la tabla de divergencia KL y acuerdo top-1 permite a equipos de investigacion seleccionar la cuantizacion optima para su presupuesto de memoria con criterios medibles.
+- Servicio de generacion de texto de bajo coste: al ser Apache 2.0 y ligero, puede alojarse en un endpoint compatible para tareas de generacion de texto a escala moderada con coste de infraestructura reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas de fidelidad de cuantizacion frente a la referencia BF16:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Lo que si se publica es la fidelidad de cada cuantizacion frente a la referencia BF16:
 
 | Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
 |---|---:|---:|---:|---:|---:|
@@ -65,45 +61,33 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 | Q6_K | 3,38 GB | 0,021499 | 93,73% | 0,008334 | 95,35% |
 | Q8_0 | 4,38 GB | 0,005506 | 97,08% | 0,002338 | 97,86% |
 
-Lectura de los datos: Q5_K_M es el primer nivel que supera el 89% de acuerdo top-1 en WikiText-2, mientras que Q4_K_M se queda en 81,69%. Q2_K degrada severamente la fidelidad (54,30% top-1) y no deberia usarse en produccion. IQ4_XS ofrece mejor KL que Q4_K_S y Q4_K_M con menor tamano, lo que lo convierte en la opcion de 4 bits mas eficiente en calidad por byte.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~2 GB para Q2_K hasta ~4,5 GB para Q8_0, mas el espacio de cache KV correspondiente al contexto configurado.
-- GPU recomendadas segun el autor: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB), todas ellas ejecutando Q8_0 con contexto de 32K.
-- Cabe en GPU de consumo: si. Cualquier GPU con 6-8 GB de VRAM puede ejecutar Q5_K_M o Q6_K; Q8_0 requiere ~5 GB efectivos.
-- Apple Silicon: Mac Studio M5 Max (128 GB) validado por el autor para Q8_0 a 32K de contexto.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por formato GGUF, cualquier frontend compatible como Ollama o LM Studio (no listados explicitamente por el autor). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que no se garantiza su uso.
+- VRAM estimada: desde aproximadamente 2 GB para Q2_K hasta unos 4,4 GB para Q8_0 solo en pesos; el contexto de 32K anade memoria para la cache KV.
+- GPU recomendadas segun la model card: RTX 4090 / 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada (48 GB), H100 (80 GB), RTX PRO 6000 (96 GB), todas con Q8_0 y contexto de 32K.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 8 GB o mas puede ejecutar Q4_K_M o Q5_K_M; con 24 GB se usa Q8_0 con contexto completo.
+- Apple Silicon: Mac Studio M5 Max (128 GB) con Q8_0 y 32K de contexto.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por el formato GGUF cualquier frontend compatible como Ollama o interfaces basadas en llama.cpp. Tambien se indica compatibilidad con endpoints.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base frente a alternativas, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Spark-X2.6-4B-GGUF | ~4,1B | 32K | GGUF | Apache 2.0 | Escalera de 8 cuantizaciones con metricas KL |
-| XHToken/Spark-X2.6-4B | ~4,1B | no disponible | safetensors | Apache 2.0 | Modelo base, sin benchmarks publicos en esta ficha |
-| Alternativas de ~4B (p. ej. familias Llama, Qwen, Phi) | 3-4B | variable | safetensors/GGUF | variable | No se dispone de comparacion cuantitativa en la informacion proporcionada |
-
-No es posible establecer una comparacion de rendimiento con modelos de la misma categoria porque no hay benchmarks publicados del modelo base en la informacion disponible.
+No se dispone de datos de rendimiento de tareas del modelo base ni de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel de formato y categoria, esta distribucion GGUF de 4B compite con otras cuantizaciones GGUF de modelos de ~4B en llama.cpp, pero no se aportan cifras que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks estandar: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones de razonamiento, lo que impide validar la calidad del modelo base frente a alternativas.
-- Idiomas no documentados: no se especifica que lenguas soporta ni su calidad en castellano; conviene evaluar antes de usarlo en produccion en espanol.
-- Degradacion severa en cuantizaciones bajas: Q2_K y Q3_K_M pierden mas del 25% y el 45% de acuerdo top-1 respectivamente; no son aptas para tareas sensibles a la fidelidad.
-- Riesgo de alucinacion: inherente a modelos generativos de este tamano; no hay evaluacion de factualidad publicada.
-- Sesgos: no hay informacion sobre el dataset de entrenamiento ni sobre evaluaciones de sesgo, por lo que no pueden descartarse sesgos de genero, raza o idioma.
-- Contexto efectivo: los 32K se indican en la tabla de hardware, pero no se documenta la calidad de recuperacion en contextos largos (needle-in-a-haystack u otras pruebas).
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la model card de XHToken/Spark-X2.6-4B.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni comunidad que valide los resultados.
-- Sin soporte documentado de tool calling ni agentes, lo que limita su uso en pipelines automatizados complejos.
+- La model card no documenta sesgos conocidos del modelo base; se recomienda evaluar el comportamiento en dominios sensibles antes de produccion.
+- Riesgo de alucinacion inherente a modelos de generacion de texto de este tamano; no hay datos de evaluacion de veracidad.
+- Idiomas soportados no especificados: el rendimiento multilingue es incierto.
+- Las cuantizaciones bajas (Q2_K, Q3_K_M) muestran una fidelidad notablemente inferior (top-1 del 54,30% y 73,64% en WikiText-2 respectivamente); para produccion se recomienda Q5_K_M o superior.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base XHToken/Spark-X2.6-4B mantenga la misma licencia y no imponga restricciones adicionales.
+- No hay informacion sobre tool calling, agentes ni modo de razonamiento, por lo que no debe asumirse su soporte en produccion.
+- El contexto de 32K se indica en la tabla de hardware; no se confirma en las especificaciones del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Spark-X2.6-4B-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Repositorio de herramientas del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada.
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,109 +2,102 @@
 
 ## Resumen
 
-whisper-large-v3-LoS es un sistema de reconocimiento automático del habla (ASR) desarrollado por el Barcelona Supercomputing Center – Language Technologies (BSC-LT) mediante *fine-tuning* de `openai/whisper-large-v3` sobre datos de las cuatro lenguas principales del Estado: castellano, catalán, gallego y euskera (LoS, *Languages of Spain*). El objetivo es cubrir un hueco habitual en los modelos multilingües genéricos, que rinden de forma desigual en lenguas con menor representación y en variedades dialectales, especialmente en catalán (central, valenciano, balear) y en euskera.
+Whisper-large-v3-LoS es un sistema de reconocimiento automático del habla (ASR) desarrollado por el Barcelona Supercomputing Center (BSC-LT) mediante el ajuste fino de openai/whisper-large-v3. El sufijo "LoS" hace referencia a las "Languages of Spain": el modelo está diseñado para transcribir voz en castellano, catalán, gallego y euskera, cubriendo así las cuatro lenguas principales del Estado. Resuelve el problema de la cobertura desigual que los modelos ASR multilingües genéricos ofrecen para estas lenguas, especialmente para el catalán y el euskera, donde el rendimiento del Whisper original es notablemente inferior.
 
-El modelo se ha entrenado sobre 8.110 horas de audio preprocesado, con el número de horas igualado entre las cuatro lenguas para evitar que el castellano dominase el ajuste. Para el euskera se aplicó *speed perturbation* (factores 0,9× y 1,1×), con un total de 2.027 h 56 min 11 s, que sirvió de referencia para equilibrar el resto de idiomas. La combinación de datos incluye corpus institucionales y parlamentarios (3CatParla, Parlament-Parla-v3, Corts Valencianes, IB3), Common Voice 17 y corpus de castellano como ciempiess, CHM150, TEDx, LibriVox y Wikipedia.
+El entrenamiento se realizó sobre 8.110 horas de audio preprocesado, con las horas equilibradas entre las cuatro lenguas para garantizar un rendimiento comparable. Para el euskera se aplicó "speed perturbation" (factores 0,9x y 1,1x) sobre 2.027 horas de audio, que sirvió como referencia para balancear el resto de idiomas. La arquitectura subyacente es la de Whisper large-v3: un transformer encoder-decoder de tipo seq2seq con aproximadamente 1.550 millones de parámetros y una ventana de contexto de audio de 30 segundos.
 
-Arquitectura y tamaño son los heredados del modelo base (transformer encoder-decoder de ~1.550 M de parámetros, entradas de 30 s), por lo que no introduce innovaciones estructurales: el valor está en el ajuste supervisado y en la cobertura lingüística. La licencia Apache 2.0 y el formato estándar de `transformers` facilitan su integración en producción, aunque la model card no publica todavía cifras de WER verificadas.
+El modelo es relevante ahora porque cubre un hueco práctico para productos y administraciones que operan en el ámbito lingüístico español y necesitan transcripción de calidad en las cuatro lenguas cooficiales, con una licencia permisiva (Apache 2.0) que facilita su adopción comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder de tipo Whisper (modelo base `openai/whisper-large-v3`); entrada log-mel de 128 bandas en ventanas de 30 s |
-| Parámetros totales | ~1.550 M (heredados del modelo base; no declarados explícitamente en la model card) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 30 s de audio por ventana de inferencia; longitud máxima de decodificación del decoder del modelo base (no declarada en la model card) |
-| Tipos de cuantización | No disponible en la model card; el repositorio se distribuye en safetensors (18,5 GB), convertible a fp16, int8 e int4 con herramientas externas |
-| Idiomas soportados | Castellano (es), catalán (ca), gallego (gl) y euskera (eu). La etiqueta `language` del repositorio solo declara `ca` |
+| Arquitectura | Transformer encoder-decoder (seq2seq) tipo Whisper |
+| Parámetros totales | Aproximadamente 1.550 millones (heredados de whisper-large-v3) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 segundos por segmento |
+| Tipos de cuantización | No disponible en la información proporcionada (compatible con cuantizaciones estándar de transformers, no verificadas) |
+| Idiomas soportados | Catalán, castellano, gallego y euskera |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con `transformers`, `WhisperForConditionalGeneration`) |
+| Formato de pesos | Safetensors (repo de 23,5 GB en transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza íntegramente la topología Whisper large-v3: un encoder que procesa espectrogramas log-mel de 128 bandas sobre ventanas de 30 segundos y un decoder autorregresivo que genera tokens de texto con marcas de tiempo, idioma y tarea. Al ser un *fine-tuning* completo (no un adaptador), los pesos del repositorio son un checkpoint autónomo de ~18,5 GB, coherente con pesos en fp32 más artefactos de entrenamiento. No se documentan cambios en el vocabulario, en el tokenizador ni en el esquema de atención respecto al modelo original.
+El modelo parte de openai/whisper-large-v3, un transformer encoder-decoder entrenado originalmente por OpenAI para ASR multilingüe y traducción de voz. El encoder procesa espectrogramas log-Mel de 30 segundos y el decoder genera tokens de texto de forma autorregresiva, con tokens especiales de control de idioma y de tarea. El ajuste fino del BSC-LT conserva esta arquitectura y solo modifica los pesos mediante entrenamiento supervisado sobre datos etiquetados de las cuatro lenguas.
 
-El corpus de entrenamiento suma 8.110 horas preprocesadas con el objetivo de transcripciones legibles y consistentes lingüísticamente. En catalán se emplearon 3CatParla, Parlament-Parla-v3 (versión no anonimizada), Corts Valencianes (versión no anonimizada), IB3 y el benchmark Common Voice ca 17 con acentos; en castellano, los subconjuntos ciempiess (light, fem, complementary, balance), CHM150, TEDx Spanish, LibriVox Spanish y Wikipedia Spanish. El equilibrio entre lenguas se fijó a partir de las 2.027 h 56 min 11 s de euskera tras aplicar *speed perturbation* a 0,9× y 1,1× sobre cada fichero. La model card no indica si hubo RLHF, DPO ni una etapa de refinamiento con pseudo-etiquetado.
+Los datos de entrenamiento combinan fuentes públicas e institucionales. En catalán se usaron 3CatParla, Parlament-Parla-v3, Corts Valencianes, IB3 y el benchmark Common Voice ca 17; en castellano, los corpus ciempiess (light, fem, complementary, balance), CHM150, TEDx Spanish, LibriVox Spanish y Wikipedia Spanish. El total asciende a 8.110 horas, con equilibrio de horas entre idiomas y speed perturbation aplicada al euskera como referencia de balanceo. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Transcripción de voz a texto en castellano, catalán, gallego y euskera con un único checkpoint.
-- Detección automáticade idioma y tarea (transcripción vs. traducción al inglés) mediante los tokens de control de Whisper.
-- Generación de marcas de tiempo a nivel de segmento, explotables para subtitulado y alineamiento.
-- Robustez ante ruido y variación de canal razonable para un modelo ajustado con audio parlamentario, radiofónico y de corpus de lectura.
-- Manejo de audio de hasta 30 s por ventana; para grabaciones largas se requiere segmentación previa (VAD) o *chunking* con solapamiento.
-- Inferencia batch sobre datasets de Hugging Face (`datasets` + `transformers`), tal como muestra el ejemplo oficial.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
-- No procesa vídeo, imagen ni audio más allá de la transcripción; no incluye diarización de hablantes.
+- Transcripción de voz a texto en catalán, castellano, gallego y euskera.
+- Reconocimiento de habla continua en audio de hasta 30 segundos por segmento, con procesamiento por ventanas para audios más largos.
+- Manejo de audio a 16 kHz (frecuencia de muestreo esperada por el processor de Whisper).
+- Capacidad multilingüe dentro del conjunto de cuatro lenguas, con control de idioma mediante tokens especiales del processor.
+- No se documentan capacidades de traducción de voz, diarización de hablantes, timestamps a nivel de palabra ni tool calling en la información disponible.
+- No dispone de modo de razonamiento ni de visión; es un modelo exclusivamente de audio a texto.
 
 ## Casos de uso
 
-- Subtitulado de televisión y radio autonómica: el ajuste con 3CatParla e IB3 lo hace adecuado para generar subtítulos en catalán sobre emisiones en directo o diferido, segmentando con VAD en trozos de 30 s y usando las marcas de tiempo para el sincronizado.
-- Actas parlamentarias y administrativas: entrenado con Parlament-Parla-v3 y Corts Valencianes, permite transcribir sesiones plenarias en catalán y castellano para generar el acta provisional, con revisión humana posterior.
-- Atención al cliente por voz en catalán: como front-end ASR en un pipeline de IVR, transcribe la consulta del usuario y la pasa a un LLM para resolverla; el Apache 2.0 permite despliegue on-premise sin coste por licencia.
-- Documentación clínica y legal dictada: transcripción de dictados en castellano con vocabulario técnico, usando los corpus ciempiess como referencia de dominio y un post-procesado de normalización.
-- Accesibilidad y transcripción de reuniones: generación de actas en entornos multilingües del Estado (castellano/catalán/gallego/euskera) a partir de audio de sala, con detección de idioma por segmento.
-- Investigación lingüística y evaluación de variedades: el modelo sirve como referencia para medir WER por acento (central, valenciano, balear) usando el benchmark Common Voice ca con acentos del Projecte AINA.
-- Archivística y memoria oral: digitalización de fondos sonoros (entrevistas, LibriVox, TEDx) con transcripción automática y búsqueda posterior sobre el texto indexado.
+- Transcripción de sesiones parlamentarias: el modelo se ha entrenado con corpus como Parlament-Parla-v3 y Corts Valencianes, por lo que es adecuado para actas automáticas de debates en catalán y castellano con vocabulario institucional.
+- Subtitulado de medios audiovisuales: la inclusión de 3CatParla e IB3 en el entrenamiento lo hace idóneo para generar subtítulos en catalán para televisiones y plataformas de contenido.
+- Atención al ciudadano en administraciones multilingües: permite transcribir llamadas o mensajes de voz en cualquiera de las cuatro lenguas cooficiales, facilitando el registro y la accesibilidad en servicios públicos.
+- Accesibilidad para personas con discapacidad auditiva: generación de transcripciones en tiempo casi real de clases, reuniones o eventos en castellano, catalán, gallego y euskera.
+- Documentación clínica o legal dictada: transcripción de notas de voz en entornos donde se alternan lenguas, con la ventaja de un único modelo para las cuatro.
+- Investigación lingüística y creación de corpus: generación de transcripciones a gran escala para estudios de variación dialectal, aprovechando el equilibrio de horas entre idiomas.
+- Integración en pipelines de subtitulado automático para plataformas de vídeo bajo demanda con contenido en lenguas de España.
 
 ## Benchmarks y rendimiento
 
-La model card declara una entrada de `model-index` para Common Voice 17.0 (test, `language=ca`) con métrica WER, pero **el valor está vacío y marcado como no verificado**. No se han publicado resultados de benchmarks en la información disponible.
+La model card declara un resultado en el model-index para Mozilla Common Voice 17.0 (test, catalán) con la métrica WER, pero el valor está vacío (null) y no verificado. Adicionalmente, en un comentario HTML de la model card aparece un "Test Result: 0.96" sin contexto claro sobre la métrica o el conjunto de evaluación, por lo que no se puede interpretar como un WER fiable.
 
-| Benchmark | Conjunto de evaluación | Métrica | Resultado | Estado |
-|---|---|---|---|---|
-| Mozilla Common Voice 17.0 (test, ca) | `mozilla-foundation/common_voice_17_0` | WER | No disponible (valor nulo) | Declarado por el autor, no verificado |
-| Parlament-Parla (test) | `projecte-aina/parlament_parla` | WER | 0,96 según un comentario del ejemplo de código de la model card | No confirmado: el snippet no aclara unidad ni conjunto exacto |
+| Benchmark | Conjunto | Métrica | Resultado |
+|---|---|---|---|
+| ASR | Mozilla Common Voice 17.0 (test, ca) | WER | No disponible (valor nulo en model-index) |
+
+No se han publicado resultados de benchmarks verificables en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~6,2 GB en fp32, ~3,1 GB en fp16 y ~1,6 GB en int8, solo para pesos; el consumo real crece con el batch y con la caché del decoder.
-- GPU recomendadas: A100 40/80 GB o H100 para procesado masivo por lotes; L40S, A10G o RTX 4090 para servicio en tiempo real con fp16.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) y en RTX 4080/A5000 (16 GB) con fp16; en 8 GB (RTX 3070/4060 Ti) solo con cuantización int8 o mediante `whisper.cpp`/CTranslate2.
-- Opciones de despliegue: `transformers` con `WhisperForConditionalGeneration` (ruta oficial documentada), `faster-whisper`/CTranslate2 para mayor throughput, `whisper.cpp` para CPU, `WhisperX` para alineamiento y diarización, y servidores tipo TGI/Triton con backend personalizado. vLLM no ofrece soporte nativo de Whisper en su pipeline estándar.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del backend, del lote y de la longitud de audio, con un límite estructural de 30 s por ventana.
-- Almacenamiento: el repositorio ocupa 18,5 GB; una conversión a fp16 reduce el checkpoint a ~3,1 GB.
+- VRAM estimada para inferencia en fp16: en torno a 3-4 GB para los pesos del modelo (1.550 millones de parámetros), más memoria para activaciones y el processor de audio.
+- GPU recomendadas: A100, H100 o L40S para despliegues de alto throughput; RTX 4090, RTX 3090 o RTX A6000 para inferencia individual.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM en fp16; en cuantización de 8 bits o 4 bits podría ejecutarse en GPUs de 6 GB, aunque no se documentan cuantizaciones oficiales.
+- Opciones de despliegue: transformers (referencia oficial), vLLM (soporte de Whisper), Hugging Face TGI, y potencialmente llama.cpp/Ollama si se generan conversiones GGUF (no verificadas).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto de audio | Licencia | WER publicado |
+| Modelo | Parámetros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BSC-LT/whisper-large-v3-LoS | ~1.550 M | es, ca, gl, eu | 30 s por ventana | Apache 2.0 | No disponible |
-| openai/whisper-large-v3 (base) | ~1.550 M | 99 idiomas | 30 s por ventana | Apache 2.0 | Métricas publicadas por OpenAI (no incluidas aquí) |
-| projecte-aina/whisper-large-v3-ca-3catparla | ~1.550 M | ca (principalmente) | 30 s por ventana | No verificada en esta búsqueda | No disponible |
-| openai/whisper-large-v3-turbo | ~809 M | multilingüe | 30 s por ventana | Apache 2.0 | No disponible en esta información |
+| BSC-LT/whisper-large-v3-LoS | ~1.550 M | 30 s por segmento | ca, es, gl, eu | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3 | ~1.550 M | 30 s por segmento | Multilingüe (99 idiomas) | Apache 2.0 | Hugging Face |
+| projecte-aina/whisper-large-v3-ca-3catparla | ~1.550 M | 30 s por segmento | Catalán | Apache 2.0 (según repo) | Hugging Face |
 
-La ventaja diferencial frente al modelo base es el ajuste específico a las cuatro lenguas del Estado con datos institucionales; frente al modelo del Projecte AINA, cubre además castellano, gallego y euskera en un solo checkpoint. Como contrapartida, no hay cifras públicas que permitan cuantificar la mejora.
+El modelo se diferencia de whisper-large-v3 por el ajuste fino específico para las cuatro lenguas de España, a costa de perder cobertura de los 99 idiomas del original. Frente a variantes monolingües como la de 3CatParla (solo catalán), ofrece cobertura simultánea de cuatro lenguas con un único despliegue.
 
 ## Limitaciones y advertencias
 
-- No se publican cifras de WER verificadas: la entrada de `model-index` para Common Voice 17 tiene el valor vacío, por lo que la calidad real debe medirse antes de adoptarlo en producción.
-- No hay información demográfica de los hablantes de los corpus de entrenamiento; pueden existir sesgos derivados del contenido institucional (registro parlamentario y formal sobrerrepresentado).
-- Riesgo de alucinación típico de Whisper en silencios, ruido o música: puede generar texto plausible sin correspondencia con el audio; se recomienda VAD y umbrales de confianza (`no_speech_prob`, `avg_logprob`).
-- La etiqueta `language` del repositorio solo declara `ca`, aunque el modelo se entrenó con cuatro lenguas; conviene forzar el idioma en `generate()` para evitar detecciones erróneas.
-- Ventana máxima de 30 s: audios largos exigen segmentación con solapamiento, lo que puede introducir errores en las fronteras y duplicar texto.
-- Variedades dialectales del catalán (valenciano, balear) están cubiertas por los corpus de Corts Valencianes e IB3, pero no se documenta el rendimiento por variedad.
-- Algunos corpus catalanes se entrenaron en versión no anonimizada mientras la versión pública está anonimizada, lo que impide reproducir exactamente el entrenamiento.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar el aviso de licencia y no implica garantía alguna por parte del BSC.
-- No incluye diarización ni separación de hablantes; para reunionística hay que combinar con herramientas externas.
+- No se dispone de información demográfica de los hablantes de los corpus de entrenamiento, por lo que pueden existir sesgos de acento, edad o género no documentados.
+- El contenido institucional (parlamentos, televisiones públicas) puede introducir sesgos hacia registros formales y vocabulario político, con menor cobertura de habla coloquial.
+- Riesgo de alucinación en segmentos de audio con ruido, silencios largos o música, comportamiento heredado de la familia Whisper.
+- La ventana de 30 segundos obliga a segmentar audios largos; errores en los cortes pueden degradar la transcripción.
+- Aunque la licencia es Apache 2.0, los corpus de entrenamiento tienen sus propias condiciones (algunos solo públicos en versión anonimizada), lo que conviene revisar antes de un uso comercial.
+- No se han publicado métricas WER verificables por lengua, lo que dificulta estimar el rendimiento real en producción sin una evaluación propia.
+- El modelo está limitado a cuatro lenguas; no cubre otras lenguas del Estado ni variantes fuera del ámbito entrenado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BSC-LT/whisper-large-v3-LoS
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Cuaderno de ejemplo (Colab): https://colab.research.google.com/drive/1MHiPrffNTwiyWeUyMQvSdSbfkef_8aJC?usp=sharing
+- Notebook de ejemplo: https://colab.research.google.com/drive/1MHiPrffNTwiyWeUyMQvSdSbfkef_8aJC?usp=sharing
 - Dataset 3CatParla: https://huggingface.co/datasets/projecte-aina/3catparla_asr
-- Dataset Parlament-Parla v3: https://huggingface.co/datasets/projecte-aina/parlament_parla_v3
+- Dataset Parlament-Parla-v3: https://huggingface.co/datasets/projecte-aina/parlament_parla_v3
 - Dataset Corts Valencianes: https://huggingface.co/datasets/projecte-aina/corts_valencianes_asr_a
-- Dataset IB3 (ca): https://huggingface.co/datasets/projecte-aina/ib3_ca_asr
-- Benchmark Common Voice catalán con acentos: https://huggingface.co/datasets/projecte-aina/commonvoice_benchmark_catalan_accents
-- Corpus ciempiess light: https://huggingface.co/datasets/ciempiess/ciempiess_light
-- Corpus ciempiess fem: https://huggingface.co/datasets/ciempiess/ciempiess_fem
-- Corpus ciempiess complementary: https://huggingface.co/datasets/ciempiess/ciempiess_complementary
-- Corpus ciempiess balance: https://huggingface.co/datasets/ciempiess/ciempiess_balance
+- Dataset IB3: https://huggingface.co/datasets/projecte-aina/ib3_ca_asr
+- Benchmark Common Voice catalán: https://huggingface.co/datasets/projecte-aina/commonvoice_benchmark_catalan_accents
+- Dataset ciempiess light: https://huggingface.co/datasets/ciempiess/ciempiess_light
+- Dataset ciempiess fem: https://huggingface.co/datasets/ciempiess/ciempiess_fem
+- Dataset ciempiess complementary: https://huggingface.co/datasets/ciempiess/ciempiess_complementary
+- Dataset ciempiess balance: https://huggingface.co/datasets/ciempiess/ciempiess_balance
 - Dataset CHM150: https://huggingface.co/datasets/carlosdanielhernandezmena/chm150_asr
 - Dataset TEDx Spanish: https://huggingface.co/datasets/ciempiess/tedx_spanish
 - Dataset LibriVox Spanish: https://huggingface.co/datasets/ciempiess/librivox_spanish
-- Modelo de referencia del Projecte AINA citado en la model card: https://huggingface.co/projecte-aina/whisper-large-v3-ca-3catparla
-- Nota: los resultados de la búsqueda web realizada no contienen información relevante sobre este modelo (devuelven páginas sobre titulaciones BSc y resultados de fútbol), por lo que no se han incorporado datos de esas fuentes.

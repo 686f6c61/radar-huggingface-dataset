@@ -5,7 +5,7 @@
   "author": "infosave",
   "url": "https://huggingface.co/infosave/Looped-Qwen4-35B-A3B-cmf",
   "created_at": "2026-12-05T19:07:05.000Z",
-  "updated_at": "2026-12-05T20:52:48.000Z",
+  "updated_at": "2026-12-06T05:24:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

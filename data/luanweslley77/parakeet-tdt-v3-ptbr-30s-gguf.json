@@ -5,7 +5,7 @@
   "author": "luanweslley77",
   "url": "https://huggingface.co/luanweslley77/parakeet-tdt-v3-ptbr-30s-gguf",
   "created_at": "2026-11-20T14:55:22.000Z",
-  "updated_at": "2026-11-20T18:52:52.000Z",
+  "updated_at": "2026-12-05T15:11:51.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 308,
+  "downloads_30d": 309,
   "trending_score": 0,
   "parameters": 627052166,
   "parameters_human": "627.1M",

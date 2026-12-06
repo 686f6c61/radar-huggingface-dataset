@@ -42,6 +42,307 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "WikiText-2 raw (test)",
+      "metric": "Perplexity",
+      "value": 61.447143464676316
+    },
+    {
+      "task": null,
+      "dataset": "WikiText-2 raw (test)",
+      "metric": "Token NLL",
+      "value": 4.118177349409611
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "Raw accuracy",
+      "value": 0.48863636363636365
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy",
+      "metric": "Byte-normalized accuracy",
+      "value": 0.4276094276094276
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "Raw accuracy",
+      "value": 0.21331058020477817
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "Byte-normalized accuracy",
+      "value": 0.24488054607508533
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "Raw accuracy",
+      "value": 0.29336785500896234
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "Byte-normalized accuracy",
+      "value": 0.32513443537143993
+    },
+    {
+      "task": null,
+      "dataset": "WinoGrande XL",
+      "metric": "Raw accuracy",
+      "value": 0.5122336227308603
+    },
+    {
+      "task": null,
+      "dataset": "WinoGrande XL",
+      "metric": "Byte-normalized accuracy",
+      "value": 0.5122336227308603
+    },
+    {
+      "task": null,
+      "dataset": "BoolQ",
+      "metric": "Raw accuracy",
+      "value": 0.5027522935779817
+    },
+    {
+      "task": null,
+      "dataset": "BoolQ",
+      "metric": "Byte-normalized accuracy",
+      "value": 0.6128440366972477
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (public validation mirror)",
+      "metric": "Raw accuracy",
+      "value": 0.6196953210010882
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (public validation mirror)",
+      "metric": "Byte-normalized accuracy",
+      "value": 0.6104461371055495
+    },
+    {
+      "task": null,
+      "dataset": "MMLU (English)",
+      "metric": "Accuracy",
+      "value": 0.22810141005554765
+    },
+    {
+      "task": null,
+      "dataset": "CMMLU (Chinese diagnostic)",
+      "metric": "Accuracy",
+      "value": 0.2524607149024348
+    },
+    {
+      "task": null,
+      "dataset": "TruthfulQA (legacy MC2)",
+      "metric": "MC2",
+      "value": 0.3935049434093308
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict final answer accuracy",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible final number accuracy",
+      "value": 0.008339651250947688
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Generation cap reached (count)",
+      "value": 1188
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Empty output (count)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt strict accuracy",
+      "value": 0.19408502772643252
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction strict accuracy",
+      "value": 0.2865707434052758
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt loose accuracy",
+      "value": 0.19408502772643252
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction loose accuracy",
+      "value": 0.28896882494004794
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Generation cap reached (count)",
+      "value": 473
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Empty output (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval (restricted greedy subset)",
+      "metric": "Pass@1 (restricted greedy)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval (restricted greedy subset)",
+      "metric": "Generation cap reached (count)",
+      "value": 159
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval (restricted greedy subset)",
+      "metric": "Empty output (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval (restricted greedy subset)",
+      "metric": "Valid Python syntax (count)",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "MBPP sanitized (restricted greedy subset)",
+      "metric": "Pass@1 (restricted greedy)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "MBPP sanitized (restricted greedy subset)",
+      "metric": "Generation cap reached (count)",
+      "value": 205
+    },
+    {
+      "task": null,
+      "dataset": "MBPP sanitized (restricted greedy subset)",
+      "metric": "Empty output (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "MBPP sanitized (restricted greedy subset)",
+      "metric": "Valid Python syntax (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "English dialogue fixtures",
+      "metric": "Fixture pass rate",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "English dialogue fixtures",
+      "metric": "Memory probe exact accuracy",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "English dialogue fixtures",
+      "metric": "Mean trigram repetition",
+      "value": 0.6203259342539277
+    },
+    {
+      "task": null,
+      "dataset": "English dialogue fixtures",
+      "metric": "Generation cap reached (count)",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "English dialogue fixtures",
+      "metric": "Empty output (count)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "English dialogue fixtures",
+      "metric": "Text with role marker (count)",
+      "value": 17
+    },
+    {
+      "task": null,
+      "dataset": "Prepared dialogue held-out split",
+      "metric": "Assistant target NLL",
+      "value": 2.995714545039319
+    },
+    {
+      "task": null,
+      "dataset": "Prepared code held-out split",
+      "metric": "Assistant target NLL",
+      "value": 5.015648206572704
+    },
+    {
+      "task": null,
+      "dataset": "Prepared intent held-out split",
+      "metric": "Restricted label argmax accuracy",
+      "value": 0.006958250497017893
+    },
+    {
+      "task": null,
+      "dataset": "Prepared intent held-out split",
+      "metric": "Macro F1 (label argmax)",
+      "value": 0.00273040151078108
+    },
+    {
+      "task": null,
+      "dataset": "Prepared intent held-out split",
+      "metric": "Full vocabulary first token accuracy",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Prepared intent held-out split",
+      "metric": "Full vocabulary label NLL",
+      "value": 6.793540585349142
+    },
+    {
+      "task": null,
+      "dataset": "Balanced intent audit",
+      "metric": "Restricted label argmax accuracy",
+      "value": 0.125
+    },
+    {
+      "task": null,
+      "dataset": "Balanced intent audit",
+      "metric": "Macro F1 (label argmax)",
+      "value": 0.027777777777777776
+    },
+    {
+      "task": null,
+      "dataset": "Balanced intent audit",
+      "metric": "Full vocabulary first token accuracy",
+      "value": 0
+    }
+  ],
   "sources": []
 }

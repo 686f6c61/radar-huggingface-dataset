@@ -5,7 +5,7 @@
   "author": "nnopt-dev",
   "url": "https://huggingface.co/nnopt-dev/BEN3-QAIRT",
   "created_at": "2026-12-06T01:10:29.000Z",
-  "updated_at": "2026-12-06T01:10:44.000Z",
+  "updated_at": "2026-12-06T02:15:49.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

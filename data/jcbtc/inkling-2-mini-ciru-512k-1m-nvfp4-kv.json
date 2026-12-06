@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 338,
+  "downloads_30d": 349,
   "trending_score": 0,
   "parameters": 26388647472,
   "parameters_human": "26.39B",
@@ -57,8 +57,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Inkling-2-Mini-CIRU-512K-1M-NVFP4-KV",
+  "renamed_at": "2026-12-06T08:37:16.242Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,101 +1,97 @@
 # olaverse/MIST-QG-1.1
 
 ## Resumen
+MIST-QG-1.1 es un modelo de generacion de preguntas (question generation) desarrollado por Olaverse, afinado a partir de MIST-QG-1.0, que a su vez deriva de Qwen3.5-4B-Base. Su funcion es leer un pasaje y producir las preguntas que ese pasaje responde, con control explicito del idioma de salida y del numero de preguntas. Esta pensado como generador de datos sinteticos para entrenar embedders y rerankers, dentro de la familia MIST junto a MIST-Embed y MIST-Rerank.
 
-MIST-QG-1.1 es un modelo de generación de preguntas (question generation) desarrollado por olaverse, un fine-tune completo de MIST-QG-1.0, que a su vez se construye sobre Qwen3.5-4B-Base. Su función es leer un pasaje de texto y generar las preguntas que ese pasaje responde, en el idioma que el usuario elija. Está diseñado específicamente para producir datos de entrenamiento para sistemas de recuperación (retrieval): pares consulta-pasaje que un embedder o reranker pueda usar para aprender.
+El modelo tiene 4.539.265.536 parametros (aproximadamente 4B) y esta entrenado sobre 324 idiomas, incluyendo lenguas con muy pocos datos, con enfasis en idiomas africanos y de bajos recursos. La version 1.1 anade control del numero de preguntas (de 1 a N), mas direcciones cross-lingual (pasaje en cualquier idioma a preguntas en ingles o frances, y pasaje en ingles o frances a preguntas en 30 idiomas mayoritarios, ademas de traduccion entre esos 30) y mejoras en la calidad de las preguntas generadas.
 
-El modelo forma parte de la familia MIST de Olaverse, junto con MIST-Embed y MIST-Rerank. Su relevancia radica en dos factores: por un lado, cubre 324 idiomas, incluyendo lenguas con poquísimos datos de entrenamiento (africanas, minoritarias y de bajos recursos); por otro, con solo 4B parámetros ofrece una calidad comparable a modelos mucho mayores en la tarea de generación de preguntas usables, lo que lo hace práctico para generar datos a gran escala en una sola GPU.
-
-La versión 1.1 añade control sobre el número de preguntas solicitadas y amplía las direcciones cross-linguales: pasajes en cualquier idioma pueden generar preguntas en inglés o francés, pasajes en inglés o francés pueden generar preguntas en 30 idiomas ampliamente hablados, y pasajes en uno de esos 30 idiomas pueden generar preguntas en otro de ellos.
+Su relevancia actual radica en que ofrece calidad cercana a modelos mucho mayores en la tarea de generar pares consulta-pasaje utiles para retrieval, con un coste de inferencia bajo: un unico GPU con vLLM permite generar preguntas para millones de pasajes. La licencia Apache 2.0 y la disponibilidad de pesos en safetensors y GGUF facilitan su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B-Base) |
-| Parametros totales | 4.539.265.536 |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B-Base, tag `qwen3_5`) |
+| Parametros totales | 4.539.265.536 (aproximadamente 4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (configuración recomendada en vLLM: `max_model_len=4096`) |
-| Tipos de cuantizacion | GGUF disponible en olaverse/MIST-QG-1.1-GGUF; otras cuantizaciones no disponibles |
-| Idiomas soportados | 324 idiomas (multilingual), incluyendo en, es, fr, de, zh, ja, ar, hi, sw, yo, ha, zu, xh, am, entre muchos otros |
+| Longitud de contexto | 4096 tokens (configuracion recomendada `max_model_len=4096`); pasajes de hasta aproximadamente 2000 caracteres |
+| Tipos de cuantizacion | GGUF disponible en `olaverse/MIST-QG-1.1-GGUF`; niveles concretos no disponibles |
+| Idiomas soportados | 324 idiomas de entrenamiento; salida cross-lingual a 30 idiomas mayoritarios mas ingles y frances |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
+| Formato de pesos | safetensors (repo de 9.1 GB); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer decoder-only de aproximadamente 4B parametros, construido sobre Qwen3.5-4B-Base y afinado completamente (full fine-tune) a partir de MIST-QG-1.0. La interfaz es de prompt en texto plano, sin plantilla de chat: se indica el idioma del pasaje, el numero de preguntas deseado y el idioma de las preguntas, y el modelo responde con una pregunta por linea precedida de `- `.
 
-MIST-QG-1.1 es un fine-tune completo (full fine-tune) de MIST-QG-1.0, que a su vez se basa en Qwen3.5-4B-Base. La arquitectura subyacente es un transformer decoder-only de 4B parámetros, con la pipeline de text-generation de transformers. El modelo no utiliza plantilla de chat: el prompt es texto plano con un formato específico que incluye el pasaje, su idioma y la instrucción de generar preguntas en un idioma concreto.
-
-El entrenamiento se centró en la generación de preguntas usables para datos de retrieval, con cobertura de 324 idiomas. La model card indica que fue entrenado con pasajes de todos esos idiomas, incluyendo lenguas con solo unos cientos de pasajes de entrenamiento. La versión 1.1 añade entrenamiento para el control del número de preguntas (de 1 a 5) y para direcciones cross-linguales ampliadas. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
-
-La innovación principal es la capacidad de controlar la cantidad de preguntas generadas y la dirección cross-lingual, manteniendo un formato de salida simple (una pregunta por línea, con prefijo `- `) y una parada limpia tras la última pregunta. El modelo está pensado para integrarse en pipelines de generación masiva de datos sintéticos con vLLM.
+Los detalles sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset y el uso de RLHF o DPO no estan disponibles en la informacion proporcionada. La model card si documenta que el entrenamiento cubre 324 idiomas, con especial atencion a lenguas de bajos recursos y africanas, y que la version 1.1 amplia las direcciones cross-lingual y el control del numero de preguntas. No se detallan innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos.
 
 ## Capacidades
-
-- Generación de preguntas a partir de pasajes: lee un texto y produce las preguntas que ese pasaje responde, en el idioma solicitado.
-- Control del número de preguntas: el usuario puede pedir 1, 2, 3, 4 o 5 preguntas; en cross-lingual genera exactamente N, y en mismo idioma trata N como máximo y se detiene cuando el pasaje no da para más preguntas distintas.
-- Generación cross-lingual: pasaje en cualquier idioma → preguntas en inglés o francés; pasaje en inglés o francés → preguntas en 30 idiomas ampliamente hablados; pasaje en uno de esos 30 idiomas → preguntas en otro de ellos.
-- Cobertura multilingüe amplia: 324 idiomas, con especial atención a lenguas de bajos recursos y africanas.
-- Generación de datos sintéticos para retrieval: produce pares consulta-pasaje útiles para entrenar embedders y rerankers.
-- Formato de salida controlado: una pregunta por línea, cada una empezando por `- `, y parada tras la última.
-- No se menciona soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Generacion de preguntas a partir de un pasaje, en el mismo idioma o en otro distinto.
+- Control del numero de preguntas solicitado (de 1 a N); en cross-lingual genera exactamente N, en mismo idioma trata N como maximo y evita rellenar con preguntas debiles.
+- Generacion cross-lingual: pasaje en cualquier idioma a preguntas en ingles o frances; pasaje en ingles o frances a preguntas en 30 idiomas mayoritarios; y entre esos 30 idiomas.
+- Cobertura de 324 idiomas, incluidos idiomas de bajos recursos y africanos.
+- Generacion de pares consulta-pasaje utiles para entrenamiento de retrieval (las preguntas recuperan su propio pasaje con round-trip R@1 de 0.70).
+- Generacion de datos sinteticos para embedders y rerankers.
+- Salida estructurada simple: una pregunta por linea con prefijo `- `, con parada automatica.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
-
-- Generación masiva de datos de entrenamiento para retrieval: el modelo convierte millones de pasajes en pares consulta-pasaje que alimentan el entrenamiento de embedders y rerankers; su tamaño de 4B permite ejecutarlo en una sola GPU con vLLM y procesar grandes volúmenes de texto.
-- Creación de datasets multilingües para búsqueda: al cubrir 324 idiomas, permite construir corpus de entrenamiento para sistemas de búsqueda en lenguas con pocos recursos, donde no existen datasets públicos de consultas.
-- Generación cross-lingual para sistemas de búsqueda entre idiomas: un pasaje en swahili puede generar preguntas en inglés o francés, lo que permite entrenar recuperadores que funcionen cuando la consulta y el documento están en idiomas distintos.
-- Aumento de datos para dominios especializados: dado un corpus técnico, legal o médico, el modelo genera preguntas que ese corpus responde, creando datos de entrenamiento específicos del dominio sin anotación manual.
-- Evaluación de sistemas de recuperación: las preguntas generadas sirven como consultas de prueba para medir la calidad de un motor de búsqueda o un embedder, ya que el modelo produce preguntas que recuperan su propio pasaje (round-trip R@1 de 0,70).
-- Control de cantidad de preguntas en pipelines automatizados: al pedir exactamente N preguntas en cross-lingual, se pueden generar lotes con un número fijo de consultas por pasaje, lo que simplifica el balanceo de datasets.
-- Generación de preguntas para idiomas minoritarios: en lenguas con pocos datos, el modelo mantiene un 28% de preguntas usables, superior a modelos de hasta 70B, lo que lo hace adecuado para proyectos de preservación lingüística y búsqueda en lenguas africanas.
+- Generacion de datos de entrenamiento para retrieval: dado un corpus de pasajes en cualquiera de los 324 idiomas, el modelo produce pares consulta-pasaje que alimentan el entrenamiento de embedders y rerankers; su round-trip R@1 de 0.70 indica que las preguntas recuperan su propio pasaje con frecuencia.
+- Aumento de datos para idiomas de bajos recursos: en lenguas con pocos cientos de pasajes de entrenamiento, genera preguntas utilizables (28% en las mas raras) donde modelos mayores rinden entre 15% y 25%, lo que permite construir datasets donde antes no habia material.
+- Creacion de benchmarks de QA y recuperacion: a partir de documentos existentes se generan preguntas evaluables para medir sistemas de busqueda o lectura comprensiva en multiples idiomas.
+- Traduccion cross-lingual de consultas para busqueda multilingue: con un pasaje en un idioma se generan preguntas en ingles o frances (77% utilizables) o en cualquiera de los 30 idiomas mayoritarios, lo que sirve para entrenar recuperadores que cruzan idiomas.
+- Generacion de FAQs y material de estudio: a partir de documentacion tecnica, articulos o manuales se producen preguntas de repaso en el idioma solicitado, controlando cuantas se quieren.
+- Enriquecimiento de indices de busqueda interna: para cada documento de una base corporativa se generan varias consultas plausibles que se indexan junto al documento, mejorando la recuperacion ante consultas formuladas de forma natural.
+- Generacion masiva a bajo coste: con 4B parametros y vLLM en un solo GPU, es viable procesar millones de pasajes en pipelines de datos sinteticos sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
-
-La model card proporciona resultados de la métrica de "preguntas usables" (una pregunta es usable cuando el pasaje la responde, encuentra su propio pasaje en búsqueda, no está copiada del pasaje y está en el idioma solicitado). Los datos disponibles son:
+Los datos de la model card se expresan como porcentaje de preguntas "utilizables" (el pasaje las responde, encuentran su propio pasaje en busqueda, no estan copiadas del pasaje y estan en el idioma solicitado). Mayor es mejor.
 
 | Benchmark | MIST-QG-1.1 | Qwen3.5-27B | Llama 3.3 70B | Qwen3.5-9B | gpt-oss-20b | Gemma 4 31B |
 |---|---|---|---|---|---|---|
-| Promedio 238 idiomas (mismo idioma) | 46% | 47% | 43% | 42% | 39% | 51% |
-| Idiomas de bajos recursos | 28% | 15-25% (rango de Qwen, gpt-oss y Llama hasta 70B) | 15-25% | 15-25% | 15-25% | 32% |
-| Cross-lingual (preguntas en inglés o francés) | 77% | 71% | 70% | no disponible | no disponible | 67% |
-| Round-trip R@1 | 0,70 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Media en 238 idiomas (mismo idioma) | 46% | 47% | 43% | 42% | 39% | 51% |
+| Idiomas de muy bajos recursos | 28% | 15-25% (rango de Qwen, gpt-oss y Llama hasta 70B) | 15-25% | 15-25% | 15-25% | 32% |
+| Cross-lingual (preguntas en ingles o frances) | 77% | 71% | 70% | no disponible | no disponible | 67% |
+| Round-trip R@1 | 0.70 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+En el test de control del numero de preguntas, con prompt cross-lingual genero exactamente N preguntas para todo N de 1 a 5. En cross-lingual produce aproximadamente 1,75 preguntas por pasaje, frente a una en la version 1.0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 4.539 millones de parámetros, en fp16 se necesitan aproximadamente 9 GB de VRAM; en cuantización de 8 bits, unos 4,5 GB; en 4 bits, unos 2,5-3 GB (estimación basada en el tamaño del modelo, no confirmada en la model card).
-- GPU recomendadas: una sola GPU con al menos 16 GB de VRAM para fp16 (RTX 4090, A100 40GB, H100); para cuantizaciones GGUF, GPUs consumer con 8 GB o menos pueden ser suficientes.
-- Cabe en GPU consumer: sí, en RTX 4090 y previsiblemente en RTX 3090, RTX 4080 y GPUs con 8-16 GB según cuantización.
-- Opciones de despliegue: vLLM (recomendado por el autor, con `max_model_len=4096`), llama.cpp mediante los GGUF de olaverse/MIST-QG-1.1-GGUF, y transformers. No se mencionan TGI, Ollama ni SGLang en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que "funciona cómodamente en una sola GPU con vLLM" y que es "pequeño y rápido", pero no se aportan cifras.
+- VRAM estimada: aproximadamente 9-10 GB en precision de 16 bits (pesos de 9.1 GB mas overhead); en cuantizacion GGUF de 8 bits cabe en torno a 5-6 GB y en 4 bits alrededor de 3-4 GB (estimaciones, no confirmadas en la model card).
+- GPU recomendadas: A100, H100 o L40S para generacion masiva; una RTX 4090 (24 GB) es suficiente para inferencia en 16 bits con contexto de 4096 tokens.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y tarjetas con 8 GB o mas usando cuantizacion GGUF.
+- Despliegue: vLLM es la opcion recomendada por el autor (`max_model_len=4096`, `max_tokens=320`, `temperature=0.3`, `top_p=0.9`); llama.cpp y Ollama mediante los GGUF de `olaverse/MIST-QG-1.1-GGUF`; tambien disponible via API en Olaverse (`mist-qg-1.1` en `POST /v1/questions/generate`).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor solo indica que a 4B "corre comodamente en un solo GPU" y que la generacion de millones de pasajes es practica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Preguntas usables (238 idiomas) | Cross-lingual | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad misma lengua (238 idiomas) | Idiomas de bajos recursos | Cross-lingual | Licencia |
 |---|---|---|---|---|---|---|
-| MIST-QG-1.1 | 4B | 4.096 | 46% | 77% | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen3.5-27B | 27B | no disponible | 47% | 71% | no disponible | no disponible |
-| Llama 3.3 70B | 70B | no disponible | 43% | 70% | no disponible | no disponible |
-| Gemma 4 31B | 31B | no disponible | 51% | 67% | no disponible | no disponible |
+| MIST-QG-1.1 | aproximadamente 4B | 4096 | 46% | 28% | 77% | Apache 2.0 |
+| Qwen3.5-9B | 9B | no disponible | 42% | 15-25% | no disponible | no disponible |
+| Qwen3.5-27B | 27B | no disponible | 47% | 15-25% | 71% | no disponible |
+| Llama 3.3 70B | 70B | no disponible | 43% | 15-25% | 70% | no disponible |
+| Gemma 4 31B | 31B | no disponible | 51% | 32% | 67% | no disponible |
+| gpt-oss-20b | 20B | no disponible | 39% | 15-25% | no disponible | no disponible |
 
-MIST-QG-1.1 ofrece una calidad cercana a modelos de 27B a 70B con una fracción de los parámetros, y lidera en la tarea cross-lingual. En idiomas de bajos recursos supera a Qwen, gpt-oss y Llama hasta 70B, aunque Gemma 4 31B obtiene mejores resultados tanto en el promedio global como en lenguas de bajos recursos.
+MIST-QG-1.1 iguala o supera en calidad media a modelos entre 2 y 17 veces mayores, y lidera claramente en generacion cross-lingual con 77% de preguntas utilizables. Solo Gemma 4 31B lo supera en calidad media y en idiomas de bajos recursos, a costa de un tamano mucho mayor.
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinación: el modelo puede generar preguntas que el pasaje no responde realmente; la métrica de usabilidad del 46% en promedio implica que más de la mitad de las preguntas no superan todos los controles de calidad en el conjunto evaluado.
-- Rendimiento variable por idioma: en lenguas de bajos recursos el porcentaje de preguntas usables baja al 28%, y en idiomas con muchos datos puede ser superior; no se garantiza una calidad uniforme en los 324 idiomas.
-- Longitud del pasaje limitada: la model card recomienda pasajes de hasta aproximadamente 2.000 caracteres y una longitud de contexto de 4.096 tokens; pasajes más largos pueden degradar la calidad o truncarse.
-- Formato de prompt estricto: no usa plantilla de chat y requiere escribir los nombres de los idiomas en inglés y completos ("Spanish", "Japanese", "Yoruba"); un formato incorrecto puede producir salidas no deseadas.
-- Control del número de preguntas asimétrico: en cross-lingual genera exactamente N, pero en mismo idioma trata N como máximo y puede devolver menos preguntas si el pasaje no da para más; los pipelines deben contemplar esta variabilidad.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B-Base puede tener sus propias condiciones que conviene revisar.
-- Sin datos de benchmarks estándar: no hay resultados publicados de MMLU, HumanEval, GSM8K ni similares, por lo que su rendimiento en tareas generales de razonamiento o código no está documentado.
-- Sin soporte documentado de tool calling, agentes, visión ni audio: no debe asumirse que el modelo pueda realizar estas tareas.
-- Fecha de creación futura (2026-11-14): el repositorio muestra fechas que pueden indicar un estado de publicación reciente o incompleto; verificar la disponibilidad real de los archivos antes de usarlo en producción.
+- No se han documentado sesgos especificos del modelo en la informacion disponible; al entrenarse sobre 324 idiomas con cobertura desigual, la calidad varia notablemente entre lenguas (46% de media frente a 28% en las mas raras).
+- Riesgo de alucinacion: el propio criterio de "pregunta utilizable" implica que parte de las preguntas generadas no son respondidas por el pasaje, estan copiadas de el o no estan en el idioma pedido; en produccion conviene filtrar o validar las salidas.
+- En generacion en el mismo idioma, el numero solicitado se trata como maximo, no como objetivo: puede devolver menos preguntas si el pasaje no da para mas.
+- El modelo solo genera preguntas; no responde preguntas, no hace retrieval por si mismo ni verifica la calidad de sus salidas.
+- La interfaz es texto plano sin plantilla de chat; usar plantillas de chat puede degradar el comportamiento.
+- Los nombres de idioma deben escribirse completos y en ingles ("Spanish", "Japanese", "Yoruba"), no como codigos ISO.
+- Los pasajes deben limitarse a aproximadamente 2000 caracteres; el contexto maximo recomendado es de 4096 tokens.
+- Licencia Apache 2.0: permite uso comercial, pero no se detallan condiciones adicionales de atribucion en la informacion disponible.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; no debe asumirse que las tiene.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/olaverse/MIST-QG-1.1
-- Versión GGUF: https://huggingface.co/olaverse/MIST-QG-1.1-GGUF
+- Version GGUF: https://huggingface.co/olaverse/MIST-QG-1.1-GGUF
+- Coleccion MIST-QG 1.1: https://huggingface.co/collections/olaverse/mist-qg-11-6af865b795c64cce97c1f0a1
 - Modelo base MIST-QG-1.0: https://huggingface.co/olaverse/MIST-QG-1.0
-- Modelo base original Qwen3.5-4B-Base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Modelo original Qwen3.5-4B-Base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Consola de desarrollador de Olaverse: https://console.olaverselab.com
+- Documentacion de la API de generacion de preguntas: https://docs.olaverselab.com/api/questions/

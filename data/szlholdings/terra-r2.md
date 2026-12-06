@@ -2,80 +2,89 @@
 
 ## Resumen
 
-terra-r2 es un adaptador LoRA (concretamente rsLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B. Se trata de un ajuste fino supervisado (SFT) orientado a un conjunto de datos propietario denominado "szl-1-doctrine-sft", complementado con turnos verticales "gobernados" (governed vertical turns). El repositorio tiene un tamaño de 0,0 GB y no incluye pesos en formato completo, sino los artefactos del adaptador en safetensors, junto con un recibo de entrenamiento y un resultado de evaluación de humo.
+Llamk'aq terra-r2 es un adaptador LoRA (PEFT) publicado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`. No se trata de un modelo completo, sino de un ajuste fino de bajo rango (rsLoRA, rango 8, alpha 16) aplicado sobre las proyecciones de atención y MLP del transformer subyacente. El repositorio contiene únicamente los pesos del adaptador (`adapter_model.safetensors`, `adapter_config.json`), no los pesos del modelo base.
 
-El modelo no es un modelo fundacional ni un lanzamiento de producción: la propia model card indica explícitamente que la finalización del entrenamiento no equivale a aprobación de despliegue, que el modelo no está desplegado y que cualquier despliegue queda condicionado a revisión del propietario y a una evaluación sustantiva. Por tanto, debe tratarse como un artefacto experimental de investigación interna, no como un modelo listo para uso general.
+El modelo se enmarca en la línea "E" de la familia Llamk'aq del autor y se entrenó sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` junto con turnos verticales gobernados, según los recibos de entrenamiento incluidos. El caso de uso declarado es la generación de texto conversacional dentro de un dominio vertical ("estate-vertical"), con etiquetas que aluden a un comportamiento "fail-closed" y "track-measured".
 
-La relevancia de esta ficha es limitada y fundamentalmente documental: el modelo no tiene descargas ni interacciones, no publica benchmarks, no declara idiomas soportados y su model card es extremadamente escueta. La información disponible permite describir la configuración del entrenamiento, pero no caracterizar su rendimiento real.
+Es relevante principalmente como artefacto de investigación reproducible: el autor publica recibos de entrenamiento verificables (esquema `szl.training_receipt.v2`, estado MEASURED, pérdida de entrenamiento 0,7501 sobre 59 filas y 120 pasos). El propio autor indica explícitamente que el modelo no está desplegado y que la finalización del entrenamiento no equivale a aprobación para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador rsLoRA sobre transformer Qwen/Qwen3.5-0.8B (rev 2fc06364715b967f1860aea9cf38778875588b17) |
-| Parametros totales | No disponible (el adaptador LoRA es de rango 8; el modelo base tiene 0,8B según su denominación) |
+| Arquitectura | LoRA (rsLoRA) sobre transformer decoder-only Qwen3.5-0.8B; rango 8, alpha 16, aplicado a q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Parametros totales | No disponible (adaptador PEFT; el modelo base tiene aproximadamente 0,8 mil millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no declarada) |
-| Tipos de cuantizacion | No disponible (el entrenamiento se describe como QLoRA, pero no se publican artefactos cuantizados) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-0.8B, no especificada en la información) |
+| Tipos de cuantizacion | No disponible (el autor menciona QLoRA en el proceso de entrenamiento, no cuantizaciones de inferencia publicadas) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT: `adapter_model.safetensors`, `adapter_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante rsLoRA (Rank-Stabilized LoRA) con rango 8 y alpha 16, aplicado sobre las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) y las proyecciones MLP (gate_proj, up_proj, down_proj) del modelo base Qwen/Qwen3.5-0.8B. La cobertura de la superficie de adaptación incluye, por tanto, atención y MLP completos. El entrenamiento se realizó con QLoRA, lo que implica que el modelo base se cargó cuantizado durante el ajuste, aunque no se especifica el esquema de cuantización empleado.
+El adaptador se entrena mediante QLoRA con rsLoRA (rank-stabilized LoRA) de rango 8 y alpha 16, cubriendo la superficie completa de atención y MLP del modelo base: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizó con Unsloth y empaquetado automático (auto packing), con semilla 20260721. El modelo base declarado es `Qwen/Qwen3.5-0.8B` en la revisión `2fc06364715b967f1860aea9cf38778875588b17`, y el dataset `SZLHOLDINGS/szl-1-doctrine-sft` en la revisión `903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb`.
 
-La semilla utilizada fue 20260721 y el conjunto de datos combina SZLHOLDINGS/szl-1-doctrine-sft con turnos verticales gobernados. El pipeline incluye empaquetado automático (auto packing) y se describe como una ejecución "M5 verticals receipted" con corte en el "Territorial lane". El repositorio incluye un recibo de entrenamiento en formato training_receipt.unsloth.json (esquema szl.training_receipt.v2) que reporta pérdida medida (MEASURED loss) y una evaluación de humo en evaluations/smoke-eval-r1.json. No se publica el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO.
+Los recibos registran 59 filas de entrenamiento, 120 pasos y una pérdida de entrenamiento de 0,7501 (estado MEASURED). No se documentan en la información disponible el número total de tokens, la composición detallada del dataset, ni si hubo etapas de RLHF o DPO. El autor menciona una "smoke eval" (`evaluations/smoke-eval-r1.json`) que registra salidas medidas pero sin puntuaciones declaradas. No se describe ninguna innovación técnica adicional más allá del uso de rsLoRA y del empaquetado automático.
 
 ## Capacidades
 
-- Generación de texto y ajuste de estilo sobre la doctrina y los turnos verticales incluidos en el dataset de entrenamiento.
-- Adaptación de bajo rango sobre atención y MLP, lo que permite cargar el adaptador junto al modelo base sin duplicar los pesos completos.
-- No se declaran capacidades de tool calling, function calling ni razonamiento multi-paso.
-- No se declaran capacidades de agente, visión, audio ni modo de razonamiento explícito (thinking mode).
-- Capacidades multilingües: no disponibles; el autor no declara idiomas.
-- Capacidad de evaluación: el repositorio incluye un script/registro de evaluación de humo, pero no se publican resultados numéricos en la información disponible.
+- Generación de texto conversacional en el dominio vertical declarado ("estate-vertical"), heredando las capacidades del modelo base Qwen3.5-0.8B.
+- Razonamiento y generación de código: no disponible de forma específica para este adaptador; depende del modelo base.
+- Soporte de tool calling / function calling: no disponible en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible; las etiquetas "fail-closed" y "track-measured" sugieren un comportamiento conservador ante incertidumbre, pero no se documenta formalmente.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación interna sobre ajuste fino eficiente: el adaptador sirve como ejemplo reproducible de rsLoRA rango 8 sobre atención y MLP con QLoRA, útil para estudiar configuraciones de bajo rango en modelos de 0,8B.
-- Experimentación con datos propietarios de dominio: el modelo está entrenado sobre un dataset doctrinal específico, por lo que puede emplearse para probar la transferencia de estilo y terminología de ese corpus en entornos controlados.
-- Evaluación de pipelines de recibos de entrenamiento: el repositorio incluye un recibo estructurado (szl.training_receipt.v2) que puede usarse para auditar la trazabilidad de un run de ajuste fino.
-- Pruebas de despliegue en hardware modesto: al partir de un modelo base de 0,8B, el adaptador permite experimentar con inferencia en GPU de consumo, siempre que se valide previamente el modelo base y el adaptador.
-- Docencia y formación: útil como caso práctico de LoRA/QLoRA con cobertura completa de proyecciones de atención y MLP, incluido el uso de empaquetado automático.
-- Prototipado de asistentes verticales: si el dataset doctrinal corresponde a un dominio concreto, el adaptador puede servir como punto de partida para prototipos internos, sujeto a la revisión del propietario y a una evaluación sustantiva antes de cualquier uso real.
+- Investigación reproducible de ajuste fino: el adaptador sirve como ejemplo verificable de un pipeline QLoRA/rsLoRA con recibos de entrenamiento auditables, útil para equipos que quieran replicar la metodología.
+- Experimentación en dominios verticales restringidos: el ajuste sobre turnos verticales gobernados permite probar cómo un modelo pequeño responde en un dominio acotado antes de escalar a modelos mayores.
+- Prototipado de asistentes conversacionales de bajo coste: al partir de un base de 0,8B, el adaptador se puede cargar en hardware modesto para pruebas de concepto de diálogo.
+- Evaluación de comportamiento "fail-closed": útil para estudiar cómo se comporta un modelo ajustado para rechazar o abstenerse ante entradas fuera de dominio, aunque no hay evaluación formal publicada.
+- Base para comparativas de adaptadores: permite comparar el efecto de un ajuste rsLoRA rango 8 frente al modelo base en tareas concretas del dominio declarado.
+- Docencia y formación: ejemplo didáctico de cómo se estructura un repositorio PEFT con recibos, configuración de adaptador y scripts de carga.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio solo referencia una evaluación de humo (evaluations/smoke-eval-r1.json) sin cifras publicadas en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor incluye una evaluación de humo (`smoke-eval-r1.json`) que registra salidas medidas pero declara explícitamente que no reclama puntuaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; al tratarse de un adaptador sobre un modelo base de 0,8B, la huella es reducida, pero el autor no publica requisitos.
-- GPU recomendadas: no disponibles; por el tamaño del modelo base, cabría esperar ejecución en GPU de consumo, pero no se confirma.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo base, aunque no está verificado ni documentado.
-- Opciones de despliegue: no se especifican; el adaptador en safetensors es compatible con frameworks de carga LoRA (por ejemplo, PEFT), pero el autor no documenta un pipeline de inferencia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma específica; al tratarse de un adaptador sobre un modelo base de aproximadamente 0,8B, la huella es reducida (del orden de unos pocos GB en precisión completa y menos de 1 GB en cuantización de 4 bits, estimación orientativa no confirmada por el autor).
+- GPU recomendadas: no disponible; por el tamaño del base, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para despliegues por lotes.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del modelo base, aunque no se documenta oficialmente.
+- Opciones de despliegue: `transformers` + `peft` (según el quickstart del autor); otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (adaptadores LoRA sobre modelos de 0,8B) con datos verificables de parámetros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| SZLHOLDINGS/terra-r2 | Adaptador sobre base ~0,8B | No disponible | Apache 2.0 | Safetensors (PEFT) | Ajuste vertical con recibos auditables; no desplegado |
+| unsloth/Qwen3.5-0.8B (base) | ~0,8B | No disponible | No disponible en la información | Safetensors | Modelo base sin ajuste vertical |
+| Adaptadores PEFT genéricos de la comunidad | Variable | Variable | Variable | Safetensors (PEFT) | No disponible una comparación directa con benchmarks |
+
+No se dispone de datos de rendimiento comparables publicados para este adaptador.
 
 ## Limitaciones y advertencias
 
-- El modelo no está desplegado y su despliegue está explícitamente condicionado a revisión del propietario y a una evaluación sustantiva; no debe usarse en producción sin esa validación.
-- No se publican benchmarks ni resultados de evaluación más allá de un smoke eval sin cifras, por lo que no es posible estimar su calidad real.
-- No se declaran idiomas soportados; el comportamiento multilingüe es desconocido.
-- No se documenta la longitud de contexto efectiva ni si el ajuste altera la ventana del modelo base.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado por el autor.
-- El dataset de entrenamiento es propietario y no se detalla su composición, lo que impide auditar sesgos o contaminación.
-- La licencia Apache 2.0 se declara en la model card, pero conviene verificar que el modelo base Qwen/Qwen3.5-0.8B y el dataset permitan el uso comercial en la combinación publicada.
-- El repositorio tiene 0 descargas y 0 interacciones, sin evidencia de uso o validación por terceros.
+- El autor declara explícitamente que el modelo no está desplegado y que la finalización del entrenamiento no constituye aprobación para producción; el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva.
+- El entrenamiento se realizó sobre solo 59 filas y 120 pasos, lo que limita severamente la generalización y aumenta el riesgo de sobreajuste al dominio vertical declarado.
+- No hay benchmarks publicados ni puntuaciones de evaluación; la smoke eval solo registra salidas sin métricas.
+- Riesgo de alucinación: no evaluado; al ser un ajuste sobre un modelo de 0,8B, la fiabilidad factual es inherentemente limitada.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto e idioma: no documentadas; dependen del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no otorga ninguna garantía ni aval de calidad; conviene verificar la licencia del modelo base por separado.
+- El repositorio no incluye los pesos del modelo base; es necesario descargarlos aparte para poder usar el adaptador.
+- La model card incluye terminología interna del autor ("fail-closed", "track-measured", "M5 verticals") sin definiciones formales, lo que dificulta la interpretación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/terra-r2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
-- Recibo de entrenamiento: training_receipt.unsloth.json (incluido en el repositorio)
-- Evaluación de humo: evaluations/smoke-eval-r1.json (incluido en el repositorio)
+- Repositorio de recetas y control: https://github.com/szl-holdings/szl-vertical-forge
+- Registro de activos: https://github.com/szl-holdings/szl-asset-registry
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/terra-r2/blob/2147e3ce66836e0ef3e2cff359d71cc9df4dc37e/adapter-unsloth/training_receipt.json
+- Evaluación de humo: https://huggingface.co/SZLHOLDINGS/terra-r2/blob/2147e3ce66836e0ef3e2cff359d71cc9df4dc37e/evaluations/smoke-eval-r1.json

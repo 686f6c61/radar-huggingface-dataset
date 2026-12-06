@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 79,
+  "downloads_30d": 78,
   "trending_score": 0,
   "parameters": 124061961,
   "parameters_human": "124.1M",
@@ -64,32 +64,71 @@
   "removal_pattern": null,
   "renamed_to": "davidmelash/ukrainian-pii-ner-roberta-base",
   "renamed_at": "2026-11-15T05:38:07.193Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (relaxed, IoU >= 0.5)",
+      "value": 0.9581
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro precision (relaxed)",
+      "value": 0.9826
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro recall (relaxed)",
+      "value": 0.936
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "Macro F1 (strict, exact boundaries)",
+      "value": 0.9115
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ОСОБА (relaxed)",
+      "value": 0.9958
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 АДРЕСА (relaxed)",
+      "value": 0.9717
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 НОМЕР (relaxed)",
+      "value": 0.9795
+    },
+    {
+      "task": "Personal data detection (NER)",
+      "dataset": "Ukrainian court decisions pseudonymization test set (240 decisions)",
+      "metric": "F1 ІНФОРМАЦІЯ (relaxed)",
+      "value": 0.8854
+    }
+  ],
   "sources": [
     {
-      "title": "Daily crossword puzzles free from The Washington Post",
-      "url": "https://www.washingtonpost.com/games/crossword/",
-      "snippet": "Play Washington Post's daily crossword puzzles online for free."
+      "title": "Get Help with File Explorer in Windows: Easy Solutions",
+      "url": "https://www.wikihow.com/Get-Help-with-File-Explorer-in-Windows",
+      "snippet": "Mar 14, 2026 · Do you need help with Windows File Explorer? If you're having issues using or launching the application, it's easy to …"
     },
     {
-      "title": "Free Online Crossword Puzzles",
-      "url": "https://www.boatloadpuzzles.com/playcrossword",
-      "snippet": "The world's largest supply of crossword puzzles, playable for free online. Tablet and phone friendly."
+      "title": "How to Open File Explorer in Windows 11 & 10: 6 Ways - wikiHow",
+      "url": "https://www.wikihow.com/Open-File-Explorer",
+      "snippet": "Oct 21, 2026 · You can open File Explorer with a keyboard shortcut, from the taskbar, using Windows Search, and more. In this …"
     },
     {
-      "title": "New Yorker Crossword Puzzles",
-      "url": "https://www.newyorker.com/puzzles-and-games-dept/crossword",
-      "snippet": "4 days ago · Solve daily full-sized and mini crosswords, which range from easy and beginner-friendly to difficult, from The New …"
-    },
-    {
-      "title": "Crosswords | Online and free | The Guardian",
-      "url": "https://www.theguardian.com/crosswords",
-      "snippet": "Free crosswords that can be completed online by mobile, tablet and desktop, and are printable. Daily easy, quick and cryptic …"
-    },
-    {
-      "title": "Daily Crossword - Free Puzzle from the New York Post",
-      "url": "https://nypost.com/games/crossword-puzzles/",
-      "snippet": "Play a free daily crossword puzzle online from the NY Post. Try to answer today's new puzzle or play past crossword puzzles you …"
+      "title": "How to Get Help with File Explorer in Windows 11 and 10 (Fixes)",
+      "url": "https://www.quickonlinetips.com/archives/2026/12/get-help-with-file-explorer-in-windows/",
+      "snippet": "3 days ago · Get help with File Explorer in Windows: where Microsoft's help lives, key settings, and fixes when File Explorer is not …"
     }
   ]
 }

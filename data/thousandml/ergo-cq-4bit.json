@@ -5,7 +5,7 @@
   "author": "thousandml",
   "url": "https://huggingface.co/thousandml/Ergo-CQ-4bit",
   "created_at": "2026-12-05T08:30:29.000Z",
-  "updated_at": "2026-12-05T08:55:42.000Z",
+  "updated_at": "2026-12-06T00:57:27.000Z",
   "license": "ergo",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 53049065216,
   "parameters_human": "53.05B",

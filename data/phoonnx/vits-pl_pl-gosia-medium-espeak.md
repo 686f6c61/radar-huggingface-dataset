@@ -2,54 +2,48 @@
 
 ## Resumen
 
-vits-pl_pl-gosia-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y reempaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo convierte texto en polaco (pl-PL) a audio inteligible utilizando fonemas del alfabeto IPA generados mediante espeak-ng. El repositorio tiene un tamano de 0,1 GB y se distribuye en formato ONNX, lo que facilita su despliegue en entornos de produccion y en dispositivos de recursos limitados.
+vits-pl_pl-gosia-medium-espeak es un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, empaquetado por Phoonnx para su librería ONNX de TTS. La voz original, gosia-medium, procede del proyecto Piper Voices de Rhasspy, un conjunto de voces neuronales ligeras pensadas para ejecutarse en hardware modesto. Phoonnx se limita a convertir los pesos originales al formato ONNX y a integrarlos en su ecosistema de inferencia, por lo que el modelo no introduce cambios en la arquitectura ni en los datos de entrenamiento.
 
-La relevancia de este modelo radica en su caracter practico: es una voz concreta (gosia, calidad media) del catalogo de Piper, ahora accesible a traves de la libreria phoonnx y del plugin ovos-tts-plugin-phoonnx para asistentes de voz OVOS. No se trata de un modelo de lenguaje generativo ni de un sistema multimodal, sino de un componente especializado de sintesis de voz para un unico idioma.
+El modelo sintetiza voz en polaco (pl-PL) a partir de fonemas espeak en alfabeto IPA, lo que lo hace dependiente de espeak-ng o de su port espyak para el front-end fonético. Su tamaño de repositorio es de 0,1 GB, coherente con las voces VITS de gama media de Piper, diseñadas para despliegue en tiempo real en CPU. Es relevante para proyectos de asistentes de voz en polaco que necesiten una voz femenina ligera y de licencia MIT.
 
-La informacion disponible es limitada: la model card no publica detalles sobre el entrenamiento, el numero de parametros, la longitud de contexto ni resultados de benchmarks. Esta ficha refleja exclusivamente los datos verificables en la documentacion del autor.
+Conviene señalar que el propio autor indica que este repositorio ha sido sustituido por una versión v2, reentrenada sobre los modelos base de Piper 1.5. La ficha describe, por tanto, un modelo con valor histórico o de compatibilidad, no la versión recomendada para nuevos despliegues.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | pl-PL (polaco) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | polaco (pl-PL) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
-| Entrada de texto | Fonemas espeak, alfabeto IPA |
-| Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx |
+| Formato de pesos | ONNX (empaquetado para la librería phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional y un decodificador generativo basado en flujos normalizadores y un discriminador adversarial, lo que permite generar audio de forma directa a partir de fonemas sin necesidad de un vocoder separado. El modelo procede del catalogo rhasspy/piper-voices, en la ruta pl/pl_PL/gosia/medium, y ha sido empaquetado por Phoonnx para su ejecucion con ONNX Runtime.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto, un prior variacional condicionado por alineamiento monotónico, un decodificador generativo adversario y un discriminador multiperiodo. El resultado es un modelo que genera波形 de audio directamente desde fonemas sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el despliegue. La voz gosia-medium pertenece a la gama "medium" de Piper, que equilibra calidad y tamaño para inferencia en CPU.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de RLHF o DPO, ni innovaciones tecnicas adicionales mas alla de las propias de VITS. La model card unicamente documenta el origen upstream y el proceso de empaquetado. El front-end de texto utiliza espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`) para convertir el texto normalizado en fonemas IPA, y la normalizacion y conversion de texto se delega a la libreria scriptconv.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de RLHF o DPO. La model card indica que la voz original fue reentrenada por el proyecto upstream sobre los modelos base de Piper 1.5, pero no detalla el proceso. El front-end textual delega en scriptconv, que normaliza el texto y lo convierte a fonemas espeak en IPA mediante EspeakPhonemizer.
 
 ## Capacidades
 
-- Sintesis de voz en polaco (pl-PL) a partir de texto escrito.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
-- Conversion de texto a fonemas IPA mediante espeak-ng como front-end.
-- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion en navegador mediante phoonnx.js (con entrada espeak o unicode).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- No dispone de capacidades multimodales (vision, audio de entrada) ni de modo de razonamiento.
-- Capacidad multilingue limitada exclusivamente al polaco.
+- Síntesis de voz en polaco (pl-PL) a partir de texto escrito.
+- Generación de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Entrada basada en fonemas espeak en alfabeto IPA, lo que permite control fonético fino si se proporcionan fonemas directamente.
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador a través de phoonnx.js, con demo en vivo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz para el hogar: integracion en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz `piper/pl_PL-gosia-medium` en `mycroft.conf` para dar respuestas habladas en polaco.
-- Lectura de notificaciones y alertas: sintesis de mensajes cortos en aplicaciones de domotica o sistemas de monitorizacion para usuarios polacos, gracias al reducido tamano del modelo (0,1 GB) y su despliegue en ONNX.
-- Accesibilidad: conversion de texto a voz para lectores de pantalla o aplicaciones de asistencia a personas con discapacidad visual que operen en polaco.
-- Generacion de audiolibros o contenido narrado: sintesis por lotes de parrafos de texto en polaco con la API de phoonnx, procesando cada frase de forma independiente.
-- Prototipado de interfaces conversacionales: uso en entornos de desarrollo para validar flujos de voz en polaco sin depender de servicios en la nube, al ejecutarse localmente con ONNX Runtime.
-- Aplicaciones web con sintesis en el navegador: despliegue mediante phoonnx.js para generar voz en polaco del lado del cliente, con la demo disponible en tigregotico.pt/demo.
-- Sistemas embebidos y de bajo consumo: al ser un modelo de calidad media y formato ONNX, puede ejecutarse en dispositivos con recursos limitados donde no caben modelos TTS de mayor tamano.
+- Asistentes de voz en polaco para OVOS: el modelo se selecciona en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx` y proporciona respuestas habladas en tiempo real en un asistente doméstico, gracias a su tamaño reducido y su inferencia en CPU.
+- Lectura de notificaciones y alertas en aplicaciones de escritorio: la API de phoonnx permite sintetizar frases cortas a un archivo WAV que se reproduce inmediatamente, con latencia baja adecuada para avisos interactivos.
+- Accesibilidad para personas con discapacidad visual: conversión de texto de pantalla a voz en polaco en aplicaciones de lectura, usando la voz femenina gosia-medium como alternativa ligera que no requiere GPU.
+- Generación de audiolibros o pódcasts de bajo coste: síntesis por lotes de textos largos divididos en frases, aprovechando que el modelo no necesita contexto entre frases y puede ejecutarse en paralelo en CPU.
+- Pruebas de integración continua de pipelines TTS: al ser un modelo ONNX pequeño (0,1 GB), se puede incluir en tests automatizados para validar el front-end fonético y la integración con scriptconv sin depender de servicios externos.
+- Prototipado de interfaces conversacionales en polaco: desarrolladores que necesiten una voz de referencia rápida para maquetas de IVR o chatbots de voz pueden desplegarlo con `pip install --pre phoonnx` y espeak-ng en minutos.
 
 ## Benchmarks y rendimiento
 
@@ -57,40 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion; el repositorio ocupa 0,1 GB, por lo que la huella de memoria es reducida, pero no se especifica una cifra concreta.
-- GPU recomendadas: no disponible. Al ejecutarse mediante ONNX Runtime, puede funcionar en CPU y en GPU compatibles con ONNX.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el reducido tamano del modelo, aunque no se documentan requisitos minimos.
-- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS) y phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: no disponibles.
-- Dependencia externa: es necesario instalar espeak-ng (`apt install espeak-ng`) o el extra `phoonnx[espeak]` para el front-end de fonemas.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que quepa en memoria RAM de sistema sin GPU, pero no se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible; el modelo está diseñado para inferencia en CPU según el enfoque de Piper.
+- ¿Cabe en GPU de consumo? No se dispone de datos específicos, pero por tamaño es plausible en cualquier GPU con al menos 1 GB de memoria; no confirmado por el autor.
+- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin OVOS `ovos-tts-plugin-phoonnx`; requiere espeak-ng instalado en el sistema o el extra `phoonnx[espeak]` con espyak.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La model card unicamente referencia la coleccion de modelos VITS empaquetados para phoonnx y el catalogo upstream rhasspy/piper-voices, sin establecer comparaciones cuantitativas.
+| Modelo | Arquitectura | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| vits-pl_pl-gosia-medium-espeak | VITS | pl-PL | MIT | ONNX | Obsoleto, sustituido por v2 |
+| Phoonnx/vits-pl_pl-gosia-medium-espeak-v2 | VITS | pl-PL | MIT (upstream) | ONNX | Reentrenado sobre Piper 1.5, reemplaza a este |
+| rhasspy/piper-voices pl_PL/gosia/medium | VITS | pl-PL | MIT | Piper (ONNX) | Fuente original upstream |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vits-pl_pl-gosia-medium-espeak | no disponible | no aplica | MIT | Hugging Face (Phoonnx) |
-| Otras voces de rhasspy/piper-voices | no disponible | no aplica | no disponible | Hugging Face (Rhasspy) |
-| Otros modelos de la coleccion VITS de Phoonnx | no disponible | no aplica | no disponible | Hugging Face (Phoonnx) |
+No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en polaco (pl-PL); no soporta otros idiomas.
-- La calidad es "medium" segun la nomenclatura de Piper; no se documentan metricas objetivas de naturalidad (MOS) ni de inteligibilidad.
-- Dependencia critica de espeak-ng: si se usa el port espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, segun advierte el autor.
-- No se documentan sesgos conocidos, pero al ser un modelo de voz entrenado con un dataset no especificado, pueden existir sesgos de pronunciacion o de registro.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto; el riesgo se limita a errores de pronunciacion o prosodia en palabras fuera del dominio de entrenamiento.
-- La licencia MIT se hereda del upstream rhasspy/piper-voices, segun declara la model card; se recomienda verificar la licencia original antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se publican detalles sobre el dataset de entrenamiento, lo que dificulta evaluar su cobertura y sus posibles limitaciones.
+- Modelo obsoleto: el autor indica explícitamente que este repositorio ha sido sustituido por `Phoonnx/vits-pl_pl-gosia-medium-espeak-v2`; no se recomienda para nuevos proyectos.
+- Dependencia de espeak-ng: sin espeak-ng instalado, la fonemización puede ser incorrecta; el port espyak produce fonemas distintos que pueden provocar errores de pronunciación en algunas palabras.
+- Solo polaco: no soporta otros idiomas ni cambio de voz; la voz es femenina (gosia) y no hay variantes masculinas en este repositorio.
+- Riesgo de alucinación acústica: como todo modelo TTS, puede generar artefactos o pronunciaciones incorrectas en palabras desconocidas, siglas o nombres propios.
+- Sin datos de sesgos: no se ha publicado información sobre sesgos de género, acento o prosodia en la model card.
+- Licencia MIT declarada por el upstream, pero conviene verificar los términos de rhasspy/piper-voices para uso comercial, ya que la model card original es la fuente de la licencia.
+- Sin soporte de contextos largos ni de marcas de prosodia avanzadas más allá de los fonemas IPA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-pl_pl-gosia-medium-espeak
-- Upstream (Piper voices, pl_PL/gosia/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Hugging Face: https://huggingface.co/Phoonnx/vits-pl_pl-gosia-medium-espeak
+- Versión v2 que reemplaza a este modelo: https://huggingface.co/Phoonnx/vits-pl_pl-gosia-medium-espeak-v2
+- Upstream Piper Voices (pl_PL/gosia/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en vivo: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

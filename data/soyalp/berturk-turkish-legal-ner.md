@@ -2,95 +2,97 @@
 
 ## Resumen
 
-berturk-turkish-legal-ner es un modelo de reconocimiento de entidades nombradas (NER) especializado en texto juridico turco, con enfasis en la deteccion de datos personales identificables (PII). Lo desarrolla el usuario soyalp y se distribuye como un fine-tuning del conocido `dbmdz/bert-base-turkish-cased` (BERTurk), el checkpoint BERT en turco mantenido por Stefan Schweter. El modelo resuelve un problema concreto: identificar y marcar spans sensibles (nombres de personas, organizaciones, direcciones y numeros de identidad) en documentos judiciales y expedientes redactados en turco, un dominio donde los modelos NER genericos rinden peor por la densidad de entidades y la terminologia institucional.
+berturk-turkish-legal-ner es un modelo de clasificación de tokens (NER) especializado en la detección de datos personales identificables (PII) en texto legal y judicial en turco. Lo desarrolla el usuario soyalp y se publica bajo licencia Apache-2.0. Se trata de un fine-tuning del modelo base dbmdz/bert-base-turkish-cased, un BERT en versión cased entrenado específicamente para turco.
 
-Arquitectura: transformer encoder BERT base con cabeza de clasificacion de tokens (token-classification). Cuenta con 110.033.673 parametros totales en formato safetensors, sin parametros activos (no es MoE). El repositorio ocupa 0,4 GB y la licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales mas alla de la atribucion.
+El problema que resuelve es concreto: antes de enviar documentos legales turcos a asistentes de IA en la nube (ChatGPT, Claude, Gemini y similares), es necesario enmascarar los datos personales para cumplir con la normativa de protección de datos turca (KVKK). La anonimización manual es lenta, y este modelo actúa como capa asistencial que localiza spans probables de PII (persona, organización, dirección, identificador) para que puedan enmascararse antes del envío.
 
-Es relevante ahora porque la anonimizacion y el resaltado de PII en documentos legales es una tarea recurrente en despachos, administraciones y pipelines de cumplimiento normativo, y este modelo ofrece una etiqueta especifica para identificadores numericos (`ID`) con un F1 de 0,86, el punto mas fuerte del checkpoint. Aun asi, el rendimiento global es modesto (F1 micro de 0,59), por lo que debe entenderse como una herramienta asistiva y no como un sistema autonomo de redaccion.
+Arquitectónicamente es un transformer encoder BERT base con 110 millones de parámetros, ventana de contexto de 512 tokens y etiquetado BIO sobre cuatro entidades más la clase fuera. Es un modelo pequeño, desplegable en CPU y GPU de consumo, pensado para integrarse en pipelines de preprocesado documental más que para generación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT (bert-base), cabeza de token-classification |
+| Arquitectura | Transformer encoder (BERT base, cased) |
 | Parametros totales | 110.033.673 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de BERT base; no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precision original; cuantizacion no documentada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; admite cuantizacion int8 via herramientas externas) |
 | Idiomas soportados | turco (tr) |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `dbmdz/bert-base-turkish-cased`, un BERT base entrenado sobre corpus en turco, y anade una capa de clasificacion de tokens para etiquetado BIO con cinco categorias: `PER` (persona), `ORG` (organizacion o empresa), `LOC` (direccion o localizacion), `ID` (numeros tipo identificador nacional o de registro) y `O` (fuera de entidad). El esquema es `B-*` / `I-*` para los spans multi-token.
+El modelo es un BERT base en variante cased, heredado de dbmdz/bert-base-turkish-cased, con cabeza de clasificación de tokens para etiquetado NER. Emplea esquema BIO con cinco etiquetas: PER (nombre de persona), ORG (organización o empresa), LOC (dirección a nivel de calle o residencia), ID (número de identidad nacional TCKN y similares, excluyendo números de expediente o sentencia) y O (fuera de entidad).
 
-No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de ajuste. La model card indica explicitamente que no se incluyen documentos ni texto crudo en el repositorio, y que la evaluacion se realizo sobre un split de validacion interno (entity-level con seqeval). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal; se trata de un fine-tuning estandar de clasificacion de tokens.
+El entrenamiento se realizó sobre un conjunto sintético y anonimizado de texto de estilo legal, cuya fuente no se publica. La clase LOC se enriqueció con ejemplos de direcciones de disponibilidad pública. Solo se publican los pesos y la model card; no se detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo discriminativo de este tipo). No se documentan innovaciones técnicas adicionales más allá del fine-tuning estándar sobre el encoder preentrenado.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas en texto juridico turco con etiquetas `PER`, `ORG`, `LOC` e `ID`.
-- Deteccion de identificadores numericos tipo numero de identidad nacional o de registro, con el mejor rendimiento del modelo (F1 0,86).
-- Etiquetado a nivel de token con esquema BIO y soporte de agregacion de spans mediante `aggregation_strategy="simple"` en el pipeline de transformers.
-- Salida compatible con el pipeline `token-classification` de Hugging Face (tag `endpoints_compatible`).
-- Capacidad de resaltado y redaccion asistida de PII sobre documentos legales.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido; es un modelo exclusivamente discriminativo de etiquetado.
-- Capacidad multilingue limitada al turco; no se declara soporte de otros idiomas.
+- Reconocimiento de entidades nombradas (NER) en texto legal y judicial turco.
+- Detección de cuatro tipos de PII: personas (PER), organizaciones (ORG), direcciones (LOC) e identificadores de identidad (ID).
+- Etiquetado a nivel de token con esquema BIO y agregación de spans mediante `aggregation_strategy="simple"` en el pipeline de transformers.
+- Integración directa con la librería transformers mediante `AutoModelForTokenClassification` y `pipeline`.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo discriminativo de clasificación.
+- Capacidad monolingüe: únicamente turco.
 
 ## Casos de uso
 
-- Redaccion asistida de expedientes judiciales: el modelo marca spans de PII (nombres, identificadores, direcciones) para que un revisor humano confirme y aplique la redaccion antes de publicar sentencias o autos. Es adecuado por su etiqueta `ID` especifica, aunque requiere supervision humana dada la debil precision en `LOC` y `ORG`.
-- Cumplimiento de proteccion de datos en despachos: preprocesado de documentos para localizar datos personales antes de compartirlos con terceros, usando el modelo como primera pasada y validacion manual posterior.
-- Anonimizacion de datasets juridicos para investigacion: etiquetado automatico de corpus turcos antes de liberarlos, con foco en la deteccion de numeros de identidad, que es el punto mas fiable del modelo.
-- Enmascaramiento en pipelines de digitalizacion: integracion en flujos de OCR + NER para resaltar entidades en documentos escaneados y facilitar la revision en lote.
-- Prototipado de herramientas de busqueda juridica: extraccion de entidades para indexar documentos por persona u organizacion, aceptando la menor calidad en `ORG` como candidatos a revisar.
-- Investigacion en NER juridico en turco: punto de partida o baseline para experimentos de fine-tuning adicional o para comparar con modelos multilingues en el dominio legal.
+- Anonimización previa al envío a asistentes en la nube: el modelo detecta spans de PII en un documento legal turco para enmascararlos antes de enviarlo a ChatGPT, Claude o Gemini, reduciendo el riesgo de fuga de datos personales y facilitando el cumplimiento de KVKK.
+- Cumplimiento normativo en despachos de abogados: integración en el flujo de gestión documental para marcar automáticamente nombres, identificadores y direcciones en expedientes antes de su archivo o compartición interna.
+- Preprocesado de datasets legales para investigación: etiquetado asistido de corpus judiciales turcos para construir versiones anonimizadas utilizables en estudios o entrenamiento de otros modelos.
+- Enmascarado en pipelines de OCR documental: tras extraer texto de PDFs o escaneos, el modelo localiza entidades personales para su sustitución por marcadores antes de almacenar o procesar el texto en sistemas externos.
+- Filtro de privacidad en herramientas de traducción o resumen: capa previa que elimina PII antes de pasar documentos legales turcos a servicios de traducción automática o resumen en la nube.
+- Auditoría de documentos ya publicados: detección de PII residual en sentencias o resoluciones que se van a hacer públicas, como paso de control de calidad antes de la publicación.
+- Complemento de validación con expresiones regulares: el modelo localiza candidatos a TCKN y un chequeo de checksum posterior confirma la validez del identificador, combinando ambas capas para mayor precisión.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion sobre split de validacion interno (entity-level, seqeval), segun la model card:
+Evaluación interna sobre conjunto held-out, a nivel de entidad (seqeval):
 
 | Entidad | Precision | Recall | F1 |
 |---|---|---|---|
-| ID | 0,81 | 0,93 | 0,86 |
-| PER | 0,69 | 0,73 | 0,71 |
-| ORG | 0,25 | 0,67 | 0,36 |
-| LOC | 0,05 | 0,25 | 0,09 |
-| micro | 0,49 | 0,73 | 0,59 |
+| ID | 0.90 | 0.90 | 0.90 |
+| PER | 0.86 | 0.93 | 0.89 |
+| ORG | 0.67 | 0.82 | 0.74 |
+| LOC | 0.60 | 0.72 | 0.66 |
+| micro | 0.79 | 0.88 | 0.83 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las metricas anteriores son aproximadas y proceden de un split interno no publico.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un BERT base de 110 M de parametros, cabe en torno a 0,5 GB en fp32 y aproximadamente 0,25 GB en fp16; el repositorio completo ocupa 0,4 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4090 o incluso una GPU integrada de gama alta pueden ejecutar inferencia. Para lotes grandes en servidor, A100 o H100 aportan margen pero no son necesarias.
-- Cabe sobradamente en GPU consumer, incluidas tarjetas de 4 GB o menos, y puede ejecutarse en CPU con latencia aceptable para documentos individuales.
-- Opciones de despliegue: transformers (pipeline `token-classification`), endpoints de Hugging Face (tag `endpoints_compatible`); el uso con vLLM, llama.cpp u Ollama no esta documentado para este checkpoint.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en torno a 0,5 GB en fp32 para los 110 millones de parámetros, más overhead del runtime; holgado en cualquier GPU con 2 GB o más.
+- GPU recomendadas: funciona en cualquier GPU moderna; para lotes grandes se recomienda T4, L4, A10G, RTX 3090 o superiores. En CPU es viable para volúmenes moderados.
+- Cabe en cualquier GPU de consumo (GTX 1650, RTX 3060, RTX 4090) e incluso en CPU para procesamiento por lotes.
+- Opciones de despliegue: transformers con pipeline, Text Generation Inference no aplica (modelo discriminativo), vLLM no soporta clasificación de tokens de forma nativa; alternativas habituales son FastAPI con transformers, ONNX Runtime, o exportación a GGUF/llama.cpp para CPU si se requiere.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un BERT base de 512 tokens, se espera un throughput alto en GPU y aceptable en CPU para documentos individuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento NER legal turco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| soyalp/berturk-turkish-legal-ner | 110 M | no disponible | F1 micro 0,59 (split interno) | Apache 2.0 | Hugging Face |
-| dbmdz/bert-base-turkish-cased | 110 M | no disponible | Modelo base sin fine-tuning NER juridico | no disponible | Hugging Face |
-| Modelos NER multilingues genericos (p. ej. XLM-R base) | no disponible | no disponible | No evaluado en este dominio en la informacion disponible | no disponible | no disponible |
+| soyalp/berturk-turkish-legal-ner | 110 M | 512 tokens | NER PII legal turco | Apache-2.0 | Hugging Face |
+| dbmdz/bert-base-turkish-cased | 110 M | 512 tokens | Modelo base (sin NER específico) | MIT | Hugging Face |
+| dbmdz/bert-base-turkish-uncased | 110 M | 512 tokens | Modelo base (sin NER específico) | MIT | Hugging Face |
 
-La comparativa con alternativas especificas de NER juridico en turco no esta disponible en la informacion proporcionada. El unico punto de referencia directo es el modelo base BERTurk, del que este checkpoint hereda arquitectura y tamano.
+No se dispone de información sobre otros modelos NER especializados en PII legal turco en la información proporcionada. Las alternativas más cercanas son los modelos base de BERTurk, que requieren fine-tuning adicional para esta tarea.
 
 ## Limitaciones y advertencias
 
-- El rendimiento global es moderado (F1 micro 0,59); la entidad `LOC` es practicamente inutilizable (F1 0,09) y `ORG` tiene precision muy baja (0,25), por lo que sus salidas deben tratarse como candidatos a revision.
-- Riesgo de alucinacion y de falsos positivos: la baja precision en `ORG` y `LOC` puede generar marcas erroneas que, si se aplican sin supervision, redacten informacion no sensible o dejen pasar PII real.
-- Degradacion en texto fuera del dominio juridico: la model card advierte que el texto no legal puede empeorar los resultados.
-- Nombres de instituciones judiciales e identificadores cortos pueden ser ruidosos.
-- Limitacion idiomatica: solo turco; no se declara soporte de otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda atribuir tambien el modelo base BERTurk (Schweter, 2020) segun la citacion de la model card.
-- No debe sustituir la revision humana en procesos de redaccion irreversibles; el autor lo indica explicitamente.
-- No se documentan sesgos especificos ni composicion del dataset de entrenamiento, lo que dificulta auditar posibles sesgos en la deteccion de nombres o instituciones.
+- Herramienta asistencial: requiere revisión humana antes de la anonimización final; no sustituye a un revisor.
+- Rendimiento degradado en texto todo en mayúsculas, ruido de OCR, nombres abreviados (por ejemplo, F.S.) y documentos que superan la ventana de 512 tokens.
+- Puede sobreeetiquetar fragmentos que parecen direcciones; se recomienda ajustar un umbral de score en producción.
+- El recall en LOC (0,72) y ORG (0,82) es inferior al de ID y PER; en tareas de anonimización, los falsos negativos en PII son costosos.
+- Para identificadores estructurados como TCKN se recomienda añadir una capa de expresiones regulares y validación de checksum sobre la salida del modelo.
+- Entrenado sobre datos sintéticos y anonimizados; el rendimiento en dominios legales reales no verificados puede diferir del reportado.
+- Monolingüe (solo turco); no aplicable a otros idiomas.
+- Licencia Apache-2.0 permite uso comercial, pero debe acreditarse también el modelo base BERTurk según la cita indicada por el autor.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de falsos positivos y falsos negativos en la detección de entidades.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/soyalp/berturk-turkish-legal-ner
-- Modelo base BERTurk: https://huggingface.co/dbmdz/bert-base-turkish-cased
-- Citacion BERTurk (Schweter, 2020): DOI 10.5281/zenodo.3779844
+- Hugging Face: https://huggingface.co/soyalp/berturk-turkish-legal-ner
+- Modelo base: https://huggingface.co/dbmdz/bert-base-turkish-cased
+- Cita BERTurk (Zenodo): https://doi.org/10.5281/zenodo.3779844

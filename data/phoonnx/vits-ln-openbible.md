@@ -2,49 +2,49 @@
 
 ## Resumen
 
-vits-ln-openbible es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui a partir del corpus OpenBible y empaquetado en formato ONNX por Phoonnx para su uso con su librería de inferencia `phoonnx`. El modelo está especializado en el idioma lingala (`ln`), una lengua bantú hablada principalmente en la República Democrática del Congo y la República del Congo, y convierte texto en caracteres directamente en audio sin necesidad de un fonemizador externo basado en léxico.
+vits-ln-openbible es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. El modelo convierte texto en lingala (codigo de idioma `ln`) en audio inteligible, tomando como entrada caracteres (graphemes) del texto sin necesidad de un fonemizador complejo.
 
-La relevancia de este modelo radica en su nicho: los recursos TTS para lenguas de bajos recursos como el lingala son escasos, y este paquete ofrece una vía práctica de integrar síntesis de voz en aplicaciones de asistencia por voz (OVOS), lectura de textos o sistemas de accesibilidad en lingala. Al estar empaquetado en ONNX y disponible vía `phoonnx`, la inferencia puede ejecutarse sin depender del framework original de Coqui.
+El modelo resuelve la necesidad de sintesis de voz para el lingala, un idioma bantu con recursos limitados en tecnologias del habla. Su origen esta en el modelo `tts_models--lin--openbible--vits` publicado por Coqui en la version 0.6.2 de su toolkit TTS, entrenado presumiblemente con datos del corpus OpenBible. Phoonnx lo ha convertido a ONNX y lo ha integrado en su ecosistema de voces, lo que permite su despliegue en Python y en el asistente OVOS.
 
-El repositorio tiene un tamaño de 0,1 GB y, en el momento de la consulta, registra 22 descargas y 0 likes. No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplica en TTS) ni datos de entrenamiento más allá del corpus OpenBible.
+Se trata de un modelo ligero (repositorio de 0,1 GB) orientado a inferencia eficiente en CPU o GPU modesta, adecuado para aplicaciones de lectura de texto, asistentes de voz y accesibilidad en lingala. No es un modelo de lenguaje generativo ni de razonamiento: su unica funcion es la sintesis de voz a partir de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS) |
+| Arquitectura | VITS (end-to-end TTS, Coqui) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | lingala (`ln`) |
+| Longitud de contexto | no disponible (entrada por frase; sin ventana de contexto definida) |
+| Tipos de cuantizacion | ONNX (formato empaquetado); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Lingala (`ln`) |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | ONNX (empaquetado para `phoonnx`) |
+| Formato de pesos | ONNX (repo de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un codificador de texto, un prior normalizing flow, un decodificador basado en HiFi-GAN y un discriminador adversario entrenado de forma conjunta. VITS produce audio de forma end-to-end a partir de texto, evitando pipelines separados de alineamiento y vocoder. La entrada de texto se procesa a nivel de caracteres mediante el `GraphemePhonemizer` de `scriptconv`, lo que implica que no se requiere un diccionario fonético específico del lingala.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial para el entrenamiento. Genera formas de onda directamente a partir de texto, sin necesidad de un vocoder separado ni de alineaciones explicitas, gracias a un mecanismo de alineacion monotona por busqueda (MAS).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset (más allá de que proviene del corpus OpenBible), ni sobre si se aplicaron técnicas de RLHF o fine-tuning adicional. El modelo original fue publicado por Coqui en la release v0.6.2 de su repositorio TTS; Phoonnx se limita a empaquetarlo en ONNX y a integrarlo en su ecosistema.
+El modelo original fue entrenado por Coqui y publicado en su release v0.6.2 de modelos TTS. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si hubo etapas de RLHF o ajuste fino; el nombre `openbible` sugiere que los datos de entrenamiento provienen del corpus OpenBible en lingala. La entrada de texto se realiza a nivel de caracteres (graphemes) mediante el `GraphemePhonemizer` de scriptconv, sin conversion fonemica explicita.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en lingala (`ln`), con salida en formato WAV.
-- Procesamiento de entrada a nivel de caracteres (grafemas), sin necesidad de fonemizador específico.
-- Integración con la librería `phoonnx` en Python mediante `TTSModelManager` y `voice.synthesize_wav`.
-- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Inferencia en formato ONNX, lo que permite despliegue sin el framework original de Coqui.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking (no aplica a un modelo TTS).
+- Sintesis de voz (text-to-speech) a partir de texto en lingala.
+- Entrada basada en graphemes: no requiere fonemizacion manual ni diccionario de pronunciacion.
+- Generacion de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
+- Integracion con el asistente OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Normalizacion de texto y conversion de script delegadas a la libreria scriptconv.
+- No soporta tool calling, function calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Asistencia por voz en lingala con OVOS: el modelo se integra como plugin TTS (`ovos-tts-plugin-phoonnx`) y permite que un asistente doméstico responda en lingala; es adecuado por su empaquetado ligero (0,1 GB) y su integración directa con la configuración de OVOS.
-- Lectura de textos bíblicos y contenido religioso: dado que el corpus de entrenamiento es OpenBible, el modelo es especialmente adecuado para narrar pasajes y textos devocionales en lingala con una prosodia probablemente alineada con ese dominio.
-- Accesibilidad para personas con discapacidad visual: permite convertir texto en lingala (noticias, documentos, mensajes) en audio para lectores de pantalla, usando la API `synthesize_wav` de `phoonnx`.
-- Generación de audiolibros y contenido educativo en lingala: el modelo puede sintetizar fragmentos largos por lotes, aunque la calidad fuera del dominio OpenBible puede degradarse.
-- Localización de aplicaciones y contenidos digitales: permite generar pistas de voz en lingala para interfaces, tutoriales o vídeos, reduciendo la dependencia de grabaciones humanas.
-- Investigación en TTS para lenguas de bajos recursos: sirve como línea base reproducible (ONNX, licencia CC-BY-SA-4.0) para comparar con otros sistemas TTS en lingala.
-- Prototipado rápido de interfaces de voz en lingala: al instalarse con `pip install --pre phoonnx` y cargarse mediante `TTSModelManager`, permite validar flujos de voz en horas en lugar de días.
+- Lectura de textos religiosos en lingala: el modelo permite convertir pasajes biblicos o literatura devocional a audio para comunidades con baja alfabetizacion o preferencia por el formato oral, aprovechando su origen en el corpus OpenBible.
+- Asistentes de voz en OVOS: se integra como plugin TTS para dar respuestas habladas en lingala en asistentes domesticos, configurandose mediante `mycroft.conf` con la voz `coqui/lin-openbible-vits`.
+- Accesibilidad para personas con discapacidad visual: conversion de contenido web o documentos en lingala a audio para lectores de pantalla que no dispongan de voces nativas para este idioma.
+- Aplicaciones educativas: generacion de material audio para aprendizaje del lingala o para alfabetizacion, con frases cortas sintetizadas bajo demanda.
+- Locucion automatizada de noticias o avisos: sintesis de boletines breves en lingala para radios comunitarias o servicios de mensajeria, dada la ligereza del modelo (0,1 GB) y su inferencia rapida.
+- Prototipado de interfaces de voz: desarrolladores que necesiten una voz en lingala para pruebas de concepto pueden desplegar el modelo en CPU sin infraestructura GPU dedicada.
+- Investigacion en TTS de bajos recursos: sirve como linea base para comparar o mejorar sintesis en idiomas bantu con pocos datos, al ser un modelo abierto y reproducible.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,1 GB) y la arquitectura VITS, es previsible que quepa en GPUs de gama baja, pero no se confirma en la información proporcionada.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU consumer? No confirmado; el tamaño del artefacto (0,1 GB) sugiere que sí, pero no se documenta.
-- Opciones de despliegue: `phoonnx` (Python) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,1 GB) se estima un consumo muy bajo, apto para CPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, GTX 1060 o superior) aceleraria la inferencia, aunque no se han publicado cifras.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; al estar en ONNX, puede ejecutarse con ONNX Runtime. No se documenta soporte para vLLM, llama.cpp o TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| vits-ln-openbible (este) | VITS | lingala (`ln`) | no disponible | no aplica | CC-BY-SA-4.0 | ONNX |
-| Coqui TTS `tts_models--lin--openbible--vits` (upstream) | VITS | lingala (`ln`) | no disponible | no aplica | CC-BY-SA-4.0 | Checkpoint Coqui (no ONNX) |
-| Otros modelos VITS de la colección Phoonnx | VITS | varios | no disponible | no aplica | según modelo | ONNX |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-ln-openbible (este) | VITS | Lingala | CC-BY-SA-4.0 | ONNX | Hugging Face (Phoonnx) |
+| Coqui VITS lin-openbible (upstream) | VITS | Lingala | CC-BY-SA-4.0 | Coqui TTS (.zip) | GitHub Coqui TTS |
+| Otras voces VITS de Phoonnx | VITS | Multiples idiomas | Segun modelo | ONNX | Coleccion VITS en Hugging Face |
 
-No se dispone de información sobre benchmarks ni de otros modelos TTS comparables en lingala dentro de la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente con el corpus OpenBible, por lo que su prosodia y cobertura léxica pueden estar sesgadas hacia el registro bíblico y fallar en vocabulario coloquial o técnico en lingala.
-- Riesgo de alucinación o pronunciación incorrecta en palabras fuera del vocabulario de entrenamiento, especialmente nombres propios y términos modernos.
-- Solo soporta lingala (`ln`); no se documenta multilingüismo.
-- La licencia CC-BY-SA-4.0 exige atribución y compartir bajo la misma licencia las obras derivadas, lo que puede ser restrictivo para uso comercial propietario.
-- No se documentan métricas de calidad (MOS, WER) ni evaluaciones subjetivas, por lo que la calidad real en producción es desconocida.
-- El paquete depende de `phoonnx` (versión preliminar, `--pre`) y de `scriptconv`; cambios en estas librerías pueden romper la integración.
-- No se documentan mecanismos de control de prosodia, emoción ni velocidad más allá de los parámetros que exponga `phoonnx`.
+- Modelo mono-idioma: solo sintetiza lingala; el texto en otros idiomas producira audio incorrecto o ininteligible.
+- Entrada por graphemes: la calidad de pronunciacion depende de la correspondencia grafema-fonema del lingala; palabras extranjeras o siglas pueden pronunciarse mal.
+- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar artefactos, ruidos o prosodia incorrecta en frases largas o con puntuacion atipica.
+- Sesgos: el corpus OpenBible puede introducir un sesgo de dominio (registro religioso) y de hablantes; la voz resultante podria no representar la diversidad dialectal del lingala.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribucion y compartir igual; las obras derivadas deben distribuirse bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
+- Sin datos de benchmarks ni evaluaciones de calidad (MOS) publicadas: la calidad subjetiva no esta cuantificada.
+- No apto para clonacion de voz ni control de estilo: es un modelo de sintesis fija, sin capacidades de voice cloning ni emociones.
+- Fecha de creacion del repositorio inusualmente futura (2026) segun los metadatos; conviene verificar la vigencia y el mantenimiento del paquete.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ln-openbible
-- Repositorio upstream (Coqui TTS v0.6.2): https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--lin--openbible--vits.zip
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Modelo upstream (Coqui TTS v0.6.2): https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--lin--openbible--vits.zip
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

@@ -2,82 +2,99 @@
 
 ## Resumen
 
-El modelo `drifting-walter/kikori` es un clasificador de texto en portugués desarrollado por `drifting-walter` para el framework Rashomon. Su función principal es el sentimiento dirigido a objetivo (target-directed sentiment): dado un nombre de persona y un texto en portugués, predice cómo el texto trata a esa persona, clasificándolo en negativo, neutral o positivo. El modelo se construye mediante fine-tuning de `neuralmind/bert-base-portuguese-cased` (BERTimbau base), con una arquitectura BERT encoder-only de 108.925.443 parámetros y una longitud de entrada máxima de 256 tokens.
+Kikori es un modelo de clasificación de texto en portugués especializado en análisis de sentimiento dirigido a objetivos (target-directed sentiment): dado un nombre de persona y un texto, devuelve una puntuación que indica cómo trata ese texto a esa persona concreta. Lo desarrolla drifting-walter como componente del proyecto rashomon, una herramienta de análisis de medios, y se distribuye con licencia MIT. No es un modelo generativo ni un LLM: es un encoder BERT afinado para una tarea de clasificación de tres clases (negativo, neutro, positivo).
 
-La relevancia del modelo radica en su aplicación al análisis de sesgo mediático y reputación de figuras públicas en contextos lusófonos. Permite comparar cómo distintos medios tratan a la misma persona, evitando comparaciones entre personas debido a sesgos inherentes. El modelo se distribuye bajo licencia MIT e incluye versiones en safetensors y ONNX (fp32 y cuantizado int8), lo que facilita su despliegue tanto en Python como en entornos JavaScript.
+Técnicamente parte de neuralmind/bert-base-portuguese-cased (BERTimbau base), con 108.925.443 parámetros, y se publica en safetensors para Python y en ONNX (fp32 e int8) para su uso con `@huggingface/transformers`. La entrada es un par `(persona, texto)` codificado como `[CLS] persona [SEP] texto [SEP]` con `max_length` 256, y la salida son tres logits en el orden neg, neu, pos, convertidos en una puntuación de -10 a 10.
+
+Su relevancia ahora es acotada pero concreta: resuelve un problema medible (medir el trato de distintos medios hacia la misma figura pública de forma comparable) y lo hace con un contrato de entrada y salida explícito, publicado en `config.json["kikori"]`, y con un conjunto de fixtures para verificar la reproducibilidad entre runtimes. La versión actual cambia la ventana de texto procesada, no la función de puntuación.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT base (encoder-only transformer) |
-| Parametros totales | 108.925.443 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | fp32 (ONNX), int8 dinámico por canal (ONNX cuantizado) |
+| Arquitectura | Transformer encoder tipo BERT (BERTimbau base) |
+| Parámetros totales | 108.925.443 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (max_length del contrato) |
+| Tipos de cuantización | ONNX fp32 y ONNX int8 dinámica per-channel |
 | Idiomas soportados | Portugués (pt) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors (Python), ONNX fp32 (436 MB), ONNX int8 (110 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de BERTimbau base, un transformer encoder-only preentrenado en portugués. La tarea de clasificación se formula como un problema de pares: la entrada se construye como `[CLS] persona [SEP] texto [SEP]`, con `token_type_ids` 0 para el primer segmento y 1 para el segundo, y `max_length` 256. La salida son tres logits en el orden `neg, neu, pos`, y la puntuación final se calcula como `(p_pos - p_neg) * 10`, con un rango de -10 a 10. Una temperatura de 4.25 ya está plegada en los pesos del clasificador.
+Es un BERT base portugués (BERTimbau) con una cabeza de clasificación de tres clases. La receta declarada es: batch efectivo 32, learning rate 5e-5, 3 épocas conservando la última, entropía cruzada con pesos de clase y calibración de temperatura sobre un split de validación congelado (temperatura 4.0 ya incorporada a los pesos del clasificador). El entrenamiento se hizo sobre 13.778 pares etiquetados por un profesor LLM, con validación de 1.353 pares separados por documento y congelados durante todo el bucle de datos (macro-F1 0.7684, recall de `pos` 0.697; media de cinco semillas 0.7661 / 0.687).
 
-El entrenamiento se realizó con un batch efectivo de 32, tasa de aprendizaje de 5e-5, 4 épocas y entropía cruzada con pesos de clase. Se aplicó calibración de temperatura en validación. Los datos de entrenamiento provienen de un holdout de 469 pares (persona, texto) etiquetados por un profesor LLM bajo reglas definidas en el repositorio, con un acuerdo profesor-humano de aproximadamente 0.73. El modelo se distribuye con soporte ONNX, incluyendo una versión cuantizada int8 dinámica por canal para inferencia más eficiente.
+La innovación relevante no está en la arquitectura sino en el preprocesado: esta versión se entrenó sobre la ventana de texto que envía rashomon desde el issue #154, es decir, el tramo más grande alrededor de la primera mención de la persona que cabe en el presupuesto, cortado en límites de palabra. La versión anterior leía la cabecera del texto, y en documentos rss, nicho y jurídico la persona quedaba fuera del corte en el 37%, 41% y 57% de los pares respectivamente. De las etiquetas de entrenamiento, 637 se reemitieron por el profesor sobre la ventana y 528 conservaron su etiqueta.
 
 ## Capacidades
 
-- Clasificación de sentimiento dirigido a objetivo en portugués, determinando si un texto trata a una persona concreta de forma negativa, neutral o positiva.
-- Generación de una puntuación continua entre -10 y 10, con umbrales de clase: negativo si la puntuación es menor o igual a -2.5, positivo si es mayor o igual a 2.5.
-- Inferencia en Python mediante `model.safetensors` y en JavaScript mediante archivos ONNX con `@huggingface/transformers`.
-- Disponibilidad de dos versiones de inferencia: fp32 (436 MB) y cuantizada int8 dinámica (110 MB), lo que permite elegir entre precisión y eficiencia.
-- Inclusión de `fixtures.json` con 24 pares de prueba y puntuaciones esperadas para validar la implementación en distintos runtimes.
-- No soporta tool calling, agentes, visión ni audio; es un modelo de clasificación de texto puro.
+- Clasificación de sentimiento dirigido a una persona concreta en textos en portugués.
+- Salida de tres logits (neg, neu, pos) y puntuación continua de -10 a 10; cortes de clase en -2.5 y 2.5.
+- Entrada en formato par `(persona, texto)` con `token_type_ids` diferenciados y truncado controlado.
+- Inferencia en Python vía transformers (safetensors) y en JavaScript/Node vía `@huggingface/transformers` (ONNX fp32 o q8).
+- Compatible con text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- Verificación de reproducibilidad mediante `fixtures.json` (24 pares con puntuaciones esperadas en fp32 e int8).
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es un clasificador.
 
 ## Casos de uso
 
-- Análisis de sesgo mediático: comparar cómo diferentes medios de comunicación portugueses tratan a una misma figura política (por ejemplo, Lula o Bolsonaro) puntuando artículos sobre esa persona, lo que permite detectar diferencias de tono entre medios.
-- Monitorización de reputación online: seguir la evolución del sentimiento hacia una persona pública en redes sociales o noticias, usando la puntuación -10..10 para detectar cambios de tono a lo largo del tiempo.
-- Investigación en ciencias sociales: estudiar el encuadre de personalidades en corpus de prensa, clasificando automáticamente párrafos o artículos según su actitud hacia el sujeto.
-- Análisis de debates políticos: evaluar si un candidato es tratado de forma más negativa o positiva en transcripciones de debates, comparando el tratamiento entre candidatos.
-- Sistemas de alerta temprana de discurso hostil: identificar textos que atacan a una persona concreta, usando el umbral de clase negativa (<= -2.5) para filtrar contenido hostil.
-- Auditoría de medios: verificar si un medio mantiene un sesgo consistente hacia una persona a lo largo del tiempo, comparando las puntuaciones de múltiples artículos sobre la misma figura.
+- Monitorización de cobertura mediática: comparar cómo distintos medios tratan a la misma figura pública aplicando el modelo a cada par `(persona, texto)` y agregando las puntuaciones por medio; el sesgo por persona se cancela al comparar medios entre sí.
+- Análisis de reputación en redes sociales: procesar publicaciones de Bluesky u otras fuentes para medir la evolución temporal del tono hacia un político o directivo, aprovechando que el modelo está entrenado sobre ventanas de 256 tokens.
+- Seguimiento de prensa especializada: aplicar el modelo a fuentes rss, nicho y jurídico, donde la versión anterior fallaba porque la mención de la persona quedaba fuera del corte en hasta el 57% de los casos.
+- Investigación en comunicación política: generar series comparables de tono por medio y por persona con una métrica calibrada y documentada, con la advertencia de usar el modelo como regla y no como juez.
+- Enriquecimiento de pipelines de datos periodísticos: clasificar lotes de documentos en Python con safetensors o en servicios Node con ONNX q8 (110 MB) para etiquetar sentimiento dirigido a entidades.
+- Despliegue en el navegador o en el borde: el modelo int8 de 110 MB permite inferencia local en clientes web mediante `@huggingface/transformers` con `dtype: "q8"`, útil para demos o anotación asistida sin servidor.
+- Control de calidad de anotaciones: usar `fixtures.json` como test de integración en CI para detectar cambios de puntuación al actualizar runtimes o versiones de la librería.
 
 ## Benchmarks y rendimiento
 
-Se han publicado resultados en la model card para un holdout de 469 pares etiquetados por un profesor LLM:
+Holdout de 578 pares `(persona, texto)` sobre texto con ventana, etiquetados por profesor LLM (acuerdo profesor-humano ~0.73). El recall de `pos` se mide por el corte de puntuación sobre los 47 pares `pos`.
 
-| Métrica | fp32 | int8 | constante 0 |
+| Modelo / configuración | Acc | MAE | Recall pos |
 |---|---|---|---|
-| Accuracy | 0.77 | 0.76 | 0.59 |
-| MAE | 1.76 | 1.77 | 2.16 |
+| fp32 | 0.78 | 1.58 | 0.45 (21/47) |
+| int8 | 0.78 | 1.67 | 0.38 (18/47) |
+| Constante 0 (baseline) | 0.61 | 1.98 | 0.00 |
+| Versión anterior (`d03d785`), fp32, mismos 578 | 0.78 | 1.60 | 0.45 (21/47) |
 
-El recall de la clase positiva es 0.33, lo que se identifica como un punto débil conocido. No se han publicado benchmarks comparativos con otros modelos en la información disponible.
+Segundo conjunto congelado de 1.467 pares (519 pares `pos`) para medir recall con algo de precisión: 0.73 ponderado en fp32, 0.71 en int8 (versión anterior 0.71 / no remedido).
+
+Precisión por fuente sobre los 578 pares, fp32: bluesky 0.75, gnews 0.84, rss 0.80, nicho 0.83, jurídico 0.82. Baseline listo para usar: 0.63, 0.73, 0.73, 0.51, 0.82 respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para la versión fp32, los pesos ONNX ocupan 436 MB; para la versión int8, 110 MB. En Python, los safetensors de 108M parámetros ocupan aproximadamente 435 MB en fp32. La inferencia puede ejecutarse en CPU sin problemas; no se especifica un requisito mínimo de VRAM en la información disponible.
-- GPU recomendadas: no disponible. Dado el tamaño del modelo, cualquier GPU con al menos 1 GB de VRAM es suficiente, o incluso una CPU moderna.
-- Compatibilidad con consumer GPU: sí, el modelo es pequeño y puede ejecutarse en GPUs de consumo como RTX series.
-- Opciones de despliegue: Transformers (Python), `@huggingface/transformers` (JavaScript con ONNX), ONNX Runtime, y Hugging Face Inference Endpoints (según tags de compatibilidad).
-- Latencia y throughput: no disponible.
+- VRAM estimada: muy baja; el modelo safetensors fp32 ocupa del orden de 436 MB en pesos, y el ONNX int8 unos 110 MB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para lotes. Cualquier RTX o incluso iGPU es suficiente.
+- Cabe en GPU consumer: sí, en todas las actuales y en muchas integradas.
+- Opciones de despliegue: transformers (Python, safetensors), `@huggingface/transformers` (ONNX fp32 o q8), text-embeddings-inference y endpoints compatibles según los tags del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es un fine-tuning de `neuralmind/bert-base-portuguese-cased`, que actúa como modelo base, pero no se han publicado comparaciones con otras alternativas de la misma tarea. Por tanto, la comparativa no está disponible.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kikori | 108,9 M | 256 tokens | Sentimiento dirigido a persona (pt) | MIT | Hugging Face, ONNX y safetensors |
+| neuralmind/bert-base-portuguese-cased | ~108 M | 512 tokens | Modelo base enmascarado (pt) | no disponible en la información | Hugging Face |
+| Baseline listo para usar citado en la model card | no disponible | no disponible | Clasificación de sentimiento genérica | no disponible | no disponible |
+
+La comparación directa con alternativas de la misma tarea específica (sentimiento dirigido a objetivos en portugués) no está disponible en la información proporcionada. El baseline genérico citado rinde peor en todas las fuentes medidas salvo jurídico, donde empata (0.82).
 
 ## Limitaciones y advertencias
 
-- Sesgo conocido: el nombre de la persona actúa como un prior aprendido de etiquetas de entrenamiento sesgadas. Los pares con Lula tienden a puntuaciones positivas, mientras que Tarcísio y los Bolsonaros tienden a negativas. La misma frase hostil corta puntúa +1.9 con Lula como objetivo y aproximadamente -4.5 con otros. Los textos más largos se leen por contenido.
-- El modelo es una regla, no un juez; está sesgado de forma consistente para todos los medios, lo que permite comparaciones entre medios sobre la misma persona, pero no comparaciones entre personas.
-- Recall de la clase positiva es 0.33, un punto débil conocido que puede resultar en detección insuficiente de sentimiento positivo.
-- Riesgo de alucinación: bajo, ya que es un clasificador y no genera texto libre.
-- Limitaciones de idioma: solo soporta portugués (pt); no funciona con otros idiomas.
-- La versión int8 puede desviarse hasta ~1.3 puntos entre runtimes; se recomienda usar tolerancia en las pruebas.
-- Al truncar la entrada en pares con `truncation: true` en `transformers.js`, el `[SEP]` final puede eliminarse y desplazar la puntuación; se debe truncar solo el texto, no el par completo.
+- Sesgo por persona aprendido de etiquetas sesgadas: los pares de Lula tienden a `pos` y los de Tarcísio y los Bolsonaro a `neg`. Medido en la release del 2026-09-09 y no remedido aquí: ante la misma frase hostil corta cambiando el nombre, el modelo puntuó Lula -0.3 y al resto -4.8 a -4.9; en frases favorables y rutinarias no se observó efecto del nombre. Se asume que el sesgo persiste.
+- El modelo es una regla de medida, no un juez: está sesgado y el requisito es que lo esté igual para todos los medios, de modo que las comparaciones entre medios sigan siendo válidas. No debe usarse para comparar personas entre sí.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí hay riesgo de clasificación errónea: el recall de `pos` es bajo (0.45 en fp32 sobre el holdout), por lo que muchos casos positivos se clasifican como neutros o negativos.
+- Dependencia del preprocesado: con `truncation: true` sobre un par en transformers.js se pierde el `[SEP]` de cierre y la puntuación se desplaza; hay que truncar solo el texto.
+- Deriva de int8 entre runtimes: las puntuaciones int8 no son idénticas entre ejecuciones; hay que testear con tolerancia. Ocho de los 24 textos de `fixtures.json` superan el presupuesto en 3 a 10 tokens y pueden desviarse unas décimas si el consumidor recentra en la mención.
+- Solo portugués; cualquier uso en otro idioma carece de garantías.
+- El acuerdo profesor-humano es ~0.73, lo que acota el techo de calidad de las etiquetas de referencia.
+- Licencia MIT permite uso comercial, pero la responsabilidad sobre decisiones tomadas a partir de las puntuaciones recae en el usuario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/drifting-walter/kikori
-- Repositorio Rashomon: https://github.com/walteraandrade/rashomon
-- Repositorio del modelo (entrenamiento y documentación): https://github.com/walteraandrade/kikori
+- Modelo en Hugging Face: https://huggingface.co/drifting-walter/kikori
+- Repositorio del proyecto: https://github.com/walteraandrade/kikori
+- Repositorio rashomon: https://github.com/walteraandrade/rashomon
+- Issue sobre la ventana de texto: https://github.com/walteraandrade/rashomon/issues/154
+- Modelo base: https://huggingface.co/neuralmind/bert-base-portuguese-cased

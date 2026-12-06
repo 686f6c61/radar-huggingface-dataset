@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 84,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 56970745,
   "parameters_human": "57.0M",
@@ -58,52 +58,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 11.98
+      "value": 31.05
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 6.68
+      "value": 18.31
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 18.7
+      "value": 37.4
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 25.93
+      "value": 36.38
     }
   ],
-  "sources": [
-    {
-      "title": "Poly Studio P009 All-in-One USB Videobar User Manual",
-      "url": "https://manuals.plus/asin/B084H5H4BW",
-      "snippet": "Comprehensive user manual for the Poly Studio P009 All-in-One USB Videobar, covering setup, operation, maintenance, …"
-    },
-    {
-      "title": "POLY STUDIO P009 USER MANUAL Pdf Download | ManualsLib",
-      "url": "https://www.manualslib.com/manual/3291952/Poly-Studio-P009.html",
-      "snippet": "How do I set up the Poly Studio P009 Conference System? To set up the Poly Studio P009 Conference System, first, plug in the …"
-    },
-    {
-      "title": "HP Poly Studio USB – Professional Video Conferencing with Plug-and …",
-      "url": "https://www.hp.com/us-en/poly/video-conferencing/usb/studio.html?msockid=04a6930536446152158084dd372660ab",
-      "snippet": "HP Poly Studio USB offers professional-grade video conferencing with simple plug-and-play functionality for remote work."
-    },
-    {
-      "title": "POLY P009 MANUAL Pdf Download | ManualsLib",
-      "url": "https://www.manualslib.com/manual/3354374/Poly-P009.html",
-      "snippet": "View and Download Poly P009 manual online. Studio USB Video Bar. P009 speaker system pdf manual download."
-    },
-    {
-      "title": "Poly Studio USB Video Bar User Guide - HP",
-      "url": "https://kaas.hpcloud.hp.com/pdf-public/pdf_9120423_en-US-1.pdf",
-      "snippet": "This guide provides overview information and references about the Poly Studio (model P009) USB video bar, an all-in-one audio …"
-    }
-  ]
+  "sources": []
 }

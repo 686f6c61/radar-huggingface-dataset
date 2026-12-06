@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "barnierg/dagscherm-taalmodel",
+  "slug": "barnierg-dagscherm-taalmodel",
+  "author": "barnierg",
+  "url": "https://huggingface.co/barnierg/dagscherm-taalmodel",
+  "created_at": "2026-12-06T10:09:21.000Z",
+  "updated_at": "2026-12-06T10:09:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "gguf",
+    "nl",
+    "base_model:prism-ml/Ternary-Bonsai-2-2B-gguf",
+    "base_model:quantized:prism-ml/Ternary-Bonsai-2-2B-gguf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 48365568,
+  "parameters_human": "48.4M",
+  "storage_bytes": 51404352,
+  "storage_human": "51 MB",
+  "context_length": null,
+  "base_model": "prism-ml/Ternary-Bonsai-2-2B-gguf",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

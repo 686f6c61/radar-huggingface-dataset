@@ -2,93 +2,95 @@
 
 ## Resumen
 
-`coqui-vits-es-css10-vits` es un modelo de síntesis de voz (text-to-speech) en formato ONNX, empaquetado por el usuario Phoonnx a partir del modelo original `coqui/es-css10-vits` del proyecto Coqui. Se distribuye como un artefacto aislado dentro del repositorio agregador `Phoonnx/phoonnx-coqui-vits`, pensado para ser consumido por la librería `phoonnx`, un motor de inferencia TTS ligero basado en ONNX Runtime desarrollado por TigreGotico.
+Phoonnx/coqui-vits-es-css10-vits es un modelo de sintesis de voz (text-to-speech) en espanol basado en la arquitectura VITS, originalmente entrenado por Coqui y empaquetado en formato ONNX por Phoonnx para su uso con la libreria phoonnx. El modelo convierte texto en espanol directamente en audio, tomando como entrada caracteres (graphemes) en lugar de fonemas, lo que simplifica la integracion en pipelines sin necesidad de un fonemizador externo.
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un sistema neuronal end-to-end que transforma texto en forma de onda de audio sin necesidad de un vocoder externo. Está entrenado sobre el corpus CSS10, un conjunto de datos multilingüe de audio de dominio público, en su partición en español. El repositorio ocupa aproximadamente 0,1 GB, lo que refleja un modelo compacto orientado a despliegue en entornos con recursos limitados.
+El modelo procede del catalogo oficial de Coqui TTS (version 0.8.0), concretamente del checkpoint `tts_models--es--css10--vits`, entrenado sobre el corpus CSS10 (Common Voice Single Speaker 10), un conjunto de diez voces individuales en distintos idiomas. La version publicada aqui ha sido convertida a ONNX y empaquetada para el ecosistema phoonnx, que la expone tanto como libreria Python como a traves del plugin `ovos-tts-plugin-phoonnx` para asistentes OVOS.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto derivado, sin métricas publicadas, sin model card propia más allá de la referencia al repositorio de origen y con cero descargas en el momento de la consulta. Resulta útil para quien necesite un checkpoint TTS en español listo para ONNX Runtime bajo licencia BSD-3-Clause, pero no constituye un modelo de frontera ni compite con los sistemas TTS neuronales actuales en calidad o expresividad.
+Con apenas 0,1 GB de repositorio, es un modelo ligero orientado a sintesis de voz de un solo hablante en espanol, adecuado para despliegues en entornos con recursos limitados, asistentes de voz locales y aplicaciones de lectura en voz alta. Su licencia BSD-3-Clause permite uso comercial sin restricciones significativas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS, Coqui VITS) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS, sin ventana de contexto de texto) |
-| Tipos de cuantización | no disponible (se distribuye en ONNX; el README no detalla variantes) |
-| Idiomas soportados | español (código `es` según la tabla del repositorio de origen) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; cuantizacion no documentada) |
+| Idiomas soportados | espanol (es) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
-| Librería de inferencia | phoonnx (ONNX Runtime) |
-| Pipeline | text-to-speech |
-| Corpus de entrenamiento | CSS10 (partición española) |
-| Voice ID | `coqui/es-css10-vits` |
+| Entrada de texto | caracteres (graphemes) |
+| Voces | una sola voz (coqui/es-css10-vits) |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz condicional de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial multiperiodo para el entrenamiento. La inferencia produce directamente la forma de onda, eliminando la necesidad de un vocoder separado. El modelo incorpora alineamiento monotónico aprendido (MAS) para obtener la duración de los fonemas sin supervisión explícita de alineamientos.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un codificador de texto, un prior variacional condicionado por texto, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de dominio temporal y espectral. Este diseno permite generar audio de forma directa desde texto sin necesidad de un modelo acustico y un vocoder separados, lo que reduce la latencia y simplifica el despliegue.
 
-El checkpoint se entrenó sobre CSS10, un corpus de audio de dominio público compuesto por grabaciones de lectores únicos en diez idiomas, en su partición en español. El README no especifica el número de tokens, horas de audio, composición exacta del dataset, ni si se aplicaron etapas de ajuste fino adicionales. Tampoco se documenta el proceso de exportación a ONNX ni las optimizaciones aplicadas durante la conversión. No hay información disponible sobre el tamaño del modelo en parámetros ni sobre la configuración de entrenamiento.
+El modelo fue entrenado por Coqui sobre el corpus CSS10 en espanol, un conjunto de una sola hablante con audio transcrito. La entrada de texto se realiza a nivel de caracteres (graphemes) mediante el `GraphemePhonemizer` de la libreria scriptconv, que normaliza el texto y lo convierte en la secuencia de entrada del modelo. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables tipicamente a TTS). La innovacion principal de esta publicacion es el empaquetado en ONNX para phoonnx, que facilita la inferencia portable en Python y en OVOS.
 
 ## Capacidades
 
-- Síntesis de voz en español a partir de texto de entrada, con salida de audio en forma de onda.
-- Inferencia end-to-end sin vocoder externo, gracias a la arquitectura VITS.
-- Ejecución mediante ONNX Runtime a través de la librería `phoonnx`, lo que permite despliegue en CPU y GPU sin dependencias de PyTorch.
-- Integración como voice ID `coqui/es-css10-vits` dentro del ecosistema phoonnx.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, prosodia explícita ni multilingüismo más allá del español.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-step (no aplica a un modelo TTS).
+- Sintesis de voz en espanol a partir de texto plano.
+- Entrada a nivel de caracteres (graphemes), sin necesidad de fonemizacion manual.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav`.
+- Integracion con el ecosistema OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Normalizacion de texto previa mediante scriptconv.
+- Modelo de un solo hablante (voz unica).
+- Inferencia via ONNX, portable a distintos entornos.
+- No soporta tool calling, agentes, vision, audio de entrada ni modo thinking (es un modelo TTS puro).
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: el modelo convierte texto plano en audio en español, adecuado para aplicaciones de accesibilidad y lectores de pantalla que requieran un motor TTS ligero en ONNX.
-- Asistentes de voz embebidos: al ocupar ~0,1 GB y ejecutarse sobre ONNX Runtime, puede desplegarse en dispositivos con recursos limitados (Raspberry Pi, móviles, navegadores) para respuestas habladas en español.
-- Generación de audiolibros de bajo coste: permite sintetizar grandes volúmenes de texto de forma batch, aunque la calidad y naturalidad dependen del corpus CSS10 de origen.
-- Sistemas de anuncios y notificaciones: integración en pipelines de backend para generar mensajes de voz dinámicos en español con latencia baja.
-- Prototipado de interfaces conversacionales: al ser un artefacto pequeño y con licencia permisiva, sirve para validar flujos de voz antes de migrar a modelos TTS comerciales o de mayor calidad.
-- Investigación en TTS: punto de partida reproducible para experimentos de exportación ONNX, cuantización o comparación de arquitecturas VITS frente a modelos más recientes.
+- Lectura en voz alta de articulos o documentos: el modelo convierte texto en espanol en audio WAV de forma directa, adecuado para aplicaciones de accesibilidad y lectores de pantalla.
+- Asistentes de voz locales (OVOS): se integra mediante `ovos-tts-plugin-phoonnx` configurando la voz `coqui/es-css10-vits` en `mycroft.conf`, permitiendo respuestas habladas sin dependencia de servicios en la nube.
+- Generacion de audiolibros o podcasts automatizados: al ser un modelo ligero (0,1 GB) y ONNX, puede ejecutarse en servidores modestos para sintetizar grandes volumenes de texto de forma por lotes.
+- Sistemas de navegacion o avisos por voz: la baja huella del modelo permite desplegarlo en dispositivos embebidos o de borde para anuncios hablados en tiempo real.
+- Prototipado rapido de interfaces conversacionales: la API Python de phoonnx permite integrar TTS en prototipos con pocas lineas de codigo.
+- Educacion y aprendizaje de idiomas: sintesis de frases en espanol para ejercicios de pronunciacion o dictado.
+- Automatizacion de contenidos multimedia: generacion de narraciones para videos o presentaciones a partir de guiones de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de MOS (Mean Opinion Score), inteligibilidad, latencia ni comparaciones objetivas con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (~0,1 GB) es plausible que el modelo quepa en menos de 1 GB de memoria, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible. Al ejecutarse sobre ONNX Runtime, puede usar CPU o GPU compatibles con dicho runtime.
-- Compatibilidad con GPU de consumo: probable en cualquier GPU moderna con soporte ONNX Runtime, pero no documentado.
-- Opciones de despliegue: librería `phoonnx` sobre ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, por lo que la huella en memoria es reducida y probablemente inferior a 1 GB en FP32.
+- GPU recomendadas: no disponible; al ser un modelo pequeno, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, aunque no se documentan requisitos oficiales.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 1-2 GB de memoria, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; al estar en ONNX, puede ejecutarse con ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto | Rendimiento |
+| Modelo | Arquitectura | Idioma | Voces | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| coqui-vits-es-css10-vits | VITS | Español | BSD-3-Clause | ONNX | no aplica | no disponible |
-| Coqui TTS (VITS original) | VITS | Multilingüe | MPL-2.0 / varias | PyTorch | no aplica | no disponible |
-| Piper (rhasspy) | VITS | Multilingüe | MIT | ONNX | no aplica | no disponible |
-| Bark | Transformer autorregresivo | Multilingüe | MIT | PyTorch | no aplica | no disponible |
+| Phoonnx/coqui-vits-es-css10-vits | VITS | es | 1 | ONNX | BSD-3-Clause | Hugging Face |
+| Coqui tts_models--es--css10--vits (original) | VITS | es | 1 | Checkpoint Coqui | BSD-3-Clause | GitHub Coqui TTS |
+| Otros modelos VITS empaquetados por Phoonnx | VITS | varios | 1 | ONNX | segun modelo | Coleccion VITS en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada. La comparación se limita a aspectos estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto derivado: no es un modelo original, sino una reempaquetación del checkpoint `coqui/es-css10-vits` para la librería phoonnx; la responsabilidad de calidad recae en el modelo de origen.
-- Sin model card propia: el README solo referencia el repositorio agregador y la licencia; no hay documentación de entrenamiento, datos ni evaluación.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción ni validación por la comunidad.
-- Calidad de voz limitada por el corpus CSS10 (grabaciones de un único lector, dominio de lectura), lo que puede producir una prosodia poco expresiva y limitada variabilidad.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede generar artefactos, pronunciaciones incorrectas o ruido ante texto fuera de distribución (siglas, números, neologismos).
-- Sin soporte documentado de control de emoción, velocidad o estilo.
-- Licencia BSD-3-Clause: permisiva para uso comercial, pero conviene verificar la licencia del checkpoint original de Coqui y del corpus CSS10 antes de redistribuir.
-- Sin información sobre sesgos: no se documentan sesgos de género, acento o dialecto, aunque el corpus de origen puede condicionarlos.
-- Fecha de creación del repositorio (2026-11-14) posterior a la consulta: posible artefacto de metadata; conviene verificar la vigencia del enlace.
+- Modelo de un solo hablante: no permite seleccionar distintas voces ni estilos.
+- Entrenado sobre CSS10, un corpus limitado; la naturalidad y cobertura prosodica pueden ser inferiores a modelos TTS mas recientes y de mayor tamano.
+- Entrada a nivel de caracteres: puede producir errores de pronunciacion en palabras extranas, siglas o numeros no normalizados correctamente por scriptconv.
+- Riesgo de artefactos o pronunciaciones incorrectas en texto con puntuacion atipica o mezcla de idiomas.
+- Solo soporta espanol; no se documenta variante dialectal concreta.
+- No se documentan sesgos especificos, pero al derivar de un corpus de una sola hablante puede reflejar caracteristicas de esa voz.
+- Licencia BSD-3-Clause: permite uso comercial, pero conviene conservar el aviso de copyright y la atribucion a Coqui y Phoonnx.
+- No se documentan limitaciones de longitud de texto; textos muy largos probablemente requieran segmentacion manual.
+- Alucinacion no aplica en el sentido de LLM, pero si puede generar audio incoherente ante entradas mal formadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-es-css10-vits
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Modelo Coqui de origen (referencia): `coqui/es-css10-vits` (no se proporciona URL directa en la información disponible)
-- Corpus CSS10: no se proporciona enlace en la información disponible.
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Checkpoint original de Coqui: https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--es--css10--vits.zip
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

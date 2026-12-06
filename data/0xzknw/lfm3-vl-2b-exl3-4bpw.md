@@ -2,91 +2,93 @@
 
 ## Resumen
 
-LFM3-VL-2B-EXL3-4bpw es una cuantización de 4 bits por peso (4bpw) en formato EXL3 del modelo multimodal LiquidAI/LFM3-VL-2B, desarrollado originalmente por Liquid AI. El checkpoint lo ha generado y empaquetado el usuario 0xzknw mediante las herramientas de conversión de ExLlamaV3, y está pensado para su uso con el runtime MLXL3, que añade soporte para la arquitectura LFM3-VL y para el formato EXL3 MCG. El objetivo es reducir el peso del modelo base para facilitar su despliegue en entornos con memoria limitada, manteniendo la capacidad de procesar entradas imagen-texto.
+LFM3-VL-2B-EXL3-4bpw es una cuantizacion en formato EXL3 a 4 bits por peso (4bpw) del modelo multimodal LiquidAI/LFM3-VL-2B, desarrollado originalmente por Liquid AI. El checkpoint lo publica el usuario 0xzknw, autor tambien de MLXL3, una aplicacion de inferencia para Apple Silicon basada en Rust, MLX y Metal. El objetivo del artefacto es permitir ejecutar un modelo de vision-lenguaje en equipos de consumo, en particular Macs con chip de Apple, reduciendo el peso del repositorio a 1,9 GB.
 
-El modelo base pertenece a la familia LFM3-VL de Liquid AI, una arquitectura orientada a tareas de image-text-to-text (VQA, descripción de imágenes, razonamiento multimodal). El repositorio declara 940.209.152 parámetros en el fichero de safetensors, si bien el nombre comercial del modelo base hace referencia a "2B"; esta discrepancia no se aclara en la información disponible. El tamaño total del repositorio es de 1,9 GB.
+El modelo base pertenece a la familia LFM3 de Liquid AI, orientada a tareas de imagen-a-texto y conversacion. Esta variante concreta no es un modelo nuevo ni un reentrenamiento: es una conversion de pesos a un formato propietario de ExLlamaV3 (EXL3 MCG) que requiere un runtime compatible, como MLXL3, y no puede cargarse con librerias estandar como transformers o llama.cpp. El safetensors del repositorio es un checkpoint EXL3, no pesos BF16 convencionales.
 
-La relevancia de esta ficha es acotada: se trata de una cuantización comunitaria de un modelo de terceros, no de un modelo nuevo. El propio autor advierte de que es un checkpoint heredado (legacy) cuya cuantización de la torre de visión no fue calibrada, y desaconseja su uso en producción. Los datos de fidelidad publicados son comprobaciones numéricas estrechas, no puntuaciones de VQA.
+Es relevante ahora por dos motivos: demuestra el flujo de cuantizacion EXL3 aplicado a modelos multimodales pequenos y, al mismo tiempo, su propio autor advierte de que la cuantizacion de la torre de vision no fue calibrada, por lo que la variante no se recomienda para uso general. Es, por tanto, un artefacto experimental de interes para quien investigue el ecosistema EXL3 en Apple Silicon mas que una opcion de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3-VL (transformer multimodal image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 940.209.152 (según safetensors); el nombre del modelo base indica "2B" |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (familia LFM3-VL), pesos cuantizados en formato EXL3 MCG |
+| Parametros totales | 940.209.152 (segun safetensors del repo) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 4 bits por peso (4bpw) |
+| Tipos de cuantizacion | 4 bits por peso (4bpw), formato EXL3 MCG de ExLlamaV3 |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como "other") |
-| Formato de pesos | safetensors con checkpoint EXL3 (no son pesos BF16 estándar) |
+| Licencia | LFM Open License v1.0 (license: other) |
+| Formato de pesos | safetensors con checkpoint EXL3 (no BF16 estandar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LFM3-VL-2B de Liquid AI, un modelo multimodal de la familia LFM3 que acepta imágenes y texto y genera texto (pipeline image-text-to-text). La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones de arquitectura más allá de la propia familia LFM3-VL.
+El modelo base es un transformer multimodal de la familia LFM3-VL de Liquid AI, disenado para la tarea image-text-to-text. La model card de esta variante no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esos datos corresponderian al modelo original y no se reproducen aqui. Lo unico documentado en este repositorio es el proceso de conversion.
 
-Esta variante concreta no es un modelo entrenado, sino una cuantización post-entrenamiento del checkpoint base: los pesos se han convertido al formato EXL3 (ExLlamaV3) con una tasa de 4 bits por peso y un esquema MCG. Según la model card, la cuantización de la torre de visión no fue calibrada, lo que degrada la fidelidad de las representaciones visuales. Las comprobaciones publicadas sobre una imagen sintética retenida y 24 posiciones de texto arrojan un KL multimodal muestreado de 0,300521 y una L2 relativa de las características de visión de 0,342358. El autor califica explícitamente esta variante como no recomendada.
+La innovacion tecnica de este checkpoint es el formato EXL3 MCG de ExLlamaV3, un esquema de cuantizacion a 4bpw pensado para inferencia eficiente en hardware Apple. La conversion la realizo 0xzknw con las herramientas de ExLlamaV3. Segun la propia model card, la cuantizacion de la parte de vision no fue calibrada: sobre una imagen sintetica de validacion y 24 posiciones de texto, la KL multimodal muestreada fue de 0,300521 y la L2 relativa de las caracteristicas de vision de 0,342358. El autor califica estas cifras como comprobaciones numericas estrechas, no como puntuaciones de VQA.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y diálogo multimodal, sujeto a la degradación de la torre de visión descrita.
-- Conversación multi-turno (etiqueta "conversational" en el repositorio).
-- Procesamiento conjunto de entradas de imagen y texto en un único pipeline.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (thinking mode, audio): no disponibles.
+- Generacion de texto conversacional multi-turno, heredada del modelo base LFM3-VL.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): el modelo acepta imagenes junto con instrucciones textuales.
+- Razonamiento visual basico, sujeto a la perdida de fidelidad de la torre de vision por falta de calibracion.
+- Servidor compatible con la API de OpenAI a traves de MLXL3, lo que habilita integracion con clientes existentes.
+- Modo agente dentro de la aplicacion MLXL3, segun la model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Evaluación de cuantizaciones EXL3: el checkpoint sirve como referencia para medir el impacto de una cuantización 4bpw no calibrada en la torre de visión frente al modelo base en BF16, comparando KL y distancias de características.
-- Pruebas de integración con MLXL3: permite validar el soporte de LFM3-VL y del formato EXL3 MCG en el runtime antes de adoptarlo en otros modelos.
-- Prototipado de pipelines image-text-to-text en local: al ocupar 1,9 GB, se puede cargar en máquinas con poca VRAM para experimentar con la API de inferencia multimodal sin coste de servicio.
-- Docencia y experimentación académica: útil para ilustrar el efecto de la cuantización en modelos multimodales pequeños en entornos con recursos limitados.
-- Desarrollo de herramientas de conversión: sirve como caso de estudio para quienes construyan scripts de cuantización con ExLlamaV3 sobre arquitecturas multimodales.
-- Pruebas de regresión de software de inferencia: al ser un checkpoint fijo y pequeño, facilita comprobar que una nueva versión del runtime produce salidas coherentes.
-
-No se recomienda su uso en aplicaciones de producción orientadas a usuario final (accesibilidad visual, moderación de imágenes, atención al cliente multimodal) por la falta de calibración de la visión.
+- Pruebas de inferencia multimodal en Mac: cargar el checkpoint en MLXL3 para validar el flujo EXL3 MCG con un modelo de vision-lenguaje pequeno, sin necesidad de GPU dedicada.
+- Desarrollo de prototipos de asistentes de imagen en Apple Silicon: usar el servidor compatible con OpenAI de MLXL3 para conectar clientes de chat que envien imagenes y reciban descripciones o respuestas.
+- Evaluacion comparativa de cuantizaciones: medir la degradacion de la torre de vision frente al modelo BF16 original usando las metricas KL y L2 documentadas como referencia.
+- Demostraciones locales sin conexion: el peso de 1,9 GB permite distribuir el modelo en un portatil y ejecutarlo de forma privada, util para talleres o pruebas de concepto.
+- Investigacion sobre formatos de cuantizacion: servir como caso de estudio de EXL3 aplicado a modelos multimodales y de los riesgos de no calibrar la parte visual.
+- Integracion en pipelines de agentes experimentales: aprovechar el modo agente de MLXL3 para encadenar pasos con entrada de imagen, siempre con validacion manual de resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye dos métricas de fidelidad numérica sobre una imagen sintética y 24 posiciones de texto: KL multimodal muestreado de 0,300521 y L2 relativa de características de visión de 0,342358. El autor indica expresamente que no son puntuaciones de VQA.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye dos comprobaciones numericas de fidelidad de la cuantizacion, que no equivalen a puntuaciones de benchmark:
+
+| Metrica | Valor |
+|---|---|
+| KL multimodal muestreada (1 imagen sintetica, 24 posiciones) | 0,300521 |
+| L2 relativa de caracteristicas de vision | 0,342358 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 1,9 GB, por lo que la inferencia en 4bpw debería caber holgadamente en GPUs con 4-8 GB de VRAM, si bien no se publican cifras oficiales de consumo en ejecución.
-- GPUs recomendadas: no disponibles en la información proporcionada. Por tamaño, cualquier GPU consumer moderna con al menos 8 GB debería ser suficiente.
-- GPU consumer: sí, previsiblemente en tarjetas tipo RTX 3060, RTX 4060 o superiores; no confirmado por el autor.
-- Opciones de despliegue: runtime MLXL3 (obligatorio, por el soporte de LFM3-VL y EXL3 MCG). No es compatible con llama.cpp, Ollama, vLLM ni TGI, ya que el checkpoint no está en GGUF ni en safetensors BF16 estándar.
+- VRAM / memoria unificada estimada: el repositorio pesa 1,9 GB; la inferencia en 4bpw deberia caber en unos 2-3 GB de memoria, aunque no se documenta el overhead exacto del runtime.
+- GPU recomendadas: no disponible; el destino declarado es Apple Silicon (Metal) mediante MLXL3.
+- Compatibilidad con GPU de consumo: no se documenta soporte para GPUs NVIDIA o AMD; el runtime indicado es MLXL3 sobre Mac.
+- Opciones de despliegue: MLXL3 (Rust, MLX y Metal) con servidor compatible con OpenAI. No es compatible con transformers, llama.cpp, Ollama, vLLM ni TGI al usar formato EXL3 MCG.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-EXL3-4bpw (esta ficha) | 940.209.152 según safetensors | no disponible | EXL3 safetensors | LFM Open License v1.0 | Hugging Face, runtime MLXL3 |
-| LiquidAI/LFM3-VL-2B (base) | "2B" según nombre; no confirmado | no disponible | BF16 safetensors | LFM Open License v1.0 | Hugging Face |
-| Otras cuantizaciones EXL3 de LFM3-VL | no disponible | no disponible | EXL3 | LFM Open License v1.0 | no disponible |
+| LFM3-VL-2B-EXL3-4bpw (este) | 940 M | no disponible | EXL3 4bpw | LFM Open License v1.0 | Vision sin calibrar; solo MLXL3 |
+| LiquidAI/LFM3-VL-2B (base) | no disponible en la informacion | no disponible | BF16 safetensors | LFM Open License v1.0 | Modelo original de Liquid AI |
+| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | LFM Open License v1.0 | No se documentan en la informacion |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint heredado (legacy): el autor indica que la cuantización de la torre de visión no fue calibrada y que esta variante no se recomienda.
-- Fidelidad visual degradada: L2 relativa de características de visión de 0,342358 y KL multimodal de 0,300521 en una prueba muy limitada (una imagen sintética, 24 posiciones de texto).
-- Sin benchmarks de VQA: no hay evidencia publicada del rendimiento real en tareas multimodales.
-- Compatibilidad restringida: requiere un runtime con soporte de LFM3-VL y EXL3 MCG (MLXL3); no funciona con las herramientas habituales de inferencia.
-- Idiomas no declarados: se desconoce el soporte multilingüe real.
-- Licencia: LFM Open License v1.0, con posibles restricciones para uso comercial; conviene revisar el fichero LICENSE y el NOTICE de modificación antes de desplegarlo.
-- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones específicas para esta cuantización.
-- Sesgos: no documentados en la información disponible.
-- Discrepancia de parámetros: el nombre del modelo base sugiere 2B, pero el safetensors declara 940.209.152 parámetros; conviene verificar el modelo base antes de asumir un tamaño concreto.
+- La cuantizacion de la torre de vision no fue calibrada; el propio autor marca esta variante como no recomendada.
+- Las metricas de fidelidad (KL 0,300521 y L2 0,342358) se obtuvieron sobre una unica imagen sintetica y 24 posiciones, por lo que son indicativas y no generalizables.
+- El checkpoint es un formato EXL3 MCG que solo funciona con runtimes compatibles como MLXL3; no es cargable con herramientas estandar.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento multilingue especifico de esta variante.
+- La licencia LFM Open License v1.0 impone condiciones propias; debe revisarse el fichero LICENSE y el aviso de modificacion (NOTICE) antes de cualquier uso comercial.
+- Al ser una conversion de pesos, no aporta mejoras sobre el modelo base y puede degradar resultados respecto a este.
+- Los enlaces historicos de la model card archivada pueden no resolver, ya que el repositorio multi-variante original fue retirado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/0xzknw/LFM3-VL-2B-EXL3-4bpw
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Runtime MLXL3: https://github.com/0xZKnw/mlxl3
+- Aplicacion MLXL3: https://github.com/0xZKnw/mlxl3
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - Perfil del autor: https://huggingface.co/0xzknw
-- Liquid AI en Hugging Face: https://huggingface.co/LiquidAI
+- Liquid AI: https://huggingface.co/LiquidAI

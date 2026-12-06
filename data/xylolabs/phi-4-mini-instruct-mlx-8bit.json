@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Phi-4-mini-instruct-MLX-8bit",
   "created_at": "2026-12-03T06:21:00.000Z",
-  "updated_at": "2026-12-03T06:23:38.000Z",
+  "updated_at": "2026-12-06T05:05:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 3836021760,
   "parameters_human": "3.84B",

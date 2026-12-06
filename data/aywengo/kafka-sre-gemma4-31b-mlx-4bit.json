@@ -5,7 +5,7 @@
   "author": "aywengo",
   "url": "https://huggingface.co/aywengo/kafka-sre-gemma4-31b-mlx-4bit",
   "created_at": "2026-12-04T23:23:45.000Z",
-  "updated_at": "2026-12-05T01:58:39.000Z",
+  "updated_at": "2026-12-06T04:11:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": 30697345280,
   "parameters_human": "30.70B",

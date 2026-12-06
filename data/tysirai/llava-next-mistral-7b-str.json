@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-STR",
   "created_at": "2026-12-04T06:39:42.000Z",
-  "updated_at": "2026-12-05T09:20:14.000Z",
+  "updated_at": "2026-12-05T18:26:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,

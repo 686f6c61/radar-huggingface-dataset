@@ -2,110 +2,104 @@
 
 ## Resumen
 
-WeMM-Ecom-35B-A3B es un modelo de visión-lenguaje especializado en comercio electrónico desarrollado por Tencent (WeChat Vision), afinado a partir de Qwen3.5. Este repositorio concreto es una conversión a formato MLX cuantizada a 4 bits, publicada por NetProjects, pensada para ejecutar el modelo en Apple Silicon. El modelo lee imágenes de producto, varias imágenes simultáneas y vídeo junto con texto, en chino e inglés, e incorpora un modo de razonamiento híbrido (thinking) activado por defecto y desactivable por petición.
+WeMM-Ecom-35B-A3B es un modelo de vision-lenguaje especializado en comercio electronico desarrollado por Tencent (WeChat Vision), afinado a partir de Qwen3.5. Lee imagenes de producto, varias imagenes simultaneamente y video junto con texto, en chino e ingles, e incorpora razonamiento hibrido con modo thinking activado por defecto y desactivable por peticion. Esta ficha describe la conversion a MLX en 4 bits publicada por NetProjects para Apple Silicon, con el codificador visual incluido y un tamano de repositorio de 20,4 GB.
 
-Arquitectónicamente es un transformer de mezcla de expertos (MoE) con 35.107.181.936 parámetros totales y aproximadamente 3.000 millones activos por token, distribuidos en 40 capas con 256 expertos y 8 activos por token. La familia WeMM-Ecom se posiciona como una alternativa especializada frente a modelos generalistas del mismo tamaño, con mejoras declaradas por Tencent de +3,92 puntos de media sobre Qwen3.5-35B-A3B en 28 benchmarks de comercio electrónico repartidos en 8 escenarios.
+La arquitectura es un transformer de mezcla de expertos (MoE) de 35.107.181.936 parametros totales, con aproximadamente 3B activos por token, 40 capas, 256 expertos y 8 activos por token. Su relevancia actual reside en que permite ejecutar un modelo multimodal de 35B en Macs con memoria unificada moderada, manteniendo el 94,5% de coincidencia en el siguiente token respecto a los pesos bf16 originales de Tencent.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de 35B en un Mac con memoria unificada moderada: la build de 4 bits ocupa 20,4 GB y mantiene un 94,5% de coincidencia de siguiente token respecto a los pesos bf16 originales, según las comprobaciones del autor de la conversión.
+La cuantizacion es afin de 4 bits con tamano de grupo 64, realizada con mlx-vlm. El modelo base es tencent/WeMM-Ecom-35B-A3B (revision 0cdd077) y la licencia es Apache-2.0, la misma que el original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) multimodal con codificador de visión, basado en Qwen3.5 |
+| Arquitectura | Transformer MoE multimodal (vision-lenguaje-video), base Qwen3.5 |
 | Parametros totales | 35.107.181.936 |
-| Parametros activos | Aproximadamente 3B por token (40 capas, 256 expertos, 8 activos por token) |
+| Parametros activos | Aproximadamente 3B por token (40 capas, 256 expertos, 8 activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits afín con tamaño de grupo 64 (esta build); existen builds de 6 y 8 bits del mismo autor |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Tipos de cuantizacion | 4 bits afin, tamano de grupo 64 (existen builds de 6 y 8 bits del mismo autor) |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (librería mlx-vlm) |
+| Formato de pesos | safetensors (MLX), codificador visual incluido |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con componente multimodal: un codificador de visión procesa imágenes y vídeo, y el tronco lingüístico MoE genera la respuesta. La configuración MoE indicada en la model card es de 256 expertos con 8 activos por token sobre 40 capas, lo que da los aproximadamente 3B parámetros activos por token frente a los 35B totales. El modelo deriva de Qwen3.5, desarrollado por el equipo Qwen de Alibaba Cloud, y ha sido afinado por Tencent (WeChat Vision) para tareas de comercio electrónico.
+El modelo es un transformer de mezcla de expertos con 40 capas, 256 expertos y 8 expertos activos por token, lo que resulta en unos 3B parametros activos sobre un total de 35B. Incorpora un codificador visual que procesa imagenes individuales, multiples imagenes y video, junto con el texto. El modo thinking es hibrido: activado por defecto y desactivable por peticion mediante el parametro `enable_thinking`, lo que permite alternar entre razonamiento explicito y respuesta directa.
 
-La model card de esta conversión no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esa información correspondería a la model card original de Tencent, que esta ficha no reproduce. La innovación técnica destacable en este repositorio es la propia conversión a MLX con cuantización de 4 bits, que incluye el codificador de visión y conserva sin cambios el tokenizador, la plantilla de chat y los ficheros de procesador de Tencent. El autor de la conversión reporta métricas de fidelidad frente a los pesos bf16 originales: 94,5% de coincidencia de siguiente token y KL media de 0,0265 para esta build de 4 bits.
+El afinamiento parte de Qwen3.5 (Qwen Team, Alibaba Cloud) y se orienta a tareas de comercio electronico. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La conversion a MLX preserva sin cambios el tokenizer, la plantilla de chat y los ficheros de procesador de Tencent, e incluye el codificador visual en todas las builds.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto en chino e inglés.
-- Comprensión de imágenes de producto: identificación de artículo, color, precio y atributos visibles.
-- Razonamiento sobre múltiples imágenes simultáneas, incluyendo comparación entre ellas (por ejemplo, diferencias entre dos listados).
-- Comprensión de vídeo junto con texto.
-- Modo de razonamiento híbrido: thinking activado por defecto y desactivable por petición mediante `enable_thinking`.
-- Generación de títulos de producto y puntos de venta a partir de una imagen.
-- Comparación y verificación de equivalencia entre listados de producto.
-- Servido mediante API compatible con OpenAI a través de `mlx_vlm.server`.
-- No se documenta en la información disponible soporte explícito de tool calling, function calling ni capacidades de agente multi-paso.
+- Generacion de texto y razonamiento multimodal sobre imagenes de producto.
+- Comprension de multiples imagenes simultaneamente (comparacion de listados, variantes de color).
+- Comprension de video junto con texto.
+- Modo thinking hibrido con etiquetas think, activable o desactivable por peticion.
+- Generacion de titulos de producto, descripciones y puntos de venta.
+- Comparacion y verificacion de equivalencia entre listados de producto.
+- Capacidades multilingues limitadas a chino e ingles.
+- Servido mediante API compatible con OpenAI a traves de `mlx_vlm.server`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generación de fichas de producto: a partir de una foto de un artículo, el modelo produce un título corto y tres puntos de venta, como demuestra el ejemplo de la model card con una camiseta azul y una etiqueta de precio de ¥99.
-- Enriquecimiento de catálogos: procesar lotes de imágenes de producto para extraer atributos (color, tipo de artículo, precio visible) y poblar metadatos de forma automatizada, aprovechando el modo instruct para respuestas rápidas.
-- Detección de duplicados y comparación de listados: con dos imágenes de entrada, el modelo explica diferencias entre listados, útil para control de calidad de marketplace o para consolidar publicaciones duplicadas.
-- Moderación y verificación de anuncios: comprobar que la imagen de un listado coincide con la descripción textual y señalar discrepancias, con el modo thinking activado para razonamiento explícito.
-- Análisis de vídeo de producto: resumir o describir contenido de vídeo promocional junto con texto, orientado a generación de descripciones y metadatos para vídeo comercial.
-- Asistencia a vendedores en chino e inglés: conversaciones multi-turno sobre productos con contexto visual, útil para herramientas de soporte a sellers en mercados bilingües.
-- Despliegue local en estaciones de trabajo Apple: prototipado y demos en Mac con memoria unificada suficiente, sin depender de GPU dedicadas, gracias a la build MLX de 4 bits.
+- Generacion de fichas de producto: a partir de una imagen, el modelo produce un titulo corto y tres puntos de venta, como muestra el ejemplo de la model card con una camiseta azul y precio de 99 yuanes.
+- Verificacion de duplicados en catalogos: con dos imagenes de listados distintos, el modelo compara y explica las diferencias para detectar el mismo producto publicado varias veces.
+- Analisis de variantes de producto: con dos imagenes del mismo articulo en colores distintos, describe las diferencias, util para generar fichas de variante.
+- Extraccion de atributos visuales: identifica producto, color y precio visibles en la imagen, lo que permite poblar campos estructurados de un catalogo.
+- Moderacion y control de calidad de listados: el modo thinking permite razonar sobre discrepancias entre imagen y texto antes de emitir una respuesta, adecuado para revisiones que requieren justificacion.
+- Procesamiento de video de producto: al aceptar video junto con texto, puede analizar demostraciones o unboxings para generar resumenes descriptivos.
+- Despliegue local en estaciones de trabajo Apple Silicon: al ocupar 20,4 GB y requerir unos 20,1 GB de memoria pico en la prueba con imagen, permite prototipar flujos multimodales sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card recoge cifras agregadas reportadas por Tencent, no resultados por benchmark individual en esta conversión:
+Tencent reporta, segun la model card, que sobre 28 benchmarks de comercio electronico en 8 escenarios la puntuacion media de WeMM-Ecom-35B-A3B supera en +3,92 a Qwen3.5-35B-A3B, en +3,36 a Qwen3.6-35B-A3B y en +8,22 a MiniCPM-V-4.7-35B-A3B. Sobre 64 benchmarks generales, la mejora es de +0,17 frente a Qwen3.5-35B-A3B. Las tablas detalladas no estan incluidas en la informacion disponible; se referencian como imagenes en la model card original.
 
-| Comparación | Métrica | Resultado |
-|---|---|---|
-| vs. Qwen3.5-35B-A3B | Media en 28 benchmarks de e-commerce (8 escenarios) | +3,92 |
-| vs. Qwen3.6-35B-A3B | Media en 28 benchmarks de e-commerce (8 escenarios) | +3,36 |
-| vs. MiniCPM-V-4.7-35B-A3B | Media en 28 benchmarks de e-commerce (8 escenarios) | +8,22 |
-| vs. Qwen3.5-35B-A3B | Media en 64 benchmarks generales | +0,17 |
+Metricas de fidelidad de la cuantizacion frente a los pesos bf16 originales:
 
-Fidelidad de la cuantización frente a los pesos bf16 originales (medida por el autor de la conversión, 10 prompts cortos en inglés y chino, 346 posiciones con teacher forcing):
-
-| Build | Tamano | Coincidencia de siguiente token | KL media vs. original | Memoria pico (prueba con imagen) |
+| Build | Tamano | Mismo siguiente token | KL media | Memoria pico (prueba con imagen) |
 |---|---|---|---|---|
 | 6 bits (recomendada) | 29,1 GB | 98,8% | 0,0053 | 28,1 GB |
 | 8 bits | 37,7 GB | 98,8% | 0,0026 | 36,2 GB |
-| 4 bits (esta build) | 20,4 GB | 94,5% | 0,0265 | 20,1 GB |
+| 4 bits (esta ficha) | 20,4 GB | 94,5% | 0,0265 | 20,1 GB |
 
-No se han publicado resultados desglosados por benchmark (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Las mediciones se realizaron en un MacBook Pro M5 Max de 128 GB, el 25 de noviembre de 2026, con mlx 0.32.4 y mlx-vlm 0.7.11, sobre 10 prompts cortos en ingles y chino (thinking activado en 4 y desactivado en 6) y 346 posiciones con teacher forcing.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 20,1 GB de pico en la prueba con imagen para la build de 4 bits; 28,1 GB para la de 6 bits; 36,2 GB para la de 8 bits.
-- Plataforma objetivo: Apple Silicon con memoria unificada. Las pruebas del autor se realizaron en un MacBook Pro M5 Max de 128 GB con mlx 0.32.4 y mlx-vlm 0.7.11.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable a esta build, que depende de MLX y no de CUDA; para esos entornos habría que usar los pesos originales de Tencent u otra conversión.
-- Cabe en Mac consumer con memoria unificada suficiente: la build de 4 bits es la indicada explícitamente para Macs con menos memoria; la de 6 bits es la recomendada por equilibrio tamaño/fidelidad.
-- Opciones de despliegue: `mlx_vlm.generate` desde línea de comandos, API de Python con `mlx_vlm.load` y `generate`, y `mlx_vlm.server` con API compatible con OpenAI. Requiere `mlx-vlm>=0.7.11`.
-- Latencia y throughput: no disponible.
+- Memoria pico medida en la prueba con imagen: 20,1 GB para la build de 4 bits.
+- Tamano en disco del repositorio: 20,4 GB.
+- Hardware de referencia de las pruebas: MacBook Pro con chip M5 Max y 128 GB de memoria unificada.
+- Cabe en Apple Silicon con memoria unificada de 24 GB o superior, aunque con margen ajustado; 32 GB o mas es recomendable para contexto largo o video.
+- No esta pensado para GPU NVIDIA ni CUDA: es una conversion MLX exclusiva para Apple Silicon.
+- Despliegue mediante mlx-vlm (version 0.7.11 o superior), con CLI `mlx_vlm.generate` y servidor `mlx_vlm.server` con API compatible con OpenAI. Tambien se etiqueta para LM Studio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos por token | Contexto | Enfoque | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeMM-Ecom-35B-A3B (esta familia) | 35B | ~3B | no disponible | E-commerce VLM, zh/en, imagen y vídeo | Apache-2.0 |
-| Qwen3.5-35B-A3B | 35B | ~3B | no disponible | Generalista multimodal | no disponible en esta ficha |
-| Qwen3.6-35B-A3B | 35B | ~3B | no disponible | Generalista multimodal | no disponible en esta ficha |
-| MiniCPM-V-4.7-35B-A3B | 35B | ~3B | no disponible | Generalista multimodal | no disponible en esta ficha |
+| WeMM-Ecom-35B-A3B (esta ficha, MLX 4 bits) | 35B totales, ~3B activos | no disponible | Vision-lenguaje-video para comercio electronico | Apache-2.0 | Hugging Face, formato MLX |
+| Qwen3.5-35B-A3B | 35B totales, ~3B activos | no disponible | Vision-lenguaje general | Apache-2.0 (segun licencia del base) | Hugging Face |
+| Qwen3.6-35B-A3B | 35B totales, ~3B activos | no disponible | Vision-lenguaje general | no disponible | Hugging Face |
+| MiniCPM-V-4.7-35B-A3B | 35B totales, ~3B activos | no disponible | Vision-lenguaje | no disponible | Hugging Face |
 
-Según las cifras agregadas de Tencent, WeMM-Ecom-35B-A3B supera a Qwen3.5-35B-A3B en +3,92 puntos medios de e-commerce y en +0,17 puntos en benchmarks generales, y a MiniCPM-V-4.7-35B-A3B en +8,22 puntos de e-commerce. Los detalles por benchmark no están disponibles en la información proporcionada.
+Segun las cifras de Tencent, WeMM-Ecom-35B-A3B supera a los tres en la media de benchmarks de comercio electronico (+3,92, +3,36 y +8,22 respectivamente) y practicamente empata con Qwen3.5-35B-A3B en benchmarks generales (+0,17). Los datos de contexto y de rendimiento detallado de los comparadores no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Especialización en e-commerce: aunque mantiene rendimiento generalista cercano a Qwen3.5 (+0,17), su ventaja está concentrada en tareas comerciales.
-- La cuantización a 4 bits reduce la fidelidad: 94,5% de coincidencia de siguiente token frente al bf16 original y KL media de 0,0265, superior a las builds de 6 y 8 bits. Para producción sensible a calidad, la build de 6 bits es la recomendada por el autor.
-- Riesgo de alucinación no cuantificado en la información disponible; como modelo generativo multimodal, puede describir atributos de producto inexistentes.
-- Sesgos conocidos: no documentados en la información disponible.
-- Longitud de contexto no especificada en esta conversión; conviene consultar la model card original de Tencent antes de diseñar flujos con contexto largo.
-- Dependencia de MLX y Apple Silicon: no es desplegable en CUDA sin recurrir a los pesos originales.
-- Licencia Apache-2.0, que permite uso comercial; el fichero LICENSE es el de Tencent, sin cambios, e incluye la sección de terceros de Qwen3.5 (Alibaba Cloud, Apache-2.0).
-- El modo thinking está activado por defecto y consume tokens adicionales; para respuestas directas hay que desactivarlo con `enable_thinking=False` y usar los parámetros de muestreo recomendados (temperatura 0,7, top_p 0,8, top_k 20, presence_penalty 1,5 en modo instruct; temperatura 1,0, top_p 0,95 en modo thinking).
+- Solo soporta chino e ingles; no hay soporte declarado de castellano ni de otros idiomas.
+- La cuantizacion a 4 bits reduce la fidelidad: 94,5% de coincidencia en el siguiente token y KL media de 0,0265, frente al 98,8% y 0,0053 de la build de 6 bits. Para produccion con requisitos de calidad alta se recomienda la build de 6 u 8 bits.
+- El modo thinking esta activado por defecto y consume muchos mas tokens; conviene desactivarlo con `enable_thinking=False` en tareas de extraccion simple para controlar coste y latencia.
+- Es una conversion no oficial de un tercero (NetProjects), no publicada por Tencent; el soporte y las garantias dependen del autor de la conversion.
+- Exclusivo para Apple Silicon mediante MLX; no es desplegable en CUDA sin reconvertir los pesos.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la informacion proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero el fichero LICENSE es el de Tencent e incluye la seccion de terceros de Qwen3.5 (Alibaba Cloud); conviene revisarlo antes de redistribuir.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar cargas de video o conversaciones largas con precision.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta build: https://huggingface.co/netprojects/WeMM-Ecom-35B-A3B-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/WeMM-Ecom-35B-A3B-MLX-4bit
 - Modelo base original: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B
 - Build de 6 bits (recomendada): https://huggingface.co/netprojects/WeMM-Ecom-35B-A3B-MLX-6bit
 - Build de 8 bits: https://huggingface.co/netprojects/WeMM-Ecom-35B-A3B-MLX-8bit
-- Publicador de las conversiones: https://netpr (enlace truncado en la información disponible)
+- Perfil del autor de la conversion: https://ne (enlace truncado en la model card)

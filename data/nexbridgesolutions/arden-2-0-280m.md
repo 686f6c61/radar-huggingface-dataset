@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Arden 2.0 280M es un modelo de lenguaje decoder-only de 279.913.984 parametros (~280M) desarrollado desde cero por Nex Bridge Solutions LLC. No se apoya en pesos preentrenados ni en forks: la arquitectura, el tokenizer, el pipeline de datos y el bucle de entrenamiento son de diseno propio en PyTorch. Esta ficha corresponde al checkpoint de previsualizacion publicado en el paso 178.500 de un total planificado de 2.325.034 pasos, es decir, aproximadamente el 7,68% del entrenamiento previsto.
+Arden 2.0 280M es un modelo de lenguaje decoder-only entrenado desde cero por Nex Bridge Solutions LLC, una empresa que ha construido de forma interna la arquitectura, el tokenizador, el pipeline de datos y el bucle de entrenamiento en PyTorch, sin partir de pesos preentrenados ni de forks de modelos existentes. El checkpoint publicado en este repositorio es una vista previa temprana (paso 232.503 de 2.325.034, aproximadamente el 10% del entrenamiento planificado), liberada con el objetivo de desarrollo abierto.
 
-Se trata de un modelo base (solo preentrenamiento, sin SFT), por lo que su funcion es continuar texto y no seguir instrucciones ni mantener conversaciones. Su relevancia actual es la de un experimento de desarrollo abierto: publica checkpoints intermedios con metricas de validacion para documentar la progresion de un entrenamiento realizado en hardware accesible, en lugar de grandes clusters. La ventana de contexto es de tan solo 512 tokens y la perdida de validacion reportada es 4,1897 (perplejidad 66,0).
+Se trata de un modelo base, es decir, solo ha pasado por preentrenamiento y no por SFT ni alineación. Continúa texto, pero no sigue instrucciones ni mantiene conversaciones. La arquitectura es un transformer estilo GPT-2 con pre-LayerNorm, activación GELU, embeddings posicionales aprendidos y embeddings atados, con 26 capas, 14 cabezas de atención, dimensión oculta de 896 y una FFN de 3.584. El contexto es de solo 512 tokens.
 
-El corpus es predominantemente en ingles, con soporte secundario de espanol, portugues y frances. El modelo se distribuye en safetensors (float32) y en GGUF en cuantizaciones q4_0, q8_0 y f16, y se libera bajo la licencia Arden Community License v1.0. Existe un predecesor, Arden 1.0 280M.
+Su relevancia actual es limitada pero interesante desde el punto de vista de la investigación: documenta públicamente el estado intermedio de un entrenamiento desde cero con métricas de validación (loss 3,8308, perplejidad 46,1) y ofrece pesos en GGUF cuantizados para ejecución en CPU. No es un modelo apto para producción ni para evaluación comparativa seria frente a modelos maduros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (pre-LayerNorm, GELU, embeddings posicionales aprendidos) |
-| Parametros totales | 279.913.984 (~280M) |
-| Parametros activos | no aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only estilo GPT-2, pre-LayerNorm, GELU, embeddings posicionales aprendidos |
+| Parametros totales | 308.585.984 (safetensors); la model card declara ~280M (279.913.984) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | q4_0, q8_0, f16 (GGUF); float32 en safetensors |
-| Idiomas soportados | ingles (principal), espanol, portugues, frances |
-| Licencia | Arden Community License v1.0 |
-| Formato de pesos | safetensors (float32) y GGUF (q4_0, q8_0, f16) |
-
-Detalles de capas: 26 capas, 14 cabezas de atencion, dimension oculta 896 (dimension por cabeza 64), tamano de FFN 3.584, embeddings atados (tied embeddings). Tokenizer ByteLevel BPE con 32.000 tokens y normalizacion NFKC. Tamano del repositorio: 2,3 GB.
+| Tipos de cuantizacion | q4_0 (183 MB), q8_0 (316 MB); pesos originales en float32 |
+| Idiomas soportados | Ingles (primario), espanol, portugues, frances |
+| Licencia | arden-community-license-v1.0 (licencia "other", fichero LICENSE en el repo) |
+| Formato de pesos | GGUF (q4_0, q8_0); config.json y metadatos; el repo no incluye safetensors pese al recuento de parametros |
+| Capas / cabezas / dimension oculta | 26 / 14 / 896 (dimension de cabeza 64) |
+| Tamano de FFN | 3.584 |
+| Tokenizador | ByteLevel BPE, 32.000 tokens, normalizacion NFKC |
+| Embeddings atados | Si |
+| Optimizador | AdamW, lr 3e-4, decaimiento coseno, 1.000 pasos de warmup |
+| Batch efectivo | 8 secuencias x 512 tokens (4.096 tokens por paso) |
+| Precision de entrenamiento | float32 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de estilo GPT-2 con normalizacion previa a cada subcapa (pre-LayerNorm), activacion GELU y embeddings posicionales aprendidos (no rotatorios). Consta de 26 capas, 14 cabezas y una dimension oculta de 896, con un FFN de 3.584 unidades y embeddings de entrada y salida atados. El tokenizer es un ByteLevel BPE de 32.000 tokens con normalizacion NFKC. No hay innovaciones declaradas como atencion lineal, decodificacion especulativa ni capas hibridas.
+El modelo sigue una arquitectura transformer decoder-only clasica, sin mecanismos de atención lineal, sin mezcla de expertos ni componentes de estado (SSM). Emplea pre-LayerNorm, activación GELU, embeddings posicionales aprendidos (lo que impide el desplazamiento de contexto una vez lleno) y atado de embeddings entre entrada y salida. El tokenizador es un ByteLevel BPE de 32.000 tokens con normalizacion NFKC, entrenado tambien de forma interna.
 
-El entrenamiento usa el optimizador AdamW con tasa de aprendizaje 3e-4, decaimiento coseno y 1.000 pasos de calentamiento, en precision float32. El lote efectivo es de 8 secuencias de 512 tokens, esto es, 4.096 tokens por paso. En el checkpoint publicado se han procesado aproximadamente 731.136.000 tokens. La validacion se realiza sobre 25 lotes fijos reservados, sin barajado, identicos en todas las evaluaciones. No consta el volumen total del corpus, su composicion detallada ni la existencia de fases de RLHF o DPO: es un modelo exclusivamente preentrenado. El plan de publicacion contempla checkpoints al 10% (paso 232.503), 50% (paso 1.162.517) y 100% (paso 2.325.034), ademas de una version Chat con SFT.
+El entrenamiento se realiza desde cero sobre un corpus multilingue de multiples fuentes curado por Nex Bridge Solutions, predominantemente en ingles. En el momento de la publicacion se han procesado aproximadamente 952 millones de tokens (952.332.288), correspondientes al 10% del plan de 2.325.034 pasos. La loss de validacion es 3,8308 (perplejidad 46,1) sobre un conjunto fijo de 25 lotes reservados sin barajado, reutilizados en todas las evaluaciones. No se menciona RLHF, DPO ni ninguna fase de alineacion. La precision de entrenamiento es float32, lo que resulta inusual y costoso para un modelo de este tamano.
 
 ## Capacidades
 
-- Generacion y continuacion de texto libre en ingles, con menor calidad en espanol, portugues y frances.
-- Modelado de lenguaje base: util para experimentacion con decodificacion, temperatura, top-k y penalizacion por repeticion.
-- Vocabulario y tokenizer multilingue (32.000 tokens) que cubre los cuatro idiomas declarados.
-- Plantilla de chat y tokens especiales definidos (`<PAD>`, `<UNK>`, `<BOS>`, `<EOS>`, `<MASK>`, `<USER>`, `<ASSISTANT>`, `<SYSTEM>`), incluidos en el GGUF y en `tokenizer_config.json`.
-- Sin soporte de tool calling ni function calling.
-- Sin soporte de agentes ni razonamiento multi-paso.
-- Sin modo de razonamiento (thinking mode).
-- Sin capacidades de vision ni audio.
-- Sin ajuste por instrucciones (no sigue ordenes de forma fiable) ni alineamiento de seguridad.
+- Generacion de texto por continuacion (completion), no por instrucciones: el modelo no sigue ordenes ni mantiene conversaciones.
+- Razonamiento y coherencia limitados: la model card advierte de repeticiones y perdida de coherencia en pasajes largos.
+- Codigo y matematicas: sin datos especificos ni evaluaciones publicadas; no disponible.
+- Tool calling / function calling: no soportado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: ingles primario, con espanol, portugues y frances presentes en el corpus pero con calidad de salida mas debil.
+- Capacidades especiales: ninguna (sin modo thinking, sin vision, sin audio).
+- Plantilla de chat incluida (tokens `<SYSTEM>`, `<USER>`, `<ASSISTANT>`) pero reservada para la futura version con SFT; en este checkpoint el mejor resultado se obtiene con texto plano.
 
 ## Casos de uso
 
-- Experimentacion en investigacion sobre preentrenamiento: sirve para estudiar curvas de perdida y progresion de la calidad del texto en un modelo entrenado desde cero con recursos limitados.
-- Docencia y aprendizaje: permite ilustrar como evolucionan las salidas de un transformer decoder-only pequeno a lo largo de un entrenamiento, comparando checkpoints y ajustes de decodificacion.
-- Generacion de texto de relleno en pruebas de infraestructura: su bajo coste de inferencia (desde 183 MB en q4_0) lo hace util para validar pipelines de llama.cpp, Ollama o GPT4All sin consumir recursos.
-- Pruebas de integracion de plantillas de chat: el formato `<BOS><SYSTEM>...<EOS><USER>...<EOS><ASSISTANT>` permite verificar el soporte de plantillas personalizadas con `--jinja` antes de que llegue la version SFT.
-- Base para futuros ajustes: al ser un modelo base con pesos safetensors en float32, puede servir como punto de partida para experimentos de fine-tuning de investigacion, siempre dentro de los terminos de la licencia.
-- Aplicaciones de demostracion sin requisitos de calidad: continuacion de frases o parrafos en ingles en demos locales y entornos sin GPU.
-- Evaluacion comparativa de cuantizaciones: los tres ficheros GGUF (q4_0, q8_0, f16) permiten medir el impacto de la cuantizacion sobre un mismo checkpoint.
-- No se recomienda ningun uso en produccion, atencion al cliente, generacion de codigo fiable ni toma de decisiones, dado que es un checkpoint temprano sin ajuste de instrucciones.
+- Investigacion sobre dinamica de entrenamiento desde cero: el checkpoint intermedio con loss y perplejidad documentadas permite estudiar la evolucion de la calidad del texto a lo largo del preentrenamiento.
+- Pruebas de pipelines de inferencia GGUF en CPU: con 183 MB en q4_0 y 316 MB en q8_0, sirve para validar integraciones con llama.cpp, GPT4All u Ollama en entornos sin GPU.
+- Generacion de texto creativo corto y experimental: continuaciones de frases o parrafos breves en ingles con muestreo (temperatura 0,7-0,8, top-k 40-50, top-p 0,9) y penalizacion de repeticion.
+- Docencia y divulgacion: ejemplo real y reproducible de un modelo GPT-2-like entrenado desde cero, util para explicar tokenizacion, embeddings posicionales y curvas de loss.
+- Benchmarking de herramientas de cuantizacion: comparar q4_0 frente a q8_0 en un modelo pequeno para medir el impacto en perplejidad y velocidad.
+- Pruebas de tolerancia a fallos en despliegues: validar como se comportan frameworks ante un modelo base con plantilla de chat no entrenada y contexto fijo de 512 tokens.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, RAG ni ningun flujo que requiera seguir instrucciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la perdida de validacion del checkpoint: 4,1897 (perplejidad 66,0) sobre 25 lotes fijos reservados, con descenso aun en curso. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni de ningun otro conjunto estandar, ni comparaciones cuantitativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es la loss de validacion de 3,8308 (perplejidad 46,1) sobre 25 lotes fijos reservados, correspondiente al paso 232.503.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun el fichero publicado: q4_0 ~183 MB, q8_0 ~316 MB, f16 ~646 MB, safetensors float32 ~1,1 GB. A estas cifras hay que sumar el coste del cache KV, pequeno dado el contexto de 512 tokens y las 26 capas.
-- El modelo cabe holgadamente en cualquier GPU de consumo actual, incluidas RTX 3060, RTX 4060, RTX 4090 y tarjetas con 6-8 GB de VRAM o menos en cuantizaciones q4_0 y q8_0.
-- Tambien es viable su ejecucion en CPU, que es el escenario indicado por el autor para la cuantizacion q4_0.
-- Opciones de despliegue documentadas por el autor: GPT4All, llama.cpp (con `-no-cnv` para completado o `--jinja` para la plantilla) y Ollama mediante Modelfile. El safetensors en float32 requiere el codigo base de Arden, no es directamente cargable con `transformers`.
-- GPU de gama alta (A100, H100) no son necesarias para este tamano; solo tendrian sentido para reentrenamiento o ajuste fino.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Configuracion de muestreo recomendada: temperatura 0,7-0,8, top_k 40-50, top_p 0,9, penalizacion por repeticion 1,1-1,3. Se desaconseja la decodificacion voraz (temperatura 0) por tendencia a bucles.
+- VRAM estimada: inferior a 1 GB en q8_0 (316 MB de pesos mas overhead de contexto y KV cache); inferior a 512 MB en q4_0 (183 MB).
+- GPU recomendadas: cualquier GPU consumer con al menos 1 GB de VRAM libre; el modelo cabe holgadamente en GTX 1050, RTX 3050, RTX 4090, A100 o H100 sin aprovechar su capacidad.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas, y tambien en CPU pura.
+- Opciones de despliegue: llama.cpp (`llama-completion` con `-no-cnv`, o `llama-cli` con `--jinja`), GPT4All (con q8_0 recomendado), Ollama mediante Modelfile. No se mencionan vLLM ni TGI, y el formato GGUF unicamente complica su uso en esos servidores.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano y contexto de 512 tokens se espera una generacion muy rapida en CPU y practicamente instantanea en GPU, pero no hay cifras oficiales.
+- Configuracion recomendada en GPT4All: contexto 512, max length 200, prompt batch 128, temperatura 0,8, top-p 0,9, top-k 40, repeat penalty 1,3, 26 capas en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Arden 2.0 280M (preview) | ~280M | 512 | Arden Community License v1.0 | safetensors + GGUF; checkpoint al 7,7% de entrenamiento |
-| GPT-2 medium | 355M | 1.024 | MIT | safetensors; ampliamente soportado |
-| Pythia 410M | 410M | 2.048 | Apache 2.0 | safetensors; ecosistema EleutherAI |
-| SmolLM2 360M | 360M | 8.192 | Apache 2.0 | safetensors; demanda comercial permitida |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Arden 2.0 280M (preview) | ~280M (308,6M en safetensors) | 512 | Base, 10% del entrenamiento | arden-community-license-v1.0 | GGUF q4_0 y q8_0 en Hugging Face |
+| GPT-2 small (referencia arquitectonica) | 124M | 1.024 | Base entrenado completo | MIT | Pesos originales y multiples forks |
+| GPT-2 medium (referencia arquitectonica) | 355M | 1.024 | Base entrenado completo | MIT | Pesos originales y multiples forks |
+| Modelos de ~300M con SFT (categoria general) | ~300M | variable | Base + instrucciones | variable | variable |
 
-Nota: los datos de los modelos comparados corresponden a conocimiento general de sus fichas publicas; la informacion proporcionada no incluye comparaciones directas de rendimiento entre Arden 2.0 280M y estas alternativas. Arden 2.0 280M destaca por su licencia restrictiva para uso comercial como servicio o producto y por su contexto reducido de 512 tokens, frente a opciones con licencias permisivas y contextos notablemente mayores.
+La comparacion directa con GPT-2 es la mas pertinente por arquitectura y escala, pero no se dispone de datos de benchmarks de Arden que permitan contrastar calidad. Cualquier modelo de ~300M con instrucciones superaria a este checkpoint en tareas de seguimiento de ordenes por definicion.
 
 ## Limitaciones y advertencias
 
-- Checkpoint temprano: solo el 7,7% del entrenamiento planificado. El texto suele ser repetitivo o perder coherencia en pasajes largos.
-- Modelo base sin ajuste de instrucciones, sin ajuste de seguridad y sin alineamiento: puede generar contenido inexacto, sesgado o inapropiado, y no sigue ordenes de forma fiable.
-- Desequilibrio linguistico: el corpus es predominantemente ingles; la calidad en espanol, portugues y frances es inferior.
-- Contexto muy corto (512 tokens), limitante para conversaciones multi-turno o documentos extensos.
-- Riesgo elevado de alucinacion por el estado temprano del entrenamiento.
-- La decodificacion voraz tiende a bucles; se recomienda muestreo con penalizacion por repeticion.
-- Licencia Arden Community License v1.0: uso libre para fines personales, investigacion, educacion y evaluacion interna; el alojamiento del modelo como servicio y su integracion en productos comerciales requieren un acuerdo comercial (legal@nexbridgesolutions.com).
+- Checkpoint temprano: solo el 10% del entrenamiento planificado; el texto suele ser repetitivo y pierde coherencia en pasajes largos.
+- Modelo base sin SFT, sin ajuste de seguridad y sin alineacion: puede producir contenido inexacto, sesgado o inapropiado.
+- Desequilibrio linguistico: el corpus es predominantemente ingles; la calidad en espanol, portugues y frances es notablemente inferior.
+- Contexto muy corto (512 tokens) con embeddings posicionales aprendidos, lo que impide el desplazamiento de contexto: prompt y respuesta deben caber en 512 tokens o la generacion se detiene.
+- Sin soporte de RAG ni LocalDocs: el contexto no admite documentos recuperados y el modelo no ha sido entrenado para responder a partir de un contexto dado.
+- La decodificacion voraz (temperatura 0) tiende a bucles; se recomienda muestreo con penalizacion de repeticion.
+- La plantilla de chat esta incluida pero no entrenada; usarla en este checkpoint empeora los resultados frente a texto plano.
+- Licencia arden-community-license-v1.0: es una licencia "other" cuyo texto completo esta en el fichero LICENSE del repositorio; deben revisarse las condiciones de uso comercial antes de cualquier despliegue.
 - No apto para produccion ni para toma de decisiones.
-- El safetensors en float32 no es cargable con `transformers` sin el codigo base propio de Arden.
+- Discrepancia entre el recuento de parametros de la model card (~280M) y el dato real de safetensors (308.585.984); conviene verificar la configuracion antes de integrar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nexbridgesolutions/Arden-2.0-280M
-- Version anterior Arden 1.0 280M: https://huggingface.co/nexbridgesolutions/Arden-1.0-280M
-- Repositorio GitHub de Arden: https://github.com/nexbridgesolutions/Arden
-- Organizacion en GitHub: https://github.com/nexbridgesolutions
-- Perfil del autor en Hugging Face: https://huggingface.co/nexbridgesolutions
-- Web de Nex Bridge Solutions: https://nexbridgesolutions.com
-- Articulo en LinkedIn sobre la motivacion del proyecto: https://www.linkedin.com/pulse/arden-why-we-built-our-own-ai-from-scratch-its-worth-david-arriaga-ccl0c
+- Repositorio Hugging Face: https://huggingface.co/nexbridgesolutions/Arden-2.0-280M
+- Pagina del proyecto: https://ardenlm.com
+- Sitio del desarrollador: https://nexbridgesolution.com
+- GPT4All (Nomic AI): https://www.nomic.ai/gpt4all
+- Licencia: fichero LICENSE dentro del repositorio de Hugging Face (arden-community-license-v1.0)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada

@@ -2,104 +2,113 @@
 
 ## Resumen
 
-El modelo `dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x` es un espejo (mirror) de un baseline oficial de detección de objetos de BDD100K publicado en 2020 por el equipo de BDD100K en el servidor de descargas de Berkeley, sin documentación asociada. Lo mantiene el usuario de Hugging Face `dronefreak`, que ha empaquetado los pesos originales junto con un entorno fijado (pinned) y un script de inferencia (`infer.py`) para que el checkpoint siga siendo ejecutable hoy, dado que el stack original (PyTorch 1.6.0, CUDA 10.2, mmcv 1.1.5, mmdetection 2.5.0) ya no tiene kernels para GPUs actuales.
+El modelo `dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x` es un detector de objetos basado en Faster R-CNN con backbone ResNet-50 y cuello PAFPN (PANet), entrenado sobre el conjunto de datos BDD100K para deteccion en escenas de conduccion. Lo publica el usuario dronefreak como espejo (mirror) de un checkpoint oficial de 2020 del benchmark de deteccion de BDD100K, que originalmente se distribuyo sin documentacion en el servidor de Berkeley. El modelo resuelve la tarea de localizar y clasificar 10 clases de objetos tipicas de escenas de trafico: persona, ciclista, coche, autobus, camion, bicicleta, moto, semaforo, senal de trafico y tren.
 
-Arquitectónicamente es un Faster R-CNN clásico con backbone ResNet-50 inicializado con pesos ImageNet de torchvision, cuello PAFPN (PANet), RoIAlign y una cabeza de cajas con dos capas FC compartidas. Cuenta con 44.987.906 parámetros (≈45,0 M) y está entrenado sobre las 70.000 imágenes de entrenamiento de BDD100K durante 12 épocas (configuración 1x). No es un modelo de lenguaje ni un modelo generativo: es un detector de objetos para escenas de conducción.
+Se trata de un modelo de vision por computador, no de un modelo de lenguaje: tiene 44.987.906 parametros y un tamano de repositorio de 0.7 GB. Su relevancia actual es la de servir como linea base reproducible y verificada del benchmark BDD100K, con un entorno fijado (PyTorch 2.0.1, mmcv-full 1.7.2, mmdetection 2.28.2) que permite ejecutarlo en GPUs modernas, algo que la configuracion original de 2020 no permitia. El autor verifica que las predicciones coinciden con las del checkpoint original tanto en GPU como en CPU.
 
-Su relevancia actual es fundamentalmente de reproducibilidad: sirve como referencia histórica exacta (el espejo reproduce las predicciones originales con IoU 1,0000 sobre las cajas publicadas por los autores) y como baseline para comparar detectores modernos sobre BDD100K con un entorno que efectivamente arranca. El rendimiento es modesto (29,6 mAP@50:95 en validación) y debe interpretarse como línea base de 2020, no como estado del arte.
+La ficha cubre las especificaciones tecnicas, el proceso de entrenamiento, las capacidades, casos de uso realistas, los resultados declarados en el model-index, requisitos de hardware, comparativa con detectores similares y las limitaciones derivadas de su licencia y de su naturaleza como detector de 10 clases.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Faster R-CNN con ResNet-50 + PAFPN (PANet neck), RoIAlign y cabeza de cajas con 2 FC compartidas |
-| Parámetros totales | 44.987.906 (≈45,0 M) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imágenes, no texto) |
-| Tipos de cuantización | no disponible (no se documentan cuantizaciones; pesos en safetensors/checkpoint PyTorch) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | BDD100K (`license: other`, `license_name: bdd100k`), texto en `LICENSE.txt` del repo |
-| Formato de pesos | safetensors (tag del repo) y checkpoint PyTorch cargado con `torch.load(weights_only=True)` |
-| Framework | mmdetection 2.x (entorno fijado: mmdetection 2.28.2, mmcv-full 1.7.2) |
-| Inicialización del backbone | ResNet-50 ImageNet de torchvision |
-| Dataset de entrenamiento | BDD100K train, 70.000 imágenes |
-| Tamaño del repositorio | 0,7 GB |
-| Pipeline | object-detection |
+| Arquitectura | Faster R-CNN con backbone ResNet-50, cuello PAFPN (PANet), RoIAlign y cabecera de cajas con 2 capas FC compartidas |
+| Parametros totales | 44.987.906 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen redimensionada a 1333 x 800 manteniendo proporcion) |
+| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos en safetensors y el .pth original; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de deteccion de objetos sin procesamiento de lenguaje) |
+| Licencia | bdd100k (educational, research and not-for-profit use; ver LICENSE.txt) |
+| Formato de pesos | safetensors (model.safetensors, mismos tensores que el .pth), config.json, original_config.py |
 
 ## Arquitectura y entrenamiento
 
-Faster R-CNN de dos etapas: un backbone ResNet-50 extrae características, un cuello PAFPN (Feature Pyramid Network con path aggregation de PANet) genera la pirámide multi-escala, una RPN propone regiones y una cabeza con RoIAlign y dos capas fully-connected compartidas clasifica y refina las cajas. El backbone se inicializa con pesos ImageNet de torchvision.
+La arquitectura es un detector de dos etapas Faster R-CNN. El backbone es un ResNet-50 inicializado con pesos ImageNet de torchvision, seguido de un cuello PAFPN (Path Aggregation Feature Pyramid Network, variante de PANet) que agrega caracteristicas multiescala. La etapa de regiones usa RoIAlign y una cabecera de cajas con dos capas totalmente conectadas compartidas. La entrada se ajusta a 1333 x 800 manteniendo la proporcion (una imagen de 1280 x 720 pasa a 1333 x 750). En test se aplica un umbral de puntuacion de 0.05, NMS con IoU 0.5 y un maximo de 100 cajas por imagen.
 
-El entrenamiento se realizó sobre las 70.000 imágenes de entrenamiento de BDD100K durante 12 épocas (schedule 1x), con SGD a learning rate 0,02, decaimientos en las épocas 8 y 11, batch de 16 (4 GPUs × 4) sobre TITAN Xp. Todo el stack original queda registrado en el propio checkpoint (PyTorch 1.6.0, CUDA 10.2, mmcv 1.1.5, mmdetection 2.5.0). No se documenta uso de RLHF, DPO ni técnicas de alineación, algo esperable en un detector. La innovación destacable del espejo no es arquitectónica sino de ingeniería: un entorno reproducible con versiones fijadas (Python 3.10, torch 2.0.1, torchvision 0.15.2, mmcv-full 1.7.2, mmdetection 2.28.2, numpy 1.26.4, opencv-python 4.10.0.84, setuptools 69.5.1, yapf 0.40.1) y una carga segura del checkpoint con `weights_only=True`.
+El entrenamiento se realizo sobre el split de entrenamiento de BDD100K (70.000 imagenes) durante 12 epocas (esquema 1x), con SGD y learning rate 0.02, pasos de decaimiento en las epocas 8 y 11, batch de 16 (4 GPUs x 4 imagenes) y 52.404 iteraciones totales, el 23 de octubre de 2020 sobre GPUs TITAN Xp. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de refinamiento posteriores, algo esperable en un detector de objetos. La innovacion practica del espejo es la fijacion de un entorno moderno que carga los pesos con `torch.load(weights_only=True)` y reproduce exactamente las predicciones del autor original.
 
 ## Capacidades
 
-- Detección de objetos en escenas de conducción sobre las clases de BDD100K (coche, camión, autobús, persona, moto, bicicleta, semáforo, señal de tráfico, etc., según la definición del dataset).
-- Inferencia sobre imagen suelta, carpeta de imágenes, vídeo y webcam mediante `infer.py`.
-- Exportación de detecciones en formato BDD100K (píxeles, `x1 y1 x2 y2`) con `--json detections.json`.
-- Umbral de puntuación configurable (`--score-thr`, por defecto 0,3) y límite de fotogramas en vídeo (`--max-frames N`).
-- Ejecución en CPU y en GPU (entorno CUDA 11.8 disponible, aunque no verificado según la model card).
-- Carga segura del checkpoint: solo tensores y metadatos, sin ejecución de código.
-- No soporta tool calling, agentes, razonamiento multi-paso, ni capacidades multilingües: es un detector puro.
+- Deteccion de objetos en imagenes y video con 10 clases de BDD100K: person, rider, car, bus, truck, bike, motor, traffic light, traffic sign y train.
+- Localizacion con cajas delimitadoras y puntuaciones de confianza por clase.
+- Procesamiento de imagenes individuales, carpetas de imagenes, archivos de video y webcam en directo mediante `infer.py`.
+- Exportacion de resultados en formato BDD100K mediante la opcion `--json`, con umbral de puntuacion configurable (`--score-thr`, por defecto 0.3).
+- Ejecucion en GPU (CUDA 11.8) y en CPU.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, audio o thinking mode: es exclusivamente un modelo de vision para deteccion.
 
 ## Casos de uso
 
-- Baseline de referencia para investigación en detección sobre BDD100K: permite reproducir exactamente las predicciones de 2020 (IoU 1,0000 frente a las cajas de los autores) y comparar de forma justa con detectores nuevos bajo el mismo protocolo de evaluación.
-- Análisis de escenas de conducción en vídeo: `infer.py` acepta un fichero de vídeo y genera cajas por fotograma con umbral configurable, útil para prototipos de percepción en vehículos autónomos o para anotación asistida.
-- Anotación asistida y pre-etiquetado: las detecciones exportadas en formato BDD100K (`--json`) pueden servir como propuestas iniciales para un pipeline de etiquetado humano, reduciendo el coste de anotar nuevas imágenes de conducción.
-- Docencia y reproducción de pipelines mmdetection 2.x: el repo incluye un entorno fijado que arranca hoy, lo que lo convierte en material práctico para enseñar el flujo de trabajo de mmdetection clásico (config, checkpoint, inferencia, exportación).
-- Validación de infraestructura de despliegue: al ser un modelo pequeño (≈45 M de parámetros, repo de 0,7 GB) y con script de inferencia incluido, sirve para probar pipelines de CPU/GPU, contenedores o integraciones de Hugging Face Hub antes de pasar a modelos mayores.
-- Análisis retrospectivo de datasets: comparar detecciones del baseline con anotaciones ground truth o con modelos posteriores para estudiar la evolución de la dificultad de BDD100K (noche, condiciones adversas) a lo largo del tiempo.
-- Demostración interactiva con webcam: el modo `0 --show` permite una demo en vivo de detección de escenas de calle, aunque la model card advierte que esa ruta no se probó con una cámara real.
+- Analisis de video de trafico: procesar grabaciones de camaras de vigilancia o dashcams para extraer trayectorias y conteos de vehiculos, peatones y ciclistas, aprovechando que el modelo acepta directamente archivos de video con `infer.py`.
+- Linea base academica en investigacion de deteccion: reproducir el benchmark BDD100K con un entorno fijado y pesos verificados por SHA-256, lo que permite comparaciones justas con nuevos metodos.
+- Preetiquetado de datasets de conduccion: generar cajas candidatas sobre imagenes nuevas para acelerar el etiquetado humano, con exportacion en formato BDD100K.
+- Prototipado de sistemas ADAS: detectar peatones, vehiculos y senales en imagenes de camara frontal como componente inicial de un pipeline de asistencia a la conduccion.
+- Auditoria y validacion de checkpoints: comprobar que una reimplementacion o un nuevo entorno produce las mismas 679 cajas y puntuaciones que las predicciones originales del autor.
+- Educacion y docencia en vision por computador: disponer de un detector de dos etapas completo, con configuracion y script de inferencia, para ensenar el funcionamiento de Faster R-CNN y PAFPN.
+- Demostraciones en tiempo real: ejecutar sobre webcam (`python infer.py 0 --show`) para visualizar detecciones en directo con una latencia de 0.05 s por imagen en una RTX 4070 SUPER.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) sobre el split de validación de BDD100K, tarea object-detection:
+Resultados declarados por el autor del modelo sobre el split de validacion de BDD100K (no verificados de forma independiente; `verified: false` en el model-index). Box AP en porcentaje:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| mAP@50:95 (val) | 29,6 |
-| mAP@50 (val) | 54,7 |
-| mAP@75 (val) | 27,5 |
+| AP (mAP@50:95) | 29.6 |
+| AP50 | 54.7 |
+| AP75 | 27.5 |
+| APs (objetos pequenos) | 13.3 |
+| APm (objetos medianos) | 35.0 |
+| APl (objetos grandes) | 50.4 |
 
-No se han publicado en la información disponible resultados adicionales (por clase, por condiciones meteorológicas, latencia o throughput) ni comparaciones numéricas con otros modelos.
+Desglose por clase (AP):
+
+| Clase | AP |
+|---|---|
+| person | 32.5 |
+| rider | 23.1 |
+| car | 47.7 |
+| bus | 45.2 |
+| truck | 43.2 |
+| bike | 23.8 |
+| motor | 21.6 |
+| traffic light | 22.6 |
+| traffic sign | 36.0 |
+| train | 0.0 |
+
+No se han publicado en la informacion disponible resultados de benchmarks de otros modelos comparados en la misma tabla; los anteriores son los unicos datos numericos aportados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ≈45 M de parámetros y backbone ResNet-50, el checkpoint en FP32 ocupa del orden de 180 MB, por lo que la inferencia cabe holgadamente en GPUs de consumo y en CPU.
-- GPU recomendadas: no se especifican; el entrenamiento original usó TITAN Xp. Cualquier GPU moderna con soporte CUDA 11.8 debería ser suficiente, aunque el entorno CUDA no está verificado según la model card (solo se ha verificado el entorno de CPU).
-- Cabe en GPU de consumo: sí, por tamaño de modelo; no se detalla una lista concreta de modelos probados.
-- Opciones de despliegue: script `infer.py` incluido en el repo; entorno mmdetection 2.28.2 con mmcv-full 1.7.2; requisitos separados para CPU (`env/requirements-cpu.txt`) y CUDA 11.8 (`env/requirements-cu118.txt`). No se documenta integración con vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de este tipo).
-- Latencia y throughput: no disponibles. La model card solo indica que la verificación se realizó en CPU y que el entorno CUDA aún no se ha ejecutado.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 44,99 millones de parametros en precision FP32 los pesos ocupan aproximadamente 0,18 GB, por lo que la VRAM necesaria es modesta y dominada por las activaciones de imagen (entrada 1333 x 800).
+- GPU recomendadas: el autor verifica el funcionamiento en una RTX 4070 SUPER (CUDA 11.8, TF32 desactivado); cualquier GPU NVIDIA con soporte CUDA 11.8 deberia servir. El entrenamiento original uso TITAN Xp.
+- Cabe en GPU de consumo: si, dado el reducido numero de parametros; se ha probado en una RTX 4070 SUPER.
+- Opciones de despliegue: entorno Python 3.10 con `uv`, PyTorch 2.0.1, mmcv-full 1.7.2 y mmdetection 2.28.2 (requirements-cu118.txt para GPU o requirements-cpu.txt para CPU); inferencia mediante `infer.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 0.05 s por imagen en una RTX 4070 SUPER y 1.9 s por imagen en CPU con 8 hilos (datos del autor).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros detectores sobre BDD100K (parámetros, contexto, rendimiento, licencia) para establecer una comparativa numérica fiable. Cualquier comparación con alternativas como otros baselines de BDD100K o detectores más recientes requeriría datos que no están disponibles en esta ficha.
+No se dispone en la informacion proporcionada de datos de rendimiento de otros detectores sobre BDD100K que permitan una comparacion numerica fiable, por lo que la comparativa se limita a caracteristicas estructurales.
 
-| Modelo | Parámetros | mAP@50:95 (BDD100K val) | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Este modelo (Faster R-CNN R50-PAFPN 1x) | 44.987.906 | 29,6 (declarado, no verificado) | BDD100K | Hugging Face (espejo) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto/entrada | mAP BDD100K val | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Faster R-CNN R50-PAFPN 1x) | 44.987.906 | imagen 1333 x 800 | 29.6 (AP) | bdd100k (solo investigacion/educacion) | Hugging Face, mmdetection |
+| Otros detectores de la familia BDD100K (p. ej. variantes YOLO o RetinaNet) | no disponible | no disponible | no disponible | depende del modelo | no disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado: 29,6 mAP@50:95 es un resultado de línea base de 2020, no apto como detector de producción para conducción autónoma real sin un modelo muy superior.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no deben citarse como cifras auditadas.
-- Entorno frágil: requiere mmdetection 2.x (no 3.x) y versiones muy concretas de torch, mmcv y setuptools; usar un entorno existente puede degradar paquetes. La ruta CUDA 11.8 no está verificada, solo la de CPU.
-- La ruta de webcam no se probó con una cámara real.
-- Licencia BDD100K (`license: other`): es imprescindible revisar `LICENSE.txt` antes de cualquier uso comercial; las condiciones del dataset BDD100K pueden restringir el uso de los pesos derivados.
-- Riesgo de sesgo y alucinación: como detector entrenado en BDD100K, hereda los sesgos de composición del dataset (geografía, condiciones de iluminación, clases sobrerrepresentadas) y puede producir falsos positivos o cajas mal calibradas en escenas fuera de distribución; no hay evaluación de calibración ni de robustez documentada.
-- Sin soporte lingüístico ni de texto: no es un modelo conversacional, no procesa prompts ni contexto textual.
-- No hay información sobre cuantizaciones, latencia ni throughput, lo que dificulta planificar despliegues con requisitos estrictos de tiempo real.
-- El espejo no está verificado en GPU; para producción conviene validar el entorno y las predicciones en el hardware objetivo.
+- Licencia restrictiva: la licencia BDD100K permite unicamente uso educativo, de investigacion y sin animo de lucro; el uso comercial no esta permitido sin autorizacion adicional.
+- Rendimiento bajo en objetos pequenos (APs 13.3) y practicamente nulo en la clase train (AP 0.0), lo que limita su uso en escenarios con trenes o elementos de trafico lejanos.
+- Solo 10 clases: no detecta otras categorias (por ejemplo, animales, obstaculos no catalogados o senalizacion especifica de pais) fuera del conjunto BDD100K.
+- Sesgo de dominio: entrenado con imagenes de conduccion de BDD100K, por lo que su rendimiento puede degradarse en condiciones de iluminacion, clima o geografia distintas a las del dataset.
+- Riesgo de falsos positivos y negativos inherente a un detector de dos etapas con umbral bajo (0.05 en test); en produccion conviene ajustar `--score-thr`.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni razonamiento, y no debe evaluarse con benchmarks de NLP.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false`).
+- El checkpoint original data de 2020 y requiere un entorno fijado; versiones mas recientes de mmdetection pueden no cargar la configuracion sin adaptaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x
-- Licencia (LICENSE.txt del repo): https://huggingface.co/dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x/blob/main/LICENSE.txt
-- Dataset referenciado: https://huggingface.co/datasets/dronefreak/BDD100K
-- Póster de la demo: https://huggingface.co/dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x/resolve/main/assets/demo_banner_poster.jpg
-- Vídeo de la demo: https://huggingface.co/dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x/resolve/main/assets/demo_banner.mp4
-- Repositorio de mmdetection: no disponible en la información proporcionada
-- Paper de Faster R-CNN: no disponible en la información proporcionada
-- Paper de BDD100K: no disponible en la información proporcionada
+- Licencia (LICENSE.txt): https://huggingface.co/dronefreak/bdd100k-mmdet-faster-rcnn-r50-pafpn-1x/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Repositorio original del benchmark (servidor de Berkeley, deprecado): http://128.32.162.150/bdd100k/models/deprecated/detection/
+- Paper BDD100K (CVPR 2020): https://arxiv.org/abs/1805.04687
+- Repositorio mmdetection: https://github.com/open-mmlab/mmdetection

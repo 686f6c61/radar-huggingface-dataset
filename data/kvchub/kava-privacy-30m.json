@@ -126,19 +126,19 @@
       "task": "Multilingual PII Redaction (36 Languages, 30 Entities)",
       "dataset": "Kava-Privacy-30M-Dataset (test)",
       "metric": "Exact Span F1",
-      "value": 0.9146
+      "value": 0.9094
     },
     {
       "task": "Multilingual PII Redaction (36 Languages, 30 Entities)",
       "dataset": "Kava-Privacy-30M-Dataset (test)",
       "metric": "Exact Span Precision",
-      "value": 0.8952
+      "value": 0.8956
     },
     {
       "task": "Multilingual PII Redaction (36 Languages, 30 Entities)",
       "dataset": "Kava-Privacy-30M-Dataset (test)",
       "metric": "Exact Span Recall",
-      "value": 0.9348
+      "value": 0.9236
     }
   ],
   "sources": []

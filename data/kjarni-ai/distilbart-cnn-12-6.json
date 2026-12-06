@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/distilbart-cnn-12-6",
   "created_at": "2025-10-20T21:09:37.000Z",
-  "updated_at": "2026-11-28T13:32:18.000Z",
+  "updated_at": "2026-12-05T15:33:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "summarization",

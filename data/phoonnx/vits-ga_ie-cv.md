@@ -2,49 +2,49 @@
 
 ## Resumen
 
-vits-ga_ie-cv es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo está entrenado específicamente para irlandés (código ISO `ga`, variante `ga-IE`) y su origen es el conjunto de datos Common Voice, según se desprende de la nomenclatura `cv` del identificador. Resuelve el problema de generar voz sintética natural en una lengua minoritaria con escasa cobertura en sistemas TTS comerciales.
+vits-ga_ie-cv es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo esta entrenado especificamente para irlandes (ga-IE) y su origen es el conjunto de datos Common Voice, segun se desprende de la nomenclatura "cv" del identificador. Resuelve el problema de generar audio inteligible en una lengua minoritaria con pocos recursos, un caso donde la mayoria de sistemas TTS comerciales no ofrecen cobertura.
 
-La relevancia actual del modelo es doble. Por un lado, cubre una lengua celta con recursos limitados, lo que lo hace útil para proyectos de preservación lingüística, accesibilidad y aplicaciones de voz en irlandés. Por otro lado, su empaquetado en formato ONNX a través de phoonnx facilita el despliegue en entornos Python y en el asistente de voz OVOS sin depender del framework original de Coqui, lo que simplifica la integración en producción.
+La relevancia actual del modelo es doble. Por un lado, democratiza la sintesis de voz en irlandes dentro de ecosistemas open source como OVOS, el asistente de voz abierto. Por otro, su empaquetado en ONNX elimina la dependencia del framework original de Coqui TTS, lo que simplifica el despliegue en entornos ligeros y en produccion.
 
-El repositorio es de pequeño tamaño (aproximadamente 0,1 GB) y el modelo se distribuye con pesos ONNX. No se dispone de datos sobre el número de parámetros, la longitud de contexto (no aplica en TTS) ni el volumen exacto de datos de entrenamiento en la información proporcionada.
+Se trata de un modelo de sintesis end-to-end de tamano reducido (el repositorio completo ocupa 0,1 GB), con entrada basada en grafemas y licencia BSD-3-Clause, lo que permite uso comercial sin restricciones significativas. No es un modelo de lenguaje: no genera texto, razona ni responde a instrucciones; su unica funcion es convertir texto en audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS) |
+| Arquitectura | VITS (end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada por caracteres) |
-| Tipos de cuantizacion | no disponible (pesos ONNX empaquetados) |
-| Idiomas soportados | irlandés (`ga`, `ga-IE`) |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | irlandes (ga-IE) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (libreria phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas GAN. VITS produce audio de forma directa a partir del texto sin necesidad de un vocoder externo, lo que reduce la latencia y simplifica el pipeline de inferencia.
+VITS es una arquitectura de sintesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un vocoder neuronal en un unico modelo entrenado de forma adversarial condicionada. Esta disenada para generar audio de forma directa a partir de texto sin necesidad de un vocoder separado, lo que reduce la latencia y simplifica el pipeline.
 
-El modelo fue entrenado por Coqui y publicado en el release v0.8.0 de su repositorio TTS. Según la model card, los datos de entrenamiento provienen de Common Voice (indicado por el sufijo `cv`), aunque no se especifica el número de horas, el número de hablantes ni la composición exacta del dataset. La entrada de texto se realiza a nivel de caracteres (graphemes), gestionada por el fonemizador `GraphemePhonemizer` de la librería scriptconv, que normaliza el texto y lo convierte en la secuencia de entrada del modelo. No se documenta el uso de RLHF, DPO ni técnicas de alineación adicionales.
+El modelo se entreno sobre el corpus Common Voice en irlandes, segun indica la nomenclatura "cv" y la referencia explicita en la model card. No se dispone de informacion sobre el numero de horas de audio, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino adicional. El front-end de texto utiliza `GraphemePhonemizer` de la libreria scriptconv, lo que significa que la entrada se procesa a nivel de grafema, sin conversion fonetica explicita; esto es habitual en lenguas con ortografia relativamente transparente como el irlandes, aunque puede afectar a la precision en palabras irregulares.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en irlandés a partir de texto escrito.
-- Generación de audio en formato WAV mediante la API de phoonnx (`synthesize_wav`).
-- Entrada basada en caracteres (graphemes) con normalización de texto previa mediante scriptconv.
-- Integración como plugin de TTS en el asistente de voz OVOS (`ovos-tts-plugin-phoonnx`).
-- Gestión de voces mediante `TTSModelManager`, con carga y fusión de voces por defecto.
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni modo thinking; es un modelo exclusivamente TTS.
+- Sintesis de voz a partir de texto en irlandes (ga-IE) con salida en formato WAV.
+- Procesamiento de entrada a nivel de grafemas mediante `GraphemePhonemizer` de scriptconv.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia en ONNX, lo que permite ejecucion en CPU sin GPU dedicada.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio de entrada.
+- Capacidad multilingue limitada exclusivamente al irlandes.
 
 ## Casos de uso
 
-- Accesibilidad en irlandés: convertir texto de interfaces, documentos o webs a voz para usuarios con discapacidad visual o dificultades de lectura, aprovechando que el modelo está entrenado específicamente en `ga-IE`.
-- Asistentes de voz domésticos: integración en OVOS mediante el plugin `ovos-tts-plugin-phoonnx` para respuestas habladas en irlandés, configurando la voz `coqui/ga-cv-vits` en `mycroft.conf`.
-- Preservación y promoción lingüística: generación de audiolibros, materiales educativos o contenido divulgativo en irlandés para escuelas y organismos de normalización lingüística.
-- Lectura de noticias y boletines: conversión automática de artículos o comunicados en irlandés a audio para podcasts o servicios de información.
-- Sistemas de anuncios públicos: síntesis de mensajes en transporte, aeropuertos o edificios públicos donde se requiera cobertura del irlandés.
-- Prototipado de aplicaciones de voz: al ser un modelo pequeño (repo de ~0,1 GB) y en ONNX, permite iterar rápidamente en demos y MVPs sin infraestructura pesada.
-- Investigación en TTS para lenguas minoritarias: servir como baseline o punto de partida para fine-tuning o comparación con otros sistemas en irlandés.
+- Asistentes de voz en irlandes: integracion en OVOS mediante el plugin oficial para dotar de respuesta hablada a un asistente domestico en esta lengua, aprovechando que el modelo esta disenado para ese ecosistema concreto.
+- Accesibilidad para hablantes de irlandes: lectura en voz alta de documentos, articulos o correos para personas con discapacidad visual, dado que el modelo funciona en CPU y puede desplegarse localmente sin conexion.
+- Aplicaciones educativas de aprendizaje de idiomas: generacion de audio de pronunciacion para materiales didacticos de irlandes, con la ventaja de que la licencia BSD-3-Clause permite su inclusion en productos comerciales educativos.
+- Locucion automatizada de contenido web: sintesis de noticias o boletines en irlandes para sitios institucionales o medios de comunicacion que necesiten versiones en audio sin contratar locutores.
+- Prototipado de interfaces conversacionales: desarrollo de demos y pruebas de concepto de IVR o chatbots de voz en irlandes, gracias al reducido tamano del modelo (0,1 GB) y a su empaquetado ONNX.
+- Investigacion en TTS de bajos recursos: uso como linea base para experimentos de sintesis en lenguas minoritarias, comparando el enfoque basado en grafemas con alternativas foneticas.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repositorio (~0,1 GB) se trata de un modelo ligero que probablemente cabe en GPU de gama baja, pero no se confirma.
+- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0,1 GB, es probable que funcione en CPU sin GPU, aunque no se confirma en la documentacion.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño reducido sugiere que podría ejecutarse en GPUs de consumo e incluso en CPU, pero no se aportan datos oficiales.
-- Opciones de despliegue: phoonnx (Python, con soporte ONNX) y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS de este tipo.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada, pero el tamano del repositorio sugiere que cabria en cualquier GPU moderna; se desconoce si el modelo esta optimizado para aceleracion por GPU.
+- Opciones de despliegue: libreria phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto/entrada |
 |---|---|---|---|---|---|
-| vits-ga_ie-cv (este) | VITS | Irlandés (`ga-IE`) | BSD-3-Clause | ONNX | Hugging Face (Phoonnx) |
-| Coqui TTS VITS original (`tts_models--ga--cv--vits`) | VITS | Irlandés (`ga-IE`) | BSD-3-Clause | Checkpoint Coqui | GitHub releases de Coqui |
-| Otros modelos VITS de la colección Phoonnx | VITS | Diversos idiomas | BSD-3-Clause (según modelo) | ONNX | Hugging Face (Phoonnx) |
+| vits-ga_ie-cv (Phoonnx) | VITS | ga-IE | BSD-3-Clause | ONNX | Grafemas |
+| tts_models--ga--cv--vits (Coqui original) | VITS | ga-IE | BSD-3-Clause | Checkpoint Coqui | Grafemas |
+| Otros modelos VITS de la coleccion Phoonnx | VITS | Multiples | BSD-3-Clause | ONNX | Grafemas |
 
-No se dispone de datos de rendimiento comparativo (MOS, WER, latencia) entre estos modelos en la información proporcionada.
+La comparativa mas directa es con el modelo original de Coqui del que deriva: comparten arquitectura, datos y licencia, pero el empaquetado de Phoonnx anade compatibilidad ONNX y un front-end de texto especifico. No se dispone de datos de rendimiento comparativo entre ambos ni con alternativas de otros proveedores para irlandes.
 
 ## Limitaciones y advertencias
 
-- Solo soporta irlandés (`ga-IE`); no es multilingüe y no debe usarse con texto en otros idiomas.
-- Es un modelo exclusivamente TTS: no realiza comprensión, razonamiento ni generación de texto.
-- La entrada se procesa a nivel de caracteres con fonemización basada en graphemes, lo que puede producir errores de pronunciación en palabras irlandesas con ortografía irregular o préstamos.
-- No se documentan sesgos específicos, pero al entrenarse con Common Voice puede heredar sesgos de acento, género y distribución de hablantes del corpus.
-- Riesgo de artefactos o alucinaciones acústicas en entradas atípicas (números, siglas, texto muy corto o muy largo), habitual en modelos VITS.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar las condiciones del corpus Common Voice y del modelo original de Coqui antes de un despliegue en producción.
-- No se especifican límites de longitud de entrada ni de contexto; conviene fragmentar textos largos en frases.
-- El modelo tiene muy poca adopción (27 descargas, 0 likes en el momento de la consulta), por lo que la validación comunitaria es escasa.
+- Cobertura limitada a un unico idioma (irlandes); no es util para otras lenguas.
+- Entrada basada en grafemas: palabras con ortografia irregular pueden pronunciarse de forma incorrecta al no existir conversion fonetica.
+- No se han publicado metricas de calidad (MOS, WER) ni benchmarks, por lo que la calidad real del audio no esta cuantificada.
+- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar artefactos o entonaciones anomalas en textos fuera de dominio.
+- Sesgos potenciales derivados del corpus Common Voice: la representacion de acentos y registros depende de la composicion de los hablantes del dataset, no documentada.
+- Licencia BSD-3-Clause: permite uso comercial, pero requiere mantener el aviso de copyright y la clausula de exencion de responsabilidad.
+- No apto para tareas de generacion de texto, razonamiento o comprension del lenguaje; su unico proposito es la sintesis de voz.
+- Dependencia de la libreria phoonnx (en version pre-release) y de scriptconv para el front-end de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ga_ie-cv
-- Modelo original de Coqui (release v0.8.0): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--ga--cv--vits.zip
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Modelo original de Coqui (descarga): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--ga--cv--vits.zip
 - Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

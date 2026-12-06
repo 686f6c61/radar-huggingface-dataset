@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "liodon-ai/Qwen3-ASR-1.7B-hf-orze-FP8",
+  "slug": "liodon-ai-qwen3-asr-1-7b-hf-orze-fp8",
+  "author": "liodon-ai",
+  "url": "https://huggingface.co/liodon-ai/Qwen3-ASR-1.7B-hf-orze-FP8",
+  "created_at": "2026-12-06T06:03:21.000Z",
+  "updated_at": "2026-12-06T06:15:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_asr",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2350168064,
+  "parameters_human": "2.35B",
+  "storage_bytes": 2680347868,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

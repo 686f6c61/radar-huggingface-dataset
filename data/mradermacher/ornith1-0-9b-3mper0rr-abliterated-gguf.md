@@ -2,110 +2,101 @@
 
 ## Resumen
 
-Ornith1.0-9B-3MPER0RR-abliterated-GGUF es el conjunto de cuantizaciones GGUF publicadas por mradermacher sobre el modelo 3MPER0RR/Ornith1.0-9B-3MPER0RR-abliterated, una variante del modelo Ornith-1.0-9B (ornith-ai) a la que se le ha aplicado una técnica de *abliteration* o ablación direccional para eliminar el comportamiento de rechazo (*refusal*) de los pesos. El resultado es un modelo conversacional de 8.953.803.264 parámetros (aproximadamente 8,95 mil millones) que responde a peticiones que un modelo alineado convencional rechazaría.
+Ornith1.0-9B-3MPER0RR-abliterated-GGUF es la distribucion en formato GGUF del modelo Ornith1.0-9B-3MPER0RR-abliterated, publicada por el cuantizador mradermacher. El modelo original, desarrollado por el usuario 3MPER0RR, es un transformer causal de 8.953.803.264 parametros (aproximadamente 9B) orientado a generacion de texto conversacional. La version "abliterated" indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones, que elimina o atenua la tendencia del modelo a negarse a responder determinadas peticiones.
 
-El repositorio no contiene pesos originales en safetensors, sino únicamente ficheros GGUF generados con llama.cpp en 12 tipos de cuantización distintos, desde Q2_K (3,9 GB) hasta F16 (18,0 GB), además de una variante con cuantización ponderada por matriz de importancia (imatrix) publicada en un repositorio aparte. Los metadatos declaran licencia MIT, idioma inglés y uso conversacional, lo que lo sitúa en la categoría de modelos de 9B ejecutables en una única GPU de consumo.
+Esta ficha cubre exclusivamente el repositorio GGUF, que ofrece 12 variantes de cuantizacion estatica (desde Q2_K hasta f16) generadas con llama.cpp. El objetivo del repositorio es facilitar el despliegue local del modelo en hardware de consumo mediante llama.cpp, Ollama o cualquier runtime compatible con GGUF. La licencia es MIT tanto para el modelo base como para esta distribucion.
 
-Su relevancia es doble: por un lado, ofrece un modelo de ~9B en formato GGUF listo para llama.cpp, Ollama o LM Studio con requisitos de hardware modestos; por otro, al tratarse de una variante sin rechazos, es material habitual para investigación en seguridad (red teaming, evaluación de clasificadores, estudio de direcciones de rechazo) y para generar datos sintéticos que alimenten filtros de seguridad. Para producción en aplicaciones de cara al usuario final presenta riesgos evidentes que se detallan más abajo.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de ~9B parametros en GPUs de consumo con cuantizaciones Q4 que ocupan entre 5,5 y 5,7 GB. No obstante, la informacion tecnica disponible es limitada: el repositorio no incluye model card detallada del modelo original, no documenta la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card del repositorio GGUF no documenta la arquitectura del modelo base; solo se indica que deriva de 3MPER0RR/Ornith1.0-9B-3MPER0RR-abliterated) |
-| Parametros totales | 8.953.803.264 (~8,95B), dato real de safetensors del modelo base |
-| Parametros activos | No aplica (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; existe ademas una variante imatrix en repositorio separado |
-| Idiomas soportados | Ingles (declarado en la model card) |
+| Arquitectura | Transformer causal (segun tags de transformers; detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (un fichero por cuantizacion); el modelo base se distribuye en safetensors/Transformers |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada: la model card del repositorio GGUF es una plantilla de cuantizacion de mradermacher e incluye unicamente los metadatos de conversion (`convert_type: hf`, `output_tensor_quantised: 1`, `quantize_version: 2`) y la lista de ficheros generados. No se detallan numero de tokens de entrenamiento, composicion del dataset ni si hubo fases de RLHF, DPO o ajuste por preferencias.
+El modelo base es un transformer causal de ~8,95B parametros, segun el recuento de safetensors del repositorio original. No se dispone de informacion publica sobre el numero de capas, dimensiones ocultas, mecanismo de atencion, numero de cabezas ni si emplea alguna variante arquitectonica especifica (GQA, atencion lineal, SSM hibrido, etc.). Tampoco se documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF, DPO o instruction tuning.
 
-La innovacion tecnica documentada es la *abliteration*: una ablacion direccional aplicada sobre los pesos del modelo alineado para suprimir la direccion de activacion asociada al rechazo, de modo que el modelo deja de negarse a responder. Este proceso se aplica antes de la cuantizacion; las cuantizaciones de este repositorio son "static quants" (sin imatrix) generadas con llama.cpp a partir del modelo ya ablacionado, mientras que las versiones ponderadas por importancia se publican en `mradermacher/Ornith1.0-9B-3MPER0RR-abliterated-i1-GGUF`. No hay informacion sobre el impacto de la ablacion en las capacidades del modelo (degradacion de razonamiento, codigo o coherencia), ni evaluaciones publicadas al respecto.
+La unica innovacion tecnica documentada es la ablacion de rechazo ("abliteration") aplicada en el modelo base: una modificacion de las direcciones de activacion asociadas a respuestas de rechazo, que reduce la probabilidad de que el modelo se niegue a responder. Esta tecnica no cambia la arquitectura ni el tamano del modelo, pero altera su comportamiento en materia de seguridad y alineamiento. El repositorio GGUF es una conversion directa del modelo base mediante llama.cpp, sin entrenamiento adicional; los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte multi-turno (tag `conversational`).
-- Respuesta a peticiones que modelos alineados rechazan, al haberse eliminado el comportamiento de rechazo mediante ablacion direccional.
-- Escritura creativa y de ficcion sin filtros de contenido, incluyendo tematicas sensibles.
-- Ejecucion local offline en CPU y GPU mediante llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python).
-- Base para *fine-tuning* posterior: al estar en licencia MIT y disponible en F16, puede servir como punto de partida para ajuste especifico.
-- Generacion de datos sinteticos para entrenamiento de clasificadores de seguridad y filtros de contenido.
-- No hay evidencia en la informacion disponible de soporte de *tool calling*, modo *thinking*, vision, audio ni capacidades de agente multi-paso.
+- Generacion de texto conversacional en ingles (unico idioma declarado).
+- Conversaciones multi-turno (tag `conversational`).
+- Inferencia compatible con text-generation-inference y endpoints compatibles.
+- Modelo text-only: no procesa imagenes, audio ni otros modalidades.
+- La ablacion de rechazo reduce las negativas a responder, lo que amplia el rango de peticiones que el modelo atendera.
+- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso agentico.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- **Investigacion en seguridad y red teaming**: el modelo permite generar respuestas que un modelo alineado bloquearia, lo que facilita la construccion de conjuntos de evaluacion adversariales y la medicion de la robustez de clasificadores de contenido propios.
-- **Generacion de datos sinteticos para filtros de seguridad**: se puede usar para producir pares pregunta-respuesta etiquetados como no seguros y entrenar o validar un moderador; el formato GGUF permite ejecutarlo en local sin enviar prompts sensibles a APIs externas.
-- **Estudio de la ablacion direccional**: al existir variantes con y sin ablacion del mismo modelo base (Ornith-1.0-9B y la version abliterated), sirve para comparar activaciones y medir que capacidades se degradan al eliminar la direccion de rechazo.
-- **Escritura de ficcion y contenido creativo sin restricciones**: para autores que necesitan narrativa con violencia, contenido adulto o tematicas delicadas, el modelo no interrumpe la generacion con negativas; con Q5_K_M (6,6 GB) cabe en GPU de 8-12 GB.
-- **Asistente local de escritorio en inglés**: integrado via llama-cpp-python o LM Studio en una aplicacion de escritorio, funciona sin conexion y sin coste por token, adecuado para procesamiento de texto ofimatico, resumenes y reescritura.
-- **Prototipado rapido de producto conversacional**: la licencia MIT y los ficheros GGUF de 5,7 GB (Q4_K_M) permiten levantar un endpoint compatible con OpenAI en minutos para validar una experiencia de chat antes de invertir en un modelo mayor.
-- **Ajuste fino sobre dominio propio**: partir del F16 (18 GB) o Q8_0 (9,6 GB) para LoRA/QLoRA sobre jerga tecnica o de nicho, aprovechando que la licencia no impone restricciones de uso comercial.
+- Despliegue local en estaciones de trabajo: con la cuantizacion Q4_K_M (5,7 GB) el modelo cabe en GPUs de consumo de 8 GB o mas, lo que permite ejecutar un asistente conversacional completamente offline sin depender de APIs externas.
+- Prototipado de chatbots en ingles: el tag `conversational` y la compatibilidad con text-generation-inference permiten montar un servidor de chat rapido para pruebas de producto o demos internas.
+- Generacion de texto creativo sin restricciones de rechazo: la version abliterated resulta adecuada para experimentos de escritura de ficcion, guiones o narrativa donde el modelo original podria negarse a abordar ciertos temas.
+- Investigacion sobre alineamiento y seguridad: el modelo sirve como objeto de estudio para comparar el comportamiento de un modelo abliterated frente a su version original, midiendo la tasa de rechazos y la calidad de las respuestas.
+- Evaluacion de cuantizaciones: el repositorio ofrece 12 variantes, lo que permite medir el impacto de la cuantizacion en la perplejidad y la calidad de generacion sobre un mismo modelo base.
+- Integracion en pipelines de generacion de texto por lotes: con llama.cpp o vLLM (si soporta el formato) se puede procesar grandes volumenes de texto en ingles en hardware modesto, aprovechando el bajo coste de la cuantizacion Q4.
+- Fine-tuning ligero sobre la version f16: la cuantizacion f16 (18 GB) conserva la precision original y puede servir como punto de partida para ajustes posteriores con LoRA antes de recuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, y el autor del modelo base no aparece citado con evaluaciones en los resultados de busqueda consultados. Tampoco hay datos de latencia ni de throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (pesos + cache KV, valores orientativos a partir del tamano de fichero):
-
-| Cuantizacion | Tamano en disco | VRAM minima practica | Notas |
-|---|---:|---:|---|
-| Q2_K | 3,9 GB | ~6 GB | Perdida de calidad apreciable |
-| Q3_K_S / Q3_K_M / Q3_K_L | 4,4 / 4,7 / 5,0 GB | ~6-8 GB | Q3_K_M marcada por el autor como "lower quality" |
-| IQ4_XS | 5,3 GB | ~7-8 GB | Mejor relacion calidad/tamano que Q3 |
-| Q4_K_S / Q4_K_M | 5,5 / 5,7 GB | ~8 GB | Recomendadas por el autor ("fast, recommended") |
-| Q5_K_S / Q5_K_M | 6,4 / 6,6 GB | ~9-10 GB | |
-| Q6_K | 7,5 GB | ~10-12 GB | "very good quality" segun el autor |
-| Q8_0 | 9,6 GB | ~12-14 GB | "fast, best quality" |
-| F16 | 18,0 GB | ~22-24 GB | "overkill" segun el autor |
-
-- **GPU recomendadas**: RTX 4090 (24 GB) para F16 o Q8_0 con contexto amplio; RTX 4080 / 4070 Ti Super (16 GB) para Q8_0 o Q6_K; RTX 4060 Ti 16 GB, RTX 4070 (12 GB) y RTX 3060 12 GB para Q5_K_M o Q6_K; GPUs de 8 GB (RTX 3070, RTX 4060) para Q4_K_M. En el segmento profesional, A100 40/80 GB y H100 permiten F16 con contexto largo y varios usuarios concurrentes, aunque estan sobredimensionadas para un modelo de 9B.
-- **Cabe en GPU de consumo**: si, en toda la gama desde 8 GB con Q4_K_M. Con 6 GB (GTX 1660 Ti, RTX 2060) solo son viables Q2_K o Q3_K_S y con contexto corto.
-- **Opciones de despliegue**: llama.cpp (referencia para estos ficheros), Ollama y LM Studio (importando el GGUF), llama-cpp-python para integracion en Python, text-generation-webui, koboldcpp. vLLM soporta GGUF de forma experimental; TGI no soporta GGUF, por lo que requeriria el modelo base en safetensors y Transformers.
-- **Latencia y throughput**: no disponible. No hay mediciones publicadas de tokens por segundo para ninguna de las cuantizaciones.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~3,9 GB
+  - Q3_K_M: ~4,7 GB
+  - IQ4_XS: ~5,3 GB
+  - Q4_K_M: ~5,7 GB
+  - Q5_K_M: ~6,6 GB
+  - Q6_K: ~7,5 GB
+  - Q8_0: ~9,6 GB
+  - f16: ~18,0 GB
+- GPU recomendadas: RTX 3060 12 GB o RTX 4060 Ti 16 GB para cuantizaciones Q4-Q6; RTX 4090 24 GB para Q8_0 o f16; A100 40/80 GB o H100 para despliegues de alta concurrencia en f16.
+- Cabe en GPU de consumo: si, desde una RTX 3060 8 GB con Q4_K_S/Q4_K_M, o incluso GPUs de 6 GB con Q3_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (con backend compatible), y cualquier runtime que acepte GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Ornith1.0-9B-3MPER0RR-abliterated (este) | ~8,95B | No disponible | MIT | GGUF (12 cuantizaciones) | Variante sin rechazos; sin benchmarks publicados |
-| Ornith-1.0-9B (modelo upstream) | ~9B | No disponible | No disponible en la informacion | Transformers | Version alineada de la que deriva; permite comparar el efecto de la ablacion |
-| Llama 3.1 8B Instruct | ~8,03B | 128K | Llama 3.1 Community License | Safetensors, GGUF | Referencia de la categoria 8B; alineado y con amplio ecosistema de cuantizaciones |
-| Qwen2.5 7B Instruct | ~7,62B | 128K | Apache 2.0 | Safetensors, GGUF | Alternativa permisiva con soporte multilingue amplio |
-| Gemma 2 9B Instruct | ~9,24B | 8K | Gemma Terms of Use | Safetensors, GGUF | Tamano casi identico; contexto mas corto y licencia con restricciones de uso |
+|---|---|---|---|---|---|
+| Ornith1.0-9B-3MPER0RR-abliterated-GGUF | ~8,95B | no disponible | MIT | GGUF | Version abliterated, solo ingles |
+| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community | safetensors, GGUF | Referencia de la categoria, multilingue |
+| Mistral 7B Instruct | 7,3B | 32K | Apache 2.0 | safetensors, GGUF | Alternativa con licencia permisiva |
+| Qwen2.5 7B Instruct | 7,6B | 128K | Apache 2.0 | safetensors, GGUF | Multilingue, buen rendimiento en codigo |
 
-No se dispone de comparaciones de rendimiento verificables entre este modelo y las alternativas: al no haber benchmarks publicados del modelo base ni de la variante ablacionada, cualquier afirmacion sobre calidad relativa seria especulativa.
+Nota: la comparativa se basa en caracteristicas publicas de modelos de tamano similar; no se dispone de datos de rendimiento de Ornith1.0-9B para comparar resultados de benchmarks.
 
 ## Limitaciones y advertencias
 
-- **Ausencia de rechazos**: la ablacion direccional elimina el comportamiento de negativa, de modo que el modelo producira contenido dañino si se le solicita. No debe exponerse directamente a usuarios finales sin una capa de moderacion propia (filtro de entrada y de salida).
-- **Riesgo legal y de cumplimiento**: en la UE, su uso en productos de cara al publico puede entrar en conflicto con obligaciones de la Ley de Servicios Digitales o con requisitos de moderacion de contenidos; la licencia MIT no exime de responsabilidad sobre las salidas generadas.
-- **Idioma**: solo se declara ingles. El rendimiento en castellano no esta documentado y, aunque el tokenizador pueda cubrirlo parcialmente, no hay garantias de calidad.
-- **Alucinacion**: no hay datos publicados sobre tasas de alucinacion ni evaluaciones de veracidad; al tratarse de un modelo pequeno (9B) y ablacionado, es esperable una fiabilidad menor en tareas de conocimiento factual, aunque no se ha medido.
-- **Degradacion por ablacion**: la supresion de una direccion de activacion puede afectar a otras capacidades (coherencia, razonamiento, instruction following). No se han publicado evaluaciones que cuantifiquen ese efecto.
-- **Contexto desconocido**: se desconoce la ventana de contexto real; asumir valores altos (32K o mas) sin verificacion puede provocar degradacion silenciosa en conversaciones largas.
-- **Cuantizaciones de baja precision**: Q2_K y Q3_K_M estan marcadas por el propio autor como de menor calidad; para uso en produccion conviene partir de Q4_K_M o superior.
-- **Procedencia**: se trata de una cuantizacion de terceros sobre una ablacion tambien de terceros; no hay garantia de que el proceso se haya validado, ni de que el modelo base no haya sido alterado mas alla de la ablacion.
-- **Sin soporte comercial**: el repositorio lo mantiene un particular (mradermacher) con el respaldo de su empresa nethype GmbH, sin SLA ni canal de soporte.
+- Solo soporta ingles; no se declara capacitad multilingue.
+- No se documenta la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
+- La ablacion de rechazo elimina parte de los mecanismos de seguridad del modelo original: puede generar contenido que el modelo base rechazaria, lo que exige filtros externos en produccion.
+- Riesgo de alucinacion no cuantificado: al no haber benchmarks publicados, no se puede estimar su fiabilidad factua.
+- Sin datos de entrenamiento publicos: se desconoce la composicion del dataset, lo que dificulta evaluar sesgos.
+- El repositorio GGUF no incluye model card tecnica del modelo original; la trazabilidad es limitada.
+- La licencia MIT permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado por un modelo sin alineamiento de seguridad completo.
+- El tamano del repositorio (81,4 GB) implica descargas considerables si se quieren varias cuantizaciones; conviene descargar solo la variante necesaria.
+- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de function calling sin validacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Ornith1.0-9B-3MPER0RR-abliterated-GGUF
-- Modelo base ablacionado: https://huggingface.co/3MPER0RR/Ornith1.0-9B-3MPER0RR-abliterated
-- Cuantizaciones imatrix del mismo modelo: https://huggingface.co/mradermacher/Ornith1.0-9B-3MPER0RR-abliterated-i1-GGUF
-- Pagina de descargas del autor para este modelo: https://hf.tst.eu/model#Ornith1.0-9B-3MPER0RR-abliterated-GGUF
-- Ficha en abliteratedmodels.org: https://www.abliteratedmodels.org/ornith1.0-9b-3mper0rr-abliterated/
-- Indice de modelos ablacionados: https://www.abliteratedmodels.org/
-- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF de referencia (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- nethype GmbH (infraestructura del autor): https://www.nethype.de/
-- Variantes relacionadas de la familia (referencia): https://huggingface.co/mradermacher/Ornith1.5-9B-3MPER0RR-obliterated-i1-GGUF y https://huggingface.co/mradermacher/Ornith-1.0-9B-abliterated-fable-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Ornith1.0-9B-3MPER0RR-abliterated-GGUF
+- Modelo base: https://huggingface.co/3MPER0RR/Ornith1.0-9B-3MPER0RR-abliterated
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Ornith1.0-9B-3MPER0RR-abliterated-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Ornith1.0-9B-3MPER0RR-abliterated-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

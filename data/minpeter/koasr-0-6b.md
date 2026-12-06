@@ -2,98 +2,112 @@
 
 ## Resumen
 
-KoASR-0.6B es un modelo de reconocimiento automatico del habla (ASR) especializado en coreano, desarrollado por el usuario minpeter y publicado bajo el paraguas de la "KoASR Suite", una coleccion de modelos ASR para coreano comercialmente seguros. Se trata de un fine-tuning del modelo base Qwen/Qwen3-ASR-0.6B, sobre el que se ha aplicado una adaptacion en seis dominios del coreano, robustez ante audio telefonico de 8 kHz, sesgo contextual mediante hotwords en el prompt de sistema, replay de ingles y entrenamiento anti-alucinacion en segmentos no hablados.
+koasr-0.6b es un modelo de reconocimiento automático del habla (ASR) especializado en coreano, desarrollado por el usuario independiente minpeter sobre el checkpoint base Qwen/Qwen3-ASR-0.6B. Su propósito es resolver un problema concreto que los ASR generalistas afrontan mal: la transcripción de dictado real por micrófono (AirPods, portátil), con ruido de fondo, cambio de código coreano-inglés y homófonos fonéticos que el modelo base confunde con frecuencia. La versión documentada es la v4.2, publicada en diciembre de 2026.
 
-El modelo resuelve un problema concreto del ecosistema ASR coreano: la mayoria de los corpus y modelos disponibles (AI Hub, CC-BY-NC) no son utilizables en productos comerciales. KoASR-0.6B se distribuye con licencia Apache-2.0 y declara un 0% de datos con restricciones no comerciales, lo que lo hace apto para integracion en produccion sin fricciones legales. Con 782 millones de parametros, se posiciona como una alternativa ligera frente a modelos ASR de mayor tamano.
+El modelo mantiene la arquitectura del Qwen3-ASR original (transformer encoder-decoder para audio) con 782 millones de parámetros totales, pero ha sido afinado con un conjunto de datos propio (minpeter/koasr-wildbench) orientado a escenarios "wild": audio ruidoso, silencios, dictado de desarrollador sin censura y entidades en mayúsculas. La licencia Apache-2.0 y la ausencia declarada de datos con restricciones no comerciales (0 % AI Hub, 0 % CC-BY-NC) lo hacen apto para uso comercial, algo poco habitual en modelos ASR coreanos.
 
-La relevancia actual del modelo radica en su relacion calidad/tamano: segun la model card, con un tercio de los parametros de TeamUNIVA/qwen3_asr_1.7b_ko, obtiene mejores resultados en el benchmark independiente KoASR-WildBench y elimina por completo la alucinacion en silencios (0,0% frente al 18,0% del modelo mayor). El repositorio ocupa 9,4 GB e incluye pesos en formato safetensors.
+Es relevante ahora porque cubre un nicho mal atendido: dictado de voz para desarrolladores en coreano con jerga técnica (LLM, OCR, UI, push), desambiguación de homófonos en micrófono real y transcripción de audio ruidoso con cero alucinación en silencios. El repo incluye pesos en safetensors y variantes GGUF, lo que facilita despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen3-ASR, pipeline qwen3_asr) |
+| Arquitectura | Transformer encoder-decoder ASR (Qwen3-ASR) |
 | Parametros totales | 782.426.112 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Tipos de cuantizacion | GGUF (variantes publicadas en el repo); otras no disponibles |
+| Idiomas soportados | coreano (ko), ingles (en), con cambio de codigo ko↔en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que el modelo deriva de Qwen/Qwen3-ASR-0.6B y se sirve con el pipeline `qwen3_asr` de Hugging Face. El autor describe el proceso de fine-tuning como una adaptacion en seis dominios del coreano, complementada con entrenamiento especifico para robustez ante audio telefonico de 8 kHz, replay de ingles para preservar capacidad bilingue y entrenamiento anti-alucinacion sobre segmentos no hablados mediante la emision de la etiqueta `language None<asr_text>`.
+El modelo parte de Qwen/Qwen3-ASR-0.6B, un ASR basado en transformer encoder-decoder con 782 millones de parámetros. minpeter lo afina (fine-tuning completo o parcial, no especificado) sobre un dataset propio, minpeter/koasr-wildbench, diseñado para escenarios de audio real: ruido, silencios, cambio de código y dictado técnico. La model card no detalla el número de tokens de audio ni la composición exacta del dataset, pero sí enumera los conjuntos de evaluación internos que guiaron el ajuste: WildBench General/Noisy, KO↔EN CS-120, Real Latin, Homophone-60, Profanity-120 y Short-160.
 
-Una innovacion destacable es el sesgo contextual mediante hotwords introducidas en el prompt de sistema, que permite mejorar el reconocimiento de vocabulario especifico de dominio. La model card reporta una ganancia de +0,511 puntos porcentuales con hotwords. El autor menciona ademas una hoja de ruta v3 en curso sobre un corpus de 210 horas (Emilia-YODAS KO, Google SVQ y code-switching coreano-ingles en cuatro capas) con Model Soups y futuros informes de latencia en T4/RTX con batch size 1. No se especifica el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+La innovación principal no está en la arquitectura sino en el currículo de datos: el autor declara haber eliminado por completo fuentes con licencia no comercial (0 % AI Hub, 0 % CC-BY-NC) y haber entrenado explícitamente para desambiguar homófonos fonéticos en micrófono real (por ejemplo 박아/봐가, 실시간/10시간), preservar entidades en mayúsculas y transcribir tacos sin censura ni corrupción de jamo. No se documentan técnicas como decodificación especulativa o atención lineal; el énfasis está en la limpieza del corpus y en la evaluación por escenarios.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en coreano con salida de texto transcrito.
-- Transcripcion bilingue coreano-ingles, con replay de ingles para mantener el rendimiento en ese idioma.
-- Robustez ante audio telefonico de banda estrecha (8 kHz).
-- Sesgo contextual mediante hotwords en el prompt de sistema para vocabulario de dominio especifico.
-- Deteccion de segmentos no hablados con supresion de alucinaciones (etiqueta `language None<asr_text>`).
-- Adaptacion a seis dominios del coreano (los dominios concretos no se detallan en la informacion disponible).
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Reconocimiento automático del habla en coreano con soporte de inglés y cambio de código ko↔en.
+- Dictado por micrófono real (AirPods, portátil) con desambiguación de homófonos fonéticos.
+- Transcripción de audio ruidoso (SVQ-800 Noisy) y de audio telefónico de 8 kHz.
+- Manejo de silencios sin alucinación (tasa declarada de 0,0 %).
+- Transcripción de tacos y lenguaje soez en coreano sin censura ni corrupción de jamo.
+- Reconocimiento de entidades en mayúsculas y siglas técnicas (LLM, OCR, UI, push).
+- Transcripción de imperativos cortos y frases de 1 a 3 palabras.
+- No se documenta soporte de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Transcripcion de atencion al cliente telefonica: el entrenamiento especifico en audio de 8 kHz y la supresion de alucinacion en silencios lo hacen adecuado para grabaciones de call center, donde los segmentos sin voz son frecuentes y deben transcribirse como vacios.
-- Subtitulado de contenido audiovisual coreano: la transcripcion con soporte de code-switching coreano-ingles cubre videos con terminologia tecnica en ingles intercalada.
-- Actas y notas de reuniones: el sesgo por hotwords permite inyectar nombres de participantes, productos o jerga interna para mejorar la precision en vocabulario especifico.
-- Dictado y entrada de voz en aplicaciones: su tamano de 782 millones de parametros facilita el despliegue en infraestructura modesta para transcripcion en tiempo casi real.
-- Indexacion y busqueda de archivos de audio: la transcripcion masiva de grabaciones permite generar indices de texto searchable en archivos corporativos.
-- Sistemas de subtitulado en directo para accesibilidad: la licencia Apache-2.0 y la ausencia de datos no comerciales permiten integrarlo en productos comerciales sin restricciones de uso.
-- Preprocesado de pipelines de voz a texto para posterior analitica: la salida limpia en segmentos no hablados reduce ruido en etapas posteriores de NLP.
+- Dictado de voz para desarrolladores: el modelo transcribe jerga técnica y siglas (LLM, OCR, UI, push) sin censura, lo que lo hace adecuado para escribir código o notas en coreano por voz.
+- Asistentes de voz en movilidad: con micrófono de AirPods y ruido de calle, la desambiguación de homófonos (Recall exacto 85 % en Homophone-60) reduce correcciones manuales en dictado en directo.
+- Transcripción de reuniones con cambio de código: soporta mezcla ko↔en (CER 25,13 % en CS-120), útil en equipos técnicos bilingües.
+- Subtitulado y actas de audio telefónico: el rendimiento en 8 kHz (Gold 8kHz 4,694 %) permite procesar grabaciones de call center.
+- Moderación y análisis de contenido: la detección de tacos con F1 81,30 % sirve para clasificar audio de usuario en plataformas.
+- Procesamiento por lotes en local: los pesos GGUF y los 782 M de parámetros permiten desplegar en CPU o GPU de consumo para pipelines de transcripción sin coste de API.
+- Voice dictation en aplicaciones comerciales: la licencia Apache-2.0 y la ausencia de datos no comerciales permiten integrarlo en productos de pago.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el dataset TeamUNIVA/ko_asr_benchmarks (zeroth 449 + common_voice_ko 564 + fleurs_ko 382), metrica kocer `min(TN, ITN)`, y sobre KoASR-WildBench (240 clips, SemASR-100):
+Resultados declarados por el autor en la model card (v4.2); no se han verificado de forma independiente.
 
-| Modelo | fleurs_ko (382) | Media 3-Set Gold | Alucinacion en silencio | WildBench SemASR-100 | Ganancia hotword |
-|---|---|---|---|---|---|
-| minpeter/koasr-0.6b (v2) | 2,736% | 3,882% | 0,0% | 73,9 | +0,511 pp |
-| minpeter/koasr-0.6b (v1) | 3,255% | 4,005% | no disponible | no disponible | no disponible |
-| Qwen/Qwen3-ASR-0.6B (base) | 2,419% | 4,512% | no disponible | 73,4 | no disponible |
-| TeamUNIVA/qwen3_asr_1.7b_ko | 1,045% | 2,510% | 18,0% | 71,1 | +0,056 pp |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| WildBench General (Gold 16k) | CER | 3,903 % |
+| WildBench General (Gold 8kHz) | CER | 4,694 % |
+| SVQ-800 Noisy | CER | 5,957 % |
+| KO↔EN CS-120 | CER | 25,13 % |
+| Real Latin | CER | 4,024 % |
+| Silence Hallucination | tasa | 0,0 % |
+| Homophone-60 | Recall exacto | 85,00 % |
+| Homophone-60 | Confuser trap rate | 40,00 % |
+| Homophone-60 | Onset exacto | 95,00 % |
+| Homophone-60 | CER | 5,02 % |
+| Profanity-120 | F1 | 81,30 % |
+| Profanity-120 | Recall / Precision | 78,12 % / 84,75 % |
+| Short-160 | CER | 3,41 % |
+| Short-160 (1–3 palabras) | CER | 4,65 % |
+| Short-160 | Negation flip | 4,76 % |
+| Short-160 | Entidades en mayusculas | 85,71 % |
 
-Nota: en fleurs_ko el modelo base obtiene mejor WER que la version fine-tuneada (2,419% frente a 2,736%), mientras que en la media de los tres conjuntos y en WildBench el fine-tuning mejora al base. El modelo de 1,7B mantiene mejor WER en los conjuntos de referencia pero peor rendimiento en WildBench y una tasa de alucinacion en silencio del 18,0%.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 782 millones de parametros, en fp16 el peso ocupa aproximadamente 1,6 GB; en cuantizacion de 8 bits, en torno a 0,8 GB, y en 4 bits, alrededor de 0,4 GB, mas el overhead del codificador de audio y del runtime.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPU de consumo como RTX 3060, RTX 4060 o superiores; el autor menciona futuros informes de latencia en T4 y RTX.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM en cuantizacion, aunque no hay cifras oficiales.
-- Opciones de despliegue: no se documentan opciones especificas; al usar el pipeline `qwen3_asr`, se espera compatibilidad con el ecosistema Transformers. No se confirma soporte de vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; el autor anuncia que los publicara en la version v3 con batch size 1 en T4/RTX.
+- VRAM estimada: en fp16, unos 1,6 GB para los 782 M de parámetros; en cuantización GGUF de 8 bits, menos de 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 3060, RTX 4090, A100 o H100 sobran para inferencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU moderna e incluso en iGPU con suficiente memoria compartida.
+- Despliegue: el repo ofrece GGUF, por lo que es compatible con llama.cpp y Ollama; para safetensors se puede usar transformers o un servidor compatible con Qwen3-ASR (vLLM/TGI no confirmados para esta arquitectura).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | fleurs_ko | WildBench SemASR-100 | Alucinacion silencio | Licencia |
-|---|---|---|---|---|---|---|
-| minpeter/koasr-0.6b (v2) | 782 M | ko, en | 2,736% | 73,9 | 0,0% | Apache-2.0 |
-| Qwen/Qwen3-ASR-0.6B (base) | 0,6 B (no confirmado) | no disponible | 2,419% | 73,4 | no disponible | no disponible |
-| TeamUNIVA/qwen3_asr_1.7b_ko | 1,7 B (segun nombre) | ko | 1,045% | 71,1 | 18,0% | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| minpeter/koasr-0.6b | 782 M | no disponible | ko, en | Apache-2.0 | Afinado para dictado coreano, ruido y homófonos |
+| Qwen/Qwen3-ASR-0.6B | 0,6 B | no disponible | multilingue | no disponible | Modelo base; sin el ajuste wild/homófono |
+| Whisper large-v3 | ~1,55 B | 30 s por ventana | multilingue | MIT | Generalista, sin especialización en coreano coloquial |
+| Whisper small | ~244 M | 30 s por ventana | multilingue | MIT | Menor precisión en coreano ruidoso |
 
-El modelo se posiciona como la opcion mas ligera y con menor alucinacion en silencios del grupo, a costa de un WER algo superior en fleurs_ko frente al modelo de 1,7B.
+La comparativa se limita a datos públicos de cada modelo; no se dispone de resultados cruzados en los mismos conjuntos de evaluación.
 
 ## Limitaciones y advertencias
 
-- El WER en fleurs_ko (2,736%) es peor que el del modelo base (2,419%), lo que sugiere una ligera perdida en audio de dominio generico tras el fine-tuning.
-- Cobertura limitada a coreano e ingles; no se documenta soporte de otros idiomas.
-- No se detallan los seis dominios de adaptacion ni la composicion exacta del corpus de entrenamiento, lo que dificulta evaluar el sesgo de dominio.
-- Alucinacion en silencios reportada como 0,0% en el benchmark del autor, pero no verificada de forma independiente.
-- La model card es la unica fuente de los benchmarks; no se han publicado evaluaciones externas.
-- No se documentan sesgos demograficos, dialectales ni de genero; el rendimiento en variantes dialectales del coreano no esta cuantificado.
-- No se especifican requisitos de hardware ni latencia, lo que complica la planificacion de despliegue en produccion.
-- Licencia Apache-2.0 permite uso comercial, pero el autor declara la ausencia de datos no comerciales sin verificacion independiente.
-- Solo 4 descargas y 2 likes en el momento de la consulta, lo que indica un modelo muy reciente y con poca validacion por la comunidad.
+- Los benchmarks son autoinformados por el autor y no han sido verificados de forma independiente.
+- El CER de 25,13 % en cambio de código ko↔en es alto: no es fiable para transcripción bilingüe densa.
+- La tasa de "confuser trap" del 40 % en Homophone-60 indica que aún confunde homófonos en una parte relevante de los casos.
+- El modelo está especializado en coreano; su rendimiento en otros idiomas no está documentado.
+- No se especifican sesgos demográficos ni de acento; el dataset de evaluación es propio y puede no representar todos los dialectos coreanos.
+- Aunque declara 0 % de datos con licencia no comercial, la procedencia exacta del corpus de entrenamiento no se detalla.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no evaluados.
+- No se documenta longitud máxima de audio ni de contexto; audios largos pueden requerir segmentación.
+- La fecha de creación (2026-12-02) y el ecosistema Qwen3-ASR deben verificarse contra el repositorio oficial antes de usarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/minpeter/koasr-0.6b
-- Coleccion KoASR Suite: https://huggingface.co/collections/minpeter/koasr-commercial-safe-korean-asr-suite
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Dataset de benchmarks: https://huggingface.co/datasets/TeamUNIVA/ko_asr_benchmarks
-- Modelo de referencia de 1,7B: https://huggingface.co/TeamUNIVA/qwen3_asr_1.7b_ko
+- Dataset de evaluación: https://huggingface.co/datasets/minpeter/koasr-wildbench
+- Repositorio Qwen: no disponible
+- Paper o blog técnico: no disponible

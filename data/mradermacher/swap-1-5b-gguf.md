@@ -2,81 +2,90 @@
 
 ## Resumen
 
-SwAP-1.5B-GGUF es una recopilación de cuantizaciones estáticas en formato GGUF del modelo SwAP-1.5B, publicada por el usuario mradermacher en Hugging Face. El modelo base (Kaylee0501/SwAP-1.5B) es un modelo de lenguaje de aproximadamente 1.500 millones de parámetros, aunque la información disponible sobre su arquitectura, entrenamiento y propósito no está documentada en la model card del repositorio de cuantizaciones.
+SwAP-1.5B es un modelo de lenguaje de 1.500 millones de parametros (1.777.088.000 reales segun los pesos en safetensors) desarrollado originalmente por Kaylee0501 y especializado en razonamiento matematico eficiente mediante cadenas de pensamiento (chain-of-thought). La version aqui descrita es una cuantizacion GGUF publicada por mradermacher, que facilita su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-La relevancia de este repositorio es fundamentalmente práctica: proporciona los pesos del modelo en múltiples niveles de cuantización (desde Q2_K hasta Q8_0 e IQ4_XS, además de F16), lo que permite ejecutar el modelo en hardware con recursos limitados mediante herramientas compatibles con GGUF como llama.cpp u Ollama. El repositorio fue creado el 3 de diciembre de 2026 y no registra descargas ni interacciones en el momento de la consulta.
+El modelo parte de una base de 1.5B parametros y ha sido afinado con GRPO (Group Relative Policy Optimization) sobre el dataset agentica-org/DeepScaleR-Preview-Dataset, una coleccion orientada a problemas de razonamiento matematico de competicion. La etiqueta "swap" y "efficient-reasoning" sugiere un enfoque en reducir la longitud de las cadenas de razonamiento sin sacrificar precision, un area de creciente interes para abaratar la inferencia en tareas de matematicas y logica.
 
-Al tratarse de un repositorio de cuantizaciones derivado, no aporta información propia sobre el modelo original: ni licencia, ni idiomas soportados, ni pipeline, ni detalles de entrenamiento están especificados en la información proporcionada. Cualquier evaluación rigurosa del modelo debe remitirse al repositorio base del autor original.
+Su relevancia actual radica en que ofrece capacidades de razonamiento explicito en un tamano muy reducido, lo que permite ejecutarlo en GPU de consumo e incluso en CPU. La licencia MIT y la disponibilidad de cuantizaciones desde Q2_K (0.9 GB) hasta f16 (3.7 GB) lo convierten en una opcion practica para prototipado, experimentacion e integracion en pipelines locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | ~1.5B (inferido del nombre del modelo) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer decoder-only (derivada de la base SwAP-1.5B; detalles internos no disponibles) |
+| Parametros totales | 1.777.088.000 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); pesos originales en el repo base Kaylee0501/SwAP-1.5B |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizaciones estaticas); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada. El nombre sugiere un modelo de 1.500 millones de parámetros, pero no se especifica si emplea un transformer denso, una arquitectura MoE, SSM o híbrida, ni detalles sobre atención, tokenizador o vocabulario.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo transformer de 1.5B parametros derivado de Kaylee0501/SwAP-1.5B. El entrenamiento original empleo GRPO, una variante de optimizacion por politicas (RL) que compara grupos de respuestas generadas para reforzar las cadenas de razonamiento mas efectivas, sobre el dataset agentica-org/DeepScaleR-Preview-Dataset, orientado a problemas matematicos. Las etiquetas "efficient-reasoning" y "swap" apuntan a un objetivo de razonamiento mas corto y economico que el de modelos chain-of-thought convencionales.
 
-Tampoco hay datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación. La model card del repositorio de cuantizaciones únicamente indica que se trata de cuantizaciones estáticas generadas a partir de `Kaylee0501/SwAP-1.5B` mediante un pipeline de conversión a GGUF (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1). No se documentan innovaciones técnicas del modelo original.
+La version publicada por mradermacher es una cuantizacion estatica en formato GGUF, sin cuantizaciones ponderadas/imatrix en el momento de la publicacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases adicionales de SFT o DPO.
 
 ## Capacidades
 
-- No se dispone de información verificada sobre las capacidades del modelo en la documentación proporcionada.
-- No consta soporte documentado de tool calling ni function calling.
-- No consta soporte documentado de agentes o razonamiento multi-paso.
-- No consta información sobre capacidades multilingües.
-- No consta información sobre modos especiales (thinking mode, visión, audio).
-- Lo único confirmado es la disponibilidad de pesos cuantizados en formato GGUF, lo que implica compatibilidad con motores de inferencia estándar para este formato.
+- Generacion de texto conversacional en ingles.
+- Razonamiento matematico con cadenas de pensamiento explicitas (chain-of-thought), incluyendo etiquetas think.
+- Razonamiento eficiente: el entrenamiento con GRPO sobre DeepScaleR busca respuestas correctas con cadenas mas breves.
+- Soporte de conversacion multi-turno (tag conversational).
+- Compatible con endpoints (tag endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, vision, audio ni agentes multi-paso.
+- Capacidades multilingues limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-Dado que no hay información sobre las capacidades reales del modelo, los siguientes casos son escenarios genéricos para un modelo de ~1.5B en formato GGUF, no recomendaciones validadas:
-
-- Prototipado local en hardware de consumo: ejecutar el modelo con cuantizaciones Q4_K_M o Q5_K_M mediante llama.cpp u Ollama en equipos con GPU modesta o solo CPU, para experimentar con generación de texto sin infraestructura dedicada.
-- Evaluación comparativa de cuantizaciones: usar los distintos niveles disponibles (Q2_K a Q8_0) para medir la degradación de calidad frente al tamaño en un caso de uso concreto antes de fijar un nivel de despliegue.
-- Tareas de generación de texto de baja criticidad en entornos con recursos limitados, siempre que una evaluación previa confirme un rendimiento aceptable.
-- Filtrado o clasificación de texto simple en pipelines ligeros, previa validación empírica del modelo.
-- Experimentación académica con modelos pequeños cuantizados, comparando el comportamiento de F16 frente a cuantizaciones agresivas.
-- Despliegue en entornos aislados o edge donde el tamaño reducido del GGUF y la ausencia de dependencias pesadas sean prioritarios.
-
-En todos los casos, la idoneidad debe confirmarse con una evaluación propia, ya que no hay benchmarks ni documentación de capacidades.
+- Resolucion de problemas matematicos de competicion: el modelo esta afinado especificamente para este dominio, por lo que puede emplearse como solucionador local de ejercicios de algebra, aritmetica y logica con razonamiento paso a paso visible.
+- Tutoria educativa automatizada: al exponer su cadena de razonamiento, resulta util para generar explicaciones didacticas de problemas matematicos en ingles, revisables por el estudiante.
+- Prototipado de pipelines de razonamiento en local: su tamano (1.2 GB en Q4_K_M) permite iterar rapidamente en portatiles sin GPU dedicada usando llama.cpp u Ollama.
+- Evaluacion de tecnicas de razonamiento eficiente: sirve como banco de pruebas para comparar longitud de cadena frente a precision en experimentos academicos.
+- Generacion de datasets sinteticos de matematicas: puede producir soluciones razonadas que luego se filtren y reutilicen para entrenar modelos mayores.
+- Asistente de calculo en aplicaciones de escritorio: integrable en herramientas ofimimaticas o CLI que necesiten resolver operaciones con explicacion, con baja latencia en CPU.
+- Filtrado y verificacion de respuestas: como modelo pequeno, puede usarse en cascada para prefiltrar soluciones antes de invocar un modelo mayor, reduciendo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de ~1.5B parámetros, las cuantizaciones Q4_K_M ocupan aproximadamente 1 GB y F16 alrededor de 3 GB de pesos; el consumo real depende de la ventana de contexto y del motor (estimación basada en el tamaño, no confirmada por el autor).
-- GPU recomendadas: no disponible en la documentación. Por tamaño, cabría esperar ejecución en GPUs de consumo con 4-8 GB de VRAM, pero no está verificado.
-- Cabe en GPU de consumo: probablemente sí para cuantizaciones Q4-Q5 en GPUs con 4 GB o más, aunque no está confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; vLLM y TGI no son compatibles de forma nativa con GGUF sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1.0-1.3 GB en Q3/Q4, 1.4-1.6 GB en Q5/Q6, 2.0 GB en Q8_0 y 3.7 GB en f16 (los tamanos de archivo coinciden con el uso de memoria, mas overhead del runtime).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 lo ejecutan con holgura.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera inferencia interactiva en CPU y muy rapida en GPU de consumo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni características del modelo base que permitan una comparación fundamentada con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| SwAP-1.5B (este) | 1.78B | no disponible | Razonamiento matematico eficiente (GRPO) | MIT | GGUF, safetensors |
+| Qwen2.5-Math-1.5B | 1.5B | 4K (tipico) | Matematicas | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1.5B | 32K (tipico) | Razonamiento destilado | MIT | safetensors, GGUF |
+
+No se dispone de datos de rendimiento comparativo para SwAP-1.5B en la informacion proporcionada; la comparacion se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card del modelo original en la información proporcionada, lo que impide conocer licencia, idiomas, contexto y limitaciones.
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; debe consultarse el repositorio base `Kaylee0501/SwAP-1.5B`.
-- Riesgo de alucinación: desconocido, pero inherente a cualquier modelo de lenguaje; sin evaluación no puede acotarse.
-- Sesgos: no documentados.
-- Idiomas: no confirmados; no debe asumirse un buen rendimiento en castellano sin pruebas.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la validación comunitaria disponible.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; conviene validar el nivel elegido.
-- No apto para producción sin una evaluación previa propia del modelo base.
+- Modelo entrenado principalmente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion en matematicas fuera del dominio de entrenamiento; las cadenas de razonamiento pueden contener pasos plausibles pero incorrectos.
+- No se documenta soporte de tool calling ni function calling, lo que limita su uso en agentes.
+- La longitud de contexto no esta especificada; asumir ventanas cortas en produccion.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_M) pueden degradar notablemente la calidad del razonamiento; se recomienda Q4_K_M o superior.
+- No hay cuantizaciones ponderadas/imatrix publicadas por el autor de la cuantizacion.
+- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base Kaylee0501/SwAP-1.5B y del dataset utilizado.
+- El modelo es de muy reciente publicacion (diciembre de 2026) y cuenta con escasa validacion independiente (0 likes, ~1900 descargas).
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/SwAP-1.5B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/SwAP-1.5B-GGUF
 - Modelo base: https://huggingface.co/Kaylee0501/SwAP-1.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/agentica-org/DeepScaleR-Preview-Dataset
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#SwAP-1.5B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

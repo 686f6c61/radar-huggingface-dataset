@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Tunar-stt-tiny es un modelo de reconocimiento automatico del habla (ASR) para uzbeko, desarrollado por el usuario openlimi y publicado en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo Moonshine-tiny de moonshine-ai, una arquitectura de ASR disenada por Useful Sensors para transcripcion eficiente en dispositivos con recursos limitados. Con 18.835.200 parametros, el modelo esta pensado para transcripcion de audio de 16 kHz mono en segmentos de hasta aproximadamente 30 segundos.
+Tunar STT Tiny es un modelo de reconocimiento automatico del habla (ASR) especializado exclusivamente en uzbeko, desarrollado por OpenLimi. Se trata de un fine-tuning del modelo Moonshine Tiny de moonshine-ai, una arquitectura encoder-decoder compacta disenada originalmente para transcripcion de voz eficiente. Con solo 18,8 millones de parametros, el modelo busca reducir drasticamente el coste computacional de la transcripcion en uzbeko, un idioma historicamente infrarepresentado en la investigacion ASR.
 
-La relevancia del modelo radica en su especializacion linguistica: el uzbeko es un idioma con escasa representacion en los sistemas ASR comerciales y open source, y este modelo incorpora un tokenizer BPE propio de 4096 tokens adaptado al alfabeto latino uzbeko moderno, incluyendo caracteres como ö, ğ, ş y ç. El modelo se distribuye en formato safetensors bajo la libreria transformers y esta etiquetado como compatible con endpoints.
+A diferencia de los sistemas multilingues de gran tamano, Tunar apuesta por la especializacion: un unico idioma, un tokenizer BPE personalizado de 4.096 tokens adaptado al nuevo alfabeto latino uzbeko y un corpus de entrenamiento a gran escala de habla uzbeka (experimento `v3_1500h`). El modelo procesa audio mono a 16 kHz y esta pensado para segmentos de hasta unos 30 segundos.
 
-El modelo no cuenta con descargas ni likes en el momento de la consulta y su licencia no esta especificada en la informacion disponible, lo que constituye una limitacion importante para su adopcion en produccion. La model card es escueta y no incluye resultados de benchmarks ni detalles sobre el proceso de entrenamiento mas alla de la referencia a la ejecucion "v3_1500h".
+Su relevancia actual radica en la viabilidad de desplegar ASR uzbeko en dispositivos con recursos limitados: moviles, sistemas embebidos, asistentes de voz offline y entornos edge. El repo ocupa apenas 0,1 GB en safetensors FP32, lo que facilita su distribucion e integracion en pipelines locales sin dependencia de infraestructura cloud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine (encoder-decoder para ASR), fine-tune de moonshine-ai/moonshine-tiny |
-| Parametros totales | 18.835.200 |
+| Arquitectura | Moonshine encoder-decoder |
+| Parametros totales | 18.835.200 (18,8 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | segmentos de audio de hasta ~30 s (entrada); salida limitada por max_new_tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | uzbeko (uz) |
+| Longitud de contexto | no disponible (segmentos de audio recomendados de hasta ~30 s) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32; cuantizacion no documentada) |
+| Idiomas soportados | uzbeko (`uz`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Moonshine-tiny, una arquitectura encoder-decoder para reconocimiento automatico del habla desarrollada por Useful Sensors y disenada para inferencia eficiente con audio de duracion variable, evitando el padding fijo a 30 segundos tipico de Whisper. El fine-tune se realizo sobre la ejecucion denominada "v3_1500h", que por el nombre sugiere el uso de aproximadamente 1500 horas de audio, aunque la model card no detalla la composicion del dataset ni si hubo etapas de RLHF o DPO (en ASR estos metodos no son habituales).
+Tunar STT Tiny emplea la arquitectura Moonshine encoder-decoder, heredada del modelo base Moonshine Tiny. Se trata de un transformer compacto para ASR que procesa audio mono a 16.000 Hz y genera transcripciones mediante decodificacion autoregresiva. El modelo incorpora un tokenizer BPE personalizado de 4.096 tokens, adaptado especificamente al nuevo alfabeto latino uzbeko, con caracteres dedicados para sonidos propios del idioma (por ejemplo, `ö`, `ğ`, `ş`, `ç` en lugar de las grafias tradicionales `o'`, `g'`, `sh`, `ch`).
 
-La innovacion tecnica mas destacable es la sustitucion del tokenizer original por un tokenizer BPE propio de 4096 tokens adaptado al alfabeto latino uzbeko moderno, con caracteres especiales (ö, ğ, ş, ç) que se obtienen a partir de convenciones de transliteracion (o'->ö, g'->ğ, sh->ş, ch->ç). La entrada esperada es audio mono a 16 kHz, con segmentacion de hasta unos 30 segundos por fragmento. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion del corpus ni las tecnicas de aumento de datos empleadas.
+El entrenamiento consistio en un fine-tuning sobre el modelo base Moonshine Tiny utilizando un corpus a gran escala de habla uzbeka con sus transcripciones correspondientes. El autor asocia la ejecucion al experimento `v3_1500h`, lo que sugiere un volumen de datos del orden de 1.500 horas de audio, aunque la model card no detalla la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en ASR). No se documentan innovaciones tecnicas adicionales como atencion lineal o decodificacion especulativa.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en uzbeko con salida en alfabeto latino uzbeko moderno.
-- Procesamiento de audio mono a 16 kHz en segmentos de hasta aproximadamente 30 segundos.
-- Tokenizer BPE propio de 4096 tokens especializado en el idioma uzbeko.
-- Generacion autoregresiva de transcripciones mediante `model.generate`.
-- Compatibilidad con la libreria transformers y con endpoints de Hugging Face.
-- No se ha documentado soporte de tool calling, function calling, agentes, vision, audio de entrada mas alla de ASR ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al uzbeko segun los metadatos del modelo.
+- Transcripcion de voz a texto en uzbeko, unico idioma soportado.
+- Procesamiento de audio mono a 16 kHz con segmentos recomendados de hasta ~30 segundos.
+- Generacion de texto en el nuevo alfabeto latino uzbeko, con caracteres dedicados (`ö`, `ğ`, `ş`, `ç`).
+- Conversion del output al alfabeto latino uzbeko estandar mediante funcion de normalizacion proporcionada por el autor.
+- Inferencia local eficiente gracias a su reducido numero de parametros (18,8 M).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio adicional ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en uzbeko: el modelo puede procesar segmentos de hasta 30 segundos y encadenarse para cubrir grabaciones largas, siendo adecuado por su bajo coste computacional (18,8 M de parametros) y su especializacion linguistica.
-- Subtitulado automatico de contenido audiovisual en uzbeko: integrado en un pipeline que segmenta el audio en fragmentos de hasta 30 s y aplica el modelo por fragmento, permitiendo generar subtitulos con marcas temporales.
-- Atencion al cliente por voz en uzbeko: el modelo puede transcribir consultas de usuarios en sistemas IVR o chatbots de voz, aprovechando su tamano reducido para despliegue en servidores modestos.
-- Transcripcion en dispositivos con recursos limitados: con 18,8 M de parametros y un repo de 0,1 GB, es viable en CPU o GPUs de gama baja, lo que facilita su uso en entornos edge o embebidos.
-- Generacion de corpus textual en uzbeko: util para proyectos de investigacion linguistica que necesiten convertir archivos de audio en texto para analisis, anotacion o entrenamiento de otros modelos.
-- Accesibilidad para personas con discapacidad auditiva: transcripcion en tiempo casi real de conversaciones o medios en uzbeko, siempre que se gestione la segmentacion por debajo de los 30 s.
-- Investigacion en ASR de bajos recursos: sirve como punto de partida para fine-tunes adicionales o para comparar estrategias de tokenizacion en lenguas turquicas.
+- Transcripcion offline en moviles: el modelo cabe en dispositivos moviles y puede ejecutar ASR uzbeko sin conexion, gracias a sus 18,8 M de parametros y pesos de ~75 MB en FP32.
+- Asistentes de voz embebidos: integracion en dispositivos IoT o sistemas empotrados que requieran reconocimiento de comandos en uzbeko con latencia baja y sin GPU dedicada.
+- Servicios de transcripcion de reuniones y entrevistas: procesamiento por segmentos de hasta 30 segundos con remuestreo a 16 kHz, adecuado para pipelines batch de transcripcion en uzbeko.
+- Subtitulado automatico de contenido audiovisual uzbeko: generacion de subtitulos en el nuevo alfabeto latino uzbeko con posterior normalizacion al alfabeto estandar.
+- Aplicaciones de accesibilidad: dictado por voz para usuarios uzbekoparlantes en entornos con recursos computacionales limitados.
+- Procesamiento en el edge con privacidad de datos: al ejecutarse localmente, evita enviar audio a servicios cloud, relevante en entornos sanitarios, legales o administrativos.
+- Investigacion en lenguas de bajos recursos: punto de partida para experimentos de ASR en uzbeko y comparativas de eficiencia frente a modelos multilingues de mayor tamano.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32) dado el tamano de 18,8 M de parametros; en fp16 o int8 el consumo es aun menor.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere A100 ni H100. Una RTX 4090 o incluso una GTX 1650 son mas que suficientes.
-- Cabe en GPU consumer y en CPU: el modelo puede ejecutarse en CPU sin problemas para transcripciones de segmentos cortos.
-- Opciones de despliegue: transformers (libreria indicada en la model card), endpoints de Hugging Face (tag `endpoints_compatible`). No se ha documentado soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (18,8 M de parametros, ~75 MB de pesos); el consumo real dependera del framework y del tamano del audio de entrada.
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo no requiere A100 ni H100. Funciona en CPU sin problemas.
+- Cabe en cualquier GPU consumer, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090, e incluso en Raspberry Pi y dispositivos moviles.
+- Opciones de despliegue: transformers (libreria nativa, con `MoonshineForConditionalGeneration`), y potencialmente otros runtimes compatibles con safetensors. No se documenta soporte explicito de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo se espera una latencia muy baja en CPU y GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| openlimi/Tunar-stt-tiny | 18,8 M | ~30 s de audio | uzbeko | no disponible | safetensors |
-| moonshine-ai/moonshine-tiny (base) | no disponible | ~30 s de audio | ingles (principalmente) | no disponible | safetensors |
-| Whisper tiny (OpenAI) | 39 M | 30 s de audio | multilingue | MIT | safetensors, GGUF |
-| Whisper small (OpenAI) | 244 M | 30 s de audio | multilingue | MIT | safetensors, GGUF |
+| Tunar STT Tiny | 18,8 M | ~30 s por segmento | uzbeko | no disponible | Hugging Face |
+| Moonshine Tiny (base) | ~27 M (referencia publica) | segmentos cortos | ingles principalmente | licencia Moonshine (no verificada aqui) | Hugging Face |
+| Whisper tiny | ~39 M | 30 s | multilingue (99 idiomas) | MIT | Hugging Face, OpenAI |
+| Whisper small | ~244 M | 30 s | multilingue | MIT | Hugging Face, OpenAI |
 
-La comparativa con Whisper tiny y Whisper small es orientativa: ambos son modelos multilingues con licencia MIT, mientras que Tunar-stt-tiny esta especializado en uzbeko y carece de licencia declarada. El modelo base Moonshine-tiny esta orientado principalmente al ingles, por lo que el fine-tune aporta la cobertura del uzbeko.
+La comparativa se limita a modelos de la misma categoria (ASR compacto). Tunar ofrece el menor numero de parametros de la tabla a costa de especializarse en un unico idioma. Whisper tiny y small cubren uzbeko como parte de su entrenamiento multilingue, pero con mayor coste computacional. No se dispone de datos de benchmarks comparativos publicados para Tunar que permitan evaluar la calidad relativa frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial ni las condiciones de redistribucion, lo que supone un riesgo legal para produccion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (WER, CER) frente a alternativas.
-- Cobertura limitada a un solo idioma (uzbeko) y dependiente del alfabeto latino moderno con caracteres especiales; la conversion desde convenciones previas (o'->ö, etc.) debe hacerse de forma explicita.
-- Segmentacion de audio limitada a ~30 s; audios mas largos requieren troceado manual y posible perdida de contexto entre fragmentos.
-- Riesgo de alucinacion en transcripciones, especialmente con audio ruidoso, acentos no cubiertos o vocabulario tecnico fuera del corpus de entrenamiento.
-- Modelo con 0 descargas y 0 likes: sin validacion comunitaria ni evidencia de robustez en produccion.
-- No se documentan sesgos especificos, pero al ser un fine-tune sobre un corpus no descrito, pueden existir sesgos dialectales o de registro.
-- No se ha documentado soporte para cuantizacion ni para motores de inferencia alternativos a transformers.
+- Modelo mono-idioma: solo transcribe uzbeko; el rendimiento en otros idiomas sera deficiente o nulo.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor o consultar el repo antes de usarlo en produccion.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (WER) frente a alternativas como Whisper, lo que dificulta evaluar su idoneidad en produccion.
+- Riesgo de alucinacion: como todo modelo generativo ASR, puede producir transcripciones plausibles pero incorrectas, especialmente con audio ruidoso o acentos no representados en el corpus de entrenamiento.
+- Limitacion de segmento: disenado para audios de hasta ~30 segundos; audios mas largos requieren troceado manual.
+- Salida en el nuevo alfabeto latino uzbeko: requiere postprocesado (funcion `normalize_uzbek`) para convertir al alfabeto estandar, lo que anade un paso en el pipeline.
+- Corpus de entrenamiento no detallado: se desconoce la composicion del dataset (dominios, hablantes, calidad), lo que limita el analisis de sesgos y cobertura.
+- Pesos en FP32: no se ofrecen versiones cuantizadas oficiales; habria que generarlas manualmente si se busca reducir aun mas el footprint.
+- Sin soporte documentado de tool calling ni agentes: no apto para pipelines que requieran integracion con herramientas externas desde el propio modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openlimi/Tunar-stt-tiny
-- Modelo base: https://huggingface.co/moonshine-ai/moonshine-tiny
+- Modelo en Hugging Face: https://huggingface.co/openlimi/Tunar-stt-tiny
+- Modelo base Moonshine Tiny: https://huggingface.co/moonshine-ai/moonshine-tiny
+- Repositorio Moonshine (referencia de arquitectura): no disponible en la informacion proporcionada
+- Paper de Moonshine: no disponible en la informacion proporcionada
+- Demo o espacio asociado: no disponible en la informacion proporcionada

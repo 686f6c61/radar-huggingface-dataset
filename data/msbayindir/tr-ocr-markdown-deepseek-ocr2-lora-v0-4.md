@@ -1,93 +1,105 @@
 # msbayindir/tr-ocr-markdown-deepseek-ocr2-lora-v0.4
 
 ## Resumen
-TR-OCR-Markdown v0.4 es un adaptador LoRA (PEFT) para el modelo multimodal `unsloth/DeepSeek-OCR-2`, desarrollado por el usuario `msbayindir`. Su funcion es convertir imagenes de documentos impresos en turco (leyes, formularios, contratos, tablas, facturas, recibos, notificaciones, correspondencia) en Markdown estructurado, preservando jerarquia de titulos, parrafos, listas y tablas de tipo pipe. El adaptador se distribuye como pesos safetensors de 0,3 GB sobre la base Apache-2.0, y esta especializado en un unico idioma: turco (`tr`).
 
-El modelo resuelve un problema concreto: los OCR genericos y los modelos multimodales multilingues rinden mal sobre la tipografia turca (puntos de la i, caracteres como ğ, ş, ı, İ) y sobre la estructura documental administrativa (tablas de plantilla, jerarquia de articulos legales). La propuesta del autor es un ajuste fino ligero sobre DeepSeek-OCR-2 con datos sinteticos y reales anotados por LLM, medido sobre nueve conjuntos de test reales con caracter de referencia (CER).
+TR-OCR-Markdown v0.4 es un adaptador LoRA de tipo PEFT sobre el modelo `unsloth/DeepSeek-OCR-2` (Apache-2.0), desarrollado por el usuario msbayindir. Su función es convertir imágenes de documentos impresos en turco (anuncios, formularios, contratos, tablas, páginas legales, nóminas, facturas, recibos, notificaciones, extractos bancarios y correspondencia) en Markdown estructurado, preservando jerarquía de títulos, párrafos, listas y tablas de tubería. No es un modelo completo, sino un adaptador de bajo rango que se fusiona con el modelo base para especializarlo en OCR documental turco con salida estructurada.
 
-La relevancia actual es doble: por un lado, demuestra que un adaptador LoRA de bajo coste puede reducir el CER de un OCR base en un orden de magnitud sobre dominios especificos (por ejemplo, de 45,7 % a 25,4 % en escaneos del Boletin Oficial turco); por otro, publica un pipeline completo de generacion de datos, control de calidad y medicion reproducible, lo que facilita la auditoria y la extension a otros idiomas o dominios.
+El adaptador se entrenó principalmente con documentos turcos sintéticos y ficticios, complementados en la versión v0.4 con páginas reales de PDF nativos, páginas escaneadas académicas y oficiales etiquetadas por LLM, recibos y facturas en Markdown y ecuaciones LaTeX. Se evaluó sobre nueve conjuntos de prueba reales no vistos durante el entrenamiento, con resultados de tasa de error de caracteres (CER) que van desde el 0,4 % en páginas legales nativas hasta el 25,4 % en escaneos del Boletín Oficial.
+
+La relevancia actual del modelo radica en su especialización vertical: frente a modelos OCR genéricos, ofrece una salida directamente consumible como Markdown estructurado y un rendimiento medido específicamente sobre turco, un idioma con morfología aglutinante y diacríticos que suele degradar los OCR multilingües. El repositorio ocupa 0,3 GB y la licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer multimodal DeepSeek-OCR-2 (image-text-to-text) |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no declara cifra en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base no declara cifra en la información proporcionada) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor valida bf16 y fp16; no se documentan GGUF ni int8/int4) |
-| Idiomas soportados | turco (`tr`) |
+| Tipos de cuantizacion | no disponible (el autor valida bf16 en GPU compatible y fp16 en el resto) |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), libreria `peft` |
+| Formato de pesos | safetensors (adaptador PEFT; requiere el modelo base `unsloth/DeepSeek-OCR-2`) |
 
 ## Arquitectura y entrenamiento
-El adaptador se monta sobre `unsloth/DeepSeek-OCR-2`, un modelo multimodal de tipo imagen-a-texto. La contribucion del autor es un ajuste LoRA entrenado sobre datos predominantemente sinteticos de documentos turcos ficticios, complementados en la version 0.4 con paginas reales de PDF born-digital, paginas escaneadas academicas, oficiales y de libros etiquetadas por un LLM, recibos y facturas en Markdown, y ecuaciones en LaTeX. El objetivo de entrenamiento es la transcripcion a Markdown estructurado, no solo texto plano.
 
-La validacion tecnica se realizo con `transformers==4.57.6` y `peft==0.20.0`, con `_attn_implementation="eager"` y `torch_dtype` en bf16 si la GPU lo soporta, fp16 en caso contrario. El autor documenta que `merge_and_unload()` duplica la velocidad de inferencia manteniendo la salida identica, lo que indica que el adaptador es linealmente fusionable con la base. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO; el pipeline de datos, control de calidad y medicion se publica en un repositorio Git separado.
+El adaptador es un LoRA de PEFT que se aplica sobre el modelo base `unsloth/DeepSeek-OCR-2`, un transformer multimodal de imagen a texto. La inferencia se realiza con `transformers` (versión validada 4.57.6) y `peft` (0.20.0), cargando el modelo base con `trust_remote_code=True`, `use_safetensors=True` y `_attn_implementation="eager"`, en bf16 sobre GPU compatible o fp16 en su defecto. El autor indica que `merge_and_unload()` duplica la velocidad de inferencia con salida idéntica.
+
+El entrenamiento combinó documentos turcos sintéticos y ficticios con, en la versión v0.4, páginas reales de PDF nativos, páginas escaneadas académicas, oficiales y de libros etiquetadas por LLM, recibos y facturas en Markdown y ecuaciones LaTeX. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es la especialización en salida Markdown estructurada (títulos, párrafos, listas y tablas de tubería) directamente desde la imagen, sin postprocesado intermedio.
 
 ## Capacidades
-- Conversion de imagen de documento a Markdown con jerarquia de titulos, parrafos, listas y tablas de tipo pipe.
-- OCR de texto impreso en turco, incluyendo documentos legales, administrativos, academicos y comerciales.
-- Reconocimiento de formulas y ecuaciones con salida en LaTeX (evaluado en el conjunto OCRTurk).
-- Manejo de documentos born-digital (PDF renderizado) y de escaneos con degradacion (ruido, inclinacion, compresion).
-- Procesamiento de fotografias de recibos, facturas y formularios, tanto en modo texto plano como en Markdown.
-- Soporte de dos modos de prompt: `<image>\nOCR this image.` para texto plano y una variante para salida Markdown estructurada.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni audio en la informacion disponible.
+
+- Conversión de imágenes de documentos turcos a Markdown estructurado con jerarquía de títulos, párrafos, listas y tablas de tubería.
+- OCR de texto impreso en turco sobre documentos nativos digitales, escaneos y fotografías.
+- Reconocimiento de ecuaciones y conversión a LaTeX (evaluado en el conjunto OCRTurk del ODTÜ).
+- Extracción de estructuras tabulares en documentos oficiales, nóminas y formularios.
+- Procesamiento de recibos, facturas, formularios y extractos bancarios fotografiados.
+- Tarea de OCR de texto plano mediante el prompt `<image>\nOCR this image. `.
+- No se declaran en la información disponible capacidades de tool calling, function calling, razonamiento multi-paso ni modo thinking.
+- Capacidad multilingüe limitada al turco según el campo `language: tr`.
 
 ## Casos de uso
-- Digitalizacion de boletines oficiales: el modelo convierte escaneos del Boletin Oficial turco en Markdown estructurado con un CER del 25,4 %, lo que permite indexar y buscar articulos normativos en un pipeline de gestion documental publica.
-- Extraccion de tablas de plantillas y escalafones: al preservar tablas pipe, es adecuado para convertir cuadros de personal y retribuciones en estructuras parseables por un ETL posterior.
-- Procesamiento de facturas y recibos fotografiados: con un CER del 1,8 % en texto plano y del 0,4 % en Markdown sobre el conjunto moganai, sirve para alimentar sistemas de contabilidad o gestion de gastos.
-- Conversion de articulos academicos escaneados: con un CER del 6,8 % en paginas de DergiPark y soporte de LaTeX, permite reconstruir preprints y articulos en repositorios institucionales.
-- Digitalizacion de fondo bibliografico: sobre escaneos de libros de dominio publico alcanza un CER del 2,0 %, lo que lo hace util para proyectos de biblioteca digital masiva.
-- Automatizacion de notificaciones y correspondencia administrativa: transforma tebligat, dekont y yazışma en Markdown listo para un gestor de expedientes, reduciendo la revision manual en flujos de back office.
-- Construccion de corpus para entrenamiento: la salida Markdown estructurada y el pipeline de medicion publicado permiten generar datasets de OCR turco auditables y comparables entre versiones.
+
+- Digitalización de boletines oficiales y legislación: el adaptador convierte páginas escaneadas del Boletín Oficial turco en Markdown estructurado, con un CER del 25,4 % en escaneos y del 0,4 % en PDF nativos, adecuado para pipelines de publicación web de normativa.
+- Procesamiento de facturas y recibos: con un CER del 1,8 % en OCR de texto plano y del 0,4 % en salida Markdown sobre el conjunto moganai, es apto para extracción automatizada de datos contables en sistemas de gestión de gastos.
+- Archivado de documentos académicos: sobre páginas escaneadas de revistas académicas (DergiPark) alcanza un CER del 6,8 %, lo que permite indexar artículos con ecuaciones en LaTeX para repositorios institucionales.
+- Gestión documental de recursos humanos: la conversión de nóminas, formularios y contratos a Markdown facilita la extracción de campos estructurados y su carga en sistemas de RR. HH.
+- Digitalización de libros de dominio público: con un CER del 2,0 % en escaneos de libros, es adecuado para proyectos de bibliotecas digitales que necesiten texto estructurado y corregible.
+- Automatización de notificaciones y correspondencia oficial: la conversión de notificaciones y escritos administrativos a Markdown permite alimentar sistemas de gestión de expedientes con texto plano estructurado.
+- Preprocesado para RAG documental: la salida Markdown con tablas y títulos preserva la estructura semántica necesaria para la fragmentación y la recuperación en pipelines de generación aumentada.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor (CER en %, menor es mejor; conjuntos de test no usados en entrenamiento; `verified: false`, es decir, no verificados de forma independiente):
 
-| Conjunto de test | v0.3 (E3) | v0.4 (E5) |
+Resultados declarados por el autor del modelo (CER = tasa de error de caracteres, menor es mejor; no verificados de forma independiente):
+
+| Conjunto de prueba | v0.3 (E3) | v0.4 (E5) |
 |---|---:|---:|
-| Paginas reales de leyes (PDF born-digital, 55 pag.) | 4,7 | 0,4 |
-| Escaneos del Boletin Oficial (50 pag.) | 45,7 | 25,4 |
-| OCRTurk (ODTU; 165 pag. reales, ecuaciones LaTeX, solo medicion) | 38,3 | 16,9 |
-| Articulos academicos escaneados, DergiPark (109 pag.) | 7,7 | 6,8 |
-| Documentos oficiales, escaneos RG/TBMM (104 pag.) | 32,3 | 6,9 |
-| Escaneos de libros de dominio publico (49 pag.) | 12,4 | 2,0 |
-| Recibos/facturas/formularios fotografiados, texto plano (moganai, 300 pag.) | 18,0 | 1,8 |
-| Recibos/facturas/formularios fotografiados, Markdown (150 pag.) | no disponible | 0,4 |
-| Paginas PDF reales con degradacion aplicada (87 pag.) | no disponible | 9,2 |
+| Páginas legales reales (PDF nativo, 55 páginas) | 4,7 % | 0,4 % |
+| Escaneos del Boletín Oficial (50 páginas) | 45,7 % | 25,4 % |
+| OCRTurk (ODTÜ; 165 páginas reales, ecuaciones LaTeX) | 38,3 % | 16,9 % |
+| Páginas académicas escaneadas, DergiPark (109 páginas) | 7,7 % | 6,8 % |
+| Documentos oficiales — escaneos RG/TBMM (104 páginas) | 32,3 % | 6,9 % |
+| Escaneos de libros de dominio público (49 páginas) | 12,4 % | 2,0 % |
+| Recibos/facturas/formularios fotografiados, OCR plano (moganai, 300 páginas) | 18,0 % | 1,8 % |
+| Recibos/facturas/formularios fotografiados, Markdown (150 páginas) | — | 0,4 % |
+| Páginas PDF reales con degradación aplicada (87 páginas) | — | 9,2 % |
 
-El autor indica que la mejora v0.3 a v0.4 es estadisticamente significativa con bootstrap emparejado (P = 1,00) en todos los conjuntos salvo el academico, donde la pagina tipica mejora (mediana de 3,5 % a 0,9 %) pero la media no resulta significativa por algunas paginas anomalas. En sentencias escaneadas del Tribunal Constitucional el CER baja del 29 % al 4 %; las tablas numericas mecanografiadas siguen siendo debiles (44 %). Las etiquetas de los conjuntos reales son anotaciones de modelo/LLM no validadas por el titular de los datos, y las mediciones se realizaron con las protecciones de seguridad activadas.
+El autor señala que la diferencia v0.3 → v0.4 es significativa mediante bootstrap emparejado (P = 1,00) en todos los conjuntos salvo el académico, donde la página típica mejora notablemente (mediana 3,5 % → 0,9 %) pero algunas páginas atípicas impiden que la diferencia media sea significativa. En resoluciones del Tribunal Constitucional escaneadas el CER baja del 29 % al 4 %; las tablas numéricas mecanografiadas siguen siendo débiles (44 %). Las etiquetas de prueba de páginas reales son etiquetas de modelo/LLM no validadas por el propietario de los datos, y las mediciones se realizaron con los cinturones de seguridad activados.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita; el adaptador pesa 0,3 GB, pero la inferencia requiere cargar el modelo base DeepSeek-OCR-2 completo en bf16 o fp16.
-- GPU recomendadas: el autor valida sobre GPU con soporte bf16 (familias Ampere o superiores, como A100, H100 o RTX 4090); en GPUs sin bf16 se usa fp16.
-- Viabilidad en GPU de consumo: no confirmada en la informacion disponible; depende del peso del modelo base, no del adaptador.
-- Opciones de despliegue: `transformers` + `peft` (version validada: transformers 4.57.6, peft 0.20.0), con `merge_and_unload()` opcional para duplicar la velocidad. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el unico dato de rendimiento es la mejora de 2x al fusionar el adaptador.
+
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base `unsloth/DeepSeek-OCR-2`, no del adaptador (0,3 GB).
+- GPU recomendadas: no disponible; el autor valida bf16 en GPU compatible y fp16 en el resto, sin especificar modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: `transformers` + `peft` (versiones validadas 4.57.6 y 0.20.0), con `trust_remote_code=True`, `use_safetensors=True` y `_attn_implementation="eager"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor indica que `merge_and_unload()` duplica la velocidad de inferencia con salida idéntica.
 
 ## Comparativa con modelos similares
-No se dispone de datos de modelos comparables en la informacion proporcionada. La comparacion natural es con el modelo base sin adaptador y con la version anterior del propio adaptador, resumida a continuacion:
 
-| Modelo | Parametros | Contexto | CER destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tr-ocr-markdown-deepseek-ocr2-lora-v0.4 | no disponible (LoRA sobre DeepSeek-OCR-2) | no disponible | 0,4 % en leyes born-digital; 25,4 % en Boletin Oficial escaneado | Apache-2.0 | Hugging Face (repo 0,3 GB) |
-| tr-ocr-markdown-deepseek-ocr2-lora-v0.3 | no disponible | no disponible | 4,7 % en leyes born-digital; 45,7 % en Boletin Oficial escaneado | Apache-2.0 | version anterior del mismo autor |
-| unsloth/DeepSeek-OCR-2 (base sin adaptador) | no disponible | no disponible | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+No se dispone en la información proporcionada de datos de modelos comparables de OCR turco con salida Markdown. La única comparación disponible es la evolución interna del propio adaptador:
+
+| Modelo | CER medio en conjuntos reales | Licencia | Disponibilidad |
+|---|---|---|---|
+| tr-ocr-markdown v0.4 (este) | 0,4 % – 25,4 % según conjunto | Apache-2.0 | Hugging Face |
+| tr-ocr-markdown v0.3 | 4,7 % – 45,7 % según conjunto | Apache-2.0 | Hugging Face |
+| Modelo base DeepSeek-OCR-2 | no disponible | Apache-2.0 | Hugging Face (unsloth) |
 
 ## Limitaciones y advertencias
-- El modelo solo cubre turco; no se ha evaluado su comportamiento en otros idiomas y el adaptador puede degradar el rendimiento multilingue del modelo base.
-- El rendimiento es muy desigual por dominio: 25,4 % de CER en escaneos del Boletin Oficial y 44 % en tablas numericas mecanografiadas, frente a 0,4 % en documentos born-digital. No es apto como sustituto universal de un OCR en produccion sin validacion por tipo de documento.
-- Riesgo de alucinacion en documentos degradados: al ser un modelo generativo, puede completar texto ausente o inventar estructuras en paginas de baja calidad, especialmente en tablas y formulas.
-- Las etiquetas de los conjuntos de test reales son anotaciones generadas por modelo/LLM y no han sido verificadas por el titular de los datos; los CER publicados no son verificados de forma independiente (`verified: false`).
-- Las protecciones de seguridad estaban activadas durante la medicion, lo que puede afectar a la reproducibilidad exacta de las cifras.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (17 de noviembre de 2026): no hay evidencia de uso en produccion ni de validacion por terceros.
-- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base y de los datos de entrenamiento antes de un uso comercial, dado que parte del corpus se etiqueto con LLM y proviene de fuentes diversas.
-- No se documentan contexto maximo, cuantizaciones ni soporte de tool calling, lo que limita su integracion en pipelines agenticos.
+
+- Rendimiento débil en escaneos de baja calidad: CER del 25,4 % en escaneos del Boletín Oficial y del 16,9 % en OCRTurk, muy por encima de los documentos nativos.
+- Las tablas numéricas mecanografiadas siguen siendo un punto débil, con un CER del 44 %.
+- El adaptador está especializado exclusivamente en turco; no se declaran capacidades en otros idiomas.
+- Riesgo de alucinación en documentos degradados o con tipografías inusuales, derivado del modelo base multimodal.
+- Las etiquetas de los conjuntos de prueba de páginas reales son etiquetas de modelo/LLM no verificadas por el propietario de los datos, lo que limita la fiabilidad absoluta de las métricas.
+- Los resultados son declarados por el autor y no han sido verificados de forma independiente.
+- La licencia Apache-2.0 permite uso comercial, pero el adaptador requiere cargar el modelo base `unsloth/DeepSeek-OCR-2`, cuyas condiciones deben verificarse por separado.
+- No se documentan sesgos específicos ni limitaciones de longitud de contexto en la información disponible.
+- El adaptador no incluye capacidades de agentes, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/msbayindir/tr-ocr-markdown-deepseek-ocr2-lora-v0.4
 - Modelo base: https://huggingface.co/unsloth/DeepSeek-OCR-2
-- Repositorio del proyecto (generador de datos, control de calidad, herramientas de medicion, demo y `docs/report.md` §9): mencionado en la model card como repositorio Git separado, sin URL explicita en la informacion disponible.
-- Informes de metricas: carpeta `metrics/` del repositorio del modelo (`*_report.json`, `*_summary.md`, `compare_*`).
+- Repositorio del proyecto (generador de datos, control de calidad, herramientas de medición, demo y informe completo): mencionado en la model card como repositorio git separado, sin URL disponible en la información proporcionada.
+- Informe detallado: `docs/report.md` §9 del repositorio del proyecto (sin URL disponible).
+- Métricas por conjunto: carpeta `metrics/` del repositorio del modelo (`*_report.json`, `*_summary.md`, `compare_*`).

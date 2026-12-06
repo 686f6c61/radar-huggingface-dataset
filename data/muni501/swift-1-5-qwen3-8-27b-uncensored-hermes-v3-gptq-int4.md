@@ -2,92 +2,104 @@
 
 ## Resumen
 
-Swift-1.5-Qwen3.8-27B-Uncensored-hermes-v3-GPTQ-Int4 es una cuantizacion GPTQ INT4 de un modelo derivado de la familia Qwen3.8, publicada por el usuario muni501 en Hugging Face. El modelo parte de la base Qwen3.8-27B de Alibaba Cloud, sobre la que UkisAI aplico un post-entrenamiento (Swift 1.5), seguido de una ablacion de la direccion de rechazo (uncensored) y de la fusion de un adaptador LoRA orientado a agentes Hermes. El resultado se sirve cuantizado a 4 bits para aceleracion en hardware Intel XPU (Arc Pro B70).
+Swift-1.5-Qwen3.8-27B-Uncensored-hermes-v3-GPTQ-Int4 es un checkpoint cuantizado a GPTQ INT4 de 27.356.728.560 parametros publicado por el usuario muni501 en Hugging Face. Se construye sobre la cadena de derivacion Qwen/Qwen3.8-27B (Apache-2.0) → post-entrenamiento Swift 1.5 de ukisai → ablacion "uncensored" de ajgazin → cuantizacion GPTQ de greglechin → bake INT4 de Launch80, sobre el que se aplica un adaptador LoRA de agente hermes (harness-hub/Qwen3.8-27B-hermes-adapted, r=32, alpha=64, 256 modulos). El resultado es un modelo de ~27B orientado a uso como agente con tool calling y sin los filtros de alineamiento del modelo base.
 
-El modelo cuenta con 27.356.728.560 parametros totales (arquitectura densa, no MoE) y un repositorio de 18,7 GB en formato safetensors con tensores GPTQ empaquetados en int32 y tensores densos en F16. Esta disenado para despliegue en TensorFold sobre GPUs Intel Arc Pro B70 con un contexto de hasta 256.000 tokens y KV cache en INT8, lo que lo hace relevante para escenarios de agentes con ventanas de contexto muy largas en hardware Intel.
+La relevancia tecnica del repositorio no esta en el modelo en si, sino en la documentacion honesta de un fallo de cuantizacion: el autor mide y demuestra que el delta de pesos del adaptador LoRA (0,125 % de la norma, ~1,2e-5 rms por elemento) queda por debajo del paso de cuantizacion INT4 (mediana de escalas 3,8e-3 en down_proj), de modo que solo sobrevive entre el 4,6 % y el 17,4 % del delta tras re-cuantizar. Por eso el cuerpo INT4 es efectivamente el Swift uncensored sin el adaptador, y el comportamiento hermes solo se obtiene cargando `lora-adapter/` en tiempo de ejecucion con vLLM.
 
-Se trata de un artefacto experimental con cero descargas y cero likes en el momento de la consulta. Su interes tecnico reside en la cadena de derivacion (ablacion de rechazo, fusion de LoRA, doble cuantizacion) y en el soporte de decodificacion especulativa mediante un drafter DFlash2, mas que en un rendimiento validado con benchmarks, que no se ha publicado.
+El checkpoint ocupa 18,73 GB en disco, con 400 modulos cuantizados y 688 tensores densos en F16 (lm_head, embed_tokens, torre de vision y proyecciones GDN). La licencia es Swift Open License v1.0, no Apache-2.0, lo que condiciona el uso comercial. Los datos de validacion del autor se obtuvieron sobre Intel Arc Pro B70 con vLLM 0.30.0, no sobre GPU NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.8, tag `qwen3_5`/`qwen3_8`) |
+| Arquitectura | Transformer decoder-only derivado de Qwen3.8-27B (64 capas, 16 de atencion completa; incluye proyecciones GDN y torre de vision) |
 | Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 256.000 tokens (segun configuracion de servicio del autor) |
-| Tipos de cuantizacion | GPTQ INT4, group size 128, simetrica; tensores densos en F16; KV cache INT8 opcional |
-| Idiomas soportados | en |
-| Licencia | Swift Open License v1.0 (uso comercial permitido solo por debajo de 1 M USD de ingresos brutos) |
-| Formato de pesos | safetensors (GPTQ int32-packed + densos F16) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens en el ejemplo vLLM; 256.000 en el ejemplo TensorFold (no confirmado como maximo oficial) |
+| Tipos de cuantizacion | GPTQ INT4, group size 128, simetrica, `desc_act=false`, 400 lineales; lm_head, embed_tokens, torre de vision y `in_proj_a`/`in_proj_b` en F16 denso |
+| Idiomas soportados | en (segun model card) |
+| Licencia | swift-open-license-v1.0 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors (GPTQ), mas LoRA en `lora-adapter/` |
+| Tamano en disco | 18,73 GB |
+| Tensores | 400 modulos cuantizados, 688 tensores densos, 0 duplicados entre shards, sin claves `mtp.*` |
+| Herramienta de cuantizacion | gptqmodel 7.3.2 |
+| Calibracion | 96 muestras de transcripciones agente/tool-call (8 prompts × 6 repeticiones × 2 formas de respuesta); el slice de wikitext-2 fallo al cargar y no se uso |
+| Modelo base | ukisai/Swift-1.5-Qwen3.8-27b |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Qwen3.8 con aproximadamente 27.350 millones de parametros. Sobre el modelo base Qwen3.8-27B (Apache-2.0) se aplico el post-entrenamiento Swift 1.5 de UkisAI, una ablacion de la direccion de rechazo (refusal-direction ablation) procedente de ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP que elimina el comportamiento de rechazo, y la fusion de un adaptador LoRA de harness-hub/Qwen3.8-27B-hermes-adapted orientado a uso como agente. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset de las etapas originales.
+El modelo es un transformer decoder-only de 27B derivado de Qwen3.8-27B, con 64 capas de las cuales 16 son de atencion completa, proyecciones GDN (gated delta network) y una torre de vision. El pipeline de construccion parte del checkpoint GPTQ INT4 de Launch80 (cuerpo + lm_head/MTP en INT4), que se desconvoluciona a BF16 con `gptqmodel 7.3.2` `dequantize_model` sobre una DGX Spark GB10 (CUDA, torch 2.15.0+cu132). Sobre ese BF16 se fusiona el LoRA `harness-hub/Qwen3.8-27B-hermes-adapted` (r=32, alpha=64, 256 modulos: 64 capas × down/gate/up mas las 16 capas de atencion completa × q/k/v/o) mediante `peft` `merge_and_unload`, con verificacion numerica por modulo (`cosine(merged − base, 2·B@A) = 0,69–0,81`). Finalmente se re-cuantiza a INT4 con group size 128, simetrica y `desc_act=false`, con `offload_to_disk`.
 
-El proceso de cuantizacion de este repositorio concreto consistio en desquantizar el checkpoint GPTQ INT4 de Launch80 a BF16, fusionar el LoRA con `peft.merge_and_unload` y recuantizar todo, incluido `lm_head`, con gptqmodel 7.3.2 en INT4 simetrico con group size 128. La calibracion uso 192 muestras de wikitext-2 mas 64 transcripciones con formato de agente y tool-call. El bloque MTP (multi-token prediction) se elimino de esta build; en su lugar se adjunta en tiempo de servicio un drafter DFlash2 para decodificacion especulativa. La edicion de la ablacion de rechazo reside en los pesos del cuerpo y se preserva tras la fusion.
+La innovacion documentada es negativa y por eso mismo valiosa: el autor mide que la fusion del adaptador no sobrevive a la cuantizacion. El delta del adaptador es del 0,125 % de la norma de pesos (~1,2e-5 rms por elemento, maximo ~9e-5), mientras que el paso de grupo INT4 tiene mediana 3,8e-3 en down_proj y 6,0e-3 en q_proj; solo se conserva entre el 4,6 % y el 17,4 % del delta (mediana ~11 %, 6 modulos muestreados), y el error de cuantizacion del cuerpo frente a su fuente BF16 es del 7,3–9,1 % relativo. El bloque MTP se descarto (2.384 tensores, sin claves `mtp.*`). El adaptador se distribuye aparte en `lora-adapter/` (sha256 0f6b706f…) para aplicarse en fp16 en tiempo de ejecucion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles.
-- Generacion de codigo y aritmetica (verificadas funcionalmente por el autor en TensorFold XPU).
-- Comportamiento "uncensored": la ablacion de la direccion de rechazo elimina las negativas aprendidas del modelo.
-- Uso como agente Hermes: el adaptador fusionado esta orientado a flujos de agente y llamadas a herramientas.
-- Soporte de tool calling / function calling segun el adaptador hermes-adapted (no re-validado tras la fusion).
-- Decodificacion especulativa mediante drafter DFlash2 externo (aceptacion reportada ~0,2).
-- Contexto largo de hasta 256.000 tokens con KV cache INT8.
-- Multilingue: limitado a ingles segun los metadatos del modelo.
+- Generacion de texto y razonamiento en ingles sobre una base Qwen3.8-27B.
+- Comportamiento de agente y tool calling, aportado por el adaptador hermes (solo activo si se carga `lora-adapter/` en runtime).
+- Capacidad multimodal de vision heredada de la arquitectura base (torre de vision presente y en F16), aunque la model card no documenta su uso.
+- Razonamiento multi-paso en formato de transcripcion agente/herramienta: la calibracion se hizo con prompts de shell, puertos, systemd y notas.
+- Modo "uncensored": ablacion que elimina parte de los filtros de alineamiento del modelo original.
+- Soporte de decodificacion especulativa mediante el drafter `Launch80/Qwen3.8-27B-DFlash2-Int4-baked-drafter` (metodo `dflash`, 7 tokens especulativos) en la configuracion vLLM documentada.
+- Capacidades multilingues: la model card solo declara `en`; no hay evidencia de soporte de otros idiomas.
+- Etiquetas think: la model card menciona `--no-thinking` en el ejemplo de TensorFold, lo que implica que el modelo base soporta modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Agentes autonomos con contexto largo: la ventana de 256.000 tokens permite mantener historiales extensos de conversacion, trazas de herramientas y documentos en memoria sin truncar, adecuado para tareas multi-paso.
-- Generacion de codigo en pipelines de CI/CD: el modelo produce codigo y aritmetica verificados funcionalmente, y su soporte de tool calling permite integrarlo en flujos que invocan linters, compiladores o tests.
-- Procesamiento de documentos extensos en ingles: resumen, extraccion y pregunta-respuesta sobre contratos o informes de cientos de miles de tokens gracias al contexto de 256k.
-- Despliegue en hardware Intel: pensado para servirse en Arc Pro B70 con TensorFold XPU, util en entornos que ya disponen de infraestructura Intel y quieren evitar GPUs NVIDIA.
-- Investigacion sobre alineacion y censura: la ablacion de rechazo permite estudiar el comportamiento del modelo sin las capas de negativa, en entornos controlados de evaluacion de seguridad.
-- Experimentacion con decodificacion especulativa: sirve como banco de pruebas para medir la aceptacion de drafters DFlash2 en contextos largos sobre XPU.
-- Prototipado de asistentes sin restricciones de contenido: para casos donde se requiere respuesta directa sin rechazos, con las salvaguardas externas que el integrador deba anadir.
+- Agentes de automatizacion de operaciones: el adaptador hermes se entreno con transcripciones de shell, systemd y puertos, por lo que encaja en agentes que ejecutan comandos y leen salidas del sistema; requiere cargar el LoRA en vLLM.
+- Tool calling en pipelines internos: con `--enable-lora` y `--max-lora-rank 32`, el modelo puede registrar herramientas y emitir llamadas estructuradas en un servidor vLLM propio.
+- Procesamiento de documentos largos en ingles: la ventana de 131.072 tokens del ejemplo vLLM permite resumir o extraer datos de expedientes extensos en una sola pasada.
+- Generacion de codigo y scripts de infraestructura: la calibracion orientada a terminales y la base Qwen favorecen la produccion de comandos y parches, aunque sin benchmarks publicos que lo cuantifiquen.
+- Investigacion sobre cuantizacion: el repositorio sirve como caso de estudio reproducible de perdida de senal de un LoRA al re-cuantizar a INT4, con mediciones por modulo.
+- Despliegue en hardware Intel: es uno de los pocos checkpoints documentados con vLLM 0.30.0 sobre Intel Arc Pro B70 y con imagen TensorFold para XPU, util para entornos sin NVIDIA.
+- Experimentacion con contenido sin filtros: para investigacion de alineamiento y red teaming en ingles, asumiendo los riesgos legales y eticos de la licencia y del caracter uncensored.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha restablecido la perplejidad ni ningun benchmark downstream tras la doble cuantizacion y la fusion del LoRA. Solo se reporta una validacion funcional: aceptacion del drafter DFlash2 de aproximadamente 0,2 y verificacion de aritmetica y generacion de codigo en TensorFold XPU 1.3.4.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones internas de cuantizacion: delta del adaptador del 0,125 % de la norma, retencion del 4,6–17,4 % tras INT4, error de cuantizacion del 7,3–9,1 % relativo y verificacion cualitativa en vLLM (logprobs de `curl` −0,5787 en base frente a −0,5134 con hermes; `The` −2,969 frente a −3,076). No hay MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 18,7 GB, por lo que la inferencia INT4 requiere aproximadamente 19-20 GB de memoria para los pesos.
-- KV cache: en INT8 ocupa aproximadamente 32 KB por token; a 256.000 tokens supone unos 8 GB adicionales.
-- GPU recomendadas: Intel Arc Pro B70 (32 GB) como plataforma objetivo, una secuencia por tarjeta a 256k de contexto; dos tarjetas permiten dos carriles independientes.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (por ejemplo RTX 4090) para contextos moderados, aunque el soporte oficial del autor es para XPU Intel.
-- Opciones de despliegue: TensorFold XPU (imagen `tensorfold-xpu-b70:hermes-2026.11.24`), con drafter DFlash2 adjunto; otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan documentadas para este checkpoint GPTQ especifico.
-- Latencia y throughput: no disponibles; solo se conoce la aceptacion del drafter (~0,2) y una secuencia por tarjeta de 32 GB.
+- VRAM estimada: el cuerpo INT4 ocupa 18,73 GB en disco; con cache KV en fp8 y ventana de 131.072 tokens conviene reservar al menos 24 GB y, para contextos largos, 32–48 GB.
+- GPU validadas por el autor: Intel Arc Pro B70 con vLLM 0.30.0 (`--quantization gptq --dtype float16 --kv-cache-dtype fp8 --enable-lora --max-lora-rank 32`), y DGX Spark GB10 (CUDA, torch 2.15.0+cu132) para la desconvolucion.
+- GPU NVIDIA: no hay validacion publicada en la model card; GPTQ INT4 con group size 128 es compatible con kernels estandar de vLLM, pero el autor no aporta numeros en A100, H100 ni RTX 4090.
+- Consumer GPU: por tamano (18,73 GB) encaja ajustadamente en RTX 4090 de 24 GB con contexto moderado; no se documenta prueba.
+- Opciones de despliegue: vLLM ≥ 0.30 con `--enable-lora` y wrapper `punica_xpu`; imagen `tensorfold-xpu-b70:hermes-2026.11.24` con `serve`, `--context 256000`, `--prompt-cache-gib 0.25` y `--drafter`; TensorFold 1.3.4 sirve GPTQ INT4 pero no soporta adaptadores; Xenithium tampoco soporta adaptadores.
+- Decodificacion especulativa: drafter `Launch80/Qwen3.8-27B-DFlash2-Int4-baked-drafter` con `num_speculative_tokens: 7`.
+- Latencia y throughput: no disponibles; el autor advierte que LoRA sobre GPTQ con decodificacion especulativa en XPU no esta cubierto por sus mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Swift-1.5-Qwen3.8-27B-Uncensored-hermes-v3-GPTQ-Int4) | 27,36 B | 256k | GPTQ INT4 | Swift Open License v1.0 | Hugging Face, 0 descargas |
-| ukisai/Swift-1.5-Qwen3.8-27b (base) | ~27 B | no disponible | BF16 (original) | Swift Open License v1.0 | Hugging Face |
-| ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP | ~27 B | no disponible | no disponible | como upstream | Hugging Face |
-| Qwen/Qwen3.8-27B (base original) | ~27 B | no disponible | BF16 | Apache-2.0 | Hugging Face |
+| Este checkpoint (muni501) | 27,36B | 131.072–256.000 (segun runtime) | GPTQ INT4 G128 + LoRA hermes | Swift Open License v1.0 | Cuerpo uncensored; el adaptador solo actua en runtime |
+| ukisai/Swift-1.5-Qwen3.8-27b | no disponible | no disponible | BF16 (presumible) | Swift Open License v1.0 | Modelo base del post-entrenamiento; conserva el adaptador si se aplica en fp16 |
+| ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP | no disponible | no disponible | no disponible | "as upstream" | Ablacion uncensored con bloque MTP |
+| greglechin/Swift-1.5-Qwen3.8-27B-Uncensored-GPTQ-Int4-sym-G128-MTP-BF16 | no disponible | no disponible | GPTQ INT4 G128 simetrica, MTP BF16 | SOL v1.0 (derivada) | Sin adaptador hermes; fuente del cuerpo INT4 |
+| Qwen/Qwen3.8-27B | 27B (aproximado) | no disponible | BF16 | Apache-2.0 | Modelo original con alineamiento completo |
+
+No hay datos de rendimiento comparativo entre estas variantes; la unica diferencia medida es la retencion del adaptador tras cuantizar.
 
 ## Limitaciones y advertencias
 
-- Doble cuantizacion apilada: el checkpoint de Launch80 se desquantizo y recuantizo, sin perplejidad ni benchmarks que confirmen la calidad final.
-- La fusion del LoRA y la recuantizacion no se han reevaluado; el comportamiento uncensored se espera pero no se ha verificado formalmente.
-- Riesgo de alucinacion no cuantificado; al no haber benchmarks downstream, la fiabilidad en tareas complejas es desconocida.
-- Soporte unicamente en ingles segun los metadatos; no se garantiza calidad en otros idiomas.
-- Licencia restrictiva: Swift Open License v1.0 permite uso comercial solo por debajo de 1 M USD de ingresos brutos; por encima se requiere licencia enterprise. El material base Qwen y el adaptador hermes son Apache-2.0, pero el derivado Swift no.
-- El modelo es "uncensored": puede generar contenido que otros modelos rechazarian; el integrador debe implementar sus propias salvaguardas.
-- No es un lanzamiento oficial de UkisAI, Qwen, harness-hub ni Launch80.
-- El bloque MTP se elimino; requiere un drafter DFlash2 externo para decodificacion especulativa, con aceptacion baja (~0,2).
-- Cero descargas y cero likes: sin validacion por parte de la comunidad.
-- Despliegue documentado solo para TensorFold XPU; el soporte en otras plataformas no esta probado.
+- El adaptador hermes no sobrevive al bake INT4: el cuerpo de este repo es efectivamente el Swift uncensored sin el LoRA. Cualquier evaluacion que inspeccione los pesos INT4 y concluya "no hay adaptador" esta leyendo el artefacto correctamente.
+- Para obtener el comportamiento hermes hay que cargar `lora-adapter/` en runtime; TensorFold 1.3.4 y Xenithium no soportan adaptadores, por lo que en esas rutas el modelo no rinde como agente hermes.
+- La calibracion se hizo con solo 96 muestras de transcripciones agente/tool-call; el slice de wikitext-2 fallo al cargar, lo que sesga la cuantizacion hacia ese dominio y puede degradar el rendimiento en texto general.
+- El error de cuantizacion del cuerpo frente a su fuente BF16 es del 7,3–9,1 % relativo, no despreciable.
+- Modelo "uncensored": la ablacion elimina parte de los filtros de alineamiento, con riesgo de generar contenido danino, sesgado o ilegal; no es apto para produccion orientada al publico sin moderacion adicional.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks que midan fidelidad ni tasas de error.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta verificado.
+- Licencia Swift Open License v1.0 (no Apache-2.0 pese a la base Qwen): revisar condiciones de uso comercial antes de desplegar; la cadena de derivacion acumula varias licencias (Apache-2.0, SOL v1.0, "as upstream").
+- La combinacion LoRA sobre GPTQ con decodificacion especulativa en XPU no esta validada por el autor; probar en la build concreta antes de confiar en ella.
+- La validacion se hizo exclusivamente en Intel Arc Pro B70 y DGX Spark GB10; no hay numeros en NVIDIA.
+- El repositorio tiene 88 descargas y 0 likes, sin senales de adopcion ni auditoria externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/muni501/Swift-1.5-Qwen3.8-27B-Uncensored-hermes-v3-GPTQ-Int4
-- Modelo base: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo base del post-entrenamiento: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
 - Ablacion uncensored: https://huggingface.co/ajgazin/Swift-1.5-Qwen3.8-27B-Uncensored-MTP
-- Checkpoint INT4 horneado: https://huggingface.co/Launch80/Swift-1.5-Qwen3.8-27B-Uncensored-Int4-baked
-- Adaptador Hermes: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted
+- Cuerpo GPTQ INT4 de origen: https://huggingface.co/greglechin/Swift-1.5-Qwen3.8-27B-Uncensored-GPTQ-Int4-sym-G128-MTP-BF16
+- Bake INT4 de Launch80: https://huggingface.co/Launch80/Swift-1.5-Qwen3.8-27B-Uncensored-Int4-baked
+- Adaptador hermes: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted
+- Drafter especulativo: https://huggingface.co/Launch80/Qwen3.8-27B-DFlash2-Int4-baked-drafter
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B

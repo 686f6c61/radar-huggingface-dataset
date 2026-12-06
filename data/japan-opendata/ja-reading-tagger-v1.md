@@ -2,118 +2,101 @@
 
 ## Resumen
 
-`ja-reading-tagger-v1` es un modelo de etiquetado de tokens (token classification) desarrollado por `japan-opendata` para asignar lecturas (yomi) contextualmente correctas a texto japonés. A diferencia de los sistemas de reescritura generativa, devuelve para cada span del texto original dos lecturas: una lectura de superficie (para furigana/ruby) y una lectura fonética (para síntesis de voz). El modelo está especializado en homógrafos heterónimos (同形異音語), palabras cuya lectura cambia según el contexto, como 人気, 上手 o 明日, para las que un diccionario estático no puede decidir.
+ja-reading-tagger-v1 es un modelo de etiquetado de tokens (token classification) especializado en asignar lecturas japonesas (furigana y pronunciación) a textos en japonés, resolviendo la ambigüedad de lectura de los homógrafos heterónimos (同形異音語) según el contexto. Lo desarrolla Japan Open Data Lab dentro de su serie de componentes de IA para japonés, y se construye sobre el modelo base sbintuitions/modernbert-ja-130m, una arquitectura ModernBERT adaptada al japonés con 132,5 millones de parámetros.
 
-Se construye sobre `sbintuitions/modernbert-ja-130m`, un encoder ModernBERT japonés de 132,5 millones de parámetros, y se distribuye con pesos en safetensors y una exportación ONNX FP32 (opset 17). El repositorio incluye la implementación de referencia en PyTorch y ONNX, además de los ficheros `inference_config.json` y `pron_map.json` necesarios para funcionar de forma autónoma.
+El problema que resuelve es concreto: en japonés, una misma grafía puede tener varias lecturas (por ejemplo, palabras como «人気», «上手» o «明日»), y los sistemas basados en diccionario no siempre aciertan cuál corresponde al contexto. Este modelo devuelve, para cada span del texto original, la lectura de superficie (para rúbricas) y la lectura de pronunciación (para síntesis de voz), sin reescribir el texto.
 
-Su relevancia radica en que cubre un hueco concreto en pipelines japoneses de TTS y furigana: la desambiguación de lecturas dependiente de contexto con un modelo pequeño (130M), ejecutable en CPU con una latencia media de 17,9 ms por frase, y con un catálogo de 135 palabras y 289 lecturas. En la evaluación sellada sobre 5.000 frases reales de Aozora Bunko alcanza una precisión por frase de 0,9354, frente a 0,9308 de Sudachi Mode C y 0,9276 de UniDic.
+Es relevante ahora porque cubre una necesidad práctica en pipelines de TTS, accesibilidad y anotación lingüística con un modelo pequeño (1,1 GB de repositorio), licencia Apache 2.0 y exportación ONNX verificada. El autor declara superioridad frente a Sudachi y UniDic en la desambiguación de homógrafos, aunque reconoce que en texto real puro el diccionario Sudachi le supera ligeramente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `sbintuitions/modernbert-ja-130m`) |
-| Parametros totales | 132.556.074 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 (PyTorch y ONNX); no se incluye versión INT8 |
+| Arquitectura | ModernBERT (encoder transformer), base sbintuitions/modernbert-ja-130m |
+| Parámetros totales | 132.556.074 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | FP32 en ONNX (opset 17); no se incluye versión INT8 |
 | Idiomas soportados | japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (opset 17) |
-| Tarea | token-classification (etiquetado por span) |
-| Modelo base | sbintuitions/modernbert-ja-130m (MIT) |
-| Tamano del repositorio | 1,1 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT japonés de 130M de parámetros adaptado a una cabeza de etiquetado de tokens. En lugar de generar texto, clasifica cada posición del span de entrada y devuelve cuatro columnas: posición del span, superficie, lectura de superficie (para ruby) y lectura fonética (para TTS). La salida se apoya en un catálogo de 135 palabras homógrafas con 289 lecturas posibles y en un mapa de conversión fonética (`pron_map.json`), ambos empaquetados junto al modelo.
+El modelo es un encoder tipo transformer basado en ModernBERT, inicializado desde sbintuitions/modernbert-ja-130m (130M parámetros, licencia MIT). La tarea es token classification: para cada span del texto de entrada devuelve posición, superficie, lectura de superficie y lectura de pronunciación. No es un modelo generativo ni reescribe el texto: etiqueta sobre el original.
 
-Los datos de entrenamiento se construyeron exclusivamente con materiales de licencia compatible: textos de Aozora Bunko libres de derechos, no traducidos y en shinjitai/kyūjitai moderno; el corpus CC0 ROHAN4600; y frases sintéticas generadas con Qwen3 (Apache 2.0) y verificadas de forma inversa con otro modelo. Las lecturas correctas se validaron íntegramente contra SudachiDict (Apache 2.0) y UniDic (licencia BSD modificada). Se excluyeron deliberadamente JMdict, Wikipedia y BCCWJ por incompatibilidad de licencia. La separación entre entrenamiento y test se hizo a nivel de obra para evitar filtración.
-
-El autor documenta un compromiso de diseño: la versión de producción equilibra el rendimiento en texto general, lo que reduce ligeramente la precisión en homógrafos frente a una versión piloto entrenada solo una época (0,7520 en el conjunto de homógrafos frente al resultado de la versión final). No se especifica el número total de tokens de entrenamiento.
+Los datos de entrenamiento se construyeron con material «comercialmente limpio»: textos de Aozora Bunko con derechos expirados, no traducidos y en kana nuevo; el corpus ROHAN4600 (CC0); y frases sintéticas generadas con Qwen3 (Apache 2.0) y verificadas inversamente con otro modelo. Las lecturas correctas se validaron íntegramente con SudachiDict (Apache 2.0) y UniDic (licencia BSD modificada). Se excluyeron materiales con condiciones incompatibles como JMdict, Wikipedia o BCCWJ. El catálogo de homógrafos cubre 135 palabras y 289 lecturas. No se detalla en la información disponible el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO (poco probables en una tarea de etiquetado supervisado).
 
 ## Capacidades
 
-- Etiquetado de lecturas (yomi) por span sobre texto japonés, con salida separada de lectura de superficie y lectura fonética.
-- Desambiguación contextual de homógrafos heterónimos (135 palabras, 289 lecturas) que los diccionarios estáticos no resuelven.
-- Generación de furigana/ruby alineado con las posiciones originales del texto.
-- Preparación de texto para síntesis de voz mediante la lectura fonética.
-- Inferencia en CPU con implementación de referencia en PyTorch y ONNX.
-- Funcionamiento autónomo en staging: no requiere servicios externos ni diccionarios en tiempo de inferencia.
+- Asignación de lectura de superficie (furigana) y lectura de pronunciación por span de texto japonés.
+- Desambiguación contextual de homógrafos heterónimos: el autor reporta 135 palabras y 289 lecturas en catálogo.
+- Salida estructurada con posición, superficie, lectura de superficie y lectura de pronunciación.
+- Inferencia en PyTorch y ONNX, con implementación de referencia incluida (examples/reading_tagger.py).
+- Funcionamiento autónomo en staging: incluye inference_config.json y pron_map.json con el catálogo y el mapa de conversión de pronunciación.
 - No cubre lecturas de nombres propios de persona (excluido explícitamente por el autor).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento (es un encoder de clasificación, no un modelo generativo).
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Capacidad multilingüe: solo japonés.
 
 ## Casos de uso
 
-- Anotación de furigana en publicaciones digitales: el modelo devuelve la lectura de superficie por span, lo que permite insertar etiquetas ruby alineadas con el texto original sin reescribirlo, algo crítico en edición de libros y prensa japonesa.
-- Preprocesado para TTS japonés: la lectura fonética resuelve casos como 明日 (あす/あした) o 人気 (にんき/ひとけ) según contexto, mejorando la naturalidad de la síntesis frente a un diccionario de conversión grafema-fonema estático.
-- Subtitulado y doblaje automatizado: al procesar guiones con contexto completo por frase, reduce errores de pronunciación en homógrafos frecuentes antes de enviar el texto al motor de voz.
-- Enseñanza de japonés como lengua extranjera: generación de material de lectura con furigana automático y lectura fonética para aprendices, con la ventaja de que el modelo no reescribe el texto original.
-- Normalización de corpus para búsqueda y recuperación: convertir variantes de lectura en una forma fonética canónica para indexación o búsqueda por voz en catálogos de bibliotecas y archivos digitales.
-- Accesibilidad: lectura en voz alta de documentos japoneses en lectores de pantalla, donde la latencia de 17,9 ms por frase en CPU permite procesamiento en tiempo real sin GPU.
-- Integración en pipelines de datos a gran escala: al ser un modelo de 130M con exportación ONNX, puede ejecutarse en lotes sobre servidores sin acelerador dedicado para anotar corpus completos.
+- Generación de furigana para textos japoneses: el modelo etiqueta cada span con su lectura de superficie, lo que permite renderizar rúbricas sobre el texto original sin reescribirlo, útil en materiales educativos y editoriales.
+- Preprocesado para síntesis de voz (TTS): la lectura de pronunciación por span resuelve la ambigüedad de homógrafos antes de enviar el texto al motor TTS, evitando lecturas incorrectas en palabras como «明日» o «上手».
+- Accesibilidad y lectores de pantalla: integrado en un pipeline de lectura asistida, aporta la pronunciación correcta contextualizada para usuarios con discapacidad visual.
+- Anotación lingüística y corpus: como etiquetador rápido en CPU (unos 17,9 ms por frase en un i7-11700F, incluyendo tokenización y conversión de pronunciación), sirve para preanotar corpus japoneses antes de revisión humana.
+- Enriquecimiento de motores de búsqueda o indexación: añadir lecturas permite indexar por pronunciación además de por grafía, mejorando la recuperación de documentos japoneses.
+- Componente en aplicaciones de aprendizaje de japonés: mostrar la lectura contextual de una palabra dentro de una frase concreta, con distinción entre lectura de superficie y de pronunciación.
+- Verificación de diccionarios y pipelines de normalización: usar el modelo como segunda opinión frente a Sudachi o UniDic en la desambiguación de homógrafos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sellada del autor sobre 5.000 frases reales de Aozora Bunko (separación por obra, evaluación única final), precisión de lectura por frase:
+Resultados reportados por el autor en la model card (test sellado de 5.000 frases de Aozora Bunko, separado por obra y evaluado una sola vez):
 
-| Sistema | Precisión por frase |
-|---|---|
-| ja-reading-tagger-v1 | 0,9354 |
-| Sudachi Mode C (diccionario) | 0,9308 |
-| UniDic (diccionario) | 0,9276 |
+| Evaluación | ja-reading-tagger-v1 | Sudachi Mode C | UniDic |
+|---|---|---|---|
+| Precisión por frase, test sellado completo | 0,9354 | 0,9308 | 0,9276 |
+| Precisión por frase, solo texto real del test sellado | 0,9360 | 0,9432 | no disponible |
+| Precisión por frase, frases sintéticas de homógrafos | 0,9187 | 0,5563 | no disponible |
+| Conjunto solo de homógrafos (1.000 frases), por frase | 0,7230 | 0,5570 | no disponible |
+| Conjunto solo de homógrafos, palabra individual | 0,7767 | 0,6136 | no disponible |
 
-Conjunto específico de homógrafos heterónimos (1.000 frases):
-
-| Sistema | Precisión por frase | Precisión por palabra |
-|---|---|---|
-| ja-reading-tagger-v1 | 0,7230 | 0,7767 |
-| Sudachi | 0,5570 | 0,6136 |
-
-Desglose adicional reportado por el autor:
-
-| Subconjunto | ja-reading-tagger-v1 | Sudachi |
-|---|---|---|
-| Solo texto real de la evaluación sellada | 0,9360 | 0,9432 |
-| Frases sintéticas con homógrafos contextuales | 0,9187 | 0,5563 |
-
-Rendimiento de inferencia: ONNX FP32 (opset 17) coincide exactamente con PyTorch en 200 casos de dev y 200 del conjunto sellado; latencia media en CPU de 17,9 ms por frase (i7-11700F, incluyendo tokenización y conversión fonética).
+El autor señala además que una versión piloto de 1 época alcanzó 0,7520 en el conjunto de homógrafos, por encima de la versión final (0,7230), que prioriza el equilibrio en texto general. La versión ONNX (FP32) coincide exactamente con la de PyTorch en 200 casos de dev y 200 del test sellado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo de 132,5M de parámetros en FP32 ocupa aproximadamente 0,5 GB de pesos; la inferencia puede ejecutarse íntegramente en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos 1-2 GB de memoria libre es suficiente para FP32. Para lotes grandes, una RTX 4090 o A100 aportan margen amplio.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en iGPU con suficiente memoria compartida.
-- Despliegue: implementación de referencia PyTorch y ONNX Runtime incluidas en el repo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un encoder de clasificación).
-- Latencia: 17,9 ms por frase en CPU (i7-11700F); no se publica throughput en GPU.
-- No se incluye versión cuantizada INT8, aunque la exportación ONNX facilitaría su generación con herramientas estándar.
+- VRAM estimada: muy baja; con 132,5 millones de parámetros en FP32 el modelo ocupa aproximadamente 0,5 GB de pesos, y el repositorio completo son 1,1 GB.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1060, RTX 3060, RTX 4090, y también funciona en CPU.
+- El autor reporta inferencia en CPU de aproximadamente 17,9 ms por frase en un Intel i7-11700F (incluyendo tokenización y conversión de pronunciación).
+- Despliegue: PyTorch y ONNX Runtime; la implementación de referencia está incluida en el repositorio. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un encoder de clasificación de esta escala).
+- No se incluye versión INT8, por lo que la cuantización no está disponible de serie.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Precisión homógrafos (frase) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ja-reading-tagger-v1 | Encoder token-classification | 132,5M | no disponible | 0,7230 | Apache 2.0 | Hugging Face, ONNX |
-| Sudachi Mode C | Analizador morfológico con diccionario | no disponible | no disponible | 0,5570 | Apache 2.0 (SudachiDict) | Biblioteca Java/Python |
-| UniDic | Diccionario morfológico | no disponible | no disponible | no disponible en el conjunto de homógrafos | BSD modificada | Biblioteca y diccionario |
+| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|---|
+| ja-reading-tagger-v1 | ModernBERT encoder | 132,5 M | no disponible | Etiquetado de lectura contextual | Apache 2.0 |
+| Sudachi (Mode C) | Analizador morfológico con diccionario | no disponible | no disponible | Lectura por diccionario | Apache 2.0 |
+| UniDic | Diccionario morfológico | no disponible | no disponible | Lectura por diccionario | BSD modificada |
 
-La comparación con Sudachi y UniDic es la única disponible en la información proporcionada; no se han publicado comparaciones con otros modelos neuronales de lectura japonesa.
+Frente a los analizadores basados en diccionario, el modelo gana en homógrafos contextuales (0,7230 frente a 0,5570 por frase) pero pierde ligeramente en texto real puro (0,9360 frente a 0,9432 de Sudachi). No se dispone de comparación con otros modelos neuronales de lectura japonesa en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No cubre lecturas de nombres propios de persona; el autor lo excluye explícitamente del alcance.
-- En texto real de la evaluación sellada, Sudachi supera ligeramente al modelo (0,9432 frente a 0,9360); la ventaja se concentra en homógrafos contextuales y frases sintéticas.
-- La precisión en el conjunto específico de homógrafos es de 0,7230 por frase, lo que implica un error aproximado de una de cada cuatro frases en ese dominio difícil.
-- El catálogo de homógrafos está limitado a 135 palabras y 289 lecturas; palabras fuera del catálogo no se benefician de la desambiguación contextual.
-- No se especifica la longitud máxima de contexto; frases muy largas podrían truncarse según la configuración del tokenizador del modelo base.
-- Riesgo de alucinación bajo en sentido generativo (no genera texto), pero puede asignar lecturas incorrectas en contextos ambiguos o dominios no representados en el entrenamiento.
-- Sesgos potenciales derivados del corpus: predominio de literatura de Aozora Bunko (registro literario y clásico moderno) y de frases sintéticas generadas por Qwen3, lo que puede reducir el rendimiento en lenguaje coloquial, técnico o de redes sociales.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `sbintuitions/modernbert-ja-130m` es MIT; conviene verificar el cumplimiento de ambas al redistribuir.
-- No se incluye versión INT8; quien necesite menor huella deberá cuantizar la exportación ONNX por su cuenta y validar la degradación.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación independiente de la comunidad.
+- No cubre lecturas de nombres propios de persona; el autor lo excluye explícitamente.
+- En texto real puro, Sudachi supera ligeramente al modelo (0,9432 frente a 0,9360), por lo que la ventaja se concentra en homógrafos contextuales y frases sintéticas.
+- La versión piloto de 1 época superó a la final en el conjunto de homógrafos (0,7520 frente a 0,7230): la versión publicada prioriza el equilibrio general.
+- Solo soporta japonés; no hay capacidades multilingües.
+- No es un modelo generativo: no sirve para generación de texto, código, matemáticas, visión ni tool calling.
+- Riesgo de error en contextos no representados en el entrenamiento; conviene validar en el dominio de destino, especialmente en nombres propios y terminología técnica.
+- No se incluye versión INT8, lo que limita optimizaciones de despliegue en entornos muy restringidos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los materiales de entrenamiento (Aozora Bunko, ROHAN4600, Qwen3) si se redistribuye el modelo.
+- La longitud de contexto no se especifica en la información disponible; debe comprobarse en inference_config.json antes de procesar documentos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/japan-opendata/ja-reading-tagger-v1
-- Página de presentación del autor: https://jpopendata.jp/models/ja-reading-tagger-v1/
+- Página del modelo en el sitio del autor: https://jpopendata.jp/models/ja-reading-tagger-v1/
+- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/japan-opendata/ja-reading-tagger-demo
+- Perfil del autor: https://huggingface.co/japan-opendata
+- Catálogo de la serie: https://jpopendata.jp/models/
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-130m

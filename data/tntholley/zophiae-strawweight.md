@@ -2,89 +2,96 @@
 
 ## Resumen
 
-ZophiaE Strawweight es un modelo de razonamiento lógico de 25,4 millones de parámetros desarrollado por tntholley, que opera a nivel de bytes con un vocabulario de 256 símbolos y sin tokenizador. Su propuesta central consiste en codificar las palabras como "bytes de concepto" antes del entrenamiento, de modo que el presupuesto de parámetros se invierte en razonar sobre significados en lugar de reconstruir fragmentos de texto. Está diseñado para ejecutarse íntegramente en CPU, con un runtime en Rust puro, y su objetivo es proporcionar razonamiento lógico calibrado en entornos locales, sin dependencias de nube.
+ZophiaE Strawweight es un modelo de lenguaje de 25,4 millones de parametros desarrollado por tntholley, disenado como un motor de veredictos logicos de nivel byte. A diferencia de los transformers convencionales, no utiliza tokenizer: opera sobre un vocabulario de 256 simbolos donde cada byte codifica aproximadamente una palabra-significado y la gramatica se representa mediante bytes de caracteristica explicitos. El modelo se entrena sobre un corpus sintetico de logica verificada por oraculo, con un 25% de respuestas de rechazo correctas, lo que le confiere una calibracion poco habitual en modelos de su tamano.
 
-El modelo se entrena con un corpus sintético verificado por oráculo, donde el 25% de las respuestas de entrenamiento son rechazos correctos ("no podemos decir"), lo que le confiere una calibración inusual: alcanza un 98,1% de precisión en sus rechazos. Su arquitectura es personalizada y no compatible con el ecosistema `transformers`, e incluye un traductor, un códec, un diccionario y un runtime propios. Se posiciona como una apuesta por la IA interpretable y especializada, con métricas verificadas sobre 2024 preguntas nunca vistas durante el entrenamiento.
+La propuesta central es que el razonamiento util no requiere un centro de datos: el modelo entero cabe en 0,1 GB, se entrena en una unica GPU de consumo en menos de dos horas y se ejecuta en CPU en Rust puro. Su arquitectura y codec son personalizados, por lo que no es cargable con `transformers` ni convertible a GGUF; el repositorio incluye la pila completa (pesos, diccionario, traductor ingles-bytes, implementacion de referencia en PyTorch y aplicacion firmada para Windows).
 
-Con 25.377.152 parámetros y una longitud de contexto no documentada, Strawweight es la clase más pequeña de la línea ZophiaE. Su relevancia actual radica en demostrar que el razonamiento lógico útil puede lograrse con modelos muy pequeños, entrenados en menos de dos horas en una GPU de consumo, y desplegados en hardware modesto.
+Es relevante ahora porque demuestra una via alternativa a la escala: especializacion en una tarea acotada (veredictos logicos de cuatro clases) con calibracion medible, inspeccionabilidad byte a byte y despliegue offline en hardware minimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada, basada en concept-bytes (byte-level, sin tokenizador) |
+| Arquitectura | Transformer personalizado de nivel byte (no compatible con `transformers`), sin tokenizer |
 | Parametros totales | 25.377.152 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin cuantizaciones documentadas) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | holley-community-license-1.0 (otra) |
-| Formato de pesos | safetensors, junto con pesos propietarios para el runtime propio |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; ejecucion en CPU en Rust) |
+| Idiomas soportados | en (ingles) |
+| Licencia | holley-community-license-1.0 (licencia `other`, ver LICENSE.md) |
+| Formato de pesos | safetensors |
+| Vocabulario | 256 simbolos (byte-level, sin tokenizer) |
+| Tamano del repositorio | 0,1 GB |
+| Entrenamiento | GPU de consumo, menos de 2 horas en total |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red neuronal personalizada que opera directamente sobre bytes de concepto: un vocabulario de 256 simbolos donde cada byte representa aproximadamente un significado de palabra, y la gramatica se codifica como bytes de caracteristicas explicitas. Esto elimina la necesidad de un tokenizador y permite que los pesos se concentren en el razonamiento sobre significados. El entrenamiento se realizo con un corpus sintetico verificado por oraculo, equilibrado para que el rechazo sea una accion de primera clase: el 25% de las respuestas de entrenamiento son "no podemos decir" correctas. Se entreno en una unica GPU de consumo en menos de dos horas, aunque no se especifica el modelo exacto de GPU ni el numero de tokens del corpus.
+La arquitectura es un transformer personalizado que opera directamente sobre bytes: el vocabulario es de 256 simbolos y no existe tokenizer. Antes del entrenamiento, las palabras se codifican como "concept bytes" mediante un diccionario: un byte corresponde aproximadamente a un significado de palabra y la gramatica se expresa como bytes de caracteristica explicitos. Los 25 millones de parametros se dedican por tanto a razonar sobre significados, no a reconstruir palabras a partir de fragmentos subword. El codec (`zofiae.py`), el traductor (`simplify.py`) y el diccionario (`data/table/`) forman parte del repositorio.
 
-La innovacion tecnica principal es la codificacion de conceptos en bytes, que hace que la atencion sea legible: cada posicion del contexto es un concepto etiquetado, permitiendo inspeccionar que relaciones atiende el modelo durante la generacion. El repositorio incluye herramientas de trazado que muestran, por cada byte generado, la distribucion de candidatos y la atencion por capa y cabeza. No se documenta el uso de tecnicas como RLHF o DPO; el entrenamiento se basa en datos sinteticos con verificacion por oraculo.
+El corpus de entrenamiento es sintetico y verificado por oraculo, equilibrado para que el rechazo sea una accion de primera clase: el 25% de las respuestas de entrenamiento son "we can not say" y son rechazos correctos, no evasivas. El script `train_25m.py` incluido es el script de entrenamiento real e integro, con la definicion del modelo y la receta completa en un solo archivo. La model card menciona como innovacion destacable la inspeccionabilidad: cada byte del contexto es un concepto etiquetado, de modo que los pesos de atencion son relaciones legibles y el runtime Talkit muestra, por byte generado, que sopeso y a que atendio el modelo. No se detalla en la informacion disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Razonamiento logico deductivo: evalua si una conclusion se sigue de las premisas, incluyendo condicionales y reglas de inferencia.
-- Razonamiento aritmetico: realiza divisiones, conteos y comparaciones numericas, y ajusta sus veredictos segun los valores concretos.
-- Veredictos de cuatro vias: responde SI, NO, UNKNOWN (desconocido) o OPEN (abierto), en lugar de forzar una respuesta binaria.
-- Rechazo calibrado: cuando dice "no podemos decir", es correcto en el 98,1% de los casos, evitando confabulaciones.
-- Cierre de marco (END discipline): aproximadamente el 99% de las respuestas cierran su propio marco, indicando explicitamente cuando la informacion es insuficiente.
-- Interpretabilidad: atencion legible por byte, con herramientas de trazado que muestran los conceptos atendidos durante la generacion.
-- Ejecucion local en CPU: no requiere GPU, nube ni Python para el runtime Rust; tambien incluye una version Python pura.
+- Razonamiento logico con veredictos de cuatro clases: YES, NO, UNKNOWN y OPEN.
+- Aritmetica real: division y conteo; el veredicto sigue a la aritmetica cuando se cambia un numero en la pregunta.
+- Rechazo calibrado: responde "we can not say" cuando las premisas infra-determinan la respuesta (por ejemplo, negar el antecedente se trata como rechazo, no como afirmacion).
+- Disciplina de cierre de marco (END): aproximadamente el 99% de las respuestas cierran su propio marco.
+- Muestra el trabajo en cada respuesta (pasos intermedios y justificacion).
+- Inspeccionabilidad byte a byte mediante el runtime Talkit (atencion por byte generado).
+- Servicio local via HTTP (`POST /ask`) con campos `answer`, `kind` y `confidence_mean`.
+- Capacidades multimodales (imagenes y sonidos) con los modelos ZophiaE, no con el Lightweight; en Strawweight la model card menciona los conversores Eagle y Bat de Talkit, pero la informacion disponible no detalla el alcance exacto para este modelo.
+- No se menciona soporte de tool calling, function calling ni razonamiento multi-paso agentico en la informacion disponible.
 
 ## Casos de uso
 
-- Validacion de razonamiento logico en sistemas de ayuda a la decision: dado un conjunto de hechos y reglas, el modelo determina si una conclusion es verdadera, falsa o indeterminada, lo que permite auditar automaticamente razonamientos en dominios como cumplimiento normativo o diagnostico basado en reglas.
-- Verificacion de consistencia en bases de conocimiento: puede evaluar si una afirmacion nueva es compatible con un conjunto de hechos conocidos, senalando contradicciones o lagunas de informacion.
-- Educacion y tutoria en logica: genera explicaciones paso a paso de inferencias, mostrando el razonamiento detallado, y rechaza preguntas mal planteadas o con premisas insuficientes, lo que resulta util en plataformas de aprendizaje de logica formal.
-- Auditoria de contratos o especificaciones tecnicas: analiza clausulas condicionales y determina si las condiciones se cumplen segun los hechos declarados, ayudando a detectar ambiguedades o inconsistencias.
-- Control de calidad en generacion de texto con LLMs: actua como verificador logico externo que compara las conclusiones de un modelo de lenguaje grande con el razonamiento formal, identificando posibles alucinaciones o saltos logicos invalidos.
-- Aplicaciones edge e IoT: al ejecutarse en CPU con un peso de 0,1 GB, puede desplegarse en dispositivos con recursos limitados (Raspberry Pi, routers, sensores) para razonamiento logico local sin conexion.
-- Investigacion en interpretabilidad: su atencion legible permite estudiar como una red pequena representa relaciones logicas, sirviendo como banco de pruebas para tecnicas de analisis de mecanismos interpretables.
+- Verificacion de inferencias en pipelines de datos: dado un conjunto de premisas y una conclusion, el modelo emite un veredicto YES/NO/UNKNOWN/OPEN con justificacion, util para validar reglas derivadas antes de aplicarlas.
+- Deteccion de infradeterminacion en sistemas de cumplimiento: el modelo rechaza con precision del 98,1% cuando las premisas no determinan la respuesta, lo que permite marcar casos para revision humana en lugar de confabular.
+- Asistente educativo de logica: explica paso a paso la derivacion (por ejemplo, "56 / 4 = 14. 14 meses contra 8, asi que el pan dura") y muestra por que una regla condicional no se aplica cuando el antecedente es falso.
+- Validacion de argumentos en formularios o reglas de negocio: se integra como servicio local (`talkit serve --port 8484`) al que se envia `{"question": "..."}` y se recibe `answer`, `kind` y `confidence_mean` para decidir si se acepta, se rechaza o se escala.
+- Auditoria e inspeccion de razonamiento: al ser cada byte un concepto etiquetado, el panel de atencion por byte permite revisar que relaciones considero el modelo, adecuado para entornos donde se exige trazabilidad.
+- Despliegue en entornos aislados o de borde: al ejecutarse en CPU en Rust puro, offline y sin Python, encaja en equipos sin GPU, redes restringidas o requisitos de residencia de datos.
+- Pruebas de calibracion y evaluacion de modelos: la pestana Verify de Talkit reproduce en la maquina local las metricas publicadas sobre 2.024 preguntas frescas verificadas por hash, util como referencia reproducible.
 
 ## Benchmarks y rendimiento
 
-Se evaluaron 2024 preguntas frescas, verificadas por hash para garantizar que no aparecieron en ningun documento de entrenamiento. Los resultados publicados en la model card son:
+Resultados publicados en la model card, medidos sobre 2.024 preguntas nuevas demostradas por hash como no presentes en ningun documento de entrenamiento:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Precision de veredicto de cuatro vias (SI / NO / UNKNOWN / OPEN) | 89,1% (suelo para un respondedor constante: 25%) |
-| Precision de rechazo (cuando dice "no podemos decir", es correcto) | 98,1% |
-| Respuestas que cierran su propio marco (disciplina END) | ~99% |
-| Misma arquitectura con la mitad de datos de entrenamiento | 35,9% |
+| Precision de veredicto de cuatro clases (YES / NO / UNKNOWN / OPEN) | 89,1% (suelo de cualquier respondedor constante: 25%) |
+| Precision de rechazo (cuando dice "we can not say", acierta) | 98,1% |
+| Respuestas que cierran su propio marco (END) | ~99% |
+| Misma arquitectura con la mitad de racion de datos | 35,9% |
 
 No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia: se ejecuta en CPU sin necesidad de GPU. El runtime Rust puro permite su uso en equipos sin aceleradores.
-- RAM: no especificada, pero el repositorio ocupa 0,1 GB y el modelo tiene 25 millones de parametros, por lo que cabe en la memoria de cualquier ordenador moderno (estimacion inferior a 200 MB en RAM).
-- GPU: no requerida para inferencia. Para entrenamiento se uso una unica GPU de consumo (modelo no especificado) en menos de dos horas.
-- Opciones de despliegue: ejecutable Windows (`talkit.exe`), script Python (`run_strawweight.py`), servicio local (`talkit serve --port 8484`), y runtime Rust.
-- Latencia y throughput: no disponibles en la documentacion.
+- VRAM estimada: no disponible; el modelo esta pensado para ejecucion en CPU y el repositorio ocupa 0,1 GB.
+- GPU recomendadas: no aplica para inferencia; el entrenamiento se realizo en una unica GPU de consumo en menos de dos horas (modelo concreto no disponible).
+- Cabe en cualquier GPU de consumo y en CPU sin GPU dedicada.
+- Opciones de despliegue: aplicacion Windows `talkit.exe` (con `SETUP_TALKIT.bat`), Python puro con `torch` y `safetensors` (`run_strawweight.py`), y servicio local `talkit serve --port 8484`.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo `transformers` ni GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo utiliza una arquitectura y codificacion propietarias, por lo que no es directamente comparable con modelos transformers de tamano similar (por ejemplo, modelos de 25M de parametros como GPT-2 small o TinyLlama) en terminos de rendimiento en tareas generales de lenguaje. La especializacion en logica y su calibracion son sus diferenciadores, pero no existen benchmarks publicados que lo enfrenten a alternativas.
+No disponible. La informacion proporcionada no incluye resultados de benchmarks frente a alternativas, y el modelo no es directamente comparable con transformers de proposito general por su arquitectura y codec personalizados. Como referencia interna de la misma linea, la model card menciona ZophiaE Lightweight (132,5M parametros, code table distinta, ejecutable en el mismo `talkit.exe` 0.3.0), pero sin datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay soporte multilingue documentado.
-- No es compatible con el ecosistema `transformers` ni con GGUF; requiere su propio stack de traduccion, codificacion y runtime.
-- Especializado en logica y razonamiento formal; no es un modelo de lenguaje general y no genera texto creativo ni conversacional amplio.
-- La longitud de contexto no esta documentada, lo que puede limitar su uso en problemas con muchas premisas.
-- No soporta tool calling, agentes, vision, audio ni otras capacidades multimodales.
-- El corpus de entrenamiento es sintetico, por lo que puede tener limitaciones en lenguaje natural complejo o ambiguo fuera de los patrones logicos.
-- Licencia personalizada (holley-community-license-1.0) que debe revisarse detalladamente antes de cualquier uso comercial o redistribucion.
-- No se documentan sesgos especificos, pero al ser un modelo pequeno entrenado en datos sinteticos, su generalizacion a dominios reales puede ser limitada.
+- Especialista acotado: entrenado para familias de preguntas logicas sinteticas; no es un modelo de proposito general ni un generador de texto libre.
+- Dominio limitado al ingles (`language: en`).
+- No es cargable con `transformers` ni convertible a GGUF; requiere la pila propia del repositorio (traductor, codec, diccionario, runtime).
+- El codec y la tabla de conceptos son especificos de esta linea: los modelos ZophiaE y Lightweight usan tablas distintas y no son intercambiables; con Lightweight seleccionado, la pestana Verify se desactiva.
+- La licencia `holley-community-license-1.0` es de tipo `other`; deben revisarse en LICENSE.md las restricciones de uso comercial antes de produccion.
+- Riesgo de alucinacion: mitigado por el rechazo calibrado (98,1% de precision en rechazos), pero la precision global de veredicto es del 89,1%, por lo que aproximadamente una de cada diez respuestas puede ser incorrecta.
+- La sensibilidad a la formulacion y a la tabla de conceptos no esta cuantificada en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- El repositorio tiene un volumen bajo de adopcion (79 descargas, 2 likes) y una unica autoria; conviene validar de forma independiente antes de usarlo en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tntholley/zophiae-strawweight
-- Repositorio GitHub con el stack completo: https://github.com/Laninthalesdran/Concept-as-Byte/tree/main/Talkit
-- No se han publicado papers academicos ni demos adicionales en la informacion disponible.
+- Repositorio GitHub (Talkit): https://github.com/Laninthalesdran/Concept-as-Byte/tree/main/Talkit
+- Modelo relacionado ZophiaE Lightweight: https://huggingface.co/tntholley/zophiae-lightweight-run2

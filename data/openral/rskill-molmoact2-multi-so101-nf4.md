@@ -2,98 +2,104 @@
 
 ## Resumen
 
-rskill-molmoact2-multi-so101-nf4 es un paquete de pesos cuantizados en NF4 (4 bits) publicado por OpenRAL a partir de `allenai/MolmoAct2-SO100_101`, el modelo vision-language-action (VLA) de Ai2 especializado en manipulacion de sobremesa con los brazos roboticos SO-100 y SO-101. El modelo base combina el backbone VLM Molmo2-ER, orientado a razonamiento encarnado, con un experto de accion continuo basado en flow-matching de estilo DiT, conectado al VLM mediante condicionamiento por capa sobre la cache KV (arXiv:2605.02881).
+rskill-molmoact2-multi-so101-nf4 es un paquete de habilidad robótica (rSkill) publicado por OpenRAL que envuelve una versión cuantizada en NF4 del modelo MolmoAct2-SO100_101 de Ai2. MolmoAct2 es un modelo de visión-lenguaje-acción (VLA) que combina un backbone VLM de razonamiento encarnado (Molmo2-ER) con un experto de acción continuo basado en flow-matching de estilo DiT, conectado mediante condicionamiento por capa a través de la KV-cache. El resultado es un modelo capaz de razonar sobre escenas 3D y emitir chunks de posiciones articulares absolutas para brazos manipuladores.
 
-La relevancia de esta publicacion es practica: el checkpoint original ronda los 5.500 millones de parametros y no cabe en GPUs de consumo; la version NF4 reduce el peso a unos 4,2 GB de repositorio y declara un minimo de 4 GB de VRAM, lo que permite ejecutar inferencia de politica robotica en tarjetas de 8 GB. El modelo emite chunks de 10 acciones de posicion articular absoluta de 6 grados de libertad (5 articulaciones + pinza), consumiendo dos flujos RGB mas el estado propioceptivo de 6 dimensiones.
+Este checkpoint concreto está afinado sobre la mezcla de teleoperación de los brazos SO-100 y SO-101 y cuantizado a 4 bits (NF4) para que un modelo de aproximadamente 3.255 millones de parámetros (el paquete declara unos 5.500 millones para el modelo completo) quepa en una GPU de 8 GB. La relevancia actual reside en que permite ejecutar un VLA de razonamiento encarnado en hardware de consumo, algo poco habitual en robótica de manipulación, con licencia Apache-2.0 que permite uso comercial.
 
-La licencia es Apache-2.0 tanto en codigo como en pesos, lo que habilita uso comercial. Existe una restriccion operativa relevante: el formato NF4 solo se carga con el paquete de cuantizacion de OpenRAL Pro, ya que la version open source de OpenRAL carga exclusivamente fp32, fp16 y bf16 segun la ADR-0123 del proyecto.
+El paquete no copia pesos: los pesos viven en el Hub y el manifiesto `rskill.yaml` añade comprobación de capacidades, exposición de licencia, presupuestos de latencia y registro local. La variante NF4 requiere OpenRAL Pro; la versión abierta solo carga pesos fp32, fp16 y bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: VLM Molmo2-ER (transformer, tokens discretos) + experto de accion continuo flow-matching estilo DiT con condicionamiento por capa sobre cache KV |
-| Parametros totales | 3.255.388.479 (safetensors del repo); la model card del autor declara ~5,5 B para el modelo base |
+| Arquitectura | VLA: backbone VLM Molmo2-ER (razonamiento encarnado) + experto de acción continuo flow-matching estilo DiT con condicionamiento por KV-cache |
+| Parametros totales | 3.255.388.479 (safetensors); el paquete declara ~5.5 B para el modelo completo |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4 (4 bits) mediante bitsandbytes; el repo incluye tambien tag de 8-bit; el runtime open source solo carga fp32, fp16 y bf16 |
+| Tipos de cuantizacion | NF4 (4-bit), bf16, fp16, fp32 |
 | Idiomas soportados | en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (prequantized pack NF4), libreria transformers con custom code en el modelo base |
-| Tamano del repositorio | 4,2 GB |
-| Pipeline | robotics (image-text-to-text) |
-| VRAM minima declarada | 4,0 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
+| Pipeline | robotics |
+| Modelo base | allenai/MolmoAct2-SO100_101 (relación: quantized) |
+| VRAM mínima declarada | 11.0 GB (bf16); NF4 para GPU de 8 GB |
 | Latencia declarada | 1000 ms |
-| Entrenamiento | Fine-tuning sobre mezcla de teleoperacion SO-100/SO-101 con posicion articular absoluta e instrucciones de lenguaje anotadas |
+| Runtime | pytorch |
+| Embodiments | so100_follower, so101_follower |
+| Acciones | pick, place, pick_and_place, grasp |
+| Chunk de acción | (10, 6) posiciones articulares absolutas |
+| Estado de observación | (1, 6): 5 articulaciones en grados + pinza en [0, 100] |
+| Cámaras | 2 flujos RGB (top y side/wrist) |
+| Norm tag | so100_so101_molmoact2 |
 
 ## Arquitectura y entrenamiento
 
-MolmoAct2 injerta un experto de accion continuo de tipo DiT con flow-matching sobre el VLM Molmo2-ER, que trabaja con tokens discretos. La conexion entre ambos modulos se realiza mediante condicionamiento por capa sobre la cache KV del VLM, de forma que el experto de accion consume el estado interno del backbone linguistico-visual en cada capa en lugar de una unica representacion agregada. El resultado es un chunk de acciones de forma `(10, 6)` en posicion articular absoluta, que el adaptador reproduce paso a paso y reinfiere cuando la cola se vacia.
+MolmoAct2 injerta un experto de acción continuo basado en flow-matching de estilo DiT sobre el VLM de tokens discretos Molmo2-ER mediante condicionamiento por capa a través de la KV-cache (arXiv:2605.02881). El backbone razona sobre la escena en 3D y el experto emite un chunk continuo de posiciones articulares absolutas que el adaptador reproduce paso a paso, reinfiriendo cuando la cola se vacía. El upstream se distribuye como código personalizado de transformers (`trust_remote_code`), no como política de lerobot.
 
-El checkpoint `allenai/MolmoAct2-SO100_101` parte del modelo fundacional `allenai/MolmoAct2` y se afina sobre la mezcla de teleoperacion SO-100/SO-101 con control por pose articular absoluta e instrucciones de lenguaje anotadas. No se dispone de datos sobre numero de tokens, composicion exacta del dataset ni uso de RLHF o DPO. El paquete de OpenRAL no reentrena: cuantiza el modelo base a NF4 con bitsandbytes, superpone el pack prequantizado y lo ejecuta a traves de la API `predict_action(...)` del propio checkpoint, construyendo el grafo desde el codigo vendorizado de lerobot 0.6.0 (`MolmoAct2ForConditionalGeneration` y `MolmoAct2Processor`) para evitar ejecucion de codigo remoto.
+Los pesos provienen de `allenai/MolmoAct2-SO100_101`: el modelo fundacional `allenai/MolmoAct2` afinado sobre la mezcla de teleoperación de SO-100/SO-101 con control de pose articular absoluta e instrucciones de lenguaje anotadas. El adaptador de OpenRAL (`molmoact2`) construye el grafo a partir del `MolmoAct2ForConditionalGeneration` y `MolmoAct2Processor` incluidos en lerobot 0.6.0, tomando configuración, procesador y `norm_stats.json` del `source_repo` del manifiesto, de modo que no se ejecuta código remoto. La cuantización NF4 se aplica vía bitsandbytes y se superpone el pack pre-cuantizado de la variante.
 
-Una particularidad critica es el `norm_tag`: las estadisticas de normalizacion de este checkpoint estan etiquetadas como `"so100_so101_molmoact2"` y viajan en el bloque `image_preprocessing` del manifiesto. El adaptador resuelve `vla.extra.norm_tag` → manifiesto → valor por defecto `"libero"`, y usar las estadisticas de `"libero"` produce acciones invalidas con este checkpoint.
+Detalle crítico de normalización: las estadísticas de este checkpoint están etiquetadas `so100_so101_molmoact2`. El adaptador resuelve `vla.extra.norm_tag` → manifiesto → por defecto `libero`; usar las estadísticas `libero` produce acciones basura para este checkpoint. Solo debe sobrescribirse `vla.extra.norm_tag` para cambiarlo.
 
 ## Capacidades
 
-- Manipulacion de sobremesa: pick, place, pick_and_place y grasp sobre objetos diversos en escenas de mesa.
-- Control de brazos SO-100 y SO-101 follower mediante chunks de 10 acciones de posicion articular absoluta de 6 dimensiones.
-- Entrada multimodal: dos flujos RGB (vista cenital y vista de muneca/lateral) mas estado propioceptivo de 6 dimensiones (5 articulaciones en grados y pinza en escala LeRobot [0, 100]).
-- Razonamiento espacial 3D sobre la escena heredado del backbone Molmo2-ER.
-- Seguimiento de instrucciones de lenguaje anotadas, fruto del fine-tuning sobre la mezcla de teleoperacion.
-- Ejecucion en GPUs de 8 GB gracias a la cuantizacion NF4.
-- No soporta tool calling, function calling ni razonamiento multi-paso agentico en el sentido de un LLM de proposito general; su salida es accion motora, no texto.
+- Manipulación de sobremesa: pick, place, pick_and_place y grasp sobre objetos diversos.
+- Emisión de chunks de acción continuos de tamaño 10 con 6 grados de libertad (posiciones articulares absolutas).
+- Razonamiento visual 3D sobre dos flujos de cámara RGB (vista superior y vista de muñeca/lateral).
+- Control de brazo seguidor SO-100 y SO-101 con estado propioceptivo de 6 dimensiones.
+- Seguimiento de instrucciones de lenguaje anotadas (en inglés).
+- Ejecución en GPU de consumo de 8 GB gracias a la cuantización NF4.
+- Integración con el ecosistema OpenRAL (comprobación de capacidades, presupuestos de latencia, registro local).
+- No soporta tool calling, function calling ni razonamiento multi-paso de agentes de software: es un modelo de acción robótica.
 
 ## Casos de uso
 
-- Pick-and-place en linea de montaje de laboratorio: el modelo recibe la vista cenital y la de muneca y emite el chunk de 10 posiciones articulares que el adaptador reproduce paso a paso, adecuado para tareas repetitivas de recogida y deposito sobre mesa.
-- Clasificacion y traslado de piezas en entornos de investigacion: con 4 GB de VRAM minima puede ejecutarse en la propia estacion de trabajo que controla el brazo, sin servidor GPU dedicado.
-- Prototipado rapido de politicas SO-101: al estar empaquetado como rSkill con manifiesto, permite comprobar capacidades, licencia y presupuesto de latencia antes de desplegar en el robot.
-- Grasp de objetos diversos en mesa: el modelo cubre explicitamente la accion grasp sobre objetos de sobremesa variados, util para tareas de alimentacion de contenedores o bandejas.
-- Docencia y reproduccion de experimentos VLA: el paquete Apache-2.0 y el adaptador sin codigo remoto facilitan montar practicas con hardware SO-100/SO-101 de bajo coste.
-- Evaluacion comparativa de cuantizacion: sirve para medir la perdida de exito al pasar de bf16 a NF4 en una politica VLA real, dado que el mirror mantiene la misma API `predict_action(...)`.
-- Integracion en pipelines de simulacion: el adaptador `molmoact2` de OpenRAL permite cargar el checkpoint en `openral_sim` con las estadisticas de normalizacion correctas.
+- Manipulación de laboratorio con SO-101: el modelo recibe dos vistas y el estado articular y emite un chunk de 10 pasos que se reproduce paso a paso, adecuado para tareas de pick_and_place sobre mesa con objetos variados.
+- Prototipado en GPU de consumo: con NF4 y 8 GB de VRAM se puede validar una política VLA en un portátil con RTX 5070 antes de escalar a hardware dedicado, reduciendo el coste de iteración.
+- Investigación en razonamiento encarnado: el backbone Molmo2-ER permite estudiar cómo el razonamiento visual 3D condiciona la generación de acciones continuas en tareas de inserción y ensamblaje.
+- Automatización de bancos de pruebas de teleoperación: al estar afinado sobre la mezcla SO-100/SO-101, sirve para reproducir políticas de teleoperación y comparar variantes de cuantización.
+- Evaluación en simulación MuJoCo: el paquete incluye un escenario `so101_box` y permite lanzar episodios con `openral sim run` para medir tasas de éxito antes de desplegar en robot real.
+- Despliegue comercial en robótica de bajo coste: la licencia Apache-2.0 permite uso comercial de los pesos, útil para integrar manipulación básica en productos con brazos SO-100/SO-101.
+- Docencia y formación: el bajo requisito de VRAM y la licencia permisiva facilitan su uso en cursos de robótica y VLA sin infraestructura costosa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito por tarea ni comparaciones numericas, y marca el soporte para SO-101 follower como experimental, indicando que las cifras no se han reproducido localmente. Los unicos datos de rendimiento declarados son la latencia de 1.000 ms y la VRAM minima de 4,0 GB.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente una previsualización cualitativa: inserción de tubo en la escena MuJoCo `so101_box` (semilla 42) con NF4 en una RTX 5070 Laptop de 8 GB, que resulta en fallo (el tubo no queda insertado al agotar el límite de 500 pasos).
 
 ## Requisitos de hardware
 
-- VRAM minima declarada por el autor: 4,0 GB; el objetivo de la cuantizacion es caber en GPUs de 8 GB.
-- Peso del repositorio: 4,2 GB en safetensors NF4, mas overhead de activaciones y de las dos camaras.
-- GPU de consumo compatibles: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090; en el limite inferior, tarjetas de 8 GB como RTX 3070 o RTX 4060.
-- GPU de datacenter: A100, H100 y L40S sobradas para inferencia, utiles si se ejecutan varias instancias en paralelo.
-- Despliegue: runtime PyTorch con bitsandbytes y transformers; el adaptador de OpenRAL construye el grafo desde lerobot 0.6.0 y no requiere `OPENRAL_ALLOW_REMOTE_CODE`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a este tipo de politica.
-- Carga de pesos NF4: requiere el paquete de cuantizacion de OpenRAL Pro; la version open source solo admite fp32, fp16 y bf16.
-- Latencia declarada: 1.000 ms por inferencia de chunk; el throughput depende de la frecuencia de reinferencia al vaciarse la cola de 10 acciones.
+- VRAM mínima declarada: 11.0 GB en bf16; la variante NF4 está pensada para GPU de 8 GB.
+- GPU de consumo: cabe en una RTX 5070 Laptop de 8 GB con NF4 (validado en la previsualización); en bf16 requiere al menos 11 GB, por lo que una RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes.
+- GPU de datacenter: A100 (40/80 GB) y H100 (80 GB) sin problema en bf16.
+- Latencia declarada: 1000 ms por inferencia (presupuesto del manifiesto).
+- Despliegue: runtime pytorch; el adaptador OpenRAL construye el grafo desde lerobot 0.6.0 sin código remoto. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Notas |
 |---|---|---|---|---|---|
-| OpenRAL/rskill-molmoact2-multi-so101-nf4 | 3,26 B en safetensors (repo); ~5,5 B declarados en la model card | no disponible | VLA flow-matching sobre Molmo2-ER, cuantizado NF4 | Apache-2.0 | Hugging Face, requiere OpenRAL Pro para NF4 |
-| allenai/MolmoAct2-SO100_101 | ~5,5 B | no disponible | VLA flow-matching sobre Molmo2-ER, precision completa | Apache-2.0 | Hugging Face, modelo base del anterior |
-| OpenRAL/rskill-molmoact2-so101-nf4 | no disponible | no disponible | Variante del mismo paquete para SO-101 | Apache-2.0 | Hugging Face |
+| rskill-molmoact2-multi-so101-nf4 (este) | 3.255 M (safetensors) | no disponible | Apache-2.0 | NF4, bf16, fp16, fp32 | Paquete rSkill con manifiesto, adaptador lerobot y soporte SO-100/SO-101 |
+| allenai/MolmoAct2-SO100_101 | ~5.5 B (declarado) | no disponible | Apache-2.0 | bf16 (upstream) | Modelo base sin cuantizar; requiere más VRAM y código remoto |
+| allenai/MolmoAct2 | no disponible | no disponible | Apache-2.0 | no disponible | Modelo fundacional sin el afinado de teleoperación SO-100/SO-101 |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre si ni frente a alternativas de otros autores.
+No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El soporte para SO-101 follower esta marcado como experimental y las cifras no se han reproducido localmente; el soporte para SO-100 aparece truncado en la model card disponible.
-- Riesgo alto de acciones invalidas si se usa el `norm_tag` por defecto `"libero"`: es obligatorio que el manifiesto aplique `"so100_so101_molmoact2"`.
-- La carga de pesos NF4 exige OpenRAL Pro; sin ese paquete no se puede ejecutar el checkpoint tal cual se publica.
-- Idioma: solo ingles en las instrucciones; no hay soporte multilingue documentado.
-- Ambito muy restringido: unicamente escenas de sobremesa y los brazos SO-100/SO-101; no es un modelo de proposito general ni un LLM conversacional.
-- No se han publicado tasas de exito, sesgos ni evaluaciones de robustez; la cuantizacion NF4 puede degradar la precision del chunk de acciones y no hay datos que cuantifiquen esa perdida.
-- La latencia de 1.000 ms por chunk limita la frecuencia de control a aproximadamente 1 Hz si se reinfiere en cada paso; el replay de la cola de 10 acciones mitiga el problema pero introduce desfase ante cambios bruscos de la escena.
-- La model card declara `inference: false` en los metadatos, lo que refleja que el paquete necesita el runtime y el manifiesto de OpenRAL para funcionar.
-- Aunque la licencia Apache-2.0 permite uso comercial, la dependencia de OpenRAL Pro para el formato NF4 condiciona el despliegue en produccion.
+- La variante NF4 requiere OpenRAL Pro; la versión abierta solo carga fp32, fp16 y bf16, por lo que el uso en 8 GB no está disponible sin la licencia Pro.
+- Las estadísticas de normalización deben ser `so100_so101_molmoact2`; usar el valor por defecto `libero` genera acciones inválidas.
+- La previsualización documentada muestra un fallo en la tarea de inserción de tubo, lo que sugiere limitaciones en tareas de precisión fina.
+- Solo soporta inglés como idioma.
+- Solo está validado para los brazos SO-100 y SO-101; no se garantiza su funcionamiento en otras morfologías.
+- Riesgo de alucinación visual y de acciones incorrectas en escenas fuera de la distribución de entrenamiento (sobremesa).
+- Latencia de 1000 ms por inferencia, que puede ser limitante para control reactivo de alta frecuencia.
+- Sesgos conocidos: no documentados en la información disponible.
+- Aunque la licencia Apache-2.0 permite uso comercial de los pesos, el paquete rSkill añade capas de licencia propia (rskill-license) que deben revisarse antes de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenRAL/rskill-molmoact2-multi-so101-nf4
-- Variante para SO-101: https://huggingface.co/OpenRAL/rskill-molmoact2-so101-nf4
+- Hugging Face: https://huggingface.co/OpenRAL/rskill-molmoact2-multi-so101-nf4
 - Modelo base: https://huggingface.co/allenai/MolmoAct2-SO100_101
-- Modelo fundacional: https://huggingface.co/allenai/MolmoAct2
 - Paper: https://arxiv.org/abs/2605.02881
+- Repositorio lerobot (referenciado): no disponible como enlace directo en la información proporcionada
+- Vídeo de previsualización: media/so101-tube-insertion_fail.mp4 (relativo al repo del modelo)

@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 87,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "WEB.DE Login - ganz einfach",
-      "url": "https://anmelden.web.de/",
-      "snippet": "Wenige Schritte genügen, um sich schnell und sicher in das FreeMail-Postfach einzuloggen. Sobald Sie sich bei WEB.DE …"
-    },
-    {
-      "title": "GMX Login – ganz einfach",
-      "url": "https://anmelden.gmx.net/",
-      "snippet": "Nachdem Sie die Registrierung abgeschlossen haben, stehen Ihnen verschiedene GMX Mail Login-Möglichkeiten zur Verfügung. Mit …"
-    },
-    {
-      "title": "Login freenet Mail: Dein Freemail-Login, Nachrichten & Spiele",
-      "url": "https://mail.freenet.de/",
-      "snippet": "Freemail, aktuelle Nachrichten und unterhaltsame Spiele – entdecke die Vielfalt von mail.freenet.de. Schnell und unkompliziert."
-    },
-    {
-      "title": "WEB.DE - kostenlose E-Mail-Adresse, FreeMail & Nachrichten",
-      "url": "https://web.de/",
-      "snippet": "Hier finden Sie alle Nachrichten aus Ihrer Region. Ihre tägliche Millionen-Chance und das kostenlos! Einfach finden, was Sie suchen …"
-    },
-    {
-      "title": "Zugriff auf Ihr WEB.DE Postfach: Ihre Möglichkeiten",
-      "url": "https://web.de/blog/posts/zugaenge-webde-postfach/629/",
-      "snippet": "Dec 18, 2024 · Einfach draufklicken – und schon sind Sie direkt in Ihren E-Mails! Der MailCheck bietet Ihnen eine superschnellen …"
-    }
-  ]
+  "sources": []
 }

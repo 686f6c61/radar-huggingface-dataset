@@ -66,31 +66,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[2509.18095] MetaEmbed: Scaling Multimodal Retrieval at Test-Time with ...",
-      "url": "https://arxiv.org/abs/2509.18095",
-      "snippet": "Through the proposed Matryoshka Multi-Vector Retrieval training, MetaEmbed learns to organize information by granularity across multiple vectors. As a result, we enable test-time scaling in multimodal retrieval where users can balance retrieval quality against efficiency demands by selecting the number of tokens used for indexing and retrieval ..."
-    },
-    {
-      "title": "GitHub - facebookresearch/MetaEmbed: [ICLR 2026 Oral] Official ...",
-      "url": "https://github.com/facebookresearch/MetaEmbed",
-      "snippet": "MetaEmbed is a framework for multimodal retrieval that rethinks how multimodal embeddings are constructed and interacted with at scale. During training, a fixed number of learnable Meta Tokens are appended to the input sequence. At test-time, their last-layer contextualized representations serve as compact yet expressive multi-vector embeddings."
-    },
-    {
-      "title": "mahiyama (Masayuki Hiyama) - Hugging Face",
-      "url": "https://huggingface.co/mahiyama/models",
-      "snippet": "mahiyama (Masayuki Hiyama) - Hugging Face ... Search AI"
-    },
-    {
-      "title": "MetaEmbed: Scaling Multimodal Retrieval at Test-Time with Flexible Late ...",
-      "url": "https://arxiv.org/pdf/2509.18095v2",
-      "snippet": "3 Methodology In this section, we first revisit the definition of multimodal retrieval and how late interaction works to utilize multiple vectors for retrieval. Then we introduce the MetaEmbed recipe, its model architecture, and how it enables test-time scaling in multimodal retrieval."
-    },
-    {
-      "title": "ICLR Poster MetaEmbed: Scaling Multimodal Retrieval at Test-Time with ...",
-      "url": "https://iclr.cc/virtual/2026/poster/10006562",
-      "snippet": "Through the proposed Matryoshka Multi-Vector Retrieval training, MetaEmbed learns to organize information by granularity across multiple vectors. As a result, we enable test-time scaling in multimodal retrieval where users can balance retrieval quality against efficiency demands by selecting the number of tokens used for indexing and retrieval ..."
-    }
-  ]
+  "sources": []
 }

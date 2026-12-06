@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -60,29 +60,14 @@
   ],
   "sources": [
     {
-      "title": "Computer Vision Projects - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/computer-vision/computer-vision-projects/",
-      "snippet": "Oct 19, 2026 · Here are some of the Computer Vision projects with source code using OpenCV, YOLO, TensorFlow, PyTorch and …"
+      "title": "Balcony garden: Seven tips for small spaces | COMPO",
+      "url": "https://www.compo.com/int/guide/plant-care/balcony-potted-plants/balcony-garden",
+      "snippet": "Seven tips for small balconies Of course, a small space cannot accommodate as many plants as a large garden. And there's no …Read more"
     },
     {
-      "title": "21 Computer Vision Projects from Beginner to Advanced",
-      "url": "https://www.analyticsvidhya.com/blog/2026/04/top-computer-vision-projects/",
-      "snippet": "Apr 15, 2026 · A curated list of the 21 best computer vision projects with datasets to build your portfolio. The list covers beginner to …"
-    },
-    {
-      "title": "19 Computer Vision Projects From Beginner to Advanced",
-      "url": "https://www.datacamp.com/blog/computer-vision-projects",
-      "snippet": "Jul 24, 2024 · The best way to do that is by completing computer vision projects that resemble real-world problems. In this article, we …"
-    },
-    {
-      "title": "30 Computer Vision Projects for Every Skill Level - Dataquest",
-      "url": "https://www.dataquest.io/blog/computer-vision-projects/",
-      "snippet": "Aug 18, 2026 · Here are 30 computer vision projects, from your first weekend with OpenCV to building an object detector from …"
-    },
-    {
-      "title": "Top Computer Vision Projects Trending on GitHub | GitTrend",
-      "url": "https://gittrend.io/trending/computer-vision",
-      "snippet": "1 day ago · Computer Vision open source projects with the most momentum on GitHub, ranked by velocity-weighted star growth …"
+      "title": "Gardening on Balconies: Ways to Thrive in Small Spaces",
+      "url": "https://www.sgaonline.org.au/gardening-on-balconies-ways-to-thrive-in-small-spaces/",
+      "snippet": "Selecting Containers Most gardening on balconies relies on growing in containers. When compared to small pots, larger containers …Read more"
     }
   ]
 }

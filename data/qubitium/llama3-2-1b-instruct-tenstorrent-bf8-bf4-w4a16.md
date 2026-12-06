@@ -2,96 +2,129 @@
 
 ## Resumen
 
-Llama 3.2 1B Instruct Tenstorrent bf8/bf4 es una cuantización específica del modelo meta-llama/Llama-3.2-1B-Instruct, publicada por el usuario Qubitium, que convierte los pesos del decodificador a los formatos de bloque flotante nativos de Tenstorrent (`bf8_b` y `bf4_b`). No se trata de una re-codificación de int4 sobre esa rejilla, sino de una resolución GPTQ con realimentación de error directamente sobre la rejilla de bloques flotantes de Tenstorrent. El checkpoint mantiene el diseño estándar de Hugging Face: tres shards `model-*-of-00003.safetensors` más un índice, sin ficheros auxiliares ni manifiestos laterales.
+`llama3.2-1b-instruct-tenstorrent-bf8-bf4-w4a16` es un checkpoint cuantizado de Llama-3.2-1B-Instruct publicado por Qubitium, diseñado específicamente para ejecutarse de forma nativa en aceleradores Tenstorrent (familia Blackhole, tarjeta p300c). No es una cuantización genérica: los pesos del decodificador se almacenan como block floats nativos de Tenstorrent (`bf4_b` y `bf8_b`), resueltos con GPTQ sobre la propia rejilla de hardware, de modo que el checkpoint se sube al chip sin re-cuantización alguna.
 
-El modelo base es un transformer decoder de 1B parámetros con 16 capas, y el checkpoint cuantizado declara 2.011.924.706 parámetros totales en sus safetensors. La innovación principal es el uso de anchuras mixtas: 81 de los 113 módulos cuantizados usan `bf8_b` (80 lineales del decodificador más el embedding y la cabeza atada) y 32 usan `bf4_b` (las proyecciones `gate_proj` y `up_proj` de cada una de las 16 capas). Esta decisión concentra el presupuesto de bits donde el error de salida es mayor.
+La relevancia de esta revisión 2 (14 de noviembre de 2026) está en el layout: los bloques de exponente se alinean ahora con `out_features` (`block_axis: "out"`), lo que elimina la deriva de pesos en la subida al dispositivo (0.0 en las 81 matrices block-float) y mejora la perplejidad en GSM8K de +2,20 % a +0,83 % frente al modelo denso. La revisión 1, con bloques en `in_features`, re-cuantizaba cada peso al subir y sigue disponible como tag `v1-in-axis`.
 
-Su relevancia es acotada pero clara: sirve como referencia para desplegar Llama 3.2 1B Instruct sobre hardware Tenstorrent con formatos nativos de bloque flotante, y demuestra un flujo GPTQ adaptado a una rejilla que no es compatible a nivel de bits con OCP MX ni con NVIDIA NVFP4. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que debe considerarse un artefacto experimental más que un modelo de producción consolidado.
+El modelo tiene 2.011.924.706 parámetros reales (según safetensors, incluye embeddings y cabeza atada), un repositorio de 4,5 GB y licencia Llama 3.2. Su interés es doble: sirve como referencia de corrección en CPU/GPU vía GPTQModel y como caso práctico de despliegue de un LLM de 1B completamente en chip Tenstorrent con KV cache paginada y prefill por chunks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Llama 3.2), 16 capas, con pesos cuantizados en bloque flotante Tenstorrent |
-| Parametros totales | 2.011.924.706 (según safetensors) |
+| Arquitectura | Transformer decoder-only (Llama 3.2), pesos en block float Tenstorrent (`bf4_b`/`bf8_b`), cuantización GPTQ W4A16 |
+| Parametros totales | 2.011.924.706 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | GPTQ W4A16 con anchuras mixtas: `bf8_b` (6 bits de mantisa, 1 byte/peso) y `bf4_b` (2 bits de mantisa, ~2,8 bits efectivos); exponente compartido por bloque de 16 valores |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 64k probado en dispositivo (passkey falla a 64k, igual que el denso en bf16); 32k con recuperación correcta |
+| Tipos de cuantizacion | `bf4_b` (4 bits block float) y `bf8_b` (8 bits block float) para pesos; activaciones en bf16 (W4A16); KV cache en bf16 o `bfloat8_b` |
+| Idiomas soportados | no disponibles en la información proporcionada (heredados de Llama 3.2) |
 | Licencia | llama3.2 |
-| Formato de pesos | safetensors (3 shards + `model.safetensors.index.json`), con tensores `.codes` (uint8), `.exponents` (int8) y `.code_shape`; normas en float32 |
-| Tamano del repo | 3,5 GB |
-| Libreria | gptqmodel |
-| Modelo base | meta-llama/Llama-3.2-1B-Instruct |
+| Formato de pesos | safetensors (custom_code, librería gptqmodel) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 1B Instruct: un transformer decoder con 16 capas, atención multi-cabeza con RoPE y un esquema de normalización RMSNorm. Sobre esa base, el checkpoint sustituye las lineales del decodificador por pesos en formato de bloque flotante de Tenstorrent. La reconstrucción es aritmética exacta mediante `value = (code - (2*levels - 1)) / levels * 2**exponent`, con `levels = 4` para `bf4_b` y `levels = 64` para `bf8_b`, y un exponente compartido por cada bloque de 16 valores a lo largo de la dimensión de entrada.
+El modelo base es Llama-3.2-1B-Instruct, un transformer decoder-only denso con atención causal estándar, QKV fusionado y cabeza de salida atada a los embeddings. Sobre él, Qubitium aplica GPTQ secuencial con act-order: cada bloque se calibra sobre las salidas de los bloques ya cuantizados y las columnas se resuelven en orden de la diagonal de la Hessiana, algo que el layout por `out_features` permite porque un bloque nunca cruza dos columnas. La calibración usa 65.536 tokens (128 × 512) extraídos de 4.000 registros, ocho veces más que la revisión 1.
 
-El proceso de cuantización emplea GPTQ con realimentación de error resuelto directamente sobre la rejilla de bloque flotante, usando la inversa de variable restante (el factor de Cholesky superior de `H⁻¹`) en lugar de `H⁻¹` directamente. Esta corrección del solver motivó una re-cuantización: los pesos actuales sustituyen a una subida anterior que medía peor en datos reservados. La calibración usa `neuralmagic/calibration`, fichero `llm.parquet`, configuración `LLM`, split `train`, con 256 registros. Las normas se almacenan en float32 para reproducir bit a bit el modelo cuantizado al recargar; el embedding se guarda como códigos `bf8_b` (266,16 MiB frente a 501,00 MiB en float16) y `lm_head` está atado a él, por lo que no se almacena por separado.
+La innovación técnica central es el layout de los block floats: cada tile `bf4_b`/`bf8_b` comparte un exponente por cada 16 valores de su última dimensión, y el operando de `ttnn.linear(x, W^T)` es `[in, out]`. Al bloquear en `out`, la subida al chip no re-cuantiza (deriva 0.0 en las 81 matrices, incluido QKV fusionado y la cabeza atada). En el runner de dispositivo solo residen en chip los pesos `bf4_b`/`bf8_b`; los códigos bf8 del embedding permanecen empaquetados en host y solo se decodifican las filas de los tokens actuales en cada paso. El KV cache vive en un pool paginado y el prefill se ejecuta en chunks de 2.048 tokens.
 
 ## Capacidades
 
-- Generación de texto conversacional e instructiva, heredada de Llama 3.2 1B Instruct.
-- Razonamiento básico y respuesta a preguntas simples; el ejemplo de la model card es una suma (`17 + 25`).
-- Seguimiento de plantillas de chat mediante `apply_chat_template` del tokenizador.
-- Generación determinista con `do_sample=False` y decodificación autorregresiva estándar.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles; el modelo base es solo texto.
-- Carga mediante `GPTQModel.load` o `AutoModelForCausalLM` con `trust_remote_code=True`.
+- Generación de texto y razonamiento conversacional multi-turno, heredados de Llama-3.2-1B-Instruct.
+- Razonamiento matemático básico (el autor evalúa perplejidad sobre GSM8K test).
+- Recuperación de información en contexto largo: passkey retrieval correcto a 8k, 16k y 32k en dispositivo.
+- Inferencia por lotes en dispositivo: hasta 4 tarjetas × 32 usuarios con KV cache paginada.
+- Ejecución nativa en Tenstorrent Blackhole p300c con matmuls HiFi4.
+- Referencia de corrección en CPU/GPU vía GPTQModel (no es la ruta rápida).
+- Tool calling, function calling, agentes y capacidades multilingües: no documentadas en la información proporcionada (el modelo base las soporta parcialmente, pero esta ficha no las verifica).
 
 ## Casos de uso
 
-- Despliegue en hardware Tenstorrent: el checkpoint usa los formatos nativos `bf8_b` y `bf4_b` de `ttnn`, por lo que es adecuado para probar la pila de inferencia de Tenstorrent con pesos ya resueltos sobre esa rejilla, sin re-cuantizar en el dispositivo.
-- Evaluación de cuantización de bloque flotante: sirve como referencia para comparar la calidad de GPTQ sobre rejilla Tenstorrent frente a cuantizaciones int4 convencionales del mismo modelo base, especialmente por la mezcla `bf8_b`/`bf4_b`.
-- Prototipado de asistentes conversacionales ligeros: con 1B parámetros y pesos de ~1 byte, cabe en entornos con memoria limitada y permite iterar sobre plantillas de chat y prompts sin infraestructura grande.
-- Pruebas de integración de `gptqmodel`: el repositorio documenta la ruta de carga con `GPTQModel.load` y la alternativa con `transformers`, útil para validar pipelines de carga de pesos cuantizados con código remoto.
-- Investigación sobre formatos de bloque flotante: permite estudiar el impacto de compartir un exponente de 8 bits por cada 16 valores y compararlo con OCP microscaling (escala E8M0 por 32 valores) y NVFP4 (escala FP8 por 16).
-- Docencia y experimentación con cuantización GPTQ: el desglose de módulos por anchura (80 lineales en `bf8_b`, 32 en `bf4_b`) y el detalle del solver lo convierten en un caso de estudio concreto de asignación de bits por capa.
-- Generación de texto de bajo coste en entornos de prueba: al ser un modelo de 1B con licencia Llama 3.2, puede usarse para validar flujos de generación antes de escalar a modelos mayores.
+- Servicio de chat a gran escala en aceleradores Tenstorrent: con 4 tarjetas p300c y 32 usuarios por tarjeta, el modelo entrega 9.126 tok/s a 2k de contexto (trazado) y 3.768 tok/s a 8k, adecuado para atención al cliente automatizada con conversaciones multi-turno.
+- Recuperación aumentada sobre documentos largos: el passkey retrieval funciona a 32k y el prefill de 32k tarda 3,05 s en una tarjeta, lo que permite indexar y consultar contratos o informes extensos en el propio dispositivo.
+- Despliegue edge o on-premise con requisitos de soberanía de datos: al ejecutarse íntegramente en chip Tenstorrent sin GPU externa, encaja en entornos donde no se puede enviar texto a la nube.
+- Referencia de validación de pipelines de cuantización: el checkpoint sirve para verificar que un stack GPTQModel + Tenstorrent reproduce logits (coseno 0,9993 frente a CPU fp32) y continuaciones greedy (16/16 tokens iguales) antes de pasar a modelos mayores.
+- Generación de asistentes para tareas cortas de código o matemáticas: con perplejidad GSM8K de 4,4261 (+0,83 % frente al denso), es viable para autocompletado y resolución de problemas aritméticos simples en producción.
+- Benchmarking de hardware: las tablas de throughput por contexto (2k a 32k) y de latencia de un solo usuario (131 tok/s a 8k, 62 tok/s a 64k) permiten dimensionar clústeres Tenstorrent para cargas de inferencia concretas.
+- Pruebas de regresión de servidores LLM: el runner `tt_llama_decode.py` con `bench --ctx` y `passkey` ofrece una suite reproducible para validar cambios en el runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una comparación cualitativa con una subida anterior ("measured worse on held-out data") tras la corrección del solver, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas equivalentes.
+Calidad (CPU, fp32, 40 ventanas × 512 tokens; held-out de `neuralmagic/calibration` filas 8000-8999):
+
+| Modelo | PPL nm held-out | vs denso | PPL GSM8K test | vs denso |
+|---|---|---|---|---|
+| Denso `unsloth/Llama-3.2-1B-Instruct` | 4,5226 | — | 4,3895 | — |
+| Revisión 1 (`v1-in-axis`) | 4,5983 | +1,67 % | 4,4859 | +2,20 % |
+| Revisión 2 (esta) | 4,5942 | +1,58 % | 4,4261 | +0,83 % |
+
+Corrección en dispositivo (Blackhole p300c, HiFi4):
+
+| Comprobación | Resultado |
+|---|---|
+| Deriva de subida, 81 tensores `bf4_b`/`bf8_b` | 0,0 |
+| Logits último token prefill vs CPU fp32 | coseno 0,9993 (300 tok), 0,9993 (8k), 0,9992 (16k); argmax igual |
+| Continuación greedy vs CPU fp32, prompt 300 tok | 16/16 tokens iguales |
+| Passkey retrieval (profundidades 0,25/0,5/0,75) | 8k, 16k, 32k: recuperado |
+| Passkey a 64k | falla, igual que el denso bf16 en CPU con el mismo prompt |
+
+Throughput (decode trazado, 4 tarjetas × 32 usuarios):
+
+| Contexto | KV cache | Trazado | Servido (host loop + readback) | Paso por tarjeta |
+|---|---|---|---|---|
+| 2k | bf16 | 9.126 tok/s | 8.578 tok/s | 13,9-14,2 ms |
+| 8k | bf16 | 3.768 tok/s | 3.597 tok/s | 33,9-34,1 ms |
+| 16k | bf8 | 3.040 tok/s | 2.628 tok/s | 41,9-42,3 ms |
+| 32k | bf8 | 1.628 tok/s | 1.557 tok/s | 78,5-78,8 ms |
+
+Latencia de un solo usuario, una tarjeta:
+
+| Contexto | KV cache | Paso | tok/s |
+|---|---|---|---|
+| 8k | bf16 | 7,6 ms | 131 |
+| 16k | bf8 | 12,3 ms | 81 |
+| 32k | bf8 | 13,6 ms | 73 |
+| 64k | bf8 | 16,2 ms | 62 |
+
+Prefill (un usuario, en caliente): 8k en 0,40 s; 16k en 1,54 s; 32k en 3,05 s; 64k en 15,2 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia, el repositorio ocupa 3,5 GB y los pesos cuantizados usan aproximadamente 1,0625 bytes/peso en `bf8_b` y 0,5625 bytes/peso en `bf4_b`, con normas en float32; el embedding en `bf8_b` son 266,16 MiB.
-- GPU recomendadas: no disponibles en la información proporcionada. El formato está orientado a hardware Tenstorrent, no a GPU convencionales.
-- Compatibilidad con GPU de consumo: no confirmada. La ruta de carga documentada es `GPTQModel.load` o `transformers` con código remoto, no una ruta de inferencia optimizada para CUDA.
-- Opciones de despliegue: `gptqmodel` (rama `feat/tenstorrent-investigation`), `transformers` con `trust_remote_code=True` y el fichero `modeling_tt_blockfloat.py` incluido en el repositorio. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia nativa: tarjetas Tenstorrent Blackhole p300c, una o varias (hasta 4 en las pruebas del autor), con matmuls HiFi4 y runtime fijado en `requirements/tenstorrent-py312.txt`.
+- VRAM estimada en GPU: no disponible en la información proporcionada; el repo ocupa 4,5 GB en safetensors, y con cuantización W4A16 el peso efectivo ronda los 0,5-1 GB, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponibles; el autor solo describe CPU/GPU como referencia de corrección, no como ruta rápida.
+- Cabe en GPU de consumo: no confirmado por el autor; por tamaño (1B en 4 bits) sería viable en GPUs de 8 GB o más, pero esta ficha no puede verificarlo con los datos disponibles.
+- Despliegue: GPTQModel (`main` obligatorio, con el PR #4010 para el runner de contexto largo), `scripts/tt_llama_decode.py` para dispositivo, y GPTQModel + Transformers para CPU/GPU.
+- Latencia y throughput: ver tablas de benchmarks; el throughput no depende de los valores de los pesos, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qubitium/llama3.2-1b-instruct-tenstorrent-bf8-bf4-w4a16 | 2.011.924.706 | no disponible | GPTQ W4A16 mixta `bf8_b`/`bf4_b` | llama3.2 | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-1B-Instruct | ~1,24B (modelo base) | no disponible en la información proporcionada | float16/bfloat16 original | llama3.2 | Hugging Face, modelo oficial |
-| Cuantizaciones int4 GPTQ/AWQ de Llama-3.2-1B-Instruct | ~1,24B | no disponible | int4 GPTQ/AWQ | llama3.2 | Múltiples repositorios en Hugging Face |
+| Este modelo (Qubitium, rev. 2) | 2,01 B (1B base) | 64k probado, passkey hasta 32k | `bf4_b`/`bf8_b` nativo Tenstorrent, W4A16 | llama3.2 | Hugging Face, 90 descargas |
+| Llama-3.2-1B-Instruct (denso, Meta) | 1,24 B | 128k (según model card de Meta) | bf16/fp16 | llama3.2 | Hugging Face, ampliamente disponible |
+| Revisión 1 (`v1-in-axis`) | 2,01 B | igual | `bf4_b`/`bf8_b` con bloque en `in_features` | llama3.2 | Tag git en el mismo repo |
 
-La comparación cuantitativa de rendimiento no está disponible: no hay benchmarks publicados en la información proporcionada para este checkpoint ni datos de calidad frente a las alternativas int4.
+No se dispone de datos de benchmarks comparativos con otras cuantizaciones W4A16 (por ejemplo, GPTQ estándar para GPU) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere `trust_remote_code=True`; sin él, `from_pretrained` no lanza error, deja las lineales del decodificador con valores aleatorios y el modelo genera basura.
-- La ruta de carga recomendada depende de una rama no estable de `gptqmodel` (`feat/tenstorrent-investigation`), lo que añade riesgo de reproducibilidad.
-- Los formatos `bf8_b` y `bf4_b` no son estándares de la industria y no son compatibles a nivel de bits con OCP microscaling ni con NVIDIA NVFP4; el uso fuera de Tenstorrent requiere validación específica.
-- `bf4_b` conserva solo 2 bits de mantisa y se comporta como un formato de ~2,8 bits, aplicado a `gate_proj` y `up_proj`; es previsible una pérdida de calidad frente al modelo base, aunque no se han publicado métricas.
-- Calibración con solo 256 registros, lo que puede limitar la robustez de la cuantización en dominios alejados de la distribución de calibración.
-- Riesgo de alucinación inherente a un modelo de 1B parámetros, agravado por la cuantización agresiva.
-- Sesgos conocidos: no disponibles en la información proporcionada; se heredan los del modelo base Llama 3.2.
-- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe específica.
-- Licencia Llama 3.2: el uso comercial está sujeto a los términos de la licencia de Meta, incluida la política de uso aceptable.
-- Repositorio con 0 descargas y 1 like: sin validación comunitaria ni evidencia de uso en producción.
-- Contexto máximo no documentado en la información proporcionada; no debe asumirse el del modelo base sin verificarlo.
+- El checkpoint está pensado para Tenstorrent Blackhole p300c; en CPU/GPU es solo una referencia de corrección, no la ruta rápida.
+- Requiere GPTQModel `main`; versiones antiguas fallan al cargar por el argumento `block_axis` en lugar de decodificar mal los códigos, lo que evita un fallo silencioso pero rompe la compatibilidad hacia atrás.
+- Un `generate` con prompts muy cortos puede fallar en `paged_update_cache` en `main` actual; hasta que se fusione el PR #4011 hay que instalar la rama `fix/tt-llama-kv-pool-geometry`.
+- Passkey retrieval falla a 64k, igual que el modelo denso en bf16 en CPU con el mismo prompt; no debe asumirse contexto efectivo de 64k para recuperación fiable.
+- El autor activa `GPTQ_BYPASS_SAFETY_CHECKS=1` para el despliegue en dispositivo; conviene revisar `docs/tenstorrent.md` antes de usarlo en producción.
+- Licencia Llama 3.2: uso comercial permitido con las condiciones de Meta (política de uso aceptable, atribución y límite de 700 millones de usuarios mensuales para el titular de la licencia).
+- Riesgo de alucinación y sesgos: no documentados específicamente para esta cuantización; se heredan del modelo base de 1B, con capacidad limitada de razonamiento complejo.
+- Idiomas soportados: no verificados en esta ficha; la model card no los detalla.
+- La perplejidad en GSM8K mejora respecto a la revisión 1, pero sigue un +0,83 % por encima del denso, y la perplejidad general es un +1,58 % superior.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Qubitium/llama3.2-1b-instruct-tenstorrent-bf8-bf4-w4a16
+- Revisión 1 (tag): https://huggingface.co/Qubitium/llama3.2-1b-instruct-tenstorrent-bf8-bf4-w4a16/tree/v1-in-axis
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
 - Repositorio GPTQModel: https://github.com/ModelCloud/GPTQModel
-- Dataset de calibración: https://huggingface.co/datasets/neuralmagic/calibration
-- Papers, blogs, repos o demos adicionales: no disponibles en la información proporcionada.
+- PR del runner de contexto largo: https://github.com/ModelCloud/GPTQModel/pull/4010
+- PR de corrección de KV pool: https://github.com/ModelCloud/GPTQModel/pull/4011
+- Documentación de serving en Tenstorrent: https://github.com/ModelCloud/GPTQModel/blob/main/docs/tt-llama-paged-serving.md
+- Dataset de calibración: `neuralmagic/calibration` (referenciado en la model card, sin URL directa en la información proporcionada)

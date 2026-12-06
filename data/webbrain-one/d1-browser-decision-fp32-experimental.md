@@ -2,126 +2,100 @@
 
 ## Resumen
 
-d1-browser-decision-fp32-experimental es un derivado experimental del modelo LiquidAI/d1-omni-600M, publicado por el usuario webbrain-one en Hugging Face. No es un modelo generativo: es un cabezal de decisión que puntúa directamente opciones con nombre para tres tipos de pregunta (`choice`, `noul` y `score` ordinal), a partir de estado en texto o JSON y, opcionalmente, capturas de pantalla. No genera texto ni tokens, y la propia model card advierte explícitamente de que no debe invocarse `generate()` ni tratarse como un modelo causal de chat.
+d1 Browser Decision FP32 (identificador `webbrain-one/d1-browser-decision-fp32-experimental`) es un derivado experimental del modelo multimodal LiquidAI/d1-omni-600M, publicado por el proyecto WebBrain. No es un modelo generativo: se trata de un cabezal de decisión que puntúa directamente opciones con nombre para preguntas de tipo `choice`, `noul` y `score` ordinal, a partir de un estado de texto o JSON y, opcionalmente, capturas de pantalla. El modelo no genera texto ni tokens, por lo que no debe invocarse mediante `generate()` ni tratarse como un modelo conversacional causal.
 
-El paquete contiene 474.967.041 parámetros en 380 tensores FP32 limpios (encoder de texto, cabezal de decisión, torre de visión y proyector), sin torre de audio ni cabezal LM. La adaptación se realizó mediante un único merge LoRA de rango 4 y alpha 8 aplicado a 31 tensores del cabezal, cuatro del proyector y cuatro matrices Q/V del encoder; los otros 341 tensores, incluidos los 197 de la torre de visión, conservan los valores originales. Se distribuye en safetensors más tres grafos ONNX en FP32 sin cuantizar, pensados para ejecución en navegador vía WebGPU.
+El modelo conserva el codificador de texto, la torre de visión y el proyector del modelo base, pero elimina por completo la parte de audio y el cabezal de lenguaje (LM head). Sobre esa base se aplicó una adaptación LoRA de rango 4 y alpha 8 que actualizó 31 tensores del cabezal de decisión, cuatro del proyector y cuatro matrices Q/V del codificador; los 341 tensores restantes, incluidos los 197 de la torre de visión, permanecen idénticos a los valores originales. El checkpoint publicado corresponde a la época 06 del experimento balanced-V3, seleccionada únicamente con validación antes de evaluar el conjunto de test.
 
-Su relevancia es acotada y muy específica: cubre el caso de decidir cuándo una tarea de automatización web ha terminado o qué opción de un formulario debe seleccionarse, ejecutándose en el propio navegador. La model card es inusualmente honesta sobre el alcance: los datos de calidad provienen de páginas sintéticas con etiquetas generadas por IA y verificadas también por IA, no por anotadores humanos expertos, y no se recogió ningún conjunto de sitios reales desarrollados de forma independiente.
+Su relevancia es acotada pero concreta: está empaquetado en FP32 sin cuantizar y exportado a ONNX para ejecutarse en WebGPU dentro del navegador (Chrome 154 en la medición del autor), lo que lo convierte en una pieza de infraestructura para agentes de navegador que necesitan decidir si una tarea está completada o seleccionar entre opciones sin depender de un LLM generativo. El repositorio ocupa 3,9 GB y el checkpoint declara 474.967.041 parámetros reales en safetensors.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Derivado del transformer multimodal d1-omni-600M sin torre de audio ni cabezal LM; encoder de texto + torre de visión + proyector + cabezal de decisión (arquitectura declarada en config.json: `NoAudioModel`) |
-| Parametros totales | 474.967.041 (dato real de safetensors) |
-| Parametros activos | No aplica, no es un modelo MoE |
+| Arquitectura | Derivado multimodal de d1-omni-600M: codificador de texto, torre de visión, proyector y cabezal de decisión; sin audio ni LM head |
+| Parámetros totales | 474.967.041 (según safetensors) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No se distribuyen cuantizaciones; los pesos y los grafos ONNX son FP32 sin cuantizar. La adaptación previa usó un merge LoRA rango 4, alpha 8 |
-| Idiomas soportados | No disponibles |
-| Licencia | `other`, con `license_name: lfm1.0` y enlace al fichero LICENSE del repositorio |
-| Formato de pesos | safetensors (`model.safetensors`, 1.899.912.876 bytes) y 3 grafos ONNX con datos externos (1.900.356.386 bytes en total) |
-
-Datos adicionales verificables: el repositorio ocupa 3,8 GB; el identificador de revisión del modelo base es `02b55d7076f15129e59ab3f94783f32c4b088674`; el SHA-256 físico de `model.safetensors` es `75ab6d7d0ec2966c969a95c548b91f4015b07cba82fa839fcfb5c19b40e9f940` y el SHA-256 lógico del estado limpio de tensores es `76409dd958673e2028f1da23a909033876169f89603c16c7cbcdfbcc7404cdb5`. Se incluyen `package-manifest.json` y `SHA256SUMS` con sumas de verificación por fichero y por bloques de 4 MiB.
-
-Existe una advertencia de configuración relevante: el `config.json` heredado sigue declarando `dtype: float16` y `architectures: [NoAudioModel]`, pero los pesos reales, los grafos y los feeds son float32 según el manifiesto de publicación. No debe inferirse la precisión a partir de esa etiqueta heredada. El repositorio no ofrece un cargador `AutoModel.from_pretrained()` ni código Python remoto ejecutable.
+| Tipos de cuantización | Solo FP32 sin cuantizar (los grafos ONNX son FP32 completos); el `config.json` heredado indica `float16` pero es incorrecto |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (etiquetada como `other` con `license_name: lfm1.0`) |
+| Formato de pesos | safetensors (1.899.912.876 bytes) y tres grafos ONNX con datos externos (1.900.356.386 bytes en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/d1-omni-600M y elimina la rama de audio y el cabezal de lenguaje, conservando únicamente el encoder de texto, la torre de visión, el proyector y un cabezal de decisión que puntúa opciones. El release es un candidato inmutable: los bytes publicados corresponden al epoch 06 de `projector_head_text_lora` del experimento balanced-V3, seleccionado por validación antes de la evaluación held-out. El empaquetado no realizó entrenamiento, reselección, transferencia de pesos, merge, cuantización ni reexportación ONNX.
+El modelo parte de LiquidAI/d1-omni-600M (revisión `02b55d7076f15129e59ab3f94783f32c4b088674`) y elimina las componentes de audio y el cabezal de lenguaje, conservando 380 tensores limpios en FP32: codificador de texto, cabezal de decisión, torre de visión y proyector. La adaptación se realizó mediante una única fusión LoRA de rango 4 y alpha 8 que modificó 31 tensores del cabezal, cuatro del proyector y cuatro matrices Q/V del codificador. El resto de tensores, incluidos los 197 de la torre de visión, mantienen exactamente los valores originales. No se realizó ningún entrenamiento, selección nueva, transferencia de pesos, fusión, cuantización ni reexportación ONNX durante el empaquetado: los bytes publicados son los ya seleccionados en validación.
 
-La adaptación previa actualizó 31 tensores del cabezal, cuatro del proyector y cuatro matrices Q/V del encoder mediante un único merge LoRA de rango 4 y alpha 8. Los 341 tensores restantes, incluidos los 197 de la torre de visión, permanecen con los valores originales exactos. El resultado son 380 tensores FP32 limpios. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre uso de RLHF o DPO.
-
-La model card documenta varias limitaciones metodológicas del entrenamiento y la evaluación: regularidades sintéticas de maquetación, texto y color; divisiones finitas por familias; separación entre pérdida de entrenamiento y validación con tendencia a la sobreconfianza; asociación residual entre el identificador de "Ready" y la finalización (0,622556 bits dentro de grupos objetivo dispersos); y asociación conjunta de familia y posición de opción (0,584963 bits). La ausencia de información mutua condicional de viewport en los grupos de control especificados no se considera prueba de independencia universal frente a variables de confusión.
+Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO). El autor indica que los datos de calidad reportados proceden de páginas de navegador sintéticas escritas por IA, con etiquetas también generadas por IA y verificadas mediante revisión DOM/píxel automática, no por anotadores humanos expertos. La selección del checkpoint se fijó antes de la evaluación en held-out, lo que evita el reseleccionado sobre test pero no garantiza paridad con sitios web reales desarrollados de forma independiente.
 
 ## Capacidades
 
-- Puntuación directa de opciones con nombre para preguntas de tipo `choice` (elección categórica).
-- Puntuación para preguntas de tipo `noul` (ninguna de las opciones listadas).
-- Puntuación ordinal de tipo `score`.
-- Entrada multimodal: estado en texto o JSON, con capturas de pantalla opcionales procesadas por la torre de visión.
-- Detección de finalización de tareas en páginas de navegador (completion precision y recall medidas sobre conjuntos sintéticos).
-- Ejecución en navegador mediante WebGPU con grafos ONNX en FP32.
-- Inferencia local sin necesidad de servidor de inferencia ni API remota.
-- No genera texto ni tokens; no soporta tool calling, function calling, agentes multi-paso por sí mismo ni modo de razonamiento explícito.
-- Idiomas soportados: no disponibles.
+- Puntuación directa de opciones con nombre para preguntas de tipo `choice`, `noul` y `score` ordinal, a partir de estado de texto o JSON.
+- Procesamiento opcional de capturas de pantalla mediante la torre de visión conservada.
+- Detección de finalización de tareas (completion detection) en el contexto de automatización de navegador.
+- No genera texto ni tokens; no soporta `generate()` ni decodificación autoregresiva.
+- No dispone de tool calling ni function calling en el sentido habitual de un LLM.
+- No se documentan capacidades multilingües ni modos de razonamiento extendido (thinking).
+- No soporta audio (componente eliminada explícitamente).
 
 ## Casos de uso
 
-- Detección de finalización en automatización de navegador: el modelo puntúa si una tarea web ha concluido, con una precisión medida de 22/23 en el conjunto nuevo sintético. Es adecuado como señal de parada en pipelines de RPA, sustituyendo heurísticas basadas en selectores.
-- Clasificación de opciones en formularios y asistentes web: dado un estado JSON y una lista de opciones nombradas, devuelve la puntuación de cada una para decidir qué elemento pulsar o seleccionar.
-- Puntuación de progreso ordinal: en flujos con estados graduados (por ejemplo, porcentaje de avance de un asistente), el modelo emite un `score` ordinal con un MAE medido de 0,574219 en el conjunto nuevo.
-- Ejecución en el propio navegador del usuario: con los grafos ONNX y WebGPU, la decisión puede tomarse en cliente sin enviar capturas ni estado a un servidor, lo que reduce exposición de datos.
-- Regresión y control de calidad de agentes web: el modelo sirve como árbitro automático para comparar el comportamiento de distintas versiones de un agente sobre capturas de validación fijas.
-- Enrutado de decisiones en pipelines híbridos: la salida de puntuaciones puede alimentar una capa de reglas que decida continuar, reintentar o marcar una tarea como desconocida, apoyándose en la categoría "unknown" que el modelo también contempla.
-- Preprocesamiento en sistemas de scraping guiado: emparejar el estado de la página con las opciones disponibles para decidir la siguiente acción sin recurrir a un modelo de lenguaje completo.
+- Detección de finalización en agentes de navegador: el modelo puntúa si una tarea web (rellenar un formulario, completar una compra) ha terminado, comparando el estado textual o la captura con las opciones candidatas. Es adecuado porque su salida es una puntuación calibrada por opción, no texto libre.
+- Selección de siguiente acción en automatización: dado un estado JSON de la página y un conjunto de acciones posibles, el cabezal asigna probabilidades a cada opción para que el orquestador elija la más probable sin invocar un LLM generativo.
+- Clasificación ordinal de progreso: para preguntas de tipo `score`, el modelo devuelve una puntuación ordinal (por ejemplo, grado de avance de un flujo), útil en pipelines de verificación por etapas.
+- Ejecución local en el navegador vía WebGPU: al estar exportado a ONNX FP32, puede desplegarse en Chrome con WebGPU sin servidor, lo que encaja en extensiones o agentes que deben funcionar sin backend.
+- Verificación post-acción en pruebas E2E: integrado en suites de test de interfaz, permite comprobar automáticamente si una secuencia de interacciones alcanzó el estado esperado a partir de capturas.
+- Enrutamiento de decisiones en asistentes de escritorio: como clasificador ligero que decide entre rutas predefinidas (continuar, preguntar, abortar) a partir de estado estructurado, reduciendo la dependencia de modelos grandes.
+- Filtrado de candidatos en pipelines de scraping guiado: puntuar opciones extraídas del DOM para priorizar elementos interactivos antes de un paso costoso.
 
 ## Benchmarks y rendimiento
 
-Resultados held-out sobre conjuntos sintéticos publicados por el autor. El conjunto nuevo consta de 72 pantallas y 144 preguntas (126 categóricas `choice`/`noul`, 18 de `score` ordinal); el antiguo, de 60 pantallas y 120 preguntas (90 categóricas, 30 de `score`).
+Resultados sintéticos en held-out publicados por el autor. Test nuevo: 72 pantallas, 144 preguntas (126 categóricas choice/noul, 18 score ordinal). Test antiguo: 60 pantallas, 120 preguntas (90 categóricas, 30 score).
 
-| Etapa histórica | Categórico nuevo | Precisión finalización | Recall finalización | Unknown correcto | MAE score nuevo | Categórico antiguo | MAE score antiguo |
+| Etapa histórica | Categórico nuevo | Precisión completion | Recall completion | Unknown correcto | MAE score nuevo | Categórico antiguo | MAE score antiguo |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Original A | 48/126 | 21/59 | 21/24 | 6/28 | 0,736238 | 43/90 | 0,973761 |
 | Solo cabezal | 51/126 | 11/27 | 11/24 | 9/28 | 0,723945 | 42/90 | 0,913887 |
 | Proyector + cabezal | 93/126 | 22/23 | 22/24 | 23/28 | 0,574737 | 52/90 | 0,605605 |
-| Publicado (proyector + cabezal + LoRA de texto) | 92/126 | 22/23 | 22/24 | 23/28 | 0,574219 | 52/90 | 0,570224 |
+| Publicado (proyector + cabezal + LoRA texto) | 92/126 | 22/23 | 22/24 | 23/28 | 0,574219 | 52/90 | 0,570224 |
 
-La etapa publicada comete un falso positivo de finalización entre 48 casos no completos o inciertos del conjunto nuevo (0/24 negativos conocidos y 1/24 casos inciertos) y omite dos positivos. Las cuatro etapas fallan los siete ejemplos positivos de finalización del conjunto antiguo, por lo que la precisión de finalización en ese conjunto queda indefinida.
+La etapa publicada comete un falso positivo de finalización entre 48 casos nuevos no completos o inciertos (0/24 negativos conocidos y 1/24 inciertos) y pierde dos positivos nuevos. Las cuatro etapas fallan los siete ejemplos positivos de finalización del test antiguo, por lo que la precisión de completion en ese conjunto es indefinida. La etapa LoRA no mejora la exactitud categórica del test nuevo respecto a proyector + cabezal; se mantiene como candidata porque la selección fue solo en validación.
 
-La etapa LoRA no aportó exactitud categórica adicional sobre proyector + cabezal en el conjunto nuevo; se mantiene como candidata de publicación porque la selección se hizo solo por validación y los resultados held-out no la reajustaron. La suite de regresión original de 58 peticiones y 70 preguntas no es un benchmark de exactitud: la etapa publicada cambia 9/46 decisiones `choice`/`noul` frente a la Original A actual, con una deriva máxima de probabilidad de 0,734239 y de score esperado de 1,496044.
-
-Paridad de ejecución medida en NVIDIA RTX 5090 con Chrome 154 y WebGPU (adaptador no software), sobre 72 capturas de validación más 20 peticiones de texto neutro (92 peticiones, 169 preguntas), con dos calentamientos y diez repeticiones en caliente por ruta. Las 145 preguntas categóricas coincidieron en todas las repeticiones en caliente.
-
-| Ruta de navegador | Diferencia máxima de probabilidad | Diferencia máxima de score esperado |
-|---|---:|---:|
-| Mismo prefijo de medios nativo | 0,0000563264 | 0,000109192 |
-| Preprocesado PNG real + visión/proyector | 0,0000483990 | 0,0000722781 |
-
-Tokens, píxeles, máscaras y formas coincidieron exactamente con sus referencias. Las diferencias de orden FP32 en la interpolación de posiciones alcanzaron 0,000000774860 y la diferencia de prefijo de medios entrenado llegó a 0,0565567. No hay afirmación de activaciones intermedias bit-exactas ni de una puerta de 0,001 para estados intermedios.
-
-Latencia observada en esa máquina (p50/p95 en milisegundos, en caliente): decisión de texto 30,778/151,935; decisión con prefijo de imagen guardado 67,290/2… (el valor de p95 aparece truncado en la información disponible).
+En cuanto a paridad de ejecución, el autor midió el checkpoint FP32 original frente a ONNX de escritorio y Chrome 154 WebGPU real sobre una NVIDIA RTX 5090 (adaptador no software), con 72 capturas de validación y 20 peticiones de texto neutras: 92 peticiones y 169 preguntas, no ejemplos de calidad held-out. Cada ruta de navegador tuvo dos calentamientos y diez repeticiones en caliente; las 145 preguntas categóricas coincidieron en todas las repeticiones en caliente.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: `model.safetensors` ocupa 1.899.912.876 bytes (aproximadamente 1,9 GB) en FP32; los grafos ONNX con datos externos suman 1.900.356.386 bytes. El repositorio completo ocupa 3,8 GB.
-- VRAM estimada para inferencia: alrededor de 2 a 4 GB solo para pesos, a lo que hay que sumar la memoria de activaciones de la torre de visión, que depende de la resolución de las capturas y no está documentada.
-- Cabe en GPU de consumo: sí, por tamaño de pesos, aunque la única configuración medida en la model card es una NVIDIA RTX 5090.
-- GPU recomendadas: no disponibles más allá de la RTX 5090 usada en las mediciones. No se documentan pruebas en A100, H100 o RTX 4090.
-- Despliegue: los tres grafos ONNX en FP32 están pensados para ejecución en navegador con WebGPU (medido en Chrome 154). No se documenta compatibilidad con vLLM, TGI, llama.cpp ni Ollama; el repositorio no ofrece cargador `AutoModel.from_pretrained()`.
-- Latencia medida: p50 de 30,778 ms y p95 de 151,935 ms para decisión de texto; p50 de 67,290 ms para decisión con prefijo de imagen guardado. El p95 de esta segunda ruta aparece truncado en la información disponible.
-- Rendimiento (throughput): no disponible.
+- VRAM estimada para inferencia: al ser FP32 sin cuantizar y con 474,9 M de parámetros, el peso ronda 1,9 GB; con activaciones y buffers ONNX conviene reservar al menos 3-4 GB.
+- GPU recomendadas: el autor validó en NVIDIA RTX 5090; cualquier GPU de escritorio con suficiente VRAM para FP32 debería poder ejecutarlo. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 en adelante y RTX 4090, aunque no hay mediciones publicadas para esas tarjetas.
+- Opciones de despliegue: ONNX Runtime con WebGPU en Chrome 154 (ruta medida por el autor); ONNX Runtime de escritorio; no se anuncia cargador `AutoModel.from_pretrained()` ni código Python remoto ejecutable.
+- Latencia y throughput: no se publican cifras concretas de latencia ni tokens por segundo; solo se confirma la coincidencia de decisiones en repeticiones en caliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| webbrain-one/d1-browser-decision-fp32-experimental | 474.967.041 | No disponible | Puntuación de opciones, sin generación | `other` (lfm1.0) | Hugging Face, 0 descargas, 0 likes |
-| LiquidAI/d1-omni-600M | No disponible en la información proporcionada (el nombre sugiere gama 600M) | No disponible | Modelo ómnibus multimodal del que deriva | No disponible en la información proporcionada | Hugging Face, revisión `02b55d7076f15129e59ab3f94783f32c4b088674` |
-| Otras alternativas de decisión en navegador | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| d1 Browser Decision FP32 | 474,9 M | No disponible | Puntuación de opciones, sin generación | lfm1.0 | Hugging Face, ONNX + safetensors |
+| LiquidAI/d1-omni-600M (base) | ~600 M | No disponible | Multimodal ómnibus con audio y LM | No disponible en la información | Hugging Face |
+| LLM generativo pequeño (p. ej. 0,5-1 B) | 0,5-1 B | Variable | Generación de texto y decisiones vía prompting | Variable | Amplia |
 
-No se dispone de datos de benchmarks de LiquidAI/d1-omni-600M en la información proporcionada, por lo que solo puede compararse estructuralmente: este derivado elimina audio y cabezal LM, reduce los parámetros publicados a 474.967.041 y modifica únicamente 39 tensores respecto al original. La búsqueda web realizada no devolvió ninguna fuente técnica relevante ni modelos comparables.
+La comparación directa con alternativas de la misma categoría (clasificadores de decisión para agentes de navegador) no está disponible en la información proporcionada. El modelo base d1-omni-600M es el referente inmediato, pero sus especificaciones completas no se detallan aquí.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: llamar a `generate()` o tratarlo como modelo causal de chat produce un uso incorrecto.
-- Los datos de calidad proceden de páginas de navegador sintéticas con etiquetas escritas por IA y verificadas mediante revisión DOM/píxel también por IA, no por anotadores humanos expertos.
-- No se recogió ningún conjunto de sitios reales desarrollados de forma independiente, por lo que no está establecida una detección fiable de finalización en webs ajenas al conjunto sintético.
-- Las cuatro etapas históricas fallan los siete ejemplos positivos de finalización del conjunto de test antiguo; en ese conjunto no se predice ningún positivo y la precisión de finalización queda indefinida. Cero falsos positivos no equivale a reconocimiento correcto de finalización.
-- Limitaciones declaradas: regularidades sintéticas de maquetación, texto y color, divisiones finitas por familias, sobreconfianza y separación entre pérdida de entrenamiento y validación, asociación residual Ready-identificador/finalización (0,622556 bits) y asociación familia/posición de opción (0,584963 bits).
-- La ausencia de información mutua condicional de viewport en los grupos de control no se considera prueba de independencia universal frente a variables de confusión.
-- La suite de regresión de 58 peticiones y 70 preguntas no es un benchmark de exactitud y muestra cambios de decisión respecto a la versión Original A.
-- El `config.json` heredado declara `float16` cuando los pesos reales son `float32`; derivar la precisión de esa etiqueta es un error.
-- Licencia `other` con `license_name: lfm1.0` y enlace a un fichero LICENSE: las condiciones exactas de uso comercial no se detallan en la información proporcionada y deben consultarse en el repositorio.
-- No hay idiomas declarados, ni longitud de contexto documentada, ni datos sobre sesgos.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de puntuaciones sobreconfiadas o de falsos positivos de finalización.
-- Modelo marcado como experimental, con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Los datos de calidad proceden de páginas sintéticas con regularidades de maquetación, texto y color, y con etiquetas generadas por IA; no hay conjunto de sitios reales desarrollados de forma independiente.
+- El modelo falla los siete positivos de finalización del test antiguo y pierde dos positivos en el nuevo; el cero de falsos positivos en negativos conocidos no demuestra reconocimiento fiable de finalización.
+- Presencia de asociación residual entre el identificador Ready y la finalización (0,622556 bits en grupos objetivo dispersos) y asociación conjunta familia/posición de opción (0,584963 bits).
+- La independencia condicional de viewport medida en los grupos de QC no prueba independencia universal frente a nuisance.
+- El `config.json` heredado declara `float16` y `architectures: [NoAudioModel]`, lo que contradice la precisión real FP32; no debe deducirse la precisión de esa etiqueta.
+- No genera texto: usarlo como modelo causal o llamar a `generate()` produce resultados incorrectos.
+- Licencia lfm1.0: es necesario revisar el archivo LICENSE para confirmar condiciones de uso comercial, que no se detallan en la información disponible.
+- No se documentan idiomas soportados ni sesgos conocidos; el riesgo de alucinación se sustituye por riesgo de sobreconfianza y separación entre pérdida de entrenamiento y validación.
+- La suite de regresión original de 58 peticiones y 70 preguntas no es un benchmark de exactitud: la etapa publicada cambia 9/46 decisiones choice/noul frente al original A (deriva máxima de probabilidad 0,734239; deriva máxima de score esperado 1,496044).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/webbrain-one/d1-browser-decision-fp32-experimental
-- Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M
-- Revisión concreta del modelo base: https://huggingface.co/LiquidAI/d1-omni-600M/tree/02b55d7076f15129e59ab3f94783f32c4b088674
-- Fichero de licencia: LICENSE dentro del repositorio
-- Manifiesto de paquete: `package-manifest.json` dentro del repositorio
-- Sumas de verificación: `SHA256SUMS` dentro del repositorio
-- Resultados de la búsqueda web: no se encontró ningún enlace técnico relevante; los resultados devueltos fueron foros de contenido no relacionado con el modelo.
+- Modelo en Hugging Face: https://huggingface.co/webbrain-one/d1-browser-decision-fp32-experimental
+- Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M/tree/02b55d7076f15129e59ab3f94783f32c4b088674
+- WebBrain: https://webbrain.one/
+- Repositorio WebBrain en GitHub: https://github.com/webbrain-one/webbrain
+- Licencia (archivo LICENSE del repositorio del modelo): https://huggingface.co/webbrain-one/d1-browser-decision-fp32-experimental/blob/main/LICENSE

@@ -2,125 +2,101 @@
 
 ## Resumen
 
-netops-intent2cli-qwen0.5b-lora es un adaptador LoRA desarrollado por gesh75 (GESH Lab, Georgi Gaydarov) que se monta sobre el modelo base Qwen2.5-0.5B-Instruct para una tarea muy concreta: traducir una intencion de operador de red expresada en ingles a un comando CLI del fabricante correspondiente (Juniper, Cisco, Arista, Huawei, Linux, Wireshark, etc.). El adaptador no es un modelo autonomo, sino un delta de pesos PEFT que modifica el comportamiento del base para que aprenda la gramatica de sintaxis de 17 familias de dispositivos.
+netops-intent2cli-qwen0.5b-lora es un adaptador LoRA (v2) sobre Qwen/Qwen2.5-0.5B-Instruct, desarrollado por el usuario gesh75. Su proposito es traducir intenciones de operador de red, expresadas en lenguaje natural, a comandos CLI exactos para 17 plataformas de red distintas (Cisco, Juniper, Arista, FRR, Huawei, SONiC, VyOS, PAN-OS, FortiOS, entre otras). El autor lo publica como experimento con limites medidos explicitamente y lo declara no apto para produccion.
 
-El modelo resuelve un problema acotado de automatizacion de redes: dado un par (fabricante, intencion), generar el comando exacto. La propuesta es experimental y el propio autor lo presenta con metricas modestas: 9,3% de exact match sobre un conjunto de test held-out de 108 pares, frente al 0% del modelo base con el mismo prompt. Es, por tanto, una herramienta de sugerencia de sintaxis, no un oraculo de comandos.
+El modelo base es un transformer decoder-only de 0,5 mil millones de parametros con contexto de 32.768 tokens, sobre el que se aplica un adaptador LoRA de rango 16 y alpha 32 en las proyecciones q/k/v/o. El adaptador se entrena en CPU con fp32, partiendo del adaptador v1, y anade 650 nuevas peticiones sinteticas de estilo operador sobre las 565 originales.
 
-La relevancia del proyecto esta en su honestidad metodologica y en su enfoque de bajo coste: entrenamiento en CPU (8 vCPU, fp32) en 591 segundos, sobre 565 pares de entrenamiento, con evaluacion desglosada por fabricante y advertencias explicitas sobre uso en produccion. Se publica bajo licencia Apache-2.0, en la estela del ecosistema de herramientas NetOps del mismo autor (datasets multivendor-cli-commands de 70.006 comandos, netlog-ai, aegis).
+La relevancia es acotada pero concreta: demuestra un pipeline de generacion sintetica de datos para dominios tecnicos muy especificos y publica una evaluacion honesta con exact match y normalized match, incluyendo resultados del modelo base sin adaptador. Los numeros son bajos (11,1 % de exact match en el test original de 108 ejemplos y 10,2 % en el nuevo test de estilo operador de 88 ejemplos), lo que el propio autor subraya como evidencia de que el modelo no es fiable para automatizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA (PEFT) |
-| Parametros totales | 0,5B en el modelo base; adaptador LoRA r=16, alpha=32 sobre q/k/v/o_proj |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del base Qwen2.5-0.5B-Instruct; el autor no la especifica) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones estandar de Qwen2.5) |
-| Idiomas soportados | no disponible (los intents de entrenamiento estan en ingles) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el base Qwen/Qwen2.5-0.5B-Instruct |
+| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base (no reentrenado en el adaptador) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene solo pesos LoRA en safetensors; el modelo base admite cuantizacion GGUF/AWQ via sus propios repositorios) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; los ejemplos estan en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de 0,5B parametros. La LoRA usa rango r=16, alpha=32, dropout=0,05 y se inyecta en las proyecciones q_proj, k_proj, v_proj y o_proj. El entrenamiento emplea AdamW con learning rate 2e-4, batch de 8, 3 epocas y calculo de perdida unicamente sobre los tokens de completion (el comando generado), no sobre el prompt. Se aplica early stopping sobre la perdida de validacion, que pasa de 1,98 a 1,14 y seguia mejorando en la tercera epoca.
+El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal estandar. La configuracion LoRA es rango 16, alpha 32, dropout 0,05, sobre las proyecciones q/k/v/o. El entrenamiento continua desde el adaptador v1 (que ya llevaba 3 epocas), anadiendo 3 epocas mas con seleccion de checkpoint en la epoca adicional 1. Se uso AdamW con lr 1e-4, warmup y decaimiento lineal, loss solo sobre la completacion, fp32, en CPU con 7 hilos de torch y nice +15. El batch efectivo fue 8 (microbatch 2 x acumulacion 4) porque el intento con batch 8 agoto la memoria. Semilla 864, early stopping con paciencia 2 sobre validation loss (mejora minima 0,002). Tiempo total de entrenamiento: 1.460 segundos. Mejor validation loss: 1,118.
 
-Los datos proceden del dataset gesh75/netops-intent2cli: 565 pares de entrenamiento y 102 de validacion, con un test held-out de 108 pares separado por comando (los comandos de test no aparecen en entrenamiento). Los intents son sinteticos, generados con xAI Grok como parafrasis de los comandos; los comandos son reales, copiados literalmente del dataset gesh75/multivendor-cli-commands (70.006 comandos de 17 fabricantes) y de un conjunto de conceptos curado a mano. El entrenamiento se ejecuto en una maquina Linux de 8 vCPU, solo CPU, en fp32, con un tiempo total de 591 segundos. Los scripts (trainlora.py, evalm.py, common.py) estan publicados en el repositorio del autor.
+Los datos v2 suman 1.215 ejemplos de entrenamiento (565 de v1 + 650 nuevos sinteticos de estilo operador) distribuidos en 17 vendors y 541 etiquetas de comando distintas; 525 de las nuevas peticiones son reformulaciones de etiquetas ya presentes en v1 y 94 son etiquetas de comando genuinamente nuevas. Los comandos se copian literalmente del dataset multivendor-cli-commands (70.006 filas); las intenciones nuevas son sinteticas, generadas offline con reglas semanticas y gramatica de parafrasis, sin copiar prosa de documentacion de fabricantes. Se aplicaron controles de pertenencia exacta al corpus, coincidencia vendor/OS, fuga por split tras normalizar espacios, rechazo de casi-duplicados superficiales, comprobacion de polaridad de acciones de firewall y escaneo de terminos restringidos (cero hits). El autor advierte que esto no constituye validacion semantica exhaustiva. No se probaron configuraciones de rango 32 con todas las lineales ni el modelo de 1,5B por limitaciones de presupuesto CPU y memoria.
 
 ## Capacidades
 
-- Generacion de comandos CLI a partir de una intencion en ingles y un fabricante indicado en el prompt.
-- Cobertura de gramaticas de 17 familias: Arista, Aruba, Cisco, Extreme, FRR, FortiOS, Huawei, Juniper, Linux, Microsoft, Mikrotik, NVIDIA, Nokia, PAN-OS, SONiC, VyOS y Wireshark.
-- Aprendizaje de estilos sintacticos por fabricante (por ejemplo `nv set ...` para NVIDIA, `set protocols ...` para Juniper, `/routing ...` para RouterOS/Mikrotik).
-- Generacion determinista mediante decodificacion greedy (do_sample=False), pensada para reproducibilidad.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo thinking: es una tarea de seq2seq acotada.
-- Capacidad multilingue no documentada; el entrenamiento y los ejemplos estan en ingles.
+- Generacion de comandos CLI para 17 plataformas de red: Arista EOS, Aruba, Cisco IOS-XE, Extreme, FRR, FortiOS, Huawei, Juniper Junos, Linux, Microsoft, Mikrotik, NVIDIA, Nokia, PAN-OS, SONiC, VyOS y Wireshark.
+- Traduccion de intencion en lenguaje natural a comando exacto, con salida restringida al comando sin explicacion (segun el system prompt de los ejemplos).
+- Cobertura de familias de configuracion y consulta: resumen de vecinos BGP, vision general de interfaces, estado de vecinos OSPF, entre otras presentes en el corpus.
+- Generacion de texto general heredada del modelo base Qwen2.5-0.5B-Instruct, aunque el adaptador esta especializado y puede degradar el comportamiento general.
+- Soporte de tool calling y function calling: no disponible de forma especifica en este adaptador (el modelo base lo soporta, pero el adaptador no fue entrenado para ello).
+- Razonamiento multi-paso y agentes: no soportado de forma fiable; el modelo esta disenado para una unica respuesta de comando.
+- Capacidades multilingues: no disponibles declaradas; los ejemplos y el dataset estan en ingles.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Borrador de comandos para ingenieros de red: el operador describe la intencion en lenguaje natural y el modelo propone una linea CLI que el ingeniero valida contra la documentacion del fabricante antes de ejecutarla.
-- Asistente en herramientas de configuracion multivendor: integrado en un configurador tipo cheatsheet (el autor publica multivendor-cli-configurator con 70k comandos), el modelo puede sugerir la sintaxis base y el operador completar los parametros concretos.
-- Generacion de snippets para laboratorios: en entornos de practica (FRR, SONiC, VyOS) el modelo ayuda a recordar la forma del comando y el alumno corrige los detalles.
-- Preprocesado en pipelines de validacion: la salida se envia a un validador tipo aegis o Batfish antes de cualquier aplicacion, de modo que el modelo solo actua como generador de candidatos en un flujo fail-closed.
-- Traduccion entre fabricantes: dado un comando conocido de un vendor, el operador puede pedir el equivalente en otro y usar la sugerencia como punto de partida para la revision manual.
-- Soporte a documentacion interna: generar ejemplos de comandos para runbooks y articulos tecnicos, siempre con revision humana y contraste con la documentacion oficial.
-- Formacion de operadores noveles: mostrar la estructura sintactica tipica de cada fabricante como material didactico, con la advertencia de que los detalles pueden ser incorrectos.
+- Asistente de documentacion interna para operadores de red: dado un vendor y una intencion, el modelo propone un comando candidato que el operador revisa antes de ejecutar. Es adecuado como recordatorio de sintaxis en entornos con muchos vendors, siempre con validacion humana.
+- Generacion de borradores en runbooks y wikis: el modelo puede producir ejemplos de comandos para articulos de procedimiento, que luego se contrastan con la documentacion oficial del fabricante.
+- Formacion de operadores junior: sirve como ejercicio de comparacion entre la propuesta del modelo y el comando correcto, evidenciando diferencias de sintaxis entre plataformas.
+- Etiquetado asistido de datasets de red: sus salidas pueden usarse como candidatos para revision manual en la construccion de corpus de intencion-comando, acelerando la anotacion.
+- Pruebas de concepto de pipelines intent-to-CLI: util para validar la viabilidad de un flujo de automatizacion antes de invertir en un modelo mayor o en datos curados, dado su bajo coste de inferencia (0,5B parametros en CPU).
+- Filtrado previo en herramientas de busqueda de comandos: el modelo puede sugerir una lista corta de comandos que un motor de busqueda posterior verifica contra el corpus real, reduciendo el espacio de busqueda.
+- Evaluacion de tecnicas de generacion sintetica de datos: el repositorio documenta el metodo y los controles de calidad, por lo que sirve como referencia metodologica para otros dominios tecnicos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre test held-out de 108 pares, separado por comando, decodificacion greedy. Exact match (EM) y match normalizado (case-folded, espacios colapsados, comillas y bloques de codigo eliminados).
+Evaluacion con decodificacion greedy, limite de 128 tokens nuevos, mismo system/user prompt que v1. Exact match (EM) elimina solo espacios circundantes; normalized match (NM) ademas normaliza mayusculas, colapsa espacios y elimina comillas y bloques de codigo. No es una medida de correccion semantica.
 
-| Modelo | Exact match | Match normalizado |
-|---|---:|---:|
-| Qwen2.5-0.5B-Instruct (base, mismo prompt) | 0/108 (0,0%) | 0/108 (0,0%) |
-| + este LoRA | 10/108 (9,3%) | 10/108 (9,3%) |
-
-Desglose por fabricante:
-
-| Fabricante | n | EM base | EM LoRA | Norm LoRA |
+| Modelo | Test v1 EM | Test v1 NM | Test operador EM | Test operador NM |
 |---|---:|---:|---:|---:|
-| Arista | 9 | 0/9 | 0/9 | 0/9 |
-| Aruba | 6 | 0/6 | 1/6 | 1/6 |
-| Cisco | 6 | 0/6 | 1/6 | 1/6 |
-| Extreme | 6 | 0/6 | 0/6 | 0/6 |
-| FRR | 5 | 0/5 | 0/5 | 0/5 |
-| FortiOS | 1 | 0/1 | 0/1 | 0/1 |
-| Huawei | 5 | 0/5 | 1/5 | 1/5 |
-| Juniper | 9 | 0/9 | 0/9 | 0/9 |
-| Linux | 8 | 0/8 | 2/8 | 2/8 |
-| Microsoft | 12 | 0/12 | 1/12 | 1/12 |
-| Mikrotik | 7 | 0/7 | 0/7 | 0/7 |
-| NVIDIA | 6 | 0/6 | 1/6 | 1/6 |
-| Nokia | 6 | 0/6 | 0/6 | 0/6 |
-| PAN-OS | 2 | 0/2 | 0/2 | 0/2 |
-| SONiC | 5 | 0/5 | 0/5 | 0/5 |
-| VyOS | 4 | 0/4 | 0/4 | 0/4 |
-| Wireshark | 11 | 0/11 | 3/11 | 3/11 |
+| Base (sin adaptador) | 0/108 (0,0 %) | 0/108 (0,0 %) | 0/88 (0,0 %) | 0/88 (0,0 %) |
+| v1 | 10/108 (9,3 %) | 10/108 (9,3 %) | 2/88 (2,3 %) | 3/88 (3,4 %) |
+| v2 | 12/108 (11,1 %) | 12/108 (11,1 %) | 9/88 (10,2 %) | 9/88 (10,2 %) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la unica evaluacion es la tarea especifica anterior.
+Resultados por vendor en el test original v1 (EM/NM, v2): Arista 0/0 (n=9), Aruba 1/1 (n=6), Cisco 1/1 (n=6), Extreme 1/1 (n=6), FRR 0/0 (n=5), FortiOS 0/0 (n=1), Huawei 1/1 (n=5), Juniper 0/0 (n=9), Linux 2/2 (n=8), Microsoft 2/2 (n=12), Mikrotik 0/0 (n=7), NVIDIA 1/1 (n=6), Nokia 0/0 (n=6), PAN-OS 0/0 (n=2), SONiC 0/0 (n=5), VyOS 0/0 (n=4), Wireshark 3/3 (n=11).
+
+Resultados por vendor en el test sintetico de estilo operador (EM/NM, v2): Extreme 1/1 (n=5), Linux 1/1 (n=7), Microsoft 3/3 (n=11), NVIDIA 1/1 (n=6), Wireshark 3/3 (n=11); el resto de vendors con 0 aciertos. El autor senala que esta unica ejecucion no establece significancia estadistica ni rendimiento de estado del arte.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B ocupa aproximadamente 1 GB en fp16 y alrededor de 0,5 GB en cuantizacion de 4 bits; el adaptador LoRA anade unos pocos MB.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060 de 12 GB o superior es mas que suficiente. Tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, y en CPU sin problemas.
-- El entrenamiento del adaptador se realizo en CPU (8 vCPU, fp32) en 591 segundos, lo que confirma que el ajuste es viable sin GPU.
-- Opciones de despliegue: transformers + peft (referencia del autor), llama.cpp y Ollama si se fusiona el adaptador con el base y se convierte a GGUF, vLLM y TGI para servir el modelo fusionado.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (0,5B) se espera una latencia de decenas de milisegundos por comando en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: el adaptador LoRA anade un coste minimo; el modelo base de 0,5B ocupa aproximadamente 1 GB en fp16 y unos 0,4-0,6 GB en cuantizacion de 4 bits. Con el adaptador cargado, el total se mantiene por debajo de 1,5 GB en fp16.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4060, RTX 4090). Tambien es viable en CPU, como demuestra el propio entrenamiento del autor.
+- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en placas integradas con suficiente memoria compartida.
+- Opciones de despliegue: transformers + peft para cargar el adaptador, vLLM y TGI para servir el modelo base con el adaptador fusionado, llama.cpp y Ollama tras convertir el modelo fusionado a GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento en CPU con 7 hilos completo en 1.460 segundos, lo que sugiere inferencia en CPU del orden de decenas de milisegundos por comando de pocos tokens, aunque no se aportan mediciones formales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada. Cualitativamente:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| netops-intent2cli-qwen0.5b-lora (v2) | 0,5B + LoRA r16 | 32.768 (base) | Intencion a CLI de red, 17 vendors | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Qwen2.5-0.5B-Instruct (base) | 0,5B | 32.768 | Instrucciones generales | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-0.5B-Instruct | 0,5B | 32.768 | Codigo general | Apache 2.0 | Hugging Face |
+| Modelos mayores tipo Qwen2.5-7B-Instruct | 7B | 32.768 | Instrucciones generales | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| netops-intent2cli-qwen0.5b-lora | 0,5B + LoRA r=16 | Intent a CLI de red (17 fabricantes) | Apache-2.0 | Hugging Face (adaptador) |
-| Qwen2.5-0.5B-Instruct (base) | 0,5B | Instrucciones generales | Apache-2.0 | Hugging Face |
-| Modelos genericos de mayor tamano (p. ej. Qwen2.5-7B-Instruct) | 7B | Instrucciones generales | Apache-2.0 | Hugging Face |
-
-La comparacion cuantitativa con alternativas especificas de NetOps no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos especializados comparables en intent-to-CLI de red dentro de la informacion proporcionada, por lo que la comparativa de rendimiento se limita al contraste con el modelo base incluido en la propia model card (0 % de exact match del base frente a 11,1 % de v2 en el test v1).
 
 ## Limitaciones y advertencias
 
-- Intents sinteticos: el fraseo real de un operador diferira del usado en entrenamiento, lo que reduce la generalizacion.
-- Cobertura desigual: FortiOS esta practicamente ausente (6 pares en total); PAN-OS, VyOS y SONiC tienen muy pocos ejemplos en test.
-- Dataset diminuto (565 pares) y modelo de 0,5B: se esperan palabras clave incorrectas, opciones inventadas y valores de ejemplo copiados del entrenamiento.
-- Sin conciencia de version ni plataforma: no sabe que version de software soporta cada comando.
-- No apto para ejecucion autonoma de cambios: debe usarse como generador de borradores con revision humana obligatoria y validacion contra documentacion del fabricante.
-- Riesgo alto de alucinacion en opciones y rutas de comandos; el 9,3% de exact match lo confirma.
-- Sesgos especificos no documentados; al entrenarse sobre un dataset curado, puede sobrerrepresentar los fabricantes con mas pares (Wireshark, Microsoft, Juniper, Arista).
-- Licencia Apache-2.0 en el adaptador; los nombres y sintaxis de comandos son marcas y hechos de sus respectivos fabricantes.
-- El modelo base no documenta los idiomas soportados en esta ficha; el adaptador esta entrenado solo con intents en ingles.
+- Rendimiento bajo: 11,1 % de exact match en el test original y 10,2 % en el test de estilo operador. El autor lo declara explicitamente experimental y no apto para produccion.
+- Riesgo alto de alucinacion de comandos: la mayoria de las salidas no coinciden con el comando esperado, y algunas pueden ser sintacticamente plausibles pero incorrectas o peligrosas en un dispositivo real.
+- Prohibicion de ejecucion autonoma: el autor exige tratar cada salida como sugerencia no confiable, revisar la documentacion del fabricante y probar en laboratorio antes de cualquier uso. Nunca ejecutar cambios generados de forma automatica.
+- Sesgos de datos: el corpus esta dominado por ciertos vendors (Microsoft, Wireshark, Juniper, Arista) y algunos tienen muy pocos ejemplos (FortiOS con 1 en el test v1, PAN-OS con 2), lo que se refleja en cero aciertos en varios de ellos.
+- Cobertura limitada de comandos: solo 541 etiquetas de comando en el corpus de entrenamiento v2; cualquier comando fuera de ese conjunto no puede generarse de forma fiable.
+- Idiomas: no se declaran idiomas soportados; los datos estan en ingles y no hay evidencia de funcionamiento en castellano.
+- Validacion incompleta: el autor reconoce que los controles de calidad de datos no constituyen validacion semantica exhaustiva y que la unica ejecucion no establece significancia estadistica.
+- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base Qwen2.5-0.5B-Instruct tiene su propia licencia Apache 2.0 que debe respetarse; ademas, la exactitud de los comandos generados no esta garantizada y su uso en produccion de red conlleva riesgo operativo.
+- Contexto del adaptador: aunque el modelo base soporta 32.768 tokens, el adaptador fue entrenado con prompts cortos (vendor + intencion) y no hay evidencia de buen comportamiento con contextos largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gesh75/netops-intent2cli-qwen0.5b-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/gesh75/netops-intent2cli
-- Dataset de comandos multivendor: https://huggingface.co/datasets/gesh75/multivendor-cli-commands
-- Herramienta de validacion aegis: https://github.com/gesh75/aegis
-- Hub de documentacion GESH Lab: https://gesh75.github.io/
-- Repositorio gesh-ai-network-tool: https://github.com/gesh75/gesh-ai-network-tool
-- Demo multivendor-cli-configurator: https://huggingface.co/spaces/gesh75/multivendor-cli-configurator
-- Demo netlog-ai: https://huggingface.co/spaces/gesh75/netlog-ai
-- Coleccion NetOps tools: https://huggingface.co/collections/gesh75/netops-tools-6aef9999054238474f968bcd
+- Corpus de comandos multivendor: https://huggingface.co/datasets/gesh75/multivendor-cli-commands
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

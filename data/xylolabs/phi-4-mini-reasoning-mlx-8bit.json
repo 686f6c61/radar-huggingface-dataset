@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-MLX-8bit",
   "created_at": "2026-12-03T03:01:10.000Z",
-  "updated_at": "2026-12-03T03:03:28.000Z",
+  "updated_at": "2026-12-06T05:05:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 3836021760,
   "parameters_human": "3.84B",

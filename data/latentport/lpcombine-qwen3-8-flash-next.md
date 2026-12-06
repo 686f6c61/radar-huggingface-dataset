@@ -2,93 +2,96 @@
 
 ## Resumen
 
-LPCombine-Qwen3.8-Flash-Next es un artefacto de combinación de estados publicado por el desarrollador independiente latentport (Simon P. Villani). No es un modelo de lenguaje completo, sino un *readout* entrenado que se acopla al modelo base Qwen/Qwen3.8-Flash-Next para fusionar dos contextos capturados de forma independiente en un único estado reanudable. El repositorio contiene únicamente 1.640.960 parámetros en formato safetensors (el readout en FP32), mientras que los pesos del modelo base se referencian mediante un pin de revisión concreto.
+LPCombine-Qwen3.8-Flash-Next es un artefacto publicado por latentport (Simon P. Villani) que no constituye un modelo de lenguaje completo, sino un componente de combinación de estados para el runtime LatentPort. Se construye sobre el modelo base Qwen/Qwen3.8-Flash-Next y su función es fusionar dos contextos capturados de forma independiente en un único estado reanudable, anexando el contexto derecho a la caché izquierda en ese orden.
 
-El problema que resuelve es la combinación de cachés de atención: el readout propone tokens a partir de los valores y claves de enrutamiento de la primera capa de atención completa, y Flash-Next verifica esos candidatos evaluando sus capas iniciales. El resultado permite concatenar el contexto derecho al caché izquierdo en ese orden, habilitando decodificación *cache-only* sobre un backend BF16.
+El problema que resuelve es la composición de estados de caché (KV/activaciones) entre ejecuciones separadas: permite prellenar un contexto, capturar otro por separado y combinarlos para continuar la decodificación como si se hubieran procesado conjuntamente. Con LatentPort 0.4.11, las nuevas instantáneas almacenan activaciones de embedding de entrada, de modo que la combinación cache-only recupera el contexto derecho cotejando esas activaciones contra la tabla de embeddings del modelo activo.
 
-Es relevante para quienes trabajan con gestión de estado de contexto en inferencia (reutilización de prefijos, sesiones persistentes, fusión de contextos multi-fuente) y necesitan una primitiva reproducible y verificable en lugar de una concatenación manual de prompts. La licencia es Apache-2.0, aunque los pesos del modelo base quedan sujetos a sus términos upstream.
+Es relevante para desarrolladores que construyen pipelines con estado persistente (sesiones largas, agentes multi-turno, reutilización de prefijos) y necesitan reanudar contextos sin reprocesar tokens. El repositorio es minúsculo (0,0 GB) y el recuento real de parámetros en safetensors es de 1.640.960, coherente con un readout FP32 y metadatos, no con los pesos completos del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Readout sobre Qwen/Qwen3.8-Flash-Next (state-combination); arquitectura del modelo base no disponible |
-| Parámetros totales | 1.640.960 (readout en safetensors) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (backend soportado); FP32 para el readout |
+| Arquitectura | Transformer (heredada del modelo base Qwen/Qwen3.8-Flash-Next); el artefacto es un componente de combinación de estados, no un modelo autónomo |
+| Parametros totales | 1.640.960 (safetensors del repositorio); los pesos del modelo base no se incluyen |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del modelo base) |
+| Tipos de cuantizacion | BF16, NF4 y GGUF (soportados por el runtime LatentPort) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos base sujetos a términos upstream) |
-| Formato de pesos | safetensors (`model.safetensors`) |
+| Licencia | Apache-2.0 (pesos del modelo base sujetos a sus términos upstream) |
+| Formato de pesos | safetensors (readout FP32 en `model.safetensors`); runtime compatible con GGUF |
 
 ## Arquitectura y entrenamiento
 
-El componente publicado es un readout entrenado que opera sobre el modelo base Qwen3.8-Flash-Next. La operación de combinación añade el contexto derecho al caché izquierdo en ese orden: el readout propone tokens a partir de los valores de la primera capa de atención completa y de las claves de enrutamiento, y Flash-Next verifica los candidatos evaluando sus primeras capas antes de actualizar la sesión. El verificador reevalúa prefijos cortos de candidatos; para contextos largos se recomienda usar *retained tokens* para evitar ese trabajo adicional.
+El artefacto no entrena un transformer desde cero: opera sobre el modelo base Qwen/Qwen3.8-Flash-Next (revisión fijada 812d96e10a0dd82b69d749e68693698cf6c36daa) y añade un readout FP32 ajustado sobre 24.576 tokens sintéticos contra ese checkpoint BF16 fijado. El readout se almacena en `model.safetensors` y los pines de perfil y checkpoint se registran en `config.json`.
 
-El readout en FP32 se ajustó sobre 24.576 tokens sintéticos contra el modelo BF16 fijado (pin de revisión `812d96e10a0dd82b69d749e68693698cf6c36daa`). No se especifica en la información disponible si hubo RLHF, DPO ni la composición detallada del dataset sintético. La validación en BF16 igualó el siguiente token greedy del *append* nativo en las 2 pruebas realizadas y superó la prueba de guardado/carga de snapshots.
+La innovación técnica es el mecanismo de combinación de estados: `combine()` anexa el contexto derecho a la caché izquierda, y en modo cache-only se recupera el contexto derecho cotejando las activaciones de embedding almacenadas contra la tabla de embeddings del modelo activo, sin necesidad de conservar los metadatos de tokens. El runtime NF4 empaqueta proyecciones de expertos enrutados bajo demanda y cachea los pesos activos, lo que sugiere una arquitectura MoE en el modelo base. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Combinación de dos contextos capturados de forma independiente en un único estado reanudable.
-- Decodificación *cache-only* sobre backend BF16 mediante `method="cache"`.
-- Replay de *retained tokens* mediante `model.live(retain_replay=True)` para estados residentes.
+- Combinación de dos contextos capturados independientemente en un único estado reanudable.
+- Decodificación cache-only en los tres backends (BF16, NF4 y GGUF), recuperando el contexto derecho sin metadatos de tokens.
+- Captura de estados con `model.live()` para omitir tokens de replay retenidos.
+- Replay de tokens retenidos mediante `model.live(retain_replay=True)`.
 - Instalación del resultado en la sesión actual con `session.combine(right)`.
-- Combinación de estados guardados en disco mediante la CLI `latentport combine LEFT RIGHT OUTPUT`.
-- Verificación de tokens recuperados antes de actualizar la sesión.
-- Guardado y carga de snapshots (validado en las pruebas publicadas).
-- Capacidades de generación, razonamiento, código o matemáticas: dependen íntegramente del modelo base Qwen3.8-Flash-Next; no se detallan en la información disponible.
+- Combinación de estados guardados desde CLI: `latentport combine LEFT RIGHT OUTPUT --method cache`.
+- Soporte de GGUF con offload de capas a CUDA mediante `NativeOptions(library=..., gpu_layers=...)`.
+- Hereda del modelo base las capacidades de generación, razonamiento y código, aunque no se documentan en la información disponible.
 
 ## Casos de uso
 
-- Fusión de contextos multi-fuente en agentes: cuando un agente mantiene información de dos orígenes (por ejemplo, un documento de usuario y un estado de herramienta) capturados por separado, `combine` los unifica en un estado reanudable sin reconstruir el prompt completo.
-- Reutilización de prefijos en sesiones largas: el modo *cache-only* en BF16 permite continuar la generación desde un estado combinado sin recomputar la atención sobre el contexto concatenado.
-- Persistencia de sesiones entre procesos: el guardado y carga de snapshots validado permite serializar un estado combinado y reanudarlo en otra instancia con el mismo modelo, tokenizer, backend y política de posición.
-- Pipelines de evaluación de recuperación de contexto: la verificación de tokens recuperados antes de actualizar la sesión sirve para auditar que la fusión no introduce divergencias respecto al *append* nativo.
-- Investigación sobre gestión de caché de atención: el artefacto permite experimentar con fusión de estados y comparar el siguiente token greedy frente a la concatenación nativa.
-- Despliegue de asistentes con memoria fragmentada: contextos capturados en momentos distintos (perfil del usuario y estado de la conversación) pueden combinarse sin reenviar ambos bloques al modelo en cada turno.
+- Sesiones de agente multi-turno con estado persistente: se prellena el contexto de sistema y herramientas una vez (caché izquierda), se captura el contexto de cada turno por separado (caché derecha) y se combinan para continuar sin reprocesar el prefijo completo.
+- Reutilización de prefijos en producción: en pipelines de inferencia con instrucciones largas y estables, la combinación evita recalcular el prefill del contexto izquierdo en cada petición.
+- Composición de contextos de múltiples fuentes: se captura por separado el contexto de un documento y el de una conversación y se fusionan en orden controlado, útil en sistemas RAG con estado acumulado.
+- Reanudación de trabajos interrumpidos: se guardan instantáneas de estado en disco con `latentport combine` y se reanudan sesiones posteriores sin repetir la codificación del contexto.
+- Validación de pipelines de decodificación: los artefactos `cache-only-validation.json` y `runtime-validation.json` permiten comprobar recuperación exacta y logits nativos por backend antes de desplegar.
+- Despliegue en hardware modesto con GGUF: el backend GGUF con offload parcial a CUDA permite ejecutar la combinación de estados en entornos con VRAM limitada, manteniendo la coherencia de logits frente al append nativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única evaluación reportada es de corrección funcional: en BF16, el siguiente token greedy coincidió con el *append* nativo en las 2 pruebas realizadas y se superó la prueba de guardado/carga de snapshots. El archivo `runtime-validation.json` recoge los recuentos de tokens por prueba.
+Los datos de evaluación disponibles son de validación funcional del runtime, no benchmarks de calidad del modelo base.
+
+| Prueba | Backend | Resultado |
+|---|---|---|
+| Recuperación exacta y logits nativos (cache-only) | BF16 | Coincidencia del siguiente token greedy nativo en 2 de 2 ensayos; guardado/carga de instantánea correctos |
+| Recuperación exacta y logits nativos (cache-only) | NF4 | Coincidencia de logits del siguiente token nativo en 1 de 1 ensayos y tras guardado/carga |
+| Recuperación exacta y logits nativos (cache-only) | GGUF | Coincidencia de logits del siguiente token nativo en 2 de 2 ensayos y tras guardado/carga |
+| HumanEval y GSM8K con prompt dividido entre dos estados | BF16 | 2 de 2 completaciones greedy nativas coincidentes; puntuación 2/2 con `combine()` y 2/2 con prefill nativo |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval completo, GSM8K completo) del modelo base en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base Qwen3.8-Flash-Next, no del readout (1,64 M de parámetros, despreciable en memoria).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Backend soportado: BF16 (único listado en la tabla de compatibilidad).
-- Opciones de despliegue: librería `latentport` (versión 0.4.9 o superior) con extra `bf16`; instalación mediante `pip install "latentport[bf16]>=0.4.9"`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible para el artefacto (1,64 M de parámetros en safetensors); el consumo real lo determina el modelo base Qwen3.8-Flash-Next.
+- GPU recomendadas: no disponible; la validación GPU documentada usa el checkpoint Q2_K fijado de ggml-org.
+- Compatibilidad con GPU de consumo: el backend GGUF con offload de capas a CUDA permite ajustar el uso de VRAM, aunque no se especifican modelos concretos.
+- Despliegue: runtime LatentPort 0.4.11 o superior con extras `bf16`, `nf4` o `gguf`; para GGUF se instala la distribución CPU fijada de llama.cpp b12503 en el primer uso, y el offload a CUDA requiere la librería CUDA b12503 y un recuento de capas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada artefactos comparables de combinación de estados sobre el mismo modelo base.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LPCombine-Qwen3.8-Flash-Next | 1.640.960 (readout) | no disponible | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la información proporcionada artefactos comparables de combinación de estados de caché con los que contrastar parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es un modelo autónomo: requiere el modelo base Qwen/Qwen3.8-Flash-Next, el mismo tokenizer, backend y política de posición para ambos estados de entrada.
-- Requiere LatentPort 0.4.9 o superior; versiones anteriores no son compatibles.
-- La operación reproduce el contexto derecho y verifica los tokens recuperados antes de actualizar la sesión; el verificador reevalúa prefijos cortos de candidatos, lo que añade trabajo en contextos largos salvo que se usen *retained tokens*.
-- Solo se documenta el backend BF16; no hay información sobre otros backends ni sobre cuantización.
-- La validación publicada se limita a 2 pruebas de corrección; no hay evidencia de robustez a escala ni métricas de calidad de generación.
-- El readout se ajustó sobre 24.576 tokens sintéticos, lo que puede limitar la generalización a distribuciones de contexto reales.
-- Sesgos conocidos y riesgo de alucinación: no disponibles para el readout; heredados del modelo base, cuyos términos upstream aplican.
-- Restricciones de licencia: el readout es Apache-2.0, pero los pesos del modelo base quedan sujetos a sus propios términos, que deben verificarse antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; madurez de producción no demostrada.
+- La operación reproduce el contexto derecho: cada activación almacenada debe corresponder a un token único en el checkpoint activo.
+- Las instantáneas antiguas deben recapturarse para obtener la caché de embeddings.
+- Cualquier separador deseado debe insertarse antes de la captura.
+- Requiere LatentPort 0.4.11 o superior y el mismo modelo, pesos, tokenizador, backend y política de posición en ambos estados de entrada.
+- En GGUF, todos los shards de un checkpoint dividido deben mantenerse juntos.
+- Los pesos del modelo base están sujetos a sus términos upstream, independientemente de la licencia Apache-2.0 del artefacto.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; dependen del modelo base.
+- Idiomas soportados: no disponibles.
+- El artefacto no es un modelo autónomo: no puede usarse para generación sin el modelo base y el runtime LatentPort.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/latentport/LPCombine-Qwen3.8-Flash-Next
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Revisión del modelo base fijada: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/812d96e10a0dd82b69d749e68693698cf6c36daa
-- Sitio del proyecto: https://latentport.com
-- Código fuente: https://github.com/LatentPort/latentport
-- Paquete PyPI: https://pypi.org/project/latentport/
-- Perfil del autor: https://au.linkedin.com/in/simon-villani
-- Validación en tiempo de ejecución: `runtime-validation.json` (en el repositorio del modelo)
-- Perfil y pins de checkpoint: `lpcombine.json` (en el repositorio del modelo)
+- [Hugging Face: latentport/LPCombine-Qwen3.8-Flash-Next](https://huggingface.co/latentport/LPCombine-Qwen3.8-Flash-Next)
+- [Modelo base: Qwen/Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)
+- [Revisión fijada del modelo base](https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/812d96e10a0dd82b69d749e68693698cf6c36daa)
+- [LatentPort](https://latentport.com)
+- [Repositorio en GitHub](https://github.com/LatentPort/latentport)
+- [Paquete en PyPI](https://pypi.org/project/latentport/)
+- [Checkpoint GGUF Q2_K fijado](https://huggingface.co/ggml-org/Qwen3.8-Flash-Next-GGUF/tree/a3e717e66206086bffa2be26abbbf22e84e93f36)
+- [llama.cpp b12503](https://github.com/ggml-org/llama.cpp/releases/tag/b12503)
+- [Perfil de Simon P. Villani](https://au.linkedin.com/in/simon-villani)

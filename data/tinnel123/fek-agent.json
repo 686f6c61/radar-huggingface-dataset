@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "tinnel123/FEK-Agent",
+  "slug": "tinnel123-fek-agent",
+  "author": "tinnel123",
+  "url": "https://huggingface.co/tinnel123/FEK-Agent",
+  "created_at": "2026-12-06T09:54:46.000Z",
+  "updated_at": "2026-12-06T10:03:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "continual-learning",
+    "agents",
+    "environmental-knowledge-factorization",
+    "tool-use",
+    "multimodal-agents",
+    "qwen3",
+    "en",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:finetune:Qwen/Qwen3-VL-8B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13254996726,
+  "storage_human": "13.3 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B, Qwen/Qwen3.5-9B, Qwen/Qwen3-VL-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

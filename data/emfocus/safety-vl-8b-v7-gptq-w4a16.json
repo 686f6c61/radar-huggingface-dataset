@@ -53,51 +53,51 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "끼임 감지 (영상 감시 모드, RTX 4070 SUPER 실측)",
-      "dataset": "현장 카메라 A 끼임 연출 영상 (끼임 구간 3개) + 평소 영상 2개",
-      "metric": "끼임 구간 재현율 (2/3, 2회 같음)",
-      "value": 0.667
-    },
-    {
-      "task": "끼임 감지 (영상 감시 모드, RTX 4070 SUPER 실측)",
-      "dataset": "현장 카메라 A 끼임 연출 영상 (끼임 구간 3개) + 평소 영상 2개",
-      "metric": "평소 영상 끼임 경보 오경보 건수",
-      "value": 0
-    },
-    {
-      "task": "끼임 감지 (영상 감시 모드, RTX 4070 SUPER 실측)",
-      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·사고 없는 영상 50) — 4070S",
-      "metric": "끼임 영상 재현율 (44/50)",
+      "task": "끼임 검출 (영상, RTX 4070 SUPER)",
+      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·정상 영상 50)",
+      "metric": "끼임 검출률 (44/50)",
       "value": 0.88
     },
     {
-      "task": "끼임 감지 (영상 감시 모드, RTX 4070 SUPER 실측)",
-      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·사고 없는 영상 50) — 4070S",
-      "metric": "사고 없는 영상 오경보 비율 (3/50)",
+      "task": "끼임 검출 (영상, RTX 4070 SUPER)",
+      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·정상 영상 50)",
+      "metric": "정상 영상 오검출률 (3/50)",
       "value": 0.06
     },
     {
-      "task": "끼임 감지 (영상 감시 모드, 같은 설정 H200)",
-      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·사고 없는 영상 50)",
-      "metric": "끼임 영상 재현율 (43/50)",
+      "task": "끼임 검출 (영상, H200)",
+      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·정상 영상 50)",
+      "metric": "끼임 검출률 (43/50)",
       "value": 0.86
     },
     {
-      "task": "끼임 감지 (영상 감시 모드, 같은 설정 H200)",
-      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·사고 없는 영상 50)",
-      "metric": "사고 없는 영상 오경보 비율 (3/50)",
+      "task": "끼임 검출 (영상, H200)",
+      "dataset": "AI Hub 71679 Validation 100개 (끼임 영상 50·정상 영상 50)",
+      "metric": "정상 영상 오검출률 (3/50)",
       "value": 0.06
     },
     {
-      "task": "사진 한 장 끼임 판정",
-      "dataset": "현장 카메라 A 평소 장면 73장",
-      "metric": "끼임 오탐 비율 (4/73, 같은 v7 FP8 판 20/73)",
+      "task": "끼임 검출 (영상, RTX 4070 SUPER)",
+      "dataset": "현장 카메라 A 끼임 재연 영상 (끼임 구간 3개) + 정상 영상 2개",
+      "metric": "끼임 구간 검출률 (2/3)",
+      "value": 0.667
+    },
+    {
+      "task": "끼임 검출 (영상, RTX 4070 SUPER)",
+      "dataset": "현장 카메라 A 끼임 재연 영상 (끼임 구간 3개) + 정상 영상 2개",
+      "metric": "정상 영상 오검출 건수",
+      "value": 0
+    },
+    {
+      "task": "끼임 검출 (사진 한 장)",
+      "dataset": "현장 카메라 A 정상 장면 73장",
+      "metric": "끼임 오검출률 (4/73)",
       "value": 0.055
     },
     {
-      "task": "작업자 검출 (Qwen 출력 박스)",
+      "task": "작업자 검출",
       "dataset": "현장 사진 29장",
-      "metric": "작업자 재현율",
+      "metric": "작업자 검출률",
       "value": 0.95
     }
   ],

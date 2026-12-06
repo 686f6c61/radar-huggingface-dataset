@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 77,
+  "downloads_30d": 78,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sb3/sac-Hopper-v3 · Hugging Face",
-      "url": "https://huggingface.co/sb3/sac-Hopper-v3",
-      "snippet": "This is a trained model of a SAC agent playing Hopper-v3 using the stable-baselines3 library and the RL Zoo. The RL Zoo is a training framework for Stable Baselines3 reinforcement learning agents, with hyperparameter optimization and pre-trained agents included. Usage (with SB3 RL Zoo) RL Zoo: https ..."
-    }
-  ]
+  "sources": []
 }

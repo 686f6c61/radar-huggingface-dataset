@@ -33,8 +33,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "multihop-transfer/v1-7b-rot13-seqqa-avg6delta-planets",
+  "renamed_at": "2026-12-06T09:42:08.046Z",
   "benchmarks": [],
   "sources": [
     {

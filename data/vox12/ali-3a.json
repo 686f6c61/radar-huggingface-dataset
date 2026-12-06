@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "vox12/ALI-3A",
+  "slug": "vox12-ali-3a",
+  "author": "vox12",
+  "url": "https://huggingface.co/vox12/ALI-3A",
+  "created_at": "2026-12-06T11:32:22.000Z",
+  "updated_at": "2026-12-06T11:52:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ali_gru",
+    "text-generation",
+    "en",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1000330146,
+  "parameters_human": "1.00B",
+  "storage_bytes": 4001340168,
+  "storage_human": "4.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

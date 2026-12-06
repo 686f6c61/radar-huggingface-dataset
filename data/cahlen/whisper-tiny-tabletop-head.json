@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "cahlen/whisper-tiny-tabletop-head",
+  "slug": "cahlen-whisper-tiny-tabletop-head",
+  "author": "cahlen",
+  "url": "https://huggingface.co/cahlen/whisper-tiny-tabletop-head",
+  "created_at": "2026-12-06T09:30:10.000Z",
+  "updated_at": "2026-12-06T09:30:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "enfuse-physical-ai",
+    "jetson-agx-orin",
+    "arm64-cpu",
+    "audio-classification",
+    "safetensors",
+    "dataset:Fhrozen/FSD50k",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4764,
+  "storage_human": "4764 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Barbara Ragghianti on LinkedIn: #team #assetmanagement #jpmam",
+      "url": "https://www.linkedin.com/posts/barbararagghianti_team-assetmanagement-jpmam-activity-7078069889193627648-y6PI",
+      "snippet": "Kathryn Ferrero CMO of Asset Management Americas and Global Head of Brand Experience, Asset & Wealth Management at J.P. …"
+    }
+  ]
+}

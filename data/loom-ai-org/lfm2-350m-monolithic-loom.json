@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 354484001,
   "parameters_human": "354.5M",
@@ -61,29 +61,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "loom-ai-org/lfm2-350m-monolithic-loom · Hugging Face",
-      "url": "https://huggingface.co/loom-ai-org/lfm2-350m-monolithic-loom",
-      "snippet": "LFM2-350M (monolithic export) Liquid AI&#x27;s LFM2-350M hybrid conv/attention LM, exported as a single fused graph. This is a loom.cpp export: a single self-describing GGUF that carries its own graph topologies, tokenizer (if any) and driver script, produced by loom-exporter."
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
     },
     {
-      "title": "LiquidAI/LFM2-350M · Hugging Face",
-      "url": "https://huggingface.co/LiquidAI/LFM2-350M",
-      "snippet": "A newer version of this model is available: LiquidAI/LFM2.5-350M"
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
-      "title": "LFM2-350M - Liquid Docs",
-      "url": "https://docs.liquid.ai/lfm/models/lfm2-350m",
-      "snippet": "LFM2-350M is Liquid AI&#x27;s smallest text model, designed for edge devices with strict memory and compute constraints. Delivers surprisingly strong performance for its size, making it ideal for low-latency applications."
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
-      "title": "LFM2.5-350M: No Size Left Behind | Blog | Liquid AI",
-      "url": "https://www.liquid.ai/blog/lfm2-5-350m-no-size-left-behind",
-      "snippet": "Today, we&#x27;re releasing LFM2.5-350M, an improved version of our 350M model with additional pre-training (from 10T to 28T tokens) and large-scale reinforcement learning. Built on the LFM2 architecture, it delivers exceptionally fast inference and runs everywhere, from cloud GPUs to cheap CPUs."
+      "title": "Vêtements Homme · Loom",
+      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
+      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
     },
     {
-      "title": "Introducing LFM2: The Fastest On-Device Foundation Models on the Market ...",
-      "url": "https://www.liquid.ai/blog/liquid-foundation-models-v2-our-second-series-of-generative-ai-models",
-      "snippet": "Today, we release LFM2, a new class of Liquid Foundation Models (LFMs) that sets a new standard in quality, speed, and memory efficiency for on-device deployment. Built on a hybrid architecture, LFM2 delivers 200% faster decode and prefill performance than Qwen3 and Gemma 3 on CPU. It also significantly outperforms models in each size class on instruction-following and function calling—the ..."
+      "title": "Loom | Video Messaging for Work | Atlassian",
+      "url": "https://www.atlassian.com/software/loom",
+      "snippet": "Loom video messaging helps you communicate complex work with a simple visual recording experience."
     }
   ]
 }

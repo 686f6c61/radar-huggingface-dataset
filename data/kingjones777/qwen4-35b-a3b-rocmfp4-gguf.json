@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen4-35B-A3B-ROCmFP4-GGUF",
   "created_at": "2026-12-04T13:26:17.000Z",
-  "updated_at": "2026-12-04T19:28:17.000Z",
+  "updated_at": "2026-12-06T06:02:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 473,
+  "downloads_30d": 2216,
   "trending_score": 0,
   "parameters": 146882560,
   "parameters_human": "146.9M",

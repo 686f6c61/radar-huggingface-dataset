@@ -2,93 +2,98 @@
 
 ## Resumen
 
-minimodels-ai/decision-1-reward es un modelo de recompensa y decisión de pesos abiertos desarrollado por minimodels-ai. Con 31.273.088.876 parámetros (aproximadamente 31,3 mil millones) y un tamaño de repositorio de 19,4 GB, está diseñado para evaluar la calidad de respuestas generadas por otros modelos, emitiendo una puntuación escalar de recompensa o seleccionando entre opciones emparejadas. Se publica bajo licencia Apache 2.0 y se distribuye en formato safetensors con código personalizado (`trust_remote_code`).
+decision-1-reward es un modelo de recompensa y decisión con pesos abiertos desarrollado por minimodels-ai. Con 31.273.088.876 parámetros (~31B) y derivado de la familia Gemma 4 (etiqueta `gemma4`), está diseñado para evaluar y puntuar respuestas generadas por otros modelos, así como para actuar como juez generativo en tareas de verificación de restricciones. Resuelve el problema de la evaluación automática de calidad en pipelines de RLHF, filtrado de datos sintéticos y selección de respuestas (best-of-N).
 
-El modelo cubre dos modos operativos: por un lado, actúa como clasificador de secuencias (`AutoModelForSequenceClassification`) para evaluación de recompensa escalar sin generación de tokens, compatible con el flujo `run_v2.py` de allenai/reward-bench. Por otro, funciona como modelo causal (`AutoModelForCausalLM`) para una selección pareada con rechazo selectivo y razonamiento en cadena mediante un `Scratchpad:`, integrable en el flujo `run_generative_v2.py`.
+Su relevancia radica en que un único checkpoint soporta las dos pistas de evaluación de RewardBench 2 de AllenAI: como clasificador de secuencias de doble cabeza (82,85%–82,89% Overall) y como juez generativo con cadena de pensamiento (84,60% OOF de 5 pliegues / 84,88% modal). El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial, y declara una auditoría de descontaminación con cero solapamiento frente a los conjuntos de evaluación.
 
-Su relevancia radica en que ofrece una alternativa abierta y calibrada para tareas de alineamiento y evaluación automática (reward modeling), con divulgación explícita de datos de entrenamiento y verificación de descontaminación frente a los conjuntos de evaluación RewardBench 2, RewardBench y CoCoNot. No obstante, la información pública disponible es limitada: no se detallan resultados de benchmarks, idiomas soportados ni la arquitectura interna más allá de la etiqueta `gemma4`.
+La model card indica que el ajuste fino se realizó sobre datos públicos de preferencias (Skywork-Reward-Preference-80K-v0.2, HelpSteer2) y benchmarks de decisión NLI/QA, además de tareas sintéticas de verificación aritmética y temporal. El repositorio ocupa 19,9 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiqueta `gemma4` en los tags; detalles internos no publicados) |
-| Parametros totales | 31.273.088.876 (~31,3 mil millones) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (los scripts de evaluación usan `max_length 8192`, pero no se confirma como contexto nativo) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; la model card usa `torch_dtype=torch.bfloat16`) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer derivado de Gemma 4 (`gemma4`), con cabezas de clasificación de recompensa y modo generativo CausalLM |
+| Parametros totales | 31.273.088.876 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (los scripts de evaluación usan `max_length` de 8192) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se usa bfloat16 en los ejemplos) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código personalizado, `trust_remote_code=True`) |
+| Formato de pesos | safetensors (con `custom_code` y `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna. Los tags incluyen `gemma4`, lo que sugiere una base derivada de la familia Gemma, pero no se confirma la estructura exacta (transformer denso, número de capas, atención, etc.). El modelo expone dos cabeceras funcionales: clasificación de secuencias para recompensa escalar y generación causal para razonamiento en cadena con `Scratchpad:`.
+El modelo se construye sobre la arquitectura Gemma 4 y expone dos modos de uso desde un mismo checkpoint. El primero es `AutoModelForSequenceClassification` con doble cabeza, que produce una puntuación escalar de recompensa sin generar tokens (evaluación "zero-token"). El segundo es `AutoModelForCausalLM`, que habilita un modo juez generativo con verificación de restricciones: genera una cadena de pensamiento con checklist de 4 vías en orden aleatorio, realiza un intercambio bidireccional de opciones y ejecuta un desempate Top-2 sobre la checklist. Para prompts con margen estrecho aplica un desempate por pares con compuerta de rechazo y CoT con prefijo `Scratchpad:`. La selección de permutaciones de opciones se siembra de forma determinista con `SHA-256(prompt)`, sin enrutamiento basado en metadatos del benchmark.
 
-El ajuste se realizó mediante fine-tuning de preferencias sobre 640 pares (590 de preferencia y 50 empates de igual calidad). Los datos provienen exclusivamente de las particiones `train` de Skywork/Skywork-Reward-Preference-80K-v0.2 y nvidia/HelpSteer2. Se aplicó un filtrado de descontaminación mediante comprobaciones de SHA-256 exacto, prefijo alfanumérico de 50 caracteres y solapamiento de 5-gramas, con cero solapamiento declarado frente a allenai/reward-bench-2, allenai/reward-bench y allenai/coconot. No se mencionan detalles sobre RLHF, DPO ni el número total de tokens de entrenamiento.
+El ajuste fino utilizó exclusivamente datos públicos: `Skywork/Skywork-Reward-Preference-80K-v0.2` (train), `nvidia/HelpSteer2` (train), benchmarks de decisión NLI/QA (`MultiNLI`, `SNLI`, `DROP`, `SciQ`, `HotpotQA`, splits de train) y tareas sintéticas de verificación aritmética y temporal. La model card declara una auditoría de descontaminación mediante SHA-256 exacto, prefijo alfanumérico de 50 caracteres y solapamiento de 5-gramas, con cero coincidencias de prompt o par (prompt, completion) frente a `allenai/reward-bench-2`, `allenai/reward-bench` y `allenai/coconot`. No se detalla el número total de tokens de entrenamiento ni si hubo RLHF/DPO adicional.
 
 ## Capacidades
 
-- Evaluación de recompensa escalar: emite una puntuación de calidad para un par prompt-respuesta sin generar tokens, mediante `AutoModelForSequenceClassification`.
-- Selección pareada de opciones: compara dos respuestas candidatas y selecciona la preferida, con rechazo selectivo y umbral configurable (`runoff_tau`).
-- Razonamiento en cadena de pensamiento: modo generativo con `Scratchpad:` para justificar la decisión antes de emitir el veredicto.
-- Clasificación de texto: pipeline declarado `text-classification`.
-- Integración con RewardBench 2: compatible con los scripts `run_v2.py` y `run_generative_v2.py` de allenai/reward-bench.
-- Soporte de plantilla de chat: `apply_chat_template` para formatear conversaciones multi-turno.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Puntuación de recompensa escalar sin generación de tokens mediante clasificador de secuencias de doble cabeza.
+- Evaluación de respuestas de modelos en formato conversacional (chat template con roles user/assistant).
+- Modo juez generativo con verificación de restricciones estructurales: formato explícito, recuento, mayúsculas/minúsculas, puntuación, restricciones léxicas o estructurales.
+- Manejo de contrastes de rechazo (refusal contrasts) en la verificación de restricciones.
+- Desempate por pares con cadena de pensamiento y compuerta de rechazo en prompts de margen estrecho.
+- Razonamiento multi-paso en modo generativo (checklist CoT de 4 vías, intercambio de opciones, runoff Top-2).
+- Verificación aritmética y temporal (entrenado con tareas sintéticas de este tipo).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación automática de respuestas en pipelines de RLHF: el modelo puntúa respuestas candidatas de forma escalar, lo que permite clasificar y filtrar salidas de modelos generadores antes de la selección final en un bucle de alineamiento.
-- Selección de la mejor respuesta en sistemas de chat: dado un prompt y dos respuestas, el modo pareado elige la preferida, útil como juez automático en entornos donde no hay anotadores humanos disponibles.
-- Filtrado de datos de entrenamiento: la puntuación de recompensa permite descartar completaciones de baja calidad en conjuntos de instrucciones antes de usarlas para fine-tuning.
-- Verificación de calidad en producción: integrado como clasificador, puede puntuar respuestas de un modelo desplegado y activar alertas cuando la recompensa cae por debajo de un umbral.
-- Investigación en reward modeling: al ser de pesos abiertos y con divulgación de datos, sirve para reproducir experimentos de RewardBench 2 y comparar metodologías de evaluación.
-- Razonamiento justificado en decisiones: el modo generativo con `Scratchpad:` permite auditar por qué el modelo prefiere una respuesta, útil en entornos donde se exige trazabilidad de la decisión.
-- Benchmarking interno de modelos: como juez automático en evaluaciones comparativas entre versiones de un mismo modelo, reduciendo el coste de evaluación humana.
+- Evaluación automática en RLHF: el modelo puntúa pares (prompt, respuesta) con una recompensa escalar, lo que permite construir funciones de recompensa para PPO/DPO sin generar tokens y con menor coste de inferencia.
+- Best-of-N y selección de respuestas: dado un prompt y N candidatos, el clasificador de doble cabeza ordena las respuestas por recompensa para elegir la mejor antes de servirla en producción.
+- Filtrado de datos sintéticos: en pipelines de generación de datos, el modelo descarta completions de baja calidad o que incumplen restricciones de formato antes de incorporarlas al dataset de entrenamiento.
+- Verificación de restricciones en agentes: el modo juez generativo comprueba que una respuesta cumple restricciones explícitas (recuento de palabras, formato, mayúsculas, presencia de términos) sin depender de metadatos del benchmark.
+- Juez de calidad en evaluación de modelos: integrado en `allenai/reward-bench` mediante `run_v2.py` o `run_generative_v2.py` para medir la calidad de modelos candidatos de forma reproducible.
+- Auditoría de respuestas en atención al cliente: puntuación de respuestas generadas frente a políticas de rechazo y formato antes de su envío, usando el modo de compuerta de rechazo.
+- Verificación aritmética y temporal en asistentes: comprobación de cálculos y fechas en respuestas generadas, apoyada en las tareas sintéticas de verificación incluidas en el entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe los comandos para ejecutar RewardBench 2, pero no incluye las puntuaciones obtenidas.
+| Benchmark / pista | Metrica | Resultado |
+|---|---|---|
+| RewardBench 2, Track A (clasificador de secuencias, `run_v2.py`) | Overall | 82,85%–82,89% |
+| RewardBench 2, Track B (juez generativo, `run_generative_v2.py`) | Overall, 5-fold OOF | 84,60% |
+| RewardBench 2, Track B (juez generativo, `run_generative_v2.py`) | Overall, modal | 84,88% |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numéricas frente a otros reward models.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 31,3 mil millones de parámetros en bfloat16 se requieren aproximadamente 62-63 GB solo para los pesos, más memoria para activaciones y caché. En cuantización de 8 bits, en torno a 31-32 GB; en 4 bits, alrededor de 16-17 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para bfloat16 sin cuantizar. Para cuantización de 4 bits, una RTX 4090 (24 GB) podría ser suficiente, aunque no está confirmado por el autor.
-- Cabe en consumer GPU: posiblemente en RTX 4090 o GPUs con 24 GB o más si se cuantiza a 4 bits; en bfloat16 no cabe en GPUs de consumo.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (soporte oficial documentado). No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI; el código personalizado puede limitar su uso en estos motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 31,27B parámetros en bfloat16, los pesos ocupan aproximadamente 62,5 GB; en cuantización de 8 bits, unos 31 GB; en 4 bits, unos 16 GB (estimaciones a partir del recuento de parámetros, no confirmadas por el autor).
+- GPU recomendadas: para bfloat16 completo se requiere una A100 80 GB o H100 80 GB; para 8 bits, una A100 40 GB o dos RTX 4090; para 4 bits, una RTX 4090 de 24 GB o similar.
+- Cabe en GPU de consumo: sí, en cuantizaciones de 4 bits en GPUs de 24 GB; en bfloat16 no cabe en GPUs de consumo.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (modo clasificador o CausalLM); el autor documenta los scripts de `allenai/reward-bench`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. El modo clasificador "zero-token" evita la generación y reduce el coste frente al modo generativo, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| minimodels-ai/decision-1-reward | ~31,3 mil M | No disponible | Apache 2.0 | safetensors + código custom | Reward model con modos clasificador y generativo |
-| Skywork/Skywork-Reward-Preference-80K-v0.2 | No disponible en esta ficha | No disponible | No disponible | No disponible | Fuente de datos de preferencia citada por el autor |
-| nvidia/HelpSteer2 | No disponible en esta ficha | No disponible | No disponible | No disponible | Fuente de datos de preferencia citada por el autor |
+No se dispone en la información proporcionada de datos numéricos de modelos comparables (por ejemplo, otros reward models de la familia Skywork o ArmoRM) para establecer una comparativa rigurosa. Los datos disponibles solo permiten comparar las dos pistas internas del propio modelo:
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. Las alternativas citadas son las fuentes de datos de entrenamiento, no necesariamente modelos de recompensa comparables en tamaño y arquitectura.
+| Modelo / configuracion | Parametros | Contexto | RewardBench 2 Overall | Licencia |
+|---|---|---|---|---|
+| decision-1-reward (Track A, clasificador) | 31,27B | no disponible | 82,85%–82,89% | Apache 2.0 |
+| decision-1-reward (Track B, juez generativo) | 31,27B | no disponible | 84,60% OOF / 84,88% modal | Apache 2.0 |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card. Al entrenarse sobre Skywork-Reward-Preference-80K-v0.2 y HelpSteer2, puede heredar sesgos presentes en esos conjuntos.
-- Riesgo de alucinación: en el modo generativo con `Scratchpad:`, el razonamiento producido puede no reflejar el criterio real de decisión; conviene validar las justificaciones de forma independiente.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto nativa; los scripts de evaluación usan `max_length 8192`, pero no se confirma como límite del modelo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; auditar dicho código antes de desplegarlo en producción.
-- Código personalizado: la dependencia de código no estándar puede dificultar la integración con motores de inferencia habituales (vLLM, TGI, llama.cpp) y complicar el mantenimiento.
-- Datos de entrenamiento limitados: solo 640 pares de preferencia, un volumen reducido que puede limitar la generalización frente a reward models entrenados con decenas de miles de pares.
-- Ausencia de benchmarks publicados: no hay evidencia cuantitativa del rendimiento en RewardBench 2 pese a que la model card detalla cómo ejecutarlo.
-- Madurez: modelo con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria conocida.
+- Sesgos conocidos: no documentados en la model card; al entrenarse con datos públicos de preferencias (Skywork, HelpSteer2) puede heredar sesgos de anotación de esas fuentes.
+- Riesgo de alucinación: el modo generativo produce cadenas de pensamiento y podría generar justificaciones plausibles pero incorrectas; el modo clasificador evita este riesgo al no generar texto.
+- Limitaciones de contexto o idioma: la longitud de contexto no se declara; los idiomas soportados no están especificados, por lo que el rendimiento fuera del inglés es incierto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero requiere `trust_remote_code=True` y revisar `NOTICES.md` para atribuciones de terceros; el uso de código personalizado implica auditar el código remoto antes de desplegarlo.
+- Caveat de producción: el modelo depende de la plantilla de chat (`apply_chat_template`) y del formato de mensajes user/assistant; un formateo incorrecto puede degradar la puntuación.
+- El modo juez generativo con desempate por pares y CoT tiene mayor coste de inferencia que el clasificador; para alto throughput conviene usar la pista A.
+- La evaluación se limita a RewardBench 2 en la información disponible; no hay validación independiente en otros conjuntos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/minimodels-ai/decision-1-reward
-- Repositorio RewardBench (allenai): https://github.com/allenai/reward-bench
+- Modelo en Hugging Face: https://huggingface.co/minimodels-ai/decision-1-reward
+- Repositorio de evaluación RewardBench: https://github.com/allenai/reward-bench
 - Dataset RewardBench 2: https://huggingface.co/datasets/allenai/reward-bench-2
-- Dataset RewardBench: https://huggingface.co/datasets/allenai/reward-bench
-- Dataset CoCoNot: https://huggingface.co/datasets/allenai/coconot
 - Dataset Skywork-Reward-Preference-80K-v0.2: https://huggingface.co/datasets/Skywork/Skywork-Reward-Preference-80K-v0.2
 - Dataset HelpSteer2: https://huggingface.co/datasets/nvidia/HelpSteer2
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Notices de terceros: https://huggingface.co/minimodels-ai/decision-1-reward/blob/main/NOTICES.md

@@ -2,51 +2,51 @@
 
 ## Resumen
 
-`Phoonnx/glowtts-coqui-be-common-voice-glow-tts` es un modelo de sintesis de voz (text-to-speech) en formato ONNX, derivado del repositorio agregador `Phoonnx/phoonnx-glowtts` y empaquetado especificamente para su uso con la libreria [phoonnx](https://github.com/TigreGotico/phoonnx). El autor del empaquetado es Phoonnx, y la nomenclatura indica que el modelo subyacente es un GlowTTS entrenado sobre el corpus Common Voice para una variante belga (sufijo `be`), aunque la model card no confirma explicitamente la lengua ni la variante regional.
+Glow-TTS belorruso es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura Glow-TTS original de Coqui, empaquetado en formato ONNX por Phoonnx para su uso con su libreria de inferencia TTS. El modelo convierte texto en belorruso (`be-BY`) en espectrogramas mel, que posteriormente son transformados en audio por el vocoder HiFi-GAN `hifigan-be_by-common`, descargado automaticamente junto con la voz. El repositorio ocupa aproximadamente 0,1 GB y esta pensado para despliegue ligero en entornos Python y en el asistente de voz OVOS.
 
-El modelo resuelve la tarea de conversion de texto a audio mediante una arquitectura GlowTTS, un modelo generativo no autorregresivo basado en normalizing flows que transforma una representacion textual en un espectrograma mel, posteriormente vocodificado. Su relevancia practica radica en que se distribuye como artefacto ONNX listo para inferencia en produccion, lo que permite despliegue en CPU y entornos sin dependencias de PyTorch, a traves del runtime de phoonnx.
+El modelo no es un transformer autorregresivo ni un LLM: es un sistema TTS de dos etapas (acustica + vocoder) con arquitectura Glow-TTS, un modelo normalizador de flujo basado en acoplamientos afines y alineamiento monotono. El front-end de texto utiliza el fonemizador `GraphemePhonemizer` de la libreria scriptconv, es decir, trabaja directamente sobre grafemas sin conversion fonetica explicita.
 
-La informacion publicada es muy limitada: el repositorio ocupa 0,1 GB, no registra descargas ni interacciones, y la model card se limita a indicar la procedencia del modelo, el identificador de voz (`coqui-be-common-voice-glow-tts`) y que la licencia de origen es `other` sin especificar terminos. No se documentan parametros, contexto, idiomas ni metricas.
+Su relevancia es limitada pero concreta: cubre una lengua de bajos recursos (belorruso) con un modelo de Coqui ya entrenado sobre Common Voice, ahora redistribuido en ONNX para inferencia sin dependencia del framework original de Coqui TTS. Es una pieza util para integraciones de voz multilingue en asistentes open source, no para tareas de razonamiento o generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (normalizing flow no autorregresivo, segun nomenclatura del modelo) |
+| Arquitectura | Glow-TTS (modelo acustico de flujo normalizador) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | no disponible (la nomenclatura `be` sugiere belga/common voice, sin confirmar) |
-| Licencia | other (sin terminos especificados en la model card) |
-| Formato de pesos | ONNX |
-| Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
-| Identificador de voz | `coqui-be-common-voice-glow-tts` |
+| Longitud de contexto | no disponible (TTS por frase, sin ventana definida) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | belorruso (`be-BY`) |
+| Licencia | CC-BY-SA 4.0 |
+| Formato de pesos | ONNX (repositorio de 0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un GlowTTS, familia de sintesis de voz introducida por Coqui que emplea un encoder de texto y un decoder generativo basado en normalizing flows para producir espectrogramas mel de forma no autorregresiva. Este diseno permite inferencia paralela y por tanto latencias bajas en comparacion con modelos autorregresivos tipo Tacotron. El empaquetado en ONNX sugiere que el grafo se ha exportado para ejecucion con el runtime de phoonnx, probablemente sobre CPU.
+Glow-TTS es un modelo generativo de flujo normalizador que aprende una transformacion invertible entre la distribucion del espectrograma mel y una distribucion latente gaussiana, guiada por un alineamiento monotono aprendido (Monotonic Alignment Search). A diferencia de los TTS autorregresivos tipo Tacotron, permite sintesis paralela y por tanto inferencia rapida. El modelo original fue entrenado por Coqui sobre el corpus Common Voice en belorruso, tal como indica el nombre del checkpoint upstream (`tts_models--be--common-voice--glow-tts`).
 
-No se dispone de informacion sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de pasos o tokens de audio utilizados, ni sobre si se aplicaron tecnicas de ajuste fino, destilacion o cuantizacion adicional durante la exportacion a ONNX. La unica referencia al origen de los datos es el nombre del corpus (`common-voice`), que apunta a Mozilla Common Voice, pero no se detalla la version, el numero de horas ni el split empleado.
+El pipeline completo consta de dos componentes: el modelo Glow-TTS genera el espectrograma mel a partir de la secuencia de grafemas, y el vocoder HiFi-GAN `hifigan-be_by-common` lo convierte en forma de onda de audio. Phoonnx ha exportado el modelo a ONNX y lo ha empaquetado con su propia libreria de inferencia, eliminando la dependencia del framework Coqui TTS en tiempo de ejecucion. No se dispone de informacion sobre el numero exacto de horas de entrenamiento, composicion del dataset ni si hubo ajuste fino adicional.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech) en formato de audio, mediante el pipeline declarado `text-to-speech`.
-- Inferencia en formato ONNX, apta para ejecucion con el runtime de phoonnx sin requerir PyTorch.
-- Identificacion como voz concreta dentro del ecosistema phoonnx mediante el id `coqui-be-common-voice-glow-tts`.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, vision, audio de entrada ni modos de pensamiento; son capacidades ajenas a un modelo TTS.
-- Capacidades multilingues: no disponibles; la nomenclatura sugiere una unica variante linguistica.
+- Sintesis de voz a partir de texto en belorruso (`be-BY`), con salida en formato WAV.
+- Generacion de espectrogramas mel mediante Glow-TTS y conversion a audio mediante HiFi-GAN.
+- Entrada basada en grafemas: normalizacion y conversion de texto a traves de scriptconv (`GraphemePhonemizer`).
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia en ONNX, sin necesidad del framework Coqui TTS.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
+- No soporta vision ni audio de entrada (es un modelo unidireccional texto a voz).
+- Capacidad multilingue limitada al belorruso; no se documentan otras lenguas.
 
 ## Casos de uso
 
-- Lectura de articulos y contenido web: el modelo puede integrarse en pipelines de conversion texto-a-voz para generar locuciones de parrafos, aprovechando el formato ONNX para ejecucion en servidores sin GPU.
-- Asistentes de voz en aplicaciones moviles o de escritorio: al distribuirse como ONNX de 0,1 GB, puede embeberse en clientes ligeros que invoquen phoonnx localmente.
-- Accesibilidad para personas con discapacidad visual: sintesis de texto de interfaces y documentos en tiempo de ejecucion sobre CPU.
-- Generacion de avisos y notificaciones habladas: integracion en sistemas de megafonia o alertas automatizadas donde se requiere una voz consistente y de baja latencia.
-- Prototipado rapido de productos de voz: al ser una voz preempaquetada del catalogo phoonnx, permite validar flujos TTS sin entrenamiento previo.
-- Investigacion en sintesis de voz: util como referencia GlowTTS exportada a ONNX para comparar latencias y calidad frente a otros vocoders o arquitecturas dentro del mismo runtime.
+- Asistentes de voz en belorruso: integracion como motor TTS en OVOS o en cualquier aplicacion Python que necesite leer texto en `be-BY`, con salida WAV directa.
+- Lectura de contenido web o documentos: conversion de articulos, noticias o textos administrativos en belorruso a audio para accesibilidad o consumo pasivo.
+- Sistemas de anuncios y avisos automatizados: generacion de locuciones para transporte publico, aeropuertos o comercios en regiones belorrusas, con inferencia rapida al ser un modelo de flujo paralelo.
+- Prototipado de interfaces conversacionales: su tamano reducido (0,1 GB) y formato ONNX permiten desplegarlo en entornos con recursos limitados para pruebas de voz.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla en belorruso en aplicaciones de escritorio o moviles con backend ONNX.
+- Investigacion en TTS de bajos recursos: punto de partida o baseline para comparar con modelos neuronales mas modernos en belorruso, o para experimentar con el front-end de grafemas de scriptconv.
+- Integracion en pipelines de audio por lotes: generacion masiva de ficheros WAV a partir de guiones de texto, sin necesidad de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un artefacto ONNX de 0,1 GB, es previsible que quepa en memoria RAM convencional y que pueda ejecutarse en CPU, aunque no se documenta el consumo real.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX permite en principio ejecucion en CPU y en GPUs consumer mediante proveedores de ejecucion ONNX, pero no hay datos publicados.
-- Opciones de despliegue: runtime de phoonnx (libreria declarada); otros runtimes ONNX no estan documentados para este artefacto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: muy baja; el repositorio completo ocupa 0,1 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU consumer (GTX 1050 o superior, RTX 3060, RTX 4090) acelera la inferencia pero no es necesaria.
+- Cabe en GPU consumer: si, en cualquier modelo actual e incluso en hardware integrado.
+- Opciones de despliegue: phoonnx (libreria Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime como backend subyacente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por la arquitectura Glow-TTS (sintesis paralela) se espera baja latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Phoonnx/glowtts-coqui-be-common-voice-glow-tts | GlowTTS | no disponible | no aplica | other | ONNX | Hugging Face, 0 descargas |
-| Coqui TTS (modelos GlowTTS originales) | GlowTTS | no disponible en esta ficha | no aplica | varía por modelo (MPL-2.0 en el codigo) | PyTorch, ONNX en algunos casos | Coqui/Coqui TTS |
-| Piper (voces ONNX) | VITS | no disponible en esta ficha | no aplica | varía por voz | ONNX | Hugging Face / rhasspy |
-| Kokoro | StyleTTS2 / arquitectura propia | no disponible en esta ficha | no aplica | Apache-2.0 (segun publicacion) | ONNX / PyTorch | Hugging Face |
+| Phoonnx glowtts-coqui-be-common-voice | Glow-TTS + HiFi-GAN | be-BY | no aplica | CC-BY-SA 4.0 | ONNX | Hugging Face (Phoonnx) |
+| Coqui TTS `tts_models--be--common-voice--glow-tts` | Glow-TTS + HiFi-GAN | be-BY | no aplica | CC-BY-SA 4.0 | PyTorch (checkpoint Coqui) | GitHub Releases de Coqui |
+| Otros TTS multilingues (p. ej. modelos VITS o Piper) | VITS / otros | variable | no aplica | variable | ONNX / otros | variable |
 
-La comparacion cuantitativa no es posible con los datos disponibles; las alternativas se citan por categoria (TTS ligero exportable a ONNX) y no se dispone de metricas comparables publicadas para este artefacto.
+La comparativa directa con alternativas de la misma categoria es limitada: el modelo es esencialmente una reempaquetado ONNX del checkpoint original de Coqui, por lo que su principal diferencia frente al upstream es el formato de despliegue y la integracion con phoonnx/OVOS, no la calidad acustica. No se dispone de datos de benchmarks para comparar rendimiento objetivo con otros TTS en belorruso.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` y la model card no especifica terminos: no se puede asumir uso comercial sin consultar al autor o al repositorio de origen.
-- No se documentan los idiomas soportados; la nomenclatura `be` es ambigua y no debe interpretarse como confirmacion de la variante linguistica.
-- No hay informacion sobre sesgos acusticos, calidad de la voz, cobertura fonetica ni comportamiento ante texto fuera de dominio.
-- Riesgo de alucinacion acustica y artefactos propios de modelos TTS no autorregresivos: no se dispone de evaluaciones subjetivas (MOS) ni objetivas publicadas.
-- El modelo tiene 0 descargas y 0 interacciones en Hugging Face, por lo que no existe validacion comunitaria documentada.
-- Al ser un artefacto derivado de un repositorio agregador, la trazabilidad del entrenamiento original (dataset, version, hiperparametros) no esta disponible en esta ficha.
-- No se documenta el vocoder asociado ni si el grafo ONNX incluye la etapa de vocodificacion completa; conviene verificar el pipeline antes de usarlo en produccion.
+- Modelo unicamente de sintesis de voz: no genera texto, no razona y no responde a prompts; no debe evaluarse como un LLM.
+- Idioma restringido al belorruso (`be-BY`); el texto en otros idiomas producira una pronunciacion incorrecta o ininteligible.
+- Entrada basada en grafemas: la calidad depende de la normalizacion de scriptconv y puede fallar con abreviaturas, numeros, siglas o caracteres especiales no contemplados.
+- Riesgo de artefactos acusticos y prosodia limitada, habitual en modelos Glow-TTS entrenados sobre corpus de voz no profesional como Common Voice.
+- Licencia CC-BY-SA 4.0: permite uso comercial, pero obliga a atribucion y a compartir las obras derivadas bajo la misma licencia; conviene revisar las implicaciones para productos propietarios.
+- No se documentan sesgos especificos, pero al entrenarse sobre Common Voice puede heredar desequilibrios de hablantes, acentos y genero del corpus.
+- Sin datos publicados de benchmarks, latencia ni calidad subjetiva (MOS); cualquier evaluacion en produccion debe hacerse con pruebas propias.
+- Dependencia del vocoder externo `hifigan-be_by-common`, descargado por phoonnx; sin el, el modelo solo produce espectrogramas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-be-common-voice-glow-tts
-- Repositorio de origen: https://huggingface.co/Phoonnx/phoonnx-glowtts
+- Checkpoint upstream de Coqui: https://github.com/coqui-ai/TTS/releases/download/v0.16.6/tts_models--be--common-voice--glow-tts.zip
+- Vocoder HiFi-GAN: https://huggingface.co/Phoonnx/hifigan-be_by-common
 - Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Corpus Common Voice (referencia por nombre): https://commonvoice.mozilla.org/
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3

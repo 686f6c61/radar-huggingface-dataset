@@ -2,96 +2,96 @@
 
 ## Resumen
 
-experimental_merge_221126 es un modelo de lenguaje de gran tamano (169.670.995.968 parametros, es decir, aproximadamente 169,7 mil millones) creado por el usuario alansmithee-cpu mediante la tecnica de model merging con mergekit. No se trata de un modelo entrenado desde cero, sino de una fusion experimental que combina mediante task arithmetic los pesos de Mistral-Large-Instruct-2407 y Mistral-Large-Instruct-2411 con tres variantes del modelo Behemoth (v1.1, v1.2 y v2.2) en su version Magnum-v4 de 123B, todas ellas derivadas a su vez de Mistral-Large. El resultado es un checkpoint de 122 capas en bfloat16.
+experimental_merge_221126 es un modelo de lenguaje de gran escala creado por el usuario alansmithee-cpu mediante técnicas de fusión de modelos (model merging) con la herramienta mergekit. No se trata de un modelo entrenado desde cero, sino de una combinación por aritmética de tareas (task arithmetic) de varios modelos existentes, tomando como base Mistral-Large-Instruct-2407 y añadiendo vectores de tarea derivados de la familia Behemoth-Magnum-v4 (versiones 1.1, 1.2 y 2.2) respecto a sus propias bases.
 
-El modelo se publica como un experimento abierto y sin validar: el propio autor indica explicitamente en la model card que "no ha sido probado todavia" y que espera que esta iteracion corrija parte de los problemas detectados en su version anterior (experimental_merge_241026_v2). La relevancia de esta ficha es, por tanto, documentar un artefacto de investigacion sobre tecnicas de merge de modelos grandes, no un modelo listo para produccion.
+El modelo resultante tiene 169.670.995.968 parámetros (aproximadamente 170B) distribuidos en 122 capas en precisión bfloat16, lo que lo sitúa en la categoría de modelos densos de gran tamaño. Su propósito declarado es corregir problemas observados en la versión anterior (experimental_merge_241026_v2), añadiendo una porción del 0,15 de los vectores de tarea Behemoth a ambas mitades del modelo base.
 
-La ficha se basa exclusivamente en la informacion disponible en Hugging Face (metadatos, model card y receta adjunta). No hay datos publicados sobre contexto, tokenizador, composicion del dataset ni resultados de evaluacion, por lo que muchas especificaciones se marcan como no disponibles.
+Es relevante como ejemplo de experimentación comunitaria con fusiones de modelos de gran escala, aunque el propio autor indica que no ha sido probado todavía y que está rehaciendo el proceso desde cero. La licencia es la Mistral Research License (MRL-0.1), lo que restringe su uso comercial. El modelo tiene un volumen de descargas muy bajo (79) y ningún "me gusta", lo que refleja su carácter experimental y no validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Mistral-Large, 122 capas) |
-| Parametros totales | 169.670.995.968 (aprox. 169,7B) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Transformer denso (derivado de Mistral-Large-Instruct), 122 capas |
+| Parametros totales | 169.670.995.968 (~170B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan GGUF ni otras variantes) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | mrl (Mistral Research License 0.1) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | Mistral Research License (MRL-0.1), etiquetada como "other" |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de un merge por task arithmetic sobre Mistral-Large-Instruct-2407. Segun la receta publicada, se toma una porcion del 0,15 de alansmithee-cpu/Behemoth_1.1_1.2_2.2_Magnum_V4 (que a su vez fusiona Behemoth-v1.2-Magnum-v4, Behemoth-v1.1-Magnum-v4 y Behemoth-v2.2-Magnum-v4 como task vectors contra sus respectivas bases) y se suma a ambas mitades del modelo base. El checkpoint final tiene 122 capas y se distribuye en bfloat16. Los archivos .yaml de la receta (carpeta `recipe/`, etapas 4a-4c y el stitch final) acompanan al repositorio.
+El modelo es una fusión por aritmética de tareas sobre Mistral-Large-Instruct-2407. Según la model card, se añadió una porción del 0,15 de alansmithee-cpu/Behemoth_1.1_1.2_2.2_Magnum_V4 (que a su vez agrupa Behemoth-v1.2-Magnum-v4, Behemoth-v1.1-Magnum-v4 y Behemoth-v2.2-Magnum-v4 fusionados como vectores de tarea contra sus propias bases) a ambas mitades del modelo mediante task arithmetic sobre Mistral-Large-Instruct-2407. La receta completa está en los ficheros .yaml adjuntos en el directorio `recipe/` (etapas 4a-4c y el ensamblaje final).
 
-No se ha realizado entrenamiento adicional ni ajuste fino sobre el resultado del merge: es una combinacion aritmetica de pesos. El autor no documenta el numero de tokens de entrenamiento de los modelos de origen, la composicion de sus datasets ni si hubo RLHF o DPO en las variantes Behemoth. La model card senala que el plan original de passthrough no funciono como se esperaba (la capacidad no aumentaba e incluso disminuia, con mayor coste computacional), y que en la nueva iteracion se subiran dos modelos de 123B: uno con base puramente 2407 y otro con efectos parciales de 2411.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, ya que no se trata de un entrenamiento sino de una fusión de pesos. La arquitectura subyacente es la de Mistral-Large-Instruct (transformer denso con 122 capas), en bfloat16. El autor indica que el modelo no ha sido probado y que está rehaciendo el proceso desde cero, con planes de subir dos modelos de 123B en escenarios distintos (base puramente 2407 frente a base con efectos de 2411), priorizando la base 2407 según una discusión de referencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional: hereda la naturaleza instruct de Mistral-Large-Instruct-2407/2411, aunque no hay evaluacion publicada que lo confirme.
-- Razonamiento y codigo: potencialmente presentes por herencia de los modelos base, pero sin validacion documentada.
-- Tool calling / function calling: no disponible (no se documenta en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Al ser un merge experimental no probado, no se puede garantizar ninguna capacidad concreta mas alla de la generacion de texto.
+- Generación de texto conversacional, heredada de Mistral-Large-Instruct-2407 y de los modelos Behemoth fusionados.
+- Razonamiento y matemáticas: capacidades presumibles por herencia de los modelos base, aunque no verificadas en esta fusión.
+- Generación de código: presumible por herencia de Mistral-Large-Instruct, sin validación publicada.
+- Soporte de tool calling / function calling: no confirmado para esta fusión concreta.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no disponibles (el campo de idiomas no está poblado).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre model merging: el caso de uso principal y documentado es el estudio de tecnicas de task arithmetic y mergekit sobre modelos de gran tamano, comparando el efecto de combinar Mistral-Large-2407/2411 con variantes Behemoth.
-- Reproduccion de experimentos: los archivos de receta incluidos permiten replicar el proceso de merge y analizar la contribucion de cada etapa (4a-4c y stitch final).
-- Analisis de degradacion de capacidades: util para estudiar como afecta el merge a las capacidades del modelo base, dado que el autor reporta perdidas en iteraciones previas.
-- Base para futuras fusiones: puede servir como punto de partida para nuevos merges experimentales dentro de la misma familia Behemoth/Magnum.
-- Evaluacion comparativa de checkpoints: permite contrastar el comportamiento de la variante 221126 frente a 241026_v2 en tareas controladas de laboratorio.
-- Docencia y divulgacion: ejemplo practico de merge de modelos de 123B-170B con mergekit para explicar task vectors y sus limitaciones.
-- No se recomienda su uso en produccion, atencion al cliente ni pipelines reales, dado que el autor no lo ha probado y no hay benchmarks.
+- Investigación sobre fusiones de modelos: el modelo sirve como caso de estudio para analizar cómo la aritmética de tareas afecta a modelos densos de ~170B y para reproducir la receta con los ficheros YAML adjuntos.
+- Experimentación académica con mergekit: útil para estudiar la transferencia de capacidades entre modelos de la familia Behemoth y Mistral-Large, comparando con la versión 241026_v2.
+- Evaluación comparativa de técnicas de merging: permite contrastar task arithmetic frente a otras técnicas (SLERP, TIES, DARE) sobre una base de gran tamaño.
+- Reproducción de recetas: los ficheros de receta permiten replicar el proceso en entornos con suficiente capacidad de cómputo y almacenamiento (el repo ocupa 339,3 GB).
+- Base para futuras fusiones: puede servir como punto de partida para nuevas combinaciones experimentales dentro de la misma línea de trabajo del autor.
+- Análisis de degradación de capacidades: dado que el autor señala que la versión anterior presentaba problemas, este modelo permite estudiar si la corrección propuesta mitiga la pérdida de capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que el modelo "no ha sido probado todavía" (not tested yet).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 339 GB solo para pesos (169,7B parametros x 2 bytes), mas overhead de activaciones y KV cache; en la practica requiere multiples GPU.
-- Cuantizacion: no se publican variantes GGUF ni AWQ/GPTQ; para reducir VRAM habria que generarlas a partir de los safetensors, lo que no esta documentado por el autor.
-- GPU recomendadas: para bfloat16 completo, nodos multi-GPU con A100 80GB (minimo 5 unidades) o H100 80GB (minimo 5 unidades); no cabe en una sola GPU comercial.
-- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en ninguna GPU de consumo individual en bfloat16; solo seria viable con cuantizaciones agresivas no publicadas.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp u Ollama no estan documentados para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con ~170B parámetros en bfloat16, los pesos ocupan aproximadamente 340 GB; en cuantización de 8 bits rondaría los 170 GB y en 4 bits unos 85 GB (estimaciones teóricas, no publicadas por el autor).
+- GPU recomendadas: para bfloat16 se requieren múltiples aceleradores de 80 GB (A100, H100) en configuración multi-GPU; para cuantizaciones de 4-8 bits podrían emplearse configuraciones con varias RTX 4090 o A6000, aunque no hay datos de validación.
+- Cabe en consumer GPU: no en una sola unidad; solo mediante cuantización agresiva y reparto entre varias GPU.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta endpoints_compatible), y potencialmente llama.cpp o vLLM si se generan cuantizaciones, aunque no están confirmadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| experimental_merge_221126 | 169,7B | no disponible | MRL 0.1 | Hugging Face (38 descargas) | Merge experimental no probado |
-| Mistral-Large-Instruct-2407 | no disponible en la informacion | no disponible | MRL 0.1 | Hugging Face | Modelo base principal del merge |
-| Mistral-Large-Instruct-2411 | no disponible en la informacion | no disponible | MRL 0.1 | Hugging Face | Modelo base secundario |
-| Behemoth-v2.2-Magnum-v4-123B | 123B (segun nombre) | no disponible | no disponible | Hugging Face | Componente del merge |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| experimental_merge_221126 | ~170B | no disponible | MRL-0.1 (research) | Hugging Face, 79 descargas |
+| Mistral-Large-Instruct-2407 | ~123B | 128k (según documentación de Mistral) | MRL | Hugging Face, ampliamente usado |
+| Behemoth-v2.2-Magnum-v4-123B | ~123B | no disponible | no disponible | Hugging Face (modelo comunitario) |
+| experimental_merge_241026_v2 | no disponible | no disponible | no disponible | Hugging Face (versión previa del autor) |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa; la comparacion se limita a parametros, licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo para esta fusión. La comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo no probado: el autor indica explicitamente "Not tested yet"; no hay evidencia de que funcione correctamente.
-- Riesgo de degradacion: la model card reconoce que la iteracion previa (241026_v2) presentaba problemas y que el plan original de passthrough reducia capacidades.
-- Sin benchmarks: no hay MMLU, HumanEval, GSM8K ni ninguna otra metrica publicada.
-- Sesgos: no documentados; al heredar de Mistral-Large, es probable que arrastre sesgos de sus datos de entrenamiento, pero no hay analisis disponible.
-- Alucinacion: sin evaluacion; el riesgo es desconocido y potencialmente elevado en un merge no validado.
-- Contexto e idiomas: no documentados; no se puede asumir la ventana de contexto de Mistral-Large sin confirmacion.
-- Licencia: MRL 0.1 (Mistral Research License), que restringe el uso comercial; es imprescindible revisar los terminos antes de cualquier despliegue.
-- Repositorio de 339,3 GB: requiere almacenamiento considerable y el autor advierte que las versiones anteriores se mantendran "hasta que se acabe el almacenamiento", por lo que la disponibilidad futura no esta garantizada.
-- No apto para produccion: sin validacion, sin cuantizaciones y sin garantias de soporte.
+- Modelo no probado: el autor declara explícitamente que no ha sido testeado, por lo que su comportamiento es incierto.
+- Riesgo de degradación: el autor señala que la versión previa (241026_v2) presentaba problemas y que el plan original "puede no funcionar como se esperaba", con posible disminución de capacidad.
+- Proceso en revisión: el autor está rehaciendo el proceso desde cero, por lo que este modelo podría quedar obsoleto o ser retirado.
+- Licencia restrictiva: la Mistral Research License (MRL-0.1) limita el uso comercial; es necesario revisar sus términos antes de cualquier despliegue productivo.
+- Idiomas no declarados: no hay información sobre cobertura lingüística.
+- Contexto no declarado: se desconoce la longitud de contexto efectiva de esta fusión.
+- Sesgos y alucinaciones: no documentados para esta fusión; heredables de los modelos base.
+- Tamaño del repo: 339,3 GB, lo que exige infraestructura de almacenamiento y cómputo considerable.
+- Sin validación comunitaria: 0 "me gusta" y 79 descargas indican ausencia de evaluación independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alansmithee-cpu/experimental_merge_221126
-- Modelo base principal: https://huggingface.co/mistralai/Mistral-Large-Instruct-2407
-- Modelo base secundario: https://huggingface.co/mistralai/Mistral-Large-Instruct-2411
-- Componente Behemoth v2.2 Magnum v4: https://huggingface.co/MidoriUnko/Behemoth-v2.2-Magnum-v4-123B
-- Componente Behemoth v1.2 Magnum v4: https://huggingface.co/knifeayumu/Behemoth-v1.2-Magnum-v4-123B
-- Componente Behemoth v1.1 Magnum v4: https://huggingface.co/knifeayumu/Behemoth-v1.1-Magnum-v4-123B
-- Merge intermedio: https://huggingface.co/alansmithee-cpu/Behemoth_1.1_1.2_2.2_Magnum_V4
-- Version anterior: https://huggingface.co/alansmithee-cpu/experimental_merge_241026_v2
-- Discusion de referencia citada por el autor: https://huggingface.co/TheDrummer/Behemoth-123B-v2.2/discussions/1
-- Licencia MRL 0.1: https://mistral.ai/licenses/MRL-0.1.md
+- Modelo base previo: https://huggingface.co/alansmithee-cpu/experimental_merge_241026_v2
+- Modelo Behemoth fusionado: https://huggingface.co/alansmithee-cpu/Behemoth_1.1_1.2_2.2_Magnum_V4
+- Behemoth-v1.2-Magnum-v4-123B: https://huggingface.co/knifeayumu/Behemoth-v1.2-Magnum-v4-123B
+- Behemoth-v1.1-Magnum-v4-123B: https://huggingface.co/knifeayumu/Behemoth-v1.1-Magnum-v4-123B
+- Behemoth-v2.2-Magnum-v4-123B: https://huggingface.co/MidoriUnko/Behemoth-v2.2-Magnum-v4-123B
+- Mistral-Large-Instruct-2407: https://huggingface.co/mistralai/Mistral-Large-Instruct-2407
+- Mistral-Large-Instruct-2411: https://huggingface.co/mistralai/Mistral-Large-Instruct-2411
+- Licencia MRL-0.1: https://mistral.ai/licenses/MRL-0.1.md
+- Discusión de referencia (TheDrummer/Behemoth-123B-v2.2): https://huggingface.co/TheDrummer/Behemoth-123B-v2.2/discussions/1
+- Modelo redux 123B (base 2407): https://huggingface.co/alansmithee-cpu/experimental_merge_221126_redux_123B
+- Modelo redux 123B con efectos 2411: https://huggingface.co/alansmithee-cpu/experimental_merge_221126_redux_123B-lam030

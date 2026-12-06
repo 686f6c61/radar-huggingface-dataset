@@ -1,0 +1,101 @@
+{
+  "schema": 2,
+  "id": "Astera-Labs/astera-mcp-guard-pro",
+  "slug": "astera-labs-astera-mcp-guard-pro",
+  "author": "Astera-Labs",
+  "url": "https://huggingface.co/Astera-Labs/astera-mcp-guard-pro",
+  "created_at": "2026-12-06T10:40:26.000Z",
+  "updated_at": "2026-12-06T10:41:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "zh",
+    "ja",
+    "ko",
+    "ar",
+    "ru",
+    "pt",
+    "it",
+    "nl"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "mcp-security",
+    "agent-security",
+    "owasp-asi01",
+    "guardrails",
+    "quantized",
+    "cpu-inference",
+    "astera-lab",
+    "text-classification",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "zh",
+    "ja",
+    "ko",
+    "ar",
+    "ru",
+    "pt",
+    "it",
+    "nl",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - Astera",
+      "url": "https://astera.coop/",
+      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …Read more"
+    },
+    {
+      "title": "Astera - AGORA - Identification",
+      "url": "https://agora.cerp.fr/",
+      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …Read more"
+    },
+    {
+      "title": "Agora - Astera",
+      "url": "https://astera.coop/digitaliser/e-solutions/agora/",
+      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …Read more"
+    },
+    {
+      "title": "Astera",
+      "url": "https://monespacerh.astera.coop/",
+      "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
+    },
+    {
+      "title": "Astera Login",
+      "url": "http://login2-web.astera.coop/Account/Login",
+      "snippet": "Identifiant Mot de passe Se souvenir de moi Se souvenir de moi"
+    }
+  ]
+}

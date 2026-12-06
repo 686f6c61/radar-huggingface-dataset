@@ -2,98 +2,87 @@
 
 ## Resumen
 
-VeriLoop-E2-oQ5e-mtp-bf16-MLX es un checkpoint cuantizado publicado por el usuario dicksondickson a partir del modelo tsinghua-sigs-robot-lab/VeriLoop-E2. No es un entrenamiento propio: es una conversion de pesos al formato MLX, la libreria de Apple para inferencia en silicio propio, realizada con la herramienta oMLX 0.7.0 con la matriz de importancia (imatrix) activada. La cuantizacion es de 5 bits, etiquetada como oQ5e, y los tensores considerados criticos se mantienen en bf16, lo que segun la model card esta pensado para chips Apple M3 y posteriores.
+VeriLoop-E2-oQ5e-mtp-bf16-MLX es una cuantización en formato MLX del modelo VeriLoop-E2, desarrollado originalmente por el grupo tsinghua-sigs-robot-lab. La conversión la firma el usuario dicksondickson y está pensada para ejecución local en hardware Apple Silicon, concretamente en chips M3 y posteriores, ya que los tensores críticos se conservan en bf16. El repositorio ocupa 40,8 GB y contiene 27.872.753.616 parámetros, lo que lo sitúa en la franja de los 27B.
 
-El modelo cuenta con 27.872.753.616 parametros (unos 27,87 mil millones) y el repositorio ocupa 20,4 GB. La licencia declarada es MIT y la model card no especifica pipeline. No se documentan arquitectura, longitud de contexto, idiomas soportados ni datos de entrenamiento del modelo base, de modo que buena parte de las especificaciones habituales quedan como no disponibles.
+El modelo base pertenece a la familia Qwen (etiquetas qwen3_5 y qwen3.8 en el repositorio), aunque no se dispone de documentación detallada sobre su arquitectura interna más allá de lo que indican las etiquetas. La cuantización se ha realizado con oMLX 0.7.1.dev1 usando cuantización oQe de 5 bits con imatrix activado, y se ha re-cuantizado en octubre de 2026 con una versión mejorada del esquema. La licencia MIT facilita su uso comercial y su integración en productos derivados.
 
-Su interes es practico: permite ejecutar un modelo de aproximadamente 28B de parametros en un Mac con memoria unificada suficiente, sin depender de CUDA y con una huella en disco muy inferior a la de los pesos en bf16. Con 0 descargas y 1 like en el momento de redactar esta ficha, es un artefacto sin validacion comunitaria y sin mediciones de calidad publicadas.
+Su relevancia actual radica en que permite ejecutar un modelo de 27B en equipos Apple con memoria unificada, algo que con pesos bf16 completos resultaría inviable en la mayoría de configuraciones de consumo. No obstante, la información pública disponible es escasa: no hay benchmarks, no se detallan idiomas soportados y la model card se limita a describir el proceso de cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No documentada en la model card; las etiquetas del repositorio (qwen3_5, qwen3.8) apuntan a la familia Qwen, sin confirmar |
-| Parametros totales | 27.872.753.616 (aprox. 27,87 B) |
-| Parametros activos | No aplica (no se documenta que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 5 bits (oQ5e) con imatrix; precision mixta con tensores importantes en bf16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer (familia Qwen, segun etiquetas qwen3_5 y qwen3.8; detalles no disponibles) |
+| Parametros totales | 27.872.753.616 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | oQe de 5 bits con imatrix; tensores importantes en bf16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
-| Modelo base | tsinghua-sigs-robot-lab/VeriLoop-E2 |
-| Herramienta de cuantizacion | oMLX 0.7.0 con imatrix |
-| Tamano del repositorio | 20,4 GB |
-| Hardware objetivo | Apple Silicon M3 o posterior, segun la model card |
+| Formato de pesos | safetensors en formato MLX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base VeriLoop-E2: la model card de esta cuantizacion no indica si se trata de un transformer denso, un MoE, un modelo hibrido o una variante con atencion lineal, ni detalla el numero de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF o DPO. Las etiquetas del repositorio mencionan qwen y qwen3_5, lo que sugiere una arquitectura de la familia Qwen, pero no hay confirmacion en la informacion proporcionada.
+No se dispone de información detallada sobre la arquitectura del modelo base VeriLoop-E2. Las etiquetas del repositorio apuntan a la familia Qwen (qwen3_5, qwen3.8), lo que sugiere un transformer decoder-only con las innovaciones habituales de esa familia, pero no se confirma en la documentación proporcionada. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Lo unico documentado es el proceso de cuantizacion, no el entrenamiento. Este checkpoint se genero con oMLX 0.7.0 aplicando una cuantizacion de 5 bits con matriz de importancia y dejando determinados tensores en bf16. Ese esquema de precision mixta busca concentrar la perdida de informacion en las capas menos sensibles y preservar en precision completa las que mas afectan a la calidad de salida. La model card restringe ese enfoque a chips Apple M3 o posteriores. El sufijo "mtp" del nombre del repositorio no aparece explicado en la model card, por lo que no se puede confirmar a que se refiere.
+Lo que sí está documentado es el proceso de cuantización: se empleó oMLX 0.7.1.dev1 con cuantización oQe de 5 bits y matriz de importancia (imatrix) habilitada, dejando los tensores considerados críticos en bf16. Esta decisión de diseño busca preservar la calidad en capas sensibles a la precisión mientras se reduce el peso total del checkpoint, y está orientada específicamente a chips Apple M3 y posteriores, que soportan bf16 de forma nativa.
 
 ## Capacidades
 
-La model card no enumera capacidades funcionales. Al tratarse de una cuantizacion, el comportamiento del modelo depende integramente del checkpoint base, cuya informacion no se incluye en los datos disponibles. Por tanto:
-
-- Generacion de texto: no documentada de forma explicita; se hereda del modelo base.
-- Razonamiento y matematicas: no disponible; sin benchmarks ni ejemplos publicados.
-- Generacion de codigo: no disponible; no se declara soporte ni evaluacion.
-- Tool calling / function calling: no disponible; sin mencion en la model card.
-- Agentes y razonamiento multi-paso: no disponible. La etiqueta "mtp" del nombre podria apuntar a multi-token prediction, pero no esta explicada.
-- Capacidades multilingues: no disponibles; no se declaran idiomas soportados.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles; no se menciona ninguna.
-- Capacidad confirmada: ejecucion local en Apple Silicon mediante MLX, con carga de pesos en precision mixta (5 bits mas tensores bf16) sin necesidad de GPU NVIDIA.
+- Generación de texto y razonamiento general, heredadas del modelo base Qwen.
+- Capacidades de código y matemáticas presumibles por la familia Qwen, aunque no confirmadas en la documentación.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se listan idiomas).
+- Modo thinking: no disponible.
+- Capacidades de visión o audio: no disponible.
+- Ejecución local en Apple Silicon mediante la librería MLX y el runtime oMLX.
 
 ## Casos de uso
 
-Conviene recordar que estas aplicaciones dependen de las capacidades del modelo base, no verificadas en la informacion disponible. Los escenarios se plantean desde el punto de vista del despliegue:
-
-- Desarrollo e inferencia local en macOS: permite disponer de un modelo de unos 28B en un Mac Studio o MacBook Pro con memoria unificada de 32 GB o mas, sin GPU dedicada, usando oMLX como runtime.
-- Evaluacion de la cuantizacion frente al modelo base en bf16: comparar perplejidad, coherencia y calidad en tareas propias entre este checkpoint (20,4 GB) y los pesos completos, para decidir si la perdida de precision de 5 bits es asumible en el caso de uso.
-- Procesamiento de datos sensibles sin salida a la nube: al ejecutarse en local, el contenido no abandona el equipo; encaja en entornos con requisitos de confidencialidad que no permiten APIs externas.
-- Procesamiento por lotes en hardware Apple: tareas de resumen, clasificacion o extraccion de informacion sobre corpus propios, aprovechando la memoria unificada de los chips Max o Ultra.
-- Validacion de pipeline de despliegue: probar la descarga, carga y servicio de un modelo cuantizado con precision mixta en oMLX antes de replicarlo en un parque de equipos Apple.
-- Banco de pruebas de cuantizaciones: usar este checkpoint como referencia frente a otras variantes del mismo modelo base para medir el impacto de distintas precisiones sobre tareas concretas.
-- Experimentacion con adaptadores ligeros: emplear el checkpoint como punto de partida para ajuste fino con LoRA en MLX, siempre que el formato y la arquitectura lo permitan (soporte no documentado).
+- Asistente de desarrollo en local para Mac: un desarrollador con un Mac equipado con chip M3 Max o superior puede ejecutar el modelo con oMLX para autocompletar código, explicar fragmentos y generar tests sin enviar datos a la nube, aprovechando la licencia MIT y el formato MLX optimizado para memoria unificada.
+- Prototipado de agentes en estación de trabajo Apple: al ser un modelo de 27B con pesos de 5 bits, cabe en configuraciones de memoria unificada de 48-64 GB, lo que permite iterar sobre pipelines de agentes con tool calling si el modelo base lo soporta (no confirmado).
+- Procesamiento de documentación técnica interna: generación de resúmenes y respuestas sobre corpus privados en entornos con requisitos de soberanía de datos, al ejecutarse íntegramente en hardware local.
+- Investigación en cuantización: el checkpoint sirve como referencia para estudiar el impacto de oQe de 5 bits con imatrix frente a otras cuantizaciones del mismo modelo base, comparando calidad y uso de memoria.
+- Educación y experimentación: estudiantes e investigadores pueden desplegar un modelo de 27B en un portátil Apple para prácticas de prompting, evaluación y ajuste fino ligero sin infraestructura de GPU.
+- Generación de contenido asistida por ordenador en flujos creativos locales, con la ventaja de que la licencia MIT permite integrar las salidas en productos comerciales sin restricciones adicionales.
+- Baseline para comparativas de rendimiento en MLX: útil para medir throughput y latencia de un 27B cuantizado en chips M3/M4 frente a alternativas GGUF en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de metricas de degradacion por cuantizacion (perplejidad, divergencia KL, similitud con las salidas en bf16). Tampoco se publican mediciones de tokens por segundo ni de latencia.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: el repositorio ocupa 20,4 GB; con el overhead de carga del runtime MLX conviene reservar al menos unos 24 GB de memoria unificada. Se recomienda 32 GB o mas para trabajar con contexto amplio.
-- GPU compatibles: no aplica a GPUs discretas NVIDIA o AMD, ya que el formato es MLX y esta atado a Apple Silicon. Indicados los chips Apple M3 o posteriores segun la model card, por el uso de tensores en bf16.
-- Cabe en GPU de consumo: no en el sentido habitual (RTX 4090, etc.), porque MLX no se ejecuta sobre CUDA. En el ecosistema Apple cabe en equipos con 32 GB de memoria unificada o mas.
-- Opciones de despliegue: oMLX (https://github.com/jundot/omlx), la herramienta con la que se genero el checkpoint. Otros runners MLX (por ejemplo mlx-lm) no tienen soporte confirmado para esta arquitectura en la informacion disponible.
-- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token para ningun chip concreto.
+- VRAM/memoria unificada estimada: el repositorio pesa 40,8 GB, por lo que se recomienda un mínimo de 48 GB de memoria unificada para dejar margen al contexto y a los buffers de inferencia; 64 GB es la configuración cómoda.
+- GPU recomendadas: exclusivamente Apple Silicon M3 o posterior (M3 Pro, M3 Max, M3 Ultra, M4 y siguientes), ya que los tensores en bf16 requieren soporte nativo de ese formato.
+- Cabe en GPU de consumo: no aplica a GPUs NVIDIA/AMD convencionales; el formato MLX está diseñado para memoria unificada de Apple.
+- Opciones de despliegue: oMLX (runtime recomendado por el autor, https://github.com/jundot/omlx) y el ecosistema MLX de Apple. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Precision y tamano | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VeriLoop-E2-oQ5e-mtp-bf16-MLX (este) | 27,87 B | 5 bits con imatrix, precision mixta bf16; 20,4 GB | No disponible | MIT | Hugging Face, formato MLX |
-| tsinghua-sigs-robot-lab/VeriLoop-E2 (base) | No disponible (coincide en numero de tensores, no confirmado) | bf16; tamano no disponible | No disponible | No disponible en la informacion | Hugging Face |
-| Otras cuantizaciones del mismo modelo base (GGUF, AWQ, GPTQ u otras variantes MLX) | No disponible | No disponible | No disponible | No disponible | No se han encontrado en la informacion proporcionada |
+| VeriLoop-E2-oQ5e-mtp-bf16-MLX | 27,9B | no disponible | MLX safetensors | MIT | Hugging Face |
+| VeriLoop-E2 (base) | no disponible | no disponible | safetensors | MIT | Hugging Face |
+| Alternativas Qwen 27B-32B en MLX | ~27-32B | no disponible | MLX | variable | Hugging Face |
 
-No se dispone de datos para comparar con alternativas de otros desarrolladores de la misma categoria (modelos densos de 27B a 32B). Cualquier comparacion de rendimiento seria especulativa al no existir benchmarks publicados.
+No se dispone de datos de rendimiento comparativos entre estas opciones en la información proporcionada, por lo que la comparativa se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad por cuantizacion: el paso de bf16 a 5 bits con precision mixta degrada la salida, y no se publican mediciones de esa degradacion (perplejidad, KL, evaluaciones por tarea).
-- Sin validacion comunitaria: 0 descargas y 1 like en el momento de redactar la ficha; el checkpoint no ha sido contrastado por terceros.
-- Model card minima: no documenta arquitectura, contexto, idiomas, datos de entrenamiento ni casos de uso previstos, lo que dificulta anticipar su comportamiento.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; es un riesgo inherente a los modelos generativos y no hay datos que permitan acotarlo.
-- Sesgos: no documentados. Al desconocerse el dataset de entrenamiento del modelo base, no se pueden anticipar sesgos de genero, idioma o dominio.
-- Licencia: se declara MIT, pero conviene verificar la licencia del modelo base antes de un uso comercial, ya que la informacion proporcionada no la incluye.
-- Restriccion de plataforma: el formato MLX solo se ejecuta en Apple Silicon, y la model card exige M3 o posterior por los tensores en bf16. No es desplegable en CUDA ni en ROCm.
-- Ambiguedad en las etiquetas: los terminos "mtp" y "oQe" no estan explicados en la model card; no deben interpretarse como funcionalidades confirmadas.
-- Huella en disco: 20,4 GB de repositorio, a lo que hay que sumar espacio temporal durante la descarga y la carga en memoria.
-- Metadatos llamativos: Hugging Face indica fecha de creacion 2026-10-09 y actualizacion 2026-10-09, posterior a la fecha habitual de consulta; conviene tratarlo como posible inconsistencia de metadatos.
+- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; se desconoce el comportamiento del modelo en dominios sensibles.
+- Riesgo de alucinación inherente a los modelos generativos de esta escala, sin datos de evaluación que lo cuantifiquen.
+- No se especifican los idiomas soportados ni la calidad por idioma; el uso en castellano no está validado por el autor.
+- La licencia MIT del checkpoint no exime de posibles restricciones del modelo base: conviene verificar la licencia de tsinghua-sigs-robot-lab/VeriLoop-E2 antes de uso comercial.
+- Compatibilidad limitada a Apple Silicon M3 o posterior; no es desplegable en GPUs NVIDIA sin reconversión de formato.
+- La cuantización de 5 bits puede degradar la calidad frente al modelo base en tareas de razonamiento complejo o matemáticas, aunque el uso de imatrix y bf16 en tensores críticos mitiga parcialmente este efecto.
+- El repositorio tiene pocas descargas (87) y un solo like, por lo que la validación comunitaria es mínima.
+- No hay información sobre la longitud de contexto efectiva, lo que impide planificar cargas de trabajo con ventanas largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dicksondickson/VeriLoop-E2-oQ5e-mtp-bf16-MLX
+- Repositorio Hugging Face: https://huggingface.co/dicksondickson/VeriLoop-E2-oQ5e-mtp-bf16-MLX
 - Modelo base: https://huggingface.co/tsinghua-sigs-robot-lab/VeriLoop-E2
-- Herramienta de cuantizacion y runtime oMLX: https://github.com/jundot/omlx
-- Paper, blog o demo asociados: no disponibles. La busqueda web realizada no devolvio resultados relevantes sobre el modelo: los resultados obtenidos correspondian a portales de autenticacion de entornos educativos franceses (ENT), sin relacion con el modelo.
+- Runtime oMLX: https://github.com/jundot/omlx

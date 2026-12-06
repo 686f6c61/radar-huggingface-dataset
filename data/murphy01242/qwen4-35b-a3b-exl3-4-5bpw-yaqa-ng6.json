@@ -5,7 +5,7 @@
   "author": "murphy01242",
   "url": "https://huggingface.co/murphy01242/Qwen4-35B-A3B-EXL3-4.5bpw-YAQA-ng6",
   "created_at": "2026-12-05T02:20:50.000Z",
-  "updated_at": "2026-12-05T02:34:09.000Z",
+  "updated_at": "2026-12-05T02:45:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 11446263424,
   "parameters_human": "11.45B",

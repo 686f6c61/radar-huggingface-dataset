@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Phoonnx/coqui-vits-uk-mai-vits es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx dentro de su colección Phoonnx/phoonnx-coqui-vits. Se trata de una conversión al formato ONNX de un modelo original de Coqui (coqui/uk-mai-vits), entrenado con el corpus M-AILABS para la variante de ucraniano uk-UA. El modelo se distribuye como un artefacto listo para su uso con la librería phoonnx, un runtime de inferencia orientado a modelos TTS en ONNX.
+`coqui-vits-uk-mai-vits` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, originalmente entrenado por Coqui para el idioma ucraniano (variante `uk-UA`) sobre el corpus M-AILABS. El modelo se distribuye empaquetado en formato ONNX por el proyecto Phoonnx, que lo adapta para su libreria de inferencia TTS homonima, disponible tanto en Python como en el ecosistema OVOS (OpenVoiceOS).
 
-El modelo resuelve la necesidad de disponer de un motor TTS ligero y desplegable en infraestructura propia para ucraniano, sin depender de servicios en la nube. Su relevancia radica en que amplía la disponibilidad de voces ucranianas en formato ONNX, lo que facilita la integración en aplicaciones de escritorio, sistemas embebidos y pipelines de generación de audio con requisitos de privacidad o de baja latencia.
+El modelo resuelve la conversion de texto a audio en ucraniano mediante un front-end basado en grafemas: el texto se normaliza y se convierte directamente en caracteres de entrada, sin pasar por un fonemizador fonetico completo. Esto simplifica el pipeline pero limita la generalizacion ante palabras fuera del vocabulario de entrenamiento o grafias ambiguas.
 
-La arquitectura subyacente es Coqui VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. El repositorio ocupa aproximadamente 0,1 GB y se publica bajo licencia BSD-3-Clause.
+Es relevante para desarrolladores que necesiten sintesis de voz en ucraniano dentro de asistentes de voz open source (OVOS/Mycroft) o en pipelines TTS ligeros, ya que el paquete ocupa aproximadamente 0,1 GB y se ejecuta sobre ONNX Runtime sin requerir GPU. La licencia BSD-3-Clause facilita su integracion en productos comerciales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Coqui VITS (end-to-end TTS, exportado a ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada de texto variable) |
-| Tipos de cuantización | no disponible (pesos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | ucraniano (uk-UA), según el corpus M-AILABS |
+| Arquitectura | VITS (end-to-end TTS, Coqui TTS) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada por caracteres, sin ventana definida) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ucraniano (`uk-UA`) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
-| Pipeline | text-to-speech |
-| Librería | phoonnx |
+| Entrada de texto | grafemas (caracteres del texto) |
+| Front-end | `GraphemePhonemizer` de scriptconv |
+| Tamano del repo | ~0,1 GB |
+| Libreria de inferencia | phoonnx (Python y OVOS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS de Coqui, un sistema TTS end-to-end que integra en una sola red un codificador de texto, un prior variacional condicionado por el texto, un decodificador generativo basado en flujos normalizadores inversos y un discriminador que se emplea únicamente durante el entrenamiento con aprendizaje adversarial. Este diseño permite generar waveforms directamente desde texto sin necesidad de un vocoder separado, lo que simplifica el despliegue y reduce la latencia frente a pipelines en cascada.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura generativa end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial multi-periodo, junto con un decoder HiFi-GAN para la generacion de forma de onda. El modelo produce audio directamente a partir de la secuencia de entrada sin necesidad de un vocoder externo.
 
-El entrenamiento original corresponde al modelo coqui/uk-mai-vits, que según la model card del repositorio fuente se entrenó sobre el corpus M-AILABS para ucraniano (uk-UA). No se dispone de información detallada sobre el número de tokens, la composición exacta del dataset, el número de pasos de entrenamiento ni sobre si se aplicaron técnicas de ajuste fino adicionales como RLHF o DPO, que en el caso de un modelo TTS no resultan habituales. La contribución de Phoonnx consiste en la exportación y empaquetado del modelo en formato ONNX para su uso con el runtime phoonnx, manteniendo las rutas de ficheros del repositorio original.
+El modelo original fue entrenado por Coqui y publicado en el release v0.8.0 de Coqui TTS bajo el identificador `tts_models--uk--mai--vits`, empleando el corpus M-AILABS en ucraniano. No se dispone de informacion sobre el numero de tokens, horas de audio, composicion exacta del dataset ni sobre el uso de RLHF/DPO en la informacion proporcionada. El front-end utiliza grafemas en lugar de fonemas, lo que implica que la normalizacion textual recae en scriptconv antes de la sintesis.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en ucraniano (uk-UA) con una única voz identificada como `coqui/uk-mai-vits`.
-- Generación end-to-end de waveform sin vocoder externo, gracias a la arquitectura VITS.
-- Inferencia en formato ONNX, lo que permite ejecución en CPU y en aceleradores compatibles con ONNX Runtime.
-- Integración con la librería phoonnx para la carga del modelo y la gestión de identificadores de voz.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción ni cambios de hablante.
-- No se documenta soporte de tool calling, razonamiento multi-paso ni otras capacidades de agentes, al tratarse de un modelo puramente TTS.
-- No se documenta soporte multilingüe más allá del ucraniano.
+- Sintesis de voz en ucraniano (`uk-UA`) a partir de texto plano.
+- Generacion de audio WAV mediante `voice.synthesize_wav(text, wav_file)` en phoonnx.
+- Entrada basada en grafemas: no requiere un fonemizador fonetico externo.
+- Integracion como plugin TTS en OVOS (`ovos-tts-plugin-phoonnx`) configurable via `mycroft.conf`.
+- Ejecucion sobre ONNX Runtime, sin dependencia de GPU.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No dispone de modo thinking, vision ni audio de entrada.
+- Capacidades multilingues limitadas exclusivamente al ucraniano.
 
 ## Casos de uso
 
-- Lectura de contenido en ucraniano para aplicaciones de accesibilidad: el modelo puede convertir artículos, noticias o documentos en audio para usuarios con discapacidad visual, ejecutándose localmente en ONNX Runtime sin enviar texto a servicios externos.
-- Asistentes de voz embebidos: al ser un modelo de ~0,1 GB en ONNX, puede desplegarse en dispositivos con recursos limitados para dar respuestas habladas en ucraniano en asistentes de escritorio o domésticos.
-- Generación de audiolibros y pódcasts: permite sintetizar textos largos por lotes en un pipeline propio, con control total sobre la infraestructura y sin costes por carácter.
-- Localización de aplicaciones y videojuegos: integración en pipelines de build para generar locuciones en ucraniano de diálogos y cadenas de texto, sustituyendo la grabación manual en fases de prototipado.
-- Sistemas de navegación y avisos por voz: generación de indicaciones habladas en ucraniano en entornos con conectividad limitada, aprovechando la inferencia local.
-- Investigación en TTS: uso como referencia o baseline para experimentos de síntesis en lenguas eslavas orientales, comparación de arquitecturas VITS y evaluación de exportaciones ONNX frente a los pesos originales de Coqui.
+- Asistentes de voz open source: integracion en OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx` para dotar al asistente de respuestas habladas en ucraniano, seleccionando la voz `coqui/uk-mai-vits` en la configuracion.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en aplicaciones de monitorizacion o domotica para usuarios ucranianos, aprovechando el bajo peso del paquete (~0,1 GB) y la inferencia en CPU.
+- Accesibilidad: conversion de texto a voz para lectores de pantalla o interfaces de accesibilidad en ucraniano, ejecutandose localmente sin enviar texto a servicios en la nube.
+- Generacion de audiolibros o contenido narrado: sintesis por lotes de parrafos de texto en ucraniano con salida WAV, adecuada para prototipos y contenido de dominio publico.
+- Sistemas de anuncios publicos o transporte: generacion de avisos pregrabados en ucraniano para aplicaciones de megafonia o paneles informativos.
+- Pruebas y desarrollo de pipelines TTS: uso como voz de referencia en experimentos de sintesis, comparacion de front-ends (grafemas frente a fonemas) o evaluacion de latencia en entornos ONNX.
+- Integracion en aplicaciones de escritorio o moviles: al ejecutarse sobre ONNX Runtime y ocupar poco espacio, puede embeberse en aplicaciones que requieran TTS offline en ucraniano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (~0,1 GB) el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060, RTX 4090, A100, H100); el modelo no requiere GPU de gama alta.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU consumer actuales, e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime y la librería phoonnx; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI, que no están orientados a modelos TTS.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible; al ejecutarse sobre ONNX Runtime en CPU, no requiere VRAM dedicada.
+- GPU recomendadas: no aplica; el modelo esta disenado para inferencia en CPU. Cualquier GPU con soporte ONNX Runtime podria acelerar la inferencia, pero no se documentan requisitos.
+- Cabe en GPU consumer: si, aunque no es necesario; el paquete de ~0,1 GB puede residir en memoria RAM de cualquier equipo moderno.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, ONNX Runtime.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Phoonnx/coqui-vits-uk-mai-vits | Coqui VITS (ONNX) | ucraniano (uk-UA) | ONNX | BSD-3-Clause | Hugging Face (Phoonnx) |
-| coqui/uk-mai-vits | Coqui VITS | ucraniano (uk-UA) | Coqui (checkpoint original) | BSD-3-Clause | Hugging Face (Coqui) |
-| Otros modelos VITS multilingües de Coqui | Coqui VITS | múltiples | Coqui / ONNX | variable según modelo | Hugging Face (Coqui) |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| coqui-vits-uk-mai-vits | VITS | ucraniano (uk-UA) | no disponible | BSD-3-Clause | ONNX | Hugging Face (Phoonnx) |
+| Coqui TTS `tts_models--uk--mai--vits` | VITS | ucraniano (uk-UA) | no disponible | BSD-3-Clause | PyTorch (upstream) | GitHub Coqui TTS v0.8.0 |
+| Otras voces VITS de la coleccion Phoonnx | VITS | varios idiomas | no disponible | segun modelo | ONNX | Hugging Face (Phoonnx) |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de una única voz y un único idioma (ucraniano); no soporta cambio de hablante ni otras lenguas.
-- Al derivar del corpus M-AILABS, la calidad y cobertura prosódica quedan acotadas al dominio y estilo de dicho corpus; puede presentar degradación en textos con terminología técnica, siglas o nombres propios.
-- Riesgo de pronunciación incorrecta en palabras fuera del vocabulario de entrenamiento; no se documentan mecanismos de normalización de texto específicos.
-- No se documentan evaluaciones formales de sesgo; como todo modelo entrenado con voz humana, puede reflejar características del hablante o del corpus original.
-- La licencia BSD-3-Clause permite uso comercial con atribución y sin endoso, pero conviene verificar las condiciones del repositorio fuente coqui/uk-mai-vits y del corpus M-AILABS antes de un despliegue en producción.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria documentada.
-- No se documentan métricas de calidad (MOS, WER) ni pruebas de robustez, lo que dificulta estimar su rendimiento en producción sin una evaluación propia.
+- El modelo solo soporta ucraniano; no es multilingue y no debe usarse con texto en otros idiomas.
+- El front-end basado en grafemas puede producir pronunciaciones incorrectas en palabras con grafias ambiguas, prestamos o nombres propios fuera del corpus de entrenamiento.
+- Riesgo de artefactos y prosodia limitada en frases largas o con puntuacion atipica, comun en modelos VITS entrenados sobre corpus acotados como M-AILABS.
+- No se documentan sesgos especificos, pero al derivar del corpus M-AILABS puede reflejar las caracteristicas demograficas y de estilo de dicho corpus (voz unica, registro de lectura).
+- No se dispone de informacion sobre el numero de parametros ni sobre variantes cuantizadas, lo que limita la planificacion de recursos.
+- La licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar la procedencia del corpus M-AILABS y las condiciones del modelo upstream de Coqui.
+- El paquete esta pensado para la libreria phoonnx; su uso fuera de ella requiere conversion o carga manual del ONNX.
+- No apto para tareas de razonamiento, generacion de texto, codigo o agentes: es exclusivamente un modelo TTS.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-uk-mai-vits
-- Repositorio fuente de la colección: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Modelo original de Coqui: https://huggingface.co/coqui/uk-mai-vits
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
+- Modelo upstream (Coqui TTS v0.8.0): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--uk--mai--vits.zip
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
+- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

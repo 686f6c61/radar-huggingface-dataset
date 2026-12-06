@@ -2,108 +2,113 @@
 
 ## Resumen
 
-DDSD em português brasileiro: DeBERTinha es un clasificador de texto en portugués de Brasil para la detección de habla dirigida al dispositivo (DDSD, *device-directed speech detection*). Dado el transcript de una locución, predice si esta se dirigió al ordenador (DD) o no (NDD), lo que permite construir asistentes de voz sin palabra de activación. El modelo es un ajuste fino de `sagui-nlp/debertinha-ptbr-xsmall` sobre el corpus sintético `phelipescript/ddsd-ptbr-corpus`, en su configuración `com_correcao`, que corrige el sesgo de longitud de las frases.
+`phelipescript/ddsd-ptbr-debertinha` es un clasificador de texto en portugués brasileño para la detección de habla dirigida al dispositivo (device-directed speech detection, DDSD). Dado el transcript de una frase, predice si fue dirigida al ordenador (DD) o no (NDD), lo que permite construir asistentes de voz sin palabra de activación. Lo desarrolla phelipescript como parte de su trabajo de fin de grado en el SENAC Santo Amaro (2026).
 
-El modelo base, DeBERTinha, es un transformer encoder de la familia DeBERTa-v2 con 40,9 millones de parámetros, preentrenado mediante detección de tokens reemplazados al estilo DeBERTa-v3. Con solo 40M de parámetros, el ajuste fino se realizó en 47 minutos sobre una Apple M5 (GPU vía MPS), lo que lo convierte en una opción muy ligera para integrarse en pipelines de voz en tiempo real (micrófono → detector de voz → Whisper large-v3-turbo → clasificador → decisión).
+El modelo parte de DeBERTinha (`sagui-nlp/debertinha-ptbr-xsmall`), un transformer encoder de tipo DeBERTa-v2 con 40,9 millones de parámetros, y se afina sobre el corpus sintético `phelipescript/ddsd-ptbr-corpus` en su configuración `com_correcao`, que corrige el sesgo de longitud de las frases. La tarea es de clasificación binaria de secuencias con una etiqueta DD (índice 1) y NDD (índice 0).
 
-El modelo forma parte del trabajo de fin de grado *Detecção de Fala Direcionada ao Computador Pessoal em Português Brasileiro: Uma Abordagem Textual para Assistentes de Voz sem Palavra de Ativação* (SENAC Santo Amaro, 2026). Es relevante ahora porque demuestra que un clasificador textual de muy bajo coste computacional puede reducir drásticamente las falsas activaciones de un asistente de voz (del 41,4% al 5,1% en el corpus CORAA) sin necesidad de un modelo acústico dedicado.
+Su relevancia radica en que sustituye la palabra de activación por una decisión textual sobre la transcripción, con un umbral de decisión calibrado (0,395) en lugar del argmax por defecto. Reporta un 97,70 % de exactitud en test interno sintético y un 5,1-5,9 % de falsas activaciones sobre transcripciones de conversación real, muy por debajo del modelo sin corrección de sesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v2, ajuste fino de DeBERTinha) |
+| Arquitectura | Transformer encoder DeBERTa-v2 (base: `sagui-nlp/debertinha-ptbr-xsmall`) |
 | Parametros totales | 40.944.002 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (longitud máxima de entrenamiento) |
-| Tipos de cuantizacion | no disponible (repo en safetensors, 0,2 GB) |
-| Idiomas soportados | Portugués de Brasil (pt) |
+| Longitud de contexto | 128 tokens (max_length usado en entrenamiento e inferencia) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en fp32/bf16) |
+| Idiomas soportados | portugués brasileño (pt) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-
-Otros datos relevantes: pipeline `text-classification`, umbral de decisión almacenado en `config.json` (`decision_threshold` = 0,395), etiquetas DD (índice 1) y NDD (índice 0).
+| Tarea | Clasificación de texto binaria (DD / NDD) |
+| Umbral de decisión | 0,395 (`decision_threshold` en `config.json`) |
+| Tamaño del repo | 0,2 GB |
+| Descargas | 77 |
+| Fecha de creación | 2026-11-07 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de tipo DeBERTa-v2 (DeBERTinha XSmall) con una cabeza de clasificación de secuencias de dos clases. El preentrenamiento del modelo base siguió el formato de DeBERTa-v3 mediante la tarea de detección de tokens reemplazados. El ajuste fino se realizó sobre la configuración `com_correcao` del corpus sintético `phelipescript/ddsd-ptbr-corpus`: 93.150 frases de entrenamiento (mitad DD, mitad NDD) y 11.672 de validación (también balanceadas). No se menciona uso de RLHF ni DPO; se trata de un ajuste supervisado clásico con entropía cruzada.
+El modelo es un DeBERTa-v2 xsmall (40,9 M de parámetros) con una cabeza de clasificación de secuencias de dos etiquetas. Se afina sobre el corpus sintético `phelipescript/ddsd-ptbr-corpus`, configuración `com_correcao`, con 93.150 frases de entrenamiento (50 % DD, 50 % NDD) y 11.672 de validación (también balanceadas). La configuración `com_correcao` corrige el sesgo de longitud de las frases sintéticas, que en la versión sin corrección provocaba falsas activaciones masivas sobre conversación real.
 
-Hiperparámetros de entrenamiento: tasa de aprendizaje 2e-5, lote de 32, hasta 5 épocas, truncado a 128 tokens, calentamiento del 10%, dropout 0,1, weight decay 0,01, planificador lineal y precisión mixta bf16. Se seleccionó la semilla 44 (de entre 42, 43 y 44) por mayor F1 macro en validación, y el checkpoint del paso 14.555 (época 5 de 5) con parada temprana de paciencia 2. El umbral de decisión de 0,395 se eligió maximizando el F1 macro en validación sobre una rejilla de 0,005 a 0,995 con paso 0,005. Una innovación destacable es la corrección del sesgo de longitud del corpus sintético, que reduce drásticamente las falsas activaciones sobre conversación real.
+Hiperparámetros de entrenamiento: tasa de aprendizaje 2e-5, lote 32, hasta 5 épocas, truncación a 128 tokens, calentamiento del 10 %, dropout 0,1, weight decay 0,01, scheduler lineal y precisión mixta bf16. Se eligió la semilla 44 (de 42, 43 y 44) por mayor F1 macro en validación. El checkpoint final es el paso 14.555 (época 5), con parada temprana de paciencia 2. El umbral de decisión 0,395 se seleccionó maximizando F1 macro en validación sobre una rejilla de 0,005 a 0,995 con paso 0,005. El entrenamiento se realizó en una Apple M5 con GPU vía MPS y 16 GB de memoria unificada, en 47 minutos.
+
+Un detalle operativo crítico: el modelo espera texto normalizado (sin acentos, en minúsculas, con puntuación y símbolos sustituidos por espacios) y debe decidirse por el umbral `config.decision_threshold`, no por argmax. El `pipeline("text-classification")` de transformers usa argmax, equivalente a un umbral de 0,5, lo que degrada el comportamiento.
 
 ## Capacidades
 
-- Clasificación binaria de texto: predice si una frase transcrita fue dirigida al ordenador (DD) o no (NDD).
-- Detección de habla dirigida al dispositivo sin palabra de activación, como módulo textual dentro de un pipeline de voz.
-- Funcionamiento sobre transcripts normalizados (sin acentos, minúsculas, puntuación y símbolos sustituidos por espacios).
-- Decisión calibrada mediante umbral configurable (`decision_threshold` = 0,395) en lugar de argmax.
-- Robusto frente a conversación espontánea: falsas activaciones del 5,1% en CORAA y 5,9% en NURC-SP sobre frases que son todas NDD.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo *thinking*; es exclusivamente un clasificador de texto.
-- Capacidad multilingüe limitada al portugués de Brasil.
+- Clasificación binaria de transcripts: predice DD (dirigida al ordenador) frente a NDD (conversación, comentario, pensar en voz alta).
+- Detección de habla dirigida al dispositivo sin palabra de activación, como componente textual de un asistente de voz.
+- Funciona sobre la salida de un ASR (en el sistema del TCC, Whisper large-v3-turbo) tras normalización.
+- Robustez frente a conversación espontánea real: 5,1-5,9 % de falsas activaciones sobre CORAA y NURC-SP.
+- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento: es un clasificador encoder puro.
+- Capacidad multilingüe limitada al portugués brasileño; no se reporta rendimiento en otras lenguas.
+- Inferencia muy ligera: 40,9 M de parámetros, adecuada para CPU y dispositivos de borde.
 
 ## Casos de uso
 
-- Asistentes de voz sin palabra de activación: el clasificador recibe el transcript de cada locución (por ejemplo, de Whisper large-v3-turbo) y decide si debe ejecutar un comando, evitando que el asistente reaccione a conversaciones ajenas gracias a su baja tasa de falsas activaciones (5,1% en CORAA).
-- Filtrado previo en pipelines de comandos por voz: al ser un modelo de 40M de parámetros, puede ejecutarse en cada turno de voz con coste mínimo y descartar utterances NDD antes de invocar el modelo generativo o el enrutador de intenciones.
-- Investigación en DDSD y evaluación de corpus: sirve como referencia textual ligera para comparar con aproximaciones acústicas o multimodales, ya que el autor publica métricas por semilla y corpus de evaluación (CORAA, NURC-SP, TAGARELA).
-- Prototipado académico y TFM/TFG: su entrenamiento en 47 minutos sobre una Apple M5 con 16 GB de memoria unificada permite reproducir el ajuste fino y experimentar con umbrales y normalización en hardware de consumo.
-- Moderación de activaciones en dispositivos domésticos: integrado en altavoces o asistentes locales, reduce las activaciones accidentales provocadas por conversaciones de fondo, un problema habitual en entornos con varias personas.
-- Segmentación de transcripciones de reuniones o clases: etiquetar qué fragmentos de una transcripción son instrucciones dirigidas al sistema (por ejemplo, "abre el navegador y busca la previsión del tiempo") frente a diálogo entre participantes.
-- Enrutado de comandos en aplicaciones de accesibilidad: permite a usuarios controlar el ordenador por voz sin pronunciar una palabra de activación, usando el umbral calibrado para ajustar sensibilidad frente a falsos positivos.
+- Asistentes de voz sin palabra de activación: el clasificador recibe la transcripción del ASR y decide si la frase iba dirigida al ordenador; con 40,9 M de parámetros puede ejecutarse en cada turno sin latencia apreciable.
+- Filtrado previo en pipelines de ASR continuo: descarta segmentos de conversación entre personas antes de enviarlos a un LLM, reduciendo coste y activaciones falsas (5,7 % reportado sobre conversación real).
+- Atención al cliente con micrófono abierto: distingue cuándo el usuario habla al sistema y cuándo habla con otra persona en la misma sala.
+- Domótica y control por voz local: al ser un modelo de 0,2 GB y licencia MIT, se despliega en dispositivos de borde o Raspberry Pi junto a un ASR pequeño.
+- Investigación en DDSD: sirve como línea base reproducible en portugués brasileño, con corpus, hiperparámetros y métricas publicados.
+- Moderación de activaciones en asistentes embebidos: el umbral ajustable (0,395) permite priorizar precisión o recall según el coste de una falsa activación.
+- Análisis de corpus conversacionales: etiquetar automáticamente frases de corpus como CORAA, NURC-SP o TAGARELA para estudiar la proporción de habla dirigida al dispositivo.
 
 ## Benchmarks y rendimiento
 
-Test interno sobre 11.616 frases sintéticas del test `com_correcao` (mitad DD, mitad NDD), evaluadas una sola vez con el umbral congelado:
+Test interno sintético `com_correcao` (11.616 frases, 50 % DD / 50 % NDD), evaluado una única vez con el umbral congelado:
 
 | Métrica | Este modelo (semilla 44) | Media de 3 semillas ± desviación |
 |---|---|---|
-| Exactitud | 97,70% | 97,70% ± 0,00 p.p. |
+| Exactitud | 97,70 % | 97,70 % ± 0,00 p.p. |
 | F1 macro | 0,9770 | 0,9770 ± 0,0000 |
 | ROC-AUC | 0,9973 | 0,9972 ± 0,0001 |
-| EER | 2,22% | 2,26% ± 0,04 p.p. |
+| EER | 2,22 % | 2,26 % ± 0,04 p.p. |
 
 Falsas activaciones sobre transcripciones de conversación real (todas las frases son NDD, por lo que toda activación es falsa):
 
 | Corpus | Frases | Este modelo | DeBERTinha sin corrección |
 |---|---|---|---|
-| CORAA | 1.000 | 5,1% | 41,4% |
-| NURC-SP | 1.000 | 5,9% | 23% (dato truncado en la información disponible) |
-| TAGARELA | no disponible | no disponible | no disponible |
+| CORAA | 1.000 | 5,1 % | 41,4 % |
+| NURC-SP | 1.000 | 5,9 % | 23 % (dato truncado en la model card) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, GLUE, etc.) en la información disponible; las métricas son específicas de la tarea DDSD.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (40,9M de parámetros, repo de 0,2 GB); en fp16/bf16 aproximadamente 0,1 GB de pesos.
-- GPU recomendadas: cualquier GPU moderna sirve; el ajuste fino se realizó en una Apple M5 con 16 GB de memoria unificada vía MPS. Para producción, una T4, L4 o RTX 4090 son más que suficientes.
-- Cabe holgadamente en GPU de consumo (RTX 3060, RTX 4060, etc.) e incluso en CPU para inferencia por locución.
-- Opciones de despliegue: `transformers` (con `AutoModelForSequenceClassification`), `text-embeddings-inference` (tag presente en el repo) y exportación a ONNX no documentada; vLLM, llama.cpp y Ollama no están indicados para este modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; el entrenamiento completo requirió 47 minutos en Apple M5.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (40,9 M de parámetros, ~164 MB de pesos) y ~0,5 GB de pico con activaciones y tokenizer; en bf16/fp16, ~82 MB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; no requiere A100 ni H100. Funciona en CPU sin problema.
+- Cabe en cualquier GPU de consumo (RTX 3050, GTX 1650, RTX 4090) e incluso en dispositivos de borde; el autor entrenó en una Apple M5 con MPS.
+- Opciones de despliegue: transformers (referencia), text-embeddings-inference (tag del repo), ONNX Runtime y llama.cpp no aplican (no es un modelo generativo); para servicio HTTP se puede envolver en FastAPI o usar TGI si se adapta la cabeza de clasificación.
+- Latencia y throughput: no se publican cifras; por el tamaño (40,9 M de parámetros y 128 tokens de entrada) se espera latencia de milisegundos en CPU moderna y throughput de miles de frases por segundo en GPU.
+- Requisito operativo: normalizar la entrada y aplicar el umbral 0,395; no usar el pipeline por defecto con argmax.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| phelipescript/ddsd-ptbr-debertinha | 40,9M | 128 tokens | Clasificación DDSD (pt-BR) | MIT | Hugging Face |
-| phelipescript/ddsd-ptbr-bertimbau | no disponible | no disponible | Clasificación DDSD (pt-BR), opción por defecto del sistema del TCC | no disponible | Hugging Face |
-| sagui-nlp/debertinha-ptbr-xsmall | 40M | no disponible | Modelo base DeBERTa-v2 preentrenado (pt-BR) | no disponible | Hugging Face |
-| BERTimbau-Large | no disponible | no disponible | Encoder preentrenado (pt-BR); superado por DeBERTinha en dos tareas según el repositorio de DeBERTinha | no disponible | Hugging Face |
+| `phelipescript/ddsd-ptbr-debertinha` | 40,9 M | 128 tokens | DDSD binaria en pt-BR | MIT | Hugging Face, 77 descargas |
+| `phelipescript/ddsd-ptbr-bertimbau` | no disponible en la información | no disponible | DDSD binaria en pt-BR (clasificador por defecto del sistema del TCC) | no disponible | Hugging Face |
+| `sagui-nlp/debertinha-ptbr-xsmall` | 40,9 M | no disponible | Modelo base de lenguaje en pt-BR | no disponible | Hugging Face |
 
-No se dispone de comparativas de rendimiento DDSD frente a alternativas acústicas o multimodales en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada; la comparación directa con DeBERTinha sin corrección de sesgo se recoge en la sección de benchmarks (41,4 % y 23 % de falsas activaciones frente a 5,1 % y 5,9 %).
 
 ## Limitaciones y advertencias
 
-- El modelo solo clasifica texto ya transcrito; no procesa audio directamente ni sustituye a un detector de voz o a un ASR.
-- Requiere replicar exactamente la normalización del entrenamiento (sin acentos, minúsculas, puntuación y símbolos convertidos en espacios); usarlo con texto sin normalizar degrada los resultados.
-- Es imprescindible decidir con el umbral `config.decision_threshold` (0,395) y no con argmax: el `pipeline("text-classification")` de transformers aplica argmax (equivalente a umbral 0,5) y produciría decisiones distintas a las calibradas.
-- Longitud máxima de 128 tokens; las locuciones más largas se truncan y pueden perder información relevante.
-- Entrenado y evaluado sobre un corpus sintético; aunque se reportan métricas sobre conversación real (CORAA, NURC-SP), persisten falsas activaciones en torno al 5-6% en esos corpus.
-- Riesgo de sesgo por el proceso de generación sintética del corpus y por la composición del mismo; no se documentan análisis de sesgos demográficos o dialectales.
-- Riesgo de alucinación no aplica en sentido generativo (es un clasificador), pero sí de errores de clasificación en dominios alejados del corpus de entrenamiento.
-- Solo portugués de Brasil; no se ha validado en otras variantes del portugués ni en otros idiomas.
-- Licencia MIT, que permite uso comercial, pero el modelo se distribuye como parte de un trabajo académico sin garantías de soporte ni mantenimiento.
-- No se han publicado datos de latencia ni throughput en producción.
+- Entrenado sobre corpus sintético: aunque se corrige el sesgo de longitud, el dominio real puede diferir del sintético; las cifras de test interno (97,70 %) no equivalen a rendimiento en producción.
+- Sesgo de idioma: solo portugués brasileño; no se reporta comportamiento en portugués europeo ni en otras lenguas.
+- Sesgo de normalización: el modelo fue entrenado con texto normalizado (sin acentos, minúsculas, sin puntuación); usarlo con texto crudo degrada el rendimiento de forma no cuantificada.
+- Umbral crítico: usar argmax (0,5) en lugar de 0,395 cambia el punto de operación y puede aumentar falsas activaciones; el pipeline por defecto de transformers no aplica el umbral correcto.
+- Riesgo de alucinación no aplica (no genera texto), pero sí de clasificación errónea en frases ambiguas o muy cortas.
+- Falsas activaciones residuales del 5,1-5,9 % sobre conversación real: en un asistente sin palabra de activación, esto implica activaciones no deseadas que deben gestionarse con confirmación o contexto.
+- Ventana de 128 tokens: frases más largas se truncan, lo que puede perder la parte final de la petición.
+- Licencia MIT: permite uso comercial, pero el modelo base `sagui-nlp/debertinha-ptbr-xsmall` tiene su propia licencia que debe verificarse antes de producción.
+- Sin mantenimiento declarado ni métricas en otros corpus; 77 descargas y 0 likes indican adopción muy baja.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/phelipescript/ddsd-ptbr-debertinha
 - Corpus de entrenamiento: https://huggingface.co/datasets/phelipescript/ddsd-ptbr-corpus
-- Modelo base DeBERTinha XSmall: https://huggingface.co/sagui-nlp/debertinha-ptbr-xsmall
-- Repositorio GitHub de DeBERTinha: https://github.com/sagui-nlp/DeBERTinha
-- Modelo alternativo del mismo autor (opción por defecto del sistema): https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau
+- Modelo base: https://huggingface.co/sagui-nlp/debertinha-ptbr-xsmall
+- Clasificador por defecto del sistema del TCC: https://huggingface.co/phelipescript/ddsd-ptbr-bertimbau
+- Métricas de entrenamiento: https://huggingface.co/phelipescript/ddsd-ptbr-debertinha/blob/main/treinamento.json

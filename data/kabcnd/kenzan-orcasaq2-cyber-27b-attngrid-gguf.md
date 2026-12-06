@@ -2,91 +2,84 @@
 
 ## Resumen
 
-Kenzan-OrcaSAQ2-Cyber-27B-AttnGrid-GGUF es una cuantización GGUF del modelo OrcaSAQ-2-Cyber-27B-Uncensored, publicada por el usuario kabcnd en Hugging Face. El modelo base deriva a su vez de orcarouter/Qwen3.8-27B-Uncensored, una variante sin censura de la familia Qwen de Alibaba, especializada en tareas de ciberseguridad. Con 27.320.697.856 parámetros totales (aproximadamente 27,3 mil millones), se posiciona en la gama de modelos de tamaño medio-grande orientados a despliegue local.
+Kenzan-OrcaSAQ2-Cyber-27B-AttnGrid-GGUF es una cuantizacion GGUF de un modelo de lenguaje de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) derivado de la familia Qwen3.8 y afinado por orcarouter bajo la denominacion OrcaSAQ-2-Cyber-27B-Uncensored. El autor de esta publicacion, kabcnd, distribuye los pesos en formato GGUF con cuantizacion IQ2_XXS e imatrix, optimizados explicitamente para Apple Silicon de 16 GB de memoria unificada, como el Mac mini M6. La ficha se publica bajo licencia Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
 
-La particularidad de esta publicación es la combinación de dos técnicas: por un lado, una cuantización agresiva IQ2_XXS con imatrix (matriz de importancia) que reduce el peso del repositorio a 11,7 GB; por otro, la integración de "AttnGrid" y "PinGrid", mecanismos propietarios del autor que, según los tags, están optimizados para Apple Silicon y para un supuesto Mac Mini M6 con 16 GB de memoria unificada. El objetivo declarado es ejecutar un modelo de 27B en hardware de consumo con memoria limitada.
+El modelo se posiciona como una variante sin censura orientada a ciberseguridad, con soporte para ingles, ruso y chino. La etiqueta AttnGrid o Pingrid sugiere una modificacion del mecanismo de atencion respecto al transformer denso convencional, si bien la informacion publica disponible no detalla la implementacion tecnica exacta. El contexto maximo, la composicion del dataset de entrenamiento y los detalles de alineacion no estan documentados en la informacion proporcionada.
 
-El modelo está etiquetado como "uncensored" y orientado a ciberseguridad, lo que implica que no incorpora los filtros de seguridad habituales de los modelos comerciales. Soporta inglés, ruso y chino, y se distribuye bajo licencia Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. La información técnica publicada es escasa: no hay pipeline declarado, ni benchmarks, ni documentación detallada sobre el entrenamiento.
+La relevancia actual del modelo radica en su enfoque de despliegue en hardware de consumo: una cuantizacion de 2 bits con imatrix que permite ejecutar un modelo de 27B en equipos Apple Silicon con 16 GB de memoria unificada, un escenario historicamente reservado a modelos de 7B-8B. Esto lo hace interesante para investigadores que necesiten ejecutar localmente tareas de analisis de seguridad o generacion de texto tecnico sin infraestructura GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles no disponibles) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer derivado de Qwen3.8 con modificacion de atencion (AttnGrid/Pingrid, no detallada) |
+| Parametros totales | 27.320.697.856 (27,3B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS con imatrix (GGUF); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | IQ2_XXS con imatrix (GGUF) |
 | Idiomas soportados | en, ru, zh |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer derivado de la familia Qwen3.8, según los tags del repositorio (qwen35, qwen3.8). El modelo base orcarouter/Qwen3.8-27B-Uncensored es una variante "sin censura" del modelo Qwen original, presumiblemente con ajuste fino adicional para eliminar rechazos de seguridad y especializarlo en ciberseguridad. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+El modelo base es orcarouter/Qwen3.8-27B-Uncensored, un fine-tune de la familia Qwen3.8, posteriormente convertido a GGUF y cuantizado por kabcnd con la tecnica IQ2_XXS e imatrix. La etiqueta AttnGrid/Pingrid apunta a una variante del mecanismo de atencion, pero la informacion disponible no especifica en que consiste dicha modificacion ni como afecta al coste computacional o a la longitud de contexto efectiva. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similares en el modelo original.
 
-La innovación técnica declarada en esta publicación es la combinación de "AttnGrid" y "PinGrid", mecanismos propietarios del autor kabcnd que no están documentados en la información disponible. Los tags sugieren una optimización específica para Apple Silicon (apple-silicon, mac-mini-m6, 16gb), lo que apunta a técnicas de gestión de memoria y atención adaptadas a memoria unificada. La cuantización IQ2_XXS con imatrix es una técnica estándar de llama.cpp que usa una matriz de importancia para preservar los pesos más relevantes en cuantizaciones muy agresivas (2 bits por peso aproximadamente). No hay información sobre decodificación especulativa, atención lineal u otras innovaciones.
+La innovacion tecnica destacable es la propia cuantizacion: IQ2_XXS es un esquema de cuantizacion de aproximadamente 2 bits por peso que, combinado con una matriz de importancia (imatrix), preserva las capas y tensores mas sensibles para mantener la calidad en un rango de 2 bits. El resultado es un repositorio de 11,7 GB que permite cargar un modelo de 27B en sistemas con 16 GB de memoria unificada, a costa de una degradacion de calidad respecto a cuantizaciones de 4 u 8 bits.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag "conversational").
-- Especialización en ciberseguridad (según el nombre del modelo base: Cyber).
-- Modelo "uncensored": no aplica filtros de rechazo típicos de modelos comerciales.
-- Capacidades multilingües limitadas a inglés, ruso y chino.
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que sugiere integración con APIs tipo OpenAI.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades de visión o audio: no disponible en la información.
+- Generacion de texto conversacional multi-turno en ingles, ruso y chino.
+- Enfoque declarado en ciberseguridad y contenido sin censura (uncensored), orientado a tareas de analisis tecnico y generacion de texto especializado.
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen3.8, aunque sin datos de benchmark que lo confirmen en esta cuantizacion.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
+- Capacidades multilingues limitadas a en, ru y zh segun los tags del repositorio.
 
 ## Casos de uso
 
-- Análisis de vulnerabilidades y asistencia en auditorías de seguridad: el modelo, especializado en ciberseguridad y sin filtros de censura, puede analizar código y configuraciones en busca de debilidades sin rechazar peticiones legítimas de pentesting, siempre que se use en entornos controlados y con autorización.
-- Despliegue local en Apple Silicon con memoria limitada: gracias a la cuantización IQ2_XXS (11,7 GB) y a los mecanismos AttnGrid/PinGrid, está pensado para ejecutarse en un Mac Mini con 16 GB de memoria unificada, lo que permite inferencia privada sin conexión a la nube.
-- Investigación en seguridad ofensiva y defensiva: útil para equipos de red team y blue team que necesitan un asistente que no bloquee consultas sobre exploits, malware o técnicas de ataque, en un entorno aislado.
-- Generación de informes técnicos de seguridad: puede redactar documentación sobre hallazgos, vectores de ataque y mitigaciones en inglés, ruso o chino, útil para equipos internacionales.
-- Procesamiento de texto en ruso y chino para inteligencia de amenazas: permite analizar fuentes en estos idiomas (foros, informes) sin depender de traducción externa.
-- Prototipado de asistentes conversacionales sin restricciones: para investigación sobre alineación, evaluación de sesgos o estudios sobre comportamiento de modelos sin censura, en entornos académicos controlados.
-- Integración en pipelines de análisis de logs y tráfico: mediante endpoints compatibles, puede conectarse a herramientas de SIEM o SOAR para resumir alertas y sugerir respuestas, aunque la falta de datos de contexto y benchmarks limita su validación en producción.
+- Analisis de seguridad local en Apple Silicon: ejecutar el modelo en un Mac mini M6 con 16 GB para tareas de triaje de alertas y redaccion de informes tecnicos, aprovechando la cuantizacion IQ2_XXS que cabe en memoria unificada.
+- Investigacion en modelos sin censura: estudiar el comportamiento de un fine-tune uncensored sobre Qwen3.8 en entornos controlados, comparando respuestas con variantes alineadas.
+- Generacion de documentacion tecnica multilingue: producir textos en ingles, ruso y chino sobre temas de seguridad a partir de notas breves, gracias al soporte trilingue declarado.
+- Prototipado de asistentes conversacionales sin GPU dedicada: desplegar un chatbot local en equipos de desarrollo con Apple Silicon para pruebas de concepto antes de migrar a infraestructura mayor.
+- Analisis de codigo y revision de configuraciones: usar el modelo para revisar fragmentos de codigo o ficheros de configuracion en busca de patrones inseguros, aunque la cuantizacion de 2 bits puede degradar la precision en tareas de codigo.
+- Educacion y formacion en ciberseguridad: generar escenarios y explicaciones tecnicas en un entorno offline, sin dependencia de APIs externas, lo que resulta util para laboratorios aislados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF ocupa 11,7 GB, por lo que se necesita al menos 12-16 GB de memoria (unificada o VRAM) para cargar el modelo IQ2_XXS con contexto moderado.
-- GPU recomendadas: no hay datos oficiales. Por tamaño, cabría en GPUs con 16 GB o más (RTX 4060 Ti 16GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, A100, H100), aunque la cuantización de 2 bits degrada la calidad.
-- Cabe en consumer GPU: sí, en GPUs con 16 GB o más; también en Apple Silicon con 16 GB de memoria unificada (Mac Mini M6 según los tags, aunque este modelo de Mac no está confirmado por Apple en la información disponible).
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (si se importa el GGUF), y potencialmente servidores compatibles con endpoints OpenAI (tag endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput estimados: no disponibles.
+- VRAM o memoria unificada estimada: aproximadamente 11,7 GB para los pesos en IQ2_XXS, mas overhead de contexto y cache KV; encaja en sistemas de 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon con 16 GB o mas (Mac mini M6, MacBook Pro M-series); en el ecosistema NVIDIA, tarjetas con 16 GB o mas como RTX 4080, RTX 4090 o A100.
+- Cabe en GPU de consumo: si, en RTX 4080/4090 (16-24 GB) y en Apple Silicon de 16 GB.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; los tags indican compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kenzan-OrcaSAQ2-Cyber-27B-AttnGrid-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF (IQ2_XXS) | Uncensored, ciberseguridad, optimizado Apple Silicon |
-| OrcaSAQ-2-Cyber-27B-Uncensored-GGUF (base) | 27,3B | no disponible | no disponible | GGUF | Modelo base directo, sin AttnGrid |
-| Qwen3.8-27B-Uncensored (base raíz) | 27B | no disponible | no disponible | no disponible | Variante sin censura de Qwen |
-| Qwen2.5-32B-Instruct | 32,5B | 128K (típico en Qwen2.5) | Apache 2.0 | safetensors, GGUF | Modelo comercial con censura, benchmarks públicos |
+| Kenzan-OrcaSAQ2-Cyber-27B-AttnGrid-GGUF | 27,3B | no disponible | IQ2_XXS GGUF | Apache 2.0 | Gated en Hugging Face |
+| orcarouter/Qwen3.8-27B-Uncensored (base) | 27B aprox. | no disponible | safetensors/GGUF | no disponible | no disponible |
+| Qwen3.8 estandar (referencia de familia) | no disponible | no disponible | multiples | no disponible | no disponible |
 
-La comparación con Qwen2.5-32B-Instruct es orientativa por tamaño similar, pero no se dispone de datos de rendimiento del modelo evaluado para establecer una comparación cuantitativa.
+La comparativa con alternativas concretas no puede completarse con la informacion disponible; los modelos de la misma categoria (27B uncensored en GGUF) no estan documentados en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": no incorpora filtros de seguridad, por lo que puede generar contenido dañino, ilegal o peligroso. Su uso en producción requiere supervisión humana y políticas de uso estrictas.
-- Especializado en ciberseguridad: riesgo de uso dual (ofensivo/defensivo); debe restringirse a entornos autorizados.
-- Cuantización IQ2_XXS: al ser una cuantización de ~2 bits, la calidad y coherencia del modelo se degradan significativamente respecto al modelo original en precisión completa. No es adecuado para tareas que requieran alta fidelidad.
-- Idiomas limitados a inglés, ruso y chino; no se garantiza un rendimiento aceptable en castellano.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento, lo que impide validar su calidad frente a alternativas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado o en investigación.
-- Documentación técnica mínima: se desconoce la longitud de contexto, los datos de entrenamiento y los detalles de AttnGrid/PinGrid, lo que dificulta la reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero el carácter "uncensored" puede entrar en conflicto con legislaciones sobre contenido dañino; el usuario asume la responsabilidad legal.
-- Riesgo de alucinación: no evaluado; en modelos sin censura y cuantizados agresivamente, la tasa de alucinación suele ser mayor.
-- Fecha de creación futura (2026-11-16): dato anómalo que sugiere posible error en los metadatos o publicación programada; conviene verificar la integridad del repositorio.
+- La cuantizacion IQ2_XXS introduce degradacion de calidad notable respecto al modelo original en precision completa; no es adecuada para tareas que requieran alta fidelidad, como generacion de codigo critico o matematicas complejas.
+- El modelo es uncensored: puede generar contenido sensible o inapropiado sin filtros, lo que exige supervision humana y politicas de uso claras en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible, pero heredados del dataset de entrenamiento del modelo base.
+- Riesgo de alucinacion: presente como en cualquier LLM, y potencialmente agravado por la cuantizacion agresiva.
+- Cobertura idiomatica limitada a ingles, ruso y chino; el castellano no esta declarado como idioma soportado.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas en pipelines.
+- Licencia Apache 2.0 declarada, pero conviene verificar las condiciones del modelo base (orcarouter) antes de uso comercial, ya que la cadena de licencias puede imponer restricciones adicionales.
+- La modificacion AttnGrid/Pingrid no esta documentada, lo que dificulta evaluar su impacto en el rendimiento o en la compatibilidad con runtimes estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kabcnd/Kenzan-OrcaSAQ2-Cyber-27B-AttnGrid-GGUF
-- Modelo base: https://huggingface.co/orcarouter/OrcaSAQ-2-Cyber-27B-Uncensored-GGUF
-- Modelo base raíz: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
-- Paper, blog, repositorio o demo: no disponible
+- Repositorio Hugging Face: https://huggingface.co/kabcnd/Kenzan-OrcaSAQ2-Cyber-27B-AttnGrid-GGUF
+- Modelo base (GGUF): https://huggingface.co/orcarouter/OrcaSAQ-2-Cyber-27B-Uncensored-GGUF
+- Modelo base original: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored

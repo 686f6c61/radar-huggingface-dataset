@@ -2,118 +2,121 @@
 
 ## Resumen
 
-Dihya-22M es un modelo de identificacion de idioma (language identification) de 22,0 millones de parametros (21.999.616 publicados) desarrollado por el usuario agbalu. Su tarea es clasificar texto entre 22 clases que cubren el continuo dialectal bereber (amazigh) en escrituras latina y neo-tifinagh, los dialectos arabes del norte de Africa (dariya argelina y marroqui) en escritura arabe y en arabizi latino, arabe estandar moderno y lenguas mundiales principales. Es la evolucion del checkpoint anterior Dihya-5M, del mismo autor.
+Dihya-22M es un modelo de identificación de lengua (language identification) de 21.999.616 parámetros publicado por el usuario agbalu en Hugging Face. Se trata de un Conv-Transformer a nivel de byte que clasifica texto en veintidós clases que cubren el continuo dialectal bereber (amazigh) en escritura latina y neo-tifinag, los dialectos árabes del norte de África en escritura árabe y en arabizi latino, el árabe estándar moderno y varias lenguas internacionales. Es la evolución del checkpoint anterior Dihya-5M, del que amplía el inventario de siete a veintidós clases.
 
-El modelo aborda un problema estructural: los identificadores de idioma de proposito general (GlotLID, NLLB `lid218e`) colapsan las variedades bereberes hermanas en kabyle, lo que contamina silenciosamente corpus web y paralelos. Dihya-22M amplia el inventario de 7 a 22 clases, anade neo-tifinagh, dariya argelina y marroqui y arabizi, y mejora la precision en kabyle de 0,626 a 0,900 sin sacrificar recall.
+El problema que aborda es estructural: los identificadores de lengua de amplia cobertura, como `lid218e` de NLLB o GlotLID, colapsan las variedades bereberes hermanas en kabyle, lo que contamina silenciosamente los corpus web y paralelos que se filtran con esas etiquetas. Dihya-22M reduce drásticamente esa fuga: la confusión de tamazight del Atlas central hacia kabyle baja del 16,0 % al 2,58 %, y la de tamasheq del 7,3 % al 0,16 %. Sobre un conjunto de test estratificado de 14.247 frases alcanza un 91,90 % de accuracy y un 0,9180 de macro-F1 sobre las veintidós clases.
 
-La arquitectura es un Conv-Transformer byte-level (sin tokenizador subword) y el modelo se distribuye con pesos en safetensors bajo licencia Apache 2.0. Ademas incorpora prediccion conformal (split-conformal con cuantil q=0,9526 a cobertura nominal del 99,0%), de modo que puede devolver un conjunto de etiquetas cuando el texto es ambiguo en el continuo dialectal.
+El modelo incorpora además predicción conformal con un cuantil de 0,9526 a una cobertura nominal del 99,0 %, de modo que puede devolver un conjunto de etiquetas en lugar de una sola cuando el texto cae sobre el continuo y carece de marcadores distintivos. Está publicado bajo licencia Apache 2.0 y se distribuye en formato safetensors para la librería transformers.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conv-Transformer byte-level (convolucional + transformer, sin tokenizador subword) |
-| Parametros totales | 21.999.616 (22,0 M) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Conv-Transformer a nivel de byte (byte-level) |
+| Parámetros totales | 21.999.616 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kab, shi, rif, taq, tzm, shy, mzb, arq, ary, ara, fra, eng, spa, zho (22 clases; 13 variedades amazigh en latin y tifinagh) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | kab, shi, rif, taq, tzm, shy, mzb, arq, ary, ara, fra, eng, spa, zho (22 clases, 5 sistemas de escritura) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Dihya-22M es un Conv-Transformer byte-level: opera directamente sobre bytes en lugar de tokens subword, lo que le permite cubrir de forma nativa cinco escrituras distintas (latina, neo-tifinagh, arabe, arabizi con digitos latinos y alfabetos de lenguas mundiales) sin un vocabulario especifico. El modelo cuenta con 21.999.616 parametros y se presenta como una actualizacion de Dihya-5M, del que hereda el diseno pero amplia el inventario de clases de 7 a 22.
+Dihya-22M es un Conv-Transformer a nivel de byte, es decir, opera directamente sobre bytes en lugar de sobre tokens de un vocabulario subword. Esta decisión es coherente con el problema: permite cubrir sin fragmentación el alfabeto latino, el neo-tifinag, la escritura árabe y el arabizi latino dentro de un mismo espacio de entrada, algo que un tokenizador subword entrenado en corpus de altos recursos penalizaría. El modelo tiene 21.999.616 parámetros publicados y una arquitectura convolutional combinada con atención, según la descripción de la model card.
 
-El conjunto de entrenamiento consta de 113.974 frases de entrenamiento y 7.145 de desarrollo, segun los datos de la model card. La evaluacion se realiza sobre un conjunto held-out estratificado de 14.247 frases distribuidas en 36 celdas de (idioma, dominio), completamente disjunto de entrenamiento y desarrollo. La innovacion destacable es la incorporacion de prediccion conformal: un cuantil split-conformal (q=0,9526 a cobertura nominal del 99,0%, con cobertura empirica del 98,28%) permite devolver un conjunto de etiquetas en lugar de una sola cuando el texto carece de marcadores distintivos. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
+El entrenamiento se realizó sobre un conjunto de 113.974 frases de entrenamiento y 7.145 de desarrollo, con un conjunto de test de 14.247 frases repartidas en 36 celdas de `(lengua, dominio)`, completamente disjunto de train y dev. La model card no detalla la composición exacta del dataset ni si hubo etapas de RLHF o DPO, algo esperable en un modelo de clasificación. La innovación técnica destacable es la capa de predicción conformal: se calcula un cuantil de conformal split de 0,9526 a una cobertura nominal del 99,0 %, que alcanza una cobertura empírica del 98,28 %, permitiendo devolver conjuntos de etiquetas con garantía estadística cuando la evidencia lingüística es ambigua.
 
 ## Capacidades
 
-- Identificacion de idioma y dialecto sobre 22 clases en cinco escrituras: latina, neo-tifinagh, arabe, arabizi y alfabetos de lenguas mundiales.
-- Discriminacion dentro del continuo dialectal bereber: kabyle (kab), shawiya (shy), tarifit (rif), tashelhit (shi), tamasheq (taq), tamazight del Atlas Central (tzm), tumzabt (mzb) y amazigh marroqui.
-- Distincion de dariya argelina (arq) y marroqui (ary) en escritura arabe y en arabizi latino.
-- Clasificacion de arabe estandar moderno (ara) y de lenguas mundiales: frances (fra), ingles (eng), espanol (spa) y chino (zho).
-- Manejo nativo de multiples escrituras sin tokenizador subword, gracias a la entrada byte-level.
-- Prediccion conformal: devuelve conjuntos de etiquetas con cobertura calibrada cuando el texto es ambiguo.
-- Tarea de feature extraction (etiqueta `feature-extraction` en Hugging Face) ademas de clasificacion.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo).
-- Capacidades multilingues: si, 14 codigos de idioma declarados y 22 clases de clasificacion.
+- Identificación de lengua y dialecto en veintidós clases sobre cinco sistemas de escritura.
+- Cobertura de trece variedades amazigh, incluyendo kabyle, shawiya, tarifit, tashelhit, tamazight del Atlas central, tamasheq y tumzabt, tanto en latín como en neo-tifinag.
+- Distinción entre dariya argelina (`arq`) y marroquí (`ary`), y detección de arabizi latino.
+- Clasificación de árabe estándar moderno y de lenguas internacionales (francés, inglés, español, chino).
+- Predicción conformal: devuelve un conjunto de etiquetas con cobertura garantizada en lugar de una única clase cuando el texto es ambiguo.
+- Extracción de características (`feature-extraction`) además de la clasificación.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Filtrado y limpieza de corpus multilingues: usar el modelo como filtro de idioma en pipelines de recoleccion de datos web para separar variedades bereberes y evitar que texto shawiya, tarifit o tamazight se etiquete erroneamente como kabyle, problema que afecta al 91,3% de shawiya y al 80,7% de tarifit con NLLB `lid218e`.
-- Construccion de corpus paralelos y de entrenamiento para modelos de traduccion: clasificar pares de frases por variedad dialectal antes de alinear, reduciendo la contaminacion silenciosa que introducen los identificadores de proposito general.
-- Enrutamiento de contenido en plataformas de contenido norteafricano: detectar si un texto esta en dariya argelina, marroqui o arabizi para dirigirlo al modulo de moderacion o de respuesta adecuado.
-- Investigacion linguistica y sociolinguistica: cuantificar la presencia relativa de cada variedad amazigh en un corpus y estudiar la mezcla de escrituras latina y tifinagh.
-- Preprocesamiento para TTS y ASR de lenguas de bajos recursos: etiquetar el idioma antes de enviar el texto al modelo acustico correspondiente, con especial utilidad en variedades sin identificadores publicos.
-- Anotacion asistida con abstenccion: gracias a la prediccion conformal, el modelo puede devolver un conjunto de etiquetas en textos ambiguos y derivar esos casos a revision humana en lugar de forzar una etiqueta incorrecta.
-- Deteccion de arabizi en redes sociales: identificar texto arabe escrito con digitos latinos, una variedad que GlotLID y `lid218e` no distinguen.
+- Filtrado de corpus multilingües para entrenamiento: el modelo etiqueta frases bereberes y árabes del norte de África antes de incluirlas en un dataset, evitando la contaminación que producen los identificadores de amplia cobertura al etiquetar erróneamente shawiya o tarifit como kabyle.
+- Construcción de corpus paralelos por variedad: al distinguir trece variedades amazigh en dos escrituras, permite separar pares de traducción por dialecto en lugar de agregarlos bajo una etiqueta genérica de "bereber".
+- Enrutamiento lingüístico en aplicaciones de atención al cliente: un sistema que recibe texto en dariya argelina, marroquí o arabizi puede derivar la conversación al modelo o al agente adecuado según la variedad detectada.
+- Análisis sociolingüístico y estudios de vitalidad: la clasificación por dialecto y escritura permite medir la presencia relativa de cada variedad en un corpus de redes sociales o prensa digital.
+- Normalización de metadatos en bibliotecas digitales y archivos: asignar etiquetas de lengua y escritura a documentos históricos en tifinag o en árabe dialectal.
+- Moderación y análisis de contenido en plataformas regionales: detectar la variedad lingüística de los mensajes para aplicar políticas o recursos de revisión específicos por comunidad.
+- Preprocesamiento para pipelines de OCR o ASR: etiquetar la lengua de un fragmento antes de pasarlo al modelo de reconocimiento correspondiente, dado que las variedades bereberes requieren modelos distintos de los del árabe estándar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente) sobre el conjunto held-out de 14.247 frases en 36 celdas de (idioma, dominio):
+Resultados declarados por el autor en el model-index y en la model card (no verificados de forma independiente). Conjunto de test: 14.247 frases en 36 celdas de `(lengua, dominio)`.
 
-| Sistema | Precision | Clases que puede nombrar | Cobertura amazigh | Dariya y arabizi |
+| Sistema | Accuracy | Clases que puede nombrar | Cobertura amazigh | Darija y arabizi |
 |---|---|---|---|---|
-| Dihya-22M | 91,90% | 22 de 22 | 13 variedades (latin y tifinagh) | arq, ary, arabizi |
-| Dihya-5M | 85,52% | 7 de 22 | 6 variedades (solo latin) | ninguna |
-| GlotLID | 41,78% | 3 de 22 | 3 variedades (solo latin) | conflacionadas / sin arabizi |
-| NLLB `lid218e` | 28,33% | 2 de 22 | 2 variedades (solo latin) | conflacionadas / sin arabizi |
+| Dihya-22M | 91,90 % | 22 de 22 | 13 variedades (latín y tifinag) | `arq`, `ary`, arabizi |
+| Dihya-5M | 85,52 % | 7 de 22 | 6 variedades (solo latín) | ninguna |
+| GlotLID | 41,78 % | 3 de 22 | 3 variedades (solo latín) | conflacionadas / sin arabizi |
+| NLLB `lid218e` | 28,33 % | 2 de 22 | 2 variedades (solo latín) | conflacionadas / sin arabizi |
 
-Metricas globales declaradas: accuracy 0,919 y macro-F1 0,918 sobre 22 clases. Todas las clases alcanzan un recall de al menos 71,4%; el peor recall por grupo es del 63,33% en la celda mas escasa de shawiya.
+Métricas globales declaradas: accuracy 0,919 y macro-F1 0,918 sobre las veintidós clases. Todas las clases alcanzan un recall de al menos el 71,4 %, y el peor recall por grupo es del 63,33 % en la celda más escasa de shawiya.
 
-Fuga de texto hermano hacia la etiqueta kabyle (metrica clave para filtros downstream):
+Fuga de variedades hermanas hacia la etiqueta kabyle (porcentaje de texto etiquetado erróneamente como kabyle):
 
-| Idioma real | Escritura | Dihya-22M | Dihya-5M | GlotLID | `lid218e` |
+| Lengua real | Escritura | Dihya-22M | Dihya-5M | GlotLID | `lid218e` |
 |---|---|---|---|---|---|
-| Tashelhit | Latin | 1,38% | 2,0% | 17,3% | 79,3% |
-| Tarifit | Latin | 1,38% | 6,7% | 90,0% | 80,7% |
-| Tumzabt | Latin | 1,88% | no disponible | no disponible | no disponible |
-| Tamazight del Atlas Central | Latin | 2,58% | 16,0% | 66,7% | 73,3% |
-| Shawiya | Latin | 21,43% | 19,3% | 96,0% | 91,3% |
-| Tamasheq | Latin | 0,16% | 7,3% | 0,0% | 6,7% |
-| Tashelhit | Tifinagh | 0,50% | no disponible | no disponible | no disponible |
-| Tamazight del Atlas Central | Tifinagh | 0,00% | no disponible | no disponible | no disponible |
-| Tarifit | Tifinagh | 0,00% | no disponible | no disponible | no disponible |
-| Marroqui estandar | Tifinagh | 2,12% | no disponible | no disponible | no disponible |
-| Tamasheq | Tifinagh | 0,00% | no disponible | no disponible | no disponible |
+| Tashelhit | Latín | 1,38 % | 2,0 % | 17,3 % | 79,3 % |
+| Tarifit | Latín | 1,38 % | 6,7 % | 90,0 % | 80,7 % |
+| Tumzabt | Latín | 1,88 % | no disponible | no disponible | no disponible |
+| Tamazight del Atlas central | Latín | 2,58 % | 16,0 % | 66,7 % | 73,3 % |
+| Shawiya | Latín | 21,43 % | 19,3 % | 96,0 % | 91,3 % |
+| Tamasheq | Latín | 0,16 % | 7,3 % | 0,0 % | 6,7 % |
+| Tashelhit | Tifinag | 0,50 % | no disponible | no disponible | no disponible |
+| Tamazight del Atlas central | Tifinag | 0,00 % | no disponible | no disponible | no disponible |
+| Tarifit | Tifinag | 0,00 % | no disponible | no disponible | no disponible |
+| Tamazight estándar marroquí | Tifinag | 2,12 % | no disponible | no disponible | no disponible |
+| Tamasheq | Tifinag | 0,00 % | no disponible | no disponible | no disponible |
 
-Resultados por clase disponibles parcialmente en la model card: `kab_Latn` (800 muestras, precision 0,900, recall 0,925, F1 0,912), `kab_Tfng` (800 muestras, precision 0,971, recall 0,879, F1 0,923) y `shy_Latn` (98 muestras, precision 0,86). El resto de la tabla por clase no esta disponible en la informacion proporcionada.
+Métricas por clase declaradas para las clases con datos completos en la información disponible:
+
+| Etiqueta | Lengua / dialecto | Escritura | Soporte | Precisión | Recall | F1 |
+|---|---|---|---|---|---|---|
+| `kab_Latn` | Kabyle | Latín | 800 | 0,900 | 0,925 | 0,912 |
+| `kab_Tfng` | Kabyle | Neo-tifinag | 800 | 0,971 | 0,879 | 0,923 |
+| `shy_Latn` | Shawiya | Latín | 98 | 0,86 | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 22,0 M de parametros, los pesos en precision completa (fp32) ocupan aproximadamente 88 MB; en fp16 unos 44 MB. La VRAM total depende del tamaño de lote y de la longitud de secuencia, pero es del orden de cientos de MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090, etc.); tambien es viable en CPU. Para lotes grandes, A100 o H100 no son necesarias pero ofrecen mayor throughput.
-- Cabe holgadamente en GPU consumer: si, en cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers (libreria declarada), con posible exportacion a ONNX; vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible, y al no ser un modelo generativo su encaje en esos servidores es limitado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: con 21.999.616 parámetros en precisión de 32 bits, los pesos ocupan aproximadamente 88 MB; en float16, unos 44 MB; en int8, unos 22 MB. El repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas con 4 GB o más de VRAM, e incluso puede ejecutarse en CPU para lotes moderados.
+- Cabe en GPU consumer: sí, en cualquier RTX de la serie 20 o superior y en GPUs integradas con suficiente memoria del sistema.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (la model card declara `custom_code`), y exportación a ONNX o a formatos de inferencia ligeros para CPU.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en CPU y muy alto en GPU para clasificación por lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Clases | Escrituras | Precision (held-out del autor) | Licencia |
-|---|---|---|---|---|---|
-| Dihya-22M | 22,0 M | 22 | 5 | 91,90% | Apache 2.0 |
-| Dihya-5M | no disponible (checkpoint previo del mismo autor) | 7 | Latin | 85,52% | no disponible |
-| GlotLID | no disponible | 3 de 22 en este conjunto | Latin | 41,78% | no disponible |
-| NLLB `lid218e` | no disponible | 2 de 22 en este conjunto | Latin | 28,33% | no disponible |
+| Modelo | Parámetros | Clases | Contexto | Accuracy declarada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Dihya-22M | 21.999.616 | 22 | no disponible | 91,90 % | Apache 2.0 | Hugging Face |
+| Dihya-5M | no disponible | 7 | no disponible | 85,52 % | no disponible | Hugging Face |
+| GlotLID | no disponible | 3 (en este test) | no disponible | 41,78 % | no disponible | público |
+| NLLB `lid218e` | no disponible | 2 (en este test) | no disponible | 28,33 % | no disponible | integrado en NLLB |
 
-La comparacion se limita a los sistemas evaluados en la model card; no se dispone de datos de otros identificadores de idioma especializados en lenguas de bajos recursos en la informacion proporcionada.
+La comparación se limita a los sistemas evaluados por el autor en el mismo test; no se dispone de datos de otros identificadores de lengua especializados en bereber para ampliar la tabla.
 
 ## Limitaciones y advertencias
 
-- Shawiya en escritura latina sigue siendo el punto debil: recall del 63,33% en la celda mas escasa y una fuga del 21,43% hacia kabyle, la mas alta del modelo.
-- Los textos cortos sin marcadores dialectales distintivos son genuinamente ambiguos en el continuo bereber; el modelo lo mitiga devolviendo conjuntos de etiquetas via prediccion conformal, pero no elimina la ambiguedad.
-- Riesgo de confusion entre variedades morfologicamente proximas cuando el texto carece de afijos o cliticos discriminativos.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
-- El modelo es un clasificador, no un generador: no soporta generacion de texto, razonamiento, codigo ni tool calling.
-- No se dispone de informacion sobre sesgos especificos, longitud maxima de contexto ni comportamiento fuera de las 22 clases declaradas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento, no detalladas en la informacion disponible.
-- Para produccion, la cobertura conformal del 98,28% frente al 99,0% nominal implica que aproximadamente un 0,7% de los casos puede quedar fuera del conjunto de etiquetas predicho.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- El recall en shawiya es la debilidad principal: la peor celda de grupo baja al 63,33 %, y la fuga de shawiya hacia kabyle en latín es del 21,43 %, muy superior a la del resto de variedades.
+- La distinción entre variedades con vocabulario compartido depende de evidencia afijal, fonotáctica y de clíticos; frases cortas sin marcadores dialectales son genuinamente ambiguas y el modelo puede devolver un conjunto de etiquetas en lugar de una sola.
+- El modelo está diseñado para identificación de lengua, no para generación, razonamiento ni tareas de agente; no debe esperarse comportamiento conversacional.
+- No se documentan sesgos específicos ni la composición del corpus de entrenamiento, lo que dificulta evaluar el equilibrio entre dominios y variedades.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos de los del test declarado.
+- El uso de `custom_code` implica ejecutar código del repositorio al cargar el modelo con transformers; conviene revisarlo antes de desplegarlo en producción.
+- La longitud de contexto no está documentada; para documentos largos habrá que segmentar y agregar las predicciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/agbalu/Dihya-22M
-- Paper de referencia sobre identificacion de idioma (arxiv:1906.07413): https://arxiv.org/abs/1906.07413
-- Paper de referencia (arxiv:1911.08731): https://arxiv.org/abs/1911.08731
-- Paper de referencia (arxiv:2506.15304): https://arxiv.org/abs/2506.15304
+- Paper de referencia sobre identificación de lengua en contextos de bajos recursos: arXiv:1906.07413
+- Paper de referencia sobre identificación de lengua: arXiv:1911.08731
+- Paper de referencia sobre predicción conformal: arXiv:2506.15304

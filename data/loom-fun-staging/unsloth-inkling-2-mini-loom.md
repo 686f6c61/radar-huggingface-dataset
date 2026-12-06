@@ -2,118 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini (UD-Q4_K_XL) para AMD Loom es un paquete de despliegue en formato `.loom` que empaqueta el checkpoint GGUF sin modificar `Inkling-2-Mini-UD-Q4_K_XL.gguf` del repositorio `unsloth/Inkling-2-Mini-GGUF`. Lo publica la organizacion `loom-fun-staging` y esta pensado para ejecutarse sobre el runtime Loom (`hrx-loom`) en hardware AMD, concretamente en un Ryzen AI Max+ 395 "Strix Halo" (gfx1151) con aceleracion ROCm. No se trata de un modelo entrenado por el autor del repo, sino de una distribucion de inferencia con programas `.loom` y una tarjeta `model.json` generada mediante el flujo de trabajo `loom-skills`.
+Inkling-2-Mini (UD-Q4_K_XL) para AMD Loom es un paquete de despliegue en formato `.loom` publicado por `loom-fun-staging` que empaqueta el checkpoint GGUF sin modificar `unsloth/Inkling-2-Mini-GGUF` (concretamente `Inkling-2-Mini-UD-Q4_K_XL.gguf`) junto con un `model.json` y los programas necesarios para servirlo mediante `loom-serve` sobre GPUs AMD. No es un modelo nuevo ni un fine-tune: es una distribución de inferencia optimizada para el runtime Loom del ecosistema ROCm/hrx-system.
 
-El interes tecnico del paquete esta en la capa de ejecucion: incluye decodificacion especulativa DFlash (profundidad 3), un preset de memoria con `pool_backing=fixed` y espera activa de completaciones GPU (`completion_spin_ns=4294967295`). La model card publica cifras de rendimiento medidas en Strix Halo comparadas con llama.cpp ROCm `llamacpp-rocm/b1383`, con 55,0 tok/s de decodificacion en contexto corto y hasta 2132,7 tok/s de prefill en documentos de 8k tokens.
+El modelo subyacente es multimodal (image-text-to-text), con soporte de razonamiento opcional, tool calling y decodificación especulativa DFlash. El paquete se generó en un AMD Ryzen AI Max+ 395 "Strix Halo" y está pensado para ese hardware; el autor indica explícitamente que la Radeon AI PRO R9700 (gfx1201) queda fuera de alcance porque sus kernels de atención no compilan para RDNA4 con el SDK 0.3.0.
 
-El estado del paquete es de staging: la promocion a produccion esta retenida porque las puertas de correccion (`consistency`, `sampling`, `compare`, `spec`, `agent`, `agent_think_off`) fallan tanto en el SDK 0.2.0 como en el 0.3.0, aunque el chat funcional y el tool calling pasan en el SDK 0.3.0. La licencia declarada es MIT.
+Su relevancia es doble: por un lado demuestra el rendimiento del runtime Loom frente a llama.cpp ROCm sobre el mismo GGUF (hasta +254 % en decodificación a 2k de contexto y +645 % en prefill de 2k), y por otro ofrece una vía llave en mano para servir un modelo multimodal con 262.144 tokens de contexto en hardware AMD integrado. La licencia es MIT, aunque el repo ocupa 0.0 GB y las descargas son aún muy bajas (84).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el paquete referencia un GGUF de un modelo tipo mixture-of-experts segun la metodologia de roofline, sin detalle arquitectonico en la informacion disponible) |
+| Arquitectura | no disponible (modelo base multimodal image-text-to-text; detalles de arquitectura no publicados en la informacion disponible) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 32k tokens medidos en las pruebas de rendimiento (contexto de servicio configurado en llama.cpp con `-c 38000`) |
-| Tipos de cuantizacion | UD-Q4_K_XL (unica incluida en el paquete) |
+| Longitud de contexto | 262.144 tokens por peticion |
+| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); proyector de vision mmproj-F16.gguf |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (`Inkling-2-Mini-UD-Q4_K_XL.gguf`) empaquetado como programa `.loom` con tarjeta `model.json` |
+| Formato de pesos | GGUF (empaquetado como programa `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base. La metodologia de roofline del paquete califica a Inkling-2-Mini como "mixture-of-experts" al calcular el techo de cuatro flujos concurrentes, asumiendo que los cuatro flujos enrutan a los mismos expertos. No se detallan numero de parametros, numero de expertos, datos de entrenamiento, numero de tokens ni si hubo RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base: solo se indica que es un modelo multimodal de tipo image-text-to-text con un proyector de vision separado (`mmproj-F16.gguf`) y que soporta razonamiento con niveles de esfuerzo (`reasoning_effort`: minimal, low, medium, high, xhigh, max, none; por defecto high). No se detallan numero de parametros, composicion del dataset de entrenamiento, numero de tokens vistos ni si hubo RLHF o DPO.
 
-Lo que si esta documentado es la capa de despliegue: el paquete incluye decodificacion especulativa DFlash con profundidad 3 para las filas de un solo flujo (decode corto, decode a 2k, decode a 32k y prefill), mientras que la prueba de 4 flujos se ejecuta sin drafting en ambos motores. El runtime Loom se sirve con espera activa de completaciones GPU y pool de memoria fijo, ajustes que la model card identifica como los usados en las mediciones de rendimiento.
+Lo que si se documenta es la capa de inferencia: el paquete Loom incluye decodificacion especulativa DFlash con profundidad 3 activada por defecto, usando como drafter el mismo repositorio `unsloth/Inkling-2-Mini-GGUF`. En las mediciones del autor, el 64 % de los tokens propuestos por el drafter fueron aceptados. El runtime expone una API compatible con OpenAI (`/v1/chat/completions`), admite 4 peticiones concurrentes y un maximo de 65.536 tokens de salida por peticion. La configuracion recomendada usa `completion_spin_ns=4294967295` (espera activa de las completaciones de GPU) y `--pool_backing=fixed`.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`), con parametro `chat_template_kwargs` para activar o desactivar el modo de razonamiento (`enable_thinking`).
-- Tool calling y function calling: la model card indica que el chat funcional y el tool calling pasan en el SDK 0.3.0.
-- Modo de razonamiento opcional ("thinking") que puede desactivarse por peticion.
-- Decodificacion especulativa integrada en el runtime (DFlash, profundidad 3) para acelerar la generacion en un solo flujo.
-- Servicio concurrente multi-flujo: medido con 4 peticiones paralelas y 106,0 tok/s agregados de decodificacion.
+- Generacion de texto multimodal: acepta entradas de imagen mediante partes `image_url` al estilo OpenAI, ademas de texto.
+- Razonamiento con modo thinking: activado por defecto, desactivable con `chat_template_kwargs: {"enable_thinking": false}`; niveles de esfuerzo configurables.
+- Tool calling / function calling: soporta `tools` y `tool_calls` con esquema OpenAI.
+- Decodificacion especulativa DFlash integrada (profundidad 3, activa por defecto).
+- Muestreo configurable: `temperature`, `top_p`, `top_k`, `seed`.
+- Concurrencia de hasta 4 peticiones simultaneas.
+- Contexto de 262.144 tokens por peticion y hasta 65.536 tokens de salida.
+- Audio de entrada o salida: no determinado segun la model card.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat local en estaciones de trabajo AMD Strix Halo: el paquete se instala con `pipx install "hrx-loom[hf]==0.3.0"` y se sirve con `loom-serve`, ofreciendo una API compatible con OpenAI en `127.0.0.1:8080` sin depender de GPU NVIDIA.
-- Asistentes con tool calling en entornos de desarrollo: al pasar la puerta de chat y tool calling en el SDK 0.3.0, puede integrarse en agentes que invocan funciones externas mediante el formato de la API de OpenAI.
-- Procesamiento de documentos largos: el prefill medido se mantiene entre 1963,7 y 2132,7 tok/s en documentos de 8k a 32k tokens, adecuado para resumir o extraer informacion de contratos, informes o documentacion tecnica de hasta 32k tokens.
-- Evaluacion comparativa de motores de inferencia: sirve como banco de pruebas reproducible para comparar Loom frente a llama.cpp ROCm con el mismo GGUF y las mismas peticiones, tal como documenta la model card.
-- Despliegue con memoria predecible: el preset `--pool_backing=fixed` reserva el pool de memoria por adelantado, util en entornos donde no se tolera crecimiento elastico de memoria durante la ejecucion.
-- Prototipado de decodificacion especulativa: el paquete expone DFlash con profundidad configurable en el runtime, lo que permite experimentar con aceptacion de tokens borrador en hardware AMD integrado.
-- Atencion a usuarios en demo interna: con 55,0 tok/s de decodificacion en contexto corto y 51,8 tok/s a 2k, es viable para prototipos de conversacion multi-turno, no para produccion dada la retencion de promocion.
+- Analisis de documentos largos con imagenes: el contexto de 262.144 tokens permite procesar informes, contratos o expedientes completos junto con capturas o escaneos en una sola peticion, sin trocear el contenido.
+- Asistentes con razonamiento controlado: el parametro `reasoning_effort` permite ajustar el coste computacional por consulta (de `minimal` a `xhigh`), util para alternar entre respuestas rapidas y analisis profundos en el mismo servicio.
+- Agentes con tool calling: la API compatible con OpenAI y el soporte de `tools`/`tool_calls` permiten integrarlo en frameworks de agentes existentes sin adaptadores propios.
+- Procesamiento de imagenes en pipelines internos: la entrada `image_url` con proyector F16 habilita tareas de descripcion, extraccion de datos de capturas o clasificacion visual dentro de flujos automatizados.
+- Servicio de inferencia en hardware AMD integrado: el paquete esta medido en Strix Halo (Ryzen AI Max+ 395), lo que lo hace adecuado para estaciones de trabajo o nodos edge con GPU AMD y sin aceleradores NVIDIA.
+- Despliegue de alta concurrencia moderada: con 4 peticiones concurrentes y 106,8 tok/s agregados en decodificacion, encaja en equipos de trabajo pequenos o servicios internos con trafico contenido.
+- Evaluacion comparativa de runtimes: sirve como referencia reproducible para medir Loom frente a llama.cpp ROCm sobre el mismo GGUF y el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), 228 GB/s y 44 TFLOP/s sostenidos a 85 W, frente a llama.cpp ROCm `llamacpp-rocm/b1383` con el mismo GGUF y las mismas peticiones. Valores de Loom como mediana de 1 sesion (4 flujos: mediana de 3).
+Rendimiento medido por el autor en AMD Ryzen AI Max+ 395 "Strix Halo" (Loom 0.3.0 frente a llama.cpp ROCm b1383, mismo GGUF, mediana de 3 sesiones):
 
-| Metrica | Loom | Techo roofline | % del roofline |
+| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp |
 |---|---|---|---|
-| Decode tok/s, prompt corto | 55,0 | 98,5 | 56 % |
-| Decode tok/s, contexto 2k | 51,8 | 93,8 | 55 % |
-| Decode tok/s, contexto 32k | 45,0 | 78,0 | 58 % |
-| Prefill tok/s, documento 1k | 1820,3 | 9583,4 | 19 % |
-| Prefill tok/s, documento 2k | 2047,1 | 9283,9 | 22 % |
-| Prefill tok/s, documento 8k | 2132,7 | 8991,6 | 24 % |
-| Prefill tok/s, documento 16k | 2093,2 | 8642,8 | 24 % |
-| Prefill tok/s, documento 32k | 1963,7 | 8020,5 | 24 % |
-| 4 flujos, decode agregado tok/s | 106,0 | 379,1 | 28 % |
-| Decodificacion especulativa, tokens aceptados | no medido | n/a | n/a |
+| Decode tok/s, prompt corto | 15,7 | 54,4 | +247 % |
+| Decode tok/s, contexto 2k | 14,9 | 52,7 | +254 % |
+| Decode tok/s, contexto 32k | 10,7 | 44,9 | +319 % |
+| Prefill tok/s, documento 1k | 292,8 | 1856,5 | +534 % |
+| Prefill tok/s, documento 2k | 278,6 | 2074,9 | +645 % |
+| Prefill tok/s, documento 8k | 241,5 | 2168,8 | +798 % |
+| Prefill tok/s, documento 16k | 203,9 | 2120,6 | +940 % |
+| Prefill tok/s, documento 32k | 158,1 | 2010,3 | +1172 % |
+| 4 streams, decode agregado tok/s | 39,4 | 106,8 | +171 % |
+| Tokens draft aceptados (especulativa) | no aplica | 64 % | no disponible |
 
-La model card no incluye resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros). Las cifras de llama.cpp por fila aparecen como "no medidas" en la tabla publicada, por lo que no se puede calcular el margen relativo con los datos disponibles.
-
-Puertas de correccion del paquete:
-
-| Puerta | SDK 0.2.0 | SDK 0.3.0 |
-|---|---|---|
-| `golden` | Pass | Pass |
-| `consistency` | Fail | Fail |
-| `sampling` | Fail | Fail |
-| `compare` | Fail | Fail |
-| `spec` | Fail | Fail |
-| `agent` | Fail | Fail |
-| `agent_think_off` | Fail | Fail |
-
-Las completaciones con y sin drafting coincidieron en 3 de 13 peticiones con el SDK 0.2.0 y en 3 de 13 con el SDK 0.3.0, sin casi-empates adicionales. La puerta de consistencia registro divergencias entre ejecucion concurrente y aislada en 2 prompts con cada SDK.
+Notas de metodologia: llama.cpp se midio el 2026-11-22 y Loom el 2026-12-02, en runners distintos del mismo tipo (DevLab Dispatch Strix Halo); llama.cpp no se volvio a medir para este paquete. En las filas de un solo stream Loom usa DFlash profundidad 3 y llama.cpp ROCm no usa drafting, por lo que la comparacion no es equivalente en ese aspecto. No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el paquete esta medido en un Ryzen AI Max+ 395 con memoria unificada, no en GPU discreta.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) es el unico hardware con mediciones publicadas. No hay datos para A100, H100 ni RTX 4090.
-- GPU de consumo: no hay datos de compatibilidad con GPUs de consumo NVIDIA; el runtime es ROCm y el preset apunta a `amdgpu://`.
-- Despliegue: `hrx-loom` 0.3.0 via `pipx`, con `loom-fetch` para materializar el paquete y `loom-serve` para servir la API compatible con OpenAI. El modelo base tambien esta disponible como GGUF para llama.cpp ROCm.
-- Throughput: 55,0 tok/s de decode en contexto corto, 45,0 tok/s a 32k de contexto, 106,0 tok/s agregados con 4 flujos y prefill de 1963,7 a 2132,7 tok/s en documentos de 8k a 32k.
-- Latencia: no publicada de forma explicita; puede derivarse del throughput de prefill para la fase de procesamiento del prompt.
+- Hardware objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (GPU integrada con memoria unificada). El paquete se genero y midio en ese equipo.
+- Radeon AI PRO R9700 (gfx1201, 32 GB): explicitamente fuera de alcance en la version 0.3.0 porque los kernels de atencion no compilan para RDNA4.
+- VRAM estimada: no disponible de forma explicita; el checkpoint es UD-Q4_K_XL, por lo que el peso del modelo en Q4 ronda los 4 bits por parametro, pero no se publica el numero de parametros para calcularlo.
+- GPU consumer: no se documenta compatibilidad con GPUs de escritorio NVIDIA o AMD consumer; el soporte esta centrado en el runtime Loom sobre AMD.
+- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, seguido de `loom-fetch` y `loom-serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete concreto (llama.cpp aparece solo como referencia de comparacion).
+- Throughput medido: 54,4 tok/s en decodificacion con prompt corto, 44,9 tok/s a 32k de contexto, 2010-2168 tok/s en prefill de documentos de 8k a 32k, y 106,8 tok/s agregados con 4 streams.
+- Latencia: no se publican valores de latencia por peticion (time to first token).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini (UD-Q4_K_XL) via Loom | no disponible | hasta 32k medidos | 55,0 tok/s decode corto; 2132,7 tok/s prefill 8k en Strix Halo | MIT | Hugging Face, paquete `.loom` |
-| Inkling-2-Mini (UD-Q4_K_XL) via llama.cpp ROCm | no disponible | 38k configurado en servidor | no medido en la tabla publicada | MIT | Hugging Face, GGUF |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini (UD-Q4_K_XL) para Loom | no disponible | 262.144 | MIT | GGUF empaquetado en `.loom` | Paquete de inferencia para AMD Loom; soporte multimodal y tool calling |
+| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | GGUF | Checkpoint base sin modificar; tambien actua como drafter |
+| llama.cpp ROCm (runtime) | no aplica | 38.000 en la medicion | no aplica | no aplica | Referencia de rendimiento en la misma GPU; sin drafting en las filas comparadas |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en el material proporcionado.
+No se dispone de informacion sobre otros modelos de la misma categoria (mismo tamano o misma tarea) para establecer una comparativa de calidad o de capacidades.
 
 ## Limitaciones y advertencias
 
-- Estado de staging: la promocion a produccion esta retenida. Seis de las siete puertas de correccion fallan en el SDK 0.3.0, incluida la de consistencia entre ejecucion concurrente y aislada.
-- La decodificacion especulativa no mostro coincidencia con la generacion sin drafting mas que en 3 de 13 peticiones, lo que sugiere divergencia en las salidas cuando se activa DFlash.
-- El porcentaje de tokens borrador aceptados no se midio en este paquete, por lo que no hay evidencia de la ganancia real del drafting.
-- El rendimiento esta medido en un unico hardware (Strix Halo, runner X2-LA03-S04-D03) y en una sola sesion; los propios autores advierten que los runners difieren entre sesiones.
-- No hay datos de sesgos, riesgo de alucinacion ni calidad multilingue del modelo base en la informacion disponible.
-- La licencia MIT del paquete aplica a los artefactos de despliegue; conviene verificar la licencia del checkpoint base `unsloth/Inkling-2-Mini-GGUF` antes de uso comercial.
-- El tamano del repositorio aparece como 0.0 GB, lo que puede indicar que los pesos no estan materializados en el repo y se obtienen via `loom-fetch`.
-- El uso esta acoplado al runtime Loom y a ROCm; no hay soporte documentado para vLLM, TGI, Ollama u otros motores con este paquete concreto.
+- El paquete no es un modelo nuevo: cualquier limitacion del checkpoint `unsloth/Inkling-2-Mini-GGUF` se hereda sin cambios.
+- Compatibilidad de hardware muy restringida: solo Strix Halo esta medido; la R9700 queda fuera por fallo de compilacion de kernels en RDNA4 con el SDK 0.3.0.
+- La comparacion de rendimiento no es equivalente: Loom usa decodificacion especulativa en las filas de un stream y llama.cpp no, y las mediciones se tomaron en fechas y runners distintos.
+- El autor reconoce que no hay evidencia de tests de kernels (`kernel_tests`: sin evidencia) y que la verificacion contra referencia llama.cpp (`golden`) aparece incompleta en la model card.
+- Idiomas soportados no documentados: riesgo de comportamiento irregular fuera del ingles y de los idiomas vistos en el entrenamiento original.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modo thinking activado por defecto puede incrementar el coste y la latencia si no se desactiva.
+- Concurrencia limitada a 4 peticiones simultaneas y 65.536 tokens de salida maximos por peticion.
+- Repositorio con 0.0 GB declarados y solo 84 descargas: madurez y soporte comunitario muy limitados; conviene fijar la version exacta (`hrx-loom==0.3.0`) en produccion.
+- La licencia MIT se declara en la model card, pero no se detallan las condiciones del modelo base mas alla de la referencia a `unsloth/Inkling-2-Mini-GGUF`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/loom-fun-staging/unsloth-Inkling-2-Mini-loom
 - Modelo base GGUF: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Runtime Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Ejecucion DevLab de referencia: https://github.com/loom-fun/loom-skills/actions/runs/45267522252/job/138018261220
+- Ejecucion de medicion DevLab Dispatch: https://github.com/loom-fun/loom-skills/actions/runs/46778362158

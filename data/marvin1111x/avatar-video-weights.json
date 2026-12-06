@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 77623900551,
-  "storage_human": "77.6 GB",
+  "storage_bytes": 39906054542,
+  "storage_human": "39.9 GB",
   "context_length": null,
   "base_model": "meituan-longcat/LongCat-Video",
   "formats": [

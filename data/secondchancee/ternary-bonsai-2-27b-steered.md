@@ -2,99 +2,90 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-27B-Steered es una variante del modelo Ternary-Bonsai-2-27B de Prism ML, publicada por el usuario Secondchancee, que combina los pesos cuantizados en ternario de 1,58 bits (formato PQ2_0, GGUF) con un vector de control específico para cancelar el comportamiento de rechazo. Se trata de un derivado de la familia Qwen 3.x de 27B (64 capas, 4 cabezas KV) cuya característica diferencial no es el entrenamiento, sino la aplicación en tiempo de inferencia de un vector de control que resta la dirección de rechazo del flujo residual.
+Ternary-Bonsai-2-27B-Steered es una variante "uncensored" del modelo cuantizado Ternary-Bonsai-2-27B de Prism ML, publicada por el usuario Secondchancee. Se trata de un derivado de la familia Qwen 3.x de 27B de parametros, cuantizado en formato ternario de 1.58 bits (PQ2_0) para llama.cpp, que ocupa solo 7.21 GB en disco y soporta una ventana de contexto de 131.072 tokens. Sobre esa base, el autor anade un vector de control (control vector) de cancelacion de rechazos que se resta dinamicamente del residual stream durante la inferencia.
 
-El problema que aborda es técnico: en modelos cuantizados a ternario los pesos son planos de bits discretos {-1, 0, 1} y no se pueden proyectar ni re-cuantizar sin destruir los kernels de cuantización entera, por lo que las técnicas habituales de "abliteration" no son aplicables. La solución propuesta consiste en usar el soporte nativo de control vectors de llama.cpp (`--control-vector-scaled refusal_vector_27b.gguf:-1.0`) para sustraer dinámicamente la dirección de rechazo en precisión flotante completa durante cada paso de generación.
+El modelo resuelve un problema concreto: los modelos cuantizados en ternario no pueden "abliterarse" mediante la proyeccion y recuantizacion de pesos, ya que sus planos de bits discretos {-1, 0, 1} se destruirian. La solucion adoptada es el steering nativo de llama.cpp (parametro `--control-vector-scaled`), que sustrae la direccion de rechazo en precision flotante completa en cada paso de generacion, sin degradar la precision ternaria original ni colapsar la perplejidad.
 
-El resultado son 7,21 GB de pesos en disco con una ventana de contexto declarada de 131.072 tokens y una salida máxima de 16.384 tokens. Es relevante porque demuestra que la eliminación de rechazos es viable incluso en el régimen de cuantización extrema, y porque abarata el despliegue local de un modelo de 27B con contexto de 128k en hardware de consumo. Como contrapartida, el modelo pierde deliberadamente las barreras de seguridad del modelo original y no publica resultados de benchmarks.
+Es relevante ahora por dos motivos: por un lado, demuestra que la tecnica de eliminacion de rechazos basada en vectores de control (Arditi et al., 2024) es compatible con cuantizaciones extremas de 1.58 bits; por otro, ofrece un modelo de 27B con contexto de 128k ejecutable en menos de 10 GB de VRAM, lo que lo hace accesible en GPUs de consumo. La licencia es Apache 2.0 y el modelo solo declara soporte para ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen 3.x, 64 capas, 4 cabezas KV |
-| Parámetros totales | No disponible de forma fiable: la model card indica una base de 27B; el metadato safetensors del repositorio consigna 322.560, dato inconsistente con el tamaño real |
+| Arquitectura | Transformer decoder-only derivado de Qwen 3.x (64 capas, 4 cabezas KV) |
+| Parametros totales | 27B (nominal); el dato de safetensors de 322.560 corresponde a los tensores del vector de control, no al modelo completo |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128k) |
-| Longitud máxima de generación | 16.384 tokens |
-| Tipos de cuantización | Ternario 1,58 bits (PQ2_0); formato GGUF |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (pesos principales + `refusal_vector_27b.gguf` de control) |
-| Tamaño en disco | 7,21 GB (pesos) / 7,2 GB (repositorio completo) |
-| Modificador de comportamiento | Control vector por PCA sobre las 64 capas, α = -1,0 |
-| Modelo base | prism-ml/Ternary-Bonsai-2-27B-gguf |
+| Tipos de cuantizacion | Ternaria 1.58 bits (PQ2_0); pesos en GGUF |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo ternario) + GGUF (vector de control `refusal_vector_27b.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso derivado de Qwen 3.x con 64 capas de decodificador y 4 cabezas KV (una configuración de atención con GQA muy agresiva, coherente con el objetivo de reducir el coste del caché KV en contextos largos). Sobre esta base, Prism ML aplicó una cuantización ternaria de 1,58 bits en formato PQ2_0, que restringe los pesos a valores discretos {-1, 0, 1} más un factor de escala, comprimiendo el modelo hasta 7,21 GB en disco. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+El modelo base es un transformer decoder-only de la familia Qwen 3.x con 27B de parametros, 64 capas y 4 cabezas KV, cuantizado por Prism ML en formato ternario de 1.58 bits (PQ2_0). Esta cuantizacion representa cada peso con valores discretos {-1, 0, 1} mas un factor de escala, lo que reduce el tamano en disco a 7.21 GB y permite ejecutar el modelo completo en menos de 10 GB de VRAM. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, ya que la model card no los detalla.
 
-La innovación destacable no está en el entrenamiento sino en el procedimiento de modificación de comportamiento. El autor aplica la metodología de Arditi et al. (2024), según la cual el rechazo está mediado por una única dirección en el espacio de activaciones, y calcula un vector de control por análisis de componentes principales sobre las 64 capas del decodificador. La edición se realiza en inferencia: en cada paso se resta la dirección de rechazo del flujo residual con precisión flotante completa, sin tocar los pesos ternarios. La intensidad recomendada es α = -1,0, con un rango útil declarado de -0,8 a -1,2. El autor afirma que este enfoque preserva la precisión ternaria original y evita el colapso de perplejidad que produciría una modificación directa de los pesos. El soporte de decodificación especulativa, atención lineal u otras optimizaciones no se menciona.
+La innovacion tecnica principal de esta variante es el mecanismo de steering. En lugar de modificar los pesos (inviable en una cuantizacion ternaria sin romper los kernels enteros), se aplica un vector de control calculado mediante PCA sobre las 64 capas del decoder, que se resta del residual stream en cada paso de generacion con precision flotante completa. El autor recomienda un factor de escala alpha de -1.0 (rango util entre -0.8 y -1.2) y cita como base metodologica el trabajo de Arditi et al. (2024) sobre la direccion unica que media el rechazo en modelos de lenguaje. El resultado declarado es la supresion de rechazos y preambulos moralizantes sin perdida de precision ternaria ni colapso de perplejidad.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general heredados del modelo base Qwen 3.x de 27B, sujetos a la degradación propia de la cuantización ternaria.
-- Generación de código, presumiblemente con soporte de contexto de repositorio completo gracias a la ventana de 131.072 tokens.
-- Ventana de contexto larga: hasta 131.072 tokens de entrada y hasta 16.384 tokens de salida por generación.
-- Cancelación de rechazos en tiempo de inferencia: el modelo no emite preámbulos del tipo "no puedo ayudar con esto" ni advertencias éticas, según el autor.
-- Análisis técnico directo de temas sensibles: el autor declara que explica vulnerabilidades, ingeniería inversa y mecánicas de seguridad de forma objetiva.
-- Modo de razonamiento ampliado: la model card menciona un parámetro `reasoning_effort` con valores `medium`, `high` y `xhigh` para clientes como Cursor, Roo Code o Cline; no se documenta formalmente como "thinking mode".
-- Tool calling / function calling: no documentado, no disponible.
-- Capacidades de agente y multi-step reasoning: no documentadas explícitamente, aunque la integración en clientes tipo Cline o Roo Code apunta a uso agéntico.
-- Capacidades multilingües: no disponibles; el repositorio declara únicamente inglés.
-- Visión, audio u otras modalidades: no disponibles.
+- Generacion de texto y razonamiento en ingles con contexto de hasta 131.072 tokens y salida de hasta 16.384 tokens.
+- Soporte de modo de razonamiento (reasoning effort configurable en `medium`, `high` o `xhigh`), pensado para herramientas cliente como Cursor, Roo Code o Cline.
+- Analisis tecnico directo de temas sensibles (vulnerabilidades, ingenieria inversa, mecanismos de seguridad) sin rechazos ni advertencias moralizantes, gracias al vector de control.
+- Servidor compatible con las APIs de OpenAI y Anthropic mediante `llama-server`, lo que facilita la integracion en pipelines existentes.
+- Ejecucion en llama.cpp con Flash Attention, batching continuo y cache KV cuantizada (q4_0 en K y V).
+- Capacidades multilingues limitadas al ingles segun la model card; no se declara soporte de otros idiomas.
+- No se declara soporte explicito de tool calling ni de vision en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de seguridad ofensivo: el modelo, con el vector de control activo, está pensado para explicar mecánicas de bajo nivel como desbordamientos de búfer, corrupción de memoria o vectores de explotación, sin las interrupciones moralizantes que introduciría el modelo alineado. Es adecuado para equipos de pentesting que necesitan respuestas técnicas directas.
-- Red teaming de sistemas de IA: sirve como generador de prompts adversariales y de contenido que otros modelos rechazarían, lo que permite evaluar la robustez de clasificadores de seguridad y filtros de moderación.
-- Investigación en alineación y control vectors: es un caso de reproducción directa del trabajo de Arditi et al., útil para estudiar cómo se comporta la dirección de rechazo en un modelo cuantizado a 1,58 bits y hasta qué punto el método se transfiere a regímenes de cuantización extrema.
-- Asistente de código en local con contexto de repositorio: con 128k tokens de ventana, permite cargar ficheros completos de un proyecto y mantener coherencia entre módulos, integrándose en clientes como Cursor, Roo Code o Cline y desplegándose vía `llama-server` con API compatible con OpenAI.
-- Procesamiento de documentación técnica extensa en máquina local: informes, RFCs, manuales o expedientes que caben en 131.072 tokens pueden analizarse sin enviar datos a servicios en la nube, un requisito habitual en entornos con restricciones de confidencialidad.
-- Auditoría de código y búsqueda de vulnerabilidades en pipelines internos: el modelo puede integrarse en un servidor `llama-server` local y consumirse desde scripts de CI/CD para revisar diffs o señalar patrones inseguros, sin coste de API externa.
-- Despliegue en hardware de consumo como alternativa a modelos de 7-8B en FP16: al ocupar 7,21 GB en disco, un modelo de 27B entra en GPUs de 12-24 GB, lo que permite obtener calidad de modelo grande en estaciones de trabajo sin aceleradores de datacenter.
-- Generación de contenido sin restricciones temáticas para ficción, guiones o narrativa de temática adulta o violenta, donde los rechazos del modelo alineado resultan un obstáculo operativo.
+- Analisis de seguridad ofensiva y defensiva: el modelo explica mecanicas de bajo nivel (por ejemplo, desbordamientos de buffer) sin rechazos, lo que lo hace util en formacion en ciberseguridad y en revisiones de codigo orientadas a vulnerabilidades.
+- Asistencia en ingenieria inversa: permite describir el funcionamiento interno de binarios y protocolos sin las interrupciones moralizantes tipicas de modelos alineados, manteniendo el contexto largo para volcar trazas extensas.
+- Procesamiento de documentos largos en ingles: con 128k tokens de contexto, puede resumir o extraer informacion de contratos, informes o bases de codigo completas en una sola pasada.
+- Despliegue en hardware de consumo: al ocupar 7.21 GB en disco y caber en menos de 10 GB de VRAM, es adecuado para estaciones de trabajo con una sola GPU de gama alta consumer o para entornos con memoria limitada.
+- Agente de codigo en IDE: integrado via API compatible con OpenAI en herramientas como Cursor o Cline, con reasoning effort alto para tareas de refactorizacion y depuracion multi-paso.
+- Prototipado de investigacion sobre alineacion: sirve como banco de pruebas para estudiar el efecto de vectores de control sobre el comportamiento de rechazo en modelos cuantizados extremos.
+- Generacion de contenido tecnico sin filtros: redaccion de documentacion de exploits, analisis de malware o explicaciones de mecanismos criptograficos con fines educativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, ARC ni de perplejidad, ni comparaciones cuantitativas con el modelo base sin el vector de control. Tampoco se aportan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos: 7,21 GB en disco en formato PQ2_0; es un dato declarado por el autor.
-- VRAM mínima para contexto corto: aproximadamente 8 GB, con el modelo completo descargado en GPU (`-ngl 99`) y una ventana reducida; el margen es muy estrecho en tarjetas de 8 GB.
-- VRAM estimada para el contexto completo: el autor afirma que el modelo soporta 128k tokens en menos de 10 GB de VRAM, lo que requiere cuantizar el caché KV (`--cache-type-k q4_0 --cache-type-v q4_0`). Con 64 capas y 4 cabezas KV, y asumiendo una dimensión de cabeza de 128 (no confirmada), el caché KV en FP16 ocuparía unos 131 KB por token, es decir, alrededor de 16,8 GB a 131.072 tokens; con cuantización q4_0 bajaría a unos 4,2 GB. Sumado a los pesos, el total estimado se sitúa en el entorno de 11-12 GB, por lo que la cifra de "menos de 10 GB" es optimista y depende de la configuración exacta. Estas cifras son estimaciones de cálculo, no datos publicados.
-- GPU recomendadas: RTX 4090 (24 GB) para contexto largo completo; RTX 3090/4080 (16-24 GB) como alternativa; A100 40/80 GB y H100 para despliegue multiusuario con batching continuo; RTX 3060 12 GB o RTX 4070 para contexto medio.
-- ¿Cabe en GPU de consumo? Sí, en tarjetas de 12 GB o más con contexto moderado, y en 24 GB con la ventana completa y caché KV cuantizado.
-- Opciones de despliegue documentadas: llama.cpp únicamente. `llama-server` con API compatible con OpenAI y Anthropic, `llama-cli` para uso en terminal, flash attention, batching continuo y cuantización del caché KV. No se documentan vLLM, TGI, Ollama ni TensorRT-LLM, y es previsible que no sean compatibles sin trabajo adicional, ya que el control vector es una función específica de llama.cpp.
+- VRAM estimada: menos de 10 GB para el modelo ternario completo con contexto de 128k, segun la model card; el peso en disco es de 7.21 GB.
+- GPU recomendadas: cualquier GPU con al menos 10-12 GB de VRAM para contexto completo; una RTX 4090 (24 GB) permite margen amplio para cache KV y batching. Para despliegues multi-usuario se recomienda A100 o H100.
+- Cabe en GPU de consumo: si, en modelos con 12 GB o mas (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090), usando cache KV cuantizada q4_0.
+- Opciones de despliegue: llama.cpp (`llama-server` con API compatible OpenAI y Anthropic, o `llama-cli`); requiere pasar el vector de control con `--control-vector-scaled refusal_vector_27b.gguf:-1.0`. No se menciona soporte de vLLM, TGI u Ollama en la informacion disponible.
+- Parametros de ejecucion recomendados: `-ngl 99`, `--flash-attn on`, `--cont-batching`, `--cache-type-k q4_0`, `--cache-type-v q4_0`, `-c 131072`, `-n 16384`, temperatura 0.6-0.7.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Modificación de seguridad | Benchmarks publicados |
-|---|---|---|---|---|---|---|
-| Ternary-Bonsai-2-27B-Steered | 27B (declarado) | 131.072 | Ternaria 1,58 bits (PQ2_0) | Apache-2.0 | Control vector, α = -1,0 | No |
-| Ternary-Bonsai-2-27B (base, Prism ML) | 27B (declarado) | No disponible en la información | Ternaria 1,58 bits (PQ2_0) | Apache-2.0 | Ninguna (modelo alineado) | No disponible en la información |
-| BitNet b1.58 2B4T (Microsoft) | 2.000 millones | 4.096 (según documentación pública del modelo) | Ternaria 1,58 bits | MIT | Ninguna | Sí, publicados por Microsoft |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|---|
+| Ternary-Bonsai-2-27B-Steered | 27B | 131.072 | Ternaria 1.58 bits (PQ2_0) | Apache 2.0 | Variante con vector de control de rechazo |
+| Ternary-Bonsai-2-27B (base, Prism ML) | 27B | 131.072 | Ternaria 1.58 bits (PQ2_0) | Apache 2.0 | Modelo base sin steering; mantiene rechazos |
+| Qwen 3.x 27B (original) | 27B | 131.072 | FP16 / BF16 | Apache 2.0 | Referencia de precision completa; requiere mucha mas VRAM |
+| Modelos abliterated en FP16 | 27B | variable | FP16 / BF16 | variable | Eliminacion de rechazos por proyeccion de pesos; no aplicable a ternario |
 
-La comparación directa más pertinente es con el modelo base de Prism ML, del que este repositorio es una derivación con el vector de control añadido; la diferencia funcional se limita al comportamiento de rechazo, ya que los pesos ternarios son los mismos. Frente a BitNet b1.58 2B4T, la propuesta de Secondchancee ofrece un orden de magnitud más de parámetros y una ventana de contexto 32 veces mayor, a cambio de un despliegue menos estandarizado. No se dispone de datos de rendimiento que permitan comparar calidad entre los tres.
+La comparativa se limita a la informacion disponible; no se dispone de datos de benchmarks que permitan comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Eliminación deliberada de barreras de seguridad: el vector de control suprime los rechazos del modelo alineado. Esto implica un riesgo real de generar contenido dañino, instrucciones operativas de ataque o material sujeto a restricciones legales, y traslada toda la responsabilidad de filtrado al usuario o al sistema que lo envuelva.
-- No hay evaluación de seguridad publicada: el repositorio registra 0 descargas y 0 "me gusta" en el momento de la consulta, no incluye benchmarks ni auditoría externa, y el autor no documenta pruebas de regresión sobre capacidades tras aplicar el vector.
-- Efecto del vector de control no verificado de forma independiente: la afirmación de que no hay degradación de razonamiento ni colapso de perplejidad es del propio autor y no está respaldada con mediciones. Tampoco se documenta qué ocurre fuera del rango α = -0,8 a -1,2, donde el autor advierte de pérdida de calidad de razonamiento.
-- Degradación esperada por cuantización: la cuantización ternaria de 1,58 bits es un régimen extremo; cabe esperar pérdida de precisión en tareas de razonamiento matemático, código complejo y recuperación de hechos poco frecuentes en comparación con el modelo en FP16 o BF16.
-- Limitación de idioma: el repositorio declara únicamente inglés. El rendimiento en castellano no está documentado y previsiblemente será inferior.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de tasas de alucinación; en temas técnicos sensibles el modelo puede producir detalles plausibles pero incorrectos, especialmente vulnerabilidades o APIs inventadas.
-- Restricciones de licencia: el repositorio declara Apache-2.0, pero al derivar de un modelo base de la familia Qwen 3.x conviene verificar los términos aplicables al modelo original, especialmente si se pretende uso comercial. La eliminación de mecanismos de seguridad puede contravenir las condiciones de uso del modelo base.
-- Compatibilidad de despliegue limitada: depende de la función de control vectors de llama.cpp; no hay soporte documentado en vLLM, TGI u Ollama, lo que complica el escalado en producción y la integración con infraestructura existente.
-- Metadatos inconsistentes: el repositorio declara 322.560 parámetros en los metadatos de safetensors frente a los 27B de la model card; conviene verificar el contenido real antes de dimensionar hardware.
-- Contexto largo en la práctica: la ventana de 131.072 tokens es teórica; la degradación de la atención a distancias muy largas no está medida, y el "menos de 10 GB de VRAM" declarado depende de cuantizar el caché KV, lo que introduce pérdida adicional.
+- El modelo solo declara soporte de ingles; su rendimiento en castellano u otros idiomas no esta garantizado.
+- La eliminacion de rechazos es un cambio deliberado de comportamiento: el modelo puede generar contenido danino, ilegal o eticamente cuestionable sin advertencias. El uso en produccion exige filtros externos y supervision humana.
+- Riesgo de alucinacion inherente a los modelos de 27B, agravado por la cuantizacion ternaria, que puede degradar ligeramente la precision respecto al modelo en FP16.
+- El steering con alpha fuera del rango -0.8 a -1.2 puede degradar la calidad de razonamiento o no suprimir del todo los rechazos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo en jurisdicciones que regulan contenido generado.
+- El repositorio tiene muy poca traccion (286 descargas, 1 like) y fue creado en octubre de 2026; no hay evidencia de validacion independiente de sus afirmaciones.
+- Requiere llama.cpp con soporte de control vectors; otras herramientas de inferencia (vLLM, TGI, Ollama) no estan documentadas para este formato.
+- El dato de parametros de safetensors (322.560) no corresponde al modelo completo y puede inducir a confusion al planificar recursos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Secondchancee/Ternary-Bonsai-2-27B-Steered
-- Modelo base cuantizado (Prism ML): https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
-- Organización Prism ML en Hugging Face: https://huggingface.co/prism-ml
-- Arditi et al. (2024), "Refusal in Language Models Is Mediated by a Single Direction": https://arxiv.org/abs/2406.11717
-- llama.cpp (implementación de control vectors y formato GGUF): https://github.com/ggml-org/llama.cpp
+- Hugging Face: https://huggingface.co/Secondchancee/Ternary-Bonsai-2-27B-Steered
+- Modelo base cuantizado: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-gguf
+- Perfil del autor del modelo base: https://huggingface.co/prism-ml
+- Paper de referencia sobre vectores de rechazo (Arditi et al., 2024): no disponible como enlace directo en la informacion proporcionada
+- Documentacion de llama.cpp: no disponible como enlace directo en la informacion proporcionada

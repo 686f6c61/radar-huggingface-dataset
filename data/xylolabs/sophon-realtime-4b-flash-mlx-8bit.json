@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Sophon-Realtime-4B-Flash-MLX-8bit",
   "created_at": "2026-12-03T15:02:55.000Z",
-  "updated_at": "2026-12-03T15:05:33.000Z",
+  "updated_at": "2026-12-06T05:08:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

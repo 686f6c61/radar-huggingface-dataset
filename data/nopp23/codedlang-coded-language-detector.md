@@ -2,97 +2,112 @@
 
 ## Resumen
 
-CodedLang coded-language detector es un clasificador binario de texto especializado en detectar lenguaje codificado o evasivo en reseñas chinas al estilo Google Maps. El modelo identifica fenómenos como sustitución por homófonos, trucos ortográficos, transcripción fonética interlingüe y cifrados, tácticas que los usuarios emplean para eludir la moderación automática o comunicar contenido sensible de forma encubierta. Lo desarrolla el usuario de Hugging Face nopp23 y se publica bajo licencia CC BY 4.0.
+El CodedLang coded-language detector es un clasificador binario de texto desarrollado por el usuario nopp23 (nopparatbudd-commits) que determina si una resena de Google Maps en chino contiene lenguaje codificado o evasivo. El modelo detecta fenomenos como sustitucion por homofonos, trucos ortograficos, transliteraciones foneticas entre idiomas y cifrados, que se emplean habitualmente para eludir la moderacion automatica de plataformas.
 
-Técnicamente es un fine-tune del modelo `hfl/chinese-roberta-wwm-ext`, un transformer BERT en variante china con 102.269.186 parámetros totales. Se ha entrenado sobre 6.208 reseñas del dataset CodedLang (Wan, Li y Huang, ACL 2026), con una ventana de secuencia máxima de 256 tokens. El checkpoint se distribuye en formato safetensors con un tamaño de repositorio de 0,4 GB.
+Tecnicamente se trata de un fine-tune de hfl/chinese-roberta-wwm-ext, un transformer BERT en variante whole-word-masking para chino, con 102.269.186 parametros totales. Se ha entrenado sobre 6.208 resenas del dataset CodedLang (Wan, Li y Huang, ACL 2026), publicado bajo licencia CC BY 4.0. El checkpoint se distribuye en safetensors y ONNX, incluyendo una version cuantizada a 8 bits por canal pensada para ejecucion en navegador mediante Transformers.js.
 
-Su relevancia radica en que aborda un problema de moderación de contenido poco cubierto: la detección de evasión lingüística en chino. El autor reporta métricas de retención en un conjunto de test de 763 reseñas no vistas durante el entrenamiento (precisión 0,92, recall 0,853, F1 0,885 con umbral 0,05), aunque advierte explícitamente que este checkpoint es una única partición train/dev/test y no el resultado principal del estudio de validación cruzada de cinco folds.
+Su relevancia actual radica en que aborda un problema de moderacion de contenidos poco cubierto: el lenguaje evasivo en resenas de plataformas. El modelo alcanza un F1 de 0,885 en el conjunto de test reservado con un umbral de decision de 0,05, y el estudio de validacion cruzada de cinco particiones asociado reporta un F1 out-of-fold agrupado de 0,894, por encima del mejor baseline few-shot con LLM del articulo (0,78).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (chinese-roberta-wwm-ext) para clasificación de secuencias |
-| Parámetros totales | 102.269.186 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens en entrenamiento (el tokenizador admite hasta 512 en el ejemplo de uso) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | chino (zh) |
+| Arquitectura | Transformer BERT (chinese-roberta-wwm-ext) para clasificacion de secuencias |
+| Parametros totales | 102.269.186 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 512 tokens de entrada; entrenado con max_length 256 |
+| Tipos de cuantizacion | ONNX cuantizado int8 por canal (`onnx/model_quantized.onnx`); export ONNX de precision completa (`onnx/model.onnx`); safetensors originales |
+| Idiomas soportados | Chino (zh); resenas en chino con posibles incrustaciones en ingles |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX (completo y cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `hfl/chinese-roberta-wwm-ext`, un BERT base adaptado al chino con enmascaramiento de palabras completas (whole word masking), y se fine-tunea como clasificador binario de secuencias mediante `AutoModelForSequenceClassification`. La cabeza de clasificación produce dos logits; la probabilidad de lenguaje codificado se obtiene aplicando softmax y tomando la clase 1.
+El modelo es un fine-tune de hfl/chinese-roberta-wwm-ext, un BERT base adaptado al chino con enmascaramiento de palabras completas (whole word masking) y un vocabulario especifico para caracteres chinos. La cabeza de clasificacion es binaria: predice si la resena contiene lenguaje codificado o no. La longitud maxima de secuencia durante el entrenamiento se fijo en 256 tokens (frente a los 512 del estudio original de cinco particiones), y el tamano de lote se redujo a 4 (frente a 16) por limitaciones de memoria de GPU. Segun el autor, el 92 % de las resenas tienen menos de 256 caracteres, por lo que la perdida por truncamiento deberia ser pequena, aunque no se reajustaron los hiperparametros para la nueva particion.
 
-El entrenamiento utiliza 6.208 reseñas del dataset CodedLang (Wan, Li y Huang, ACL 2026, CC BY 4.0), con una división train/dev/test y un conjunto de test retenido de 763 reseñas. Los hiperparámetros se copiaron en su mayoría del estudio de validación cruzada de cinco folds del autor, con dos excepciones por limitaciones de memoria GPU: batch size de 4 (en lugar de 16) y longitud máxima de secuencia de 256 (en lugar de 512). El autor señala que el 92 % de las reseñas tienen menos de 256 caracteres, por lo que la pérdida por truncamiento debería ser pequeña, pero no se reajustó de forma independiente para esta partición. Se empleó una única semilla y no se midió la varianza entre semillas.
+El entrenamiento se realizo sobre 6.208 resenas del dataset CodedLang, con una particion unica de entrenamiento, desarrollo y test (80 % de entrenamiento). No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales; es un fine-tune supervisado clasico. El umbral de decision se selecciono sobre el split de desarrollo y quedo en 0,05, el valor mas bajo explorado. El autor advierte que la calibracion de probabilidades no se ha verificado. La receta de hiperparametros se copio en su mayoria del estudio de validacion cruzada de cinco particiones, documentado en el repositorio de GitHub del autor.
 
 ## Capacidades
 
-- Clasificación binaria de texto: determina si una reseña contiene lenguaje codificado o evasivo.
-- Detección de sustitución por homófonos en chino.
-- Detección de trucos ortográficos y variaciones gráficas.
-- Detección de transcripción fonética interlingüe.
-- Detección de cifrados y otras formas de ofuscación textual.
-- Salida de probabilidad calibrada mediante softmax (umbral de decisión recomendado: 0,05).
-- Procesamiento de textos en chino de hasta 256 tokens de forma efectiva en entrenamiento.
-- No soporta tool calling, function calling, razonamiento multi-paso, visión, audio ni modo thinking.
+- Clasificacion binaria de texto: determina si una resena en chino contiene lenguaje codificado o evasivo.
+- Deteccion de homofonos ambiguos y no lexicos (sustitucion de caracteres por otros con pronunciacion similar).
+- Deteccion de trucos ortograficos y transliteraciones foneticas entre idiomas (por ejemplo, incrustaciones de latinizaciones o pinyin).
+- Deteccion de cifrados y otras formas de ofuscacion en resenas de Google Maps.
+- Ejecucion en navegador mediante Transformers.js con el modelo ONNX cuantizado, sin enviar datos a un servidor.
+- No soporta tool calling, function calling, razonamiento multi-paso ni generacion de texto; es exclusivamente un clasificador.
+- Capacidad multilingue limitada: el modelo esta disenado para chino, aunque puede procesar incrustaciones en ingles presentes en las resenas.
+- No dispone de modo de razonamiento (thinking) ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Moderación de reseñas en plataformas de mapas y comercio: el modelo puntúa cada reseña con una probabilidad de lenguaje codificado para priorizar la revisión humana o el filtrado automático, aprovechando su entrenamiento específico sobre reseñas al estilo Google Maps.
-- Detección de evasión de filtros en foros y marketplaces chinos: permite identificar intentos de eludir listas de palabras prohibidas mediante homófonos u ofuscaciones ortográficas antes de que el contenido se publique.
-- Enrutamiento a revisión humana: con un umbral bajo (0,05) y un recall de 0,853, el modelo actúa como primera etapa de triaje que deriva casos sospechosos a moderadores, reduciendo el volumen de revisión manual.
-- Investigación en lingüística computacional: sirve como línea base reproducible para estudiar fenómenos de codificación lingüística en chino, dado que el checkpoint se publica para reproducibilidad y demostración.
-- Análisis de reputación y fraude: detección de reseñas potencialmente fraudulentas o coordinadas que emplean lenguaje encubierto para evitar detección automática.
-- Filtrado previo en pipelines de datos: descarte o marcado de reseñas codificadas antes de alimentar sistemas de análisis de sentimiento o extracción de información, evitando contaminar las métricas.
-- Prototipado rápido de clasificadores de contenido sensible: al ser un modelo de 102 M de parámetros y 0,4 GB, se puede desplegar en entornos con recursos limitados para validar flujos de moderación.
+- Moderacion de resenas en plataformas de mapas y comercio: el modelo puede integrarse en un pipeline de premoderacion que marque automaticamente resenas sospechosas de contener lenguaje evasivo antes de la revision humana, reduciendo la carga de los moderadores.
+- Deteccion de fraude en resenas: las resenas codificadas suelen ocultar criticas o promociones encubiertas; el clasificador permite priorizar la inspeccion de aquellos textos con probabilidad alta de codificacion.
+- Investigacion academica en linguistica computacional: el modelo sirve como baseline reproducible para estudiar fenomenos de ofuscacion linguistica en chino, con licencia CC BY 4.0 que facilita su reutilizacion.
+- Filtrado en tiempo real en el navegador: gracias al export ONNX cuantizado, puede desplegarse en una demo web con Transformers.js para clasificar resenas localmente sin coste de servidor, util para prototipos o herramientas de usuario final.
+- Analisis de corpus de resenas historicas: se puede aplicar por lotes sobre grandes volumenes de resenas para cuantificar la prevalencia de lenguaje codificado por comercio, ciudad o periodo temporal.
+- Sistemas de alerta temprana para equipos de confianza y seguridad: integrado como clasificador de primera etapa en un sistema de deteccion de abusos, con umbral ajustable segun la tolerancia a falsos positivos del equipo.
+- Enriquecimiento de datasets de moderacion: las predicciones del modelo pueden usarse para etiquetar debilmente grandes corpus y entrenar clasificadores posteriores o modelos de lenguaje con senales de ofuscacion.
 
 ## Benchmarks y rendimiento
 
-Métricas reportadas por el autor en el conjunto de test retenido (763 reseñas no vistas durante el entrenamiento, umbral de decisión 0,05):
+Metricas en el conjunto de test reservado (763 resenas nunca vistas durante el entrenamiento, umbral 0,05):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Precisión | 0,92 |
+| Precision | 0,92 |
 | Recall | 0,853 |
 | F1 | 0,885 |
+| Umbral de decision | 0,05 |
 
-El autor indica que el resultado principal del estudio (F1 out-of-fold agrupado de 0,894 en validación cruzada de cinco folds, superior a la mejor línea base few-shot de LLM de 0,78 reportada en el paper) proviene de un estudio distinto con cinco modelos entrenados por separado, documentado en el repositorio del autor. Este checkpoint no debe citarse como el resultado de investigación. No se han publicado comparaciones directas con otros modelos en la información disponible.
+Matriz de confusion (test reservado, umbral 0,05):
+
+| | Predicho plano | Predicho codificado |
+|---|---|---|
+| Realmente plano (668) | 661 | 7 |
+| Realmente codificado (95) | 14 | 81 |
+
+Comparacion con los LLM few-shot del articulo (Wan et al., 2026): el mejor baseline LLM few-shot reportado en el articulo alcanza un F1 de 0,78, mientras que el estudio de validacion cruzada de cinco particiones de esta receta reporta un F1 out-of-fold agrupado de 0,894. El autor advierte que las condiciones no son identicas: los LLM se evaluaron sin entrenamiento y el articulo no especifica el subconjunto exacto de evaluacion, mientras que este modelo se entreno con el 80 % del mismo dataset. En el estudio de cinco particiones, la receta detecto el 92 % de resenas cuyos codigos aparecian en entrenamiento pero solo el 51 % (39 de 77, intervalo de confianza Wilson del 95 %: 0,40-0,62) de resenas con codigos no vistos, lo que indica que buena parte de la ventaja sobre los LLM proviene de memorizar codigos conocidos.
+
+Rendimiento del ONNX cuantizado: F1 de 0,891 frente a 0,885 del modelo completo en el test reservado, con 1 de 763 resenas decidida de forma distinta. El export ONNX de precision completa coincide exactamente con PyTorch en la misma particion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en FP32 (102 M de parámetros), y del orden de 0,2-0,3 GB en FP16. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 y también en CPU para volúmenes moderados.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: transformers (PyTorch), Hugging Face Inference Endpoints, ONNX Runtime, TGI (con soporte de clasificación), y exportación a otros runtimes. No se documenta soporte específico de vLLM o llama.cpp para este checkpoint.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB para los pesos (102 M de parametros), mas activaciones; cabe holgadamente en cualquier GPU consumer.
+- VRAM estimada en ONNX int8: alrededor de 0,1 GB, adecuada para ejecucion en CPU y en navegador.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4090, A100, H100); el modelo no requiere GPU de gama alta.
+- Cabe en cualquier GPU consumer e incluso en CPU para inferencia por lotes de tamano moderado.
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime, Transformers.js para navegador, vLLM no aplica (no es un modelo generativo), llama.cpp no aplica (no hay GGUF), TGI no aplica.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de un BERT base, se espera un throughput alto en GPU y aceptable en CPU, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nopp23/codedlang-coded-language-detector | 102,3 M | 256 tokens (entrenamiento) | Clasificación binaria de lenguaje codificado en chino | CC BY 4.0 | Hugging Face |
-| hfl/chinese-roberta-wwm-ext | ~102 M | 512 tokens | Modelo base de representaciones en chino | no disponible en la información | Hugging Face |
-| Línea base few-shot LLM del paper CodedLang | no disponible | no disponible | Clasificación de lenguaje codificado | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | F1 reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nopp23/codedlang-coded-language-detector | 102 M | 512 (entrenado a 256) | Deteccion de lenguaje codificado en chino | 0,885 (test unico) / 0,894 (5-fold OOF) | CC BY 4.0 | Hugging Face, ONNX, demo web |
+| hfl/chinese-roberta-wwm-ext (base) | 102 M | 512 | Modelo base chino, sin fine-tune para esta tarea | no disponible | Apache 2.0 (segun el modelo base) | Hugging Face |
+| LLM few-shot del articulo (Wan et al., 2026) | no disponible | no disponible | Deteccion de lenguaje codificado en chino | 0,78 (mejor baseline) | no disponible | no disponible |
 
-El modelo base `hfl/chinese-roberta-wwm-ext` sirve como referencia de arquitectura y tamaño, aunque no está especializado en esta tarea. La línea base few-shot de LLM del paper alcanzó un F1 de 0,78, inferior al 0,894 del estudio de validación cruzada del autor, según los datos de la model card.
+No se dispone de informacion sobre otros clasificadores especializados en lenguaje codificado en chino con los que comparar directamente. La comparacion con LLM few-shot procede del articulo citado y no es estrictamente equivalente, tal y como advierte el autor.
 
 ## Limitaciones y advertencias
 
-- El dataset está etiquetado por la comunidad, no por expertos; el modelo captura conocimiento a nivel comunitario, no códigos específicos de una conversación concreta.
-- Entrenado exclusivamente con reseñas de Google Maps en inglés y chino; no está diseñado para diálogo hablado ni para texto en tailandés.
-- Ventana de entrenamiento reducida a 256 tokens (frente a 512); aunque el 92 % de las reseñas son más cortas, no se reajustó para esta partición y puede haber pérdida por truncamiento en textos largos.
-- Batch size reducido a 4 por limitaciones de memoria GPU, lo que puede afectar la calidad del ajuste frente al estudio original.
-- Entrenado con una única semilla; no se midió la varianza entre semillas, por lo que la robustez del checkpoint es incierta.
-- Riesgo de alucinación y falsos positivos/negativos inherente a un clasificador binario; el umbral bajo (0,05) prioriza recall sobre precisión.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero conviene verificar los términos de la licencia del dataset subyacente y del modelo base.
-- El autor advierte explícitamente que este checkpoint no debe citarse como el resultado de investigación del estudio de cinco folds.
+- El dataset esta etiquetado por la comunidad, no por expertos; el conocimiento es de nivel comunitario y no especifico de conversaciones concretas.
+- El modelo esta entrenado sobre resenas de Google Maps en chino e ingles, no sobre dialogo hablado ni texto en tailandes.
+- Los hiperparametros se copiaron en su mayoria del estudio de cinco particiones, con cambios en tamano de lote (4 en lugar de 16) y longitud maxima (256 en lugar de 512) por limitaciones de memoria de GPU; no se reajustaron para la nueva particion.
+- Se uso una unica semilla; no se ha medido la varianza entre semillas.
+- La calibracion de probabilidades no se ha verificado; casi todas las predicciones se concentran cerca de 0 o 1, y las 14 resenas codificadas no detectadas puntuan cerca de 0, por lo que ajustar el umbral no las recuperaria.
+- El umbral de decision (0,05) se selecciono sobre el split de desarrollo y es el valor mas bajo explorado, lo que sugiere un sesgo hacia la clase positiva en la seleccion.
+- El modelo memoriza codigos vistos en entrenamiento: detecta el 92 % de resenas con codigos conocidos pero solo el 51 % de resenas con codigos no vistos, lo que limita su generalizacion a nuevas formas de ofuscacion.
+- Riesgo de falsos positivos en resenas planas que contienen expresiones coloquiales o incrustaciones en ingles (por ejemplo, "ny" o "辣鸡" usados de forma no codificada).
+- El dataset contiene blasfemias disfrazadas de homofonos; debe tenerse en cuenta al mostrarlo o procesarlo.
+- Licencia CC BY 4.0: permite uso comercial con atribucion, pero exige citar la autoria y no impone restricciones adicionales; conviene revisar los terminos del modelo base hfl/chinese-roberta-wwm-ext.
+- No es un modelo generativo: no puede explicar sus decisiones ni generar texto; solo emite una probabilidad de clasificacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nopp23/codedlang-coded-language-detector
-- Modelo base: https://huggingface.co/hfl/chinese-roberta-wwm-ext
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/nopp23/codedlang-detector-demo
 - Dataset CodedLang: https://huggingface.co/datasets/RuyuanWan/CodedLang
-- Paper (Wan, Li y Huang, ACL 2026): https://doi.org/10.18653/v1/2026.acl-long.426
-- Documentación del estudio de cinco folds: https://github.com/nopparatbudd-commits/Research/blob/main/07-Tools/poc/thai-concealed-topic/replication/codedlang2026-finetune.md
+- Articulo (Wan, Li y Huang, ACL 2026): https://doi.org/10.18653/v1/2026.acl-long.426
+- Documentacion del estudio de cinco particiones: https://github.com/nopparatbudd-commits/Research/blob/main/07-Tools/poc/thai-concealed-topic/replication/codedlang2026-finetune.md
+- Modelo base: https://huggingface.co/hfl/chinese-roberta-wwm-ext

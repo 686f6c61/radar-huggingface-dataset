@@ -59,6 +59,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Korean handwriting recognition",
+      "dataset": "AI Hub 대용량 손글씨 OCR 데이터 (검증 2만 단어)",
+      "metric": "Word accuracy",
+      "value": 95.9
+    },
+    {
+      "task": "Korean handwriting recognition",
+      "dataset": "AI Hub 다양한 형태의 한글 문자 OCR (학습에 없던 필자 15명, 6천 단어)",
+      "metric": "Word accuracy",
+      "value": 99.2
+    },
+    {
+      "task": "Korean printed form text recognition",
+      "dataset": "AI Hub 다양한 형태의 한글 문자 OCR (학습에 없던 정부 서식 5종, 6천 단어)",
+      "metric": "Word accuracy",
+      "value": 99.2
+    },
+    {
+      "task": "Korean cursive sentence recognition",
+      "dataset": "AI Hub 한국어 글자체 이미지 (흘림체 문장 1,300개)",
+      "metric": "CER without spaces (%)",
+      "value": 6.3
+    },
+    {
+      "task": "Korean handwritten number recognition",
+      "dataset": "손글씨 금액·날짜·전화번호 3천 줄 (쉼표·점·하이픈·괄호)",
+      "metric": "Line accuracy",
+      "value": 96.9
+    },
+    {
+      "task": "Korean handwritten number recognition",
+      "dataset": "손으로 쓴 기호가 든 금액·이율·면적·기간 3천 줄 (₩ 〃 % + =",
+      "metric": "Line accuracy",
+      "value": 97.3
+    }
+  ],
   "sources": []
 }

@@ -2,60 +2,53 @@
 
 ## Resumen
 
-PXA-Valued-Models es un repositorio de modelos publicado en Hugging Face por el usuario `poisonxa` bajo el identificador `poisonxa/PXA-Valued-Models`. La informacion publica disponible es extremadamente limitada: no se documenta arquitectura, numero de parametros, longitud de contexto, idiomas soportados ni resultados de evaluacion. El repositorio esta marcado con acceso restringido (gated), por lo que es necesario aceptar condiciones adicionales en Hugging Face antes de poder descargar los pesos.
+PXA-Valued-Models es un repositorio de modelos de lenguaje publicado en Hugging Face por el usuario poisonxa bajo una licencia propia denominada "pxa-supporter". El repositorio se distribuye en formato GGUF e incluye la etiqueta `imatrix`, lo que indica que las cuantizaciones se han generado con información de matriz de importancia (importance matrix) para preservar la calidad en precisiones reducidas. El dato de parametros totales registrado en safetensors asciende a 27.320.697.856, es decir, aproximadamente 27,3 mil millones de parametros, un tamano que lo situa en la franja de modelos de gama alta para inferencia local.
 
-El modelo se distribuye bajo una licencia personalizada denominada `pxa-supporter` (etiquetada como `license:other` en Hugging Face), lo que implica que las condiciones de uso, redistribucion y explotacion comercial no son las de una licencia estandar de codigo abierto y deben revisarse directamente en el repositorio antes de cualquier integracion en produccion. Los unicos metadatos adicionales son las etiquetas `pxa` y `pxq`, cuyo significado no se explica en la informacion proporcionada.
+La informacion publica disponible es muy limitada: no se especifica la arquitectura base, el pipeline, los idiomas soportados ni los datos de entrenamiento. El acceso es restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. El repositorio tiene un tamano de 31,4 GB y acumula 85 descargas con cero likes en el momento de la consulta.
 
-En el momento de redactar esta ficha el repositorio registra 0 descargas y 0 likes, y fue creado el 27 de septiembre de 2026 (ultima actualizacion el mismo dia, con unos cinco minutos de diferencia). Esto sugiere una publicacion reciente y sin adopcion documentada por parte de la comunidad, por lo que no existe evidencia publica de su comportamiento en tareas reales. Cualquier evaluacion tecnica seria requiere solicitar acceso al repositorio y consultar la documentacion interna del autor.
+Por su formato GGUF, su etiqueta `endpoints_compatible` y su caracter conversacional, el modelo esta orientado a despliegue en entornos de inferencia local y a su uso a traves de endpoints compatibles con la API de Hugging Face. No obstante, la ausencia de model card detallada, benchmarks y documentacion tecnica hace que cualquier evaluacion rigurosa requiera pruebas directas por parte del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros totales | 27.320.697.856 (aprox. 27,3 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles); generadas con imatrix |
 | Idiomas soportados | no disponible |
-| Licencia | pxa-supporter (etiqueta `license:other`); condiciones no publicadas en la informacion disponible |
-| Formato de pesos | no disponible |
-| Acceso | restringido (gated); requiere aceptar condiciones en Hugging Face |
-| Autor | poisonxa |
-| Fecha de creacion | 2026-09-27 |
-| Ultima actualizacion | 2026-09-27 |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline declarado | no disponible |
+| Licencia | pxa-supporter (licencia propia, acceso restringido) |
+| Formato de pesos | GGUF (repositorio de 31,4 GB); etiqueta safetensors con recuento de parametros |
+| Pipeline | no disponible |
+| Acceso | gated (requiere aceptar condiciones) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en los datos disponibles. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM), un modelo hibrido, un modelo de difusion o cualquier otra familia. Tampoco se especifica si el repositorio contiene pesos base, pesos ajustados (fine-tuned), adaptadores LoRA, embeddings o artefactos auxiliares; la denominacion `Valued-Models` en plural es compatible con un contenedor de varios artefactos, pero esto es una interpretacion y no un dato confirmado.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El recuento de parametros (27,3 B) y el formato GGUF sugieren un transformer denso de gran tamano, pero no se confirma si emplea atencion completa, atencion lineal, mezcla de expertos (MoE) u otra variante. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-Respecto al entrenamiento, no hay datos disponibles sobre el volumen de tokens utilizados, la composicion del dataset, la aplicacion de tecnicas de alineacion como RLHF, DPO o RLAIF, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, cuantizacion nativa, destilacion, etc.). Las etiquetas `pxa` y `pxq` podrian corresponder a convenciones internas del autor, pero no existe documentacion publica que las defina.
+El unico indicio tecnico relevante es la etiqueta `imatrix`, que implica que las cuantizaciones GGUF se han calibrado con una matriz de importancia para minimizar la perdida de calidad en bits reducidos. Esta practica es habitual en la comunidad de llama.cpp para modelos de gran tamano que se distribuyen en Q4, Q5 o Q6. No hay informacion sobre innovaciones adicionales como decodificacion especulativa o modos de razonamiento extendido.
 
 ## Capacidades
 
-No hay informacion publicada sobre las capacidades del modelo. No es posible confirmar ninguna de las siguientes sin acceso al repositorio y a su documentacion:
-
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto conversacional: la etiqueta `conversational` indica que el modelo esta ajustado o preparado para dialogos multi-turno.
+- Inferencia en formato GGUF: compatible con el ecosistema llama.cpp y con herramientas que consumen este formato.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede servirse mediante la infraestructura de endpoints de Hugging Face.
+- Capacidades de codigo, matematicas, vision o audio: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio, etc.): no disponible.
-- Modalidad de entrada y salida (texto, imagen, audio, embeddings): no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Modo de pensamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-Dado que no se documentan arquitectura, tamano ni capacidades, no es posible validar ningun caso de uso concreto. Los escenarios siguientes son candidatos genericos que solo serian aplicables si el modelo resulta ser, respectivamente, un modelo de lenguaje con las capacidades indicadas; en cada caso se senala que habria que verificar antes de comprometer recursos.
-
-- Generacion de codigo asistida: solo seria viable si el modelo expone una ventana de contexto suficiente y un tokenizer adecuado para lenguajes de programacion; ambos datos son no disponibles.
-- Atencion al cliente multi-turno: requiere conocer la longitud de contexto real y el coste por token; no disponible.
-- Extraccion de informacion estructurada (JSON, formularios): requiere soporte fiable de formato de salida y evaluacion de alucinacion; no disponible.
-- Clasificacion y enrutado de texto en pipelines internos: requiere conocer la licencia `pxa-supporter` y si permite uso comercial; no disponible.
-- Generacion aumentada por recuperacion (RAG): requiere conocer la ventana de contexto y el rendimiento en contextos largos; no disponible.
-- Traduccion o procesamiento multilingue: requiere la lista de idiomas soportados; no disponible.
-- Ajuste fino sobre dominio propio: requiere conocer el formato de pesos y si la licencia permite entrenamiento derivado; no disponible.
+- Asistente conversacional autoalojado: con 27,3 B de parametros en GGUF, el modelo puede desplegarse en servidores propios con GPU de 24 GB o superiores usando cuantizaciones Q4, lo que permite mantener conversaciones multi-turno sin depender de APIs externas.
+- Prototipado de chatbots en local: la etiqueta `conversational` y el formato GGUF facilitan pruebas rapidas con llama.cpp u Ollama antes de comprometerse con una infraestructura mayor.
+- Evaluacion comparativa interna: al ser un modelo de acceso restringido, puede emplearse como referencia en pruebas ciegas frente a modelos abiertos de tamano similar, siempre que se respeten las condiciones de la licencia.
+- Despliegue en endpoints compatibles: la etiqueta `endpoints_compatible` permite integrarlo en flujos que ya consumen la API de Hugging Face, reduciendo el trabajo de adaptacion.
+- Generacion de texto en pipelines por lotes: con cuantizaciones Q5 o Q6 y suficiente VRAM, puede procesar lotes de documentos para tareas de resumen o reescritura, aunque la calidad debe validarse empiricamente por falta de benchmarks.
+- Investigacion sobre cuantizacion: el uso de imatrix lo convierte en un candidato para estudiar la degradacion de calidad entre distintas precisiones GGUF en un modelo de 27 B.
+- Uso educativo y experimental: util para desarrolladores que quieran explorar el comportamiento de un modelo de 27 B con licencia propia y acceso controlado.
 
 ## Benchmarks y rendimiento
 
@@ -63,28 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros y del tipo de cuantizacion, ambos desconocidos).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; no puede determinarse sin conocer el tamano del modelo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, Transformers): no disponible; depende del formato de pesos, que no se especifica.
-- Latencia y throughput estimados: no disponible.
-- Nota operativa: al tratarse de un repositorio con acceso restringido, la descarga requiere autenticacion previa y aceptacion de condiciones en Hugging Face, lo que anade un paso al aprovisionamiento automatizado.
+- VRAM estimada para inferencia: un modelo de 27,3 B en GGUF ocupa aproximadamente 16-17 GB en Q4_K_M, 19-20 GB en Q5_K_M y 22-23 GB en Q6_K, sin contar el espacio para el contexto KV cache.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX 6000 Ada para precisiones altas y contextos largos; RTX 4090 (24 GB) para Q4 y Q5 con contextos moderados.
+- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en Q4 y Q5; en GPUs de 16 GB requeriria cuantizaciones mas agresivas (Q3 o Q2) u offloading parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; la etiqueta `endpoints_compatible` apunta a despliegue mediante endpoints de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables porque se desconoce la categoria del modelo (tamano, arquitectura, modalidad y tarea objetivo). Sin esos datos, cualquier comparacion con alternativas de la misma clase seria especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PXA-Valued-Models | 27,3 B | no disponible | pxa-supporter (gated) | Restringida |
+| Gemma 2 27B | 27 B | 8K | Gemma license | Abierta |
+| Mistral Small 24B | 24 B | 32K | Apache 2.0 | Abierta |
+| Qwen2.5 32B | 32,5 B | 128K | Apache 2.0 | Abierta |
+
+La comparativa se limita a parametros y licencia porque no hay datos de rendimiento del modelo evaluado. Frente a alternativas abiertas como Gemma 2 27B, Mistral Small 24B o Qwen2.5 32B, PXA-Valued-Models presenta la desventaja de una licencia propia y acceso restringido, sin documentacion publica que permita justificar su eleccion frente a opciones con benchmarks verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, tamano, contexto ni calidad.
-- Licencia no estandar (`pxa-supporter`, etiquetada como `license:other`): las condiciones de uso comercial, redistribucion y obra derivada no estan claras en la informacion disponible y deben revisarse antes de cualquier uso productivo.
-- Acceso restringido: el repositorio es gated, lo que impide auditorias externas y reproduce problemas de trazabilidad y cumplimiento en entornos corporativos.
-- Sin adopcion verificable: 0 descargas y 0 likes implican ausencia de validacion por parte de la comunidad y de reportes independientes de comportamiento.
-- Riesgo de alucinacion, sesgos y limitaciones de idioma: no evaluables sin datos; deben asumirse como desconocidos y no como ausentes.
-- Riesgo de seguridad de la cadena de suministro: los pesos de origen no verificado deben tratarse como no confiables hasta que se auditen.
-- Fechas de publicacion y actualizacion muy proximas entre si (27 de septiembre de 2026): indican que el repositorio podria estar en estado inicial o experimental y sujeto a cambios sin aviso.
+- Ausencia de model card: no se documentan arquitectura, datos de entrenamiento, idiomas ni contexto, lo que impide evaluar su idoneidad con rigor.
+- Licencia "pxa-supporter": es una licencia propia no estandar; deben revisarse las condiciones antes de cualquier uso comercial, ya que podria imponer restricciones adicionales.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad y a la integracion en pipelines automatizados.
+- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicas, no hay evidencia sobre la fiabilidad factual del modelo.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible anticipar sesgos de genero, idioma o dominio.
+- Idiomas no declarados: se desconoce si el modelo esta optimizado para castellano o para otros idiomas.
+- Comunidad minima: 85 descargas y cero likes indican una adopcion muy baja, con escasa probabilidad de soporte o reportes de errores.
+- Sin garantias de mantenimiento: el repositorio se actualizo por ultima vez en noviembre de 2026 segun los metadatos, pero no hay hoja de ruta publica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/poisonxa/PXA-Valued-Models
-- Papers, blogs, repositorios o demos adicionales: no se han encontrado en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/poisonxa/PXA-Valued-Models

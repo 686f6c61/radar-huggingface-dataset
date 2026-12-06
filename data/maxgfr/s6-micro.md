@@ -2,116 +2,124 @@
 
 ## Resumen
 
-s6-micro es un modelo de decisión de tipo "system-one" desarrollado por maxgfr dentro del proyecto skycmd, una iniciativa en Rust que entrena modelos pequeños para tomar decisiones rápidas en juegos y en preguntas tipadas en texto libre. Con 2.214.913 parámetros según safetensors (5.587.201 según la model card, discrepancia que el autor no explica), es el hermano mayor de s6-nano y responde a preguntas de tipo `choice`, `score` y `noul` con probabilidades calibradas en validación, en un único forward pass por pregunta.
+s6-micro es un modelo de decisión de tipo "system one" desarrollado por maxgfr, publicado bajo licencia Apache 2.0. No es un modelo generativo de propósito general: es un clasificador de texto que lee un estado descrito en texto y responde preguntas tipadas (`choice`, `score`, `noul`) con probabilidades calibradas, en un único pase forward por pregunta. Su relevancia radica en su tamaño extremo —2,4 MB en formato GGUF ternario— y en que juega cuatro juegos del ecosistema skycmd al nivel del oráculo, además de responder preguntas tipadas en texto libre.
 
-Resuelve un problema muy concreto: sustituir a un oráculo en cuatro juegos del ecosistema skycmd (Flappy Drone, Rescue Run, Obstacle Dodge y un Doom-like) y clasificar intenciones y preguntas tipadas en inglés y francés. Su relevancia no está en el rendimiento bruto, sino en el método: gates de publicación fijados antes del entrenamiento, pesos ternarios con QAT, un único archivo GGUF de 2,4 MB y ejecución tanto nativa como en WASM.
+La versión actual (v2) es la segunda iteración del modelo: la v1 falló el guard de calibración ECE de la puerta de publicación pre-registrada (0,0821 frente al límite de 0,08). La v2, diseñada tras ese resultado, alcanza 0,553 en `typed_decisions_bench` (puerta 0,45) y un ECE agrupado de 0,0588 (guard 0,08). El autor advierte explícitamente que la puerta se leyó sobre los mismos registros de test, por lo que el pase no es una primera mirada a esos conjuntos.
 
-La arquitectura es un transformer de atención softmax con pesos compartidos, dimensión 256, 4 cabezas, vocabulario de 4.096 y ventanas de 384 tokens de estado y 128 de pregunta. La licencia es Apache 2.0.
+El modelo está entrenado en Rust y distribuido como GGUF ternario, con soporte de ejecución nativa y en WASM. Sus idiomas declarados son inglés y francés. Está pensado para los juegos de skycmd y las preguntas tipadas de las demos, no para preguntas de texto libre en un producto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloques de pesos compartidos (tag GGUF `skycmd-s2`), atención softmax, pesos ternarios entrenados con QAT |
-| Parametros totales | 2.214.913 (safetensors) / 5.587.201 (model card; discrepancia no aclarada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 384 tokens de estado + 128 tokens de pregunta (ventanas fijas) |
-| Tipos de cuantizacion | Ternario (GGUF) |
+| Arquitectura | Red de decisión "system one" con 6 pases de bloque y salidas de umbral ternarias; no disponible el detalle completo de la arquitectura |
+| Parámetros totales | 2.214.913 (dato real en safetensors); la model card indica 5.587.201 parámetros |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Ternaria (GGUF ternario) |
 | Idiomas soportados | Inglés, francés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2,4 MB) |
+| Formato de pesos | GGUF (también safetensors según el dato de parámetros del repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la forma de s4-micro: la pregunta y las opciones forman un flujo estático que se codifica una vez y se cachea, mientras que el estado pasa por 2 bloques con pesos compartidos que se recorren tres veces (6 pasadas en total), con salidas tempranas tras 2, 4 y 6 pasadas. Las opciones nunca atienden entre sí. La dimensión es 256, con 4 cabezas y vocabulario de 4.096. Los pesos son ternarios y se entrenaron con quantisation-aware training (QAT). La ablación pre-registrada descartó todas las incorporaciones de s6 (Parallax, Muon v2, XSA y otras), de modo que el modelo final usa atención softmax y AdamW.
+La arquitectura es una red de decisión de tipo "system one" con seis pases de bloque y tres umbrales de salida (`choice`, `score`, `noul`) fijados a 1 en el GGUF, lo que fuerza la profundidad completa en cada inferencia. El modelo lee un estado como texto y produce una respuesta tipada con probabilidades calibradas sobre validación, en un solo pase forward por pregunta. Los pesos son ternarios, lo que explica el tamaño de 2,4 MB.
 
-El entrenamiento se hizo con DAgger sobre estados generados por el oráculo, con minutos de entrenamiento de decisión duplicados respecto a la v1 y reinicio desde checkpoint tras un fallo técnico. La evaluación se realizó con umbrales de salida fijados a 1 (profundidad completa, τ = 1) en el GGUF, conforme a la enmienda 13 de la pre-registración. Se aplicó control de riesgo conformal (α = 0,02) para elegir umbrales de salida temprana, pero se rechazaron porque añadían un veto extra en Obstacle Dodge (21 frente a 20), y la regla pre-registrada no permite ninguno.
+El entrenamiento se realizó sobre cinco datasets propios: `skycmd-decisions`, `skycmd-glm-labels`, `skycmd-games`, `skycmd-numeric` y `skycmd-text`. Incluye rondas de DAgger; la versión evaluada corresponde a la última ronda. El entrenamiento de decisión se reinició una vez desde su checkpoint tras un fallo técnico, y los últimos minutos, las rondas DAgger y la evaluación se ejecutaron en una máquina cargada. El binario del entrenador no es el de la v1. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset.
 
 ## Capacidades
 
-- Clasificación de intenciones en texto libre (tipos `choice`, `score`, `noul`) con probabilidades calibradas.
-- Toma de decisiones en cuatro juegos del ecosistema skycmd: Flappy Drone, Rescue Run, Obstacle Dodge y un Doom-like.
-- Lectura de estados en formato de texto o JSON y respuesta en un único forward pass por pregunta.
-- Ejecución nativa y en WebAssembly (WASM bajo Node), con paridad numérica entre ambas (diferencia de 8,9e-7 y las mismas respuestas en las 200 preguntas de prueba).
-- Capacidad multilingüe limitada a inglés y francés.
-- Umbrales de salida ajustables en tiempo de ejecución (`setExitThreshold` en el navegador).
-- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Clasificación de decisiones tipadas: responde preguntas de tipo `choice`, `score` y `noul` con probabilidades calibradas.
+- Juego de los cuatro juegos de skycmd: Flappy Drone, Rescue Run, Obstacle Dodge y un juego tipo Doom.
+- Lectura de estados en texto y emisión de una respuesta por pase forward.
+- Ejecución nativa y en WASM (Node), con paridad numérica entre ambas (diferencia de 8,9e-7 en 200 preguntas, misma respuesta en las 200).
+- Capacidades multilingües limitadas a inglés y francés.
+- No dispone de tool calling, function calling, agentes ni razonamiento multi-paso en el sentido de los LLM generativos.
+- No dispone de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Decisión en tiempo real dentro de videojuegos: el modelo lee el estado del juego como texto y emite una acción en un único forward pass, lo que permite integrarlo en bucles de juego con presupuesto de cómputo muy ajustado (mediana de 8.970 µs por decisión en nativo).
-- Sustitución de un oráculo en prototipos de gameplay: al alcanzar el nivel del oráculo en Rescue Run (100 %), Obstacle Dodge (87 %) y Doom-like (100 % de niveles), sirve para validar mecánicas sin depender de un agente de referencia pesado.
-- Clasificación de intenciones en asistentes conversacionales: obtiene 0,531 en MASSIVE intents en inglés y 0,314 en francés, útil para enrutado de bajo coste en un pipeline previo a un LLM mayor.
-- Detección de cuándo invocar una herramienta: con 0,401 en When2Call, puede actuar como filtro barato que decide si merece la pena llamar a un modelo o API externa.
-- Despliegue en el navegador o en el borde: el GGUF de 2,4 MB y la paridad WASM/nativo permiten ejecutar el modelo en cliente sin backend, por ejemplo en demos interactivas o extensiones.
-- Filtrado previo en pipelines de clasificación documental: para dominios con formato fijo y bien definido, el modelo puede descartar o etiquetar casos antes de un clasificador mayor, siempre que el dominio esté representado en el entrenamiento.
-- Investigación en calibración y modelos ternarios: el proyecto publica gates, enmiendas y resultados fallidos, lo que lo convierte en un banco de pruebas reproducible para estudiar ECE y control de riesgo conformal en modelos minúsculos.
+- Control de agentes en juegos: el modelo lee el estado del juego como texto y emite la acción o decisión correspondiente; es adecuado porque alcanza el nivel del oráculo en Flappy Drone (200/200 tuberías, 0 choques) y Rescue Run (100 %).
+- Toma de decisiones embebida en Rust: al ser una red ternaria de 2,4 MB con implementación 100 % Rust, puede integrarse en binarios sin dependencias pesadas de inferencia.
+- Ejecución en WASM en el navegador: la paridad entre nativo y WASM permite desplegar el modelo en el cliente para decisiones de baja latencia sin backend.
+- Clasificación de intenciones en inglés y francés: obtiene 0,531 en MASSIVE intents en inglés y 0,314 en francés, útil para enrutado de intenciones en esos idiomas.
+- Enrutado de herramientas en dominios entrenados: con 0,401 en When2Call, puede usarse como clasificador auxiliar de peticiones de información frente a llamadas a herramienta, siempre con validación adicional.
+- Preguntas tipadas sobre texto libre en demos interactivas: el Space del autor permite editar las preguntas tipadas y observar las probabilidades calibradas.
+- Evaluación de calibración y decisiones con umbral: el ECE agrupado de 0,0588 permite usar las probabilidades como señal de confianza en sistemas que necesiten umbrales.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre conjuntos de test, con un máximo de 2.000 preguntas por fuente, GGUF ternario de la última ronda de DAgger y profundidad completa (τ = 1):
+Conjuntos de test, como máximo 2.000 preguntas por fuente, GGUF ternario de la última ronda DAgger, profundidad completa (τ = 1):
 
-| Conjunto | s6-micro | s6-micro-v1 | s6-nano | Referencia |
+| Conjunto | s6-micro | s6-micro-v1 (falló) | s6-nano | Referencia |
 |---|---:|---:|---:|---|
 | `typed_decisions_bench` | 0,553 | 0,547 | 0,480 | clase mayoritaria 0,398; respuesta de entrenamiento más común 0,4815; s3-pico 0,382; s4-micro 0,352; s5-lite 0,696 |
 | MASSIVE intents, inglés | 0,531 | 0,518 | 0,425 | s3-pico 0,187 |
 | MASSIVE intents, francés | 0,314 | 0,275 | 0,239 | s3-pico 0,117 |
 | When2Call (test de una fuente entrenada) | 0,401 | 0,430 | 0,404 | s3-pico 0,368; respuesta de entrenamiento más común 0,359 |
-| NOTAM subject (nunca entrenado) | 0,092 | 0,052 | 0,055 | s3-pico 0,163 |
-| NOTAM multi (nunca entrenado) | 0,353 | 0,394 | 0,493 | s3-pico 0,319 |
-| Todas las fuentes | 0,380 | 0,378 | 0,360 | no disponible |
-| ECE agregado | 0,0588 | 0,0821 | 0,0479 | el gate permite 0,08 |
+| NOTAM subject / NOTAM multi (nunca entrenado) | 0,092 / 0,353 | 0,052 / 0,394 | 0,055 / 0,493 | s3-pico 0,163 / 0,319 |
+| Todas las fuentes | 0,380 | 0,378 | 0,360 | |
+| ECE sobre todas estas fuentes | 0,0588 | 0,0821 | 0,0479 | el guard permite 0,08 |
 
-ECE por fuente: bench 0,0498; MASSIVE en 0,0715; MASSIVE fr 0,0300; When2Call 0,2165; NOTAM subject 0,0185; NOTAM multi 0,1409. El intervalo bootstrap del 95 % para el ECE agregado es [0,0526, 0,0687] (v1: [0,0746, 0,0900]). En When2Call el modelo está sobreconfiado: confianza media 0,612 frente a una precisión de 0,401, y responde `request_for_info` a 1.405 de los 2.000 ítems cuando `tool_call` es la respuesta correcta en 696. En distribución, Banking77 intents alcanza 0,763.
+ECE por fuente: bench 0,0498; MASSIVE en 0,0715; MASSIVE fr 0,0300; When2Call 0,2165; NOTAM subject 0,0185; NOTAM multi 0,1409. Intervalo bootstrap del 95 % del ECE agrupado: [0,0526, 0,0687] (v1: [0,0746, 0,0900]). En When2Call el modelo es sobreconfiado (confianza media 0,612 para una precisión de 0,401): responde `request_for_info` a 1.405 de los 2.000 ítems y `tool_call` a 45, cuando `tool_call` es la respuesta correcta en 696. En distribución: Banking77 intents 0,763 (está en los datos de entrenamiento).
 
-Bucle cerrado en `sky-arena` (30 episodios por juego, mismas semillas que s3-pico, profundidad completa):
+Bucle cerrado (`sky-arena`, 30 episodios por juego, mismas semillas que s3-pico, profundidad completa):
 
 | Juego | Resultado |
 |---|---|
-| Flappy Drone | 200 / 200 tuberías, 0 colisiones |
+| Flappy Drone | 200 / 200 tuberías, 0 choques |
 | Rescue Run | 100 % |
 | Obstacle Dodge | 87 % (= oráculo), 20 vetos de reflejo |
 | Doom-like | 100 % de niveles, tasa de bajas 0,77 (= oráculo), 2 vetos |
 
-Latencia: mediana de 8.970 µs por decisión en nativo sobre las fuentes de test; en WASM bajo Node, mediana de 61 ms sobre los estados JSON largos de 200 preguntas del bench. Las mediciones se tomaron con la máquina cargada por otros procesos, por lo que el autor advierte que no son comparables con las de otros modelos.
+Latencia medida con otros trabajos cargando la máquina (no comparable con los otros modelos): mediana de 8.970 µs por decisión en nativo sobre las fuentes de test; en WASM bajo Node, mediana de 61 ms sobre los estados JSON largos de 200 preguntas del bench.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB para los pesos en ternario; el cuello de botella es el estado de activación, no el modelo.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. Cualquier GPU consumer (incluso integradas) es suficiente.
-- Cabe en cualquier GPU consumer y en dispositivos de borde; también en el navegador vía WASM.
-- Opciones de despliegue: llama.cpp y cualquier runtime compatible con GGUF; ejecución nativa en Rust (repositorio skycmd) y WASM bajo Node o navegador.
-- Latencia y throughput: mediana de 8.970 µs por decisión en nativo y 61 ms en WASM bajo Node sobre estados JSON largos, medidas en una máquina cargada; no se publican cifras de throughput.
+- VRAM estimada para inferencia: mínima; el modelo pesa 2,4 MB en GGUF ternario, por lo que cabe en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU, en GPU consumer (RTX 4090, etc.) o en el navegador vía WASM.
+- Cabe en GPU consumer: sí, en cualquier modelo; también en dispositivos embebidos.
+- Opciones de despliegue: ejecución nativa en Rust y WASM bajo Node; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: mediana de 8.970 µs por decisión en nativo y 61 ms en WASM bajo Node sobre estados JSON largos, medidas en una máquina cargada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | `typed_decisions_bench` | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| s6-micro | 2,2 M (safetensors) / 5,6 M (model card) | 384 + 128 tokens | 0,553 | Apache 2.0 | Hugging Face (GGUF) |
-| s6-nano | no disponible | no disponible | 0,480 | no disponible | Hugging Face |
-| s5-lite | ~17 M | no disponible | 0,696 | no disponible | no disponible |
-| oscar-1-17m | ~17 M | no disponible | 0,6775 | no disponible | no disponible |
-| s3-pico | no disponible | no disponible | 0,382 | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | `typed_decisions_bench` | ECE | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| s6-micro | 2.214.913 (según safetensors); 5.587.201 según model card | No disponible | 0,553 | 0,0588 | Apache 2.0 | Hugging Face, GGUF |
+| s6-micro-v1 | No disponible | No disponible | 0,547 | 0,0821 | Apache 2.0 | Hugging Face |
+| s6-nano | No disponible | No disponible | 0,480 | 0,0479 | No disponible | Hugging Face |
+| s3-pico | No disponible | No disponible | 0,382 | No disponible | No disponible | No disponible |
+| s5-lite | No disponible | No disponible | 0,696 | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Segunda lectura del test: la v1 falló el guard de ECE y esta versión se diseñó después de leer ese resultado sobre los mismos registros de test, por lo que su aprobación no equivale a una primera lectura independiente.
-- Generalista modesto: 0,553 en el bench frente a unos 0,69 de modelos de 17 M (s5-lite 0,696, oscar-1-17m 0,6775).
-- Colapso de respuesta: en 11 de las 20 tareas del bench responde una constante a al menos el 95 % de los ítems.
-- Incapacidad para leer NOTAM: 0,092 en la pregunta de sujeto, por debajo de la referencia s3-pico (0,163).
-- Sobreconfianza en When2Call: confianza media 0,612 con precisión 0,401, con sesgo fuerte hacia `request_for_info`.
-- Contexto muy corto (384 + 128 tokens) e idiomas limitados a inglés y francés.
-- Sin soporte de tool calling, agentes multi-paso, visión ni audio.
-- Discrepancia no documentada entre el recuento de parámetros de safetensors (2.214.913) y el de la model card (5.587.201).
-- Entrenamiento reiniciado desde checkpoint tras un fallo técnico, y las últimas rondas de DAgger y la evaluación se ejecutaron en una máquina cargada.
-- Licencia Apache 2.0 permite uso comercial, pero el rendimiento en dominios fuera del entrenamiento es bajo y debe validarse antes de producción.
+- El pase de la puerta de publicación se leyó sobre los mismos registros de test que la v1, por lo que no es una primera mirada a esos conjuntos.
+- El entrenamiento de decisión se reinició desde un checkpoint tras un fallo técnico, y las rondas DAgger y la evaluación se ejecutaron en una máquina cargada.
+- El binario del entrenador no es el de la v1, lo que complica la reproducibilidad exacta.
+- El modelo no es adecuado para preguntas de texto libre en un producto: 0,401 en When2Call y 0,092 en sujetos NOTAM.
+- En When2Call el modelo es marcadamente sobreconfiado (confianza media 0,612 para precisión 0,401) y sesga sus respuestas hacia `request_for_info`.
+- Rendimiento bajo en MASSIVE intents en francés (0,314) y en NOTAM subject (0,092), este último nunca visto en entrenamiento.
+- Riesgo de alucinación en dominios fuera de distribución; el propio autor recomienda usarlo solo para los juegos y las preguntas tipadas de las demos.
+- Idiomas limitados a inglés y francés.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías de calibración fuera de los conjuntos evaluados.
+- La latencia reportada no es comparable con la de otros modelos porque se midió con la máquina cargada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/maxgfr/s6-micro
-- Versión anterior fallida: https://huggingface.co/maxgfr/s6-micro-v1
-- Modelo hermano: https://huggingface.co/maxgfr/s6-nano
-- Demo: https://huggingface.co/spaces/maxgfr/s6-micro
-- Código (Rust): https://github.com/maxgfr/skycmd
+- Hugging Face: https://huggingface.co/maxgfr/s6-micro
+- Demo (Space): https://huggingface.co/spaces/maxgfr/s6-micro
+- Código: https://github.com/maxgfr/skycmd
+- Página de resultados: https://maxgfr.github.io/skycmd/results/#s6-micro-v2-passed-on-a-second-look
+- Informe técnico: https://maxgfr.github.io/skycmd/paper/
 - Pre-registro: https://github.com/maxgfr/skycmd/blob/main/docs/s6-gen-prereg.md
-- Página de resultados: https://maxgfr.github.io/skycmd/results/
+- Versión anterior: https://huggingface.co/maxgfr/s6-micro-v1
+- Hermano menor: https://huggingface.co/maxgfr/s6-nano
+- Space general de skycmd: https://huggingface.co/spaces/maxgfr/skycmd
+- Guía de uso real: https://maxgfr.github.io/skycmd/use/
+- Dataset de decisiones: https://huggingface.co/datasets/maxgfr/skycmd-decisions
+- Dataset de etiquetas GLM: https://huggingface.co/datasets/maxgfr/skycmd-glm-labels
+- Dataset de juegos: https://huggingface.co/datasets/maxgfr/skycmd-games
+- Dataset numérico: https://huggingface.co/datasets/maxgfr/skycmd-numeric
+- Dataset de texto: https://huggingface.co/datasets/maxgfr/skycmd-text
+- Dataset zero-shot: https://huggingface.co/datasets/maxgfr/skycmd-zero-shot

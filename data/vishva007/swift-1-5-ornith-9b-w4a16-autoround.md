@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Swift-1.5-Ornith-9B-W4A16-AutoRound es una versión cuantizada a 4 bits de los pesos (W4A16) del modelo multimodal `ukisai/Swift-1.5-Ornith-9B`, publicado por el usuario Vishva007. El modelo base es un derivado de razonamiento eficiente de `ornith-ai/Ornith-1.5-9B`, desarrollado por UkisAI, que reduce el consumo de tokens de pensamiento en aproximadamente un 33,1 % y mejora la precisión en GPQA-Diamond en 1,52 puntos porcentuales respecto al modelo original. Esta variante cuantizada emplea Intel AutoRound (SignRound) para comprimir los pesos a INT4 manteniendo las activaciones en 16 bits.
+Swift-1.5-Ornith-9B-W4A16-AutoRound es una version cuantizada a 4 bits del modelo multimodal ukisai/Swift-1.5-Ornith-9B, publicada por el usuario Vishva007 como parte de una coleccion de variantes W4A16. El modelo base es un derivado "reasoning-efficient" de ornith-ai/Ornith-1.5-9B, desarrollado por UkisAI, que reduce el consumo de tokens de razonamiento en aproximadamente un 33,1% manteniendo (y mejorando ligeramente) la precision en GPQA-Diamond respecto al modelo original.
 
-El interés de esta ficha radica en que combina tres elementos poco habituales: una arquitectura híbrida Qwen3.5 con atención lineal GatedDeltaNet, un cabezal de predicción multi-token (MTP) para decodificación especulativa nativa, y un pipeline multimodal image-text-to-text. Todo ello empaquetado en un checkpoint de 4,1 mil millones de parámetros reales (según safetensors) que ocupa 11,8 GB en el repositorio, lo que facilita su despliegue en GPUs de gama alta para consumidores.
+La cuantizacion se ha realizado con Intel AutoRound (SignRound) sobre una GPU NVIDIA H200, empleando una mezcla de calibracion de 512 muestras a 4096 tokens orientada a razonamiento, codigo y uso de herramientas agentico. El resultado es un checkpoint de 4.108.213.488 parametros (segun safetensors) con pesos en INT4 y activaciones en 16 bits, empaquetado para su uso con transformers y vLLM. El repositorio ocupa 11,8 GB.
 
-La cuantización preserva en BF16 los módulos sensibles —atención lineal, codificador visual, cabezal MTP y `lm_head`— mientras que solo 128 de las 359 capas lineales se cuantizan a INT4. El resultado es un modelo orientado a razonamiento, código y uso agéntico con tool calling, pensado para servirse con vLLM 0.19.1 o superior y Transformers 5.8.1 o superior.
+El interes de esta ficha radica en que combina tres elementos poco habituales: una arquitectura hibrida Qwen3.5 con atencion lineal GatedDeltaNet, un encoder de vision y una cabeza de prediccion multi-token (MTP) para decodificacion especulativa, todo ello preservando en BF16 las capas sensibles a la cuantizacion. Es relevante para quien necesite desplegar un modelo multimodal con razonamiento y contexto largo (hasta 200K) en hardware mas modesto que el requerido por el modelo en BF16.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3_5ForConditionalGeneration (24 bloques GatedDeltaNet de atención lineal + 8 bloques de atención completa + codificador visual + cabezal MTP de 1 capa) |
-| Parámetros totales | 4.108.213.488 (según safetensors); el nombre comercial indica 9B, no disponible la discrepancia exacta |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 200K tokens (configurado en el ejemplo de servicio con vLLM) |
-| Tipos de cuantización | W4A16 (4 bits pesos, 16 bits activaciones), group_size=32, simétrico; capas sensibles en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con esquema `auto_round` (compatible con `auto-gptq`); existen variantes GPTQ y `compressed-tensors` |
+| Arquitectura | Qwen3_5ForConditionalGeneration hibrida: 24 bloques GatedDeltaNet (atencion lineal) + 8 bloques de atencion completa, encoder de vision y cabeza MTP |
+| Parametros totales | 4.108.213.488 (segun safetensors del checkpoint cuantizado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 200K tokens (configuracion de servicio vLLM documentada) |
+| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), group_size=32, simetrica; capas sensibles en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors con esquema auto_round (auto-gptq); variantes hermanas en auto_gptq y compressed-tensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida Qwen3.5 que alterna 24 bloques de atención lineal GatedDeltaNet con 8 bloques de atención completa, lo que reduce el coste computacional en secuencias largas manteniendo la capacidad de recuperación de contexto. Incorpora además un codificador visual con 27 bloques de transformer y un merger de parches, junto con un cabezal de predicción multi-token (MTP) de una capa que habilita decodificación especulativa nativa. El modelo es multimodal image-text-to-text, por lo que acepta imágenes y texto como entrada.
+El modelo base emplea una arquitectura hibrida Qwen3.5 que combina 24 bloques de atencion lineal GatedDeltaNet con 8 bloques de atencion completa, un encoder de vision con 27 bloques de transformer y un merger de parches, ademas de una cabeza de prediccion multi-token (MTP) de una capa que habilita decodificacion especulativa nativa. El modelo base fue afinado por UkisAI a partir de ornith-ai/Ornith-1.5-9B con el objetivo de reducir el uso de tokens de pensamiento en aproximadamente un 33,1% e incrementar la precision en GPQA-Diamond en 1,52 puntos porcentuales sobre el modelo original.
 
-La cuantización se realizó con Intel AutoRound (SignRoundConfig) sobre una NVIDIA H200, con 1200 iteraciones por bloque, batch_size=2, acumulación de gradiente de 4 pasos (batch global efectivo de 8), seqlen de 4096 y 512 muestras de calibración. El conjunto de calibración se compone de OpenThoughts3-1.2M (35,16 %), OpenCodeReasoning split_0 (21,48 %), UltraData-SFT-Agent-2609 (19,92 %), OpenCodeInstruct (13,67 %) y ultrachat_200k (9,77 %), todas con trazas de razonamiento `<think>` intactas y longitudes entre 4.103 y 51.063 tokens. Se preservaron en BF16 los 231 módulos sensibles: proyecciones de atención lineal (`in_proj_a`, `in_proj_b`, `in_proj_qkv`, `in_proj_z`, `out_proj`), codificador visual completo, cabezal MTP y `lm_head`. No se dispone de información sobre el número total de tokens de entrenamiento del modelo base ni sobre si se aplicaron RLHF o DPO.
+La cuantizacion aplica Intel AutoRound (SignRoundConfig) con W4A16, group_size=32 y simetria, con 1200 iteraciones por bloque, batch efectivo de 8, secuencia de 4096 y 512 muestras de calibracion. Se preservan en BF16 231 modulos sensibles: todas las proyecciones de GatedDeltaNet (in_proj_a, in_proj_b, in_proj_qkv, in_proj_z, out_proj) en las 24 capas lineales, los 27 bloques del encoder de vision y el merger, los 15 tensores de la cabeza MTP y el lm_head. Solo 128 de las 359 capas lineales se cuantizan a INT4. La mezcla de calibracion incluye OpenThoughts3-1.2M (35,16%), OpenCodeReasoning split_0 (21,48%), UltraData-SFT-Agent-2609 (19,92%), OpenCodeInstruct (13,67%) y ultrachat_200k (9,77%), con todas las secuencias por encima de 4096 tokens y trazas de razonamiento intactas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento (`<think>`) activable o desactivable mediante `enable_thinking`.
-- Razonamiento eficiente: reduce el uso de tokens de pensamiento en aproximadamente un 33,1 % respecto al modelo base, según la model card.
-- Generación y razonamiento sobre código, incluyendo problemas de programación competitiva y ejecución de instrucciones.
-- Matemáticas y STEM, con trazas de razonamiento entrenadas sobre OpenThoughts3.
-- Comprensión de imágenes y texto (pipeline image-text-to-text) mediante el codificador visual preservado en BF16.
-- Tool calling y function calling, con parser `qwen3_xml` y soporte de elección automática de herramientas en vLLM.
-- Capacidades agénticas multi-turno, entrenadas con trayectorias agénticas y definiciones de herramientas XML.
-- Decodificación especulativa nativa gracias al cabezal MTP preservado.
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think) configurable mediante `enable_thinking`.
+- Razonamiento eficiente: reduccion de aproximadamente un 33,1% en tokens de pensamiento respecto al modelo base.
+- Generacion y razonamiento sobre codigo, incluyendo trazas de chain-of-thought para problemas competitivos.
+- Capacidades matematicas y de STEM derivadas del entrenamiento sobre OpenThoughts3.
+- Vision: pipeline image-text-to-text con encoder de vision preservado en BF16.
+- Tool calling / function calling: parser `qwen3_xml` y `--enable-auto-tool-choice` documentados en vLLM.
+- Razonamiento agentico multi-turno con definiciones de herramientas en XML.
+- Decodificacion especulativa nativa mediante la cabeza MTP.
+- Contexto largo de hasta 200K tokens con prefix caching y chunked prefill.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Razonamiento matemático y STEM en producción: el modelo puede resolver problemas con trazas de pensamiento explícitas y desactivar el modo thinking para consultas simples, reduciendo coste por token en un tercio respecto al base.
-- Generación de código en pipelines de CI/CD: con tool calling y parser XML, puede integrarse en flujos que invocan linters, ejecutores de tests o APIs de repositorio para revisar y corregir código automáticamente.
-- Agentes autónomos multi-paso: las trayectorias de entrenamiento con definiciones XML de herramientas permiten construir agentes que encadenan llamadas a funciones y razonan sobre los resultados intermedios.
-- Análisis de documentos con imagen y texto: el codificador visual en BF16 permite procesar capturas, diagramas o formularios junto con instrucciones textuales en una sola llamada.
-- Asistencia técnica con contexto largo: la ventana de 200K tokens y la atención lineal GatedDeltaNet permiten mantener conversaciones multi-turno sobre manuales extensos o bases de conocimiento completas.
-- Servicio de razonamiento de alto rendimiento con vLLM: la cuantización W4A16 con kernels Marlin y la caché KV en FP8 permiten servir el modelo con menor huella de VRAM y mayor throughput que el checkpoint BF16.
-- Evaluación comparativa de variantes de cuantización: al existir tres serializaciones (AutoRound, GPTQ, LLM-Compressor) con los mismos pesos, sirve para medir el impacto del formato de serialización en latencia y precisión.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto de hasta 200K tokens, lo que permite adjuntar historiales extensos o documentacion de producto sin truncar, y usar tool calling para consultar sistemas internos.
+- Generacion de codigo en produccion: soporta tool calling con parser qwen3_xml e integracion en vLLM, lo que facilita su inclusion en pipelines de CI/CD para revision, generacion de tests o explicacion de parches.
+- Analisis de documentos con imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios junto con texto largo, util en extraccion de datos de facturas o tickets.
+- Agentes autonomos multi-paso: el entrenamiento sobre UltraData-SFT-Agent y la cabeza MTP para decodificacion especulativa lo hacen adecuado para bucles agenticos donde la latencia importa.
+- Razonamiento matematico y STEM asistido: el modo de pensamiento eficiente reduce coste por consulta en escenarios de tutoria o verificacion de calculos, manteniendo trazas auditables.
+- Despliegue en hardware limitado: la cuantizacion W4A16 con capas criticas en BF16 permite servir un modelo de 9B multimodal en GPUs con menos VRAM que la version BF16, manteniendo calidad en vision y atencion lineal.
+- Procesamiento de codigo competitivo o educacion en programacion: las trazas de razonamiento sobre OpenCodeReasoning permiten generar explicaciones paso a paso de soluciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona una mejora de +1,52 puntos porcentuales en GPQA-Diamond y una reducción del 33,1 % en tokens de pensamiento del modelo base `ukisai/Swift-1.5-Ornith-9B` respecto a `ornith-ai/Ornith-1.5-9B`, pero no se aportan cifras absolutas ni resultados de la versión cuantizada.
+No se han publicado resultados de benchmarks del checkpoint cuantizado en la informacion disponible. La model card solo aporta datos relativos del modelo base frente a ornith-ai/Ornith-1.5-9B:
+
+| Metrica | Resultado relativo |
+|---|---|
+| Reduccion de tokens de pensamiento | ~33,1% menos que el modelo base |
+| GPQA-Diamond | +1,52 pp sobre el modelo base |
+| MMLU, HumanEval, GSM8K | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 11,8 GB, por lo que el checkpoint W4A16 requiere aproximadamente 12 GB solo para pesos; con caché KV en FP8 y contexto de 200K la huella crece notablemente, y el ejemplo de vLLM reserva 8 GB adicionales para offloading de KV en CPU.
-- GPU recomendadas: NVIDIA H200 (usada para la calibración), H100, A100 80 GB para contexto largo completo; RTX 4090 (24 GB) puede alojar los pesos pero limita la longitud de contexto efectiva.
-- Cabe en GPU de consumidor: sí, en RTX 4090, RTX 3090 (24 GB) o GPUs con 16 GB o más si se reduce la longitud de contexto y se usa offloading de KV.
-- Opciones de despliegue: vLLM ≥ 0.19.1 (recomendado, con kernels GPTQ/Marlin o compressed-tensors), Transformers ≥ 5.8.1 con backend `auto-round`, TGI y motores compatibles con AutoGPTQ para la variante GPTQ.
-- Latencia y throughput: no disponibles. El uso de decodificación especulativa mediante el cabezal MTP y la caché KV en FP8 debería mejorar el throughput frente al modelo BF16, pero no se aportan cifras.
+- VRAM estimada para inferencia: el repositorio pesa 11,8 GB, por lo que el checkpoint W4A16 requiere aproximadamente 12 GB solo para pesos; con KV cache FP8 y contexto largo la huella crece de forma proporcional a la longitud de secuencia.
+- GPU recomendadas: el autor realizo la calibracion en NVIDIA H200; para servicio con 200K de contexto y `--gpu-memory-utilization 0.80` conviene una GPU de 40-80 GB (A100, H100, H200). Para contextos mas cortos, una RTX 4090 de 24 GB puede alojar los pesos y un KV cache moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o superiores para contextos medios; en GPUs de 16 GB el margen es muy ajustado y probablemente requiera reducir `--max-model-len`.
+- Opciones de despliegue: vLLM >= 0.19.1 con Transformers >= 5.8.1 (documentado); las variantes hermanas soportan TGI y motores compatibles con AutoGPTQ; llama.cpp u Ollama no estan documentados para este formato.
+- Latencia y throughput: no disponible. La configuracion de vLLM sugerida incluye prefix caching, chunked prefill, async scheduling, CUDA graphs hasta 256 y offloading de KV a CPU (25,7 GB por rango), lo que sugiere despliegues de alta concurrencia en una sola GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-1.5-Ornith-9B-W4A16-AutoRound | 4,1B reales (9B nominales) | 200K | Apache 2.0 | safetensors W4A16 | Multimodal, MTP, atención lineal híbrida |
-| ukisai/Swift-1.5-Ornith-9B | No disponible | No disponible | Apache 2.0 | safetensors BF16 | Modelo base sin cuantizar; +1,52 pp en GPQA-Diamond sobre Ornith-1.5-9B |
-| ornith-ai/Ornith-1.5-9B | No disponible | No disponible | No disponible | No disponible | Modelo original de razonamiento; consume un 33,1 % más de tokens de pensamiento |
-| Variantes GPTQ y LLM-Compressor de Vishva007 | Idénticos | 200K | Apache 2.0 | GPTQ / compressed-tensors | Mismos pesos SignRound, distinta serialización |
+| Swift-1.5-Ornith-9B-W4A16-AutoRound (este) | 4,1B (checkpoint cuantizado) | 200K | W4A16 AutoRound | apache-2.0 | Hugging Face, vLLM |
+| ukisai/Swift-1.5-Ornith-9B (base) | no disponible (modelo 9B) | no disponible | BF16 | apache-2.0 | Hugging Face |
+| ornith-ai/Ornith-1.5-9B (ancestro) | no disponible (modelo 9B) | no disponible | BF16 | no disponible | Hugging Face |
+| Variantes hermanas GPTQ y LLM-Compressor | mismas pesos W4A16 | 200K | auto_gptq / compressed-tensors | apache-2.0 | Hugging Face, vLLM, TGI |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización W4A16 puede degradar la precisión respecto al modelo BF16, especialmente en tareas de razonamiento profundo; no se han publicado evaluaciones de la versión cuantizada que lo cuantifiquen.
-- El modo thinking activado por defecto incrementa el consumo de tokens y la latencia; debe desactivarse explícitamente para cargas sensibles al coste.
-- Riesgo de alucinación inherente a los modelos de razonamiento, agravado en dominios STEM y código donde las trazas `<think>` pueden contener pasos plausibles pero incorrectos.
-- Idiomas soportados no documentados; el rendimiento fuera del inglés no está garantizado.
-- El contexto de 200K requiere configuración específica de vLLM y offloading de KV; sin ella, la longitud efectiva es mucho menor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets de calibración pueden tener sus propias condiciones que conviene revisar.
-- El autor del checkpoint cuantizado es un usuario individual, no el desarrollador original; no hay garantías de soporte ni mantenimiento.
-- La discrepancia entre el nombre comercial (9B) y los parámetros reales en safetensors (4,1B) debe verificarse antes de dimensionar infraestructura.
+- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo entrenado con datos web y de razonamiento, es esperable heredar sesgos de esas fuentes.
+- Riesgo de alucinacion: no cuantificado; el modo de pensamiento puede producir trazas plausibles pero incorrectas, especialmente en dominios fuera de STEM y codigo.
+- Limitaciones de contexto o idioma: el contexto maximo documentado es de 200K en vLLM, pero no se especifica el contexto nativo del modelo base; los idiomas soportados no estan declarados.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base enlazada en la model card, ya que el checkpoint deriva de ukisai/Swift-1.5-Ornith-9B.
+- La cuantizacion preserva en BF16 atencion lineal, vision, MTP y lm_head, pero no se han publicado evaluaciones de la degradacion introducida por los 128 modulos INT4.
+- Requiere versiones muy concretas de vLLM (>= 0.19.1) y Transformers (>= 5.8.1); versiones anteriores pueden no cargar el esquema auto_round.
+- El checkpoint es un artefacto de terceros (Vishva007) sobre un modelo base de UkisAI; no hay garantias de soporte oficial.
+- El uso de `--trust-remote-code` es necesario segun la configuracion documentada, lo que implica ejecutar codigo del repositorio.
 
 ## Enlaces
 
-- Hugging Face del modelo cuantizado: https://huggingface.co/Vishva007/Swift-1.5-Ornith-9B-W4A16-AutoRound
+- Hugging Face (este checkpoint): https://huggingface.co/Vishva007/Swift-1.5-Ornith-9B-W4A16-AutoRound
 - Modelo base: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B
-- Modelo original: https://huggingface.co/ornith-ai/Ornith-1.5-9B
-- Variante GPTQ: https://huggingface.co/Vishva007/Swift-1.5-Ornith-9B-W4A16-GPTQ
-- Variante LLM-Compressor: https://huggingface.co/Vishva007/Swift-1.5-Ornith-9B-W4A16-LLM-Compressor
+- Ancestro: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Variante AutoRound (OpenTensorLab): https://huggingface.co/OpenTensorLab/Swift-1.5-Ornith-9B-W4A16-AutoRound
+- Variante GPTQ (OpenTensorLab): https://huggingface.co/OpenTensorLab/Swift-1.5-Ornith-9B-W4A16-GPTQ
+- Variante LLM-Compressor (OpenTensorLab): https://huggingface.co/OpenTensorLab/Swift-1.5-Ornith-9B-W4A16-LLM-Compressor
 - Licencia del modelo base: https://huggingface.co/ukisai/Swift-1.5-Ornith-9B/blob/main/LICENSE

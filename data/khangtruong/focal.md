@@ -2,107 +2,103 @@
 
 ## Resumen
 
-FOCAL es un modelo de segmentación de imágenes orientado a la detección de imágenes sintéticas y manipuladas, desarrollado por el usuario KhangTruong y publicado bajo licencia Apache 2.0. El repositorio contiene checkpoints entrenados para la tarea de localización a nivel de píxel de regiones generadas o manipuladas en imágenes, con aplicación directa en la detección de contenido sintético procedente de modelos de difusión y de edición de imágenes. El modelo se distribuye a través de la librería `sid-unet` y se enmarca en el pipeline de Hugging Face `image-segmentation`.
+FOCAL es un modelo de segmentación de imágenes orientado a la detección y localización de imágenes sintéticas generadas por difusión. Lo desarrolla el usuario KhangTruong y se publica bajo licencia Apache 2.0. El repositorio contiene los checkpoints oficiales del modelo, evaluados en tareas de detección y segmentación de imágenes generadas por IA. No es un modelo de lenguaje: es un segmentador de imágenes (pipeline `image-segmentation`) construido sobre la librería `sid-unet`.
 
-El repositorio incluye dos checkpoints evaluados: `sid_focal_hrnet` y `sid_pim_swin`, ambos comparados sobre el protocolo de evaluación `eval_mvss_v1_protocol` con el conjunto `KhangTruong/Tampered-Images-Combined-Dataset-Fake` (17.929 muestras). La versión activa es `v1`, con una puntuación de validación de 0,824 en la época 10, que es también el total de épocas de entrenamiento. El tamaño del repositorio es de 1,6 GB.
+El modelo se distribuye en dos variantes de checkpoint: `sid_focal_hrnet` (basada en HRNet) y `sid_pim_swin` (basada en Swin Transformer). Ambas se evalúan sobre el protocolo MVSS-v1 frente al dataset `KhangTruong/Tampered-Images-Combined-Dataset-Fake`, con 17.929 muestras de test cruzado. La relevancia actual reside en la creciente necesidad de detectar y localizar manipulaciones generadas por modelos de difusión en flujos de verificación de contenido.
 
-La relevancia actual del modelo radica en la creciente necesidad de verificar la autenticidad de imágenes en entornos donde los generadores de difusión producen contenido indistinguible del real. FOCAL aborda esta tarea como un problema de segmentación binaria (real frente a sintético/manipulado), lo que permite no solo clasificar una imagen sino localizar las regiones afectadas. No obstante, los resultados publicados muestran un rendimiento desigual según el subconjunto de evaluación.
+La información pública disponible es limitada: la model card se centra en resultados de evaluación cruzada y no detalla arquitectura interna, datos de entrenamiento ni número de parámetros. El repositorio ocupa 1,6 GB y acumula 86 descargas en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SID-UNet con backbone HRNet (checkpoint `sid_focal_hrnet`) y Swin (checkpoint `sid_pim_swin`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Arquitectura | SID-UNet con backbones HRNet (`sid_focal_hrnet`) y Swin Transformer (`sid_pim_swin`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | checkpoints PyTorch (`.pt`) |
-| Tarea | Segmentación de imágenes (detección de imágenes sintéticas/manipuladas) |
-| Librería | `sid-unet` |
-| Tamaño del repositorio | 1,6 GB |
-| Versión activa | `v1` (mejor score 0,824 en época 10) |
-| Épocas de entrenamiento | 10 |
+| Tamano del repositorio | 1,6 GB |
+| Pipeline | image-segmentation |
+| Libreria | sid-unet |
 
 ## Arquitectura y entrenamiento
 
-FOCAL se presenta como una familia de checkpoints basados en la arquitectura SID-UNet, una variante de U-Net orientada a la detección de imágenes sintéticas. Se publican dos variantes con backbones distintos: `sid_focal_hrnet`, que emplea HRNet como extractor de características, y `sid_pim_swin`, que utiliza Swin Transformer. Ambos checkpoints se entrenaron durante 10 épocas, alcanzando la mejor puntuación de validación (0,824) en la época 10, lo que sugiere que el entrenamiento podría haberse detenido al alcanzar el máximo de épocas configurado sin evidencia de convergencia plena.
+FOCAL se implementa sobre la librería `sid-unet`, una arquitectura de segmentación tipo U-Net orientada a la detección de imágenes sintéticas. Se publican dos checkpoints con backbones distintos: `sid_focal_hrnet`, que emplea HRNet como extractor de características, y `sid_pim_swin`, basado en Swin Transformer. La combinación de un decoder U-Net con estos backbones permite generar máscaras a nivel de píxel que localizan las regiones manipuladas o sintéticas de una imagen.
 
-La información disponible no detalla la composición exacta del dataset de entrenamiento, el número de tokens o imágenes procesadas, ni si se aplicaron técnicas de aumento de datos, destilación o ajuste fino específico. La evaluación se realizó sobre el conjunto `KhangTruong/Tampered-Images-Combined-Dataset-Fake`, que combina subconjuntos como CASIA_V1, CASIA_V2 y COCO_Inpaint, lo que indica que el modelo se entrena y evalúa en escenarios de manipulación de imágenes (inpainting, copy-move, splicing) además de generación sintética pura.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF, DPO o ajuste fino supervisado. Se sabe que el checkpoint `v1` se entrenó durante 10 épocas y alcanzó una mejor puntuación de validación de 0,824 en la época 10. La evaluación se realiza contra el dataset `KhangTruong/Tampered-Images-Combined-Dataset-Fake` bajo el protocolo MVSS-v1.
 
 ## Capacidades
 
-- Segmentación a nivel de píxel para localizar regiones sintéticas o manipuladas en una imagen.
-- Detección de imágenes generadas por modelos de difusión y de manipulaciones de tipo inpainting.
-- Clasificación binaria implícita (real frente a sintético) derivada del mapa de segmentación.
-- Evaluación sobre protocolos de referencia en detección de manipulación de imágenes (MVSS-v1).
-- Dos variantes de backbone (HRNet y Swin) para distintos compromisos de precisión y coste computacional.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo puramente visual.
-- No dispone de modo de razonamiento explícito (thinking mode) ni procesamiento de audio o texto.
+- Segmentación a nivel de píxel para detectar regiones de imagen generadas o manipuladas por difusión.
+- Detección de imágenes sintéticas (clasificación binaria implícita a partir de la máscara de segmentación).
+- Localización espacial de manipulaciones mediante mapas de probabilidad por píxel.
+- Evaluación con métricas de segmentación: IoU, Dice/F1, AUROC a nivel de píxel, precisión, recall y especificidad.
+- Dos variantes de backbone (HRNet y Swin) para distintos compromisos entre precisión y coste computacional.
+- Soporte de inferencia en PyTorch.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Verificación de autenticidad de imágenes en plataformas de contenido: el modelo genera un mapa de segmentación que permite marcar regiones sospechosas de ser sintéticas o manipuladas, útil en moderación de contenido y fact-checking.
-- Detección de inpainting en imágenes de prensa: el checkpoint `sid_focal_hrnet` obtiene un AUROC de 0,9655 en CASIA_V2, lo que lo hace adecuado para detectar ediciones localizadas en fotografías periodísticas.
-- Auditoría de datasets de entrenamiento: permite filtrar imágenes sintéticas o manipuladas antes de incluirlas en pipelines de entrenamiento de otros modelos, reduciendo la contaminación de datos.
-- Análisis forense digital: integrado en herramientas de peritaje, el modelo localiza regiones manipuladas en capturas o documentos escaneados, con especial rendimiento en los subconjuntos CASIA.
-- Investigación en detección de deepfakes visuales: sirve como baseline reproducible para comparar nuevas técnicas de detección de imágenes generadas por difusión.
-- Control de calidad en generación de imágenes: permite verificar si una imagen producida por un pipeline generativo contiene artefactos o regiones que el modelo identifica como sintéticas, ayudando a depurar el generador.
-- Moderación en redes sociales: el modelo puede prefiltrar imágenes sospechosas para revisión humana, priorizando aquellas con alta puntuación de segmentación en regiones concretas.
+- Verificación de autenticidad de imágenes en plataformas de contenido: el modelo genera una máscara que señala qué regiones de una imagen han sido sintetizadas o manipuladas, útil para moderación automatizada.
+- Detección de deepfakes y contenido generado por IA en redes sociales: integrado en un pipeline de premoderación, permite priorizar imágenes sospechosas antes de la revisión humana.
+- Forense digital y peritaje: la máscara por píxel proporciona evidencia visual localizada de la manipulación, adecuada para informes periciales.
+- Verificación de documentos e identidades: detección de regiones alteradas en imágenes de documentos o carnés antes de procesos KYC.
+- Investigación en detección de difusión: el checkpoint sirve como línea base reproducible sobre el protocolo MVSS-v1 para comparar nuevos métodos de detección.
+- Filtrado en datasets de entrenamiento: identificar y descartar imágenes sintéticas en corpus recolectados de la web antes de usarlos para entrenar otros modelos.
+- Auditoría de campañas publicitarias o periodísticas: comprobar si las imágenes publicadas han sido generadas o retocadas con modelos de difusión.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluación cruzada sobre el protocolo `eval_mvss_v1_protocol` con el conjunto `KhangTruong/Tampered-Images-Combined-Dataset-Fake` (17.929 muestras):
+Resultados de la evaluación cruzada sobre `eval_mvss_v1_protocol` (dataset `KhangTruong/Tampered-Images-Combined-Dataset-Fake`, 17.929 muestras, split `cross_test`):
 
-| Checkpoint | Loss | IoU | Dice / F1 | AUROC | Pixel Acc | Precision | Recall | Specificity |
+| Checkpoint | Loss | IoU | Dice/F1 | AUROC | Pixel Acc | Precision | Recall | Specificity |
 |---|---|---|---|---|---|---|---|---|
-| `sid_focal_hrnet` | 1,0407 | 0,2293 | 0,2902 | 0,6171 | 0,7758 | 0,2809 | 0,4618 | 0,8233 |
-| `sid_pim_swin` | 0,9506 | 0,1645 | 0,1983 | 0,5770 | 0,8472 | 0,2761 | 0,2281 | 0,9416 |
+| `sid_focal_hrnet` | 1,0069 | 0,2333 | 0,2944 | 0,7230 | 0,7836 | 0,2799 | 0,4681 | 0,8291 |
+| `sid_pim_swin` | 0,9034 | 0,1675 | 0,2019 | 0,7176 | 0,8557 | 0,2766 | 0,2316 | 0,9447 |
 
-Desglose por subconjunto para `sid_focal_hrnet`:
+Intervalos de confianza al 95 % para IoU: `sid_focal_hrnet` [0,2284; 0,2381] (±0,0048); `sid_pim_swin` [0,1628; 0,1722] (±0,0047).
 
-| Subconjunto | IoU | Dice / F1 | AUROC | Pixel Acc | Precision | Recall | Specificity | Muestras |
+Desglose por sub-dataset para `sid_focal_hrnet` (parcial, según la información disponible):
+
+| Sub-dataset | IoU | Dice/F1 | AUROC | Pixel Acc | Precision | Recall | Specificity | Muestras |
 |---|---|---|---|---|---|---|---|---|
-| CASIA_V1 | 0,6365 | 0,7179 | 0,9073 | 0,9578 | 0,6672 | 0,8478 | 0,9668 | 920 |
-| CASIA_V2 | 0,7391 | 0,8137 | 0,9655 | 0,9641 | 0,7506 | 0,9649 | 0,9661 | 1000 |
-| COCO_Inpaint | 0,0459 | 0,0794 | 0,5328 | 0,8406 | 0,0745 | 0,1849 | no disponible | no disponible |
+| CASIA_V1 | 0,6363 | 0,7178 | 0,9450 | 0,9576 | 0,6671 | 0,8480 | 0,9665 | 920 |
+| CASIA_V2 | 0,7391 | 0,8136 | 0,9842 | 0,9641 | 0,7505 | 0,9647 | no disponible | no disponible |
 
-El rendimiento agregado es bajo (IoU 0,2293 y Dice 0,2902 para el mejor checkpoint), lastrado principalmente por el subconjunto COCO_Inpaint, donde el modelo apenas supera el azar (AUROC 0,5328). En los subconjuntos CASIA el rendimiento es notablemente superior (AUROC por encima de 0,90), lo que indica que el modelo generaliza bien en manipulaciones de tipo splicing/copy-move pero no en inpainting sobre imágenes naturales.
+No se han publicado resultados comparativos con otros modelos de detección de imágenes sintéticas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (1,6 GB) incluye ambos checkpoints y artefactos, por lo que cada checkpoint individual es sustancialmente menor.
-- GPU recomendadas: no disponible. Al tratarse de un modelo de segmentación con backbone HRNet/Swin, es probable que quepa en GPUs de consumo, pero no se confirma en la documentación.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; el tamaño del repositorio sugiere que es viable en GPUs con 8-16 GB de VRAM, pero es una estimación no verificada.
-- Opciones de despliegue: la librería `sid-unet` es el mecanismo previsto; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no aplicables aquí).
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio pesa 1,6 GB, lo que sugiere que ambos checkpoints caben holgadamente en GPUs de consumo, pero no se especifica el consumo exacto.
+- GPU recomendadas: no disponible. Por el tamaño del repositorio, es probable que quepa en GPUs consumer (RTX 3060 o superiores), pero no hay confirmación oficial.
+- Opciones de despliegue: inferencia en PyTorch con la librería `sid-unet`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentación de imágenes).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Backbone | IoU (MVSS-v1) | AUROC (MVSS-v1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FOCAL `sid_focal_hrnet` | Segmentación de imágenes sintéticas | HRNet | 0,2293 | 0,6171 | Apache 2.0 | Hugging Face |
-| FOCAL `sid_pim_swin` | Segmentación de imágenes sintéticas | Swin | 0,1645 | 0,5770 | Apache 2.0 | Hugging Face |
-| Alternativas de la categoría (p. ej. TruFor, PSCC-Net, MVSS-Net) | Detección de manipulación | Varios | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FOCAL (`sid_focal_hrnet`, `sid_pim_swin`) | Segmentación de imágenes sintéticas (SID-UNet) | no disponible | no aplica | Apache 2.0 | Hugging Face |
+| Alternativas de detección de imágenes sintéticas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos con otros modelos de detección de imágenes sintéticas en la información proporcionada. La comparación interna entre los dos checkpoints de FOCAL muestra que `sid_focal_hrnet` supera a `sid_pim_swin` en IoU, Dice y AUROC, mientras que `sid_pim_swin` obtiene mayor precisión de píxel y especificidad (a costa de un recall mucho menor).
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en el subconjunto COCO_Inpaint (IoU 0,0459, AUROC 0,5328), lo que indica escasa capacidad para detectar manipulaciones de inpainting sobre imágenes naturales.
-- El mejor checkpoint (`sid_focal_hrnet`) alcanza un AUROC agregado de solo 0,6171, lejos de niveles utilizables en producción sin revisión humana.
-- El entrenamiento se detuvo a las 10 épocas con el mejor score en la última, sin evidencia de convergencia; es probable que el modelo esté infraentrenado.
-- La puntuación de validación (0,824) no se corresponde con las métricas de segmentación publicadas, lo que sugiere que la métrica de validación podría ser de clasificación y no de localización.
-- No se documentan sesgos conocidos, pero al ser un detector entrenado sobre un dataset específico (CASIA, COCO_Inpaint), puede fallar en dominios visuales no representados.
-- Riesgo de falsos positivos y falsos negativos elevado: la precisión agregada es de 0,2809 y el recall de 0,4618 en el mejor checkpoint.
-- Licencia Apache 2.0 permite uso comercial, pero el rendimiento actual desaconseja su uso en producción sin validación exhaustiva en el dominio objetivo.
-- No se especifican limitaciones de idioma porque el modelo no procesa texto.
-- El modelo no es un detector de texto generado ni de audio; su ámbito es exclusivamente visual.
+- El rendimiento de segmentación es moderado: IoU de 0,2333 y Dice/F1 de 0,2944 en el mejor checkpoint sobre el protocolo MVSS-v1, lo que indica dificultad para localizar con precisión las regiones manipuladas en escenarios de test cruzado.
+- El checkpoint `sid_pim_swin` presenta un recall bajo (0,2316) pese a una especificidad alta (0,9447), lo que sugiere un sesgo hacia la predicción de regiones no manipuladas.
+- La model card no documenta sesgos conocidos, composición del dataset de entrenamiento ni procedencia de los datos, lo que limita la evaluación de riesgos de dominio.
+- No hay información sobre el número de parámetros, por lo que no se puede estimar con precisión el coste computacional de despliegue.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios distintos al de evaluación.
+- El modelo está entrenado y evaluado sobre un dataset concreto (`Tampered-Images-Combined-Dataset-Fake`); su generalización a otros generadores de difusión o tipos de manipulación no está documentada.
+- No se especifican requisitos de hardware, latencia ni throughput, lo que dificulta planificar un despliegue en producción.
+- Riesgo de falsos positivos y negativos en la detección: los valores de precisión (0,2799 y 0,2766) son bajos, por lo que no debe usarse como único criterio de decisión en flujos críticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KhangTruong/FOCAL
 - Dataset de evaluación: https://huggingface.co/datasets/KhangTruong/Tampered-Images-Combined-Dataset-Fake
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

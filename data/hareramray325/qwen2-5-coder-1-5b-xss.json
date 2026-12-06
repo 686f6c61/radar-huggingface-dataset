@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 79,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -89,6 +89,36 @@
       "dataset": "xss-detection-bench (ood split)",
       "metric": "XSS type accuracy",
       "value": 75
+    },
+    {
+      "task": "XSS detection (held-out synthetic)",
+      "dataset": "xss-detection-bench (test split)",
+      "metric": "Detection accuracy",
+      "value": 86
+    },
+    {
+      "task": "XSS detection (held-out synthetic)",
+      "dataset": "xss-detection-bench (test split)",
+      "metric": "Recall (vulnerable found)",
+      "value": 87
+    },
+    {
+      "task": "XSS detection (held-out synthetic)",
+      "dataset": "xss-detection-bench (test split)",
+      "metric": "False-positive rate (lower is better)",
+      "value": 15.8
+    },
+    {
+      "task": "XSS detection (held-out synthetic)",
+      "dataset": "xss-detection-bench (test split)",
+      "metric": "Grounded citations",
+      "value": 100
+    },
+    {
+      "task": "XSS detection (held-out synthetic)",
+      "dataset": "xss-detection-bench (test split)",
+      "metric": "Valid JSON report",
+      "value": 100
     }
   ],
   "sources": []

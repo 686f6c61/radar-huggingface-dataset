@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-72B-GGUF",
+  "slug": "mradermacher-qwen2-5-72b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-72B-GGUF",
+  "created_at": "2024-09-26T00:27:46.000Z",
+  "updated_at": "2026-12-06T10:53:52.000Z",
+  "license": "qwen",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Qwen/Qwen2.5-72B",
+    "base_model:quantized:Qwen/Qwen2.5-72B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 2946,
+  "trending_score": 0,
+  "parameters": 72706203648,
+  "parameters_human": "72.71B",
+  "storage_bytes": 1125849604032,
+  "storage_human": "1125.8 GB",
+  "context_length": 131072,
+  "base_model": "Qwen/Qwen2.5-72B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

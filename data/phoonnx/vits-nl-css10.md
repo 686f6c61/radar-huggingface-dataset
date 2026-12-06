@@ -2,11 +2,11 @@
 
 ## Resumen
 
-vits-nl-css10 es un modelo de sintesis de voz (text-to-speech) en neerlandes basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo procede del release v0.8.0 de Coqui TTS, concretamente del paquete `tts_models--nl--css10--vits`, y ha sido adaptado para su ejecucion mediante el runtime ONNX que emplea phoonnx, lo que facilita su integracion en entornos Python y en el ecosistema OVOS (Open Voice OS).
+vits-nl-css10 es un modelo de sintesis de voz (text-to-speech) en neerlandes basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado en formato ONNX por Phoonnx para su libreria de inferencia TTS. El modelo procede del release v0.8.0 del repositorio Coqui TTS, concretamente del checkpoint `tts_models--nl--css10--vits`, entrenado sobre el corpus CSS10 (Common Voice Single Speaker), un conjunto de audiolibros de un unico hablante en neerlandes.
 
-El modelo resuelve la sintesis de voz en neerlandes a partir de texto plano, empleando una entrada basada en caracteres (graphemes) procesada por el fonemizador `GraphemePhonemizer` de la libreria scriptconv. Su relevancia actual radica en que ofrece una alternativa ligera y de codigo abierto (licencia BSD-3-Clause) para TTS en neerlandes, con un tamano de repositorio de aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues en entornos con recursos limitados.
+El modelo resuelve la conversion de texto a audio en neerlandes con un front-end basado en grafemas (sin fonemizacion), lo que simplifica el pipeline de inferencia a costa de una menor precision en la pronunciacion de palabras irregulares. Su relevancia actual radica en que es un modelo ligero (repo de 0,1 GB), con licencia permisiva BSD-3-Clause y empaquetado ONNX listo para desplegar, lo que lo hace adecuado para asistentes de voz embebidos y entornos con recursos limitados, especialmente dentro del ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
 
-La ficha se basa exclusivamente en la informacion disponible en la model card y en los metadatos de Hugging Face; los datos no publicados se indican como "no disponible".
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni el volumen de datos de entrenamiento en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -15,35 +15,36 @@ La ficha se basa exclusivamente en la informacion disponible en la model card y 
 | Arquitectura | VITS (Coqui TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; entrada por caracteres) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | neerlandes (`nl`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | neerlandes (nl) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX (empaquetado para phoonnx) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial durante el entrenamiento. VITS produce audio de forma directa a partir del texto sin necesidad de un vocoder separado, lo que simplifica el pipeline de inferencia.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de sintesis neuronal end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas GAN y de reconstruccion espectral. Esta disenada para generar audio de forma directa desde texto sin necesidad de un vocoder externo, lo que reduce la latencia y la complejidad del pipeline.
 
-El modelo original fue entrenado por Coqui sobre el corpus CSS10 (Common Voice Single Speaker 10), un conjunto de datos multilingue de voz de un solo hablante. No se dispone de informacion detallada sobre el numero de tokens, la composicion exacta del dataset ni sobre el uso de RLHF o DPO en la informacion proporcionada. La innovacion principal de este empaquetado es la conversion a ONNX y su integracion con phoonnx y scriptconv, que normaliza el texto y lo convierte en la entrada del modelo mediante el fonemizador `GraphemePhonemizer`.
+El modelo fue entrenado por Coqui sobre el corpus CSS10 (Common Voice Single Speaker) para neerlandes, un dataset de audiolibros de un unico hablante. El front-end de texto de este empaquetado utiliza `GraphemePhonemizer` de la libreria scriptconv, es decir, alimenta al modelo directamente con caracteres del texto en lugar de fonemas, tras un proceso de normalizacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables habitualmente en TTS).
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en neerlandes a partir de texto plano.
-- Entrada basada en caracteres (graphemes) procesada por el fonemizador `GraphemePhonemizer` de scriptconv.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion mediante runtime ONNX, lo que permite despliegue en entornos Python sin dependencias de frameworks de deep learning pesados.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento (thinking mode).
+- Sintesis de voz en neerlandes a partir de texto plano, con salida en formato WAV.
+- Entrada basada en grafemas: acepta caracteres del texto directamente, sin requerir transcripcion fonetica previa.
+- Normalizacion de texto mediante scriptconv antes de la sintesis.
+- Integracion con OVOS/Mycroft a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Inferencia en formato ONNX, lo que permite ejecucion sin dependencia de PyTorch en produccion.
+- Voz unica de un solo hablante (no soporta cambio de hablante).
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en neerlandes: el modelo puede integrarse en OVOS mediante el plugin `ovos-tts-plugin-phoonnx` para proporcionar respuestas habladas en neerlandes en asistentes domesticos, seleccionando la voz `coqui/nl-css10-vits` en la configuracion `mycroft.conf`.
-- Lectura de contenido en aplicaciones de accesibilidad: conversion de texto a voz para personas con discapacidad visual que consuman contenido en neerlandes, con un modelo ligero (0,1 GB) que puede ejecutarse en local.
-- Generacion de audiolibros o narraciones: sintesis de fragmentos de texto largos en neerlandes para producir narraciones de forma automatizada, aprovechando la salida WAV directa del modelo.
-- Sistemas de anuncios automatizados: generacion de mensajes de voz pregrabados en neerlandes para transporte publico, comercios o servicios de atencion telefonica, donde la latencia y el coste por inferencia son relevantes.
-- Prototipado rapido de aplicaciones TTS: uso de la API de phoonnx para integrar sintesis de voz en neerlandes en entornos de desarrollo sin necesidad de entrenar un modelo propio, gracias a la licencia BSD-3-Clause.
-- Investigacion en TTS de bajo recursos: comparacion de la calidad de VITS frente a otros modelos en neerlandes, usando el corpus CSS10 como referencia y el empaquetado ONNX para experimentos reproducibles.
+- Asistentes de voz embebidos: el modelo puede integrarse en OVOS/Mycroft mediante el plugin oficial para dotar de voz neerlandesa a un asistente domestico, con un consumo de recursos reducido gracias al formato ONNX y al tamano del repo (0,1 GB).
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en neerlandes para sistemas de monitorizacion o domotica, donde la latencia baja y la voz unica son suficientes.
+- Accesibilidad: conversion de texto a audio para personas con discapacidad visual en aplicaciones neerlandesas, con despliegue local que evita enviar datos a servicios en la nube.
+- Generacion de audiolibros o contenido narrado: al estar entrenado sobre CSS10 (audiolibros), el modelo es adecuado para narrar textos largos con una prosodia consistente de un unico hablante.
+- Prototipado rapido de interfaces de voz: el pipeline de Python con `TTSModelManager` permite generar audio de prueba en pocas lineas para validar flujos de producto antes de invertir en un modelo de mayor calidad.
+- Sistemas de anuncios en transporte o comercio: sintesis de avisos pregrabados dinamicamente en neerlandes para paneles o altavoces, donde la licencia BSD-3-Clause facilita el uso comercial sin restricciones de atribucion complejas.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repositorio (0,1 GB) sugiere un modelo muy ligero, probablemente ejecutable en CPU sin GPU dedicada.
-- GPU recomendadas: no disponible; por el tamano del modelo, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) seria mas que suficiente, aunque no se documenta.
-- Cabe en consumer GPU: si, dado el tamano reducido del repositorio (0,1 GB), aunque no se especifican requisitos minimos.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; runtime ONNX.
+- VRAM estimada para inferencia: no disponible en la documentacion; por el tamano del repo (0,1 GB) se trata de un modelo muy ligero que probablemente cabe en CPU y en GPU de gama baja, pero no se confirma.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) deberia ser suficiente, aunque no se aportan datos oficiales.
+- Cabe en consumer GPU: previsiblemente si, dado el tamano del repositorio, aunque no se especifica.
+- Opciones de despliegue: phoonnx (Python y OVOS), con pesos en ONNX; compatible con runtimes ONNX Runtime.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni comparaciones con otros modelos TTS en neerlandes, por lo que no es posible establecer una comparativa rigurosa con alternativas como otros modelos VITS de Coqui o soluciones TTS comerciales.
+| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| vits-nl-css10 (este) | VITS | nl | no disponible | no disponible | BSD-3-Clause | ONNX |
+| Otros VITS de la coleccion Phoonnx | VITS | varios | no disponible | no disponible | segun modelo | ONNX |
+| Coqui TTS original (tts_models--nl--css10--vits) | VITS | nl | no disponible | no disponible | BSD-3-Clause | checkpoint PyTorch |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta neerlandes (`nl`); no se documentan otros idiomas.
-- Al ser un modelo TTS, puede presentar artefactos de sintesis, pronunciacion incorrecta de palabras extranas o nombres propios, y falta de naturalidad en textos complejos.
-- No se dispone de informacion sobre sesgos de generacion de voz (por ejemplo, sesgos de genero, edad o acento del hablante del corpus CSS10).
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar los terminos del modelo original de Coqui y del corpus CSS10 subyacente.
-- El modelo esta empaquetado para phoonnx; su uso fuera de ese runtime o de OVOS puede requerir conversion adicional.
-- No se documentan limitaciones de contexto porque la entrada es texto por caracteres, pero textos muy largos pueden requerir segmentacion manual.
-- La fecha de creacion indicada en los metadatos (2026-11-14) es futura respecto a la redaccion habitual de fichas; se recomienda verificar la vigencia del repositorio.
+- Voz unica de un solo hablante: no permite seleccionar ni clonar voces.
+- Entrada basada en grafemas: la pronunciacion de palabras irregulares o extranjerismos puede ser incorrecta al no usar fonemizacion.
+- Entrenado exclusivamente sobre CSS10 (audiolibros de un unico hablante): la prosodia puede sonar monótona o poco natural en dominios distintos al narrativo.
+- Idioma limitado al neerlandes; no soporta otros idiomas.
+- Riesgo de alucinacion acustica o artefactos en textos muy largos o con caracteres no soportados; se recomienda segmentar la entrada.
+- No se dispone de informacion sobre sesgos de genero, acento o dialecto del hablante del corpus.
+- Licencia BSD-3-Clause: permite uso comercial con atribucion y sin garantias; conviene revisar los terminos del corpus CSS10 subyacente.
+- Modelo con muy pocas descargas (85) y sin likes: ecosistema de soporte limitado y poca validacion comunitaria.
+- No apto para tareas de razonamiento, codigo, vision ni agentes; es exclusivamente un modelo TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-nl-css10
-- Modelo original de Coqui TTS: https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--nl--css10--vits.zip
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Hugging Face: https://huggingface.co/Phoonnx/vits-nl-css10
+- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Checkpoint original Coqui TTS: https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--nl--css10--vits.zip

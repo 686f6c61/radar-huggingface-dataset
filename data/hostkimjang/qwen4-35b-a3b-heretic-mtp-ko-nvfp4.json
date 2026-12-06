@@ -5,7 +5,7 @@
   "author": "hostkimjang",
   "url": "https://huggingface.co/hostkimjang/Qwen4-35B-A3B-Heretic-MTP-KO-NVFP4",
   "created_at": "2026-12-05T15:13:05.000Z",
-  "updated_at": "2026-12-05T15:19:51.000Z",
+  "updated_at": "2026-12-05T19:50:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

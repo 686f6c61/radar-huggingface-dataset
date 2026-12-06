@@ -2,98 +2,90 @@
 
 ## Resumen
 
-LFM3-VL-2B-MNN es una conversión al formato MNN del modelo multimodal LiquidAI/LFM3-VL-2B, publicado por el perfil taobao-mnn, vinculado al equipo de MNN de Alibaba. No se trata de un modelo entrenado desde cero, sino de una redistribución optimizada para inferencia local que toma los pesos del modelo original de LiquidAI y los transforma en un grafo MNN con cuantización mixta: INT4 HQQ para el backbone de lenguaje, la cabeza de salida y los embeddings de tokens, e INT8 para el codificador visual. El resultado ocupa aproximadamente 1,2 GB en el repositorio, lo que lo sitúa en el rango de despliegue en dispositivos de consumo.
+LFM3-VL-2B-MNN es la version cuantizada para el runtime MNN del modelo vision-lenguaje LiquidAI/LFM3-VL-2B, desarrollado originalmente por Liquid AI y empaquetado por el equipo taobao-mnn (Alibaba) para su motor de inferencia MNN. El modelo base pertenece a la familia LFM3 de Liquid AI y acepta texto, imagenes y fotogramas de video como entrada, generando texto como salida. Esta distribucion concreta no es un modelo nuevo, sino un artefacto de despliegue optimizado para ejecucion en CPU y Metal en dispositivos de borde.
 
-El modelo resuelve el problema de ejecutar un modelo visión-lenguaje de 2B parámetros en hardware modesto sin depender de CUDA ni de frameworks de servidor. MNN es un motor de inferencia de Alibaba pensado para CPU y aceleradores móviles, con backend Metal en Apple Silicon, y esta conversión permite alimentar imágenes, fotogramas de vídeo y texto para generar texto. La relevancia inmediata es la disponibilidad de un VLM compacto y cuantizado que cabe en portátiles y dispositivos Apple, con una ruta de ejecución reproducible mediante el binario `llm_demo` compilado desde una revisión concreta del repositorio MNN.
+El interes de esta ficha radica en su empaquetado: los pesos del lenguaje, la cabeza de salida y los embeddings compartidos se cuantizan a HQQ INT4 con grupos de 64 y escalas FP16, mientras que el codificador visual se mantiene en INT8. Con un repositorio de 1,2 GB, el objetivo es permitir inferencia multimodal en hardware modesto, incluyendo Apple Silicon y CPUs de 4 hilos, sin necesidad de GPU dedicada.
 
-La ficha se basa exclusivamente en la model card del autor y en los metadatos de Hugging Face. La información sobre arquitectura interna, datos de entrenamiento, benchmarks y idiomas del modelo original no está incluida en los datos proporcionados, por lo que se indica como no disponible en cada caso.
+La relevancia actual es la democratizacion de modelos vision-lenguaje de 2B parametros en entornos sin acelerador, algo que MNN persigue con su soporte de bajo consumo de memoria y fusion de transformadores. No obstante, la informacion publicada es escasa: no hay datos de benchmarks, idiomas ni composicion del dataset de entrenamiento en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM3-VL-2B; probablemente transformer con codificador visual, sin detalle en la informacion) |
-| Parametros totales | aproximadamente 2B (según el nombre del modelo base) |
+| Arquitectura | Transformer vision-lenguaje (modelo base LiquidAI/LFM3-VL-2B); empaquetado para MNN |
+| Parametros totales | 2B (segun denominacion del modelo base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | HQQ INT4 (grupo 64, escalas FP16) en backbone de lenguaje, cabeza de salida y embeddings; INT8 en codificador visual |
+| Tipos de cuantizacion | HQQ INT4 (grupo 64, escalas FP16) en pesos del lenguaje, cabeza de salida y embeddings compartidos; INT8 en el codificador visual |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | MNN (grafo y pesos externos, configuración JSON, tokenizador) |
-| Tamano del repositorio | 1,2 GB |
-| Modalidades de entrada | imagen, fotogramas de vídeo, texto (y audio según la model card) |
-| Modalidades de salida | texto |
-| Libreria / framework | MNN |
-| Revision upstream | 23387beda43c60310348e83e25f78f33c3140d3a |
-| Commit MNN requerido | 5085d56221b939b8fd5e52885d2a4f295c6bbcc6 |
+| Licencia | LFM Open License v1.0 (lfm1.0), uso comercial sujeto a la seccion 5 |
+| Formato de pesos | MNN (`llm.mnn`, `llm.mnn.weight`, `visual.mnn`, `visual.mnn.weight`, `tokenizer.mtok`, `config.json`, `llm_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base LiquidAI/LFM3-VL-2B en los datos proporcionados. La model card de esta conversión solo describe el proceso de transformación: los pesos del backbone de lenguaje, la cabeza de salida y los embeddings de tokens compartidos se cuantizan con HQQ INT4 en grupos de 64 con escalas FP16, mientras que el codificador visual se cuantiza a INT8. Esta mezcla de precisiones busca reducir el peso en memoria del componente dominante (el transformer de lenguaje) preservando la calidad del procesamiento visual.
+El modelo base es un transformer vision-lenguaje de la familia LFM3 de Liquid AI, con un codificador visual que procesa imagenes y fotogramas de video y un decodificador de lenguaje que genera texto. Esta version MNN no reentrena el modelo: aplica cuantizacion HQQ INT4 a los pesos del lenguaje, la cabeza de salida y los embeddings compartidos, y deja el codificador visual en INT8. La configuracion por defecto apunta a CPU con 4 hilos, `precision=low` y `memory=low`, lo que sugiere un diseno orientado a minimizar huella de memoria y latencia en dispositivos sin GPU.
 
-El entrenamiento original, la composición del dataset, el número de tokens, el uso de RLHF o DPO y cualquier innovación técnica del modelo de LiquidAI no están documentados en la información disponible. La conversión tampoco incluye detalles sobre destilación, decodificación especulativa ni mecanismos de atención lineal. Los parámetros de muestreo se toman del `generation_config.json` del modelo upstream, incluyendo ajustes de muestreo específicos para audio cuando aplica.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO en el modelo original. La model card solo documenta el proceso de conversion y validacion: el 17 de noviembre de 2026 se realizaron pruebas de humo de pregunta-respuesta sobre imagen en CPU y Metal en macOS Apple Silicon, y una prueba de entrada de video en Metal usando una imagen estatica repetida como fotogramas. Los detalles de version de origen, cuantizacion y pruebas se recogen en `conversion_manifest.json`.
 
 ## Capacidades
 
-- Generación de texto condicionada por imágenes: el modelo acepta imágenes y produce respuestas textuales, lo que permite descripción, respuesta a preguntas visuales y análisis de contenido gráfico.
-- Procesamiento de fotogramas de vídeo: la model card indica entrada de fotogramas de vídeo mediante `MultimodalPrompt`, aunque las pruebas realizadas usan imágenes estáticas repetidas y solo validan la ruta de entrada.
-- Entrada de audio: la model card menciona el uso de `<audio>/path/audio.wav</audio>` en los mensajes y ajustes de muestreo específicos para audio, si bien no se especifica el alcance real de esta capacidad.
-- Conversación multimodal multi-turno: el pipeline `image-text-to-text` y el formato de mensajes con etiquetas `<img>` sugieren interacción conversacional con contexto visual.
-- Inferencia en CPU y Metal: ejecución mediante el binario `llm_demo` de MNN, con backend CPU por defecto y Metal opcional en Apple Silicon.
-- Tool calling, agentes, modo thinking, razonamiento matemático o capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto condicionada por imagen y por fotogramas de video (image-text-to-text y video frame input).
+- Respuesta a preguntas visuales (VQA) y descripcion de imagenes.
+- Procesamiento multimodal con prompts que combinan etiquetas de imagen y texto.
+- Ejecucion en CPU y en GPU Metal (Apple Silicon), con backend configurable.
+- Soporte de modo de baja memoria y baja precision para entornos restringidos.
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni audio en la informacion disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Asistente visual en portátil: ejecutar el modelo con MNN en CPU permite responder preguntas sobre capturas de pantalla o fotografías sin GPU dedicada, gracias a los aproximadamente 1,2 GB del repositorio cuantizado.
-- Análisis de imágenes en dispositivos Apple Silicon: activando `backend_type: metal` en `config.json`, se puede desplegar un VLM local en Mac para tareas de descripción y OCR ligero, manteniendo los submodelos de media en CPU.
-- Prototipado de pipelines multimodal en entornos sin CUDA: MNN compila en CPU y ofrece una vía reproducible con `llm_demo` para experimentar con entradas de imagen y texto antes de migrar a un servidor.
-- Inspección de fotogramas de vídeo: mediante `MultimodalPrompt` se pueden alimentar fotogramas para tareas de descripción o seguimiento de contenido, útil en prototipos de análisis de vídeo en local.
-- Aplicaciones de accesibilidad: descripción de imágenes en tiempo real en un portátil o dispositivo Apple para usuarios con discapacidad visual, aprovechando la inferencia local sin enviar datos a la nube.
-- Evaluación de cuantización HQQ INT4: el modelo sirve como banco de pruebas para medir la degradación de un VLM de 2B tras cuantizar el backbone a INT4 y el codificador visual a INT8, comparando contra los pesos originales de LiquidAI.
-- Despliegue embebido o de borde: el formato MNN y el tamaño reducido facilitan integraciones en entornos con memoria limitada, aunque la model card solo valida macOS Apple Silicon y no ofrece garantías para otras plataformas.
+- Descripcion de imagenes en dispositivos de borde: el modelo puede ejecutarse en CPU de 4 hilos con MNN y generar descripciones de imagenes locales sin enviar datos a la nube, util para aplicaciones de privacidad.
+- Asistencia visual en movil o escritorio: integracion en apps nativas mediante MNN para responder preguntas sobre capturas o fotos del usuario en tiempo real.
+- Accesibilidad: generacion de texto alternativo para imagenes en catalogos o documentos, ejecutandose en el propio dispositivo.
+- Analisis de fotogramas de video: inspeccion de frames clave en pipelines de videovigilancia o monitorizacion, aprovechando la entrada de video por `MultimodalPrompt`.
+- Prototipado rapido de productos multimodales: al ser un artefacto MNN de 1,2 GB, permite validar flujos vision-lenguaje en portatiles Apple Silicon sin infraestructura GPU.
+- Educacion e investigacion: entorno reproducible para estudiar cuantizacion HQQ INT4 en modelos multimodales y comparar CPU frente a Metal.
+- Procesamiento por lotes en CPU: tareas de etiquetado o clasificacion asistida de imagenes donde el throughput no es critico pero si el coste por inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card únicamente documenta pruebas de humo (`image-cpu`, `image-metal`, `video-metal`) realizadas en macOS Apple Silicon con un runtime compilado desde el mismo commit de MNN. Estas pruebas verifican que las rutas de entrada funcionan, no el rendimiento en calidad, latencia o throughput, y el propio autor advierte que no constituyen una validación integral de contextos largos, idiomas, dispositivos o tareas de agente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio pesa 1,2 GB, lo que da una cota inferior del espacio de almacenamiento; la memoria de trabajo en inferencia depende del runtime MNN y no se documenta.
-- GPU recomendadas: no disponibles. La model card solo menciona CPU por defecto y backend Metal en Apple Silicon; no se citan A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no confirmado. El tamaño del repositorio sugiere que podría caber en GPUs con 4-6 GB, pero no hay datos de memoria pico ni validación fuera de Apple Silicon.
-- Opciones de despliegue: MNN (`llm_demo`) compilado con `-DMNN_BUILD_LLM=ON`, `-DMNN_LOW_MEMORY=ON`, `-DMNN_SUPPORT_TRANSFORMER_FUSE=ON`, `-DMNN_BUILD_AUDIO=ON`, `-DMNN_BUILD_OPENCV=ON` y `-DMNN_IMG_CODECS=ON`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. No se han publicado medidas.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 1,2 GB y la configuracion por defecto es CPU con `memory=low`, lo que sugiere una huella de memoria moderada.
+- GPU recomendadas: no se indican GPU dedicadas; la model card valida CPU y Metal en Apple Silicon.
+- Cabe en GPU de consumo: no confirmado; el diseno apunta a CPU y Metal, no a CUDA.
+- Opciones de despliegue: MNN (`llm_demo`), compilado con `-DMNN_BUILD_LLM=ON`, `-DMNN_LOW_MEMORY=ON`, `-DMNN_SUPPORT_TRANSFORMER_FUSE=ON`; para Apple Silicon con Metal, `-DMNN_METAL=ON` y `backend_type=metal` en `config.json`.
+- Latencia y throughput: no disponibles; solo se documentan pruebas de humo correctas en CPU y Metal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-MNN (este) | ~2B | no disponible | MNN, INT4 HQQ + INT8 vision | LFM Open License v1.0 | Hugging Face, ModelScope |
-| LiquidAI/LFM3-VL-2B (upstream) | ~2B | no disponible | pesos originales (formato no detallado) | LFM Open License v1.0 | Hugging Face |
-| Alternativas de 2B con vision | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-VL-2B-MNN (este) | 2B | no disponible | MNN (INT4/INT8) | LFM Open License v1.0 | Optimizado para CPU y Metal via MNN |
+| LiquidAI/LFM3-VL-2B | 2B | no disponible | safetensors (presumiblemente) | LFM Open License v1.0 | Modelo base sin cuantizar |
+| Otros VLM de ~2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparación cuantitativa con alternativas de la misma categoría. La única comparación documentada es con el modelo upstream, del que esta versión difiere por la conversión a MNN y la cuantización mixta.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que la comparacion cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Validación limitada: las pruebas de humo se hicieron solo en macOS Apple Silicon; no hay garantías para Linux, Windows, Android, iOS ni GPUs NVIDIA.
-- Contexto largo, multilingüismo y tareas de agente no verificados: el autor lo declara explícitamente.
-- Vídeo no validado de forma real: las pruebas usan imágenes estáticas repetidas y solo comprueban la ruta de entrada.
-- Dependencia de una revisión concreta de MNN: es necesario compilar desde el commit `5085d56221b939b8fd5e52885d2a4f295c6bbcc6` o posterior; las distribuciones antiguas pueden no incluir soporte LFM3.
-- Integridad de ficheros: hay que descargar el repositorio completo y mantener grafo, pesos, tokenizador y configuración en la misma revisión.
-- Licencia: se aplica la LFM Open License v1.0 del modelo original; es necesario revisar sus términos antes de un uso comercial, ya que Hugging Face la etiqueta como "other".
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser una conversión cuantizada, puede heredar o amplificar degradaciones del proceso INT4.
-- Idiomas: no se especifican; no se puede confirmar calidad en castellano.
-- Sin métricas de rendimiento: no hay datos de latencia, throughput ni calidad que permitan planificar un despliegue en producción.
+- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de robustez.
+- No se especifican los idiomas soportados, lo que impide garantizar calidad en castellano u otras lenguas.
+- La longitud de contexto no esta publicada; no se puede planificar el uso con documentos o videos largos.
+- La licencia LFM Open License v1.0 impone condiciones para uso comercial (seccion 5); es necesario revisarlas antes de produccion.
+- La cuantizacion HQQ INT4 puede degradar la precision respecto al modelo base, especialmente en tareas de razonamiento fino o reconocimiento de texto en imagenes.
+- El artefacto esta ligado a una version concreta del runtime MNN (commit `5085d56221b939b8fd5e52885d2a4f295c6bbcc6`); otras versiones pueden no ser compatibles.
+- Las pruebas de video en Metal se realizaron con una imagen estatica repetida, no con video real, por lo que el rendimiento con video dinamico no esta validado.
+- El numero de descargas (82) y la ausencia de likes indican poca adopcion y validacion comunitaria hasta la fecha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/taobao-mnn/LFM3-VL-2B-MNN
+- Repositorio Hugging Face: https://huggingface.co/taobao-mnn/LFM3-VL-2B-MNN
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Revisión upstream usada: https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/23387beda43c60310348e83e25f78f33c3140d3a
+- ModelScope: https://modelscope.cn/models/MNN/LFM3-VL-2B-MNN
 - Repositorio MNN: https://github.com/alibaba/MNN
-- Commit de MNN requerido: https://github.com/alibaba/MNN/commit/5085d56221b939b8fd5e52885d2a4f295c6bbcc6
-- Espejo en ModelScope: https://modelscope.cn/models/MNN/LFM3-VL-2B-MNN
-- Licencia LFM Open License v1.0: https://huggingface.co/taobao-mnn/LFM3-VL-2B-MNN/blob/main/LICENSE
+- Documentacion MNN-LLM: https://mnn-docs.readthedocs.io/en/latest/transformers/llm.html
+- Manifiesto de conversion: https://huggingface.co/taobao-mnn/LFM3-VL-2B-MNN/blob/main/conversion_manifest.json
+- Licencia: https://huggingface.co/taobao-mnn/LFM3-VL-2B-MNN/blob/main/LICENSE

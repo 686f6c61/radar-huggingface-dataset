@@ -2,88 +2,86 @@
 
 ## Resumen
 
-coqui-vits-el-cv-vits es un modelo de sintesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de una exportacion a ONNX de un modelo Coqui VITS originalmente identificado como `coqui/el-cv-vits`, entrenado sobre el corpus Common Voice en griego (codigo de idioma el-GR). Forma parte del repositorio agregador `Phoonnx/phoonnx-coqui-vits`, que empaqueta multiples voces Coqui VITS para su uso con la libreria phoonnx.
+coqui-vits-el-cv-vits es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui a partir de su suite TTS (version 0.8.0) y empaquetado por Phoonnx en formato ONNX para su uso con la librería phoonnx. El modelo genera audio a partir de texto en griego moderno (el-GR) y fue entrenado con el corpus Common Voice, lo que lo orienta a voces de dominio general en ese idioma.
 
-El modelo resuelve la conversion de texto a audio en griego mediante una arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que produce formas de onda directamente a partir de texto sin necesidad de un vocoder separado. Su publicacion responde a la necesidad de disponer de voces TTS en formatos ONNX portables y ligeros, ejecutables en entornos sin dependencias pesadas de Python o de frameworks de aprendizaje profundo completos.
+La relevancia de este modelo radica en su formato de despliegue: al estar empaquetado en ONNX y disponible a través de phoonnx, puede ejecutarse tanto en Python como en el ecosistema OVOS (Open Voice OS) para asistentes de voz, y también en el navegador mediante phoonnx.js. Es una opción ligera (0,1 GB de repositorio) para integrar TTS en griego sin depender de infraestructura pesada.
 
-La relevancia actual del modelo es limitada pero practica: cubre un idioma con poca representacion en el ecosistema TTS abierto (griego) y lo hace con una licencia permisiva BSD-3-Clause y un tamano de repositorio de 0,1 GB, lo que facilita su integracion en aplicaciones de sintesis de voz ligeras. No obstante, la informacion publicada es muy escasa: no se detallan parametros, contexto, composicion del dataset ni resultados de evaluacion.
+Se trata de un modelo especializado y de nicho: un único idioma, una única voz, sin capacidades de clonación ni control de estilo, pero con una licencia permisiva (BSD-3-Clause) que facilita su uso comercial. Su entrada no es texto crudo, sino fonemas en alfabeto IPA generados por espeak-ng, lo que condiciona su pipeline de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Coqui TTS), exportado a ONNX |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto de texto) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | griego (el-GR), segun la model card del repositorio de origen |
+| Idiomas soportados | griego moderno (el-GR) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (empaquetado para phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, presentada en el paper "Conditional Variational Autoencoder with Adversarial Learning for End-to-End Text-to-Speech" (Kim et al., 2021). VITS combina un codificador de texto, un prior variacional condicionado por alineamiento monotono, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo, todo entrenado de forma conjunta para producir audio directamente desde texto. La implementacion concreta corresponde a Coqui TTS, el fork mantenido de Mozilla TTS.
+VITS es una arquitectura end-to-end de síntesis de voz que combina un codificador de texto, un prior variacional, un decodificador basado en normalizing flows y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales, además de un aligner monotónico para aprender la alineación texto-audio sin supervisión explícita. El modelo genera waveform directamente a partir de fonemas, sin necesidad de un vocoder separado.
 
-En cuanto a los datos de entrenamiento, la model card del repositorio de origen indica que la voz `el-cv-vits` fue entrenada sobre el corpus Common Voice en griego. No se especifican el numero de horas de audio, el numero de hablantes, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino adicional. Tampoco se detalla el proceso de exportacion a ONNX ni las optimizaciones aplicadas (por ejemplo, fusión de operadores o cuantizacion). Toda esta informacion debe considerarse no disponible.
+El modelo fue entrenado por Coqui sobre el corpus Common Voice en griego (el-GR), según se desprende de la nomenclatura `cv` y de la tabla de licencias de la model card. No se especifican en la información disponible el número de horas de audio, el número de tokens ni si se aplicaron etapas de RLHF o ajuste fino adicional. La entrada del modelo son fonemas en alfabeto IPA producidos por espeak-ng, y el front-end de texto se gestiona mediante la librería scriptconv, que normaliza el texto y lo convierte a fonemas antes de la inferencia.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en griego a partir de texto de entrada.
-- Generacion end-to-end de forma de onda, sin vocoder externo.
-- Ejecucion mediante ONNX Runtime, lo que permite despliegue en entornos sin PyTorch.
-- Integracion con la libreria phoonnx a traves del identificador de voz `coqui/el-cv-vits`.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio de entrada ni modo de pensamiento (thinking mode); son capacidades no aplicables a un modelo TTS.
-- Capacidad multilingue: limitada al griego segun la informacion disponible.
+- Síntesis de voz en griego moderno (el-GR) a partir de texto, generando audio WAV.
+- Entrada basada en fonemas IPA generados por espeak-ng (no acepta texto crudo directamente; phoonnx/scriptconv realiza la conversión).
+- Ejecución en Python mediante phoonnx y en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante phoonnx.js, con entrada por espeak o unicode.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo thinking, visión ni audio de entrada.
+- Una única voz; no se documentan capacidades de clonación, control de estilo, emoción ni prosodia ajustable.
 
 ## Casos de uso
 
-- Lectura de articulos y contenido web en griego: el modelo puede convertir texto en audio para aplicaciones de accesibilidad o lectores de noticias, aprovechando su formato ONNX para ejecutarse en el navegador o en el servidor sin dependencias pesadas.
-- Asistentes de voz para personas con discapacidad visual: sintesis de respuestas en griego en tiempo real dentro de aplicaciones de escritorio o moviles que ya usan ONNX Runtime.
-- Generacion de audiolibros y podcasts automatizados: conversion de grandes volumenes de texto griego a audio por lotes, con un coste computacional bajo gracias al tamano reducido del repositorio (0,1 GB).
-- Sistemas de anuncios y avisos en transporte publico: sintesis dinamica de mensajes en griego para paneles y megafonia, donde la licencia BSD-3-Clause permite uso comercial sin restricciones adicionales.
-- Prototipado de interfaces conversacionales en griego: integracion en pipelines de agentes de voz como capa de salida TTS, combinada con modelos de lenguaje y reconocimiento de voz.
-- Investigacion en TTS de bajos recursos: uso como linea base o punto de comparacion para experimentos con el corpus Common Voice en griego, dado que el modelo es abierto y ligero.
-- Aplicaciones educativas de aprendizaje de griego: reproduccion de pronunciacion de vocabulario y frases para estudiantes, siempre que se valide la calidad de la voz en el dominio concreto.
+- Asistentes de voz en griego para OVOS: el modelo se integra como plugin TTS en `mycroft.conf`, permitiendo que un asistente doméstico responda en griego moderno con síntesis local y sin dependencia de servicios en la nube.
+- Lectura de contenido en aplicaciones web: mediante phoonnx.js, se puede sintetizar texto en griego directamente en el navegador para lectores de artículos, noticias o documentación, sin enviar datos a un servidor.
+- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o aplicaciones de lectura que necesiten una voz en griego con licencia permisiva para distribución comercial.
+- Sistemas de anuncios y avisos automatizados: generación de mensajes de voz en griego para transporte público, aeropuertos o comercios, donde el texto es dinámico y el audio se genera bajo demanda.
+- Prototipado rápido de interfaces de voz: al ser un modelo ligero (0,1 GB) y en ONNX, permite iterar en el desarrollo de productos de voz en griego sin infraestructura de GPU dedicada.
+- Localización de contenido multimedia: generación de pistas de voz en griego para vídeos, tutoriales o cursos, aprovechando la licencia BSD-3-Clause para uso comercial.
+- Investigación en TTS de bajos recursos: como punto de partida o línea base para experimentos con VITS en griego y para comparar con otros sistemas en el mismo idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MOS (Mean Opinion Score), inteligibilidad, latencia ni throughput en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (0,1 GB) se trata de un modelo muy ligero, probablemente ejecutable en CPU.
-- GPU recomendadas: no disponible. Por su naturaleza ONNX y su tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser mas que suficiente, aunque no hay datos oficiales.
-- Compatibilidad con GPU consumer: previsiblemente si, incluso en CPU, pero no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime y la libreria phoonnx. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS de este tipo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,1 GB) y la naturaleza de VITS, es plausible su ejecución en CPU, aunque no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No confirmado; el tamaño reducido del modelo sugiere que sí, pero no se aporta dato oficial.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Parametros | Contexto |
-|---|---|---|---|---|---|---|
-| coqui-vits-el-cv-vits | VITS (Coqui TTS) | Griego | BSD-3-Clause | ONNX | no disponible | no aplica |
-| Coqui TTS VITS original (`coqui/el-cv-vits`) | VITS (Coqui TTS) | Griego | BSD-3-Clause | PyTorch | no disponible | no aplica |
-| Piper TTS (voces griegas) | VITS | Griego | MIT (segun voz) | ONNX | no disponible | no aplica |
-| MMS-TTS (Meta) | VITS | Multiples, incluye griego | CC-BY-NC 4.0 | PyTorch | no disponible | no aplica |
-
-La comparacion se limita a caracteristicas estructurales; no hay datos de rendimiento publicados para este modelo que permitan una comparacion cuantitativa con las alternativas.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de TTS en griego que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no se documentan parametros, dataset exacto, calidad de audio ni evaluacion, lo que dificulta valorar su idoneidad para produccion.
-- Riesgo de alucinacion en TTS: como todo modelo generativo de voz, puede producir pronunciaciones incorrectas, artefactos o prosodia inadecuada en textos fuera del dominio de Common Voice.
-- Sesgos potenciales: al entrenarse sobre Common Voice, la voz puede reflejar los sesgos de acento, genero y registro del corpus, con posible infrarepresentacion de variantes dialectales del griego.
-- Limitacion de idioma: solo griego; no se ha documentado soporte multilingue.
-- Restricciones de licencia: BSD-3-Clause permite uso comercial y modificacion con atribucion; no obstante, conviene verificar la licencia del corpus Common Voice subyacente para usos concretos.
-- Caveat de produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad; se recomienda evaluacion propia antes de desplegarlo.
-- Formato ONNX: aunque portable, puede requerir versiones especificas de ONNX Runtime y no incluye herramientas de preprocesado de texto (normalizacion, fonemizacion) que habria que aportar por separado.
+- Modelo de un solo idioma (el-GR); no soporta otros idiomas.
+- Una única voz; sin control de estilo, emoción, velocidad ni prosodia documentado.
+- La entrada debe ser fonemas IPA generados por espeak-ng; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, según advierte la model card.
+- Requiere espeak-ng instalado en el sistema (o el extra `phoonnx[espeak]`), lo que añade una dependencia externa al despliegue.
+- Riesgo de alucinación acústica y errores de pronunciación en palabras fuera del dominio de Common Voice (nombres propios, términos técnicos, siglas).
+- No se documentan sesgos específicos, pero al entrenarse con Common Voice puede reflejar los sesgos de acento y registro de ese corpus.
+- Licencia BSD-3-Clause: permisiva y apta para uso comercial, pero conviene verificar las condiciones del corpus Common Voice subyacente y las notas de licencia del upstream.
+- No apta para clonación de voz ni para síntesis expresiva; su uso en producción debe limitarse a lectura neutra.
+- Ausencia de benchmarks publicados: no hay métricas objetivas (MOS, WER) que permitan evaluar su calidad frente a alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-el-cv-vits
-- Repositorio de origen de voces: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Paper VITS (Kim et al., 2021): https://arxiv.org/abs/2106.06103
-- Coqui TTS: https://github.com/coqui-ai/TTS
-- Common Voice (Mozilla): https://commonvoice.mozilla.org/
+- Upstream (Coqui TTS v0.8.0): https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--el--cv--vits.zip
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

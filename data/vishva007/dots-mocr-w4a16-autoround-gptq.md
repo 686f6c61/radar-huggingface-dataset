@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Vishva007/dots.mocr-W4A16-AutoRound-GPTQ es una versión cuantizada a 4 bits del modelo multimodal dots.mocr, desarrollado originalmente por dots-studio para el parseo de documentos e OCR de alta precisión. Esta variante, publicada por el usuario Vishva007, aplica la técnica AutoRound de Intel y exporta los pesos en formato GPTQ para su servicio directo con vLLM. El modelo base resuelve el problema de convertir imágenes de documentos en Markdown estructurado, tablas HTML, fórmulas LaTeX y SVG, preservando el orden de lectura y la fidelidad textual.
+dots.mocr W4A16 AutoRound GPTQ es una versión cuantizada a 4 bits del modelo multimodal dots-studio/dots.mocr, orientada a la extracción de contenido estructurado a partir de imágenes de documentos (OCR de alta fidelidad, tablas, fórmulas y orden de lectura). El modelo base lo desarrolla dots-studio; esta variante la publica Vishva007 aplicando la receta de cuantización Intel AutoRound y exportándola al formato GPTQ para servirse directamente en vLLM. Con 3.039.179.264 parámetros totales, se posiciona como un modelo compacto de 3B especializado en parsing documental, no como un modelo generalista.
 
-La cuantización W4A16 (pesos de 4 bits, activaciones de 16 bits) con group size 32 y simetría reduce el peso del repositorio a 12,8 GB para 3.039 millones de parámetros, manteniendo el codificador visual en precisión completa para no degradar el anclaje visual de los documentos. Está pensado para despliegues de alto rendimiento en producción, donde el coste de VRAM y el throughput son críticos.
+La relevancia de esta variante está en el binomio precisión/tamaño: mantiene el torre de visión en precisión completa (`quant_nontext_module=False`) para no degradar el anclaje visual, mientras cuantiza el resto del modelo a W4A16 con grupo de 32 y simetría. El resultado es un repositorio de 12,8 GB que puede servirse con `--max-model-len 32768`, caché de prefijo y prefill troceado, lo que lo hace viable en GPUs de gama alta de consumo y en nodos de inferencia estándar para pipelines de digitalización masiva.
 
-Es relevante ahora porque el parseo de documentos a gran escala (facturas, informes, papers, formularios) es uno de los casos de uso más demandados en pipelines RAG y de digitalización, y esta variante permite servirlo en vLLM con contexto de hasta 32.768 tokens y licencia MIT, lo que facilita su adopción comercial.
+El modelo base reporta 83,9 de puntuación global en olmOCR-Bench y errores muy bajos en OmniDocBench v1.5 (0,031 TextEdit, 0,029 Read OrderEdit), además de salida estructurada nativa a Markdown, tablas HTML, fórmulas LaTeX y SVG. Esta ficha describe la variante cuantizada, cuyas cifras de benchmark corresponden al modelo base original, no a la versión de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text; codificador visual + decoder de lenguaje, detalles no publicados) |
+| Arquitectura | Transformer multimodal image-text-to-text (torre de visión + modelo de lenguaje), con código personalizado (`custom_code`) |
 | Parametros totales | 3.039.179.264 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (configuración de servicio recomendada con `--max-model-len 32768`) |
-| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), group size 32, simétrico; formato AutoRound nativo y exportación GPTQ |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | 32.768 tokens en la configuración de servicio recomendada (`--max-model-len 32768`) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), grupo 32, simétrico; AutoRound nativo y exportación GPTQ |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (GPTQ), con `custom_code` y `trust_remote_code` requerido |
+| Formato de pesos | safetensors (formato GPTQ, requiere `--trust-remote-code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base dots.mocr es un modelo multimodal de tipo image-text-to-text orientado a la comprensión y transcripción de documentos. La información disponible no detalla la arquitectura interna (número de capas, dimensión oculta, tipo de atención ni composición exacta del codificador visual), por lo que estos datos se marcan como no disponibles. Lo que sí se documenta es el proceso de cuantización: AutoRound de Intel con 1.500 iteraciones, 1.024 muestras de calibración, longitud de secuencia 8.192 y aceleración con `torch.compile`.
+El modelo base es un sistema multimodal de tipo image-text-to-text: un codificador visual procesa la imagen del documento y un modelo de lenguaje genera la secuencia estructurada correspondiente (Markdown, HTML, LaTeX o SVG). La variante cuantizada conserva el codificador visual en precisión completa (`quant_nontext_module=False`), decisión explícita para preservar la precisión de anclaje sobre el documento, y aplica cuantización de solo pesos a 4 bits con activaciones en 16 bits sobre el resto de módulos. El proceso AutoRound se ejecutó durante 1.500 iteraciones sobre 1.024 muestras con longitud de secuencia 8.192 y aceleración mediante `torch.compile`.
 
-La innovación técnica clave de esta variante es la preservación del módulo visual: se aplica `quant_nontext_module=False`, de modo que el vision tower se mantiene en precisión completa mientras el resto de pesos se cuantiza a 4 bits. Esto busca evitar la degradación de las características visuales que impactaría directamente en la precisión del grounding de documentos. El resultado se exporta a GPTQ para integración nativa en vLLM. No se dispone de información sobre el volumen de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. La model card tampoco detalla innovaciones de decodificación (especulativa, atención lineal) ni variantes de atención; únicamente documenta la receta de cuantización y la configuración de despliegue. El repositorio incluye código personalizado, por lo que la carga exige `--trust-remote-code` en vLLM.
 
 ## Capacidades
 
-- Generación de Markdown estructurado directamente desde imágenes de documentos, sin post-procesado intermedio.
-- Extracción de tablas en HTML y fórmulas matemáticas en LaTeX.
-- Generación de SVG a partir de contenido visual del documento.
-- Preservación del orden de lectura en documentos con maquetación compleja (multicolumna, cabeceras, pies).
-- Procesamiento multimodal image-text-to-text con pipeline dedicado en Hugging Face.
-- Soporte multilingüe limitado a inglés y chino según los metadatos del modelo.
-- Salida estructurada nativa, orientada a integración en pipelines de datos.
-- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso tipo agente en la información disponible.
+- Reconocimiento óptico de caracteres (OCR) de alta fidelidad sobre imágenes de documentos, con preservación del orden de lectura.
+- Salida estructurada nativa: conversión directa de imagen a Markdown, tablas HTML, fórmulas LaTeX y gráficos SVG.
+- Parsing de documentos complejos: layouts multicolumna, tablas anidadas y fórmulas matemáticas.
+- Procesamiento multimodal image-text-to-text con interacción conversacional.
+- Soporte de contexto largo (hasta 32.768 tokens en la configuración recomendada), útil para documentos de varias páginas o salidas extensas.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos del modelo.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Digitalización masiva de facturas y albaranes: el modelo convierte imágenes de documentos administrativos en Markdown y tablas HTML, apto para alimentar sistemas de contabilidad o ERP con contexto de hasta 32.768 tokens para documentos extensos.
-- Ingesta de papers científicos para RAG: extrae texto, fórmulas LaTeX y tablas de artículos en PDF renderizados como imagen, manteniendo el orden de lectura necesario para chunking semántico correcto.
-- Procesamiento de formularios escaneados: al preservar el vision tower en precisión completa, mantiene el anclaje visual necesario para distinguir campos, casillas y etiquetas en formularios con maquetación densa.
-- Conversión de documentación técnica a Markdown para bases de conocimiento internas: genera SVG y tablas HTML que se integran en wikis o repositorios sin transcripción manual.
-- Servicio de OCR de alto throughput con vLLM: la variante GPTQ permite servir con `--max-num-seqs 128`, prefix caching y chunked prefill, adecuada para colas de procesamiento por lotes.
-- Extracción de datos de informes financieros en chino e inglés: el soporte bilingüe cubre documentos corporativos en ambos idiomas, con salida estructurada lista para parsing programático.
-- Pipeline de enriquecimiento documental en CI/CD de datos: la salida Markdown/HTML/LaTeX se puede validar y versionar automáticamente sin intervención humana.
+- Digitalización masiva de facturas y albaranes: el modelo convierte cada imagen en Markdown o tablas HTML estructuradas, lo que permite alimentar un ERP o un pipeline ETL sin post-procesado manual extenso. La ventana de 32.768 tokens admite documentos de varias páginas en una sola pasada.
+- Extracción de tablas financieras: gracias a la salida nativa en HTML, los balances y estados de resultados se pueden parsear directamente con librerías como pandas o BeautifulSoup, reduciendo la necesidad de heurísticas de reconstrucción de tablas.
+- Conversión de artículos científicos a LaTeX: el modelo genera fórmulas en LaTeX a partir de la imagen, lo que agiliza la migración de PDFs escaneados a repositorios editables y a sistemas de publicación.
+- Reconstrucción de orden de lectura en documentos históricos o mal maquetados: los bajos valores de Read OrderEdit en OmniDocBench indican que el modelo es adecuado para digitalizar archivos con columnas y notas al margen preservando la secuencia lógica del texto.
+- Generación de SVG a partir de diagramas: útil para vectorizar esquemas, gráficos de flujo y figuras técnicas presentes en manuales, manteniendo una representación editable y escalable.
+- Servicio de parsing documental de alta concurrencia: la variante GPTQ se sirve en vLLM con `--max-num-seqs 128`, caché de prefijo y prefill troceado, lo que permite atender cargas por lotes con latencia controlada en un solo nodo GPU.
+- Indexación de archivos para RAG: la salida Markdown limpia y con estructura preservada se puede trocear y embeder directamente en una base vectorial, mejorando la recuperación sobre documentos escaneados.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base original, no a esta variante cuantizada. No se han publicado resultados de benchmarks específicos de la versión W4A16 en la información disponible.
+Los datos disponibles corresponden al modelo base original, no a esta variante cuantizada. No se han publicado resultados de benchmarks de la versión W4A16 en la información disponible.
 
-| Benchmark | Resultado (modelo base) |
-|---|---|
-| olmOCR-Bench (Overall) | 83,9 |
-| OmniDocBench v1.5 (TextEdit) | 0,031 |
-| OmniDocBench v1.5 (Read OrderEdit) | 0,029 |
-
-No se dispone de comparación numérica del impacto de la cuantización W4A16 frente al modelo base en estos benchmarks.
+| Benchmark | Metrica | Resultado (modelo base) |
+|---|---|---|
+| olmOCR-Bench | Overall | 83,9 |
+| OmniDocBench v1.5 | TextEdit | 0,031 |
+| OmniDocBench v1.5 | Read OrderEdit | 0,029 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 12,8 GB en disco; con overhead de KV cache y activaciones en bfloat16, se estima un mínimo práctico de 16-24 GB de VRAM para contexto moderado, y más de 40 GB para contexto completo de 32.768 tokens con concurrencia alta (estimación, no dato publicado).
-- GPU recomendadas: A100 40/80 GB, H100, L40S para producción; RTX 4090 (24 GB) para despliegues de una sola instancia con contexto reducido.
-- Cabe en GPU de consumo: sí, en RTX 4090 y GPUs con 24 GB o más, siempre que se limite la longitud de contexto y el número de secuencias concurrentes.
-- Opciones de despliegue: vLLM es la vía recomendada y documentada (variante GPTQ); no se documenta soporte de llama.cpp u Ollama en la información disponible.
-- Configuración de servicio recomendada: `--dtype bfloat16`, `--kv-cache-dtype auto`, `--max-model-len 32768`, `--max-num-seqs 128`, `--gpu-memory-utilization 0.90`, `--enable-prefix-caching`, `--enable-chunked-prefill`, `--trust-remote-code`, `--chat-template-content-format string`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 12,8 GB en disco; con pesos W4A16 y torre de visión en precisión completa, se recomienda un mínimo de 16 GB de VRAM para contexto moderado y 24 GB o más para aprovechar los 32.768 tokens de contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para producción; RTX 3090/4080 como mínimo viable en consumo.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y previsiblemente en RTX 3090 (24 GB); en tarjetas de 16 GB requerirá reducir `--max-model-len` y el número de secuencias concurrentes.
+- Opciones de despliegue: vLLM es la vía documentada y recomendada para la variante GPTQ; la variante AutoRound nativa (`OpenTensorLab/dots.mocr-W4A16-AutoRound`) es la alternativa sin exportar. No se documenta soporte de llama.cpp, Ollama ni TGI.
+- Configuración de servicio documentada: `--dtype bfloat16`, `--kv-cache-dtype auto`, `--max-model-len 32768`, `--max-num-seqs 128`, `--gpu-memory-utilization 0.90`, `--enable-prefix-caching`, `--enable-chunked-prefill`, `--chat-template-content-format string`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| dots.mocr W4A16 AutoRound GPTQ (este) | 3.039 M | 32.768 | MIT | safetensors GPTQ | Variante cuantizada 4 bits, servicio en vLLM |
-| dots-studio/dots.mocr (base) | 3.039 M | no disponible | MIT | safetensors | Modelo original sin cuantizar, mayor VRAM |
-| Vishva007/dots.mocr-W4A16-AutoRound | 3.039 M | 32.768 | MIT | AutoRound nativo | Misma cuantización, formato nativo AutoRound |
+No se dispone de datos de benchmarks de esta variante cuantizada ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible. A modo de referencia estructural:
 
-No se dispone de información sobre otros modelos OCR multimodales comparables (como olmOCR, GOT-OCR o Nougat) en la búsqueda proporcionada, por lo que no se incluyen cifras comparativas de rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| dots.mocr W4A16 AutoRound GPTQ (esta ficha) | 3,04 B | 32.768 | MIT | safetensors GPTQ |
+| dots.mocr (base, sin cuantizar) | no disponible | no disponible | MIT | safetensors |
+| Alternativas OCR multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea degradado.
-- Riesgo de alucinación en documentos con baja calidad de escaneo, manuscritos o maquetaciones atípicas; no hay datos publicados sobre tasas de error en estos casos.
-- Advertencia crítica de despliegue: el KV cache debe mantenerse en `auto` o `bfloat16`. El uso de formatos de baja precisión como `fp8` provoca que el modelo no genere salida o devuelva respuestas vacías.
-- Requiere `--trust-remote-code` y `custom_code`; esto implica ejecutar código del repositorio, con el riesgo de seguridad asociado en entornos no auditados.
-- La cuantización W4A16 puede degradar ligeramente la precisión respecto al modelo base; no se han publicado métricas comparativas que cuantifiquen esta pérdida.
-- El repositorio es una publicación de un tercero (Vishva007) sobre el modelo de dots-studio; la reproducibilidad y el mantenimiento no están garantizados por el autor original.
-- Licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales, no detalladas en la información disponible.
-- La model card incluye enlaces de afiliado a RunPod; no afectan al modelo pero conviene tenerlo en cuenta al seguir las instrucciones de despliegue.
+- Los benchmarks reportados corresponden al modelo base sin cuantizar; la cuantización W4A16 puede introducir degradación adicional no medida en la información disponible.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado y no debería asumirse.
+- Riesgo de alucinación inherente a los modelos generativos: en OCR, esto puede manifestarse como texto inventado en regiones de baja calidad, tablas mal reconstruidas o fórmulas alteradas. Se recomienda validación cruzada en dominios críticos.
+- Advertencia crítica de despliegue: `--kv-cache-dtype` debe mantenerse en `auto` o `bfloat16`; el uso de `fp8` u otros formatos de baja precisión provoca salidas vacías o fallo total de generación.
+- Requiere `--trust-remote-code` por el código personalizado del modelo, lo que implica ejecutar código del repositorio; conviene auditar antes de desplegar en entornos sensibles.
+- La licencia MIT permite uso comercial, pero al derivar del modelo base conviene verificar que las condiciones del modelo original (dots-studio/dots.mocr) sean compatibles; la model card indica MIT tanto en el repositorio como en los metadatos.
+- No se documentan sesgos específicos, pero al estar entrenado principalmente en inglés y chino puede presentar sesgos lingüísticos y culturales en esos dominios.
+- El repositorio tiene un volumen de descargas bajo (97) y un solo like, lo que sugiere escasa validación comunitaria; para producción conviene evaluar contra el modelo base y contra alternativas establecidas.
 
 ## Enlaces
 
-- Hugging Face (esta variante GPTQ): https://huggingface.co/Vishva007/dots.mocr-W4A16-AutoRound-GPTQ
-- Hugging Face (variante AutoRound nativa): https://huggingface.co/Vishva007/dots.mocr-W4A16-AutoRound
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/dots.mocr-W4A16-AutoRound-GPTQ
 - Modelo base: https://huggingface.co/dots-studio/dots.mocr
+- Variante AutoRound nativa: https://huggingface.co/OpenTensorLab/dots.mocr-W4A16-AutoRound
+- Variante GPTQ en OpenTensorLab: https://huggingface.co/OpenTensorLab/dots.mocr-W4A16-AutoRound-GPTQ
 - Intel AutoRound (repositorio): https://github.com/intel/auto-round
+- RunPod (plataforma de despliegue referenciada en la model card): https://runpod.io

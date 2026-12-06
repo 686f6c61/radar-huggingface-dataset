@@ -2,93 +2,89 @@
 
 ## Resumen
 
-IdeaReward-Qwen es un modelo de recompensa (reward model) de 8B parámetros desarrollado por THU-KEG (grupo de investigación de la Universidad de Tsinghua) para evaluar la calidad de ideas de investigación generadas por modelos de lenguaje. Se entrena a partir de Qwen3-8B mediante el framework OpenRLHF y devuelve una puntuación escalar única por secuencia de entrada, lo que permite usarlo como señal de preferencia en pipelines de RLHF o como filtro automático de propuestas científicas.
+IdeaReward-Qwen es un modelo de recompensa (reward model) de 8B parámetros desarrollado por el grupo THU-KEG (Universidad de Tsinghua), construido mediante fine-tuning de Qwen3-8B sobre datos de preferencias específicos para evaluar ideas de investigación. A diferencia de un modelo generativo, su función es asignar una puntuación escalar a cada secuencia de entrada, permitiendo ordenar y filtrar propuestas de investigación según su calidad percibida. Se presenta junto al paper "IdeaReward: Benchmarking and Training Reward Models for Research Idea Generation" (arXiv:2611.36487).
 
-El modelo acompaña al artículo «IdeaReward: Benchmarking and Training Reward Models for Research Idea Generation» y se distribuye junto con los conjuntos de datos IdeaRewardTrain e IdeaRewardBench. Su relevancia actual radica en que aborda un problema poco cubierto por los reward models generalistas: la evaluación de propuestas de investigación, una tarea con criterios difusos (novedad, viabilidad, rigor metodológico) que los modelos de recompensa entrenados con preferencias genéricas no capturan bien.
+El modelo emplea la arquitectura de reward model de OpenRLHF, con una cabeza `score` añadida sobre el backbone de Qwen3-8B, y debe cargarse mediante la API `get_llm_for_sequence_regression(..., model_type="reward")`. Con 7.568.409.600 parámetros reales en safetensors y un repositorio de 15,1 GB, está pensado para entornos de investigación que necesiten señales de recompensa en pipelines de RLHF, reranking o evaluación automática de ideas científicas.
 
-Se publica bajo licencia Apache 2.0, con pesos en safetensors (15,1 GB de repositorio) y una arquitectura de reward model de OpenRLHF con cabeza `score`. El modelo no está pensado para generación de texto libre, sino como componente de puntuación dentro de sistemas de selección, ranking o entrenamiento por refuerzo.
+Su relevancia radica en que aborda una tarea poco cubierta por los reward models generalistas: la evaluación de la calidad de ideas de investigación, un dominio donde los criterios de novedad, viabilidad y rigor son difíciles de formalizar. El modelo se distribuye bajo licencia Apache 2.0 y está orientado explícitamente a ser una señal de apoyo a la decisión, no un juicio autoritativo sobre el valor de una idea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con cabeza de regresión escalar (`score`), implementada en OpenRLHF (`get_llm_for_sequence_regression`, `model_type="reward"`) |
-| Parametros totales | 7.568.409.600 (7,57 B) |
+| Arquitectura | Transformer decoder (Qwen3-8B) con cabeza de regresión escalar (`score`) sobre OpenRLHF |
+| Parametros totales | 7.568.409.600 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-8B, sin confirmar) |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors; no se publican GGUF ni AWQ) |
-| Idiomas soportados | No disponible (el modelo base Qwen3-8B es multilingue, pero la model card no declara idiomas) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizar en el repo) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | Qwen/Qwen3-8B |
-| Libreria | openrlhf |
-| Tamano del repositorio | 15,1 GB |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-IdeaReward-Qwen reutiliza el backbone de Qwen3-8B, un transformer decoder-only denso de 7,57 mil millones de parámetros, al que se le sustituye la cabeza de lenguaje por una cabeza de regresión escalar (`score`). El modelo se carga mediante la API de OpenRLHF para regresión de secuencias, lo que lo hace directamente compatible con los pipelines de entrenamiento por refuerzo de esa librería. El repositorio incluye la plantilla de chat del tokenizer, de modo que las entradas deben formatearse con dicha plantilla antes de la puntuación.
+IdeaReward-Qwen parte del backbone denso de Qwen3-8B y le añade una cabeza de recompensa que produce un único escalar por secuencia, siguiendo la implementación de reward model de OpenRLHF (`model_type="reward"`). El repositorio incluye la plantilla de chat del tokenizer, necesaria para formatear las entradas de la misma manera que durante el entrenamiento.
 
-El entrenamiento se realiza sobre el conjunto de datos de preferencias IdeaReward, construido específicamente para comparar pares de ideas de investigación. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron etapas adicionales de RLHF o DPO más allá del ajuste como reward model. Tampoco se especifican innovaciones arquitectónicas propias: la contribución principal es el dataset de preferencias y el procedimiento de entrenamiento descritos en el artículo asociado, no una modificación del backbone.
+El entrenamiento se realiza sobre el dataset de preferencias IdeaReward, cuyos detalles de composición, número de tokens y metodología de anotación se documentan en el paper y en los datasets asociados `THU-KEG/IdeaRewardTrain` e `THU-KEG/IdeaRewardBench`. La model card no especifica si se emplearon técnicas adicionales como DPO, RLHF iterativo o calibración de la cabeza de recompensa; esa información debe consultarse en la publicación. No se detallan innovaciones arquitectónicas más allá del uso de la infraestructura estándar de OpenRLHF para entrenamiento de reward models.
 
 ## Capacidades
 
-- Puntuación de ideas de investigación: devuelve un reward escalar por secuencia, pensado para ordenar o filtrar propuestas científicas según preferencias aprendidas.
-- Integración con RLHF: compatible con OpenRLHF como reward model en pipelines de PPO u otros algoritmos de optimización por refuerzo.
-- Ranking de candidatos: permite comparar múltiples ideas generadas por un LLM y seleccionar las mejor valoradas.
-- Formateo conversacional: incluye plantilla de chat del tokenizer para estructurar las entradas.
-- No es un modelo generativo: no produce texto, solo una puntuación; no debe usarse para generación, código ni matemáticas.
-- Capacidades multilingües: no declaradas en la model card; dependen del modelo base y no están verificadas para esta tarea.
-- Tool calling, agentes y visión: no disponibles en este modelo.
+- Puntuación escalar de secuencias: devuelve un único valor de recompensa por entrada, útil para ordenar, filtrar o comparar candidatos.
+- Evaluación de ideas de investigación: entrenado específicamente para valorar propuestas científicas según criterios de calidad aprendidos del dataset de preferencias.
+- Integración en pipelines de RLHF: compatible con la API de OpenRLHF para entrenamiento con recompensas aprendidas.
+- Reranking de candidatos: puede usarse para reordenar un conjunto de ideas generadas por un LLM generativo.
+- Formateo mediante plantilla de chat: incluye el chat template del tokenizer base para estandarizar las entradas.
+- Señal de apoyo a la decisión: pensado para asistir a evaluadores humanos, no para sustituirlos.
+- Capacidades multilingües: no disponibles explícitamente; hereda las del modelo base Qwen3-8B, pero no se documentan en la model card.
+- Tool calling, agentes, visión o audio: no disponibles; al ser un reward model, no expone estas capacidades.
 
 ## Casos de uso
 
-- Selección de ideas en pipelines de generación científica: dado un lote de propuestas generadas por un LLM, puntuar cada una con IdeaReward-Qwen y conservar las de mayor reward antes de una revisión humana, reduciendo el coste de filtrado manual.
-- Entrenamiento por refuerzo de generadores de ideas: usar el modelo como función de recompensa en OpenRLHF para ajustar un LLM generador hacia propuestas mejor valoradas por el criterio aprendido.
-- Benchmarking interno de modelos generativos: comparar la distribución de rewards de distintos LLM sobre el mismo conjunto de prompts para estimar qué modelo produce ideas mejor puntuadas.
-- Filtrado previo en revisiones académicas asistidas: priorizar borradores de propuestas o abstracts antes de asignar revisores humanos, siempre como señal de apoyo y no como juicio final.
-- Investigación sobre reward models: servir de línea base reproducible para estudiar sesgos y calibración de reward models en dominios científicos, junto con IdeaRewardBench.
-- Construcción de datasets de preferencias: usar las puntuaciones para muestrear pares con alta y baja recompensa y ampliar datos de entrenamiento de preferencias.
+- Filtrado de ideas generadas por LLM: dado un lote de propuestas de investigación generadas por un modelo generativo, IdeaReward-Qwen puntúa cada una y permite seleccionar las mejores antes de la revisión humana, reduciendo el coste de triaje.
+- Reranking en pipelines de generación aumentada: se puede colocar como etapa final de un sistema que produce ideas candidatas y necesita ordenarlas por calidad estimada.
+- Entrenamiento por refuerzo con recompensa aprendida (RLHF): integrado vía OpenRLHF, sirve como función de recompensa para afinar un modelo generador de ideas de investigación.
+- Evaluación automática en investigación académica: útil para experimentos que comparan distintos generadores de ideas y necesitan una métrica escalar reproducible además de la evaluación humana.
+- Construcción de datasets de preferencias: permite preetiquetar pares de ideas para priorizar la anotación humana en los casos más ambiguos.
+- Asistencia a comités de revisión o programas de financiación: como señal complementaria para ordenar propuestas antes de la deliberación, siempre con supervisión humana.
+- Benchmarking de modelos generativos: sirve para medir de forma estandarizada la calidad de las ideas producidas por distintos LLM en tareas de ideación científica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al artículo y al dataset IdeaRewardBench para la evaluación, pero no incluye cifras en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2611.36487) y al dataset `THU-KEG/IdeaRewardBench` para los detalles de evaluación, pero no incluye cifras en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16/bf16: en torno a 15 GB solo para pesos, más overhead de activaciones; se recomienda al menos 20-24 GB para inferencia por secuencias.
-- VRAM en cuantización de 8 bits: aproximadamente 8 GB de pesos; en 4 bits, en torno a 4-5 GB, aunque no se publican pesos cuantizados oficiales.
-- GPU recomendadas: A100 40/80 GB o H100 para lotes grandes y baja latencia; RTX 4090 (24 GB) viable en bf16 con secuencias moderadas.
-- GPU de consumo: cabe en RTX 4090 y, con cuantización, en GPUs de 8-12 GB, aunque la cuantización no está soportada oficialmente por el repositorio.
-- Despliegue: OpenRLHF (`get_llm_for_sequence_regression`) es la vía documentada; al ser un transformer estándar con cabeza de regresión, puede servirse con vLLM o TGI solo si se adapta la cabeza, y con llama.cpp únicamente tras conversión manual a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (BF16/FP16): aproximadamente 15-16 GB solo para los pesos, más overhead de activaciones y contexto.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB; en 4 bits, en torno a 4-5 GB (estimaciones teóricas, no verificadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para despliegues de producción con lotes grandes; RTX 4090 (24 GB) suficiente para inferencia en BF16 con lotes pequeños.
+- GPU de consumo: cabe en RTX 4090, RTX 3090 (24 GB) y, con cuantización, en GPUs de 12-16 GB como RTX 4080 o RTX 4070 Ti.
+- Opciones de despliegue: la vía documentada es OpenRLHF con `get_llm_for_sequence_regression`. Para servir el modelo como reward model también puede adaptarse a vLLM o TGI mediante implementaciones compatibles con cabezas de regresión, aunque no está documentado oficialmente.
+- Latencia y throughput: no disponibles; dependen del hardware, la longitud de secuencia y el tamaño de lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IdeaReward-Qwen | 7,57 B | No disponible | Reward model para ideas de investigación | Apache 2.0 | Hugging Face (THU-KEG) |
-| Qwen3-8B (base) | 8,2 B aprox. | No disponible en esta ficha | Generación general | Apache 2.0 | Hugging Face (Qwen) |
-| Reward models generalistas (p. ej. ArmoRM, Skywork-Reward) | 7-8 B tipico | Variable | Preferencias generales | Variable | Hugging Face |
+| IdeaReward-Qwen | 7,57B | No disponible | Reward model para ideas de investigación | Apache 2.0 | Hugging Face |
+| Qwen3-8B (base) | 8B | No disponible en esta ficha | LLM generativo | Apache 2.0 | Hugging Face |
+| Reward models generalistas (p. ej. ArmoRM, Skywork-Reward) | Variable (7B-8B típicamente) | No disponible | Reward model para preferencias generales | Variable | Hugging Face |
 
-La comparación directa con otros reward models especializados en ciencia no está disponible en la información proporcionada; IdeaReward-Qwen se distingue por su dominio de aplicación (generación de ideas) más que por tamaño o contexto.
+La comparación directa con otros reward models especializados en ideación científica no está disponible en la información proporcionada. Frente a reward models generalistas, la diferencia principal es el dominio de entrenamiento: IdeaReward-Qwen está afinado sobre preferencias de ideas de investigación, lo que puede darle ventaja en esa tarea concreta y desventaja fuera de ella.
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones son señales de apoyo a la decisión, no juicios autoritativos sobre el valor de una idea; la model card lo advierte explícitamente.
-- Riesgo de sesgo hacia los criterios de preferencia del dataset IdeaReward, que pueden no reflejar la diversidad de disciplinas científicas.
-- Posible sobreajuste a estilos de redacción concretos (por ejemplo, propuestas con jerga metodológica), penalizando ideas válidas pero heterodoxas.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración deficiente: rewards altos no garantizan calidad real.
-- Idiomas soportados no declarados; el rendimiento fuera del inglés no está verificado.
-- Contexto máximo no especificado en la model card; debe consultarse el del modelo base Qwen3-8B antes de usarlo con entradas largas.
-- Sin pesos cuantizados oficiales ni integración documentada con servidores de inferencia estándar (vLLM, TGI); requiere OpenRLHF o adaptación manual.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre decisiones tomadas a partir de las puntuaciones recae en el usuario.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación externa aún muy limitados.
+- Sesgos conocidos: no documentados explícitamente; al entrenarse sobre preferencias humanas del dataset IdeaReward, puede heredar sesgos de los anotadores y del dominio académico representado.
+- Riesgo de alucinación: al ser un modelo de puntuación, no genera texto, pero puede asignar puntuaciones altas a ideas plausibles pero inviables o poco novedosas si el dataset de preferencias no cubre bien esos casos.
+- Naturaleza de la señal: la model card advierte que las puntuaciones deben tratarse como señales de apoyo a la decisión, no como juicios autoritativos sobre el valor de una idea.
+- Limitaciones de contexto e idioma: no documentadas; se desconoce la longitud máxima de entrada soportada y el comportamiento multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-8B y de los datos de entrenamiento.
+- Caveat para producción: requiere cargarse con la API específica de OpenRLHF; no es un modelo generativo y no debe usarse como chat model.
+- Madurez: con 88 descargas y 0 likes en el momento de la consulta, es un artefacto de investigación con validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/THU-KEG/IdeaReward-Qwen
-- Artículo (OpenReview): https://openreview.net/forum?id=KL3GMYps6X
+- Hugging Face: https://huggingface.co/THU-KEG/IdeaReward-Qwen
+- Paper: https://arxiv.org/pdf/2611.36487
 - Dataset de entrenamiento: https://huggingface.co/datasets/THU-KEG/IdeaRewardTrain
 - Dataset de evaluación: https://huggingface.co/datasets/THU-KEG/IdeaRewardBench
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

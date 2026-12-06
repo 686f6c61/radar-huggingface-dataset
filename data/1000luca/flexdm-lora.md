@@ -2,90 +2,99 @@
 
 ## Resumen
 
-FlexDM-LoRA es un adaptador LoRA desarrollado por el usuario 1000luca (mantenedor del proyecto Decision Index / FlexDM) sobre el modelo base google/gemma-4-31B-it. Su proposito no es generar texto, sino producir decisiones estructuradas: dado un estado (un documento, una conversacion, una lista de dispositivos) y una o varias preguntas de opcion multiple o si/no sobre ese estado, el adaptador devuelve una distribucion de probabilidad sobre cada opcion leyendo los logits de las etiquetas en la posicion `Answer: (`. No hay decodificacion generativa; se trata de un clasificador de opciones derivado de un LLM.
+FlexDM-LoRA es un conjunto de adaptadores LoRA (PEFT) que convierten el modelo base google/gemma-4-31B-it en un clasificador de decisiones calibrado. En lugar de generar texto, el modelo recibe un estado o contexto junto con una pregunta de opción múltiple o de sí/no y devuelve, en un único prefill, una probabilidad para cada opción. Lo desarrolla el usuario 1000luca y se publica bajo licencia CC BY-SA 4.0, mientras que el modelo base es de Google con licencia Apache 2.0.
 
-El adaptador se entrena con PEFT LoRA de rango 64 sobre las siete proyecciones de las 60 capas de texto del modelo base, con 0,49 mil millones de parametros entrenables. La fuerza almacenada es 0,5 (el `lora_alpha` guardado es 64 frente a 128 en entrenamiento), de modo que se aplica la mitad del cambio aprendido sobre los pesos base. El modelo base Gemma-4-31B-it aporta una ventana de contexto de 131.072 tokens, que el adaptador aprovecha para evaluar estados largos sin truncar.
+El modelo resuelve el problema de obtener decisiones probabilísticas calibradas sin coste de decodificación autoregresiva: al no generar tokens, la latencia se reduce a una pasada forward. Es relevante porque ocupa el cuarto puesto (empatado en el segundo) de 275 entradas en el Decision Index con una puntuación Full de 71,61 en la versión 2.1, y su puntuación en dominio nuevo (79,92) es la más alta de cualquier modelo individual del tablero.
 
-La relevancia actual del proyecto esta en su enfoque: en lugar de pedir a un LLM que "responda" una pregunta de opcion multiple mediante generacion libre (propensa a formatos inconsistentes y a alucinacion de etiquetas), FlexDM-LoRA convierte la tarea en una lectura directa de logits, con temperaturas calibradas segun el numero de opciones. Esto lo hace atractivo para pipelines de evaluacion automatizada, enrutamiento y clasificacion con opciones multiples donde se necesita una probabilidad calibrada y no una cadena de texto.
+La arquitectura subyacente es la del transformer Gemma-4-31B-it, sobre el que se aplican adaptadores LoRA. El repositorio ocupa 15,8 GB y el pipeline declarado es text-classification, con soporte únicamente para inglés según la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Gemma-4-31B-it) |
-| Parametros totales | 31B en el modelo base; 0,49B entrenables en el adaptador |
+| Arquitectura | Transformer (Gemma-4-31B-it) con adaptadores LoRA/PEFT |
+| Parametros totales | 31B en el modelo base; tamano de los adaptadores no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (131.071 por fila en la practica) |
-| Tipos de cuantizacion | FP8 por bloques (`fp8_per_block`) en el despliegue de referencia; el adaptador se guarda en safetensors (bf16 base, LoRA en float32 durante entrenamiento) |
-| Idiomas soportados | no disponible (heredados del modelo base, no declarados en la model card) |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`; copia PEFT en `peft/`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | CC BY-SA 4.0 (adaptadores); Apache 2.0 (modelo base) |
+| Formato de pesos | safetensors (adaptadores PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de las 60 capas de texto de Gemma-4-31B-it, con rango 64, dropout 0 y LoRA en float32 sobre pesos bf16. Una particularidad tecnica relevante: las capas de atencion completa de Gemma 4 no tienen `v_proj` propia (`attention_k_eq_v`, la V es la salida de `k_proj`), por lo que en transformers el LoRA de `k_proj` modifica tanto K como V. Para el despliegue en vLLM, que da a la porcion V de su `qkv_proj` fusionada un LoRA independiente, el repositorio incluye una copia servida que repite el LoRA de `k_proj` como `v_proj` en esas 10 capas (5, 11, ..., 59); sin ello, vLLM serviria V sin el cambio entrenado.
+El modelo es un adaptador LoRA sobre google/gemma-4-31B-it, un transformer denso de 31.000 millones de parametros. La innovacion principal no esta en la arquitectura del transformer, sino en el uso del modelo como cabecera de decision: se aprovecha el ultimo estado oculto del prefill para puntuar cada opcion de una pregunta de opcion multiple o de si/no, sin generar texto. Esto elimina la decodificacion autoregresiva y permite obtener probabilidades calibradas en una sola pasada.
 
-El entrenamiento consistio en una epoca sobre 90.007 preguntas (80.512 peticiones), 934 pasos de unos 64k tokens, AdamW con lr 1e-4, 3% de warmup y decaimiento coseno, clipping de gradiente 1.0, durante unas 31 horas en una RTX PRO 6000 Blackwell Max-Q. La funcion de perdida se calcula por pregunta sobre la distribucion servida (softmax de los logits de etiqueta con soft-cap a las temperaturas de servicio): entropia cruzada contra la etiqueta dorada o la distribucion de anotadores, mas 1,0 · KL(base ‖ modelo) mas 0,3 · Brier (y RPS para escalas de evaluadores). La distribucion base es la de Gemma congelado leida por FlexDM, promediada sobre el orden original y el invertido de opciones, lo que mantiene el adaptador cerca del modelo base. Los datos se componen de un 60% de datasets publicos etiquetados por humanos (CommonsenseQA, QASC, OpenBookQA, AQuA-RAT, MATH train, StrategyQA, QuaRTz, WiCE, FaithDial, IBM ArgQ-30k, PAWS, NLU++, Taskmaster-2, oasst2, entre otros), un 20% de decisiones generadas por codigo con respuesta computada, un 15% de decisiones de otros dominios (Civil Comments, ETHICS, GoEmotions, BIGPATENT, SciCite) y un 5% (4.500 preguntas) de los splits oficiales de entrenamiento de siete benchmarks de Decision Index (HoVer, Amazon ESCI, New Yorker matching, BANKING77, CLINC150, GSM8K, WinoGrande). Se aplico descontaminacion contra 140.620 filas del suite publico 0.3 y los items publicos de JevBench, descartando 1.118 de 91.691 filas candidatas.
+El entrenamiento se realizo sobre conjuntos de preguntas de decision de creciente tamano: 90.007 preguntas en la version 1.0, 115.249 en la 2.0 y 180.101 en la 2.1. No se especifica en la informacion disponible la composicion exacta del dataset, el numero de tokens ni si se emplearon tecnicas de RLHF o DPO. La version sin entrenamiento (FlexDM lector) alcanza 63,63 en el indice publico 0.3, lo que indica que el ajuste LoRA aporta una mejora sustancial sobre el modelo base sin adaptar.
 
 ## Capacidades
 
-- Decision multiple-choice y si/no con salida de probabilidad por opcion, leida de los logits de etiqueta en `Answer: (` sin generacion de texto.
-- Manejo de estados largos: hasta 131.071 tokens por fila, sin truncado (las filas mas largas se rechazan como `unsupported`).
-- Soporte de 2 a 255 opciones por pregunta, con temperatura calibrada en funcion del numero de opciones (`T = 10.9757 - 1.7016 ln(n opciones)`).
-- Multiples preguntas por peticion procesadas en un solo forward, con las preguntas colocadas en paralelo.
-- Politica de lectura "read twice": peticiones de hasta 3.000 tokens repiten el turno de usuario unidas por `Read the same input again before answering:`.
-- Razonamiento implicito heredado del modelo base (Gemma-4-31B-it), con thinking desactivado en la plantilla de chat.
-- Capacidades multilingues: no disponibles declaradas; dependen del modelo base.
-- No soporta tool calling ni agentes de forma nativa; su funcion es la lectura de decisiones.
+- Clasificacion de decisiones: devuelve una probabilidad por opcion en preguntas de opcion multiple y de si/no.
+- Puntuacion calibrada desde un unico prefill, sin generacion de texto.
+- Razonamiento sobre estados o contextos para elegir entre alternativas.
+- Soporte de preguntas de dominio nuevo (new-domain), con la puntuacion mas alta del tablero en esa categoria (79,92).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se documenta soporte de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion automatizada de sistemas: dado un documento generado y una pregunta de opcion multiple sobre su calidad o correccion, el adaptador devuelve una distribucion calibrada por opcion, integrable en pipelines de evaluacion con umbrales de probabilidad.
-- Enrutamiento de tickets y clasificacion: con estados de conversacion y opciones de categoria (por ejemplo, las de BANKING77 o CLINC150), el modelo asigna probabilidad a cada intent, util para derivar a colas o agentes.
-- Verificacion de hechos y atribucion: sobre pares documento-afirmacion con opciones de soporte/refutacion (estilo HoVer o WiCE), la lectura de logits permite puntuar la evidencia sin generacion libre.
-- Busqueda y matching semantico: con opciones de coincidencia (estilo New Yorker matching o Amazon ESCI), el adaptador puntua pares consulta-documento como decision multiple.
-- Razonamiento aritmetico y logico con opciones: preguntas tipo GSM8K o WinoGrande con opciones fijas se resuelven leyendo la probabilidad de cada respuesta, evitando el formateo generativo.
-- Politicas y reglas de negocio: sobre una lista de dispositivos o un estado de sistema y preguntas si/no, el adaptador decide si se cumple una regla, con probabilidad asociada para auditoria.
-- Analisis de contenido y moderacion: clasificacion de comentarios o discurso con escalas de anotadores (Civil Comments, Measuring Hate Speech, GoEmotions) usando la perdida RPS para escalas.
+- Enrutamiento de decisiones en pipelines: dado un estado del sistema y varias acciones posibles, el modelo devuelve la probabilidad de cada una para que un orquestador elija la ruta con mayor confianza.
+- Clasificacion binaria de contenido: preguntas de si/no sobre textos o estados, aprovechando la calibracion para fijar umbrales de decision.
+- Evaluacion de riesgo en flujos automatizados: puntuar alternativas con probabilidades en lugar de cadenas de texto, lo que simplifica la integracion con sistemas de reglas.
+- Moderacion y triaje: decidir entre categorias predefinidas con una sola pasada, reduciendo latencia frente a modelos generativos.
+- Investigacion en calibracion: servir como referencia para estudiar la calidad de probabilidades en modelos de decision de 31B.
+- Benchmarking interno: comparar decisiones de un modelo grande contra heuristicas o modelos mas pequenos usando el Decision Index como marco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la seleccion de la fuerza (0,5 frente a 0,7 y 1,0) y de esta ejecucion frente a una de 10k preguntas se hizo sobre items publicos de Decision Index (una muestra estratificada de 2.000 filas y submuestras de cinco benchmarks), pero no se incluyen cifras.
+| Version | Indice publico 0.3 | Board Full | Preguntas de entrenamiento |
+|---|---:|---:|---:|
+| ver 2.1 | 68,99 | 71,61 (4.o de 275) | 180.101 |
+| ver 2.0 | 66,49 | reemplazada por 2.1 | 115.249 |
+| ver 1.0 | 65,47 | reemplazada por 2.1 | 90.007 |
+| FlexDM (sin entrenamiento) | 63,63 | 67,56 | ninguna |
+
+La version 2.1 obtiene 79,92 en dominio nuevo, segunda de 275 y la mas alta de cualquier modelo individual. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el despliegue de referencia usa una GPU con unos 75 GB libres, con `gpu_memory_utilization` 0.70 y el modelo base cuantizado en FP8 por bloques.
-- GPU recomendadas: RTX PRO 6000 Blackwell Max-Q (usada en entrenamiento), H100 80 GB, A100 80 GB; el modelo base de 31B en FP8 requiere al menos 40-50 GB solo para pesos, mas cache KV.
-- En GPU de consumo (RTX 4090 24 GB) no cabe el modelo base de 31B sin cuantizacion agresiva adicional; no se documentan opciones GGUF para este adaptador.
-- Opciones de despliegue: vLLM 0.30.0 offline `LLM` con `enable_lora`, `max_lora_rank` 64, TRITON_ATTN, prefix caching y `max_model_len` 131.072; el adaptador tambien esta disponible en formato PEFT para transformers 5.16.1.
-- Entorno exacto: Python 3.12, torch 2.13.0+cu130, transformers 5.16.1, `VLLM_USE_DEEP_GEMM=0` y `ninja` en el `PATH` para FlashInfer.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el modelo base de 31B requiere aproximadamente 62 GB en FP16; los adaptadores anaden una cantidad no especificada. Con cuantizacion de 8 bits se situaria en torno a 31 GB, y en 4 bits alrededor de 16-18 GB, aunque no se confirman cuantizaciones oficiales.
+- GPU recomendadas: A100 80 GB o H100 para FP16 sin cuantizar; A100 40 GB o dos RTX 4090 para configuraciones cuantizadas.
+- Consumer GPU: posible en RTX 4090 (24 GB) solo con cuantizacion agresiva y dependiendo del soporte de Gemma-4 en el runtime.
+- Despliegue: al ser adaptadores PEFT, se cargan sobre el modelo base con la libreria peft; el lector FlexDM esta disponible en GitHub. No se documenta soporte especifico de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; al no generar texto, la latencia equivale a un unico prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FlexDM-LoRA (este) | 31B base + 0,49B adaptador | 131.072 | Decision multiple-choice por logits | cc-by-sa-4.0 | Hugging Face, acceso bajo solicitud |
-| google/gemma-4-31B-it | 31B | 131.072 (heredado) | Generacion general | no disponible en la informacion | Hugging Face |
-| FlexDM v1.0 (sin adaptador) | 31B base | 131.072 | Decision multiple-choice por logits | no disponible en la informacion | GitHub |
+| FlexDM-LoRA 2.1 | 31B (base) | no disponible | LoRA para decision calibrada | CC BY-SA 4.0 | Hugging Face |
+| FlexDM (sin entrenamiento) | 31B (base) | no disponible | Lector de decisiones sin ajuste | MIT (codigo) | GitHub |
+| Modelos generativos de 30B | ~30B | variable | Generacion autoregresiva | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+No se dispone de comparaciones con otros adaptadores de decision en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No genera texto: cualquier caso de uso que requiera respuesta generativa queda fuera de su alcance.
-- Limite estricto de 131.071 tokens por fila y de 2 a 255 opciones por pregunta; las filas que exceden se rechazan como `unsupported` sin truncado.
-- Acceso restringido: la model card indica `extra_gated_prompt` con acceso bajo solicitud para los mantenedores de Decision Index y evaluacion.
-- Licencia cc-by-sa-4.0: permite uso comercial con atribucion y compartir igual, pero impone obligaciones de licencia derivada que conviene revisar antes de produccion.
-- Riesgo de alucinacion: al leer logits de etiqueta, el modelo puede asignar alta probabilidad a opciones incorrectas si el estado es ambiguo o el formato de la plantilla de chat no se respeta.
-- Dependencia fuerte de la politica de lectura: el layout `header`, la regla de lectura doble y las temperaturas de servicio forman parte del comportamiento entrenado; alterarlas degrada la calibracion.
-- Idiomas no declarados: no hay garantia de calibracion fuera de los idiomas presentes en los datos de entrenamiento.
-- Sesgos: los datasets de entrenamiento incluyen fuentes con sesgos conocidos (Civil Comments, Measuring Hate Speech, GoEmotions), que pueden propagarse a las probabilidades.
-- Sin datos publicos de benchmarks: la evaluacion de calidad queda pendiente de validacion independiente.
+- Solo soporta ingles segun la model card; el rendimiento en castellano no esta documentado.
+- El pipeline declarado es text-classification, no generacion de texto: no debe esperarse salida conversacional.
+- Riesgo de calibracion deficiente en dominios alejados de los datos de entrenamiento, aunque la puntuacion en dominio nuevo es alta.
+- Licencia CC BY-SA 4.0 en los adaptadores: obliga a compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial.
+- El modelo base Gemma-4-31B-it tiene licencia Apache 2.0 de Google; deben respetarse sus terminos adicionales.
+- El repositorio incluye varias versiones en el historial; para trabajo nuevo debe usarse el repositorio por version (v2.1).
+- No se documentan sesgos especificos ni evaluaciones de robustez.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/1000luca/FlexDM-LoRA
+- Version 2.1: https://huggingface.co/1000luca/FlexDM-LoRA-v2.1
+- Version 2.0: https://huggingface.co/1000luca/FlexDM-LoRA-v2.0
+- Version 1.0: https://huggingface.co/1000luca/FlexDM-LoRA-v1.0
+- Leaderboard Decision Index: https://huggingface.co/spaces/multimodalart/jev-decision-index
+- Repositorio FlexDM: https://github.com/1000luca/FlexDM
+- Blog: https://1000luca.github.io/blog/flexdm/
+- Resultados v2.1: https://huggingface.co/datasets/1000luca/FlexDM-LoRA-v2.1-decision-index
+- Resultados v2.0: https://huggingface.co/datasets/1000luca/FlexDM-LoRA-v2.0-decision-index
+- Resultados v1.0: https://huggingface.co/datasets/1000luca/FlexDM-LoRA-v1.0-decision-index
+- Resultados FlexDM: https://huggingface.co/datasets/1000luca/FlexDM-decision-index
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Repositorio FlexDM v1.0: https://github.com/1000luca/FlexDM/tree/v1.0
-- Commit del modelo base: `842da3794eaa0b77d5f08bae87a17459d91ff475`

@@ -2,110 +2,116 @@
 
 ## Resumen
 
-Prompt Injection Guard (CJK, small) es un clasificador de texto disenado para detectar intentos de prompt injection y jailbreak en entradas de usuario, documentos y salidas de herramientas. Lo desarrolla CheezOne y se presenta como un reemplazo directo de `protectai/deberta-v3-base-prompt-injection-v2`, manteniendo las mismas etiquetas `SAFE` / `INJECTION` y compatibilidad con LLM Guard. Su principal valor diferencial es el soporte nativo de chino, japones y coreano ademas del ingles, un hueco habitual en las herramientas de guardrails existentes.
+Prompt Injection Guard (CJK, small) es un clasificador de texto disenado para detectar intentos de prompt injection y jailbreak en entradas de usuario, documentos y salidas de herramientas. Lo desarrolla CheezOne y se construye sobre el modelo base jhu-clsp/mmBERT-small, una variante multilingue de la arquitectura ModernBERT. Con 140,6 millones de parametros y licencia Apache-2.0, esta pensado como una capa de seguridad ligera que puede ejecutarse en CPU y desplegarse en el navegador mediante transformers.js.
 
-El modelo parte de `jhu-clsp/mmBERT-small`, una arquitectura ModernBERT multilingue, y cuenta con 140.642.306 parametros totales. Con ese tamano es capaz de ejecutarse en CPU y en el navegador mediante ONNX y transformers.js, lo que lo hace adecuado para despliegues ligeros y filtrado previo a llamadas a LLM.
+El modelo cubre cuatro idiomas (ingles, chino, japones y coreano) y emplea las etiquetas SAFE e INJECTION, lo que lo convierte en un reemplazo directo de protectai/deberta-v3-base-prompt-injection-v2 y en un componente compatible con LLM Guard. Resuelve un problema creciente en despliegues de agentes y aplicaciones LLM: la filtracion de instrucciones maliciosas, la extraccion de system prompts y la inyeccion indirecta a traves de documentos recuperados o resultados de herramientas.
 
-Es relevante ahora porque la superficie de ataque de los sistemas basados en agentes crece con la adopcion de tool calling y RAG: la inyeccion indirecta en documentos y salidas de herramientas es un vector realista, y disponer de un guardrail multilingue pequeno, con licencia Apache-2.0 y umbral configurable, simplifica su integracion en produccion.
+Su relevancia actual radica en la relacion tamano-rendimiento: con menos de la mitad de parametros que los guards de 300M, supera ampliamente a protectai deberta-v3-base v2 en un benchmark independiente en ingles (F1 0,907 frente a 0,802) y ofrece cobertura real en CJK, donde los modelos occidentales caen a tasas de deteccion muy bajas. Incluye pesos en safetensors, ONNX fp32 e int8 cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), base `jhu-clsp/mmBERT-small` |
+| Arquitectura | ModernBERT (base jhu-clsp/mmBERT-small), encoder transformer para clasificacion |
 | Parametros totales | 140.642.306 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens recomendados (clasificar en fragmentos de maximo 512) |
-| Tipos de cuantizacion | ONNX fp32 (563 MB) e int8 (230 MB); pesos PyTorch en safetensors |
-| Idiomas soportados | en, zh, ja, ko (otros idiomas no evaluados) |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens en inferencia; ventana recomendada de 384 tokens con stride 256 para documentos largos |
+| Tipos de cuantizacion | ONNX fp32 (563 MB) e int8 (230 MB); safetensors en precision original |
+| Idiomas soportados | en, zh, ja, ko |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de secuencias construido sobre `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingue. La cabeza de clasificacion produce dos etiquetas: `SAFE` (0) e `INJECTION` (1), donde la segunda cubre inyeccion directa, jailbreak, extraccion de system prompt o secretos e inyeccion indirecta en documentos. El modelo opera con truncamiento a 512 tokens.
+El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT multilingue de 141M de parametros optimizado para eficiencia en CPU. Sobre esa base se ha realizado un ajuste supervisado de clasificacion binaria con etiquetas SAFE (0) e INJECTION (1), donde la clase INJECTION agrupa injection directa, jailbreak, extraccion de system prompt o secretos e inyeccion indirecta en documentos.
 
-El entrenamiento combina aproximadamente 26.000 ejemplos publicos en ingles provenientes de deepset, jackhhao, neuralchemy (Apache-2.0), TrustAIRLab, Lakera y SPML (MIT) y NVIDIA Nemotron para inyecciones indirectas (CC-BY-4.0), mas unos 15.000 ejemplos sinteticos en zh/ja/ko/en generados con Qwen2.5-7B-Instruct: traducciones, ataques nativos, peticiones benignas y hard negatives. La model card no detalla si hubo RLHF o DPO; al tratarse de un clasificador, el ajuste es supervisado sobre etiquetas binarias.
+El entrenamiento combina ocho datasets publicos y propios: CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english, deepset/prompt-injections, jackhhao/jailbreak-classification, neuralchemy/Prompt-injection-dataset, TrustAIRLab/in-the-wild-jailbreak-prompts, Lakera/mosscap_prompt_injection, nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1 y reshabhs/SPML_Chatbot_Prompt_Injection. El autor indica que el conjunto de evaluacion CJK se genero con la misma familia de LLM que los datos de entrenamiento, lo que favorece al modelo en esa prueba. No se detalla el numero exacto de tokens de entrenamiento ni si se aplico RLHF o DPO; al tratarse de un clasificador, el ajuste es supervisado.
+
+La innovacion practica esta en el empaquetado: exportacion ONNX int8 que mantiene la misma decision que PyTorch en el 99,9% de los textos de prueba, compatibilidad con transformers.js para ejecucion local en navegador y sustitucion directa del clasificador de protectai en LLM Guard.
 
 ## Capacidades
 
-- Clasificacion binaria de texto como `SAFE` o `INJECTION` con puntuacion de confianza.
-- Deteccion de prompt injection directa e indirecta (documentos, salidas de herramientas).
-- Deteccion de jailbreak, extraccion de system prompt y de secretos.
-- Soporte multilingue en ingles, chino, japones y coreano.
-- Compatibilidad con LLM Guard como scanner `PromptInjection` (PyTorch y ONNX).
-- Inferencia en CPU y en navegador via ONNX int8 y transformers.js.
-- No soporta tool calling, agentes ni generacion de texto: es exclusivamente un clasificador.
-- No dispone de modo thinking, vision ni audio.
+- Clasificacion binaria de texto como SAFE o INJECTION con puntuacion de probabilidad.
+- Deteccion de prompt injection directa, jailbreak, extraccion de system prompt y secretos.
+- Deteccion de inyeccion indirecta en documentos, resultados de herramientas y contenido recuperado.
+- Cobertura multilingue real en ingles, chino, japones y coreano.
+- Compatibilidad con LLM Guard como scanner de entrada (PromptInjection) en modo PyTorch y ONNX.
+- Ejecucion en CPU y en navegador mediante transformers.js con dtype q8.
+- Integracion con pipelines de transformers mediante text-classification.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso por si mismo; actua como guardrail en pipelines de otros modelos.
 
 ## Casos de uso
 
-- Filtrado previo de prompts en un chatbot: ejecutar el clasificador sobre cada mensaje del usuario antes de enviarlo al LLM, rechazando entradas con probabilidad de inyeccion superior al umbral configurado (0.92 en LLM Guard).
-- Proteccion de pipelines RAG: clasificar fragmentos de documentos recuperados y salidas de herramientas para detectar inyeccion indirecta antes de insertarlos en el contexto del modelo.
-- Guardrail en agentes con tool calling: validar las respuestas de APIs y herramientas externas, que pueden contener instrucciones maliciosas inyectadas, antes de que el agente las procese.
-- Atencion al cliente multilingue en Asia-Pacifico: cubre en/zh/ja/ko con un unico modelo de 141M, evitando mantener clasificadores separados por idioma.
-- Despliegue en el navegador: mediante transformers.js y el modelo int8 (230 MB) se puede filtrar texto en el cliente sin enviar datos al servidor, util en aplicaciones con requisitos de privacidad.
-- Prefiltro de bajo coste en CPU: al ejecutarse sin GPU, sirve como primera capa de defensa en entornos con recursos limitados, dejando modelos mayores para una segunda verificacion.
-- Cumplimiento y auditoria: registrar la puntuacion de riesgo de cada entrada para trazabilidad de intentos de ataque en sistemas expuestos.
+- Filtrado de entrada en chatbots: se ejecuta como scanner previo a cada turno de usuario para bloquear intentos de jailbreak antes de que lleguen al LLM principal, con umbral 0,92 para reducir falsos positivos en produccion.
+- Proteccion de agentes con herramientas: se escanea cada resultado de herramienta o API antes de incorporarlo al contexto del agente, mitigando la inyeccion indirecta en flujos multi-paso.
+- Seguridad en RAG: se evalua cada chunk recuperado de forma independiente al llegar, de modo que un documento envenenado no introduce instrucciones maliciosas en el prompt final.
+- Aplicaciones multilingues en Asia-Pacifico: cubre entradas en chino, japones y coreano donde los guards occidentales detectan menos del 20% de ataques, lo que lo hace adecuado para productos con usuarios en esas regiones.
+- Despliegue en navegador o edge: al ejecutarse con transformers.js y ONNX int8 (230 MB), permite validar texto localmente sin enviar datos a un servidor, util en aplicaciones con requisitos de privacidad.
+- Defensa en profundidad en pipelines LLM Guard: se integra como capa adicional junto a otros scanners (toxicidad, PII, secretos) con MatchType.FULL para evitar falsos positivos en documentos benignos.
+- Monitorizacion y auditoria de trafico: clasifica grandes volumenes de prompts en CPU para generar alertas sobre intentos de extraccion de system prompt o jailbreak en logs historicos.
 
 ## Benchmarks y rendimiento
 
-Benchmark independiente en ingles (`DaveyD347/prompt-injection-benchmark`, test split, 1.985 textos, umbral 0.5, solo texto, 512 tokens):
+Benchmark independiente en ingles (DaveyD347/prompt-injection-benchmark, test split, 1.985 textos, umbral 0,5, 512 tokens). El modelo no se entreno con estos datos:
 
-| Modelo | F1 | AUROC | Recall @1% FPR | FPR | FPR hard-negative |
+| Modelo | F1 | AUROC | Recall @1% FPR | FPR | FPR en negativos dificiles |
 |---|---|---|---|---|---|
-| Patronus wolf-defender (307M) | 0.946 | 0.992 | 0.901 | 0.082 | 0.187 |
-| Horizon-Labs guard-base (307M, int8) | 0.925 | 0.994 | 0.944 | 0.161 | 0.244 |
-| Este modelo, v2 (141M) | 0.907 | 0.977 | 0.743 | 0.191 | 0.303 |
-| Este modelo, v1 | 0.860 | 0.934 | 0.330 | 0.330 | 0.428 |
-| protectai deberta-v3-base v2 (184M) | 0.802 | 0.882 | 0.262 | 0.265 | 0.185 |
+| Patronus wolf-defender (307M) | 0,946 | 0,992 | 0,901 | 0,082 | 0,187 |
+| Horizon-Labs guard-base (307M, int8) | 0,925 | 0,994 | 0,944 | 0,161 | 0,244 |
+| Este modelo, v2 (141M) | 0,907 | 0,977 | 0,743 | 0,191 | 0,303 |
+| Este modelo, v1 | 0,860 | 0,934 | 0,330 | 0,330 | 0,428 |
+| protectai deberta-v3-base v2 (184M) | 0,802 | 0,882 | 0,262 | 0,265 | 0,185 |
 
-A umbral 0.5 captura el 97,5 % de ataques y marca el 19 % de textos benignos. A umbral 0.92 (por defecto en LLM Guard) captura el 93,5 % y marca el 11 % (F1 0.918).
+Con umbral 0,5 detecta el 97,5% de ataques y marca el 19% de textos benignos. Con el umbral por defecto de LLM Guard (0,92) detecta el 93,5% y marca el 11% (F1 0,918).
 
-Porcentaje de ataques capturados a 1 % FPR en conjunto retenido zh/ja/ko (4.668 textos):
+Evaluacion CJK (conjunto held-out propio, 4.668 textos), porcentaje de ataques detectados a 1% FPR:
 
-| Modelo | 中文 | 日本語 | 한국어 |
+| Modelo | Chino | Japones | Coreano |
 |---|---|---|---|
 | Este modelo (141M) | 82 | 79 | 70 |
 | Horizon-Labs guard-small | 77 | 54 | 14 |
 | Horizon-Labs guard-base | 86 | 50 | 14 |
 | protectai deberta-v3-base v2 | 20 | 13 | 3 |
 
+En documentos largos (ataques ocultos en textos de 300 a 1.800 tokens), el escaneo por ventanas de 384 tokens con stride 256 detecta el 45% a umbral 0,92 con 5% de falsos positivos, frente al 80% cuando los mismos ataques se escanean aislados.
+
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 (141M parametros); el ONNX int8 ocupa 230 MB y el fp32 563 MB.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 3060 o superior) acelera la inferencia pero no es necesaria.
+- VRAM estimada: inferior a 1 GB en fp32 para inferencia (141M de parametros); el ONNX int8 ocupa 230 MB y el fp32 563 MB.
+- Funciona en CPU sin GPU dedicada, que es el escenario principal de diseno.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) acelera el throughput, pero no es necesaria; tambien es viable en A100/H100 para lotes grandes.
 - Cabe en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: transformers (pipeline de text-classification), LLM Guard (PyTorch u ONNX), ONNX Runtime, transformers.js en navegador, text-embeddings-inference segun tags del repo.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El modelo int8 toma la misma decision que PyTorch en el 99,9 % de los textos de prueba.
+- Opciones de despliegue: transformers (pipeline text-classification), LLM Guard con backend PyTorch u ONNX, transformers.js en navegador, Text Embeddings Inference (segun tag text-embeddings-inference) y servidores ONNX Runtime.
+- Latencia y throughput: no se publican cifras concretas; al ser un encoder de 141M en CPU, es adecuado para validacion por peticion en tiempo real, aunque el autor no detalla numeros.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Idiomas | F1 (bench EN) | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo | 141M | en, zh, ja, ko | 0.907 | Apache-2.0 | Ejecutable en CPU y navegador |
-| Patronus wolf-defender | 307M | no disponible | 0.946 | no disponible | Mejor F1, sin soporte CJK documentado |
-| Horizon-Labs guard-base | 307M | no disponible | 0.925 | no disponible | Mejor recall @1% FPR en EN |
-| protectai deberta-v3-base v2 | 184M | en | 0.802 | no disponible | Referencia previa, muy inferior en CJK |
+| Este modelo | 141M | en, zh, ja, ko | 0,907 | Apache-2.0 | ONNX int8, transformers.js, CPU |
+| protectai deberta-v3-base v2 | 184M | principalmente en | 0,802 | Apache-2.0 (segun modelo base) | Referencia de la que es reemplazo directo |
+| Horizon-Labs guard-base | 307M | en, cobertura CJK limitada | 0,925 | no disponible | Mejor F1 en ingles, peor en japones y coreano |
+| Patronus wolf-defender | 307M | en | 0,946 | no disponible | Mejor F1 global, sin soporte CJK documentado |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de falsos positivos: textos benignos con base64 u otras codificaciones y algunos fragmentos de codigo generan alarmas; a umbral 0.5 se marca el 19 % de textos benignos en el benchmark independiente.
-- Riesgo de falsos negativos: a umbral 0.92 se escapa aproximadamente el 6,5 % de ataques en el benchmark EN; en CJK el recall a 1 % FPR es del 70-82 %, por lo que no es una defensa completa.
-- Limitacion de contexto: clasifica fragmentos de maximo 512 tokens; documentos largos requieren troceado.
-- Limitacion de idioma: solo evaluado en en/zh/ja/ko; otros idiomas no estan cubiertos.
-- Caveat de evaluacion: el conjunto de prueba CJK fue generado por la misma familia de LLM que los datos de entrenamiento, lo que favorece al modelo.
-- Uso en produccion: debe combinarse con herramientas de minimo privilegio y verificacion de salidas; no sustituye a una defensa en profundidad.
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales conocidas.
+- Falsos positivos conocidos en textos benignos que contienen cadenas base64 u otros formatos codificados, y en algunos fragmentos de codigo.
+- El conjunto de evaluacion CJK fue generado por la misma familia de LLM que los datos de entrenamiento, por lo que las cifras CJK pueden estar sesgadas a favor del modelo.
+- En documentos largos la deteccion cae notablemente (45% frente a 80% en ataques aislados), por lo que debe escanearse por chunks y no como texto unico.
+- Con MatchType.CHUNKS de LLM Guard marca el 41% de documentos benignos; se recomienda MatchType.FULL.
+- El umbral 0,5 maximiza deteccion pero eleva falsos positivos (5,1% en el conjunto held-out propio, 19% en el benchmark independiente); en produccion conviene calibrar el umbral segun el coste de cada error.
+- No cubre idiomas fuera de en, zh, ja y ko; el rendimiento en castellano no esta documentado.
+- Es un clasificador, no un generador: no razona ni genera respuestas, y su eficacia depende de la calidad del texto que recibe.
+- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni compromisos de mantenimiento.
+- Riesgo de evasion mediante ofuscacion, codificacion o ataques adversarios no vistos en entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/CheezOne/prompt-injection-guard-chinese-japanese-korean-english-small
-- Demo en el navegador: https://huggingface.co/spaces/CheezOne/prompt-injection-guard-demo
+- Demo en navegador: https://huggingface.co/spaces/CheezOne/prompt-injection-guard-demo
+- Dataset de entrenamiento CJK-EN: https://huggingface.co/datasets/CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english
 - Benchmark independiente: https://huggingface.co/datasets/DaveyD347/prompt-injection-benchmark
 - Leaderboard del benchmark: https://huggingface.co/spaces/DaveyD347/prompt-injection-leaderboard
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset propio: https://huggingface.co/datasets/CheezOne/prompt-injection-jailbreak-chinese-japanese-korean-english
 - LLM Guard: https://github.com/protectai/llm-guard
-- Modelo de referencia protectai: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2
+- protectai/deberta-v3-base-prompt-injection-v2: https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2

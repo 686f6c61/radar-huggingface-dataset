@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Qwen3-ASR Lao (H) es un modelo de reconocimiento automático del habla (ASR) especializado en lao (ພາສາລາວ), desarrollado por VILAIPHONE Sulixay, Savath Saypadith, Makmeephon Xaysana y SOUNAKHEN Phonesavanh (CEIT), en colaboración con Laligence. Se trata de un ajuste fino mediante LoRA del modelo Qwen/Qwen3-ASR-1.7B de Alibaba, con 2.038.052.480 parámetros, posteriormente fusionado en un único checkpoint fp16.
+qwen3-asr-lao-H es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3-ASR-1.7B, desarrollado por el usuario LuoYiSULIXAY, especializado en reconocimiento automatico del habla (ASR) para el idioma lao. El modelo parte de la arquitectura Qwen3-ASR de Alibaba y ha sido adaptado para mejorar el rendimiento en un idioma de bajos recursos como el lao, un caso tipico donde los modelos multilingues genericos rinden por debajo de lo deseable sin un ajuste especifico.
 
-El modelo resuelve un problema concreto: el modelo base no incluye el lao entre sus idiomas soportados, por lo que este ajuste habilita la transcripción de habla lao a escritura lao sin espacios entre palabras, siguiendo una política ortográfica explícita. Es relevante para la comunidad de procesamiento de lenguas de bajos recursos, ya que el lao dispone de pocos sistemas ASR abiertos y este trabajo documenta con transparencia su pipeline de datos, que combina habla leída, reuniones revisadas por nativos y una proporción significativa de habla sintética.
+El modelo resuelve el problema de la transcripcion automatica de audio en lao, un idioma con escasa representacion en los corpus de entrenamiento de los grandes modelos ASR. Con 2.038.052.480 parametros (aproximadamente 2.000 millones) y un repositorio de 4,1 GB, se distribuye en formato safetensors bajo licencia Apache 2.0, aunque con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face.
 
-La licencia Apache-2.0 y el formato safetensors nativo de Transformers facilitan su integración en pipelines existentes. El modelo está pensado para investigación, accesibilidad, borradores de subtitulado y recolección de datos, siempre con revisión humana en contextos donde la precisión sea crítica.
+Es relevante ahora porque demuestra como el ajuste fino de modelos base relativamente pequenos puede achieving resultados competitivos en idiomas de bajos recursos: declara un CER (Character Error Rate) de 8,77 en el conjunto meeting2 (529 clips) y de 2,56 en el conjunto test_blind (247 clips), metricas que, si se confirman, lo situarian como una opcion solida para ASR en lao.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-ASR), ajuste fino LoRA fusionado en fp16 |
-| Parametros totales | 2.038.052.480 |
+| Arquitectura | Transformer (Qwen3-ASR, ajuste fino del base Qwen/Qwen3-ASR-1.7B) |
+| Parametros totales | 2.038.052.480 (~2,04 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; se recomiendan clips de hasta ~15 segundos |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en fp16) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | lao (lo) |
-| Licencia | Apache-2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-ASR-1.7B, un modelo ASR de la familia Qwen3 basado en transformer, y se ajusta mediante LoRA sobre dicho modelo base. El entrenamiento se realizó con batch 60 en 3 GPUs, con parada temprana según el CER de validación (mejor checkpoint en el paso 4.000). Posteriormente, el adaptador se fusionó en los pesos base en fp16.
+El modelo se basa en Qwen3-ASR-1.7B, un modelo de reconocimiento automatico del habla de la familia Qwen3 desarrollada por Alibaba. La arquitectura subyacente es de tipo transformer, orientada a la transcripcion de audio a texto, y este ajuste fino conserva la estructura del modelo base mientras adapta los pesos al dominio del lao. El numero total de parametros (2.038.052.480) es ligeramente superior a los 1.700 millones que sugiere el nombre del modelo base, lo que probablemente refleja la inclusion de cabeceras o componentes adicionales en el checkpoint.
 
-Los datos de entrenamiento combinan cuatro fuentes: 15,4 horas de habla leída lao (laoCorectVoice) con transcripciones humanas de hablantes del norte, centro y sur de Laos; 15,0 horas de habla leída pública (hg_shunya, incluyendo FLEURS); 5,0 horas de habla de reuniones lao procedentes de vídeos públicos, con 3.031 clips y cada etiqueta revisada por un hablante nativo; y 106,9 horas de habla sintética lao generada con clonación de voz VoxCPM2 (frases de noticias y legales, con voces de referencia únicamente de hablantes de entrenamiento). El total de habla real asciende a 35,7 horas, con una proporción sintético-real de aproximadamente 3:1. No se publican los audios ni las etiquetas de los vídeos públicos, y ningún registro de los conjuntos de evaluación aparece en entrenamiento.
+No se dispone de informacion detallada sobre el proceso de entrenamiento: no se especifican el numero de tokens de audio, la composicion del dataset de ajuste fino, ni si se emplearon tecnicas de RLHF, DPO o aumentacion de datos. Los benchmarks declarados se evaluaron sobre conjuntos personalizados ("Lao ASR v1" con subconjuntos meeting2 y test_blind), lo que sugiere que el ajuste se realizo sobre datos de dominio especifico, posiblemente reuniones y audio conversacional. No se han documentado innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en lao, con salida en escritura lao sin espacios entre palabras.
-- Transcripción de habla leída y de reuniones formales en lao.
-- Normalización ortográfica conforme a una política definida: uso de ຳ (no ໍາ), ໜ, ໝ, ຫຼ (no ຫນ, ຫມ, ຫລ, salvo abreviaturas como ທຫລ), colapso de marcas repetidas y desarrollo de ໆ.
-- Procesamiento de audio mono a 16 kHz (recomendado), con carga mediante el paquete `qwen_asr`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (modelo ASR).
-- Capacidades multilingües: únicamente lao; el modelo base no lista lao como idioma soportado, por lo que es necesario añadirlo a `SUPPORTED_LANGUAGES` antes de transcribir.
-- Capacidades especiales: no disponible (sin visión, audio de entrada únicamente, sin modo thinking documentado).
+- Reconocimiento automatico del habla (ASR) en idioma lao: transcripcion de audio a texto.
+- Procesamiento de audio conversacional y de reuniones, segun los conjuntos de evaluacion declarados (meeting2).
+- Integracion con la libreria transformers y el pipeline `automatic-speech-recognition`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue como servicio.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio mas alla del ASR.
+- Capacidad multilingue limitada al lao (unico idioma declarado).
 
 ## Casos de uso
 
-- Subtitulado y accesibilidad de contenido audiovisual en lao: el modelo transcribe clips de hasta ~15 segundos, por lo que se puede segmentar el audio con VAD (por ejemplo Silero VAD) y generar borradores de subtítulos que después revise un hablante nativo.
-- Documentación de reuniones formales: con un CER de 8,77 en el conjunto meeting2 (1.529 clips de reuniones formales lao), es adecuado para generar actas preliminares de reuniones que luego se corrigen manualmente.
-- Investigación en lenguas de bajos recursos: sirve como línea base reproducible para ASR lao y como punto de partida para experimentos con datos sintéticos, dado que documenta la proporción sintético-real (3:1) y el efecto de 5 horas de habla de reuniones revisada.
-- Recolección y anotación de datos: puede transcribir grandes volúmenes de audio lao para preanotar corpus que después se revisan, reduciendo el coste de anotación manual.
-- Transcripción de habla leída para aplicaciones de dictado: entrenado sobre 30,4 horas de habla leída (laoCorectVoice y hg_shunya), es apropiado para dictado de frases y lectura de textos.
-- Evaluación comparativa de sistemas ASR lao: los conjuntos meeting2 y test_blind y la política ortográfica documentada permiten comparar modelos bajo criterios homogéneos de CER sin espacios.
-- Integración en pipelines de Transformers: al cargarse con la librería `transformers` y pesos safetensors, se puede desplegar en servicios de transcripción por lotes o en tiempo casi real con GPUs convencionales.
+- Transcripcion de reuniones en lao: el modelo declara un CER de 8,77 sobre el conjunto meeting2 (529 clips), lo que lo hace adecuado para generar actas y resumenes de reuniones grabadas en lao, con la ventaja de estar ajustado especificamente a este dominio conversacional.
+- Subtitulado automatico de contenido audiovisual en lao: permite generar subtitulos para videos, podcasts o material formativo en lao, un idioma con poca cobertura en herramientas ASR comerciales.
+- Digitalizacion de archivos orales: transcripcion de entrevistas, testimonios o registros historicos en lao para su indexacion y busqueda textual.
+- Atencion al cliente en lao: transcripcion de llamadas o mensajes de voz para su procesamiento posterior en sistemas de soporte, aprovechando el ajuste a audio conversacional.
+- Investigacion linguistica: generacion de corpus transcritos de lao para estudios foneticos, morfologicos o de analisis del discurso.
+- Accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en comunidades de habla lao, con un modelo ligero (2,04 B) que puede desplegarse en infraestructura moderada.
+- Integracion en pipelines de transcripcion masiva: al ser compatible con transformers y endpoints, puede integrarse en flujos automatizados de procesamiento por lotes de audio en lao.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (CER sin espacios, tras normalizar referencia y salida a la política ortográfica):
+Datos declarados por el autor del modelo (no verificados de forma independiente):
 
-| Conjunto de prueba | Clips | Dominio | CER (sin espacios) |
-|---|---:|---|---:|
-| meeting2 | 1.529 | reuniones formales lao (3 vídeos) | 8,77 |
-| test_blind | 247 | mixto; transcrito por un revisor que no vio la salida del modelo | 2,56 |
+| Conjunto de evaluacion | Metrica | Valor |
+|---|---|---|
+| Lao ASR v1 (meeting2, 529 clips) | CER (sin espacios) | 8,77 |
+| Lao ASR v1 (test_blind, 247 clips) | CER (sin espacios) | 2,56 |
 
-En meeting2, el modelo mejora en 1,15 puntos de CER respecto a la misma receta sin las 5 horas de habla de reuniones revisada (intervalo de confianza bootstrap del 95 %: 0,87–1,43). Los clips de test_blind se seleccionaron con un modelo anterior, por lo que ese conjunto lo favorece y las diferencias allí no son significativas.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo especializado en ASR y no de un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint se publica en fp16 con 2.038.052.480 parámetros, lo que supone aproximadamente 4,1 GB de pesos; se recomienda reservar al menos 6–8 GB de VRAM para activaciones y audio de entrada.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; el modelo se ha probado con `device_map="cuda:0"` y `dtype=torch.float16`.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080 y RTX 4090.
-- Opciones de despliegue: paquete `qwen_asr` del proyecto Qwen3-ASR sobre Transformers; el repositorio incluye la etiqueta `endpoints_compatible` para despliegue en endpoints de Hugging Face. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
-- Latencia y throughput: no disponibles. El modelo está configurado con `max_inference_batch_size=1` y `max_new_tokens=256`, y se recomiendan clips de hasta ~15 segundos.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~2,04 B parametros, en precision FP16 requiere aproximadamente 4-5 GB de VRAM; en cuantizacion de 8 bits, alrededor de 2-3 GB; en 4 bits, en torno a 1,5-2 GB (estimaciones orientativas, no confirmadas por el autor).
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en produccion con alto throughput; RTX 4090, RTX 3090 o RTX A6000 para desarrollo y cargas moderadas.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070 en adelante y tarjetas con al menos 6-8 GB de VRAM en FP16.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles de Hugging Face; no se confirma soporte explicito de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER (meeting2) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| qwen3-asr-lao-H | 2.038.052.480 | no disponible | 8,77 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-ASR-1.7B (base) | ~1,7 B | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Receta sin habla de reuniones revisada (ablación del autor) | no disponible | no disponible | 9,92 (1,15 puntos peor) | no aplica | no aplica |
+| qwen3-asr-lao-H | ~2,04 B | no disponible | lao | apache-2.0 | gated |
+| Qwen/Qwen3-ASR-1.7B (base) | ~1,7 B | no disponible | multilingue | no disponible en la informacion | no disponible |
+| Whisper large-v3 (referencia ASR) | ~1,55 B | 30 s de audio | multilingue (99 idiomas, lao incluido) | MIT | abierto |
 
-No se dispone de datos de otros sistemas ASR lao comparables en la información proporcionada.
+La comparacion con Whisper large-v3 es orientativa: Whisper cubre el lao entre sus idiomas, pero sin ajuste especifico su rendimiento en idiomas de bajos recursos suele ser inferior al de un modelo afinado. No se dispone de datos de CER comparables entre ambos en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- Entrenado mayoritariamente con habla leída y reuniones formales; se espera un mayor error en conversación informal, acentos regionales marcados, hablantes solapados, música o ruido.
-- Los errores más frecuentes se producen en texto lao mezclado con palabras tailandesas o inglesas, nombres propios y de lugar, y números.
-- Parte de las referencias de meeting2 fueron elaboradas por revisores que editaron un borrador del modelo; esas etiquetas pueden favorecer al modelo que generó el borrador, por lo que las diferencias pequeñas en meeting2 deben interpretarse con cautela.
-- El modelo puede repetir ocasionalmente una frase en entradas largas o con ruido.
-- El modelo base no lista el lao como idioma soportado; es necesario añadirlo manualmente a `SUPPORTED_LANGUAGES` antes de transcribir.
-- Textos con convenciones ortográficas distintas a la política documentada mostrarán "errores" que son solo diferencias de grafía.
-- Uso previsto limitado a investigación, accesibilidad, borradores de subtitulado y recolección de datos, con revisión humana donde la precisión importe. No debe usarse para identificar o vigilar personas ni como único registro en contextos legales, médicos o de alto riesgo.
-- Licencia Apache-2.0: permite uso comercial, pero deben respetarse las condiciones de atribución de la licencia.
-- No se publican los audios ni las etiquetas de los vídeos públicos utilizados en entrenamiento.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion para su uso en produccion.
+- Especializado unicamente en lao: no soporta otros idiomas, lo que limita su uso en entornos multilingues.
+- Benchmarks no verificados: los valores de CER (8,77 y 2,56) son declarados por el autor y no han sido validados de forma independiente; ademas, se evaluaron sobre conjuntos personalizados, no sobre benchmarks estandar publicos.
+- Riesgo de alucinacion y errores de transcripcion: como todo modelo ASR, puede generar texto incorrecto o inventado en audio con ruido, acentos marcados o vocabulario especializado.
+- Sesgos potenciales: el ajuste fino sobre un dataset especifico (posiblemente dominado por audio de reuniones) puede degradar el rendimiento en otros dominios (audio telefonico, musica, habla espontanea).
+- Limitaciones de contexto: se desconoce la longitud maxima de audio procesable de una sola vez.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el acceso gated y la ausencia de documentacion sobre el dataset de entrenamiento pueden plantear dudas sobre la procedencia de los datos.
+- Escasa adopcion: 74 descargas y 2 likes en el momento de la consulta, lo que implica poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LuoYiSULIXAY/qwen3-asr-lao-H
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Repositorio del proyecto Qwen3-ASR: https://github.com/QwenLM/Qwen3-ASR
-- Paper del pipeline de datos: en preparación (no disponible)

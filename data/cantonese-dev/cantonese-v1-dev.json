@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 90,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 1916676352,
   "parameters_human": "1.92B",
@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cantonese - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Cantonese",
-      "snippet": "Cantonese is the traditional prestige variety of Yue Chinese, a Sinitic language belonging to the Sino-Tibetan language family. It …"
-    },
-    {
-      "title": "Learn Cantonese 學廣東話",
-      "url": "https://cantonese.ca/",
-      "snippet": "This site offers information for learning colloquial Cantonese (Yue Chinese) as it is spoken by today's youth in Hong Kong and in …"
-    },
-    {
-      "title": "Cantonese people - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Cantonese_people",
-      "snippet": "Historically centred around Guangzhou and the surrounding Pearl River Delta, the Cantonese people established the Cantonese …"
-    },
-    {
-      "title": "Cantonese_百度百科",
-      "url": "https://baike.baidu.com/item/Cantonese/6381395",
-      "snippet": "Cantonese是英语中“粤语”及粤语使用者的称谓，源于广州旧称Canton（现官方译名Guangzhou）。"
-    },
-    {
-      "title": "Open Cantonese: Free Cantonese Lessons",
-      "url": "https://opencantonese.org/",
-      "snippet": "Cantonese Life series The Cantonese Life series covers speaking, listening, pronunciation, vocabulary and grammar, preparing you …"
-    }
-  ]
+  "sources": []
 }

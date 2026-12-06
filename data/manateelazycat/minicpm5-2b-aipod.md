@@ -2,51 +2,47 @@
 
 ## Resumen
 
-MiniCPM5-2B-AIPod es un repositorio de pesos en formato GGUF publicado por el usuario manateelazycat bajo el proyecto "AI Pod". No se trata de un modelo entrenado desde cero, sino de un paquete de distribucion que empaqueta los pesos oficiales MiniCPM5-2B en cuantizacion Q8_0 (originalmente publicados por OpenBMB como Apache-2.0) junto con archivos de runtime Docker para plataformas NVIDIA Jetson AGX Thor / T5000 y AGX Orin, ademas de un LPK minimo de modelo. El repositorio esta pensado para el despliegue offline en hardware embebido, con montaje de solo lectura y descargas verificadas por commit, tamano y SHA256.
+MiniCPM5-2B-AIPod es un paquete de distribucion de los pesos oficiales MiniCPM5-2B en cuantizacion Q8_0, empaquetados en formato GGUF para su ejecucion con llama.cpp sobre dispositivos NVIDIA Jetson (AGX Thor / T5000 y AGX Orin). Lo publica el usuario manateelazycat dentro del ecosistema LazyCat AI Pod, y no se trata de un modelo entrenado por el autor, sino de una redistribucion con empaquetado especifico para hardware embebido. El modelo base es MiniCPM5-2B de OpenBMB, con 2.516.756.480 parametros totales segun los safetensors publicados.
 
-El modelo subyacente tiene 2.516.756.480 parametros (unos 2,52 mil millones), lo que lo situa en la gama de modelos compactos aptos para inferencia en el borde. Se distribuye exclusivamente mediante llama.cpp/GGUF, con un tamano de repositorio de 3,0 GB. Su relevancia radica en que facilita el despliegue reproducible del modelo en dispositivos Jetson sin necesidad de conexion a internet en tiempo de inferencia.
+El repositorio incluye los pesos, una imagen de runtime especifica por plataforma (Docker-save), un paquete de instalacion LPK de 58.368 bytes y artefactos de verificacion (informe de aceptacion, identidades de artefactos con SHA256 y codigo fuente completo). La propuesta de valor es la reproducibilidad: todas las descargas estan fijadas por commit, tamano y hash, y la inferencia se ejecuta de forma offline con el modelo montado en modo de solo lectura.
 
-La model card advierte explicitamente de que no debe instalarse el archivo de runtime como si fueran pesos del modelo, y que cada LPK selecciona una unica plataforma combinando pesos y runtime especifico de hardware. El repositorio se declara replicado byte a byte en Hugging Face y ModelScope. No se documentan idiomas soportados, contexto ni resultados de benchmarks en la informacion proporcionada.
+Es relevante para quien despliegue modelos en edge o en dispositivos Jetson con requisitos de cadena de suministro verificable. No aporta mejoras de entrenamiento ni de arquitectura sobre el modelo original; su interes esta en el empaquetado, la verificacion criptografica y la integracion con el control plane de LazyCat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniCPM5-2B de OpenBMB; el repositorio no detalla la arquitectura) |
-| Parametros totales | 2.516.756.480 (~2,52 mil millones) |
-| Parametros activos | no aplicable (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base MiniCPM5-2B, transformer; la model card no detalla la arquitectura) |
+| Parametros totales | 2.516.756.480 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (unico mencionado); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | Q8_0 (unica incluida en este repositorio) |
 | Idiomas soportados | no disponible |
-| Licencia | other (campo del repositorio); los pesos MiniCPM5-2B Q8_0 se declaran Apache-2.0 en la model card |
-| Formato de pesos | GGUF |
+| Licencia | other (los pesos originales son Apache-2.0; cada componente de terceros conserva su licencia) |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye detalles sobre la arquitectura interna (transformer, MoE, SSM o hibrida), el volumen de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO. Lo unico documentado es que los pesos corresponden al modelo MiniCPM5-2B publicado por OpenBMB y que se redistribuyen en cuantizacion Q8_0.
+La informacion disponible no describe la arquitectura interna del modelo base. Se sabe que MiniCPM5-2B es un modelo conversacional de aproximadamente 2.500 millones de parametros y que este repositorio distribuye los pesos oficiales en Q8_0 para llama.cpp. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
-Este repositorio concreto no aporta innovaciones de arquitectura ni de entrenamiento: su valor anadido esta en el empaquetado de despliegue. Incluye archivos de runtime Docker para plataformas Jetson AGX Thor / T5000 y AGX Orin, un LPK minimo de modelo y un mecanismo de control-plane con descargas fijadas por commit, tamano y SHA256. La inferencia se ejecuta de forma offline con el modelo montado en modo solo lectura.
+La innovacion tecnica de este paquete no esta en el modelo sino en la distribucion: artefactos fijados por commit, tamano y SHA256; un LPK que selecciona una plataforma (AGX Thor / T5000 o AGX Orin) y descarga tanto los pesos como el runtime especifico de hardware; verificacion del control plane externo antes del arranque; y ejecucion offline con montaje de solo lectura. Se advierte explicitamente de no instalar un archivo de runtime como si fueran pesos del modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio esta etiquetado con "conversational", lo que indica uso orientado a dialogos multi-turno.
-- Inferencia local mediante llama.cpp y GGUF, apta para entornos sin conexion.
-- Despliegue en hardware embebido NVIDIA Jetson (AGX Thor / T5000 y AGX Orin).
-- Compatibilidad declarada con endpoints (etiqueta "endpoints_compatible").
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional (la model card se etiqueta como conversational).
+- Inferencia offline sobre llama.cpp en dispositivos Jetson.
+- Despliegue verificado con cadena de suministro auditable (hashes SHA256, tamanos y commits fijados).
+- Seleccion de runtime especifico por plataforma de hardware dentro del AI Pod.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, agentes, modo thinking ni multilingues especificas.
 
 ## Casos de uso
 
-- Asistente conversacional en el borde: el modelo, con 2,5 mil millones de parametros y pesos Q8_0 de aproximadamente 2,6 GB, puede ejecutarse integramente en un dispositivo Jetson AGX Orin o AGX Thor sin acceso a red, gestionando dialogos multi-turno en local.
-- Despliegue industrial reproducible: gracias al control-plane con descargas fijadas por commit, tamano y SHA256, resulta adecuado para entornos donde se exige trazabilidad y verificacion de integridad en la distribucion de modelos.
-- Inferencia aislada en red cerrada: el montaje de solo lectura y la ejecucion offline permiten usarlo en instalaciones con requisitos de seguridad estrictos donde no se admite trafico saliente.
-- Prototipado rapido con llama.cpp u Ollama: al ser un GGUF, puede cargarse en herramientas estandar de inferencia local para validar flujos conversacionales antes de desplegar a mayor escala.
-- Procesamiento de lenguaje natural en dispositivos sin GPU dedicada de gran tamano: su tamano compacto permite ejecutar tareas de resumen, extraccion o clasificacion de texto en hardware de gama de borde.
-- Componente de un pipeline de "AI Pod": forma parte de una arquitectura mayor que combina seleccion de plataforma, runtime especifico de hardware y pesos en una misma unidad de despliegue (LPK).
-- Base para ajuste fino ligero: al disponer de los pesos originales Apache-2.0 de MiniCPM5-2B, puede servir de punto de partida para tareas especializadas, siempre respetando las condiciones de licencia del componente base.
+- Asistentes conversacionales en edge: el modelo se ejecuta en local sobre Jetson con llama.cpp, sin conexion a internet, lo que encaja en entornos con requisitos de privacidad o conectividad intermitente.
+- Despliegue en flotas de dispositivos Jetson: el LPK y los runtimes por plataforma permiten estandarizar la instalacion en AGX Thor / T5000 y AGX Orin con verificacion de integridad en cada arranque.
+- Entornos con cadena de suministro regulada: los artefactos fijados por SHA256 y el informe de aceptacion facilitan auditorias de que binario y que pesos se ejecutan realmente.
+- Prototipado rapido en hardware embebido: al estar en GGUF Q8_0, se puede integrar con llama.cpp y comparar comportamiento frente a otras cuantizaciones del modelo original.
+- Kioscos o interfaces conversacionales sin red: la inferencia offline con montaje de solo lectura reduce la superficie de ataque y el mantenimiento remoto.
+- Base para evaluacion interna de modelos pequenos: 2.500 millones de parametros permiten probar pipelines de prompting y evaluacion en hardware de bajas prestaciones antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +50,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir del numero de parametros, no proporcionada por el autor): Q8_0 aproximadamente 2,6-3,0 GB; Q4_K_M aproximadamente 1,5-1,8 GB; FP16 aproximadamente 5,0 GB. Estas cifras son estimaciones y no datos oficiales.
-- Plataformas objetivo declaradas: NVIDIA Jetson AGX Thor / T5000 y AGX Orin, con archivos de runtime Docker especificos para cada una.
-- GPU de consumo: por tamano, un modelo de 2,5 mil millones de parametros en Q8_0 cabe holgadamente en GPUs con 6-8 GB de VRAM o mas (por ejemplo, RTX 3060, RTX 4060, RTX 4090), aunque el autor no publica una lista de compatibilidad para GPU de escritorio.
-- Opciones de despliegue: llama.cpp (libreria declarada), herramientas compatibles con GGUF como Ollama o llama-cpp-python, y los runtimes Docker incluidos en el propio paquete.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explicita; con 2.516.756.480 parametros en Q8_0 el peso de los pesos ronda los 2,5 GB, a lo que hay que sumar overhead de contexto y runtime de llama.cpp.
+- GPU objetivo segun la model card: NVIDIA Jetson AGX Thor / T5000 y AGX Orin.
+- Cabe en GPU consumer: no confirmado en la informacion disponible; por tamano, un modelo de 2,5 B en Q8_0 es compatible con GPUs consumer con suficiente memoria, pero no se documenta soporte.
+- Opciones de despliegue: llama.cpp (libreria declarada), runtime especifico del AI Pod por plataforma y paquete LPK de LazyCat.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-AIPod (este repo) | ~2,52 mil M | no disponible | other (pesos base Apache-2.0) | GGUF (Q8_0) | Hugging Face, ModelScope |
-| MiniCPM5-2B (original, OpenBMB) | ~2,52 mil M | no disponible | Apache-2.0 (segun la model card) | GGUF y otros | Hugging Face |
-| Qwen2.5-3B | ~3,09 mil M | 32K | Apache-2.0 | safetensors, GGUF | Hugging Face |
-| Llama-3.2-3B | ~3,21 mil M | 128K | Llama 3.2 Community License | safetensors, GGUF | Hugging Face |
+| MiniCPM5-2B-AIPod (este) | 2.516.756.480 | no disponible | Q8_0 GGUF | other (base Apache-2.0) | Paquete verificado para Jetson |
+| openbmb/MiniCPM5-2B-GGUF | ~2,5 B | no disponible | varias GGUF | Apache-2.0 | Pesos oficiales del modelo base |
+| Otros modelos ~2-3 B en GGUF | no disponible | no disponible | varias | variable | no disponible |
 
-Nota: los datos de los modelos comparables no proceden de la informacion proporcionada y no se dispone de resultados de benchmarks comparativos para este repositorio; la comparacion se limita a parametros, contexto declarado publicamente, licencia y formato.
+La comparativa relevante es con el repositorio oficial de OpenBMB: misma base de pesos, pero este paquete anade runtimes por plataforma, verificacion SHA256 y el LPK de instalacion. Para uso general fuera de Jetson, el repositorio oficial es la opcion directa.
 
 ## Limitaciones y advertencias
 
-- Licencia ambigua: el campo de licencia del repositorio es "other", mientras que la model card afirma que los pesos MiniCPM5-2B Q8_0 son Apache-2.0. Conviene verificar la licencia aplicable antes de un uso comercial.
-- No es un modelo nuevo: se trata de una redistribucion empaquetada; las capacidades reales dependen del modelo base MiniCPM5-2B y no se documentan en este repositorio.
-- Sin datos de rendimiento: no hay benchmarks publicados, por lo que no puede evaluarse su calidad objetiva frente a alternativas.
-- Idiomas y contexto no especificados: se desconoce la cobertura linguistica y la ventana de contexto maxima soportada.
-- Advertencia explicita del autor: no debe instalarse un archivo de runtime como si fueran pesos del modelo; el LPK selecciona una unica plataforma para pesos y runtime.
-- Dependencia de hardware concreto: los runtimes incluidos estan orientados a plataformas Jetson especificas (AGX Thor / T5000 y AGX Orin), lo que limita su reutilizacion directa en otra infraestructura.
-- Riesgo de sesgos y alucinacion: no evaluado en la informacion disponible; aplica el riesgo habitual de los modelos generativos de esta escala.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia de uso en produccion.
+- No es un modelo nuevo: cualquier limitacion del MiniCPM5-2B original (sesgos, alucinacion, cobertura idiomatica) se hereda sin cambios.
+- La licencia del repositorio figura como "other"; los pesos base son Apache-2.0, pero los componentes de terceros conservan sus propias licencias y deben revisarse antes de uso comercial.
+- Solo se distribuye Q8_0; no hay variantes mas ligeras para dispositivos con menos memoria.
+- El paquete esta atado a plataformas Jetson concretas (AGX Thor / T5000 y AGX Orin); no se documenta soporte para GPU de escritorio o servidor.
+- Riesgo operativo: instalar un archivo de runtime como si fueran pesos del modelo esta explicitamente desaconsejado por el autor.
+- No se dispone de datos de benchmarks, contexto, idiomas ni latencia, lo que dificulta evaluar su idoneidad frente a alternativas.
+- Repositorio con muy poca traccion (72 descargas, 0 likes) y un unico mantenedor; conviene verificar el hash de los artefactos antes de desplegar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/manateelazycat/MiniCPM5-2B-AIPod
-- Modelo original (pesos MiniCPM5-2B GGUF, OpenBMB): https://huggingface.co/openbmb/MiniCPM5-2B-GGUF
-- ModelScope: mencionado en la model card como espejo byte a byte, sin URL concreta en la informacion disponible.
+- Modelo original: https://huggingface.co/openbmb/MiniCPM5-2B-GGUF
+- Paquete LPK: cloud.lazycat.aipod.mini-cpm5-2b-v0.1.3.lpk (referenciado en la model card)
+- Informe de release: release-v0.1.3.md (referenciado en la model card)
+- Identidades de artefactos: release-summary-v0.1.3.json (referenciado en la model card)
+- Fuente y licencias: source/mini-cpm5-2b-0.1.3.tar.gz (referenciado en la model card)
+- Paquete de control: control/mini-cpm5-2b-control-0.1.3.tar.gz e imagen Docker-save control/mini-cpm5-2b-control-image-0.1.3.tar.gz (referenciados en la model card)

@@ -5,7 +5,7 @@
   "author": "sanz7",
   "url": "https://huggingface.co/sanz7/ai-lang-2.0-qwen3.5-4b",
   "created_at": "2026-12-05T04:55:29.000Z",
-  "updated_at": "2026-12-05T04:56:06.000Z",
+  "updated_at": "2026-12-05T19:50:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

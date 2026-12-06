@@ -2,76 +2,92 @@
 
 ## Resumen
 
-AnadilKurmanjiTTS es un adaptador LoRA de código abierto para síntesis de voz (text-to-speech) en kurmanji (kurdo kurmanji, ISO 639-3: `kmr`), desarrollado por Anadilorg. Se construye sobre el modelo base VoxCPM2 de OpenBMB, al que se le aplica un ajuste fino mediante LoRA de bajo rango. El modelo está diseñado para abordar la escasez de herramientas digitales en una lengua con transmisión intergeneracional en declive, especialmente en la diáspora turca, y se enmarca en una familia de adaptadores para lenguas en peligro (junto con modelos para laz, zaza y adigué).
+Anadil_Kurmanji_TTS es un adaptador LoRA de síntesis de voz (text-to-speech) para kurmancí (kurdo kurmanji, ISO 639-3 `kmr`), desarrollado por Anadilorg sobre el modelo base openbmb/VoxCPM2. El adaptador añade la capacidad de generar audio en una lengua de bajos recursos y considerada en riesgo, con una única voz de referencia identificada como `spk_tmp_001`. Se trata del modelo más entrenado de la familia "Anadil" de adaptadores TTS para lenguas en peligro (junto a hermanos para laz, zazaki y adigué).
 
-El adaptador fue entrenado con 65.102 segmentos de un único hablante, lo que lo convierte en el modelo más grande y entrenado de la familia Anadil. Tiene un tamaño de unos 18,1 millones de parámetros y genera audio a 48 kHz a partir de texto en kurmanji. La licencia MIT permite uso comercial y modificación libre, aunque el modelo base VoxCPM2 tiene su propia licencia que debe verificarse. Su relevancia actual radica en ser una de las pocas soluciones abiertas para TTS en kurmanji, un idioma con poca representación en el ecosistema de IA.
+El adaptador se ha entrenado con 65.102 segmentos de audio de un solo hablante, compilados a partir de conjuntos de datos abiertos de Mozilla, durante 10.000 pasos. El resultado es un fichero de aproximadamente 70 MB (384 tensores, unos 18,1 millones de parámetros en F32) que se carga sobre VoxCPM2 sin necesidad de reentrenar el modelo completo. La relevancia actual reside en la escasez de recursos TTS para kurmancí y en la pérdida de transmisión intergeneracional entre hablantes jóvenes de la diáspora turca.
 
-## Especificaciones técnicas
+El modelo trabaja con entrada de texto a 16 kHz y salida de audio a 48 kHz, emplea la librería `voxcpm` y se distribuye bajo licencia MIT. Su tamaño reducido y su naturaleza de adaptador lo hacen desplegable en hardware modesto, aunque depende del modelo base completo para funcionar.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre VoxCPM2 (modelo base de difusión para TTS) |
-| Parametros totales | ~18,1 millones (solo adaptador) |
-| Parametros activos | No aplica (no es MoE; todos los parámetros del adaptador son activos) |
-| Longitud de contexto | No aplica (TTS, no modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Kurmanji (kmr) (el modelo base puede soportar otros, pero el adaptador está entrenado solo para kmr) |
+| Arquitectura | LoRA (r=32, α=32) sobre las capas LM y DiT de openbmb/VoxCPM2 |
+| Parametros totales | ~18,1 M en el adaptador (384 tensores, F32); el modelo base VoxCPM2 no declara recuento en la informacion disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (adaptador distribuido en F32; el modelo base no detalla cuantizaciones) |
+| Idiomas soportados | kurmancí (`kmr`), turco (`tr`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (lora_weights.safetensors) |
+| Formato de pesos | safetensors (`lora_weights.safetensors`) + `lora_config.json` |
+| Frecuencia de muestreo | 16 kHz entrada / 48 kHz salida |
+| Tamano del repositorio | 0,1 GB |
+| Voz | unica (`spk_tmp_001`) |
 
 ## Arquitectura y entrenamiento
 
-AnadilKurmanjiTTS es un adaptador LoRA (r=32, α=32) que se inserta en las capas LM (language model) y DiT (diffusion transformer) del modelo base VoxCPM2. VoxCPM2 es un modelo de síntesis de voz basado en difusión que convierte texto en representaciones latentes de audio y las decodifica a forma de onda. El adaptador modifica los pesos de estas capas mediante matrices de bajo rango, lo que permite adaptar el modelo a una nueva lengua sin reentrenar todo el modelo.
+El adaptador aplica Low-Rank Adaptation con rango 32 y alpha 32 sobre las capas del modelo de lenguaje y del bloque DiT de VoxCPM2, el modelo base de síntesis de voz de OpenBMB. No se modifica la arquitectura subyacente: se inyectan matrices de bajo rango en las capas indicadas y se entrena únicamente ese subconjunto de pesos, lo que explica el tamano reducido del artefacto (~70 MB) frente al modelo completo. La inferencia requiere cargar VoxCPM2 con `load_denoiser=False`, aplicar la configuración LoRA y posteriormente cargar los pesos del adaptador.
 
-El entrenamiento se realizó con 65.102 segmentos de audio de un único hablante (identificado como `spk_tmp_001`), con una duración total de 10.000 pasos. No se menciona el uso de RLHF ni DPO; se trata de un ajuste fino supervisado sobre datos de voz transcritos. El adaptador tiene un tamaño de aproximadamente 70 MB en disco y se guarda en formato safetensors. La entrada de texto debe seguir el formato `[speaker:spk_tmp_001 language:kmr] <texto>`, y la salida es una forma de onda a 48 kHz.
+El entrenamiento se realizó sobre 65.102 segmentos de audio de un solo hablante procedentes de conjuntos de datos abiertos de Mozilla, con 10.000 pasos de optimización. La model card no especifica la composición exacta del corpus, la duración total en horas, ni si hubo etapas de ajuste fino adicionales. Tampoco se documentan técnicas de alineación como RLHF o DPO, algo esperable en un adaptador TTS. La innovación principal es de tipo práctico: demostrar que un adaptador LoRA de bajo coste puede dotar a un modelo TTS multilingüe de una voz utilizable en una lengua de bajos recursos.
 
 ## Capacidades
 
-- Síntesis de texto a voz en kurmanji (kurdo kurmanji) con una voz específica y consistente (hablante único).
-- Generación de audio de alta calidad a 48 kHz de frecuencia de muestreo.
-- Control de parámetros de inferencia como número de pasos de difusión y escala de clasifier-free guidance (cfg).
-- Integración sencilla con la librería `voxcpm` de Python, con soporte para GPU, MPS y CPU.
-- No soporta otras capacidades como visión, razonamiento o tool calling, ya que es un modelo TTS puro.
-- No es multilingüe: el adaptador está entrenado exclusivamente para kurmanji, aunque el modelo base VoxCPM2 pueda soportar otros idiomas.
+- Síntesis de voz en kurmancí a partir de texto escrito, con salida a 48 kHz.
+- Control de idioma y hablante mediante prefijos en el texto de entrada (`[speaker:spk_tmp_001 language:kmr]`).
+- Voz única predefinida (`spk_tmp_001`); no se documenta clonación de voz ni selección entre múltiples hablantes.
+- Generación controlable mediante parámetros de inferencia: `inference_timesteps` (por defecto 10) y `cfg_value` (por defecto 2,0).
+- Soporte de ejecución en CUDA, MPS (Apple Silicon) y CPU.
+- Integración con la librería `voxcpm` y con una interfaz Gradio local (`demo.py`).
+- Capacidad multilingüe limitada a kurmancí y turco según los metadatos del repositorio.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- **Preservación lingüística**: generar audios en kurmanji para archivos digitales, bibliotecas de audio y materiales de documentación, contribuyendo a mantener viva la lengua.
-- **Educación y aprendizaje de idiomas**: crear ejercicios de pronunciación, audiolibros y lecciones interactivas para hablantes de kurmanji, especialmente para niños de la diáspora.
-- **Contenido audiovisual**: doblaje de vídeos, podcasts y noticias en kurmanji, sin necesidad de actores de voz profesionales.
-- **Accesibilidad**: convertir texto escrito en kurmanji a audio para personas con discapacidad visual o dificultades de lectura.
-- **Asistentes de voz locales**: integrar el modelo en asistentes de voz o chatbots para la comunidad kurda, permitiendo interacciones habladas en su lengua materna.
-- **Traducción y subtitulado**: combinar con sistemas de traducción automática para generar voz en kurmanji a partir de textos en otros idiomas, facilitando la localización de contenido.
+- Accesibilidad para hablantes de kurmancí: lectura en voz alta de textos, noticias o documentos para personas con discapacidad visual o dificultades lectoras, aprovechando la única voz disponible y la salida a 48 kHz.
+- Preservación lingüística y archivo sonoro: generación de material audio para diccionarios, cursos y aplicaciones de aprendizaje de kurmancí, donde la escasez de grabaciones profesionales hace inviable contratar un estudio de locución.
+- Audiolibros y contenido editorial en kurmancí: conversión de textos literarios o educativos a audio mediante un pipeline que trocee el texto y llame al modelo por fragmentos con el prefijo de hablante e idioma.
+- Señalización y avisos en transporte o servicios públicos en regiones con población kurmancí: generación de anuncios pregrabados a partir de plantillas de texto, con la ventaja de que el adaptador es ligero y puede ejecutarse en local.
+- Investigación en TTS de bajos recursos: el adaptador sirve como referencia reproducible (LoRA r=32, 10.000 pasos, 65.102 segmentos) para comparar estrategias de adaptación en lenguas con pocos datos.
+- Prototipado de asistentes conversacionales en kurmancí: integración del modelo como capa de salida de voz en un asistente que gestione el diálogo con otro componente de texto, dado que el modelo solo cubre la síntesis.
+- Dooblaje de contenido divulgativo para la diáspora: generación de pistas de audio en kurmancí para vídeos o pódcast dirigidos a comunidades fuera de Turquía.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas objetivas como MOS (Mean Opinion Score) ni comparaciones con otros sistemas. La evaluación cualitativa se presenta a través de muestras de audio comparativas (original vs. síntesis) en la página del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye únicamente comparaciones cualitativas mediante pares de audio original y sintetizado para seis frases de ejemplo, sin métricas objetivas como MOS, MCD o WER.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es muy ligero (~70 MB), pero el modelo base VoxCPM2 es un modelo de difusión con decenas de millones de parámetros. Los requisitos de memoria dependen del tamaño del modelo base.
-- No se dispone de especificaciones de VRAM exactas para VoxCPM2. Se recomienda consultar la documentación del modelo base para conocer requisitos mínimos.
-- En la práctica, se puede ejecutar en GPUs de consumidor como RTX 3060 o superiores, o en CPUs con mayor latencia. El script de inferencia permite seleccionar dispositivo (`cuda`, `mps`, `cpu`).
-- Opciones de despliegue: se puede usar directamente con la librería `voxcpm` en un entorno Python, o mediante el script `inference.py` incluido en el repositorio. También se proporciona una interfaz Gradio local (`demo.py`).
-- No se han reportado métricas de latencia ni throughput.
+- VRAM estimada: el adaptador ocupa ~70 MB en F32; el consumo dominante corresponde al modelo base VoxCPM2, cuyo tamano no se detalla en la información disponible.
+- GPU recomendadas: no disponible. El modelo declara soporte para `cuda`, `mps` y `cpu`, sin especificar modelos concretos.
+- GPU de consumo: no se puede confirmar qué tarjetas concretas son suficientes, dado que falta el dato de VRAM del modelo base.
+- Opciones de despliegue: librería `voxcpm` (Python), interfaz Gradio local mediante `demo.py`, y scripts de inferencia (`inference.py`) y de prueba (`test_smoke.py`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Los parámetros `inference_timesteps=10` y `cfg_value=2.0` sugieren un proceso de generación iterativo, pero no se aportan cifras de tiempo por segundo de audio.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otros modelos TTS específicos para kurmanji con licencia abierta en el momento de la redacción. La familia Anadil incluye adaptadores para otras lenguas amenazadas (laz, zaza, adyghe), pero no se han encontrado comparaciones directas. El modelo base VoxCPM2 es multilingüe, pero el adaptador se limita a kurmanji. No hay datos para establecer comparativas cuantitativas.
+| Modelo | Tipo | Idiomas | Parametros | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Anadil_Kurmanji_TTS | Adaptador LoRA TTS sobre VoxCPM2 | kmr, tr | ~18,1 M (adaptador) | MIT | Hugging Face |
+| openbmb/VoxCPM2 | Modelo TTS base | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face |
+| Adaptadores hermanos de la familia Anadil (laz, zazaki, adigué) | Adaptadores LoRA TTS sobre VoxCPM2 | laz, zza, ady | no disponible | MIT (según la model card) | Hugging Face (Anadilorg) |
+
+No se dispone de datos de benchmarks ni de parámetros del modelo base que permitan una comparación cuantitativa con alternativas TTS multilingües de propósito general.
 
 ## Limitaciones y advertencias
 
-- **Voz única**: el modelo genera una única voz (hablador `spk_tmp_001`). No es posible cambiar de hablante ni clonar voces.
-- **Alcance lingüístico**: solo está entrenado para kurmanji; no soporta otros idiomas ni dialectos kurdos como el sorani (ckb).
-- **Riesgo de alucinación**: en TTS, puede producir pronunciaciones incorrectas o entonaciones artificiales para palabras fuera de vocabulario o nombres propios no vistos.
-- **Calidad limitada por datos**: con 65.102 segmentos de un solo hablante, la cobertura de acentos, estilos y registros es reducida.
-- **Dependencia del modelo base**: la licencia MIT del adaptador no implica que el modelo base VoxCPM2 tenga la misma licencia; se debe revisar la licencia de VoxCPM2 para uso comercial.
-- **Sin soporte de emociones o estilos**: no permite controlar emociones, velocidad ni énfasis en la síntesis.
-- **Documentación en turco**: la documentación oficial está en turco, lo que puede ser una barrera para usuarios de otros idiomas.
+- Una sola voz (`spk_tmp_001`): no hay variedad de hablantes ni control de estilo, emoción o prosodia más allá de `cfg_value`.
+- Dependencia total del modelo base VoxCPM2: el adaptador no es autónomo y requiere descargar y cargar el modelo completo, con el coste de VRAM y almacenamiento asociado.
+- Cobertura lingüística restringida a kurmancí y turco; no se garantiza un comportamiento correcto con texto en otros idiomas o con mezcla de lenguas.
+- Corpus de entrenamiento compilado a partir de conjuntos abiertos de Mozilla con un único hablante: puede arrastrar sesgos de pronunciación, vocabulario y registro propios de esa fuente, y no se documenta la distribución temática.
+- Riesgo de errores de pronunciación en neologismos, nombres propios, siglas y números, habitual en sistemas TTS entrenados con datos limitados.
+- No se han publicado métricas objetivas de calidad (MOS, MCD, WER) ni evaluaciones de inteligibilidad por parte de hablantes nativos, más allá de los ejemplos de audio de la model card.
+- Ausencia de un Space alojado en Hugging Face: la demo Gradio debe ejecutarse en infraestructura propia.
+- Licencia MIT: permite uso comercial, pero el modelo base VoxCPM2 puede tener condiciones propias que conviene verificar antes de un despliegue en producción.
+- La model card está redactada en turco e inglés; la documentación en castellano no está disponible.
 
 ## Enlaces
 
-- [Hugging Face - Anadilorg/Anadil_Kurmanji_TTS](https://huggingface.co/Anadilorg/Anadil_Kurmanji_TTS)
-- [GitHub - AnadilOrg/Anadil_Kurmanji_TTS](https://github.com/AnadilOrg/Anadil_Kurmanji_TTS)
-- [Modelo base VoxCPM2 en Hugging Face](https://huggingface.co/openbmb/VoxCPM2)
-- [Paper de referencia (arxiv:2106.09685)](https://arxiv.org/abs/2106.09685) (relacionado con técnicas de difusión, no específico del modelo)
+- Modelo en Hugging Face: https://huggingface.co/Anadilorg/Anadil_Kurmanji_TTS
+- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Organización Anadilorg: https://huggingface.co/Anadilorg
+- Paper de referencia de LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685

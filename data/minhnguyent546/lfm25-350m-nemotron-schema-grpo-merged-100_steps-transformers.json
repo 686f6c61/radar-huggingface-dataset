@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "minhnguyent546/lfm25-350m-nemotron-schema-grpo-merged-100_steps-transformers-faulty_init",
+  "renamed_at": "2026-12-06T09:36:33.320Z",
   "benchmarks": [],
   "sources": []
 }

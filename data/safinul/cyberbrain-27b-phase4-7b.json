@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Safinul/CYBERBRAIN-PHASE4-FINAL · Hugging Face",
-      "url": "https://huggingface.co/Safinul/CYBERBRAIN-PHASE4-FINAL",
-      "snippet": "Text Generation model with 0.5B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "GitHub - safinulsafin0-byte/CYBERBRAIN: 7-Phase modular MoE AI ...",
-      "url": "https://github.com/safinulsafin0-byte/CYBERBRAIN",
-      "snippet": "About 7-Phase modular MoE AI architecture for high-performance C++ algorithm generation, kernel internals, and specialized offensive/defensive cybersecurity."
-    }
-  ]
+  "sources": []
 }

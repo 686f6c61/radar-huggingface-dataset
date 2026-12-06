@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Tucano2-qwen-0.5B-DARE-Ties-0.3 es un modelo de lenguaje pequeno (SLM) en portugues de Brasil obtenido mediante fusion de modelos (model merging) con la tecnica DARE-TIES a densidad 0.3. Lo desarrolla Assaoka como parte del articulo "United Experts: Efficient Multi-Task Sentiment Analysis in Portuguese via Model Merging", presentado en ENIAC 2026. El modelo no se entrena desde cero: combina cinco especialistas de dominio derivados de Tucano2-qwen-0.5B (variantes FinBERT, ReLiSA, Brighter, Phrasebank y GoEmotions) para cubrir simultaneamente analisis de sentimiento y clasificacion de emociones en portugues.
+Tucano2-qwen-0.5B-DARE-Ties-0.3 es un modelo de lenguaje pequeno (SLM) en portugues de Brasil obtenido mediante fusion de modelos (model merging) con el algoritmo DARE-TIES a densidad 0.3. Lo desarrolla Assaoka como parte del trabajo "United Experts: Efficient Multi-Task Sentiment Analysis in Portuguese via Model Merging", presentado en ENIAC 2026. El modelo parte de la familia Tucano2 (basada en Qwen3-0.5B) y combina cinco especialistas de dominio entrenados por separado para tareas de analisis de sentimiento y clasificacion de emociones.
 
-La relevancia del modelo reside en su enfoque de eficiencia: en lugar de un unico modelo grande multi-tarea, fusiona cinco especialistas de 0,5B parametros en un solo checkpoint con pesos iguales (0,20 por especialista) y poda DARE al 30% de densidad. Esto permite desplegar un unico modelo pequeno que cubre cinco benchmarks distintos de sentimiento y emociones, con un coste de inferencia muy bajo.
+El problema que aborda es la multiplicacion de modelos especializados: en lugar de desplegar cinco cabezas independientes para cinco tareas distintas, la fusion DARE-TIES combina sus pesos en un unico checkpoint de aproximadamente 490 millones de parametros que cubre simultaneamente sentimiento en resenas de libros, noticias financieras, frasebank financiero, clasificacion emocional multietiqueta y emociones en redes sociales. Es relevante porque demuestra que la fusion de SLMs puede sustituir al entrenamiento multi-tarea conjunto con un coste computacional mucho menor.
 
-El modelo tiene 490.799.104 parametros (aproximadamente 0,49B), se distribuye en formato safetensors bajo licencia Apache 2.0 y esta disenado para generacion de texto con decodificacion guiada (guided decoding) para tareas de clasificacion. Su idioma de trabajo es exclusivamente el portugues (PT-BR).
+La arquitectura subyacente es la de Qwen3-0.5B (transformer decoder-only), adaptada al portugues y empaquetada en formato transformers/safetensors con licencia Apache 2.0. El modelo se distribuye como artefacto de investigacion reproducible, con retencion publica garantizada durante al menos un ano tras la finalizacion de la tesis (diciembre de 2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3, tag `qwen3`) |
-| Parametros totales | 490.799.104 (aproximadamente 0,49B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3-0.5B), fusion DARE-TIES de 5 especialistas |
+| Parametros totales | 490.799.104 (aproximadamente 0,49 B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Portugues (PT-BR) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusion de cinco especialistas construidos sobre la base Tucano2-qwen-0.5B, un modelo Qwen3 de aproximadamente 0,5B parametros adaptado al portugues. Los cinco especialistas corresponden a dominios distintos: FinBERT (noticias financieras), ReLiSA (resenas de libros), Brighter (6 emociones multi-etiqueta), Phrasebank (frases financieras) y GoEmotions (28 emociones). La fusion se realiza con mergekit aplicando DARE-TIES con densidad 0,30 y pesos iguales de 0,20 para cada especialista.
+El modelo es el resultado de fusionar cinco checkpoints especializados derivados de Tucano2-qwen-0.5B: FinBERT (sentimiento financiero), ReLiSA (resenas de libros), Brighter (emociones multietiqueta), Phrasebank (frases financieras) y GoEmotions (emociones en redes sociales). La fusion se realiza con mergekit aplicando DARE-TIES con densidad 0.3 y pesos iguales de 0.20 para cada especialista. DARE poda los deltas de tarea de baja magnitud y TIES resuelve los conflictos de signo entre especialistas antes de promediar, lo que preserva las capacidades de cada dominio con menos interferencia que un promedio simple.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento de los especialistas ni sobre la composicion exacta de los datasets mas alla de los nombres y dominios citados. El modelo forma parte de un ablation study sobre densidad de poda (pruning-density ablation), donde esta variante concreta corresponde al grupo experimental de densidad 0.3. La evaluacion se realizo con decodificacion guiada mediante vLLM y Pydantic, lo que sugiere que el modelo se usa como generador de texto restringido a etiquetas de clasificacion.
+Los especialistas se entrenaron sobre los datasets ReLi-SA, BRIGHTER (ptbr), Sentiments-FinBERT-PT-BR, Financial Phrasebank PT-BR y GoEmotions PT-BR (con un 50 por ciento de split aleatorio de entrenamiento para este ultimo, 28 emociones). La evaluacion reportada se realizo con decodificacion guiada mediante vLLM y Pydantic, forzando la salida a las etiquetas validas de cada tarea. No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni si hubo RLHF o DPO en los especialistas originales.
 
 ## Capacidades
 
-- Generacion de texto en portugues de Brasil.
-- Clasificacion de sentimiento (positivo, negativo, neutro) en dominios financiero, resenas de libros y frases genericas.
-- Clasificacion de emociones multi-etiqueta (6 categorias en BRIGHTER, 28 categorias en GoEmotions PT-BR).
-- Clasificacion mediante decodificacion guiada (guided decoding con vLLM y Pydantic) para forzar salidas estructuradas.
-- Capacidad de cubrir multiples tareas de clasificacion con un unico checkpoint fusionado.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue mas alla del portugues.
-- No se documenta vision, audio ni modo thinking.
+- Clasificacion de sentimiento en portugues (positivo, negativo, neutro) sobre texto general, resenas y noticias financieras.
+- Clasificacion de emociones multietiqueta (BRIGHTER, 6 categorias) y de emociones finas (GoEmotions PT-BR, 28 categorias).
+- Generacion de texto conversacional en portugues de Brasil, heredada de la base instructiva Tucano2.
+- Salida estructurada fiable cuando se combina con decodificacion guiada (vLLM + Pydantic) para restringir las etiquetas.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso y capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; el modelo es solo texto.
 
 ## Casos de uso
 
-- Analisis de sentimiento en resenas de libros: el modelo puede clasificar resenas del dataset ReLi-SA en positivo, negativo o neutro, aprovechando el especialista ReLiSA fusionado para este dominio concreto.
-- Monitorizacion de emociones en redes sociales: con la fusion del especialista GoEmotions PT-BR, el modelo puede etiquetar textos de redes sociales en 28 categorias emocionales, util para estudios de opinion o moderacion de contenido.
-- Analisis de sentimiento financiero: la combinacion de los especialistas FinBERT y Phrasebank permite procesar noticias financieras y frases del dominio bursatil en portugues para senales de mercado.
-- Deteccion de emociones en atencion al cliente: el especialista Brighter (6 emociones multi-etiqueta) permite identificar el tono emocional de las interacciones y enrutar conversaciones segun el estado del cliente.
-- Etiquetado de datos a bajo coste: al ser un modelo de 0,49B, puede desplegarse en CPU o GPU consumer para pre-etiquetar grandes volumenes de texto portugues antes de una revision humana.
-- Investigacion en model merging: sirve como referencia reproducible para estudiar el efecto de la densidad DARE-TIES (0.3) en la fusion de especialistas, con resultados declarados en cinco benchmarks.
-- Clasificacion con salida estructurada en pipelines: mediante guided decoding con vLLM y Pydantic, se puede integrar en un servicio de inferencia que devuelva etiquetas validas sin post-procesado.
+- Moderacion de comentarios en redes sociales: el modelo clasifica emociones finas (28 categorias de GoEmotions) en publicaciones en portugues, lo que permite priorizar contenido hostil o de riesgo con un modelo de menos de 0,5 B parametros desplegable en CPU.
+- Analisis de sentimiento de resenas de productos o libros: entrenado sobre ReLi-SA, puede etiquetar opiniones de usuarios en plataformas de e-commerce o catalogos editoriales en PT-BR.
+- Monitorizacion de sentimiento financiero: con especialistas en FinBERT-PT-BR y Financial Phrasebank, es adecuado para procesar titulares y notas de prensa economicas en portugues y agregar senal de mercado.
+- Enrutamiento de tickets de soporte: la clasificacion emocional permite derivar automaticamente quejas con carga emocional alta a agentes humanos y el resto a respuestas automaticas.
+- Investigacion academica en PLN portugues: sirve como baseline reproducible de fusion de modelos para comparar DARE-TIES frente a entrenamiento multi-tarea conjunto en tareas de sentimiento y emocion.
+- Etiquetado asistido de corpus: al ser pequeno y con licencia Apache 2.0, puede ejecutarse en lote sobre grandes volumenes de texto para preanotar datasets que luego se revisan manualmente.
+- Analisis de opinion en encuestas abiertas: clasificacion de respuestas de texto libre en estudios de mercado o investigacion social en portugues.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en la model card, evaluados con decodificacion guiada via vLLM y Pydantic:
+Resultados declarados por el autor (no verificados) sobre cinco tareas de clasificacion en portugues, comparados con el baseline zero-shot (Polygl0t/Tucano2-qwen-0.5B-Instruct) y el baseline de entrenamiento multi-tarea conjunto (Joint):
 
-| Dataset / tarea | Metrica | Tucano2-qwen-0.5B-DARE-Ties-0.3 |
-|---|---|---|
-| ReLi-SA (sentimiento) | Macro F1 | 24,37% |
-| BRIGHTER ptbr (emociones, 6 categorias) | Macro F1 | 37,14% |
-| Sentiments-FinBERT-PT-BR (sentimiento financiero) | Macro F1 | 14,47% |
-| Financial Phrasebank PT-BR (sentimiento financiero) | Macro F1 | 28,07% |
-| GoEmotions PT-BR (emociones, 28 categorias) | Macro F1 | 20,92% |
+| Dataset / tarea | Metrica | Modelo | Baseline | Joint |
+|---|---|---|---|---|
+| ReLi-SA (sentimiento) | Macro F1 | 24,37 | 30,66 | 59,51 |
+| BRIGHTER ptbr (emociones) | Macro F1 | 37,14 | no disponible | no disponible |
+| Sentiments-FinBERT-PT-BR | Macro F1 | 14,47 | no disponible | no disponible |
+| Financial Phrasebank PT-BR | Macro F1 | 28,07 | no disponible | no disponible |
+| GoEmotions PT-BR (emociones) | Macro F1 | 20,92 | no disponible | no disponible |
 
-La model card menciona tambien metricas complementarias para ReLi-SA (Micro F1 64,75%, Accuracy 64,75%, Hamming Loss 0,3525) y comparaciones con el baseline zero-shot (Polygl0t/Tucano2-qwen-0.5B-Instruct) y el baseline Joint multi-task SFT, pero los datos completos de esas comparaciones no estan disponibles en la informacion proporcionada.
+La informacion proporcionada solo incluye valores completos para ReLi-SA en los tres sistemas; el resto de columnas comparativas aparece truncada en la model card. Los resultados son Macro F1 medidos con decodificacion guiada (vLLM + Pydantic). No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 0,49B parametros en safetensors (repo de 3,9 GB, presumiblemente por incluir multiples checkpoints o estados del merge), la inferencia en FP16 requiere aproximadamente 1 GB de VRAM; en cuantizacion de 8 bits, alrededor de 0,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problemas de memoria.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes.
-- Opciones de despliegue: transformers (libreria declarada), vLLM (usado en la evaluacion oficial con guided decoding y Pydantic), text-generation-inference (tag `text-generation-inference` presente) y endpoints compatibles (tag `endpoints_compatible`).
+- VRAM estimada para inferencia: en fp16, aproximadamente 1 GB de pesos (0,49 B parametros); en 8 bits, alrededor de 0,5 GB; en 4 bits, alrededor de 0,3 GB, mas el overhead de KV cache y runtime.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior ejecuta el modelo con holgura. Para lotes grandes, una A100 o H100 no aporta ventaja significativa por el tamano reducido.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU para inferencia por lotes.
+- Opciones de despliegue: transformers (libreria declarada), vLLM (usado por el autor para la evaluacion con decodificacion guiada) y text-generation-inference (tag endpoints_compatible). llama.cpp u Ollama: no confirmado en la informacion disponible.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro F1 (BRIGHTER) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tucano2-qwen-0.5B-DARE-Ties-0.3 | 0,49B | no disponible | 37,14% | Apache 2.0 | Hugging Face |
-| Polygl0t/Tucano2-qwen-0.5B-Instruct (zero-shot) | aproximadamente 0,5B | no disponible | no disponible en la informacion | no disponible | Hugging Face |
-| Joint multi-task SFT (baseline del paper) | aproximadamente 0,5B | no disponible | no disponible en la informacion | no disponible | no disponible |
+| Tucano2-qwen-0.5B-DARE-Ties-0.3 | 0,49 B | no disponible | Fusion DARE-TIES de 5 especialistas PT-BR | Apache 2.0 | Hugging Face |
+| Polygl0t/Tucano2-qwen-0.5B-Instruct | 0,49 B | no disponible | Base instructiva PT-BR zero-shot | no disponible | Hugging Face |
+| Entrenamiento Joint multi-tarea (baseline del paper) | 0,49 B | no disponible | SFT conjunto sobre las 5 tareas | no disponible | no disponible como checkpoint publico |
 
-Los datos completos de los baselines no estan disponibles en la informacion proporcionada; solo se confirma que el paper compara contra el zero-shot y el Joint multi-task SFT.
+Frente al baseline zero-shot, la fusion mejora el Macro F1 en ReLi-SA de 30,66 a 24,37 (empeora en ese caso concreto), mientras que el entrenamiento conjunto alcanza 59,51. La comparativa completa con el resto de tareas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta portugues (PT-BR); no se documenta capacidad multilingue.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index).
-- El rendimiento en ReLi-SA (24,37% Macro F1) y Sentiments-FinBERT-PT-BR (14,47% Macro F1) es bajo en terminos absolutos, lo que sugiere limitaciones en dominios especificos.
-- Al ser un modelo fusionado de especialistas pequenos, puede presentar interferencia entre tareas y degradacion respecto a los especialistas individuales.
-- Riesgo de alucinacion en generacion libre: el modelo esta pensado para clasificacion con decodificacion guiada, no para generacion abierta.
-- No se documentan sesgos conocidos, pero al entrenarse sobre datasets de resenas, redes sociales y noticias financieras, puede heredar sesgos de esos corpus.
-- La longitud de contexto no esta documentada, lo que limita su uso en documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda validar el rendimiento en el dominio objetivo antes de produccion.
-- Politica de retencion: el autor mantiene el modelo publico al menos 1 ano tras la finalizacion de la tesis (diciembre de 2026).
+- El rendimiento en ReLi-SA (24,37 Macro F1) es inferior al baseline zero-shot (30,66) y muy inferior al entrenamiento conjunto (59,51), lo que sugiere que la fusion a densidad 0.3 no preserva bien todas las tareas.
+- Los benchmarks son declarados por el autor y no estan verificados; ademas, la model card presenta la tabla comparativa truncada, lo que impide evaluar el comportamiento en cuatro de las cinco tareas frente a los baselines.
+- El modelo esta especializado en portugues de Brasil; su uso en otras variantes del portugues o en otros idiomas no esta respaldado por la evaluacion.
+- Al ser un modelo de 0,5 B parametros, la generacion libre de texto tiene capacidad limitada; su uso fiable pasa por la decodificacion guiada a etiquetas cerradas.
+- Riesgo de alucinacion en generacion abierta y de sesgos heredados de los datasets de origen (resenas, noticias financieras y redes sociales), no auditados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero la retencion publica del checkpoint esta garantizada solo hasta al menos un ano despues de diciembre de 2026; conviene conservar una copia local.
+- No hay informacion sobre longitud de contexto efectiva, lo que desaconseja su uso en documentos largos sin validacion previa.
 
 ## Enlaces
 

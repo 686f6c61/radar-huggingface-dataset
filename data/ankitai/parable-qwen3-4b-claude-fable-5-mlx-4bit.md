@@ -2,83 +2,99 @@
 
 ## Resumen
 
-Parable-Qwen3-4B-Claude-Fable-5-MLX-4bit es una versión cuantizada a 4 bits en formato MLX del modelo Parable-Qwen3-4B-Claude-Fable-5, un fine-tuning de Qwen3-4B entrenado sobre trazas de agente verificadas por ejecución. Desarrollado por AnkitAI, este modelo está optimizado para ejecutarse en Apple Silicon (chips M-series) y ocupa aproximadamente 2,1 GB, lo que lo hace viable en cualquier Mac con memoria unificada suficiente.
+Parable-Qwen3-4B-Claude-Fable-5-MLX-4bit es una cuantizacion en 4 bits para MLX de un ajuste fino de Qwen3-4B, publicada por el usuario independiente AnkitAI. El modelo base es un fine-tune entrenado sobre trazas reales de sesiones agénticas de varios pasos (planificacion, uso de herramientas y razonamiento con etiquetas think) extraidas de trabajo de agentes de Claude Fable 5 y GPT-5.5, en lugar de pares sinteticos de pregunta-respuesta. Esta version concreta reempaqueta esos pesos en formato MLX para ejecucion nativa en Apple Silicon, con un tamano de repositorio de 2,3 GB y una precision declarada de 4,501 bits por peso.
 
-El modelo mantiene los pesos del modelo original cuantizados a 4,501 bits por peso, lo que reduce el tamaño del repositorio a 2,3 GB. Su licencia Apache-2.0 permite uso comercial sin restricciones adicionales. Está diseñado para tareas de generación de texto, razonamiento agéntico y generación de código, y se distribuye exclusivamente en formato MLX, aunque el autor ofrece versiones GGUF y safetensors para otros ecosistemas.
+El modelo resuelve el problema de disponer de un asistente de codigo y agentico de 4.000 millones de parametros que quepa comodamente en cualquier Mac de la serie M, sin depender de llama.cpp ni de capas de compatibilidad. La relevancia es practica: permite experimentar con un modelo afinado para tareas de agente (tool calling, planificacion multi-paso, generacion de codigo) en hardware de consumo, con licencia Apache-2.0 heredada del modelo base.
 
-La relevancia de este lanzamiento radica en su enfoque en la eficiencia: un modelo de 4B parámetros (aunque el safetensors reporta 628M parámetros, probablemente por la cuantización) que puede ejecutarse localmente en hardware de consumo de Apple, con benchmarks que muestran una mejora notable sobre el modelo base en tareas de código (HumanEval+ y MBPP+).
+La ficha se centra en la build MLX 4-bit; los datos de entrenamiento, la receta de ajuste y las metricas publicadas corresponden al modelo de precision completa del que deriva, y la propia model card advierte que la cuantizacion introduce una perdida de precision que sus tablas no miden.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-4B (fine-tuning, transformer decoder-only) |
-| Parametros totales | 628.676.096 (según safetensors; el modelo base Qwen3-4B tiene ~4B) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B) |
+| Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX (4,501 bits por peso) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B; no confirmada por el autor) |
+| Tipos de cuantizacion | 4 bits MLX (4,501 bits por peso); existe variante MLX 8-bit y GGUF del mismo fine-tune |
+| Idiomas soportados | ingles (declarado en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX (safetensors) |
+| Formato de pesos | safetensors en formato MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen3-4B, un transformer decoder-only, aunque la información proporcionada no detalla la arquitectura interna más allá de su origen. El entrenamiento sigue la receta v3.1 del autor: se aplica LoRA sobre trazas de agente verificadas por ejecución, combinado con un mix de replay (reutilización de datos previos), pérdida solo en completación, dos semillas de entrenamiento y un merge final con el modelo base a escala 0,6 para limitar la deriva de pesos.
+La arquitectura subyacente es la de Qwen3-4B, un transformer decoder-only denso de 4.000 millones de parametros. Sobre esa base, el autor aplico un ajuste fino con LoRA sobre trazas de agente reales, empleando una mezcla de replay para limitar el olvido catastrofico y perdida calculada solo sobre las completaciones (completion-only loss), de modo que el modelo aprende de las respuestas y no de los prompts. La receta v3.1 combina dos semillas cuyos pesos se promedian (soup) y se fusionan en el modelo base con un factor de escala de 0,6 para acotar la deriva respecto a los pesos originales.
 
-No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas como RLHF o DPO. La cuantización a 4 bits se realiza posteriormente para el formato MLX, manteniendo los mismos pesos que el modelo original en precisión completa.
+Los datasets declarados son Glint-Research/Fable-5-traces y Roman1111111/gpt5.5-terminal, orientados a sesiones de terminal, uso de herramientas y razonamiento multi-paso. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del corpus. Esta build concreta no introduce entrenamiento adicional: es una cuantizacion post-entrenamiento a 4 bits en MLX, con 4,501 bits por peso y 2,3 GB de repositorio.
 
 ## Capacidades
 
-- Generación de texto: modelo de lenguaje conversacional y de propósito general basado en Qwen3.
-- Razonamiento agéntico: entrenado sobre trazas de agente verificadas, lo que le permite seguir secuencias de acciones y tomar decisiones en entornos simulados.
-- Generación de código: mejora significativa en tareas de programación (HumanEval+ y MBPP+) respecto al modelo base.
-- Soporte de tool calling: no especificado explícitamente, pero el entrenamiento en trazas de agente sugiere cierta capacidad para interactuar con herramientas externas.
-- Multilingüismo: no se indica en la información, aunque Qwen3-4B base soporta múltiples idiomas; esta versión no lo documenta.
-- Optimizado para Apple Silicon: ejecución nativa en Mac con chips M-series mediante la librería MLX.
+- Generacion de texto conversacional en ingles con plantilla de chat propia (apply_chat_template).
+- Generacion y edicion de codigo, con enfasis en tareas de terminal y scripting.
+- Razonamiento multi-paso con etiquetas think, segun la model card del modelo base.
+- Uso de herramientas y flujos agenticos: planificacion, ejecucion de pasos y encadenamiento de acciones.
+- Ajuste especifico para escenarios de terminal (dataset gpt5.5-terminal), lo que sugiere familiaridad con comandos y salidas de shell.
+- Inferencia nativa en Apple Silicon mediante MLX, sin dependencia de llama.cpp.
+- Capacidades multilingues: solo ingles declarado; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Desarrollo de agentes autónomos: el modelo puede generar secuencias de acciones para agentes que interactúan con APIs o entornos simulados, gracias a su entrenamiento en trazas verificadas.
-- Generación de código en producción: con soporte para tareas de programación, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o corregir errores.
-- Automatización de tareas repetitivas: desde generación de scripts hasta orquestación de flujos de trabajo, el modelo puede producir código ejecutable con manejo de errores (por ejemplo, funciones con retry y backoff).
-- Asistente de programación local: al ejecutarse en Mac, sirve como copiloto de código offline para desarrolladores que trabajan con portátiles Apple.
-- Prototipado rápido de aplicaciones conversacionales: su naturaleza de texto generativo permite crear chatbots o asistentes virtuales con capacidades de razonamiento.
-- Investigación en fine-tuning eficiente: al ser un modelo Apache-2.0 y cuantizado, es útil para estudiar técnicas de adaptación (LoRA, merge con escala) y cuantización en hardware de consumo.
+- Asistente de codigo local en Mac: el modelo se carga con mlx_lm en una unica llamada y genera funciones completas, como el ejemplo de reintentos HTTP con backoff exponencial que incluye la propia model card. Es adecuado porque el tamano de 2,3 GB permite mantenerlo residente en memoria mientras se trabaja.
+- Automatizacion de tareas de terminal: al estar afinado sobre trazas de sesiones de terminal, puede proponer secuencias de comandos y planes de ejecucion para tareas de administracion o desarrollo, con el desarrollador validando cada paso.
+- Prototipado de agentes multi-paso: sirve como modelo de pruebas para disenar bucles de planificacion y uso de herramientas antes de pasar a modelos mayores, gracias a su bajo coste de ejecucion en hardware de consumo.
+- Generacion de codigo en pipelines de desarrollo: puede integrarse en scripts locales de pre-commit o generacion de tests, invocando mlx_lm desde Python sin servicio externo ni coste por token.
+- Educacion y experimentacion con cuantizacion: la existencia de variantes 4-bit, 8-bit, GGUF y safetensors del mismo fine-tune permite comparar el impacto de la precision en la calidad de salida sobre una misma tarea.
+- Asistencia offline en entornos sin conectividad: al ejecutarse de forma local, es utilizable en portatiles sin acceso a APIs externas, con la contrapartida de un rendimiento inferior al de modelos de mayor tamano.
+- Evaluacion de fine-tunes sobre Qwen3: investigadores que estudien el efecto de entrenar con trazas agénticas reales pueden usar esta build como referencia ligera y reproducible.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan el modelo base (Qwen3-4B sin fine-tuning) con la versión v3.1 (precisión completa) en una única sesión de evaluación:
+Los unicos datos publicados corresponden al modelo de precision completa (base frente a v3.1), medidos en una sola sesion y un solo harness. La model card advierte explicitamente que la cuantizacion a 4 bits no esta medida en esa tabla y que los valores deben tratarse como techo de esta build, no como su rendimiento real.
 
-| Benchmark | Base | v3.1 (precisión completa) |
+| Benchmark | Base (4B precision completa) | v3.1 (4B precision completa) |
 |---|---|---|
-| HumanEval+ | 0.616 | 0.683 |
-| MBPP+ | 0.603 | 0.638 |
+| HumanEval+ | 0,616 | 0,683 |
+| MBPP+ | 0,603 | 0,638 |
 
-Nota: estos números corresponden al modelo en precisión completa, no a esta versión cuantizada a 4 bits. El autor advierte que la cuantización puede degradar ligeramente la precisión, por lo que estos valores son un techo teórico, no una garantía para este build.
+No se han publicado resultados de benchmarks para esta build MLX 4-bit en la informacion disponible. Tampoco hay datos de MMLU, GSM8K ni de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no especificada, pero el tamaño del repositorio es 2,1 GB, lo que sugiere que cabe en la memoria unificada de cualquier Mac M-series (8 GB o más).
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). No se menciona soporte para GPUs NVIDIA o AMD.
-- Compatibilidad con hardware de consumo: sí, cualquier Mac con chip M-series puede ejecutarlo; no requiere GPU dedicada.
-- Opciones de despliegue: mediante la librería `mlx-lm` (instalable con pip) para generación en línea de comandos o integración en Python. No se mencionan otros servidores como vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: aproximadamente 2,3 GB de pesos mas overhead de runtime; en la practica, entre 3 y 4 GB de memoria unificada para inferencia comoda.
+- Hardware objetivo: cualquier Mac con chip de la serie M (M1 en adelante). La model card indica que cabe comodamente en cualquier Mac M-series.
+- GPU CUDA: no aplicable; MLX esta disenado para Apple Silicon. Para NVIDIA existen las variantes GGUF y safetensors del mismo fine-tune.
+- Despliegue: mlx-lm (CLI mlx_lm.generate y API Python load/generate). Para otras plataformas, usar la build GGUF con llama.cpp, LM Studio u Ollama, o la build safetensors con transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se proporcionan comparaciones con otros modelos de la misma categoría en la información disponible. La única comparativa publicada es contra el modelo base Qwen3-4B, que se muestra en la sección de benchmarks. Para contextualizar, se podría comparar con otros modelos de 4B como Llama-3.2-3B o Phi-3-mini, pero no hay datos en la fuente para establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Parable-Qwen3-4B-Claude-Fable-5-MLX-4bit | 4,02 B | no disponible | MLX safetensors 4-bit | Apache-2.0 | Fine-tune agéntico sobre Qwen3-4B, solo Apple Silicon |
+| Parable-Qwen3-4B-Claude-Fable-5-MLX-8bit | 4,02 B | no disponible | MLX safetensors 8-bit | Apache-2.0 | Mismo fine-tune, mayor fidelidad y mayor huella de memoria |
+| Parable-Qwen3-4B-Claude-Fable-5-GGUF | 4,02 B | no disponible | GGUF | Apache-2.0 | Mismo fine-tune para llama.cpp, LM Studio y Ollama |
+| Qwen3-4B (base) | 4,02 B | no disponible | safetensors, GGUF, MLX | Apache-2.0 | Modelo original sin ajuste agéntico; referencia de partida |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits puede reducir la precisión en comparación con el modelo de precisión completa; los benchmarks publicados no reflejan el rendimiento real de esta versión.
-- No se documentan sesgos específicos, pero al ser un fine-tuning de Qwen3, puede heredar sesgos del modelo base.
-- Riesgo de alucinación inherente a los modelos generativos; no se han realizado evaluaciones de seguridad adicionales en esta versión.
-- La longitud de contexto no está especificada; se desconoce si la cuantización afecta al manejo de ventanas largas.
-- El modelo solo está disponible en formato MLX; para usar en otros frameworks (llama.cpp, transformers) se requiere descargar las versiones GGUF o safetensors del mismo autor.
-- Aunque la licencia es Apache-2.0, no se garantiza que el modelo esté libre de derechos de terceros sobre los datos de entrenamiento.
+- Solo ingles declarado; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- La cuantizacion a 4 bits degrada la precision respecto al modelo de precision completa; las metricas publicadas (HumanEval+ 0,683, MBPP+ 0,638) no reflejan esta build.
+- Riesgo de alucinacion inherente a un modelo de 4.000 millones de parametros, especialmente en razonamiento largo y en tareas de terminal donde un comando incorrecto puede tener consecuencias.
+- El ajuste se realizo sobre trazas de agentes de terceros (Claude Fable 5, GPT-5.5); pueden aparecer sesgos y estilos heredados de esos datos, no documentados por el autor.
+- La longitud de contexto no esta confirmada en la model card; conviene verificarla en el tokenizador antes de usarla en produccion.
+- Dependencia de Apple Silicon: no ejecutable con CUDA sin recurrir a las variantes GGUF o safetensors.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el autor no ofrece garantias ni soporte; el modelo es un proyecto independiente con 81 descargas y 1 like en el momento de la consulta.
+- No hay informacion sobre evaluaciones de seguridad, filtrado de contenido ni alineacion adicional.
 
 ## Enlaces
 
-- [Hugging Face - MLX 4-bit](https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5-MLX-4bit)
-- [Hugging Face - Modelo base (safetensors)](https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5)
-- [Hugging Face - Versión GGUF](https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5-GGUF)
+- Modelo en Hugging Face: https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5-MLX-4bit
+- Modelo base (precision completa): https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5
+- Variante GGUF: https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5-GGUF
+- Variante MLX 8-bit: https://huggingface.co/AnkitAI/Parable-Qwen3-4B-Claude-Fable-5-MLX-8bit
+- Dataset Glint-Research/Fable-5-traces: https://huggingface.co/datasets/Glint-Research/Fable-5-traces
+- Dataset Roman1111111/gpt5.5-terminal: https://huggingface.co/datasets/Roman1111111/gpt5.5-terminal
+- Repositorio de assets del proyecto: https://github.com/ankit-aglawe/parable-assets
+- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm

@@ -2,60 +2,66 @@
 
 ## Resumen
 
-hs-date-1 es un modelo compacto desarrollado por Hindsight AI (responsable del proyecto vectorize-io/hindsight) cuyo objetivo es identificar las expresiones temporales que aparecen en una pregunta en lenguaje natural y traducirlas a un codigo de significado intermedio. No genera fechas directamente: produce codigos como `week -1` o `2025-05 ; 2026-06`, que la libreria timmytime convierte en rangos de fechas mediante Python estandar, garantizando correccion en anos bisiestos, longitudes de mes e inicios de semana. Es un componente de infraestructura para el sistema de recuperacion (recall) de Hindsight, no un modelo de proposito general.
+hs-date-1 es un modelo especializado en la extraccion de expresiones temporales a partir de texto libre. Lo desarrolla Hindsight AI para su sistema de memoria y recuperacion de contexto Hindsight, y funciona a traves del paquete Python text2date. No es un modelo generativo de proposito general: es un parser semantico que recibe los bytes UTF-8 de una pregunta (hasta 256 bytes) y emite un codigo de significado corto (hasta 24 tokens) que despues se traduce a fechas concretas mediante logica en Python.
 
-Tecnicamente es un transformer encoder-decoder a nivel de byte, con solo 4,8 millones de parametros (4.831.499 exactos) y un fichero de 9,7 MB en FP16. La entrada son los bytes UTF-8 de la pregunta, hasta 256, y la salida es un codigo de hasta 24 tokens sobre un vocabulario de 1.271 palabras. Funciona en CPU con numpy puro, sin torch ni GPU, con una latencia de aproximadamente 1 ms por pregunta (p95 de 1,5 ms).
+La arquitectura es un transformer encoder-decoder a nivel de byte, con dos convoluciones de reduccion (4x), 6 capas de encoder, 1 capa de decoder, anchura 256 y 4 cabezas de atencion. Con 4,8 millones de parametros y un fichero de 9,7 MB en FP16, esta disenado para ejecutarse en CPU con numpy, sin torch ni GPU, a aproximadamente 1 ms por consulta.
 
-Su relevancia radica en que resuelve un problema clasico de los sistemas de recuperacion temporal (parsing de expresiones como "la semana pasada", "上上周" o "since March") con una precision muy superior a la de dateparser, la libreria de reglas que Hindsight utilizaba antes, y con una tasa de falsos positivos mucho menor. Cubre 16 idiomas y se distribuye con licencia MIT.
+Su relevancia practica esta en la precision: frente a dateparser (la libreria que usaba Hindsight anteriormente), el modelo pasa del 55,9% al 98,7% de exactitud en ingles y reduce drasticamente las fechas falsas positivas (del 24,4% al 1,1%). Cubre 16 idiomas y sabe distinguir cuando una pregunta no contiene ninguna referencia temporal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder a nivel de byte (parser semantico); 2 convoluciones (reducen 4x), 6 capas de encoder, 1 capa de decoder, 256 de ancho, 4 cabezas |
-| Parametros totales | 4.831.499 (4,8 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entrada de hasta 256 bytes UTF-8; salida de hasta 24 tokens |
-| Tipos de cuantizacion | No disponible (pesos en FP16; el checkpoint de entrenamiento se ofrece en FP32) |
-| Idiomas soportados | Ingles, chino simplificado y tradicional, espanol, aleman, arabe, japones, coreano, italiano, portugues, frances, vietnamita, indonesio, tailandes, hindi y ruso |
+| Arquitectura | Transformer encoder-decoder a nivel de byte (parser semantico), 2 convoluciones (4x), 6 capas de encoder, 1 capa de decoder, anchura 256, 4 cabezas |
+| Parametros totales | 4.831.499 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 bytes de entrada UTF-8; salida de hasta 24 tokens |
+| Tipos de cuantizacion | FP16 (pesos publicados); checkpoint FP32 disponible en `training/checkpoint.safetensors` |
+| Idiomas soportados | en, zh (simplificado y tradicional), es, de, ar, ja, ko, it, pt, fr, vi, id, th, hi, ru |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16 en `model.safetensors`; `training/checkpoint.safetensors` en FP32) |
+| Formato de pesos | safetensors (FP16) |
+| Vocabulario de salida | 1.271 palabras (`vocab.json`) |
+| Entrada | Bytes UTF-8 de la pregunta, hasta 256 |
+| Salida | Codigo de significado corto, hasta 24 tokens (p. ej. `week -1`, `last 6 month`, `2025-05 ; 2026-06`, `none`) |
+| Libreria | text2date |
+| Dataset de entrenamiento | hindsight-ai/hs-date-1-data (940k preguntas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder-decoder transformer a nivel de byte con un diseno muy comprimido: dos capas convolucionales que reducen la secuencia de entrada cuatro veces, seis capas de encoder y una sola capa de decoder, con dimension oculta de 256 y 4 cabezas de atencion. La entrada son los bytes UTF-8 crudos de la pregunta (hasta 256), lo que le permite procesar cualquier idioma sin tokenizador especifico; la salida es un codigo de significado corto (hasta 24 tokens) sobre un vocabulario de 1.271 palabras definido en `vocab.json`.
+El modelo es un encoder-decoder transformer que opera directamente sobre bytes UTF-8, sin tokenizador de subpalabras. Dos capas convolucionales reducen la secuencia a una cuarta parte antes de las 6 capas de encoder; una unica capa de decoder genera el codigo de significado con un vocabulario cerrado de 1.271 palabras. Esta restriccion del espacio de salida es clave: el modelo no escribe fechas, escribe codigos como `week -1` o `2025-05 ; 2026-06`, y es text2date quien los convierte a fechas con Python puro, garantizando el tratamiento correcto de anos bisiestos, longitud de meses e inicio de semana, y resolviendo expresiones relativas respecto al dia en que se formula la pregunta (parametro `anchor`).
 
-El entrenamiento se realizo sobre el dataset hindsight-ai/hs-date-1-data, con 940.000 preguntas en 16 idiomas generadas por un LLM (Gemma 4) y validadas convirtiendo cada codigo de vuelta a fechas, complementadas con preguntas de plantilla y ejemplos dificiles en los que el modelo fallaba. El proceso consistio en 20 pasadas desde cero, seguidas de ajustes finos cortos y una poda de unidades feed-forward no utilizadas. Un principio de diseno destacable es que todas las correcciones provienen de datos de entrenamiento, nunca de reglas anadidas al codigo. La separacion entre el parser (que produce el codigo) y la resolucion a fechas (que hace timmytime en Python) es la innovacion clave: delega la aritmetica de calendario a codigo determinista.
+El entrenamiento partio de preguntas generadas por un LLM en 16 idiomas (Gemma 4), cada una validada convirtiendo su codigo de vuelta a fechas, mas preguntas de plantilla y ejemplos dificiles en los que el modelo fallaba. Se realizaron 20 pasadas desde cero, seguidas de ajustes finos cortos y una poda de unidades feed-forward no utilizadas. Segun la model card, las correcciones se incorporan siempre via datos de entrenamiento, nunca mediante reglas en el codigo. El dataset completo consta de 940.000 preguntas.
 
 ## Capacidades
 
-- Extraccion de expresiones temporales en lenguaje natural: relativas ("last week", "hace dos meses"), absolutas ("since March", "el 3 del mes pasado") y combinaciones multiples en una misma pregunta.
-- Deteccion de ausencia de fecha: preguntas sin referencia temporal ("what is my wifi password", "install Office 2019") devuelven una lista vacia, evitando falsos positivos.
-- Soporte multilingue en 16 idiomas, incluyendo escrituras no latinas (chino, arabe, japones, coreano, tailandes, hindi, ruso).
-- Salida de codigos de significado interpretables y acotados (`week -1`, `last 6 month`, `2025-05 ; 2026-06`, `none`).
-- Resolucion dependiente del ancla temporal: el resultado se calcula respecto a la fecha en que se formula la pregunta y con zona horaria configurable.
-- Ejecucion en CPU pura con numpy, sin dependencias de torch, GPU ni red.
-- No soporta tool calling, function calling, agentes, vision ni audio; su alcance es exclusivamente el parsing temporal.
+- Extraccion de expresiones temporales en lenguaje natural: "last week", "上上周", "since March", "the 3rd of last month".
+- Deteccion de ausencia de fecha: preguntas como "install Office 2019" o "remind me what June said" devuelven `none` sin falsos positivos.
+- Cobertura multilingue en 16 idiomas, incluidos chino simplificado y tradicional, arabe, tailandes, hindi y ruso.
+- Soporte de rangos temporales compuestos y multiples (p. ej. `2025-05 ; 2026-06`).
+- Resolucion dependiente de la fecha de referencia (`anchor`) y de zona horaria (`tz`).
+- Ejecucion en CPU sin dependencias de red, torch ni GPU.
+- Integracion como componente de recuperacion en sistemas de memoria (Hindsight recall).
+- No soporta tool calling, agentes, vision ni generacion de texto libre; su alcance es exclusivamente el parsing temporal.
 
 ## Casos de uso
 
-- Recuperacion de memoria en asistentes personales: un asistente que almacena notas o conversaciones puede usar hs-date-1 para convertir "que decidi la semana pasada" en un rango concreto de fechas y filtrar los recuerdos correspondientes, con latencia de 1 ms en CPU.
-- Busqueda documental con filtros temporales: en un motor de busqueda sobre correos o documentos, el modelo traduce "facturas desde marzo" a un rango de fechas que se aplica como filtro en la consulta al indice, sin necesidad de GPU en el servidor.
-- Analitica de conversaciones y atencion al cliente: clasificar tickets o mensajes por el periodo al que se refieren ("el problema de la semana pasada") para agrupar incidencias por ventana temporal de forma automatica y multilingue.
-- Procesamiento por lotes de registros: al ejecutarse en CPU con numpy y ~1 ms por pregunta, permite anotar millones de consultas historicas con su referencia temporal en pipelines ETL sin coste de GPU.
-- Sistemas de recordatorios y agenda: interpretar "la reunion del 3 del mes pasado" o "上个月的会议" para localizar eventos en un calendario, con la aritmetica de fechas delegada a Python para evitar errores de calendario.
-- Agentes de recuperacion aumentada (RAG) con conciencia temporal: como componente previo al retrieval, desambigua consultas que dependen de la fecha de formulacion y mejora la precision del contexto recuperado.
-- Preprocesado multilingue en pipelines de NLP: normalizar expresiones temporales en 16 idiomas antes de pasarlas a un LLM mayor, reduciendo coste y errores de fechas en el modelo principal.
+- Recuperacion aumentada en asistentes de memoria: en un sistema tipo Hindsight, el modelo traduce "que decidi la semana pasada" a un rango de fechas concreto que se usa como filtro en la busqueda de recuerdos almacenados.
+- Busqueda documental con filtros temporales: en un motor de busqueda sobre correos o notas, hs-date-1 extrae el rango implicito en la consulta del usuario y lo aplica como metadato de filtrado, evitando que el usuario tenga que introducir fechas a mano.
+- Agentes conversacionales multi-turno: al resolver expresiones relativas ("el mes pasado", "hace tres dias") contra la fecha de la conversacion, permite mantener referencias temporales coherentes a lo largo de la sesion.
+- Analitica de logs y tickets: extraccion del periodo mencionado en descripciones de incidencias para acotar la ventana de busqueda en sistemas de observabilidad.
+- Procesamiento de encuestas y formularios en varios idiomas: normalizacion de respuestas de texto libre con referencias temporales a rangos de fecha estructurados, con soporte para 16 idiomas en un unico modelo de 9,7 MB.
+- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con numpy a ~1 ms por consulta, es viable en funciones serverless, dispositivos edge o pipelines de alto volumen donde cargar un LLM seria inviable.
+- Preprocesamiento en pipelines de LLM: usar hs-date-1 como etapa previa que resuelve la parte temporal de la consulta antes de pasarla a un modelo mayor, reduciendo errores de calculo de fechas.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluacion provienen de la model card: preguntas reservadas (unos 3.000 por idioma) y la comparacion con dateparser, la libreria de reglas usada previamente por Hindsight. "Exact" significa que todos los rangos de fecha son correctos; "false dates" indica que se detecto una fecha en una pregunta que no la contiene.
+Evaluacion sobre preguntas reservadas (unas 3.000 por idioma). **Exact** = todos los rangos de fecha correctos. **False dates** = fechas detectadas en preguntas que no contienen ninguna.
 
 | Idioma | dateparser exact | hs-date-1 exact | dateparser false dates | hs-date-1 false dates |
 |---|---|---|---|---|
 | Ingles | 55,9% | 98,7% | 24,4% | 1,1% |
 | Chino | 66,9% | 97,7% | 3,1% | 0,4% |
-| Chino tradicional | 63,4% | 96,9% | 1,8% | 0,6% |
+| Chino (tradicional) | 63,4% | 96,9% | 1,8% | 0,6% |
 | Espanol | 50,3% | 96,4% | 19,6% | 0,0% |
 | Aleman | 48,1% | 97,9% | 18,4% | 0,8% |
 | Arabe | 42,2% | 94,6% | 4,3% | 1,1% |
@@ -71,41 +77,42 @@ Los datos de evaluacion provienen de la model card: preguntas reservadas (unos 3
 | Ruso | 53,3% | 95,4% | 16,9% | 1,0% |
 | Tests propios de Hindsight (834) | 91,0% | 98,7% | 5,2% | 1,5% |
 
-En latencia, dateparser tarda entre 0,1 y 16 ms por pregunta (p95 hasta 57 ms), mientras que hs-date-1 tarda aproximadamente 1 ms (p95 de 1,5 ms). No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo no esta orientado a esas tareas.
+Latencia: dateparser entre 0,1 y 16 ms (p95 hasta 57 ms); hs-date-1 aproximadamente 1 ms (p95 1,5 ms).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB. El modelo se ejecuta en CPU con numpy; el fichero de pesos FP16 ocupa 9,7 MB.
-- GPU recomendadas: ninguna necesaria. No requiere CUDA ni torch.
-- Cabe en cualquier consumer GPU y, de hecho, en cualquier maquina con CPU moderna; el cuello de botella es la memoria RAM del proceso Python, insignificante para este tamano.
-- Opciones de despliegue: el paquete Python timmytime incluye los pesos y no descarga nada en tiempo de ejecucion. Tambien se puede cargar el `model.safetensors` de este repositorio con `Parser(hf_hub_download(...))`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: aproximadamente 1 ms por pregunta (p95 de 1,5 ms) en CPU, segun la model card.
+- VRAM: no requiere GPU; el modelo pesa 9,7 MB en FP16 y se ejecuta en CPU con numpy.
+- GPU recomendadas: ninguna necesaria. Funciona en cualquier CPU.
+- Cabe holgadamente en cualquier dispositivo consumer, incluidos moviles y entornos serverless.
+- Opciones de despliegue: paquete Python text2date (incluye los pesos embebidos, sin descarga en tiempo de ejecucion) o carga manual via `huggingface_hub` con la clase `Parser`.
+- Latencia: ~1 ms por consulta en CPU (p95 1,5 ms).
+- Throughput: no se han publicado cifras de throughput agregado en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Idiomas | Enfoque | Licencia |
-|---|---|---|---|---|---|
-| hs-date-1 | Transformer encoder-decoder a nivel de byte | 4,8 M | 16 | Codigo de significado + resolucion en Python | MIT |
-| dateparser | Libreria de reglas (sin red neuronal) | No aplica | Amplio, con reglas manuales | Reglas heuristicas y expresiones regulares | BSD (libreria de codigo abierto) |
-| LLM de proposito general (p. ej. Gemma 4) | LLM generativo | Miles de millones | Amplio | Extraccion de fechas via prompt | Segun el modelo |
+| Modelo | Tipo | Parametros | Idiomas | Exactitud (ingles) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hs-date-1 | Parser neuronal byte-level | 4,8M | 16 | 98,7% | MIT | Hugging Face, paquete text2date |
+| dateparser | Reglas heuristicas | no aplica | amplio | 55,9% | BSD-3 (segun proyecto) | PyPI |
+| LLM de proposito general | Generativo | miles de millones | amplio | no disponible | variable | APIs y pesos abiertos |
 
-La comparacion directa con dateparser es la mas relevante: hs-date-1 mejora la precision exacta entre 30 y 50 puntos porcentuales en la mayoria de idiomas y reduce los falsos positivos de forma drastica (por ejemplo, del 24,4% al 1,1% en ingles). Frente a delegar la tarea en un LLM generativo, hs-date-1 ofrece una latencia tres ordenes de magnitud menor, ejecucion sin GPU y un coste energetico minimo. No se dispone de comparaciones con otros parsers neuronales de fechas en la informacion proporcionada.
+Frente a dateparser, hs-date-1 mejora la exactitud en todos los idiomas evaluados y reduce en un orden de magnitud los falsos positivos temporales. Frente a usar un LLM generico para la misma tarea, el modelo especializado ofrece latencia de milisegundos, ejecucion local sin GPU y un espacio de salida cerrado que evita fechas inventadas, a costa de no cubrir capacidades generales.
 
 ## Limitaciones y advertencias
 
-- Solo maneja dias completos: "yesterday at 3pm" se resuelve como el dia de ayer, sin hora.
-- No reconoce festividades del calendario hindu (Diwali, Holi) ni eventos personales ("my birthday"), que devuelven ausencia de fecha.
-- Los idiomas fuera de los 16 entrenados no provocan errores (lee bytes crudos), pero no estan entrenados ni testados, por lo que su precision no esta garantizada.
-- La salida es un codigo de significado, no fechas; requiere la libreria timmytime para obtener los rangos finales, lo que anade una dependencia de despliegue.
-- La resolucion depende del ancla temporal y la zona horaria que se pasen explicitamente; un ancla incorrecta produce rangos incorrectos.
-- Riesgo de alucinacion bajo por diseno (detecta ausencia de fecha con alta tasa de acierto), pero no nulo: la model card reporta entre 0,0% y 1,6% de falsos positivos segun el idioma.
-- Licencia MIT: permite uso comercial sin restricciones, pero conviene verificar las condiciones del dataset de entrenamiento (hindsight-ai/hs-date-1-data) si se redistribuye.
-- Modelo con 0 descargas y 0 likes en Hugging Face en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
+- Solo resuelve dias completos: "yesterday at 3pm" devuelve el dia de ayer, sin la hora.
+- No reconoce festividades del calendario hindu (Diwali, Holi) ni eventos personales como "my birthday", que devuelven `none`.
+- Los idiomas fuera de los 16 entrenados no provocan errores (lee bytes crudos), pero no estan entrenados ni evaluados.
+- El modelo emite codigos de significado, no fechas; cualquier uso requiere el paquete text2date para la conversion final.
+- La resolucion de expresiones relativas depende de que se proporcione correctamente el parametro `anchor` y, cuando aplique, la zona horaria.
+- Riesgo de alucinacion acotado por el vocabulario cerrado de salida, pero pueden producirse codigos incorrectos en expresiones ambiguas o poco frecuentes.
+- No se han publicado analisis de sesgos en la informacion disponible.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero se recomienda revisar el texto completo de la licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hindsight-ai/hs-date-1
 - Dataset de entrenamiento: https://huggingface.co/datasets/hindsight-ai/hs-date-1-data
-- Repositorio de la libreria timmytime: https://github.com/vectorize-io/timmytime
-- Receta de entrenamiento: https://github.com/vectorize-io/timmytime/blob/main/TRAINING.md
+- Repositorio text2date: https://github.com/hindsightai/text2date
+- Receta de entrenamiento: https://github.com/hindsightai/text2date/blob/main/TRAINING.md
 - Proyecto Hindsight: https://github.com/vectorize-io/hindsight

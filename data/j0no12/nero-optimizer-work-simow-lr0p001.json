@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nerology/nero-optimizer-work-simow-lr0p001",
+  "renamed_at": "2026-12-06T08:33:46.241Z",
   "benchmarks": [],
   "sources": [
     {

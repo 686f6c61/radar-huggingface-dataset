@@ -2,114 +2,107 @@
 
 ## Resumen
 
-`Phoonnx/vits-st-simba-graphemes` es una voz de síntesis de voz (text-to-speech) en formato ONNX para la librería phoonnx, derivada del modelo `UBC-NLP/Simba-TTS-sot` entrenado por UBC-NLP. El modelo original es un VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) basado en la implementación de transformers, orientado al idioma sesoto meridional (código ISO `st`, también conocido como sotho del sur). La conversión a ONNX la firma TigreGotico Lda y no altera los pesos originales, sino que los empaqueta para inferencia ligera en CPU.
+vits-st-simba-graphemes es una voz de síntesis de voz (text-to-speech) para el idioma sesoto (código ISO `st`), empaquetada para la librería phoonnx. El modelo original, Simba-TTS-sot, fue entrenado por UBC-NLP y publicado en Hugging Face; TigreGotico Lda lo convirtió a formato ONNX sin alterar los pesos y lo publica bajo el identificador Phoonnx/vits-st-simba-graphemes. Resuelve la necesidad de disponer de una voz TTS ligera y ejecutable en CPU para una lengua de bajos recursos, algo poco habitual en el ecosistema open source.
 
-El modelo resuelve la necesidad de disponibilidad de TTS para una lengua de bajos recursos como el sesoto, con un pipeline de extremo a extremo que lee directamente los grafemas del texto sin fonemizador intermedio. Con un tamaño de repositorio de 0,2 GB y grafos de 114,3 MB en fp32 y 38,5 MB en int8, está pensado para despliegues en entornos con recursos limitados, como asistentes de voz locales (OVOS/Mycroft) o sistemas embebidos.
+La arquitectura es VITS en su variante para transformers, con entrada directa de grafemas (sin fonemizador) y una frecuencia de muestreo de 16 kHz. El repositorio ocupa 0,2 GB e incluye tanto el grafo fp32 (114,3 MB) como una copia int8 (38,5 MB) generada con cuantización dinámica de onnxruntime. Es un modelo mono-hablante, sin control de prosodia explícito ni etiquetas de estilo.
 
-Es relevante ahora porque el ecosistema phoonnx está construyendo un catálogo de voces ONNX portables y porque el modelo base de UBC-NLP forma parte de los esfuerzos de la comunidad por extender la cobertura TTS a lenguas africanas. La contrapartida importante es que la licencia original deriva de MMS-TTS (CC BY-NC 4.0), por lo que el uso comercial de esta voz no está permitido pese a que el repo declare CC BY 4.0.
+Su relevancia actual es doble: por un lado, cubre el sesoto en un ecosistema TTS dominado por inglés y grandes lenguas europeas; por otro, su formato ONNX y su reducido consumo de memoria (335,8 MB de RSS en fp32) lo hacen apto para despliegues en dispositivos modestos. La contrapartida es una licencia efectivamente no comercial, derivada del modelo base MMS-TTS de Meta, y un control de calidad interno que reporta fallos de tokenización en parte de los textos de prueba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (implementación transformers), exportado a ONNX |
+| Arquitectura | VITS (variante transformers) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada por grafemas, sin ventana declarada) |
-| Tipos de cuantizacion | fp32 e int8 (quantize_dynamic con QInt8, onnxruntime 1.32.0) |
-| Idiomas soportados | sesoto meridional (`st`) |
-| Licencia | CC BY 4.0 declarada en el repo; uso comercial no permitido por herencia de MMS-TTS (CC BY-NC 4.0) |
+| Longitud de contexto | no disponible (TTS por frase; sin ventana de contexto declarada) |
+| Tipos de cuantizacion | fp32 y int8 (cuantización dinámica con onnxruntime 1.32.0, pesos QInt8) |
+| Idiomas soportados | sesoto (`st`) |
+| Licencia | CC BY 4.0 en el repositorio, pero uso comercial no permitido por herencia de MMS-TTS (CC BY-NC 4.0) |
 | Formato de pesos | ONNX (`.onnx` fp32 e `_int8.onnx`) |
-| Frecuencia de muestreo | 16000 Hz |
-| Numero de hablantes | 1 |
-| Entrada de texto | Caracteres (grafemas), sin fonemizador |
-| Puntuacion | No registrada en la config; phoonnx la elimina antes de sintetizar |
-| Tamano del repositorio | 0,2 GB |
-| Tamano del grafo | 114,3 MB (fp32) / 38,5 MB (int8) |
-| Pico de RSS | 335,8 MB (fp32) / 269,1 MB (int8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS, un modelo generativo de extremo a extremo que combina un encoder de texto, un predictor de duraciones, un normalizing flow y un decodificador basado en HiFi-GAN, entrenado con pérdidas adversariales y de reconstrucción. En esta variante, la entrada es directamente la secuencia de caracteres del texto (grafemas), sin fonemizador ni lexicon, lo que simplifica el pipeline pero limita la generalización a la ortografía vista en entrenamiento.
+El modelo sigue la arquitectura VITS, un sistema TTS de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial durante el entrenamiento. En esta variante para transformers, la entrada es directamente la secuencia de caracteres (grafemas) del texto, sin fonemizador intermedio: el modelo aprende la correspondencia entre grafemas y audio de forma implícita. La salida es audio mono a 16 kHz.
 
-El modelo original fue entrenado por UBC-NLP sobre el dataset `UBC-NLP/SimbaBench`, y según la model card upstream deriva de un ajuste fino de MMS-TTS (`facebook/mms-tts`). No se especifican en la información disponible el número de horas de audio, la composición exacta del corpus ni si se aplicaron técnicas de aumento de datos o regularización adicional. La conversión a ONNX realizada por TigreGotico no modifica los pesos; las copias int8 se generan con `onnxruntime.quantization.quantize_dynamic` y se validan con una puerta de calidad que comprueba que el audio sea finito, no silencioso y que su duración esté entre 0,8 y 1,25 veces la del fp32.
+El entrenamiento lo realizó UBC-NLP sobre el conjunto de datos SimbaBench, orientado a lenguas africanas. El modelo original (Simba-TTS-sot) parte de un ajuste fino de MMS-TTS de Meta (facebook/mms-tts). No se dispone en la información proporcionada del número de tokens, horas de audio, composición exacta del dataset ni del uso de RLHF o DPO; en TTS estos términos rara vez aplican y habitualmente se emplean pérdidas adversariales y de reconstrucción. La conversión a ONNX no modifica los pesos; solo cambia el formato de serialización y añade la variante cuantizada.
 
 ## Capacidades
 
-- Síntesis de voz mono-hablante en sesoto meridional a partir de texto plano.
-- Entrada directa por grafemas, sin necesidad de fonemizador ni diccionario de pronunciación.
-- Inferencia en CPU con ONNX Runtime, sin dependencia de GPU.
-- Exportación fp32 e int8 para equilibrar calidad y latencia.
-- Integración con phoonnx y con el plugin `ovos-tts-plugin-phoonnx` para asistentes OVOS/Mycroft.
-- No soporta tool calling, function calling ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No soporta visión, audio de entrada ni modo de pensamiento.
-- Capacidad multilingüe limitada a un único idioma (`st`).
-- Eliminación automática de puntuación por parte de phoonnx antes de la síntesis.
+- Síntesis de voz mono-hablante en sesoto a partir de texto en grafemas.
+- Lectura directa de caracteres sin fonemización previa, lo que simplifica el pipeline de inferencia.
+- Generación de audio a 16 kHz en formato WAV mediante la API de phoonnx.
+- Ejecución en CPU: el modelo está pensado para inferencia sin GPU, con un RTF de 0,108 en fp32 sobre un AMD Ryzen 5 7600.
+- Integración con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- No dispone de control de estilo, emoción, velocidad ni hablante; es una voz única y fija.
+- No soporta otros idiomas distintos del sesoto.
 
 ## Casos de uso
 
-- Asistentes de voz locales en sesoto: integración como motor TTS en OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`, con la voz seleccionada en `mycroft.conf`; el bajo consumo de memoria (269,1 MB de pico en int8) permite ejecutarlo en dispositivos de gama baja.
-- Lectura de contenidos en kiosco o señalización digital: síntesis de avisos y textos cortos en sesoto para pantallas informativas o altavoces en espacios públicos, aprovechando el RTF de 0,108 en fp32 sobre CPU de escritorio.
-- Accesibilidad para personas con discapacidad visual: lectura de documentos y interfaces en sesoto en aplicaciones de escritorio o móviles, con la variante int8 para reducir el tamaño del binario embebido (38,5 MB).
-- Pre-procesado de datasets de voz: generación de audio sintético en sesoto para aumento de datos en tareas de ASR o para pruebas de pipelines de audio antes de contar con grabaciones humanas.
-- Prototipado de aplicaciones de voz sin GPU: al ejecutarse en CPU con ONNX Runtime, permite validar productos de voz en sesoto en portátiles y servidores sin acelerador, con un throughput de 10,0 a 12,7 caracteres por segundo en fp32.
-- Investigación en TTS de bajos recursos: servir como línea base reproducible para comparar con otros sistemas TTS en sesoto, dado que el modelo es pequeño y la inferencia es determinista y barata.
-- Integración en sistemas de mensajería o IVR offline: síntesis de respuestas pregrabadas dinámicamente en sesoto en entornos sin conectividad, gracias al tamaño reducido del grafo int8.
+- Accesibilidad para hablantes de sesoto: convertir texto escrito (noticias, documentos, interfaces) en audio para personas con discapacidad visual o dificultades lectoras, aprovechando que el modelo funciona en CPU y no requiere infraestructura GPU.
+- Asistentes de voz locales en OVOS: integrar la voz mediante `ovos-tts-plugin-phoonnx` en un asistente doméstico que responda en sesoto, con latencia baja gracias al RTF de 0,108 en fp32.
+- Lectura de contenidos educativos: generar audiolibros o materiales de aprendizaje en sesoto para escuelas y plataformas de e-learning, dado el bajo coste de inferencia y el tamaño reducido del grafo (114,3 MB en fp32).
+- Sistemas de anuncios públicos: síntesis de mensajes en estaciones, transporte o servicios municipales en regiones donde se habla sesoto, desplegando el modelo en hardware de bajo consumo.
+- Prototipado de aplicaciones de voz para lenguas de bajos recursos: servir como base para experimentos de TTS en sesoto dentro de proyectos de investigación, con la posibilidad de comparar fp32 e int8 y medir el impacto de la cuantización.
+- Integración en pipelines de preprocesado de datos: generar audio sintético en sesoto para aumentar datasets de ASR o de traducción de voz, siempre que el uso sea no comercial.
+- Demos y pruebas de concepto de TTS multilingüe: incorporar la voz a un catálogo de phoonnx que cubra varias lenguas y evaluar la calidad subjetiva frente a otras voces del mismo framework.
 
 ## Benchmarks y rendimiento
 
-La model card no publica métricas de calidad perceptual (MOS, CMOS) ni comparaciones con otros sistemas TTS. Sí incluye una tabla de QA técnica medida sobre AMD Ryzen 5 7600 de 6 núcleos:
+La model card incluye métricas internas de control de calidad medidas sobre un AMD Ryzen 5 7600 de 6 núcleos, con 4 hilos y mediana de 3 ejecuciones. No son benchmarks estándar de TTS (MOS, WER) sino pruebas de integridad y velocidad.
 
 | Metrica | fp32 | int8 |
 |---|---|---|
-| Resultado QA | pass | pass |
+| Resultado del id check | falla | falla (hereda el fallo de fp32) |
 | Caracteres por segundo | 10,0 a 12,7 | no disponible |
-| Ratio de longitud int8/fp32 | no aplica | 0,93 a 1,05 |
+| Longitud int8 / fp32 | no aplica | 0,93 a 1,05 |
 | Tamano del grafo | 114,3 MB | 38,5 MB |
-| Pico de RSS | 335,8 MB | 269,1 MB |
+| RSS pico | 335,8 MB | 269,1 MB |
 | RTF (mediana de 3, 4 hilos) | 0,108 | 0,353 |
 
-El método de QA no emplea ASR: solo comprueba longitud y silencio sobre tres frases de FLORES-200 devtest. No se han publicado resultados de benchmarks de calidad de voz en la información disponible.
+El id check compara los identificadores de token que phoonnx entrega al modelo con los del tokenizer de transformers del repositorio upstream, sobre 7 textos de FLORES-200. Falla en 3 de 7 textos por tres motivos documentados: un `;` dentro de una frase divide la llamada en dos (scriptconv PR 293); en textos que empiezan por `h` el tokenizer genera un espacio en blanco menos porque su token de padding es `h`; y un guion dentro de una palabra llega al modelo como espacio (scriptconv PR 292). Además, phoonnx elimina un apóstrofo al inicio de palabra (por ejemplo en `'Mè`) que el tokenizer conserva. La cuantización int8 multiplica por más de tres el RTF (0,353 frente a 0,108), por lo que fp32 es la opción recomendada si la latencia importa.
+
+No se han publicado resultados de benchmarks estandar (MOS, WER, MCD) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU con ONNX Runtime.
-- RAM: pico de 335,8 MB en fp32 y 269,1 MB en int8.
-- GPU recomendadas: no aplica; no se documenta soporte GPU.
-- Compatibilidad con GPU de consumo: irrelevante para este modelo, ya que está diseñado para CPU.
-- Despliegue: ONNX Runtime a través de phoonnx (`pip install --pre phoonnx`) o del plugin `ovos-tts-plugin-phoonnx` en OVOS/Mycroft.
-- Latencia: RTF de 0,108 en fp32 con 4 hilos sobre Ryzen 5 7600; RTF de 0,353 en int8 sobre el mismo hardware, es decir, el int8 es aproximadamente 3,3 veces más lento en este equipo pese a ocupar menos memoria.
-- Throughput: 10,0 a 12,7 caracteres por segundo en fp32.
-- Almacenamiento: 114,3 MB (fp32) o 38,5 MB (int8) por grafo; el repositorio completo ocupa 0,2 GB.
+- VRAM estimada para inferencia: no aplica, el modelo se ejecuta en CPU. En GPU, el grafo fp32 ocupa 114,3 MB y el int8 38,5 MB, por lo que cabría en cualquier GPU con más de 1 GB de memoria.
+- GPU recomendadas: no son necesarias; cualquier GPU moderna (RTX 4090, A100, H100) podría ejecutarlo, pero el diseño está orientado a CPU.
+- Cabe en cualquier ordenador de consumo: el RSS pico medido es de 335,8 MB en fp32 y 269,1 MB en int8, sobre un AMD Ryzen 5 7600.
+- Opciones de despliegue: phoonnx (librería nativa), onnxruntime directamente y el plugin `ovos-tts-plugin-phoonnx` para OVOS. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: RTF de 0,108 en fp32 y 0,353 en int8 con 4 hilos, es decir, el modelo tarda entre una décima y un tercio del tiempo de audio generado. El rendimiento en fp32 es claramente superior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Phoonnx/vits-st-simba-graphemes | VITS (ONNX) | st | no disponible | no aplica | CC BY 4.0 declarada; uso comercial restringido por MMS-TTS (CC BY-NC 4.0) | ONNX fp32/int8 |
-| UBC-NLP/Simba-TTS-sot | VITS (transformers) | st | no disponible | no aplica | CC BY 4.0 (upstream) | safetensors/transformers |
-| facebook/mms-tts (familia) | VITS | multilingüe (incluye st) | no disponible | no aplica | CC BY-NC 4.0 | varios |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Phoonnx/vits-st-simba-graphemes | no disponible | no aplica | sesoto | CC BY 4.0 con restricción no comercial heredada | ONNX |
+| UBC-NLP/Simba-TTS-sot (upstream) | no disponible | no aplica | sesoto | CC BY 4.0 con restricción no comercial heredada | pesos originales (transformers) |
+| facebook/mms-tts (base de MMS) | no disponible | no aplica | más de 1000 lenguas | CC BY-NC 4.0 | varios |
+| VITS estándar (p. ej. voces de Coqui TTS) | no disponible | no aplica | según entrenamiento | varía (a menudo MPL 2.0 o CC) | varios |
 
-La comparación con otros sistemas TTS en sesoto (por ejemplo, modelos comerciales o de otras familias) no está disponible en la información proporcionada. La diferencia principal frente al modelo upstream es el formato (ONNX frente a transformers) y la cuantización int8, que reducen el tamaño y permiten inferencia en CPU con phoonnx.
+La comparación más directa es con el modelo upstream Simba-TTS-sot, del que este repositorio es una conversión a ONNX: misma calidad de pesos, distinto formato y con una copia int8 adicional. Frente a MMS-TTS, este modelo es un ajuste fino específico para sesoto, lo que debería mejorar la pronunciación en esa lengua a costa de perder cobertura multilingüe. Frente a voces VITS de Coqui TTS, la diferencia principal es la licencia: muchas voces de Coqui permiten uso comercial, mientras que esta no.
 
 ## Limitaciones y advertencias
 
-- Uso comercial no permitido: aunque el repo declara CC BY 4.0, el modelo upstream deriva de `facebook/mms-tts`, que es CC BY-NC 4.0; la model card indica explícitamente que el uso comercial de esta voz no está autorizado.
-- Cobertura de un solo idioma (`st`) y un solo hablante; no es un modelo multilingüe.
-- Entrada por grafemas sin fonemizador: la pronunciación depende de la ortografía vista en entrenamiento y puede fallar con palabras fuera de distribución, préstamos o nombres propios.
-- La puntuación no está registrada en la config y phoonnx la elimina antes de sintetizar; no se puede controlar el fraseo mediante signos.
-- Calidad perceptual no documentada: no hay MOS ni comparaciones subjetivas publicadas.
-- La validación de calidad se limita a comprobaciones de longitud y silencio sin ASR, sobre tres frases de FLORES-200 devtest; es una garantía débil.
-- El int8, aunque reduce memoria y tamaño, es más lento que el fp32 en el hardware medido (RTF 0,353 frente a 0,108).
-- Riesgo de alucinación acústica (audio ininteligible o artefactos) en textos largos o con caracteres no vistos, sin mecanismo de detección integrado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- La licencia CC BY 4.0 exige atribución a UBC-NLP al usar la voz.
+- Uso comercial no permitido: aunque el repositorio declara CC BY 4.0, el modelo deriva de MMS-TTS de Meta, que es CC BY-NC 4.0, por lo que la model card indica explícitamente que esta voz no es para uso comercial.
+- Fallos de tokenización documentados: el id check falla en 3 de 7 textos de prueba por el tratamiento de `;`, `h` inicial, guiones internos y apóstrofos iniciales. Esto puede producir pronunciaciones incorrectas en frases con esos patrones.
+- Sin fonemizador: al leer grafemas directamente, la pronunciación depende de la ortografía del texto de entrada y puede degradarse con abreviaturas, números o signos no vistos en entrenamiento.
+- Modelo mono-hablante y sin control de estilo: no permite cambiar voz, emoción, velocidad ni entonación.
+- Cobertura lingüística limitada al sesoto; no es multilingüe.
+- Riesgo de alucinación acústica: como todo TTS generativo, puede producir artefactos, ruidos o silencios anómalos en entradas fuera de distribución. La model card reporta comprobaciones de longitud y silencio, pero no una evaluación perceptual con MOS.
+- La cuantización int8 degrada la latencia (RTF 0,353 frente a 0,108) aunque reduce el tamaño; conviene validar la calidad del audio int8 antes de usarlo en producción.
+- No hay información sobre sesgos demográficos o dialectales del corpus SimbaBench; la calidad puede variar según la variedad de sesoto del texto.
+- La licencia exige atribución a UBC-NLP al usar la voz.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-st-simba-graphemes
+- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/vits-st-simba-graphemes
 - Modelo upstream: https://huggingface.co/UBC-NLP/Simba-TTS-sot
 - Dataset de entrenamiento: https://huggingface.co/datasets/UBC-NLP/SimbaBench
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Sitio de TigreGotico: https://tigregotico.pt
-- Modelo base de MMS-TTS: https://huggingface.co/facebook/mms-tts
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- TigreGotico: https://tigregotico.pt
+- Pull request de scriptconv sobre el tratamiento de `;`: https://github.com/TigreGotico/scriptconv/pull/293
+- Pull request de scriptconv sobre guiones internos: https://github.com/TigreGotico/scriptconv/pull/292
+- Modelo base MMS-TTS de Meta: https://huggingface.co/facebook/mms-tts

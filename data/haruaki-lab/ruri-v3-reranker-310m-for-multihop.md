@@ -2,103 +2,94 @@
 
 ## Resumen
 
-Ruri-v3-reranker-310m-for-multihop es un modelo de reordenamiento (reranker) de tipo cross-encoder especializado en recuperación multi-hop para RAG en japonés. Lo desarrolla el usuario haruaki-lab como parte de un curso final sobre LLM (tag `llm-course-final-2026`) y parte del modelo base `cl-nagoya/ruri-v3-reranker-310m`, al que se le aplica un ajuste fino completo en BF16 para adaptarlo a un esquema de dos pasadas de recuperación: una primera pasada para preguntas iniciales y una segunda para consultas de seguimiento.
+Ruri-v3-reranker-310m-for-multihop es un modelo de reordenación (reranker) de tipo cross-encoder en japonés, desarrollado por haruaki-lab como un ajuste fino del modelo cl-nagoya/ruri-v3-reranker-310m. Resuelve un problema concreto: la reordenación de candidatos en pipelines de RAG multi-hop (recuperación en dos pasadas) sobre corpus en japonés, donde los rerankers genéricos pierden precisión al tener que identificar evidencias puente entre documentos. El modelo se ha entrenado específicamente para puntuar pares consulta-pasaje tanto en la primera búsqueda (Pass-1) como en las búsquedas adicionales (Pass-2).
 
-El modelo resuelve un problema concreto: en preguntas que requieren encadenar varios saltos de razonamiento (multi-hop QA) sobre Wikipedia en japonés, un reranker estándar de una sola pasada no captura bien la relación entre la consulta de seguimiento y los fragmentos puente. Esta adaptación entrena explícitamente sobre grupos de pares puntuados de ambas pasadas, con minería de negativos duros y filtrado de falsos negativos.
+Arquitectónicamente es un ModernBERT de 315 millones de parámetros con licencia Apache 2.0, pensado para clasificación de pares y con una ventana de entrada de 512 tokens. Su relevancia actual radica en que mejora la precisión top-1 de validación del modelo base del 0,677 al 0,754 (+7,7 puntos) y el MRR de 0,7531 a 0,8045, sin añadir coste de inferencia respecto al modelo original. Forma parte de un sistema de cuatro modelos ligeros que alcanzó 0,84385 en la tabla pública del reto (301 preguntas).
 
-Con 315.203.329 parámetros y arquitectura ModernBERT, se posiciona como un componente ligero dentro de un pipeline RAG más amplio (que incluye generadores Q2 y Answerer de fases previas). Su relevancia actual radica en que demuestra mejoras medibles en validación (top-1 accuracy de 0,677 a 0,754, MRR de 0,75308 a 0,80454) sobre un conjunto de 1.000 grupos, manteniendo licencia Apache-2.0 y compatibilidad con text-embeddings-inference.
+El modelo está pensado para integrarse en pipelines de recuperación aumentada en producción, especialmente cuando el corpus es japonés y las preguntas requieren razonamiento sobre múltiples documentos. No es un modelo generativo: solo produce una puntuación de relevancia por par consulta-pasaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (cross-encoder para text-classification) |
+| Arquitectura | ModernBERT, cross-encoder (clasificación de secuencias) |
 | Parametros totales | 315.203.329 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 0,6 GB) |
-| Idiomas soportados | japones (ja) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (max_length de entrada) |
+| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; al ser safetensors bf16 es convertible a GGUF/ONNX por herramientas externas) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en ModernBERT que recibe un par (consulta, fragmento) y produce una puntuación de relevancia para reordenar candidatos. Se parte de `cl-nagoya/ruri-v3-reranker-310m` (revisión `2c23c61a90583f0348880a2ffb2d7fd29e2d14f1`) y se realiza un ajuste fino completo en BF16 con `lr=2e-5`, seleccionando el mejor checkpoint en el paso 2.750 de 6.235.
+El modelo es un cross-encoder basado en ModernBERT que recibe un par formado por la consulta y un pasaje con el formato `título del artículo\ncuerpo del chunk`, con truncación a 512 tokens, y devuelve una puntuación de relevancia en la primera dimensión del logit. Mantiene exactamente la misma estructura y formato de entrada que el modelo base cl-nagoya/ruri-v3-reranker-310m, por lo que es sustituible sin cambios en el código de inferencia.
 
-Los datos de entrenamiento se construyen con splits de 49.876 grupos de entrenamiento y 1.000 de validación (34.306 de pass-1 y 15.570 de pass-2, totalizando 1.114.760 pares puntuados), con solapamiento cero de artículos, fragmentos y preguntas respecto al split de evaluación de 1.200 consultas. Se aplica minería de negativos duros y filtrado de falsos negativos latentes: 174.393 falsos negativos eliminados mediante puntuación de dos profesores (`0.55 * z(Ruri) + 0.45 * z(BGE)`) más coincidencia de texto de respuesta y entidad puente. La función de pérdida combina Listwise InfoNCE compuesta con Pairwise MarginMSE (`alpha_mse=0.5`, `teacher_scale=2.0`). Los pools de recuperación derivan de fragmentos de Wikipedia japonesa (CC BY-SA 4.0), y los generadores sintéticos de QA se entrenaron con JaQuAD (CC BY-SA 3.0) y JSQuAD/JGLUE (CC BY-SA 4.0); JEMHopQA (CC BY-SA 4.0) se usó solo para calibrar el umbral de perplejidad (`p95=264.93`) en el filtrado multi-hop sintético, sin añadir muestras a entrenamiento.
+El ajuste fino se realizó sobre 49.876 grupos de entrenamiento (34.306 de primera búsqueda y 15.570 de segunda búsqueda), lo que suma 1.114.760 pares, con un conjunto de validación de 1.000 grupos sin solapamiento con el conjunto de evaluación. La función de pérdida combina Listwise InfoNCE (τ=1,0) con 0,5 × Pairwise MarginMSE, usando como objetivo una destilación suave mutua desde un ensemble de dos profesores (0,55 × z_ruri + 0,45 × z_bge, teacher_scale=2,0). Se aplicó un filtrado de falsos negativos que eliminó 174.393 pares del pool de negativos. Hiperparámetros: bfloat16, lr=2,0e-5, best_step=2.750 de 6.235, max_length=512.
 
 ## Capacidades
 
-- Reordenamiento de candidatos en recuperación de información (cross-encoder) para consultas en japonés.
-- Recuperación multi-hop en dos pasadas: pass-1 para la pregunta inicial y pass-2 para consultas de seguimiento derivadas.
-- Puntuación de relevancia consulta-fragmento orientada a preguntas con entidad puente y respuesta encadenada.
-- Integración en pipelines RAG con generadores Q2 y Answerer (fases previas del mismo proyecto).
-- Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- Clasificación de texto (pipeline `text-classification`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-step autónomo: no disponible (el multi-hop se resuelve a nivel de pipeline, no dentro del modelo).
-- Capacidades multilingües: limitadas al japonés según la model card.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Puntuación de relevancia consulta-pasaje en japonés mediante cross-encoder.
+- Reordenación de candidatos en primera pasada (Pass-1) de recuperación híbrida (BM25 + dense).
+- Reordenación de candidatos en pasadas adicionales (Pass-2) para preguntas multi-hop.
+- Manejo de evidencia puente entre documentos, incluyendo comparaciones y vocabulario específico japonés.
+- Integración con formatos de entrada que incluyen título de artículo y cuerpo del chunk.
+- Compatible con text-embeddings-inference y endpoints de Hugging Face.
+- No soporta generación de texto, tool calling, agentes ni multimodalidad.
 
 ## Casos de uso
 
-- RAG multi-hop sobre Wikipedia japonesa: el reranker reordena los fragmentos recuperados en pass-1 y pass-2, permitiendo encadenar entidades puente entre saltos; está entrenado específicamente para este escenario con 1.114.760 pares puntuados.
-- Sistemas de pregunta-respuesta documental en japonés: se usa como segunda etapa tras un retriever denso o léxico para elevar la precisión del fragmento principal (Primary Chunk Acc 0,7558 en la evaluación end-to-end reportada).
-- Asistentes de investigación con consultas de seguimiento: al soportar pass-2 sobre consultas derivadas, encaja en flujos conversacionales donde el usuario refina la pregunta y se necesita reordenar nuevos candidatos con contexto del salto anterior.
-- Búsqueda empresarial interna en corpus japoneses: el modelo puede reordenar fragmentos de documentación interna siempre que se disponga de un retriever previo y se acepte el dominio de entrenamiento (Wikipedia); requiere validación en el dominio propio.
-- Evaluación y benchmarking de pipelines RAG: sirve como componente de referencia en experimentos con `rag_eval_1200`, dado que el autor publica métricas EM, Char-F1, Primary Chunk Acc y Supporting Chunk Hit.
-- Despliegue ligero en infraestructura modesta: con 315 millones de parámetros y pesos safetensors de 0,6 GB, es viable servirlo con text-embeddings-inference en una GPU de gama media, aunque no se publican cifras de latencia ni throughput.
+- Reordenación en RAG sobre Wikipedia japonesa: el modelo puntúa los 100 candidatos recuperados por RRF híbrido y selecciona los más relevantes antes de pasarlos al generador, mejorando la precisión top-1 en 7,7 puntos respecto al base.
+- Sistemas de pregunta-respuesta multi-hop en japonés: para preguntas que requieren combinar dos o más documentos, el modelo reordena también los candidatos de la segunda pasada de búsqueda, donde los rerankers genéricos suelen fallar.
+- Atención al cliente sobre base documental japonesa: se puede usar como etapa de filtrado entre la recuperación y el LLM generador para reducir contexto irrelevante y alucinaciones.
+- Búsqueda empresarial interna en japonés: reordenación de resultados de motores híbridos (BM25 + embeddings) con coste de inferencia nulo respecto al modelo base, lo que permite desplegarlo en GPUs modestas.
+- Construcción de pipelines de evaluación de recuperación: sirve como componente de referencia para medir mejoras de reordenación en conjuntos de validación con grupos etiquetados.
+- Investigación en destilación de rerankers: el modelo documenta una receta reproducible de destilación suave con ensemble de profesores y filtrado de falsos negativos, útil como base para experimentos en otros idiomas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| val_top1_acc (1.000 grupos, antes -> despues) | 0,677 -> 0,754 |
-| val_mrr (1.000 grupos, antes -> despues) | 0,75308 -> 0,80454 |
-| Overall EM (rag_eval_1200, pipeline completo) | 0,7783 |
-| Overall Char-F1 (rag_eval_1200, pipeline completo) | 0,8416 |
-| Primary Chunk Acc | 0,7558 |
-| Supporting Chunk Hit | 0,7750 |
+| Modelo | val_top1_acc | val_mrr | val_loss |
+|---|---|---|---|
+| Base cl-nagoya/ruri-v3-reranker-310m | 0,677 | 0,7531 | 12,236 |
+| Fine-tuned Ruri (step 2.750) | 0,754 (+7,7 pt) | 0,8045 (+0,0515) | 1,930 |
 
-Las métricas end-to-end corresponden al pipeline completo con Phase 6 P3 Q2 + Dual-LTR + P1 Answerer sobre `rag_eval_1200`, no al reranker de forma aislada. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Impacto en pipeline completo (301 preguntas, tabla pública): línea base 0,70930; RL intermedio 0,73256; configuración final con este reranker 0,84385. No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 315 millones de parámetros en BF16 los pesos ocupan aproximadamente 0,63 GB, por lo que la VRAM necesaria es moderada (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: plausible por tamaño (315 M de parámetros), pero el autor no lo documenta.
-- Opciones de despliegue: text-embeddings-inference (tag oficial), transformers; otras opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas para este modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: aproximadamente 0,6 GB en bfloat16 (315 M de parámetros); alrededor de 0,3 GB en cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor reporta inferencia en T4 sin sobrecoste respecto al modelo base.
+- Cabe en GPU de consumo: sí, en GTX 1650, RTX 3050, RTX 4060 y superiores.
+- Opciones de despliegue: transformers, text-embeddings-inference, endpoints de Hugging Face; conversión a ONNX o GGUF posible con herramientas externas.
+- Latencia y throughput: no disponible de forma numérica; el autor indica que el incremento de tiempo de inferencia en T4 es de +0 segundos respecto al modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| haruaki-lab/ruri-v3-reranker-310m-for-multihop | 315.203.329 | no disponible | Cross-encoder ModernBERT, multi-hop japonés en dos pasadas | Apache-2.0 | Hugging Face |
-| cl-nagoya/ruri-v3-reranker-310m (base) | no disponible en la informacion | no disponible | Cross-encoder ModernBERT, reranker general japonés | Apache-2.0 | Hugging Face |
-| BGE (profesor auxiliar citado en el entrenamiento) | no disponible | no disponible | Modelo de embeddings usado como segundo profesor en el filtrado | no disponible | no disponible |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| haruaki-lab/ruri-v3-reranker-310m-for-multihop | 315 M | 512 | Cross-encoder japonés multi-hop | Apache 2.0 | Hugging Face |
+| cl-nagoya/ruri-v3-reranker-310m (base) | 315 M | 512 | Cross-encoder japonés general | Apache 2.0 | Hugging Face |
+| haruaki-lab/bge-reranker-v2-m3-for-multihop | no disponible | no disponible | Cross-encoder multilingüe multi-hop | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo está entrenado y etiquetado exclusivamente para japonés; su rendimiento fuera de ese idioma no está documentado.
-- Dominio: los datos de entrenamiento derivan de Wikipedia japonesa; el comportamiento en dominios especializados (legal, médico, técnico) no está validado.
-- Las métricas end-to-end (EM 0,7783, Char-F1 0,8416) corresponden al pipeline completo, no al reranker aislado; no deben atribuirse solo a este modelo.
-- Riesgo de alucinación: como componente de puntuación no genera texto, pero un reordenamiento erróneo puede propagar fragmentos irrelevantes al generador y favorecer respuestas incorrectas.
-- Sesgos: no se documentan análisis de sesgo; al derivar de Wikipedia pueden heredarse sesgos de cobertura y sesgos editoriales del corpus.
-- Licencia Apache-2.0 para el modelo, pero los datasets subyacentes tienen licencias CC BY-SA (4.0, 3.0) que pueden imponer obligaciones de atribución y compartir-igual si se redistribuyen datos derivados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un artefacto de curso, sin validación externa ni mantenimiento conocido.
-- No se documentan longitud de contexto, cuantizaciones soportadas ni requisitos de hardware; conviene verificar la configuración del tokenizador y la ventana máxima antes de producción.
-- El tag de librería indica `transformers`, pero el pipeline es `text-classification`; la integración como reranker requiere envolver la puntuación de pares manualmente.
+- Solo soporta japonés; su rendimiento en otros idiomas no está documentado.
+- Es un modelo de puntuación, no generativo: no produce respuestas, solo relevancia.
+- Ventana de entrada limitada a 512 tokens; pasajes más largos se truncan.
+- Sesgos: no se documentan análisis de sesgo; el entrenamiento usa Wikipedia, JaQuAD y JSQuAD, con los sesgos propios de esas fuentes.
+- Riesgo de alucinación: no aplica directamente al no generar texto, pero una mala reordenación puede degradar la calidad del pipeline completo.
+- Licencia Apache 2.0 permite uso comercial, pero los datasets de entrenamiento tienen licencias CC BY-SA (3.0 y 4.0) que conviene revisar según el uso previsto.
+- El modelo está especializado en el pipeline de cuatro modelos del autor; su comportamiento fuera de ese contexto (por ejemplo, con formatos de entrada distintos) no está validado.
+- No se han publicado resultados en benchmarks estándar ni evaluaciones independientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/haruaki-lab/ruri-v3-reranker-310m-for-multihop
+- Modelo en Hugging Face: https://huggingface.co/haruaki-lab/ruri-v3-reranker-310m-for-multihop
 - Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m
-- Dataset de competición (Wikipedia japonesa, CC BY-SA 4.0): https://huggingface.co/datasets/bumbuboon/llm-course-final-2026
+- Reranker complementario: https://huggingface.co/haruaki-lab/bge-reranker-v2-m3-for-multihop
+- Generador de consultas Pass-2: https://huggingface.co/haruaki-lab/qwen3.5-0.8b-rag-q2-generator
+- Modelo de respuesta: https://huggingface.co/haruaki-lab/qwen3.5-0.8b-rag-answerer
+- Dataset de corpus: https://huggingface.co/datasets/bumbuboon/llm-course-final-2026
 - JaQuAD: https://github.com/SkelterLabsInc/JaQuAD
-- JSQuAD (JGLUE): https://github.com/yahoojapan/JGLUE
+- JGLUE (JSQuAD): https://github.com/yahoojapan/JGLUE
 - JEMHopQA: https://github.com/aiishoya/JEMHopQA
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Licencia CC BY-SA 3.0: https://creativecommons.org/licenses/by-sa/3.0/

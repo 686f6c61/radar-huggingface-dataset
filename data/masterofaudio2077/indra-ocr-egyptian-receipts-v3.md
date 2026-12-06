@@ -2,55 +2,56 @@
 
 ## Resumen
 
-indra-ocr-egyptian-receipts-v3 es un ajuste fino (fine-tune) del modelo de OCR `datalab-to/indra-ocr`, especializado en el reconocimiento de líneas de texto en recibos egipcios con contenido mixto árabe/inglés. Lo desarrolla el usuario de Hugging Face `masterofaudio2077` y se publica bajo una licencia modificada de OpenRAIL-M. El modelo resuelve un problema concreto: los reconocedores de líneas del pipeline original de indra-ocr tienen un rendimiento pobre sobre texto árabe de recibos (CER de línea de 0,3291 en el reconocedor RTL), y este ajuste lo reduce a 0,0716.
+indra-ocr-egyptian-receipts-v3 es un ajuste fino del modelo de reconocimiento óptico de caracteres (OCR) datalab-to/indra-ocr, especializado en la lectura de recibos y tickets de compra egipcios con texto mixto árabe-inglés. Lo desarrolla el usuario masterofaudio2077 y resuelve un problema concreto: los modelos OCR genéricos rinden mal sobre documentos comerciales egipcios, con tipografías degradadas, columnas numéricas y escritura árabe de derecha a izquierda mezclada con importes en caracteres latinos.
 
-Técnicamente es un modelo pequeño: 1.250.566 parámetros totales en formato safetensors, con un repositorio de 0,1 GB. No es un transformer generativo, sino una red de reconocimiento de líneas con decodificación CTC, empaquetada como parte de un pipeline OCR completo (detector + enrutador de escritura + reconocedores). Se distribuye en dos formatos: un directorio ONNX listo para usar como reemplazo directo del pipeline original de indra-ocr, y pesos PyTorch en safetensors bajo el subdirectorio `pytorch/`.
+El modelo base indra-ocr se distribuye únicamente como grafos ONNX sin código de entrenamiento público. El autor reconstruyó en PyTorch los reconocedores de línea (`rec.onnx` para latín, `rec_rtl.onnx` para árabe/hebreo) y el enrutador de escritura (`script.onnx`), verificó la réplica capa por capa contra los grafos ONNX originales (desviación máxima de ~5e-05), los ajustó con CTC sobre un dataset sintético y volvió a escribir los pesos en los grafos ONNX originales. El resultado es un directorio de modelo intercambiable (drop-in) para el pipeline indra-ocr sin modificar.
 
-Su relevancia radica en que demuestra una estrategia de ajuste fino sin código de entrenamiento público: como indra-ocr solo publica pesos ONNX, el autor reconstruyó la arquitectura en PyTorch verificándola capa a capa contra los grafos ONNX (desviación máxima de ~5e-05), la entrenó y volvió a escribir los pesos en los grafos ONNX originales. El resultado es un modelo que se integra sin modificar el pipeline existente.
+El modelo es muy pequeño (1.250.566 parámetros, repo de 0,1 GB) y está pensado para inferencia en el borde (edge AI), lo que lo hace desplegable en dispositivos de bajos recursos. La relevancia actual radica en la mejora sustancial del CER en la rama árabe (de 0,3291 a 0,0716 en línea) manteniendo la compatibilidad total con el pipeline original.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Red de reconocimiento de líneas con decodificación CTC (reconstruida en PyTorch desde grafos ONNX) |
+| Arquitectura | Red neuronal convolucional recurrente (CNN + CTC) para reconocimiento de líneas de texto; pipeline OCR con detector, enrutador de escritura y reconocedores |
 | Parámetros totales | 1.250.566 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa recortes de línea de imagen, no secuencias de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | ar (árabe), en (inglés) |
-| Licencia | modified-openrail-m (la model card declara también apache-2.0; ver limitaciones) |
-| Formato de pesos | ONNX (directorio de modelo drop-in) y safetensors (pesos PyTorch en `pytorch/`) |
+| Longitud de contexto | no disponible (procesa recortes de línea de altura fija y anchura variable, ejemplo de 256 px) |
+| Tipos de cuantización | no disponible (se distribuyen pesos ONNX y safetensors en precisión original) |
+| Idiomas soportados | árabe (ar), inglés (en) |
+| Licencia | modified-openrail-m (la model card declara también apache-2.0 en el frontmatter; discrepancia a verificar) |
+| Formato de pesos | ONNX (grafo completo drop-in en la raíz) y safetensors (pesos PyTorch en `pytorch/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres piezas dentro del pipeline de indra-ocr: dos reconocedores de líneas (`rec.onnx` para escritura latina y `rec_rtl.onnx` para árabe/hebreo) y un enrutador de escritura (`script.onnx`). Los reconocedores son redes convolucionales con salida CTC; el enrutador es un clasificador que decide a qué reconocedor enviar cada línea. El ajuste fino se aplicó sobre los reconocedores y el enrutador, dejando intacta la cola de decodificación CTC fusionada del grafo ONNX original.
+El modelo es un reconocedor de líneas de texto basado en CTC con una cola de decodificación CTC fusionada que se mantiene intacta respecto al modelo base. El pipeline completo consta de un detector de cajas de texto, un enrutador de escritura (`script.onnx`) que decide si una línea va al reconocedor latino (`rec.onnx`) o al árabe/hebreo (`rec_rtl.onnx`), y los reconocedores propiamente dichos. La entrada de cada reconocedor es un recorte de línea en escala de grises con forma `[B, 1, H, W]`.
 
-El entrenamiento se realizó sobre el dataset sintético `masterofaudio2077/egyptian-receipts-ocr` (recibos egipcios árabes/ingleses). Los reconocedores se entrenaron con pérdida CTC, optimizador Lion con learning rate pequeño, BatchNorm congelado, aumento de datos, guarda de divergencia y un esquema de learning rate warmup → constante → decaimiento lineal. El enrutador se entrenó con entropía cruzada sobre objetivos derivados del texto. La innovación técnica destacable es la reconstrucción fiel del grafo en PyTorch para permitir el ajuste fino cuando no se publica código de entrenamiento, y la posterior reinserción de pesos en los grafos ONNX originales para mantener la compatibilidad drop-in.
+El ajuste fino se realizó sobre el dataset sintético `masterofaudio2077/egyptian-receipts-ocr` (recibos egipcios sintéticos en árabe e inglés). Los reconocedores se entrenaron con pérdida CTC, optimizador Lion con learning rate pequeño, BatchNorm congelado, aumento de datos, guarda de divergencia y un schedule de warmup → constante → decaimiento lineal. El enrutador se entrenó con entropía cruzada sobre objetivos derivados del texto. La innovación técnica destacable es la reconstrucción verificada del grafo en PyTorch y la reinserción de los pesos ajustados en los grafos ONNX originales, lo que permite usar el modelo como reemplazo directo sin tocar el pipeline.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) a nivel de línea sobre recortes de imagen en escala de grises.
-- Reconocimiento de texto árabe e inglés, incluido texto mixto en la misma línea o documento.
-- Enrutamiento automático de escritura: clasifica cada línea como latina o árabe/hebrea para dirigirla al reconocedor adecuado.
-- Salida de texto de página completa con cajas delimitadoras y puntuaciones de confianza por línea.
-- Decodificación CTC codiciosa (greedy) con vocabulario específico por reconocedor.
-- Integración directa en el pipeline `indra-ocr` sin modificar el código del pipeline.
-- Ejecución en CPU o GPU mediante ONNX Runtime.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto libre: es un modelo discriminativo de OCR.
+- Reconocimiento OCR de líneas de texto en árabe e inglés sobre imágenes de recibos y tickets.
+- Detección y ordenación de líneas de texto en página completa mediante el pipeline indra-ocr.
+- Enrutamiento automático de escritura: distingue líneas árabes de latinas para enviarlas al reconocedor adecuado (mejora del 73,4 % al 98,6 % de acierto en líneas árabes).
+- Lectura de importes numéricos y columnas de totales, descuentos, impuestos y servicio.
+- Inferencia en el borde (edge AI) gracias a su tamaño reducido.
+- Salida con cajas delimitadoras (`box`), confianza (`conf`) y texto por línea.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de visión general, audio o thinking mode: no disponible (es un OCR especializado, no un modelo multimodal general).
 
 ## Casos de uso
 
-- Digitalización de recibos de comercio egipcio: el modelo extrae líneas de texto de tickets de compra con contenido árabe e inglés mezclado, reduciendo el CER de página de 0,3855 a 0,3282 en el conjunto de test, lo que lo hace adecuado para pipelines de contabilidad automatizada.
-- Extracción de importes y datos fiscales: al mejorar el reconocimiento de líneas como "الإجمالي قبل الضريبة" o "ضريبة القيمة المضافة", permite alimentar sistemas de extracción de entidades (NER) sobre recibos con mayor fiabilidad.
-- Procesamiento por lotes de archivos históricos de recibos: con 1,25 M de parámetros y pesos ONNX de 0,1 GB, se puede desplegar en servidores modestos o incluso en CPU para procesar grandes volúmenes sin GPU.
-- Integración en aplicaciones móviles o de escritorio: el tamaño reducido y el formato ONNX permiten ejecutar el reconocedor embebido en dispositivos con recursos limitados para escanear recibos en el punto de venta.
-- Sustitución drop-in en pipelines existentes de indra-ocr: cualquier sistema que ya use `datalab-to/indra-ocr` puede apuntar al directorio de este modelo y obtener mejores resultados en recibos egipcios sin cambiar código.
-- Investigación en ajuste fino de modelos OCR sin código de entrenamiento: sirve como referencia metodológica para reconstruir arquitecturas desde grafos ONNX y reinyectar pesos ajustados.
-- Validación de calidad en sistemas de facturación: el modelo devuelve confianza por línea, lo que permite marcar líneas dudosas para revisión humana en flujos de aprobación de gastos.
+- Digitalización de tickets de restaurante egipcios: el modelo lee nombres de platos en árabe y totales en inglés, adecuado por su ajuste específico sobre recibos egipcios y su manejo de texto mixto.
+- Automatización contable de gastos: extracción de importes, impuestos y descuentos de recibos para sistemas de contabilidad, aprovechando la lectura exacta de columnas numéricas observada en las muestras.
+- Procesamiento en dispositivos de borde: al tener 1,25 M de parámetros y 0,1 GB, puede ejecutarse en terminales punto de venta o móviles sin GPU dedicada.
+- Integración en pipelines OCR existentes: al ser un directorio drop-in para indra-ocr, se sustituye el modelo sin cambiar el código de integración.
+- Extracción de datos de facturas de comercio minorista en Egipto: lectura de líneas de artículos y precios para sistemas de gestión de inventario.
+- Preprocesado para motores de búsqueda o archivo documental: conversión de fotografías de recibos a texto indexable, incluyendo fotos reales de teléfono (el autor reporta resultados sobre una foto real).
+- Validación de calidad de OCR en producción: uso del CER por línea y por página para monitorizar la degradación del reconocimiento sobre dominios concretos.
 
 ## Benchmarks y rendimiento
 
-CER (tasa de error de caracteres), menor es mejor. CER de línea sobre recortes del split de validación; CER de página sobre recibos completos a través del pipeline completo.
+CER (tasa de error de caracteres), menor es mejor. CER de línea sobre recortes de validación; CER de página sobre recibos completos a través del pipeline.
 
 | Reconocedor | CER de línea base | CER de línea ajustado |
 |---|---|---|
@@ -67,7 +68,7 @@ CER (tasa de error de caracteres), menor es mejor. CER de línea sobre recortes 
 | Ajustado | 0,3282 (mediana 0,2950) |
 | Mejora | 0,0573 |
 
-Sobre 150 recibos de test: mejoraron 134, empeoraron 12, sin cambios 4. Tasa de coincidencia exacta: 0,00 % → 0,00 %.
+Sobre 150 recibos de test: mejoró 134, empeoró 12, sin cambios 4; tasa de coincidencia exacta 0,00 % → 0,00 %.
 
 | CER de página del lado del reconocedor (cajas GT, validación) | CER de página | CER de línea |
 |---|---|---|
@@ -75,40 +76,43 @@ Sobre 150 recibos de test: mejoraron 134, empeoraron 12, sin cambios 4. Tasa de 
 | Solo enrutador (superpuesto: script) | 0,4229 | 0,4208 |
 | Ajustado (superpuesto: script, rec_rtl) | 0,2704 | 0,2161 |
 
-Enrutador de escritura: las líneas con letras árabes se envían a `rtl` en un 73,4 % (stock) frente a un 98,6 % (ajustado) en validación.
+Enrutador de escritura: líneas con letras árabes enviadas a `rtl` 73,4 % (stock) → 98,6 % (ajustado), sobre líneas de validación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 1,25 M de parámetros y pesos ONNX de 0,1 GB, cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU mediante ONNX Runtime. Cualquier GPU (RTX 4090, A100, H100) ejecutará la inferencia con latencia despreciable, pero no es necesario.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos 1 GB de memoria, e incluso en entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime (formato principal), pipeline `indra-ocr` con `indra_ocr.load(path=...)`, y PyTorch para los reconocedores aislados mediante `build_from_onnx` y safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: mínima; con 1,25 M de parámetros el modelo cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, iGPU y GPUs de gama baja (GTX 1050, RTX 3050) y en dispositivos de borde.
+- Cabe en cualquier GPU consumer; también en Raspberry Pi y móviles mediante ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (formato principal), pipeline `indra-ocr` en Python, PyTorch para los pesos safetensors.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| indra-ocr-egyptian-receipts-v3 | 1.250.566 | no disponible | ar, en | modified-openrail-m | ONNX, safetensors |
-| datalab-to/indra-ocr (base) | no disponible | no disponible | no disponible | no disponible | ONNX |
-| Alternativas OCR de línea (p. ej. Tesseract, PaddleOCR) | no disponible | no disponible | múltiples | varía | varios |
+| indra-ocr-egyptian-receipts-v3 | 1,25 M | no disponible | ar, en | modified-openrail-m | Hugging Face |
+| datalab-to/indra-ocr (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Tesseract OCR | no disponible | no disponible | multilingüe | Apache 2.0 | open source |
+| PaddleOCR | no disponible | no disponible | multilingüe | Apache 2.0 | open source |
 
-El modelo base `datalab-to/indra-ocr` es la referencia directa: este ajuste mejora su CER de página en test de 0,3855 a 0,3282 y su CER de línea RTL de 0,3291 a 0,0716, manteniendo compatibilidad total con el pipeline. No se dispone de datos comparativos con otros sistemas OCR en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con Tesseract o PaddleOCR en la información proporcionada; la comparación se limita a la del modelo base indra-ocr, donde el ajuste mejora el CER de página de 0,3855 a 0,3282 en test.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en recibos egipcios; su rendimiento fuera de ese dominio (otros países, otros tipos de documento, otras tipografías) no está validado y probablemente degrade.
-- La tasa de coincidencia exacta en test es del 0,00 %, es decir, ninguna página se transcribe íntegramente sin errores; sigue siendo necesario un paso de validación o corrección posterior.
-- Sobre 150 recibos de test, 12 empeoraron respecto al modelo base, lo que indica que la mejora no es uniforme.
-- El modelo solo cubre árabe e inglés; no soporta otros idiomas.
-- La licencia es ambigua: los tags y la model card declaran `apache-2.0`, pero el campo de licencia indica `modified-openrail-m`. Antes de uso comercial debe verificarse la licencia efectiva y sus restricciones de uso.
-- El autor no publica código de entrenamiento del pipeline original; la reproducibilidad depende de la reconstrucción en PyTorch incluida, cuya fidelidad se verificó con una desviación máxima de ~5e-05 frente al grafo ONNX.
-- Riesgo de alucinación en OCR: el modelo puede generar caracteres plausibles pero incorrectos (por ejemplo, dígitos en números de factura o importes), como se observa en los ejemplos de la model card donde el número de registro fiscal difiere del real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente del rendimiento declarado.
-- No se han publicado datos de latencia ni throughput, lo que dificulta estimar costes de despliegue en producción.
+- El ajuste se realizó sobre datos sintéticos de recibos egipcios; el rendimiento sobre documentos reales de otros dominios o países puede degradarse.
+- La tasa de coincidencia exacta se mantiene en 0,00 %, por lo que ninguna página de test se transcribe perfectamente; el modelo comete errores residuales.
+- En la muestra de foto real el modelo añade marcas espurias (por ejemplo, `٠` tras nombres de artículos y una línea falsa `ل ١`), lo que indica ruido en la salida.
+- El CER de página en la foto real es alto (0,779 base vs 0,743 ajustado) porque las columnas del recibo se dividen en muchas líneas; el modelo no resuelve bien la estructura tabular.
+- Sesgos conocidos: no disponibles explícitamente; al entrenarse con datos sintéticos egipcios puede tener sesgo hacia ese formato y tipografía.
+- Riesgo de alucinación en OCR: puede generar caracteres o líneas que no existen en la imagen, como muestran las marcas espurias.
+- Limitación de idioma: solo árabe e inglés; no cubre otras escrituras.
+- Discrepancia de licencia: el frontmatter declara apache-2.0 y la licencia indicada es modified-openrail-m; debe verificarse antes de uso comercial.
+- El modelo base no publica código de entrenamiento; la réplica en PyTorch es una reconstrucción verificada, no el código original, lo que puede introducir diferencias sutiles.
+- Es un OCR especializado, no un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/masterofaudio2077/indra-ocr-egyptian-receipts-v3
 - Modelo base: https://huggingface.co/datalab-to/indra-ocr
-- Dataset de entrenamiento: https://huggingface.co/datasets/masterofaudio2077/egyptian-receipts-ocr
+- Dataset: https://huggingface.co/datasets/masterofaudio2077/egyptian-receipts-ocr
+- Notebook de tutorial (Kaggle): https://www.kaggle.com/code/yassienwasfy/receipts-arabic-egy-ocr-running-on-edge-ai

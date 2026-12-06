@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "veripazari/kanarya-2b",
+  "slug": "veripazari-kanarya-2b",
+  "author": "veripazari",
+  "url": "https://huggingface.co/veripazari/kanarya-2b",
+  "created_at": "2026-12-06T09:47:54.000Z",
+  "updated_at": "2026-12-06T10:05:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "jax",
+    "safetensors",
+    "gptj",
+    "text-generation",
+    "tr",
+    "dataset:oscar",
+    "dataset:mc4",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2055676928,
+  "parameters_human": "2.06B",
+  "storage_bytes": 12334174810,
+  "storage_human": "12.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

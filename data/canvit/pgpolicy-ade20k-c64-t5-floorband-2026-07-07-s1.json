@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 85,
+  "downloads_30d": 84,
   "trending_score": 0,
   "parameters": 5543447,
   "parameters_human": "5.5M",
@@ -48,5 +48,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to make a mobile check deposit - Capital One",
+      "url": "https://www.capitalone.com/learn-grow/money-management/mobile-check-deposit/?msockid=0c202a69dc67629a3eaf324edd5963a4",
+      "snippet": "Oct 21, 2026 · Find out how to make a mobile bank deposit using your smartphone, from taking photos to confirming your check …Read more"
+    },
+    {
+      "title": "How to Make Mobile Check Deposits at Different Banks - NerdWallet",
+      "url": "https://www.nerdwallet.com/banking/learn/how-to-make-mobile-check-deposits?msockid=0c202a69dc67629a3eaf324edd5963a4",
+      "snippet": "Jul 28, 2026 · Many banks require specific wording for mobile check deposits. Here's how to endorse checks at different institutions."
+    }
+  ]
 }

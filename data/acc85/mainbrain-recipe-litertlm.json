@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "acc85/mainbrain-recipe-litertlm",
+  "slug": "acc85-mainbrain-recipe-litertlm",
+  "author": "acc85",
+  "url": "https://huggingface.co/acc85/mainbrain-recipe-litertlm",
+  "created_at": "2026-12-04T03:16:40.000Z",
+  "updated_at": "2026-12-05T20:56:56.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "litert-lm",
+  "languages": [],
+  "tags": [
+    "litert-lm",
+    "safetensors",
+    "dataset:acc85/mainbrain-recipe-dataset",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 8,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 82031484063,
+  "storage_human": "82.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B, google/gemma-4-E2B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Easy Chili Recipe - The Cozy Cook",
+      "url": "https://thecozycook.com/easy-chili-recipe/",
+      "snippet": "Mar 9, 2022 · This Easy Chili Recipe is loaded with seasoned ground beef, beans, bell peppers, and tomatoes in a thick, rich, and …Read more"
+    },
+    {
+      "title": "Easy Chili Recipe - Southern Living",
+      "url": "https://www.southernliving.com/recipes/easy-chili",
+      "snippet": "Sep 21, 2026 · This easy chili recipe is hands down the best around. Get out your slow cooker, and make this chili when it’s cold and …Read more"
+    },
+    {
+      "title": "Simple Slow Cooker Chili Recipe (No Beans) | Lemons & Zest",
+      "url": "https://lemonsandzest.com/slow-cooker-chili-recipe-no-beans/",
+      "snippet": "Feb 23, 2025 · This simple hearty Slow Cooker Chili without Beans is a favorite for the family who just doesn't love beans in their …Read more"
+    },
+    {
+      "title": "Easy Crockpot Chili Recipe – Hearty, Flavorful, and Simple to Make",
+      "url": "https://irisrecipes.com/easy-crockpot-chili/",
+      "snippet": "Feb 17, 2025 · This easy crockpot chili is packed with bold flavors, tender beef, and hearty beans. A perfect slow cooker meal for …Read more"
+    },
+    {
+      "title": "Easy Crockpot Chili Recipe - Savory Nothings",
+      "url": "https://www.savorynothings.com/healthy-slow-cooker-chili/",
+      "snippet": "Jan 11, 2025 · This Crockpot Ground Beef Chili is hands-down the best chili recipe you’ll ever make – bold claim, but trust me, it …Read more"
+    }
+  ]
+}

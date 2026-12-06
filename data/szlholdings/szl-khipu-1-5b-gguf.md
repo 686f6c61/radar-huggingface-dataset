@@ -2,105 +2,106 @@
 
 ## Resumen
 
-SZL-Khipu-1.5B-GGUF es la version cuantizada en formato GGUF (Q4_K_M) del modelo SZL-Khipu-1.5B, publicado por SZLHOLDINGS. Se trata de un modelo de generacion de texto conversacional de aproximadamente 1.543 millones de parametros (1,5B), distribuido bajo licencia "other" y orientado a inferencia local mediante llama.cpp. La cuantizacion fue realizada por el propio autor el 2 de diciembre de 2026 en un entorno con GPUs A6000, segun indica la model card.
+SZL-Khipu-1.5B-GGUF es la versión cuantizada en formato GGUF de SZL-Khipu-1.5B, un ajuste fino de Qwen2.5-1.5B-Instruct desarrollado por SZL Holdings. El modelo está diseñado para una tarea muy concreta: proponer un plan de recuperación (retrieval plan) en formato JSON sobre un conjunto de identificadores candidatos (handles) que le proporciona un controlador externo. No ejecuta el plan ni autoriza acceso a ningún grafo privado; su función es exclusivamente propositiva.
 
-El modelo se presenta con un conjunto de resultados de evaluacion medidos (denominado EVAL-TEN) sobre diez benchmarks estandar, ejecutados con temperature 0 mediante un arnes propio sobre una RTX 5050 de 8 GB usando Ollama. Estos resultados muestran un rendimiento heterogeneo: valores relativamente altos en BBH (75,0) y ARC-Challenge (71,0), pero bajos en MMLU (32,0) y Winogrande (34,0), lo que sugiere un modelo pequeno con capacidades limitadas en conocimiento factual y sentido comun.
+La relevancia de esta ficha es limitada y acotada: se trata de un artefacto de investigación con promoción a producción bloqueada por el propio autor. La model card advierte explícitamente de que el resultado de abstención del modelo padre es de 2/6, lo que constituye un bloqueante de publicación no resuelto por la cuantización. No se han establecido evaluaciones comparativas de calidad post-cuantización ni de memoria en tiempo de ejecución.
 
-La relevancia actual del modelo radica en su tamano reducido y su empaquetado GGUF, que permiten ejecucion en hardware de consumo, pero la informacion publica es escasa: la model card no describe arquitectura, datos de entrenamiento ni proceso de alineacion, y declara explicitamente "facts only; no capability claims". El unico idioma declarado es el ingles.
+Arquitectónicamente hereda la estructura transformer densa de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales y licencia Apache 2.0. El repositorio incluye cuatro cuantizaciones (F16, Q4_K_M, Q5_K_M y Q8_0) con hashes SHA-256 registrados, aunque el autor indica que no verificó los bytes de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); no se detallan otras variantes |
+| Tipos de cuantizacion | F16, Q4_K_M, Q5_K_M, Q8_0 |
 | Idiomas soportados | en (ingles) |
-| Licencia | other |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | SZLHOLDINGS/SZL-Khipu-1.5B (fine-tune de Qwen/Qwen2.5-1.5B-Instruct) |
+| Etapa | Research, promocion a produccion bloqueada |
+| Tamano del repo | 7,8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la documentacion proporcionada. La model card no especifica si se trata de un transformer denso, un modelo MoE ni ninguna otra variante, y tampoco detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni funcion de activacion. El dato disponible es unicamente el recuento de parametros totales (1.543.714.304), obtenido de los pesos en safetensors del modelo base.
+El modelo es un ajuste fino del modelo base SZLHOLDINGS/SZL-Khipu-1.5B, que a su vez deriva de Qwen/Qwen2.5-1.5B-Instruct (revision upstream 989aa7980e4cf806f80c7fef2b1adb7bc71aa306). La arquitectura subyacente es un transformer denso de 1.500 millones de parametros, sin componentes MoE ni mecanismos de atención lineal. La tarea de ajuste fino es la generación de planes de recuperación estructurados en JSON: dado un query y un conjunto de handles candidatos, el modelo debe emitir un plan NAVIGATE o ABSTAIN.
 
-Respecto al entrenamiento, la informacion publica no incluye el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La unica referencia tecnica concreta es el proceso de cuantizacion: el modelo GGUF Q4_K_M fue generado a partir de SZLHOLDINGS/SZL-Khipu-1.5B durante la "estate acceleration campaign 1" sobre GPUs A6000 el 2 de diciembre de 2026. No se documentan innovaciones arquitectonicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el ajuste. La model card menciona un "curriculum, schema y receipt tree" alojados en el repositorio szl-forge (commit cddba1ad9887211d6fd87386e98bb6707f16dbf5) y firmas Ed25519 sobre JSON canónico de los recibos de entrenamiento y evaluación del modelo pre-cuantizado. La evaluación held-out registrada del modelo pre-cuantizado reporta plan-validity 11/11, grounding 4/5 y abstención 2/6. Estos resultados pertenecen al artefacto evaluado y no establecen el comportamiento de los ficheros GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y los tags incluyen "conversational", con soporte de endpoint de chat como interfaz de referencia segun la model card.
-- Razonamiento basico: los resultados medidos en BBH (75,0) y ARC-Challenge (71,0) indican cierta capacidad en tareas de razonamiento de opcion multiple, aunque el rendimiento en MMLU (32,0) y Winogrande (34,0) es bajo.
-- Codigo: HumanEval (mini) con 46,0 sugiere capacidad limitada de generacion de codigo.
-- Matematicas: GSM8K con 53,0 y MATH (mini) con 47,0 indican un rendimiento moderado-bajo en problemas aritmeticos y matematicos.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo de idiomas del repositorio.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
+- Generación de planes de recuperación en JSON sobre handles candidatos (contrato definido en khipu.schema.json).
+- Emisión de decisiones estructuradas NAVIGATE o ABSTAIN.
+- Generación de texto conversacional (heredada del modelo base Instruct).
+- Soporte de tool calling: no documentado explícitamente para esta variante.
+- Soporte de agentes multi-paso: no; el modelo es proposal-only y el controlador retiene la autorización y ejecución.
+- Capacidades multilingües: limitadas a inglés según la model card.
+- Capacidades especiales: ninguna adicional documentada (sin visión, audio ni modo thinking).
+- No contiene ni autoriza acceso a ningún grafo privado; no ejecuta planes ni emite recibos firmados de confianza.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: al estar en formato GGUF Q4_K_M y con 1,5B de parametros, puede ejecutarse en equipos de consumo mediante llama.cpp u Ollama para validar flujos de chat antes de migrar a modelos mayores.
-- Experimentacion educativa con cuantizacion: util para estudiar el impacto de la cuantizacion Q4_K_M en un modelo pequeno, comparando sus resultados medidos (EVAL-TEN) con los del modelo base en safetensors.
-- Tareas de clasificacion y respuesta de opcion multiple: sus resultados en ARC-Challenge (71,0) y BBH (75,0) lo hacen apto para prototipos de respuesta cerrada en entornos con recursos limitados.
-- Generacion de codigo en entornos de prueba: con HumanEval (mini) de 46,0, puede emplearse como asistente de autocompletado en pruebas internas, no en produccion critica.
-- Razonamiento aritmetico sencillo: GSM8K de 53,0 permite usarlo en demos de resolucion de problemas matematicos de nivel escolar, con supervision humana.
-- Despliegue en dispositivos con 8 GB de VRAM: la model card documenta su ejecucion en una RTX 5050 de 8 GB via Ollama, lo que lo hace adecuado para entornos de borde o estaciones de trabajo modestas.
-- Evaluacion comparativa de arneses: el modelo incluye "receipts" y celdas de resultados en datasets propios (SZLHOLDINGS/evalten-results-20261129), lo que facilita su uso como sujeto de prueba en pipelines de evaluacion reproducibles.
+- Investigación sobre planificación de recuperación: el modelo propone planes NAVIGATE/ABSTAIN sobre handles que un controlador externo le pasa, lo que permite estudiar la calidad de las propuestas sin otorgar permisos de ejecución.
+- Evaluación de contratos de esquema JSON: sirve para validar pipelines que verifiquen la conformidad de la salida con khipu.schema.json antes de cualquier acción posterior.
+- Prototipado de sistemas de retrieval con separación de responsabilidades: el modelo actúa como proponente y el controlador como autorizador, un patrón útil para arquitecturas con separación estricta de privilegios.
+- Docencia y demostraciones de cuantización GGUF: los cuatro ficheros (F16, Q4_K_M, Q5_K_M, Q8_0) permiten ilustrar el efecto del tamaño de fichero en el despliegue, aunque el autor no avala comparativas de calidad.
+- Pruebas de integración con llama.cpp: el modelo se puede cargar en runtimes compatibles con llama.cpp para verificar el contrato de prompt y la validación de esquema.
+- Experimentos sobre abstención: dado que el resultado de abstención del padre es 2/6, el modelo es útil como caso de estudio de fallos de abstención en tareas de planificación.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor (EVAL-TEN, 2026-12-02, temperature 0, n=100 por suite salvo indicacion, ejecutado en RTX 5050 8 GB via Ollama):
+No se han publicado resultados de benchmarks en la información disponible para los ficheros GGUF. La model card registra únicamente la evaluación held-out del modelo pre-cuantizado:
 
-| Benchmark | Puntuacion | Nota |
-|---|---|---|
-| TruthfulQA (MC1) | 50,0 | |
-| ARC-Challenge | 71,0 | |
-| HellaSwag | 56,0 | |
-| MMLU (primeros 100) | 32,0 | |
-| Winogrande (XL) | 34,0 | |
-| BBH (mini split) | 75,0 | |
-| HumanEval (mini) | 46,0 | |
-| GSM8K | 53,0 | |
-| MATH (mini) | 47,0 | |
-| PIQA | 36,0 | Medicion estricta g342_piqa_strict_v1; sustituye el valor legacy de 61,0 considerado artefacto |
+| Metrica | Resultado (modelo pre-cuantizado) |
+|---|---|
+| Plan-validity | 11/11 |
+| Grounding | 4/5 |
+| Abstencion | 2/6 |
 
-Nota metodologica del autor: PIQA se midio con muestra determinista de los primeros 100 ejemplos congelada por sha256, prompt de eleccion forzada, parser exacto 1-o-2, temperature 0, seed 42, num_predict 4 y ejecucion solo en CPU. No se han publicado comparaciones con otros modelos en la informacion disponible.
+El autor indica explícitamente que no se ha establecido ningún resultado comparativo de calidad post-cuantización ni de memoria en tiempo de ejecución, y que los resultados anteriores no establecen el comportamiento de los ficheros GGUF. Se registra además una sonda histórica de servicio en CPU con dos ejecuciones y latencia mediana de 1467,5 ms, que el autor califica como observación puntual no representativa de SLA, benchmark ni reproducibilidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q4_K_M y 1,5B de parametros, la huella de pesos ronda los 1 GB; el consumo total depende del contexto y del runtime, pero cabe holgadamente en GPUs de 4-8 GB. El autor documenta ejecucion en una RTX 5050 de 8 GB.
-- GPUs recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 5050, etc.); tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs consumer actuales; la model card documenta incluso una ejecucion solo en CPU para la prueba PIQA.
-- Opciones de despliegue: llama.cpp (libreria declarada) y Ollama (usado en las evaluaciones del autor). No se confirma soporte de vLLM o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada: no disponible de forma oficial; el autor no publica memoria pico en tiempo de ejecución. Como referencia de tamaño de fichero: Q4_K_M 986 MB, Q5_K_M 1125 MB, Q8_0 1647 MB, F16 3094 MB.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer con al menos 4-8 GB de VRAM podría alojar las cuantizaciones Q4/Q5/Q8, pero no hay validación publicada.
+- Cabe en GPU consumer: previsiblemente sí para las cuantizaciones Q4_K_M y Q5_K_M, aunque el autor no lo confirma.
+- Opciones de despliegue: llama.cpp (librería declarada) y runtimes compatibles con GGUF; el autor exige usar una revisión exacta y verificada del runtime.
+- Latencia y throughput: solo se registra una sonda histórica en CPU con mediana de 1467,5 ms; no hay mediciones instrumentadas de energía ni memoria pico.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuacion se indica la comparacion a nivel de ficha tecnica con alternativas de tamano similar, marcando los campos no verificados:
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| SZL-Khipu-1.5B-GGUF | 1.543.714.304 | no disponible | apache-2.0 | Proposal-only, research, promoción bloqueada |
+| Qwen2.5-1.5B-Instruct | 1.500 millones (aprox.) | no disponible en esta ficha | apache-2.0 | Modelo base upstream; propósito general |
+| SZL-Khipu-1.5B (padre) | 1.543.714.304 | no disponible | apache-2.0 | Modelo pre-cuantizado del que derivan los GGUF |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|
-| SZL-Khipu-1.5B-GGUF | 1,5B | no disponible | other | GGUF | EVAL-TEN medido (ver tabla) |
-| Alternativas de ~1,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en conocimiento factual y sentido comun: MMLU de 32,0 y Winogrande de 34,0 estan proximos o por debajo del azar en tareas de opcion multiple, lo que limita su uso en aplicaciones que requieran conocimiento enciclopedico.
-- Riesgo de alucinacion: no se documentan mecanismos de mitigacion ni datos de TruthfulQA mas alla de un 50,0 en MC1, valor que no permite descartar respuestas factualmente incorrectas.
-- Idioma: solo se declara soporte de ingles; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Contexto: se desconoce la longitud de ventana, lo que impide garantizar conversaciones multi-turno largas o procesamiento de documentos extensos.
-- Licencia "other": no se detallan los terminos; es imprescindible revisar las condiciones del autor antes de cualquier uso comercial.
-- Informacion tecnica incompleta: la model card no describe arquitectura, datos de entrenamiento ni alineacion, lo que dificulta la evaluacion de sesgos y la reproducibilidad.
-- Resultados de evaluacion autoinformados: los benchmarks proceden de un arnes propio del autor y no de evaluaciones independientes; ademas, PIQA fue revisado a la baja (de 61,0 a 36,0) tras detectarse un artefacto, lo que aconseja cautela con el resto de cifras.
-- Uso en produccion: por su tamano y sus resultados, no se recomienda para tareas criticas sin supervision humana ni validacion adicional.
+- Uso exclusivamente propositivo: el controlador retiene la autorización, la ejecución y la firma de recibos de confianza.
+- El resultado de abstención del modelo padre es 2/6, un bloqueante de publicación que la cuantización no resuelve; el autor pide mantener visible este fallo.
+- No se ha establecido ningún resultado comparativo de calidad post-cuantización ni de memoria en tiempo de ejecución.
+- Los resultados de evaluación (plan-validity 11/11, grounding 4/5, abstención 2/6) pertenecen al modelo pre-cuantizado, no a los ficheros GGUF.
+- No hay recibo de publicación firmado por el propietario que cubra los bytes GGUF; la firma del padre no cubre los derivados salvo que el digest exacto esté incluido.
+- La verificación de firmas Ed25519 no fue repetida por el revisor; la identidad externa del firmante no está establecida de forma independiente.
+- Idioma limitado a inglés.
+- Riesgo de alucinación en la generación de planes: no se ha evaluado la tasa de planes inválidos en los GGUF.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado "research" y la promoción bloqueada desaconsejan su uso en producción.
+- No se debe interpretar la sonda de latencia de 1467,5 ms como SLA ni como benchmark.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF
+- Revisión revisada del Hub: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/tree/7c39154b22ccb5e2151b4dd53e0d36965dfbc920
+- Registro de publicación: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/blob/7c39154b22ccb5e2151b4dd53e0d36965dfbc920/publication.json
+- Esquema de prompt: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF/blob/7c39154b22ccb5e2151b4dd53e0d36965dfbc920/khipu.schema.json
 - Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
-- Dataset de resultados EVAL-TEN: SZLHOLDINGS/evalten-results-20261129 (referenciado en la model card; URL directa no disponible)
-- Repositorio de receipts: SZLHOLDINGS/wave-logs mesh/2026-12-02/ouroboros/g340-v6-fleet/ (referenciado en la model card; URL directa no disponible)
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.
+- Modelo upstream: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Demo Command Lab: https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab
+- Build en szl-forge: https://github.com/szl-holdings/szl-forge/tree/main/khipu-gguf
+- Evidencia de la model card: https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/khipu-gguf/card/README.md
+- Curriculum y receipts: https://github.com/szl-holdings/szl-forge/tree/cddba1ad9887211d6fd87386e98bb6707f16dbf5/khipu

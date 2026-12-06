@@ -2,79 +2,100 @@
 
 ## Resumen
 
-QtMeshEditor-t2m es un modelo experimental de text-to-motion desarrollado por fernandotonon como parte integrada de la herramienta QtMeshEditor, un pipeline gratuito de activos 3D para desarrolladores de juegos indie. Dado un prompt de texto (una palabra clave de acción), genera un clip de animación esquelética de 60 frames a 30 fps con 22 articulaciones, en coordenadas de mundo canónicas, que QtMeshEditor retargetea sobre cualquier rig humanoide.
+QtMesh T2M es un modelo de generación de movimiento 3D a partir de texto (text-to-motion) desarrollado por el proyecto QtMeshEditor. Convierte una frase descriptiva, como "a person waves with the right hand", en una animación esquelética aplicable a un personaje 3D con rig, que después puede exportarse como glTF/GLB o FBX. No es una versión cuantizada ni destilada de otros modelos: está entrenado desde cero por el autor.
 
-El modelo se entrena desde cero exclusivamente sobre ventanas limpias de acción individual extraídas de la base de datos CMU MoCap, con licencia comercial permitida, excluyendo AMASS, HumanML3D y KIT-ML por sus restricciones no comerciales. Con aproximadamente 7,6 millones de parámetros, la arquitectura combina un transformer decoder con cross-attention y un CVAE latente, exportado a ONNX para una única pasada de inferencia.
+El sistema se compone de dos piezas que se cargan por separado. Un codificador de texto Qwen3-Embedding-0.6B (0,6 B de parámetros, GGUF Q8_0, ejecutado con llama.cpp) produce un embedding de frase de 1024 dimensiones y norma L2. Un transformer de flow matching de 22,6 M de parámetros, ejecutado con ONNX Runtime, muestrea la animación condicionada por ese embedding. En total, el repositorio suma unos 595,8 millones de parámetros contando el codificador, y ocupa aproximadamente 0,9 GB.
 
-Es importante señalar que este modelo es opt-in dentro de QtMeshEditor; el comportamiento predeterminado de la herramienta es un retarget de clips de plantilla basado en 47 clips reales de CMU. El modelo generativo actúa como alternativa cuando se selecciona explícitamente, con un fallback automático a las plantillas si la palabra está fuera de vocabulario o el modelo no está disponible.
+Su relevancia práctica está en el consumo de recursos: alrededor de 740 MB de descarga y un pico por debajo de 1 GB de memoria residente, con inferencia íntegra en CPU y sin Python en tiempo de ejecución dentro de QtMeshEditor (todo en C++). Está marcado como experimental por el propio autor, que mantiene NVIDIA Kimodo como opción por defecto para calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder con cross-attention + CVAE latente |
-| Parametros totales | ~7,6 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada one-hot sobre vocabulario fijo de 13 acciones) |
-| Tipos de cuantizacion | no disponible (solo ONNX fp32) |
-| Idiomas soportados | no disponible (vocabulario en ingles: walk, run, jump, dance, march, kick, punch, wave, climb, sit, throw, boxing, idle) |
-| Licencia | CC0-1.0 |
-| Formato de pesos | ONNX (t2m.onnx + t2m-vocab.json) |
+| Arquitectura | Transformer de flow matching (generador de movimiento) + codificador de texto Qwen3-Embedding-0.6B |
+| Parametros totales | 595.776.512 (conjunto del repositorio); generador de movimiento: 22,6 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 en el codificador de texto (GGUF); pesos ONNX del generador sin detalle de cuantizacion |
+| Idiomas soportados | Ingles |
+| Licencia | Otra (mixed-per-file), con detalle por fichero en LICENSES.md |
+| Formato de pesos | ONNX (generador), GGUF (codificador de texto) |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa una representación de rotaciones 6D (Zhou et al., 2019) correctamente empaquetada por columnas. La arquitectura principal es un transformer decoder con cross-attention que genera poses absolutas por frame, evitando la acumulación de errores típica de los enfoques autoregresivos con cumsum. Un módulo CVAE latente con supervisión z=0 y emparejamiento de posterior agregada permite variabilidad por generación. El entrenamiento incluye supervisión de velocidad y aceleración tanto en espacio 6D como en espacio de rotación verdadera (geodésica), más supervisión local derivada (la cantidad que renderiza el retarget). El suavizado de salida 1-2-1 está integrado en el grafo ONNX.
+El generador es un transformer de flow matching de 22,6 M de parámetros que opera sobre el embedding de frase de 1024 dimensiones producido por Qwen3-Embedding-0.6B. El muestreo se realiza en 24 pasos de flow, frente a los 100 pasos de difusión que emplea Kimodo en la comparación del autor. El condicionamiento textual transporta información semántica fina, como la lateralidad: el modelo distingue "right hand" de "left hand" en la animación resultante. La inferencia se ejecuta con ONNX Runtime sobre el proveedor de CPU, y el codificador de texto con llama.cpp.
 
-Los datos de entrenamiento se extraen de CMU MoCap, seleccionando ventanas de 2 segundos a 30 fps con alta energía de movimiento y un frame inicial cercano a neutro. Se aplica aumento por espejo. El modelo se entrena desde cero, sin usar datos de AMASS, HumanML3D ni KIT-ML por sus licencias no comerciales.
+El modelo se entrenó desde cero con el corpus fernandotonon/QtMeshEditor-motion-corpus. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO; esos datos figuran como no disponibles. La integración con QtMeshEditor permite mapear la salida al rig del personaje, añadir desplazamiento de raíz (root motion) y exportar el resultado.
 
 ## Capacidades
 
-- Generación de clips de animación esquelética de 60 frames a 30 fps con 22 articulaciones, en coordenadas de mundo canónicas.
-- Vocabulario fijo de 13 acciones: walk, run, jump, dance, march, kick, punch, wave, climb, sit, throw, boxing, idle.
-- Variabilidad por generación mediante ruido latente muestreado de N(0, 0.5) con selección best-of-N.
-- Retargeting automático sobre cualquier rig humanoide gracias a la convención WORLD-frame y el esquema de cuaterniones canónicos.
-- Fallback automático a la biblioteca de plantillas de mocap real (47 clips de CMU) cuando el modelo no está disponible o la acción está fuera de vocabulario.
-- Exportación a ONNX con una única pasada de inferencia, sin dependencias de Python en tiempo de ejecución.
+- Generación de animación esquelética 3D a partir de una descripción textual en inglés.
+- Control de lateralidad: distingue acciones con el lado derecho o izquierdo del cuerpo.
+- Movimiento de raíz (root motion) por defecto, derivado del apoyo de los pies.
+- Retargeting al rig del personaje destino dentro de QtMeshEditor.
+- Exportación del resultado en glTF/GLB y FBX.
+- Ejecución en CPU sin dependencias de Python en el flujo nativo en C++.
+- Integración como backend alternativo en la CLI de QtMeshEditor (`--backend qtmesh_t2m`).
+- No dispone de tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Prototipado rápido de animaciones en desarrollo de juegos indie: el desarrollador escribe "jump" o "kick" y obtiene un clip base listo para retargetear sobre su personaje, acelerando el bloqueo de mecánicas de movimiento.
-- Generación de variaciones de animación para fondos o NPCs: al muestrear diferentes semillas latentes, se obtienen variantes de la misma acción, útil para multitudes o personajes no jugables con comportamientos repetitivos.
-- Automatización de pipelines de asset 3D: integrado en QtMeshEditor, permite convertir o completar bibliotecas de animación sin necesidad de captura de movimiento o animación manual.
-- Creación de contenido procedural para demos o juegos generativos: el modelo puede producir clips de movimiento bajo demanda dentro de un bucle de generación procedural, combinado con otras herramientas del ecosistema QtMeshEditor.
-- Asistencia a animadores: sirve como punto de partida para blocking; el animador refina el clip generado en lugar de partir de cero, reduciendo tiempo en poses iniciales.
-- Educación e investigación en text-to-motion: al ser un modelo pequeño, de código abierto y con licencia CC0, es un banco de pruebas accesible para estudiar representaciones 6D, CVAE y supervisión geométrica sin requisitos de hardware elevados.
+- Prototipado rápido de animaciones en desarrollo de videojuegos: generar ciclos de caminar, correr o saltar desde una frase y revisarlos en el editor antes de pasar a animación manual o captura de movimiento.
+- Equipos con hardware modesto: sustituir un pipeline que requiere 8 GB de memoria por uno que cabe en menos de 1 GB, por ejemplo en portátiles o en máquinas de integración continua.
+- Generación por lotes en pipelines de CI/CD: la CLI permite invocar la generación con semilla fija y exportar FBX, lo que facilita pruebas automatizadas de assets de animación.
+- Previsualización de ideas en diseño de personajes: el animador escribe la acción deseada, obtiene varias variantes con semillas distintas y elige la mejor como referencia.
+- Educación y demostraciones de text-to-motion: el bajo coste de despliegue permite montar demos interactivas en CPU sin GPU dedicada.
+- Herramientas de autoría integradas en editores 3D: al ejecutarse de forma nativa en C++ con ONNX Runtime, puede embeberse en aplicaciones de escritorio sin arrastrar un entorno Python.
+- Generación de variantes para selección artística: dada la sensibilidad a la semilla, conviene generar varias muestras por prompt y conservar la más convincente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas tipo MMLU, HumanEval o métricas específicas de text-to-motion (FID, R-Precision, etc.). El autor indica que el modelo produce movimiento coherente y vertical, pero estilísticamente más suave y menos nítido que las plantillas de mocap real, sin aportar cifras.
+Las cifras proceden de mediciones del propio proyecto QtMeshEditor, no de un benchmark independiente. Se generó un clip de 3 segundos por prompt, con cuatro prompts (caminar, correr, saludar con la mano derecha, saltar), sobre un Apple M5 con 24 GB de memoria unificada y macOS, usando ONNX Runtime 1.31.1 en CPU.
+
+| Metrica | QtMesh T2M | NVIDIA Kimodo (runtime nativo) |
+|---|---|---|
+| Descarga | ~740 MB | ~9,2 GB |
+| Codificador de texto | Qwen3-Embedding-0.6B (Q8_0) | Llama-3-LLM2Vec-8B (Q8_0) |
+| Codificacion de texto | ~0,2–0,4 s | ~1,1 s, mas carga del codificador de 8 B |
+| Muestreo de movimiento | ~2,7 s (24 pasos de flow) | ~14 s (100 pasos de difusion) |
+| Ejecucion completa de CLI | ~5 s | ~18–21 s |
+| Memoria residente maxima | ~0,87 GB | ~7,6–8,2 GB |
+
+El autor advierte que menor tamano y latencia no implican calidad equivalente: Kimodo produce movimientos claramente mas detallados y fiables. Ademas, la comparacion no controlo la temperatura de cache de ficheros ni la carga de fondo, y cada cifra proviene de una unica ejecucion por prompt. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible, ya que no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Modelo muy ligero: ~7,6 millones de parámetros, peso ONNX de aproximadamente 30 MB (el repo total ocupa 0,1 GB).
-- Inferencia factible en CPU sin GPU dedicada; el coste computacional es despreciable frente a modelos de lenguaje grandes.
-- Cualquier GPU moderna (incluso integradas) puede ejecutarlo con latencia de milisegundos, aunque no se han publicado medidas exactas de throughput.
-- Despliegue recomendado mediante ONNX Runtime (C++ o Python), integrable directamente en QtMeshEditor sin necesidad de servidores externos.
-- No requiere vLLM, llama.cpp ni Ollama; al ser un modelo de generación de movimiento, no es un LLM y su runtime es específico de ONNX.
+- Memoria: pico de aproximadamente 0,87 GB de memoria residente; descarga de unos 740 MB (repositorio de 0,9 GB).
+- Inferencia en CPU: ONNX Runtime con el proveedor de CPU para el generador y llama.cpp para el codificador; en Apple Silicon, llama.cpp se ejecuta de forma nativa.
+- GPU: no se requiere GPU; la model card no documenta aceleracion por GPU ni cifras para A100, H100 o RTX 4090.
+- Cabe en cualquier equipo de consumo con al menos 1 GB de memoria disponible para el proceso; el hardware medido es un Apple M5 con 24 GB.
+- Despliegue: integrado en QtMeshEditor (C++ nativo) y accesible por su CLI con `--backend qtmesh_t2m`; no se documentan integraciones con vLLM, TGI, Ollama ni llama.cpp para el generador de movimiento.
+- Latencia observada: ~0,2–0,4 s de codificacion de texto, ~2,7 s de muestreo y ~5 s de ejecucion completa de CLI para un clip de 3 segundos (una ejecucion por prompt, sin repeticiones).
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para una comparativa con otros modelos text-to-motion (como MotionGPT, T2M-GPT o HumanML3D-based). La model card no menciona benchmarks ni comparaciones con alternativas. El único punto de referencia interno es la biblioteca de plantillas de mocap real de QtMeshEditor, que el propio autor define como el estándar de calidad: el modelo generativo produce resultados coherentes pero menos nítidos que esas plantillas. Para una comparativa rigurosa con otros modelos de la categoría, se necesitarían datos adicionales no disponibles en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QtMesh T2M | 22,6 M (generador) + 0,6 B (codificador) | No disponible | ~5 s por clip de 3 s en CPU; calidad inferior a Kimodo segun el autor | Otra (mixed-per-file) | Hugging Face, integrado en QtMeshEditor |
+| NVIDIA Kimodo (Kimodo-SOMA-RP-v1.2) | No disponible en la informacion | No disponible | ~18–21 s por clip de 3 s; mayor detalle y fiabilidad | No disponible en la informacion | Repositorio nv-tlabs/kimodo; opcion por defecto en QtMeshEditor |
+
+No se dispone de datos de otros modelos comparables de text-to-motion en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo marca como tal y lo define como opt-in; el comportamiento predeterminado de QtMeshEditor usa plantillas de mocap real.
-- Vocabulario muy restringido: solo 13 acciones; cualquier prompt fuera de ese conjunto cae en fallback automático a plantillas.
-- Calidad de movimiento inferior a mocap real: el autor indica que el estilo es "más suave y menos nítido" que los clips de CMU.
-- Sin benchmarks publicados: no hay métricas objetivas de rendimiento que permitan evaluar la calidad frente a otros sistemas.
-- Sin soporte multilingüe declarado: el vocabulario es exclusivamente en inglés.
-- Formato de salida específico: genera clips en WORLD-frame con 22 joints; requiere el pipeline de retarget de QtMeshEditor para usarse en otros motores.
-- Licencia CC0-1.0: aunque permite uso comercial sin atribución, el modelo se entrenó solo con datos CMU MoCap (comercial-OK), pero no hay garantía legal formal sobre la ausencia de contaminación de datos.
-- Sin mantenimiento garantizado: al ser un proyecto personal experimental, no hay compromiso de actualizaciones o soporte.
+- Modelo experimental: el propio autor reconoce que la calidad del movimiento esta claramente por debajo de NVIDIA Kimodo.
+- Alta sensibilidad a la semilla: en diez semillas del prompt "a person jumps", cuatro flexionaron las rodillas entre 70 y 86 grados en un salto claro y cuatro apenas se movieron. Conviene generar varias variantes y elegir la mejor.
+- Los clips comparativos publicados no son una muestra estadisticamente representativa; uno de ellos usa una semilla distinta (seed 2) para el modelo.
+- Solo admite ingles como idioma de prompt.
+- La licencia es "mixed-per-file" con condiciones por fichero; es imprescindible revisar LICENSES.md antes de cualquier uso comercial.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto; esos datos figuran como no disponibles.
+- La comparacion de rendimiento procede del propio proyecto, sin control de cache ni repeticiones, y con diferencias en el tratamiento del root motion entre ambos backends.
+- No es un modelo de lenguaje: no ofrece generacion de texto, codigo, matematicas, tool calling ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/fernandotonon/QtMeshEditor-t2m
-- Repositorio Hugging Face compartido de modelos (mirror y runtime): https://huggingface.co/fernandotonon/QtMeshEditor-models
-- Repositorio GitHub de QtMeshEditor: https://github.com/fernandotonon/QtMeshEditor
-- Documentación generada en DeepWiki: https://deepwiki.com/fernandotonon/QtMeshEditor
+- Modelo en Hugging Face: https://huggingface.co/fernandotonon/QtMeshEditor-t2m
+- Licencias por fichero: https://huggingface.co/fernandotonon/QtMeshEditor-t2m/blob/main/LICENSES.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/fernandotonon/QtMeshEditor-motion-corpus
+- Repositorio QtMeshEditor: https://github.com/fernandotonon/QtMeshEditor
+- NVIDIA Kimodo: https://github.com/nv-tlabs/kimodo

@@ -2,94 +2,106 @@
 
 ## Resumen
 
-`alice16/exemple1-finetuned-dataset` es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado del checkpoint `projecte-aina/roberta-base-ca-v2`, un RoBERTa base entrenado por el Projecte Aina para el catalán. El autor, identificado como `alice16`, lo ha entrenado sobre el conjunto de datos `dair-ai/emotion`, una colección de mensajes cortos en inglés etiquetados con seis emociones básicas (tristeza, alegría, amor, enfado, miedo y sorpresa). El resultado es, por tanto, un clasificador de emociones de una sola época, con 124,6 millones de parámetros y pesos en formato safetensors.
+`alice16/exemple1-finetuned-dataset` es un modelo de clasificación de texto obtenido mediante fine-tuning supervisado de `projecte-aina/roberta-base-ca-v2`, un encoder RoBERTa preentrenado en catalán por el Projecte Aina (Barcelona Supercomputing Center). El ajuste se ha realizado sobre el conjunto `dair-ai/emotion`, un corpus de clasificación de emociones en inglés, lo que introduce una discrepancia idiomática entre el preentrenamiento (catalán) y la tarea de ajuste (inglés).
 
-El modelo es relevante únicamente como ejemplo académico o como punto de partida reproducible: la model card es la plantilla automática generada por `Trainer` y no documenta usos previstos, composición del dataset ni limitaciones. La combinación de un backbone entrenado en catalán con un corpus de emociones en inglés introduce un desajuste lingüístico que conviene tener presente antes de cualquier evaluación seria.
+Se trata de un artefacto de carácter experimental: la model card está generada automáticamente por el `Trainer` de Hugging Face, no incluye descripción de uso previsto ni datos de evaluación más allá de una única epoch de entrenamiento, y no declara resultados en el `model-index`. Con 124.653.325 parámetros y un tamaño de repositorio de 1,5 GB, es un modelo ligero orientado a inferencia en CPU o GPU de consumo.
 
-No se trata de un modelo de propósito general ni de un LLM: es un encoder de clasificación con una cabeza de secuencia. Cualquier uso en producción requeriría reentrenamiento, evaluación sobre un conjunto de validación independiente y una revisión de la idoneidad del corpus de entrenamiento.
+Su relevancia es limitada fuera del contexto de reproducción de experimentos: sirve como ejemplo de pipeline de fine-tuning sobre un encoder catalán y como punto de partida para tareas de clasificación de emociones, pero no debe considerarse un modelo listo para producción sin una evaluación adicional y un reentrenamiento sobre datos en el idioma objetivo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (transformer encoder, base) con cabeza de clasificación de secuencia |
+| Arquitectura | Transformer encoder (RoBERTa base, fine-tuning de clasificación) |
 | Parametros totales | 124.653.325 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (RoBERTa base admite típicamente 512 tokens; no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento) |
-| Idiomas soportados | no disponible (backbone entrenado en catalán; dataset de fine-tuning en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base RoBERTa emplea 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF/ONNX publicadas) |
+| Idiomas soportados | no disponible; el modelo base esta preentrenado en catalan y el dataset de ajuste es en ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | projecte-aina/roberta-base-ca-v2 |
+| Dataset de ajuste | dair-ai/emotion |
+| Tamano del repositorio | 1,5 GB |
+| Descargas | 82 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `projecte-aina/roberta-base-ca-v2`, un RoBERTa base de 12 capas y 768 dimensiones ocultas adaptado al catalán por el Projecte Aina. Sobre ese backbone se añade una cabeza de clasificación y se realiza un fine-tuning completo (no se documenta LoRA ni congelación de capas) durante una única época sobre `dair-ai/emotion`, con un total de 155 pasos de entrenamiento.
+El modelo es un encoder RoBERTa de tamaño base (12 capas, 768 dimensiones ocultas, 12 cabezas de atención, ~125 M de parámetros) con una cabeza de clasificación de secuencias superpuesta. El preentrenamiento procede de `projecte-aina/roberta-base-ca-v2`, un checkpoint entrenado con objetivos de masked language modeling sobre corpus en catalán. El fine-tuning se ha realizado sobre `dair-ai/emotion`, un dataset de clasificación de emociones (seis clases: sadness, joy, love, anger, fear, surprise) con textos en inglés.
 
-Los hiperparámetros declarados son: learning rate 2e-05, batch size de entrenamiento y evaluación de 64, semilla 42, optimizador AdamW con `fused=True`, betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y una época. El entorno de ejecución corresponde a Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se documenta ninguna innovación técnica adicional (sin decodificación especulativa, sin atención lineal, sin RLHF ni DPO), lo cual es esperable en un encoder de clasificación.
+Los hiperparámetros declarados son: learning rate 2e-5, batch size de entrenamiento y evaluación de 64, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal y una única epoch sobre 155 pasos de entrenamiento. No se documenta ningún proceso de RLHF, DPO ni ajuste por preferencias, algo esperable en un modelo de clasificación. Tampoco se especifica el número de tokens de entrenamiento ni la composición del corpus más allá del nombre del dataset.
 
 ## Capacidades
 
-- Clasificación de texto multietiqueta única: asigna una de las seis emociones del corpus `dair-ai/emotion` a una secuencia de entrada.
-- Extracción de representaciones contextuales del catalán a través del backbone RoBERTa subyacente.
-- Fine-tuning adicional sobre otros corpus de clasificación, dado que los pesos son compatibles con la API de `transformers`.
-- No soporta generación de texto, tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo thinking, visión, audio ni capacidades multimodales.
-- El soporte multilingüe no está documentado; el backbone es monolingüe en catalán y el corpus de ajuste es en inglés.
+- Clasificación de texto multietiqueta (en la práctica, clasificación de una única etiqueta por secuencia) sobre seis categorías emocionales del dataset `dair-ai/emotion`.
+- Inferencia sobre textos cortos en inglés, idioma del corpus de ajuste.
+- Compatible con el pipeline `text-classification` de Transformers y con `endpoints_compatible` (etiqueta declarada en el repositorio).
+- No soporta generación de texto: es un encoder, no un modelo causal.
+- No dispone de tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento agéntico.
+- No tiene capacidades multimodales (visión, audio) ni modo thinking.
+- Capacidad multilingüe no documentada; el preentrenamiento en catalán y el ajuste en inglés generan una mezcla idiomática no evaluada.
 
 ## Casos de uso
 
-- Prototipado académico de pipelines de clasificación: sirve como ejemplo reproducible de fine-tuning de un encoder catalán con `Trainer`, útil en docencia o en pruebas de integración de Hugging Face.
-- Clasificación de emociones en catalán previa validación: si se confirma empíricamente que el modelo transfiere la tarea al catalán, podría emplearse como baseline en análisis de opiniones o moderación de contenido, siempre con un conjunto de evaluación propio.
-- Etiquetado asistido de corpus: uso como preetiquetador para acelerar el etiquetado manual de mensajes cortos, con revisión humana posterior dado el F1 de 0,4862 declarado.
-- Base para experimentos de ablación: punto de partida para comparar estrategias de fine-tuning (épocas, learning rate, congelación de capas) sobre el mismo backbone catalán.
-- Filtrado de reseñas o comentarios por tono emocional en un prototipo interno, aceptando un rendimiento moderado y sin garantías de producción.
-- Componente de demostración en un notebook o demo de Gradio para ilustrar clasificación de emociones, no como servicio con SLA.
+- Reproducción de experimentos académicos: sirve como referencia para validar pipelines de fine-tuning con `Trainer` sobre encoders catalanes, comparando hiperparámetros y curvas de pérdida con otros checkpoints.
+- Clasificación de emociones en reseñas o comentarios cortos en inglés: el modelo puede etiquetar textos de una o dos frases en seis categorías emocionales, aunque requiere validación previa sobre el dominio concreto.
+- Prototipado rápido de un clasificador de sentimiento/emoción: al ser un modelo de 125 M de parámetros, permite iterar en local con tiempos de inferencia de milisegundos en CPU.
+- Filtrado de contenido en pipelines de moderación: como primera capa para detectar mensajes con carga emocional negativa (anger, fear, sadness) antes de un análisis más profundo.
+- Etiquetado asistido de datasets: generación de etiquetas preliminares sobre corpus en inglés que después se revisan manualmente, reduciendo el coste de anotación.
+- Base para fine-tuning posterior en catalán: partiendo del encoder catalán, se puede reajustar sobre un corpus de emociones en catalán para corregir la discrepancia idiomática del checkpoint actual.
+- Docencia y tutoriales: ejemplo mínimo de model card autogenerada y de flujo `Trainer` + `safetensors` para enseñar el ciclo completo de ajuste y publicación en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-El autor declara en la model card los resultados de validación obtenidos durante el entrenamiento. No se han publicado resultados en el `model-index` (la lista de resultados está vacía).
+El `model-index` del autor no contiene resultados (`results: []`). Los únicos datos de evaluación disponibles son los de validación durante el entrenamiento, declarados en la model card:
 
-| Metrica | Valor |
-|---|---|
-| Validation loss | 2,0289 |
-| Accuracy | 0,5632 |
-| F1 | 0,4862 |
-| Epocas | 1 |
-| Pasos | 155 |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Validation loss | 1,9680 | Epoch 1, step 155 |
+| Accuracy | 0,5962 | Epoch 1, step 155 |
+| F1 | 0,5178 | Epoch 1, step 155 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible. Los valores anteriores corresponden a una única epoch y no deben interpretarse como rendimiento final del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0,5 GB para los pesos (124,6 M de parámetros × 4 bytes) más activaciones y overhead del runtime; en fp16 aproximadamente 0,25 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una NVIDIA T4, RTX 3060 o superior ofrece margen holgado para lotes grandes.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, TorchScript o exportación a ONNX; también es compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerá del hardware y del tamaño de lote.
+- VRAM estimada para inferencia en fp32: ~500 MB (125 M parámetros × 4 bytes) más activaciones y overhead del runtime.
+- VRAM estimada en fp16/bf16: ~250 MB de pesos, con overhead adicional según el framework.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 y H100 sin aprovechar su capacidad completa.
+- Cabe holgadamente en GPU de consumo e incluso en CPU: la inferencia en CPU sobre lotes pequeños es viable en pocos milisegundos por secuencia.
+- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, TorchServe, FastAPI + `transformers`, o exportación a ONNX para optimización. No hay artefactos GGUF ni soporte documentado en llama.cpp u Ollama (son entornos para modelos generativos).
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño del modelo se espera un throughput de miles de secuencias por segundo en GPU moderna con batch grande, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alice16/exemple1-finetuned-dataset | 124,6 M | no disponible | Clasificación de emociones | Apache 2.0 | Hugging Face |
-| projecte-aina/roberta-base-ca-v2 | ~125 M | no disponible | Modelo base (masked LM) | no disponible en la información proporcionada | Hugging Face |
-| roberta-base (Facebook AI) | ~125 M | 512 tokens | Modelo base (masked LM) | MIT | Hugging Face |
+| alice16/exemple1-finetuned-dataset | 124,6 M | no disponible (base RoBERTa: 512) | Clasificacion de emociones | apache-2.0 | Hugging Face |
+| projecte-aina/roberta-base-ca-v2 | ~125 M | 512 | MLM / encoder base en catalan | no disponible en esta ficha | Hugging Face |
+| roberta-base (Facebook AI) | ~125 M | 512 | MLM / encoder base en ingles | MIT | Hugging Face |
+| bhadresh-savani/bert-base-uncased-emotion | ~110 M | 512 | Clasificacion de emociones en ingles | no disponible en esta ficha | Hugging Face |
 
-La comparación se limita al backbone y a la arquitectura, ya que no se dispone de resultados de benchmarks de este checkpoint frente a alternativas de clasificación de emociones.
+La comparación con `bert-base-uncased-emotion` es la más directa por tarea e idioma, aunque no se dispone de métricas comparables publicadas en esta ficha. Frente a `roberta-base`, el checkpoint aquí descrito añade la cabeza de clasificación y el ajuste sobre `dair-ai/emotion`, pero pierde la coherencia idiomática al combinar preentrenamiento catalán con ajuste inglés.
 
 ## Limitaciones y advertencias
 
-- El modelo se ha entrenado una sola época y presenta un F1 de 0,4862 en validación, lo que indica un rendimiento moderado y probablemente insuficiente para producción sin más ajuste.
-- Desajuste lingüístico: backbone entrenado en catalán y corpus de fine-tuning en inglés; el comportamiento en catalán no está documentado ni evaluado.
-- La model card es la plantilla automática de `Trainer`; no hay sección de usos previstos, sesgos ni limitaciones redactada por el autor.
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí de etiquetas erróneas y sobreconfianza en las predicciones.
-- Sesgos potenciales heredados de `dair-ai/emotion`: corpus de mensajes cortos en inglés, con posibles desequilibrios de clase y de dominio que no se han analizado.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de evaluación y de documentación desaconseja su despliegue directo.
-- Sin garantías de mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+- Discrepancia idiomática: el encoder se preentrenó en catalán y se ajustó sobre un corpus en inglés, lo que puede degradar la calidad de las representaciones en ambos idiomas y no ha sido evaluado.
+- Model card incompleta: las secciones "Model description", "Intended uses & limitations" y "Training and evaluation data" contienen literalmente "More information needed".
+- Entrenamiento mínimo: una sola epoch sobre 155 pasos, con accuracy de validación de 0,5962 y F1 de 0,5178; insuficiente para considerar el modelo convergido.
+- Riesgo de sobreajuste y de sesgos del dataset `dair-ai/emotion`, que no está documentado en esta ficha en cuanto a composición demográfica ni dominio.
+- No apto para producción sin reentrenamiento y evaluación sobre el dominio e idioma objetivo.
+- Sin datos de benchmarks estandar ni comparativas oficiales con modelos equivalentes.
+- Licencia apache-2.0 permisiva para uso comercial, pero el modelo base `projecte-aina/roberta-base-ca-v2` debería verificarse por separado para confirmar compatibilidad.
+- Sin soporte documentado de cuantización ni de formatos alternativos (GGUF, ONNX), lo que limita el despliegue en entornos de bajos recursos más allá de fp32/fp16 en PyTorch.
+- El identificador del repositorio (`exemple1-finetuned-dataset`) sugiere un carácter de ejemplo o prueba, no un modelo mantenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alice16/exemple1-finetuned-dataset
 - Modelo base: https://huggingface.co/projecte-aina/roberta-base-ca-v2
-- Dataset de fine-tuning: https://huggingface.co/datasets/dair-ai/emotion
-- Documentación de Transformers: https://huggingface.co/docs/transformers
+- Dataset de ajuste: https://huggingface.co/datasets/dair-ai/emotion
+- Projecte Aina (BSC): https://projecteaina.cat/
+- Documentación del pipeline `text-classification`: https://huggingface.co/docs/transformers/main/en/tasks/sequence_classification

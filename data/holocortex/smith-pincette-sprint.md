@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Smith-Pincette-Sprint es un modelo de extraccion de spans (span extraction) especializado en la deteccion de datos personales e informacion sensible en texto. Lo desarrolla Holocortex como parte de la familia Smith-Pincette, un conjunto de modelos compactos disenados para localizar y enmascarar datos personales (nombres, contactos, direcciones, identificadores, numeros bancarios y mas) antes de que el texto llegue a logs, LLMs o terceros. La version publicada es v0.5-preview, una release de previsualizacion con API y modelos sujetos a cambios.
+Smith-Pincette-Sprint es un modelo compacto de extraccion de spans (span extraction) disenado especificamente para la deteccion de informacion personal identificable (PII) y datos sensibles en texto. Lo desarrolla Holocortex y se publica bajo licencia Apache-2.0 como parte de la familia Smith-Pincette, que agrupa modelos orientados a enmascarar datos antes de que lleguen a logs, LLMs o terceros. La version v0.55 es una preview release, por lo que su API y comportamiento pueden cambiar.
 
-Tecnicamente, Sprint es el tier superior de la familia: reutiliza las mismas cabezas de extraccion y las mismas 43 clases que el modelo menor (Smith-Pincette-Nitro), pero sobre un encoder multilingue mas amplio, `jhu-clsp/mmBERT-base`, con 321,9 millones de parametros totales. El modelo se distribuye como un unico grafo ONNX que se ejecuta con onnxruntime en CPU o GPU CUDA, de forma completamente local, sin dependencia de PyTorch.
+El modelo se construye sobre el encoder `jhu-clsp/mmBERT-small` (MIT) al que se anaden cabezas de extraccion de spans propias, sumando 150,5 millones de parametros. Detecta 43 clases organizadas en grupos: identificadores gubernamentales, banca y pagos, credenciales (experimental), identidad digital, datos de persona, contacto y ubicacion, organizacion y salud, y fechas y numeros. La entrada puede ser de cualquier longitud, procesada en ventanas de 512 tokens con solapamiento de 128.
 
-La relevancia del modelo reside en su enfoque practico: en lugar de generar texto, devuelve spans con offsets de caracteres `(start, end, label, score)` no solapados, lo que lo hace directamente util para pipelines de enmascaramiento reversible, redaccion de PII en prompts de LLM y cumplimiento de privacidad en soporte y procesamiento documental. Su licencia Apache-2.0 y su formato ONNX facilitan el despliegue en entornos con requisitos estrictos de localidad y control de datos.
+Su relevancia practica esta en que se distribuye como un unico grafo ONNX que corre con onnxruntime en CPU o GPU CUDA de forma totalmente local, sin necesidad de PyTorch. Devuelve spans con offsets de caracteres no solapados, lo que facilita el enmascaramiento reversible y la integracion en pipelines de privacidad. Es, por tanto, una pieza de infraestructura para redaccion de PII mas que un modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer multilingue (`jhu-clsp/mmBERT-base`) con cabezas de extraccion de spans, exportado como grafo ONNX |
-| Parametros totales | 321,9 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Entrada de cualquier longitud; procesada en ventanas de 512 tokens con solapamiento de 64 tokens |
-| Tipos de cuantizacion | No disponible (se distribuye como `model.onnx`; no se detallan variantes cuantizadas) |
-| Idiomas soportados | Mejor cobertura en ingles y aleman; otros idiomas funcionan en menor grado |
-| Licencia | Apache-2.0 (encoder base `jhu-clsp/mmBERT-base` bajo licencia MIT) |
+| Arquitectura | Encoder transformer (mmBERT-small) con cabezas de extraccion de spans |
+| Parametros totales | 150,5 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Cualquier longitud; procesada en ventanas de 512 tokens con solapamiento de 128 |
+| Tipos de cuantizacion | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles y aleman como mejor cubiertos; otros idiomas en menor grado |
+| Licencia | Apache-2.0 (encoder base MIT) |
 | Formato de pesos | ONNX (`model.onnx`), con `tokenizer.json`, `config.json` y `calibrated_thresholds.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de encoder transformer multilingue basada en `jhu-clsp/mmBERT-base`, al que se anaden cabezas de extraccion de spans. Todo el conjunto se empaqueta como un unico grafo ONNX que se ejecuta con onnxruntime en CPU o GPU CUDA, sin necesidad de PyTorch. La decodificacion aplica umbrales calibrados por clase y devuelve el mejor conjunto de spans no solapados, cada uno con su etiqueta y puntuacion. El modelo define 43 clases agrupadas en identificadores gubernamentales, banca y pagos, credenciales y endpoints (experimentales), identidad digital, persona, contacto y ubicacion, organizacion y salud, y fechas, horas y numeros.
+El modelo combina un encoder multilingue pequeno (`jhu-clsp/mmBERT-small`) con cabezas de extraccion de spans, empaquetado como un unico grafo ONNX. La decodificacion puntua hasta 64 candidatos por ventana, ajusta sus limites y elimina solapamientos quedando el de mayor puntuacion. Cada clase usa por defecto un umbral de 0,5, configurable de forma plana (por ejemplo 0,4) o mediante `calibrated_thresholds.json`.
 
-El entrenamiento se realizo sobre aproximadamente 230.000 documentos, ninguno recogido de personas reales. La mayor parte son documentos generados: plantillas sinteticas de tickets, formularios, correos, chats, logs y contratos rellenadas con valores sinteticos, junto con documentos redactados por Qwen3.8-27B (Apache-2.0) en varios idiomas. Se anaden pasajes de Wikipedia en varios idiomas como texto del mundo real, etiquetados automaticamente. Las etiquetas provienen de los propios generadores y de anotacion automatica mediante modelos Apache-2.0. Segun el autor, no se uso ningun dato de test de benchmarks para el entrenamiento y se verifico que el solapamiento con benchmarks publicos es cero.
+Los datos de entrenamiento son mayoritariamente sinteticos: plantillas generadas para tickets, formularios, correos, chats, logs, contratos y facturas, rellenadas con valores sinteticos, mas documentos y chats escritos por Qwen3.8-27B en varios idiomas. Se complementa con texto publico etiquetado automaticamente (Wikipedia, FineWeb / FineWeb-2 y FineWeb-Edu, CC-News, arXiv, PubMed, Project Gutenberg y Stack Exchange). Las etiquetas provienen de los propios generadores y de anotacion automatica con modelos Apache-2.0. No se usaron datos de test de benchmarks para entrenar a proposito.
 
 ## Capacidades
 
-- Extraccion de spans de datos personales con offsets de caracteres: devuelve tuplas `(start, end, label, score)` no solapadas.
-- Deteccion de 43 clases de PII, incluyendo identificadores gubernamentales (`ssn`, `national_id`, `passport_number`, `tax_id`), banca y pagos (`credit_card_number`, `iban`, `bank_account`, `routing_number`), identidad digital (`ip_address`, `crypto_address`, `username`, `mac_address`), datos de persona (`person`, `date_of_birth`, `occupation`), contacto y ubicacion (`email`, `phone_number`, `street_address`, `city`, `postal_code`, `country`) y fechas, horas y cantidades.
-- Enmascaramiento directo de texto mediante `model.mask(text)`, que sustituye los spans detectados por marcadores como `[PERSON]`, `[EMAIL]` o `[IBAN]`.
-- Filtrado por subconjunto de etiquetas con `model.detect(text, labels={"email", "iban"})`.
-- Umbrales calibrados por clase, con posibilidad de sustituirlos por un umbral plano unico (`threshold=0.4`).
-- Procesamiento de entradas de cualquier longitud mediante ventanas de 512 tokens con 64 tokens de solapamiento.
-- Ejecucion completamente local en CPU o GPU CUDA mediante onnxruntime.
-- Ejemplos de uso adicionales en el repositorio: enmascaramiento por CLI, lotes JSONL, enmascaramiento reversible para prompts de LLM y un servidor MCP local para agentes.
+- Deteccion de PII en 43 clases: identificadores gubernamentales (SSN, pasaporte, carnet, NIF), banca (tarjeta, IBAN, CVV, cuenta), identidad digital (IP, MAC, cripto, usuario), datos personales, contacto y ubicacion, organizacion y salud, fechas y numeros.
+- Extraccion de spans exactos con offsets de caracteres `(start, end, label, score)` no solapados, adecuada para enmascaramiento reversible.
+- Filtrado por subconjunto de etiquetas con `model.detect(text, labels={...})`.
+- Enmascaramiento directo con `model.mask(text)`, sustituyendo valores por marcadores como `[PERSON]` o `[EMAIL]`.
+- Procesamiento de entradas de cualquier longitud mediante ventanas de 512 tokens con solapamiento de 128.
+- Ejecucion local con onnxruntime en CPU o GPU CUDA, sin PyTorch.
+- Soporte documentado de CLI de enmascaramiento, lotes JSONL, enmascaramiento reversible para prompts de LLM y un servidor MCP local para agentes.
+- Capacidades multilingues, con mejor cobertura en ingles y aleman.
 
 ## Casos de uso
 
-- Redaccion de PII en prompts de LLM: el modelo detecta y enmascara nombres, correos, IBAN y telefonos antes de enviar el texto a un modelo generativo, reduciendo la exposicion de datos personales en terceros.
-- Saneamiento de logs y trazas: procesamiento por ventanas de 512 tokens con solapamiento que permite recorrer lineas de log de longitud arbitraria y sustituir valores sensibles antes de su almacenamiento o envio a sistemas de observabilidad.
-- Atencion al cliente automatizada: enmascaramiento de datos de clientes en tickets y conversaciones de chat multi-turno antes de que el contenido llegue a herramientas de analitica o a modelos externos.
-- Procesamiento de formularios y documentos: extraccion de spans de identificadores, direcciones y datos bancarios en documentos sinteticos o controlados, con salida estructurada por offsets de caracteres.
-- Enmascaramiento reversible en pipelines de agentes: el repositorio documenta un flujo de enmascaramiento reversible que permite restaurar los valores originales tras el procesamiento por un LLM, util para agentes que necesitan operar sobre texto redactado.
-- Servidor MCP local para agentes: integracion como herramienta local de deteccion de PII en arquitecturas de agentes que requieren una capa de saneamiento previa al envio de datos.
-- Cumplimiento de privacidad en preprocesamiento: capa de deteccion local y sin dependencia de servicios externos para flujos donde la legislacion exige minimizacion de datos antes de su tratamiento.
+- Redaccion de PII en logs de aplicacion: el modelo detecta correos, telefonos, IBAN o direcciones en lineas de log antes de persistirlas o enviarlas a un sistema de observabilidad, reduciendo el riesgo de filtraciones en almacenamiento.
+- Saneamiento de prompts antes de enviarlos a un LLM: se aplica `model.mask` sobre el texto del usuario para sustituir datos personales por marcadores, y el enmascaramiento reversible permite restaurar los valores en la respuesta final.
+- Atencion al cliente automatizada: en tickets y chats multi-turno, el modelo extrae y enmascara nombres, correos y numeros de tarjeta antes de que el contenido pase a un modelo generativo o a un panel de agentes.
+- Cumplimiento y auditoria de datos: procesamiento por lotes JSONL de formularios, contratos y facturas para localizar campos sensibles y alimentar inventarios de datos o revisiones de cumplimiento (RGPD).
+- Preprocesado en pipelines de datos: integrado como etapa previa en ETL o en pipelines de CI/CD que validan que no se filtran secretos o PII en artefactos y ficheros de configuracion (clases de credenciales, con cautela por su caracter experimental).
+- Enmascaramiento en agentes y herramientas: el servidor MCP local permite que un agente enmascare datos sensibles antes de invocar herramientas externas o de registrar trazas de sus pasos.
+- Anonimizacion de corpus para investigacion: redaccion de conjuntos de texto (correos, abstracts, posts) antes de compartirlos o publicarlos, con la salvedad de revisar los falsos negativos.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 321,9 M de parametros, el grafo ONNX en precision estandar ocupa del orden de 1,3 GB en disco (tamano del repositorio), lo que sugiere un consumo de memoria moderado en CPU y GPU.
-- GPU recomendadas: no disponible. El modelo se ejecuta con onnxruntime en CPU o GPU CUDA; no se detallan modelos de GPU concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el tamano del modelo (321,9 M de parametros) es compatible con GPUs de consumo habituales, pero el autor no publica requisitos especificos.
-- Opciones de despliegue: onnxruntime (CPU o CUDA) mediante la libreria `smith-pincette`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; el modelo es de 150,5 M de parametros en formato ONNX, por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: cualquier GPU CUDA moderna (RTX 3060 en adelante, RTX 4090, A100, H100) acelera la inferencia; una CPU es suficiente para volumenes moderados.
+- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
+- Opciones de despliegue: onnxruntime (CPU o CUDA), con la libreria `smith-pincette`; no se documenta soporte de vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| Smith-Pincette-Sprint | 321,9 M | Ventanas de 512 tokens con solapamiento de 64 | Extraccion de spans de PII (43 clases), ONNX | Apache-2.0 | Hugging Face (preview v0.5) |
-| Smith-Pincette-Nitro | No disponible | No disponible | Mismas cabezas y clases sobre encoder menor | No disponible | Hugging Face |
-| Modelos de token-classification genericos (p. ej. basados en BERT) | Variable | Limitado por el encoder | NER generico, no especializado en PII | Variable | Hugging Face |
+| Smith-Pincette-Sprint | 150,5 M | Ventanas de 512 tokens, entrada ilimitada | Deteccion de PII, 43 clases | Apache-2.0 | ONNX |
+| Smith-Pincette-Sensitive | no disponible | no disponible | Deteccion de PII, mismas 43 clases | Apache-2.0 (segun familia) | no disponible |
+| jhu-clsp/mmBERT-small (encoder base) | no disponible | no disponible | Encoder multilingue general | MIT | safetensors / transformers |
 
-La comparacion cuantitativa de rendimiento con alternativas no esta disponible en la informacion proporcionada.
+La comparativa con otros detectores de PII de terceros no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo estadistico: perdera algunos valores sensibles y marcara como sensibles algunos valores inocuos. No debe usarse como unica salvaguarda cuando una fuga tenga consecuencias legales o de seguridad.
-- Las clases de credenciales (`password`, `secret_key`, `jwt_token`, `private_key`, `hostname_or_endpoint`) son experimentales en esta preview y fallan en muchos valores, especialmente en lineas de configuracion y logs. No debe usarse como escaner de secretos.
+- Es un modelo estadistico: perdera algunos valores sensibles y marcara como sensibles algunos inocuos. No debe usarse como unica salvaguarda cuando una filtracion tenga consecuencias legales o de seguridad.
+- Las clases de credenciales (`password`, `secret_key`, `jwt_token`, `private_key`, `hostname_or_endpoint`) son experimentales y fallan en muchos casos, especialmente en lineas de configuracion y logs; no debe usarse como escaner de secretos.
+- Devuelve como maximo 64 spans por ventana de 512 tokens: en texto muy denso (listas largas de clientes) se pierden valores; conviene dividir en registros mas pequenos.
 - Mejor cobertura en ingles y aleman; otros idiomas funcionan en menor grado.
-- Es una release de previsualizacion (v0.5-preview): se deben esperar asperezas y cambios tanto en los modelos como en la API.
-- El modelo se proporciona tal cual, sin soporte ni garantia; las incidencias se aceptan como issues de GitHub sin respuesta garantizada.
-- La licencia Apache-2.0 permite uso comercial, pero el encoder base `jhu-clsp/mmBERT-base` esta bajo licencia MIT, que debe respetarse igualmente.
-- No se han publicado resultados de benchmarks que permitan validar el rendimiento frente a alternativas.
+- Es una preview release (v0.55): se esperan cambios en modelos y API, y no hay soporte ni garantia.
+- Licencia Apache-2.0 para el modelo; el encoder base es MIT. No se documentan restricciones adicionales para uso comercial, pero conviene verificar la licencia del encoder y de los datos de texto publico citados (Wikipedia CC BY-SA 4.0).
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos y negativos en la deteccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Holocortex/Smith-Pincette-Sprint
-- Modelo hermano (Smith-Pincette-Nitro): https://huggingface.co/Holocortex/Smith-Pincette-Nitro
-- Repositorio de la familia Smith-Pincette: https://github.com/holocortex/Smith-Pincette-Models
-- Issues del repositorio: https://github.com/holocortex/Smith-Pincette-Models/issues
-- Encoder base `jhu-clsp/mmBERT-base`: https://huggingface.co/jhu-clsp/mmBERT-base
+- Modelo en Hugging Face: https://huggingface.co/Holocortex/Smith-Pincette-Sensitive
+- Modelo en Hugging Face (este modelo): https://huggingface.co/Holocortex/Smith-Pincette-Sprint
+- Repositorio y ejemplos: https://github.com/holocortex/Smith-Pincette-Models
+- Issues: https://github.com/holocortex/Smith-Pincette-Models/issues
+- Encoder base: https://huggingface.co/jhu-clsp/mmBERT-small
 - onnxruntime: https://onnxruntime.ai
-- Qwen (modelo generador de documentos de entrenamiento): https://huggingface.co/Qwen
-- Licencia CC BY-SA 4.0 (contenido de Wikipedia): https://creativecommons.org/licenses/by-sa/4.0/
+- Licencia CC BY-SA 4.0 (Wikipedia): https://creativecommons.org/licenses/by-sa/4.0/
+- Modelo Qwen citado: https://huggingface.co/Qwen

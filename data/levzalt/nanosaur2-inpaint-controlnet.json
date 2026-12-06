@@ -19,8 +19,6 @@
     "comfyui",
     "safetensors",
     "image-to-image",
-    "base_model:well9472/Nanosaur2-670M",
-    "base_model:adapter:well9472/Nanosaur2-670M",
     "license:mit",
     "region:us"
   ],

@@ -2,51 +2,51 @@
 
 ## Resumen
 
-yokiKana-weights es el repositorio de pesos del motor de conversión kana-kanji del IME japonés yokiKana para Windows. No se trata de un modelo único, sino de un paquete de artefactos heterogéneos que el IME descarga en tiempo de instalación: dos modelos de lenguaje de caracteres (charLM) propios del motor Shonagon, tres redes convolucionales en ONNX para el mismo motor, el modelo neuronal de conversión Zenzai (zenz-v3.2-small en GGUF Q5_K_M) y dos LLM de la familia Sarashina 2.2 (1B y 3B) cuantizados a Q8_0 para la función de detección de erratas denominada Chunagon.
+yokiKana-weights es el repositorio de pesos asociado a yokiKana, un IME (método de entrada) para japones en Windows desarrollado por AkadashiOmiso. No se trata de un modelo fundacional unico, sino de un paquete de artefactos heterogeneos que el IME descarga por separado para no inflar el zip de distribucion: modelos de lenguaje de caracteres, redes convolucionales en ONNX, dos LLM cuantizados en GGUF y un diccionario morfologico de Sudachi. El repositorio tiene 61 descargas y ningun like, lo que indica un proyecto de nicho en fase temprana.
 
-El interés del repositorio es doble. Por un lado, documenta una arquitectura de IME moderno que combina un motor clásico de conversión (Shonagon con charLM y CNN) con un corrector neuronal basado en LLM, un patrón cada vez más habitual en la entrada de texto japonesa. Por otro, separa explícitamente los pesos del instalador distribuible: el zip de [yokiKana-releases](https://github.com/AkadashiOmiso/yokiKana-releases) no contiene los binarios, sino un `weights.json` con rutas, tamaños y hashes SHA256, y los pesos se obtienen de este repositorio.
+El componente mas pesado en cuanto a parametros es el motor de conversion kana-kanji Shonagon, con modelos de lenguaje de caracteres (charlm5 y charlm7) y varias CNN (cnn6, cnn10a, cnn10h, jnn11b) exportadas a ONNX. El segundo bloque, Chunagon, es un corrector de errores tipograficos que reutiliza LLM japoneses de terceros (sarashina2.2-3b y sarashina2.2-1b de sbintuitions) cuantizados a Q8_0 con llama.cpp, mas el diccionario SudachiDict core para segmentacion.
 
-El conjunto suma 1.407.538.944 parámetros según los safetensors declarados y ocupa 6,0 GB en el repositorio. La licencia es mixta: los artefactos propios de Shonagon se rigen por la licencia del proyecto yokiKana, Zenzai es Apache-2.0 y los modelos Sarashina son MIT. El soporte es exclusivamente japonés.
+El dato de parametros totales registrado en safetensors (1.407.538.944) corresponde al conjunto de pesos del repositorio, no a un unico transformer. La relevancia de este modelo es practica: documenta como un IME japones moderno combina modelos de lenguaje de caracteres, CNN para conversion y un LLM pequeno para correccion, todo empaquetado con verificacion SHA256 por fichero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogéneo: charLM (Shonagon), CNN en ONNX (Shonagon), transformer neuronal para conversión kana-kanji (Zenzai zenz-v3.2-small) y LLM transformer (Sarashina 2.2 1B y 3B) |
-| Parametros totales | 1.407.538.944 (según safetensors del repositorio) |
+| Arquitectura | Conjunto heterogeneo: language models de caracteres (charlm5, charlm7), CNN (cnn6, cnn10a, cnn10h, jnn11b) y LLM transformer decoder-only cuantizados (sarashina2.2-3b / 1b) |
+| Parametros totales | 1.407.538.944 (conjunto del repo segun safetensors); los LLM incluidos son de 3B y 1B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K_M (zenz.gguf), Q8_0 (sarashina2.2-3b y 1b), binarios propios sin cuantización declarada, ONNX con embeddings |
-| Idiomas soportados | japonés (ja) |
-| Licencia | mixta: artefactos Shonagon bajo la licencia de yokiKana; Zenzai Apache-2.0; Sarashina 2.2 MIT |
-| Formato de pesos | binarios propios (.bin), ONNX + embeddings, GGUF |
+| Tipos de cuantizacion | Q8_0 para los GGUF de Chunagon; los modelos Shonagon se distribuyen en binario propio y ONNX |
+| Idiomas soportados | japones (ja) |
+| Licencia | mixta (mixed): pesos Shonagon propios de yokiKana; sarashina2.2 MIT; SudachiDict Apache-2.0 |
+| Formato de pesos | binario propio (.bin), ONNX, GGUF, diccionario Sudachi (.dic) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado de forma monolítica, sino varios componentes con orígenes distintos. La carpeta `shonagon/` aloja el motor de conversión propio: dos modelos de lenguaje de caracteres (`charlm5-full-m5-c.bin` y `charlm7-modern-m5-c.bin`), uno orientado a registro literario y otro a japonés moderno, junto con tres CNN (`cnn6`, `cnn10a`, `cnn10h`) exportadas a ONNX con sus embeddings. Según la model card, estos artefactos se entrenaron específicamente para yokiKana.
+El repositorio agrupa cuatro familias de artefactos. La primera, Shonagon, es el motor de conversion del IME e incluye dos modelos de lenguaje de caracteres (charlm5-full-m5-c.bin, orientado a japones clasico, y charlm7-modern-m5-c.bin, orientado a japones moderno) junto con cuatro CNN (cnn6, cnn10a, cnn10h, jnn11b) exportadas a ONNX con sus embeddings. Los pesos Shonagon fueron entrenados especificamente para yokiKana, segun la model card, bajo las mismas condiciones de uso que el zip distribuido.
 
-La carpeta `zenz/` incorpora `zenz.gguf`, correspondiente a zenz-v3.2-small en cuantización Q5_K_M, procedente de [Miwa-Keita/zenz-v3.2-small-gguf](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf), el modelo neuronal de conversión kana-kanji de AzooKey/Zenzai. La carpeta `chunagon/` contiene `sarashina2.2-3b-Q8_0.gguf` y `sarashina2.2-1b-Q8_0.gguf`, versiones cuantizadas con llama.cpp de los modelos [sbintuitions/sarashina2.2-3b](https://huggingface.co/sbintuitions/sarashina2.2-3b) y [sbintuitions/sarashina2.2-1b](https://huggingface.co/sbintuitions/sarashina2.2-1b), empleados para la función de detección de erratas.
-
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en ninguno de los componentes. Tampoco se detallan innovaciones de decodificación específicas más allá del uso de cuantización GGUF para integrar los modelos en el IME.
+La segunda familia, Chunagon, es el corrector de errores tipograficos: emplea sarashina2.2-3b y sarashina2.2-1b de sbintuitions, cuantizados a Q8_0 con llama.cpp, y se apoya en SudachiDict core (version 20260723.1) para la segmentacion morfologica de palabras. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en los modelos Shonagon. Los sarashina2.2 son modelos de terceros cuyo detalle de entrenamiento corresponde a su model card original.
 
 ## Capacidades
 
-- Conversión kana-kanji para entrada de texto japonés mediante el motor Shonagon, con modelos de caracteres diferenciados para registro literario y moderno.
-- Conversión neuronal kana-kanji con Zenzai (zenz-v3.2-small), que aporta un segundo motor de conversión de base neuronal.
-- Detección y señalización de erratas en texto japonés mediante los modelos Sarashina 2.2 (1B y 3B) bajo la función Chunagon.
-- Procesamiento de texto exclusivamente en japonés.
-- Integración como backend de un IME de escritorio Windows; no está pensado para uso como modelo de propósito general.
-- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Conversion kana-kanji para entrada de texto japones, con modelos separados para registro clasico y moderno.
+- Modelado de lenguaje de caracteres para desambiguacion de lecturas y candidatos de conversion.
+- Correccion de errores tipograficos en japones mediante el bloque Chunagon.
+- Segmentacion morfologica de palabras en japones con SudachiDict core.
+- Inferencia ONNX para las CNN del motor de conversion.
+- Inferencia GGUF via llama.cpp para los LLM de correccion.
+- Verificacion de integridad de pesos mediante SHA256 y revision declarados en weights.json.
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Entrada de texto japonés en Windows: el IME yokiKana carga estos pesos para convertir secuencias de kana en kanji mientras el usuario escribe, combinando el motor Shonagon con Zenzai según la configuración.
-- Corrección de erratas en redacción japonesa: los modelos Sarashina 2.2 en Q8_0 permiten señalar errores tipográficos o de elección de kanji en el texto introducido antes de confirmarlo.
-- Conversión con registro adaptable: la disponibilidad de un charLM de registro literario y otro de registro moderno permite ajustar el estilo de conversión a textos formales o contemporáneos.
-- Despliegue de un IME neuronal en equipos de sobremesa: al distribuir los LLM en GGUF Q8_0 y el modelo de conversión en Q5_K_M, el conjunto puede ejecutarse en CPU sin depender de GPU dedicada.
-- Investigación sobre IME neuronales: el repositorio sirve como referencia de integración de un corrector basado en LLM dentro de un motor de conversión clásico con CNN y charLM.
-- Reutilización de componentes: los modelos Sarashina 2.2 y Zenzai pueden emplearse por separado en otras aplicaciones de procesamiento de japonés respetando sus licencias respectivas (MIT y Apache-2.0).
-- Verificación de integridad en pipelines de distribución: el esquema de `weights.json` con revisión y SHA256 por fichero facilita la validación de descargas en instaladores automatizados.
+- Entrada de texto japones en Windows: yokiKana usa los pesos Shonagon para convertir la secuencia de kana introducida por el usuario en kanji y candidatos, con modelos separados para estilo clasico y moderno segun el registro del texto.
+- Correccion ortografica en tiempo de escritura: el bloque Chunagon carga el GGUF de sarashina2.2 y detecta errores tipograficos antes de confirmar la entrada, usando Sudachi para separar palabras y evitar falsos positivos.
+- Desambiguacion de lecturas homofonas: las CNN y los language models de caracteres puntuan candidatos de conversion, lo que permite ordenar alternativas cuando varias lecturas comparten la misma pronunciacion.
+- Distribucion ligera de un IME: el patron de separar pesos del instalador y descargarlos bajo demanda con SHA256 permite reducir el tamano del paquete inicial, reutilizable por otros proyectos de IME que necesiten el mismo esquema.
+- Investigacion sobre IME neuronal en japones: el repositorio sirve como referencia de como combinar modelos de caracteres, CNN y un LLM pequeno cuantizado en un pipeline de conversion.
+- Despliegue local de un corrector japones: el GGUF Q8_0 de sarashina2.2-1b puede ejecutarse en llama.cpp en equipos de escritorio sin GPU dedicada para tareas de correccion y normalizacion de texto japones.
+- Segmentacion morfologica reutilizable: el diccionario SudachiDict core incluido puede emplearse en otros pipelines de procesamiento de japones que necesiten tokenizacion de palabras.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 6,0 GB; el espacio en disco necesario para la instalación del IME debe contemplar ese tamaño más el del propio ejecutable.
-- Sarashina 2.2 3B en Q8_0 requiere aproximadamente 3,2 GB de memoria para los pesos; el 1B en Q8_0, en torno a 1,1 GB. zenz-v3.2-small en Q5_K_M es un modelo pequeño, del orden de cientos de MB.
-- Los modelos GGUF están pensados para ejecutarse con llama.cpp, lo que permite inferencia en CPU sin GPU dedicada.
-- Las CNN de Shonagon se distribuyen en ONNX, por lo que requieren un runtime ONNX (ONNX Runtime u otro compatible).
-- No se documentan latencias ni throughput medidos, ni GPU recomendadas específicas.
-- El tamaño del conjunto sugiere que cabe en equipos de consumo convencionales, pero no se aportan cifras de VRAM ni de rendimiento por hardware.
+- VRAM estimada: no disponible para el conjunto completo; el GGUF Q8_0 de sarashina2.2-3b requiere aproximadamente 3,5-4 GB solo para pesos y el de 1B en torno a 1,2-1,5 GB, con overhead adicional de contexto.
+- GPU recomendadas: no especificadas por el autor. Para el bloque Chunagon, cualquier GPU con 6-8 GB de VRAM permite cargar el modelo de 3B en Q8_0; el de 1B cabe en GPUs de 4 GB.
+- Cabe en GPU consumer: si, al menos el corrector de 1B en Q8_0; el de 3B en Q8_0 es viable en tarjetas de 8 GB o superiores. Las CNN ONNX de Shonagon son ligeras y pueden ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp para los GGUF, ONNX Runtime para las CNN, y el runtime propio del IME yokiKana para los .bin de Shonagon.
+- Latencia y throughput: no disponibles. En un IME la latencia por pulsacion es critica, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| yokiKana-weights | Conjunto de pesos para IME (charLM + CNN + Zenzai + Sarashina) | 1.407.538.944 en total | no disponible | Mixta (yokiKana, Apache-2.0, MIT) | Hugging Face + GitHub Releases |
-| sbintuitions/sarashina2.2-3b | LLM transformer japonés | 3B (componente incluido) | no disponible | MIT | Hugging Face |
-| Miwa-Keita/zenz-v3.2-small-gguf | Modelo neuronal de conversión kana-kanji | small (componente incluido) | no disponible | Apache-2.0 | Hugging Face |
-| IME comerciales (p. ej. Microsoft IME, Google Japanese Input) | Motor de conversión propietario | no disponible | no disponible | Propietaria | Distribución binaria |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| yokiKana-weights | 1,4B en conjunto; LLM de 1B y 3B incluidos | no disponible | mixta | Pesos de IME japones (conversion + correccion) |
+| sbintuitions/sarashina2.2-1b | 1B | no disponible | MIT | LLM japones generalista |
+| sbintuitions/sarashina2.2-3b | 3B | no disponible | MIT | LLM japones generalista |
+| SudachiDict core | no aplica | no aplica | Apache-2.0 | Diccionario morfologico japones |
 
-La comparativa directa es limitada porque yokiKana-weights no es un modelo único sino un agregado de artefactos; las alternativas más cercanas son los propios componentes que incorpora y los IME comerciales cerrados.
+La comparativa directa no es posible porque yokiKana-weights no es un modelo unico sino un paquete de artefactos; sus componentes LLM son precisamente versiones cuantizadas de sarashina2.2, por lo que la comparacion relevante es entre el original y el Q8_0 incluido aqui.
 
 ## Limitaciones y advertencias
 
-- Soporte exclusivo de japonés; no está diseñado ni validado para otros idiomas.
-- Licencia mixta: cada componente tiene condiciones distintas. El uso comercial requiere revisar la licencia de yokiKana en el repositorio de releases, además de las licencias Apache-2.0 y MIT de Zenzai y Sarashina respectivamente.
-- Los artefactos de Shonagon se entrenaron específicamente para yokiKana y su reutilización fuera del IME no está documentada.
-- No hay información sobre sesgos, tasas de alucinación ni evaluación de calidad de la conversión o de la detección de erratas.
-- La detección de erratas con LLM puede producir falsos positivos o sugerencias incorrectas; en un IME esto afecta directamente a la experiencia de escritura.
-- No se documentan longitudes de contexto, por lo que no puede garantizarse el comportamiento en textos largos.
-- El repositorio tiene un uso muy bajo (72 descargas, 0 likes) y fue creado en octubre de 2026; la madurez y el soporte de la comunidad son limitados.
-- Los nombres de fichero son estables y los cambios se gestionan por revisión y SHA256; cualquier automatización debe validar esos hashes antes de cargar los pesos.
+- El repositorio no es un modelo autonomo: requiere el runtime de yokiKana o integrar manualmente cada artefacto (ONNX, GGUF, diccionario) en un pipeline propio.
+- Los pesos Shonagon no tienen model card tecnica independiente; se desconoce el dataset, el numero de tokens y el proceso de entrenamiento.
+- Licencia mixta: los pesos Shonagon son propios de yokiKana y su uso comercial depende de los terminos enlazados en el repositorio de releases; los LLM sarashina2.2 son MIT y SudachiDict Apache-2.0, pero la combinacion debe revisarse caso por caso.
+- Solo soporta japones; no hay capacidades multilingues documentadas.
+- Riesgo de alucinacion en el bloque Chunagon al tratarse de un LLM generativo aplicado a correccion: puede proponer correcciones erroneas en texto especializado o nombres propios.
+- No se documentan longitudes de contexto, lo que impide planificar su uso en entradas largas.
+- Proyecto con muy poca traccion (61 descargas, 0 likes) y sin benchmarks publicos; la madurez y el mantenimiento a largo plazo no estan garantizados.
+- Los nombres de fichero son fijos y los cambios de contenido se gestionan por revision y SHA256, lo que exige respetar weights.json para no romper la integridad.
 
 ## Enlaces
 
-- Repositorio de pesos en Hugging Face: https://huggingface.co/AkadashiOmiso/yokiKana-weights
-- Releases del IME yokiKana: https://github.com/AkadashiOmiso/yokiKana-releases
-- Modelo Zenzai de origen (GGUF): https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf
-- Sarashina 2.2 3B: https://huggingface.co/sbintuitions/sarashina2.2-3b
-- Sarashina 2.2 1B: https://huggingface.co/sbintuitions/sarashina2.2-1b
+- Repositorio Hugging Face: https://huggingface.co/AkadashiOmiso/yokiKana-weights
+- Releases de yokiKana (licencia y distribucion): https://github.com/AkadashiOmiso/yokiKana-releases
+- sarashina2.2-3b: https://huggingface.co/sbintuitions/sarashina2.2-3b
+- sarashina2.2-1b: https://huggingface.co/sbintuitions/sarashina2.2-1b
+- SudachiDict: https://github.com/WorksApplications/SudachiDict

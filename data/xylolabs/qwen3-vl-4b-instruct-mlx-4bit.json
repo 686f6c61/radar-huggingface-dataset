@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-4bit",
   "created_at": "2026-12-03T10:54:17.000Z",
-  "updated_at": "2026-12-03T15:51:33.000Z",
+  "updated_at": "2026-12-06T05:06:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

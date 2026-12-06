@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 82,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",
@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to Share Outlook Calendar: Step by Step Guide",
+      "url": "https://www.geeksforgeeks.org/websites-apps/how-to-share-your-outlook-calendar/",
+      "snippet": "Jul 23, 2025 · In this guide, we’ll walk you through step-by-step instructions to share your Outlook calendar across different …"
+    }
+  ]
 }

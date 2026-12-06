@@ -5,7 +5,7 @@
   "author": "tsedlar",
   "url": "https://huggingface.co/tsedlar/huddle-router",
   "created_at": "2026-12-05T22:31:46.000Z",
-  "updated_at": "2026-12-05T22:31:52.000Z",
+  "updated_at": "2026-12-05T23:17:14.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

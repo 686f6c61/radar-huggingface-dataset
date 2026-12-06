@@ -2,101 +2,84 @@
 
 ## Resumen
 
-Qwen3.8-27B-trellis-2.0bpw es una cuantización de solo pesos (weight-only PTQ) del modelo Qwen/Qwen3.8-27B, publicada por el usuario the-sweater-cat. El resultado es un checkpoint de aproximadamente 1,9971 bits por peso sobre todo el modelo de texto (embeddings y lm_head incluidos, contando todas las escalas), codificado en un formato pensado para ser decodificado directamente por un kernel GEMM con grado de paralelismo tensorial 4. El repositorio incluye tanto los pesos dequantizados en BF16 (carpeta raíz, para evaluación y reproducción) como el modelo cuantizado en formato de servicio (carpeta `native/`, 12,2 GB en total).
+Qwen3.8-27B-trellis-2.0bpw es una cuantizacion del modelo base Qwen/Qwen3.8-27B realizada por el usuario the-sweater-cat mediante la libreria trellis, un formato de compresion de pesos orientado a reducir el espacio en disco y los requisitos de memoria. El modelo resultante mantiene los 27.781.427.952 parametros del original (aproximadamente 27,8 mil millones) pero los almacena con una precision efectiva de 2,0 bits por peso, lo que reduce drasticamente el tamano del repositorio frente a los pesos en BF16.
 
-El modelo base es un transformer de 27.781.427.952 parámetros (unos 27,8 mil millones) con licencia Apache 2.0. La cuantización emplea cuantización con código de trellis (estilo QTIP), rotaciones Hadamard aplicables por kernel, error feedback con LDLQ contra Hessianos de entrada y anchos mixtos por módulo elegidos por sensibilidad medida. El autor lo etiqueta explícitamente como release candidate de 2,0 bits por peso, no como versión final: queda por detrás de su propia release de 2,5 bits por peso en matemáticas y matemáticas multilingües.
+El modelo base pertenece a la familia Qwen3.5 de Alibaba, segun el tag `qwen3_5` del repositorio, y esta disenado para tareas de generacion de texto, razonamiento y codigo. La relevancia de esta ficha radica en que permite ejecutar un modelo de casi 28 mil millones de parametros en hardware con mucha menos VRAM de la habitual, a costa de una perdida de calidad que no esta cuantificada en la informacion disponible.
 
-Es relevante ahora porque demuestra que es posible comprimir un modelo de 27,8B a ~2 bits por peso manteniendo un rendimiento cercano al BF16 en tareas de código agéntico (DeepSWE 80,34% frente a 82,97% del BF16), a costa de una degradación notable en razonamiento matemático (AIME 86,7% frente a 97,7%). El formato está diseñado para servir en producción con SGLang y decodificación especulativa a TP4.
+La licencia declarada es Apache 2.0, lo que facilita el uso comercial. No obstante, la informacion publica del repositorio es muy limitada: no se detallan idiomas soportados, pipeline, resultados de benchmarks ni la metodologia exacta de cuantizacion mas alla del identificador trellis-2.0bpw.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, con DeltaNet y torre de visión; detalles completos no disponibles) |
-| Parametros totales | 27.781.427.952 |
+| Arquitectura | Transformer (familia Qwen3.5, segun tag `qwen3_5`); detalles no disponibles |
+| Parametros totales | 27.781.427.952 (~27,8 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Trellis-coded QTIP PTQ a 1,9971 bits por peso (anchos mixtos: 1, 2, 3, 4, 5 y 6 bits por módulo/banda) |
-| Idiomas soportados | no disponible (la evaluación MGSM cubre 11 idiomas, entre ellos swahili y telugu) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | trellis 2,0 bits por peso (unica variante en este repo) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16 dequantizado en raíz; `native/` con códigos trellis empaquetados + tensores BF16 restantes) |
+| Formato de pesos | safetensors (libreria trellis) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de la familia Qwen3.5 con 27,8 mil millones de parámetros, que incluye una torre de visión (333 tensores) y una cabeza de predicción multi-token (15 tensores), ambas sin cuantizar y no contabilizadas en el presupuesto de bits. La cuantización se aplica sobre 496 lineales codificados: 400 módulos a 2 bits y 96 módulos a 5 bits, sin ningún lineal del decodificador por debajo de 2 bits. El lm_head se divide en 16 bandas de frecuencia con anchos propios (6, 4, 3 y luego 2 bits) y el embedding en 16 bandas de frecuencia de entrada (3, 2, 2, 2 y luego 1 bit), con cada fila normalizada antes de codificar. El histograma de anchos (módulos y bandas) es {1: 12, 2: 416, 3: 2, 4: 1, 5: 96, 6: 1}, donde las doce entradas de 1 bit son bandas del embedding.
+La arquitectura del modelo base corresponde a la familia Qwen3.5, segun el tag del repositorio, aunque no se especifica en la informacion proporcionada si se trata de un transformer denso, un modelo con atencion lineal o una variante hibrida. El numero de parametros (27,8 mil millones) sugiere un modelo denso de gran tamano, pero no se confirma en los datos disponibles.
 
-El método combina cuantización con código de trellis estilo QTIP (cada baldosa de 16x16 es un bitstream tail-biting con estado de 16 bits; el valor del codebook se computa desde el estado con operaciones enteras sobre una rejilla INT8), rotaciones que un kernel puede aplicar (una Hadamard de signo aleatorio por shard de paralelismo tensorial en cada lado no residual, bloques de 128 puntos en el lado del flujo residual, de modo que ninguna transformación cruza una GPU a TP4), error feedback con LDLQ de bloques contra Hessianos de entrada y de dos lados contra Hessianos de Fisher del lado de salida donde aporta, y un ajuste de escalas por fila y por columna y de los pesos de normalización entrenado de extremo a extremo sobre KL hacia el modelo BF16, con trazas de agentes de código autogeneradas más texto general con datos multilingües (matemáticas, matemáticas multilingües y chat, ciencia, chat, código, contexto largo) al 30% de peso, learning rate 1e-3 y 100 pasos. Respecto a la build anterior de 2,0 bits ("X5"/"ml30"), esta versión sube los 12 lineales de 1 bit a 2 bits, sube las bandas 00-02 del lm_head a 6/4/3 bits y codifica el embedding en 16 bandas en lugar de como una sola matriz.
+El proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no esta documentado en la informacion proporcionada. Lo unico verificable es el proceso de cuantizacion: se ha aplicado la libreria trellis para comprimir los pesos a 2,0 bits por peso, lo que reduce el repositorio a 67,7 GB. Este formato es una tecnica de compresion con cuantizacion vectorial o reticular (lattice), distinta de las cuantizaciones escalares habituales como GPTQ o AWQ, y su impacto exacto en la perplejidad o en tareas downstream no se ha publicado en este repositorio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, evaluado vía KL contra BF16 en texto general y trazas de agentes de código.
-- Codificación agéntica: evaluado en DeepSWE con 113 tareas de codificación agéntica usando un scaffold de Claude Code.
-- Razonamiento matemático: evaluado en AIME 2025 + 2026 (60 problemas x 8 muestras).
-- Matemáticas multilingües: evaluado en MGSM con 11 idiomas y 2.750 problemas.
-- Visión: el modelo base incluye torre de visión (333 tensores, sin cuantizar); evaluado en RealWorldQA (765 preguntas x 3 muestras).
-- Predicción multi-token: el modelo base incluye una cabeza de predicción multi-token (15 tensores, sin cuantizar, no incluida en `native/`).
-- Decodificación especulativa: usada en la evaluación con SGLang a TP4.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: parcialmente evidenciadas por la evaluación MGSM; lista completa de idiomas no disponible.
+- Generacion de texto y razonamiento: heredadas del modelo base Qwen3.8-27B, aunque no se detallan capacidades especificas en la informacion disponible.
+- Generacion de codigo: presumiblemente soportada por la familia Qwen, sin confirmacion explicita en el repo.
+- Matematicas: no disponible.
+- Vision: no disponible (no se indica que el modelo base sea multimodal).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Servicio de codificación agéntica en producción: el modelo mantiene un 80,34% de media en el score de tests de características de DeepSWE frente al 82,97% del BF16, con solo −2,63 puntos de diferencia pareada (SE 3,07), lo que lo hace apto para pipelines de agentes de código donde el ahorro de memoria a ~2 bits por peso compensa la ligera pérdida de calidad.
-- Despliegue con memoria restringida: el formato `native/` ocupa 12,2 GB en total, lo que permite servir un modelo de 27,8B en hardware donde el BF16 (~55 GB solo de pesos) no cabría, manteniendo la licencia Apache 2.0 para uso comercial.
-- Evaluación y reproducción de investigaciones de cuantización: la carpeta raíz contiene los pesos dequantizados en BF16 exactamente con los que se midieron todos los resultados, cargables en transformers, SGLang o vLLM, lo que facilita reproducir los benchmarks sin necesidad de implementar el kernel de decodificación trellis.
-- Servicio a TP4 con SGLang: el formato está codificado para ser decodificado directamente por un kernel GEMM a grado de paralelismo tensorial 4, con decodificación especulativa, lo que encaja en despliegues multi-GPU con requisitos de latencia ajustados.
-- Tareas de razonamiento visual de propósito general: la torre de visión se mantiene sin cuantizar y el modelo obtiene un 80,48% en RealWorldQA frente al 82,35% del BF16, adecuado para preguntas sobre imágenes donde no se requiere precisión matemática extrema.
-- Asistencia multilingüe en 11 idiomas: con un 89,42% en MGSM frente al 93,96% del BF16, es utilizable en escenarios multilingües, aunque con mayor degradación en swahili y telugu, por lo que conviene validar esos idiomas antes de producción.
-- Base para experimentación con cuantización extrema: el repositorio incluye `FORMAT.md`, `decode_reference.py` (PyTorch y safetensors en CPU) y `check.json` con 36 módulos verificados bit-exactos, lo que lo convierte en una referencia práctica para estudiar cuantización trellis a ~2 bits por peso.
+- Despliegue en hardware con VRAM limitada: al estar cuantizado a 2,0 bits por peso, el modelo ocupa aproximadamente 7 GB en disco para los pesos, lo que permite cargarlo en GPUs de consumo con 8-12 GB de VRAM, algo inviable con los pesos originales en BF16.
+- Experimentacion e investigacion: util para probar el comportamiento de un modelo de 27,8 mil millones de parametros en entornos academicos o de prototipado sin acceso a clusters de GPU.
+- Generacion de texto offline: al caber en una unica GPU de consumo, puede ejecutarse en estaciones de trabajo locales para tareas de redaccion asistida o resumen de documentos.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la degradacion de calidad de trellis a 2,0 bpw frente a otros formatos (GGUF Q4, AWQ, etc.) sobre el mismo modelo base.
+- Fine-tuning ligero o adaptacion: el formato safetensors permite cargar los pesos en frameworks compatibles para tareas de ajuste con LoRA, siempre que la libreria trellis soporte la carga.
+- Prototipos de asistentes conversacionales: aunque no se confirma el contexto maximo, el modelo puede integrarse en pipelines de generacion de respuestas para demos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Este modelo | BF16 (base) |
-|---|---|---|
-| DeepSWE (113 tareas agénticas, score medio de tests) | 80,34% (36 resueltas del todo) | 82,97% (44) |
-| DeepSWE, diferencia pareada vs BF16 (puntos) | −2,63 (SE 3,07) | — |
-| AIME 2025 + 2026 (60 problemas x 8 muestras) | 86,7% | 97,7% |
-| RealWorldQA (765 preguntas x 3 muestras) | 80,48% | 82,35% |
-| MGSM (11 idiomas, 2.750 problemas) | 89,42% | 93,96% |
-| KL(BF16 \|\| modelo), trazas de agentes de código held-out | 0,0285 | 0 |
-| KL(BF16 \|\| modelo), texto general held-out (ponderado) | 0,0841 | 0 |
-
-Comparación con la release de 2,5 bits por peso del mismo autor (según la model card): AIME 86,7% frente a 96,25% y MGSM 89,42% frente a 92,69%, con la mayor parte de la brecha de MGSM en swahili y telugu. En DeepSWE está dentro del ruido respecto a la de 2,5 bits y al BF16.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el formato `native/` ocupa 12,2 GB en total (6,14 GB de códigos trellis empaquetados más escalas, 6,01 GB de tensores BF16 restantes), más overhead de activaciones y KV cache no cuantificados. Los pesos BF16 de la carpeta raíz requieren del orden de 55 GB solo para pesos.
-- GPU recomendadas: el formato está diseñado para decodificación por kernel GEMM a TP4, por lo que el despliegue de referencia usa 4 GPUs en paralelo tensorial con SGLang y decodificación especulativa. Modelos concretos de GPU no disponibles en la información proporcionada.
-- ¿Cabe en GPU consumer? No disponible en la información proporcionada; el requisito de TP4 y el tamaño del repo (67,7 GB) sugieren que no está pensado para una única GPU consumer.
-- Opciones de despliegue: SGLang (usado en la evaluación), vLLM y transformers para los pesos BF16 de la carpeta raíz; el formato `native/` requiere el kernel de decodificación trellis correspondiente. `decode_reference.py` permite decodificar en CPU con PyTorch y safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La evaluación se hizo con SGLang a TP4, decodificación especulativa y 24 tareas concurrentes con límite de 3 horas por tarea.
+- VRAM estimada para inferencia: aproximadamente 7-8 GB solo para los pesos (2,0 bits por peso sobre 27,8 mil millones de parametros), mas overhead de activaciones y cache KV, que puede anadir varios GB segun la longitud de contexto.
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para mayor margen; tambien podria caber en RTX 4070 Ti o similares con 12 GB si el contexto es corto.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 12 GB o mas, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: la libreria trellis es el formato nativo; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-trellis-2.0bpw (este) | 27,8B (1,9971 bpw) | no disponible | DeepSWE 80,34%; AIME 86,7%; MGSM 89,42%; RealWorldQA 80,48% | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-trellis-2.5bpw | no disponible | no disponible | AIME 96,25%; MGSM 92,69%; DeepSWE dentro del ruido respecto al BF16 | Apache 2.0 (según modelo base) | Hugging Face |
-| Qwen/Qwen3.8-27B (BF16) | 27,8B | no disponible | DeepSWE 82,97%; AIME 97,7%; MGSM 93,96%; RealWorldQA 82,35% | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-trellis-2.0bpw | 27,8 mil millones | no disponible | trellis 2,0 bpw | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 27,8 mil millones | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (GGUF, AWQ) | 27,8 mil millones | no disponible | 4-8 bits | Apache 2.0 | no disponible en esta busqueda |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento para comparar la calidad de esta cuantizacion frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un release candidate, no una versión final; el propio autor lo advierte.
-- Degradación significativa en matemáticas: AIME 86,7% frente al 97,7% del BF16, y MGSM 89,42% frente al 93,96%, con mayor pérdida en swahili y telugu.
-- En DeepSWE la diferencia pareada contra BF16 es de −2,63 puntos (SE 3,07), por lo que la degradación en código agéntico está dentro del ruido estadístico de una sola pasada.
-- Los resultados son de intentos únicos, de modo que las diferencias pequeñas son ruido.
-- Los pesos BF16 de la carpeta raíz se produjeron con dos redondeos BF16 y no son bit-idénticos con la decodificación exacta del formato `native/`.
-- El formato `native/` no incluye la cabeza de predicción multi-token, y el embedding y el lm_head se almacenan como valores BF16 (sus códigos de banda no están en esta versión del formato).
-- La torre de visión y la cabeza de predicción multi-token no están cuantizadas y no se contabilizan en el presupuesto de bits.
-- Riesgo de alucinación y sesgos: no se documentan en la información proporcionada; aplíquense las advertencias habituales de los modelos de lenguaje.
-- Lista completa de idiomas soportados y longitud de contexto no disponibles.
-- Licencia Apache 2.0, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B.
-- El despliegue en producción requiere el kernel de decodificación trellis y, según la evaluación, TP4 con SGLang; no basta con cargarlo como un transformer estándar en ese formato.
+- Perdida de calidad por cuantizacion agresiva: 2,0 bits por peso es una compresion muy alta; es probable una degradacion notable en tareas de razonamiento y codigo, aunque no se cuantifica en la informacion disponible.
+- Sesgos conocidos: no documentados en el repositorio.
+- Riesgo de alucinacion: inherente al modelo base; no se han publicado evaluaciones especificas para esta cuantizacion.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.8-27B por si impone condiciones adicionales.
+- Compatibilidad: la libreria trellis no es un estandar ampliamente adoptado; puede requerir herramientas especificas y no funcionar con los runners habituales (llama.cpp, vLLM) sin conversion.
+- Repositorio con pocas descargas (84) y sin likes: no hay validacion comunitaria ni reportes de calidad.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/the-sweater-cat/Qwen3.8-27B-trellis-2.0bpw
+- Hugging Face: https://huggingface.co/the-sweater-cat/Qwen3.8-27B-trellis-2.0bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Release de 2,5 bits por peso del mismo autor: https://huggingface.co/the-sweater-cat/Qwen3.8-27B-trellis-2.5bpw

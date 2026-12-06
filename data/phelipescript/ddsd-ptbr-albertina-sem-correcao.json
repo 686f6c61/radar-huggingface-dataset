@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 82,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 139193858,
   "parameters_human": "139.2M",
@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "albertina-900m-portuguese-ptbr-encoder-brwac - Hugging Face",
-      "url": "https://huggingface.co/PORTULAN/albertina-900m-portuguese-ptbr-encoder-brwac",
-      "snippet": "Albertina PT-BR Albertina PT- * is a foundation, large language model for the Portuguese language. It is an encoder of the BERT family, based on the neural architecture Transformer and developed over the DeBERTa model, and with most competitive performance for this language. It has different versions that were trained for different variants of Portuguese (PT), namely the European variant from ..."
-    },
-    {
-      "title": "Albertina PT-* models - PORTULAN CLARIN",
-      "url": "https://portulanclarin.net/models/",
-      "snippet": "Home Models Albertina PT-* models Albertina PT-* is a foundation, large language model for the Portuguese language. It is an encoder of the BERT family, based on the neural architecture Transformer and developed over the DeBERTa model, with most competitive performance for this language."
-    }
-  ]
+  "sources": []
 }

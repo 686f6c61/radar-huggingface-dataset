@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "gemma4",
     "ios",
     "on-device",
@@ -19,12 +20,12 @@
     "quantized",
     "text-generation",
     "base_model:google/gemma-4-E4B-it",
-    "base_model:finetune:google/gemma-4-E4B-it",
+    "base_model:quantized:google/gemma-4-E4B-it",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

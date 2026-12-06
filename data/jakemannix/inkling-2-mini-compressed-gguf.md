@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-Compressed-GGUF es una colección de compilaciones GGUF comprimidas del modelo base `thinkingmachines/Inkling-2-Mini`, un transformer con arquitectura MoE "looped" (bucle) de aproximadamente 23.350 millones de parámetros totales. La colección la publica el usuario jakemannix y su objetivo es hacer viable la ejecución de un MoE de este tamaño en hardware de consumo: Macs con Apple Silicon de 16 GB (M1–M5) y GPUs con menos de 12 GiB o menos de 8 GiB de VRAM. No se trata de un modelo nuevo, sino de una reempaquetadura agresiva del modelo base mediante poda de neuronas, cuantización dirigida y destilación de reparación.
+Inkling-2-Mini Compressed GGUF es una colección de builds GGUF comprimidos del modelo base thinkingmachines/Inkling-2-Mini, un transformer de tipo Mixture-of-Experts (MoE) con 23.352.476.160 parámetros totales. El trabajo lo publica el usuario jakemannix en Hugging Face bajo licencia Apache 2.0, y su objetivo es reducir el modelo original (que en Q8_0 ocupa 25,9 GiB) hasta 7,74 GiB para que pueda ejecutarse en GPUs de 12-16 GB y en Macs de Apple Silicon con 16 GB de memoria unificada.
 
-La innovación principal reside en el método de compresión: se recorta el ancho SwiGLU de cada experto de 1152 a 1024 neuronas (eliminando el 11,1 % menos relevante según la saliencia ponderada por activación), se mantienen intactas las 24 capas físicas y los 128 expertos, y se aplica cuantización ImMatrix selectiva (Q2_K o Q3_K en los expertos, Q4_K/Q6_K en atención, embeddings y `lm_head`). El resultado son ficheros de entre 7,62 y 9,80 GiB que, según la model card, quedan a menos de 0,6 puntos porcentuales del Q4_K_M original de 16,28 GiB en una batería de 308 tareas.
+La compresión combina tres técnicas: poda de anchura de los expertos MoE (de 1152 a 1024 neuronas por experto, un 11% menos), cuantización de los expertos a Q2_K o Q3_K con matrices de importancia de contexto largo, y un reajuste fino posterior de las capas de atención y los pesos de control F32 manteniendo los expertos cuantizados congelados byte a byte. El resultado son dos variantes (Q2_K-v2 y Q3_K-v2) que, según el autor, conservan buena parte de la capacidad de resolución de bugs y de tool calling del modelo original a una fracción del espacio.
 
-Es relevante ahora porque demuestra que un MoE de 23B con bucle puede desplegarse en portátiles de 16 GB con velocidades de 70–77 tok/s en un M4 Max, abriendo la inferencia local de modelos de razonamiento y agentes a hardware que hasta hace poco solo podía ejecutar modelos densos de 7–8B. La licencia Apache 2.0 del modelo base facilita su uso comercial.
+Es relevante ahora porque demuestra que es posible llevar un MoE de 23B a hardware de consumo con pérdidas controladas y sin depender de kernels propietarios: los ficheros son GGUF v3 estándar que funcionan en llama.cpp reciente. La model card incluye además evaluaciones propias en tareas reales de reparación de bugs (SWE-bench reducido), HumanEval+, MBPP+, xLAM y AgentBench, lo que permite juzgar el compromiso calidad/tamaño con datos concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle (looped): 24 capas físicas, 48 pasadas lógicas mediante 3× looping en capas 6–17; 128 expertos; SwiGLU con FF original 1152, recortado a 1024 en esta colección |
-| Parametros totales | 23.352.476.160 (23,35B) según safetensors del modelo base |
-| Parametros activos | no disponible (MoE de 128 expertos; el número de expertos activos por token no se especifica en la información proporcionada) |
-| Longitud de contexto | 16.384 tokens en los ejemplos de `llama.cpp`/`erisinky`; la model card menciona soporte de "256K" mediante `Kv256kPool` con KV disperso WHT-KV4 en `erisinky` (contexto nativo del modelo base no disponible) |
-| Tipos de cuantizacion | Q2_K (ImMatrix y QAD), Q3_K (ImMatrix), Q4_K, Q5_0, Q6_K en capas selectivas; también variantes IQ2_S e IQ3_XXS citadas como referencia comparativa |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), 24 capas, 128 expertos por capa (según model card) |
+| Parametros totales | 23.352.476.160 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 16K en los ejemplos de ejecución; pruebas realizadas hasta 164K con llama-server (`-c 16384`, `-n 24576`) |
+| Tipos de cuantizacion | Expertos Q2_K o Q3_K; atención Q4_K/Q6_K; normas y routers en F32; GPTQ rounding congelado en Q2_K |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF v3 (llama.cpp estándar); también disponible el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con arquitectura de transformer "looped": 24 capas físicas que se ejecutan hasta 48 pasadas lógicas, aplicando 3 bucles sobre las capas 6–17. Cada capa contiene 128 expertos con SwiGLU de ancho 1152. Esta estructura de bucle permite aumentar la profundidad efectiva sin incrementar el número de parámetros físicos, un patrón similar al de otros modelos recientes que buscan eficiencia paramétrica. Los detalles sobre el número de tokens de entrenamiento, composición del dataset y si hubo RLHF/DPO no están disponibles en la información proporcionada.
+El modelo base es un transformer MoE de 23,35B parámetros con 24 capas y 128 expertos por capa. La versión comprimida no reentrena desde cero: parte de los pesos de thinkingmachines/Inkling-2-Mini y aplica un pipeline de tres fases. Primero, poda de anchura por experto, eliminando el 11% de neuronas menos importantes (1152 a 1024), manteniendo intactas las 24 capas y los 128 expertos. Después, destilación ligera de los expertos podados contra el profesor original y cuantización con una importance matrix de contexto largo (8K), más redondeo GPTQ congelado en la variante Q2_K. Por último, en la revisión v2, se congelan los 48 tensores de expertos cuantizados y se reajustan solo las proyecciones de atención y los routers/normas F32 sobre trazas mixtas de código, tool use y razonamiento de alta effort a 4K, con una penalización breve sobre repeticiones literales de 3 o más veces dentro de bloques de pensamiento.
 
-El proceso de compresión de esta colección consta de tres etapas documentadas en la model card. Primero, la poda de ancho SwiGLU (`FF: 1152 → 1024`) elimina el 11,1 % de neuronas por experto según saliencia `|act| * ||W_down||`, manteniendo todas las capas y expertos y alineando `FF = 1024 = 4 × 256` con los super-bloques nativos de Q2_K/Q3_K; el KL zero-shot frente al profesor BF16 es de 0,0176. Segundo, la cuantización ImMatrix preserva proyecciones densas sensibles (atención `Q4_K`, `attn_v` en `Q6_K`, embeddings `Q4_K`, `lm_head` en `Q6_K`) y cuantiza los expertos MoE con calibración de matriz de importancia. Tercero, la variante "Healed" aplica destilación on-policy Forward-KL sobre 0,72M tokens con las capas densas, normas, routers y convoluciones congeladas para evitar regresiones en las puertas de bucle y convolución corta. También existe una variante experimental QAD (Quantization-Aware Distillation) entrenada con 565K tokens y coste de 5,36 USD.
+La innovación principal es el enfoque de "frozen-expert retuning": en lugar de recuantizar o reentrenar todo el MoE, se acepta la pérdida de los expertos a 2-3 bits y se recupera el equilibrio de contexto largo y la supresión de bucles de razonamiento ajustando únicamente las capas de atención y los pesos de control. La model card menciona además soporte de decodificación especulativa mediante un drafter `mtp.safetensors` reutilizado por el runtime erisinky (DSpark), y kernels Metal nativos para Q2_K/Q3_K con caché KV4 dispersa de 256K en Apple Silicon. Los datos exactos de preentrenamiento del modelo base no se detallan en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-paso, incluyendo modo "thinking" con parámetro `effort` (los benchmarks usan `effort="low"`).
-- Generación de código: los benchmarks incluyen HumanEval+ (164 tareas) y MBPP+ (64 tareas), con resultados del 87–92 % en HE+ en las mejores variantes.
-- Tool calling / function calling: evaluado con xLAM (80 tareas), con resultados del 80–88,3 %.
-- Comportamiento agéntico: evaluado con AgentBench (12 tareas), alcanzando 12/12 en varias variantes.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think) y parámetro de effort ajustable.
+- Generación de código en varios lenguajes: la model card evalúa tareas en Rust (tokio), C (redis), Go (prometheus) y Python (sympy).
+- Reparación de bugs en repositorios reales mediante parches verificados con suites de test oficiales en Docker.
+- Tool calling y function calling: evaluado con xLAM (85-90% exact match, 95-97,5% JSON válido) y AgentBench multi-turno (11/12 y 12/12).
+- Razonamiento multi-paso y uso de agentes con contexto largo (probado hasta 164K en llama-server).
 - Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de decodificación especulativa DSpark en el fork `erisinky`, con incremento de aceptación del +45 % en `code_avl` para la variante QAD.
-- Soporte de contexto largo mediante `Kv256kPool` con KV disperso WHT-KV4 (cartuchos `.ikv`).
+- No se mencionan capacidades de visión, audio ni multimodalidad en la model card.
 
 ## Casos de uso
 
-- Asistencia de código en portátil: un desarrollador con un Mac de 16 GB puede ejecutar la variante Q2_K de 7,74 GiB a ~77 tok/s en un M4 Max y usarla como autocompletado o generación de funciones (ring buffers, parsers, tests) sin conexión a la nube, gracias a sus resultados de 87,5 % en HE+.
-- Agentes locales con tool calling: la variante Healed-imatrix-Q2_K alcanza 12/12 en AgentBench con un solo error de herramienta, lo que la hace adecuada para orquestar llamadas a APIs locales (sistema de ficheros, shell, HTTP) en un asistente de escritorio.
-- Despliegue en GPUs de gama media con menos de 8 GiB de VRAM: la variante Q2_K cabe en GPUs consumer de 8 GiB y permite servir un MoE de 23B en estaciones de trabajo modestas mediante `llama.cpp` con `-ngl 99`.
-- Procesamiento de documentos largos: con `Kv256kPool` y contexto de 256K en `erisinky`, el modelo puede resumir o extraer información de contratos, informes o bases de código extensas en un Mac de 16 GB usando ~8,4 GiB de RAM total.
-- Evaluación e investigación de compresión: los ficheros QAD y las variantes con poda a 96 expertos sirven como banco de pruebas reproducible para estudiar el impacto de la poda de neuronas y la cuantización agresiva en MoEs con bucle.
-- Prototipado de chatbots conversacionales: la licencia Apache 2.0 y el formato GGUF permiten integrar el modelo en prototipos comerciales con `llama-server --jinja` y contexto de 16K sin coste de licencia.
-- Inferencia en CI/CD para revisión de código: el throughput de ~71–77 tok/s en un M4 Max permite ejecutar análisis estáticos asistidos por LLM sobre diffs en pipelines locales, siempre que el contexto quepa en 16K.
+- Reparación automática de bugs en producción: el modelo resuelve entre 8 y 9 de 12 tareas reales de parcheo en repos Rust, C, Go y Python con tests oficiales, por lo que puede integrarse en un pipeline que reciba un issue, genere un parche y lo valide contra la suite de tests antes de abrir un pull request.
+- Asistente de código en portátiles Apple Silicon: con 7,74 GiB y ~64 tok/s de decodificación en un M4 Max vía erisinky, es viable como copiloto local sin conexión en un Mac de 16 GB, cubriendo autocompletado, explicación de código y refactorizaciones pequeñas.
+- Agente de tool calling en entornos con recursos limitados: el 85-90% de exact match en xLAM y el 95-97,5% de JSON válido permiten usarlo como planificador de llamadas a APIs en un servidor con una RTX 4090 o una GPU de 12-16 GB, sin necesidad de un modelo mayor.
+- Automatización de tareas multi-turno: los 11/12 y 12/12 de AgentBench indican que puede sostener conversaciones con herramientas encadenadas, útil para asistentes de operaciones que consultan bases de datos, ejecutan comandos y verifican resultados.
+- Análisis de repositorios con contexto largo: la ventana de 16K (y pruebas hasta 164K) permite pasar ficheros completos o varios módulos a la vez para tareas de revisión, resumen o detección de regresiones.
+- Prototipado y experimentación en investigación: al ser GGUF estándar con licencia Apache 2.0, sirve para comparar estrategias de cuantización y poda MoE en hardware de consumo, así como para reproducir los experimentos de la model card con llama.cpp o erisinky.
+- Despliegue en estaciones de trabajo con 16 GB: la variante Q3_K-v2 (9,80 GiB) ofrece cero bucles en las 12 tareas SWE-bench y 2/28 en el test de estrés de repetición, adecuada para entornos donde la estabilidad importa más que el tamaño mínimo.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card. La batería completa es de 308 tareas (164 HE+, 64 MBPP+, 80 xLAM, 12 AgentBench) con `effort="low"` y `temp=0`.
+Resultados publicados por el autor en la model card. SWE-bench se evaluó sobre 12 tareas reales de reparación de bugs con effort=0.9, temp=1.0, `-n 24576` y límite de 1800 s por tarea, sin loop-breaker en tiempo de ejecución. Con n=12 hay una varianza esperada de 1-2 tareas entre ejecuciones.
 
-| Modelo | Tamano | HE+ (164) | MBPP+ (64) | xLAM (80) | Media 3 tareas | AgentBench (12) | M4 Max `erisinky` |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Stock Q4_K_M (referencia) | 16,28 GiB | 88,4 % | 82,8 % | 80,0 % | 83,74 % | 12/12 (0 err) | 85,5 tok/s |
-| FF1024-ZS-imatrix-Q3_K | 9,80 GiB | 90,8 % | 79,7 % | 80,0 % | 83,51 % | 12/12 | 70,9 tok/s |
-| FF1024-Healed-imatrix-Q3_K | 9,80 GiB | 89,6 % | 79,7 % | 80,0 % | 83,11 % | 11/12 (0 err) | 70,0 tok/s |
+| Modelo | Tamano | Backend / modo | SWE-bench (12) | Bucles `-n 24576` | Test de bucles (28) |
+|---|---:|---|---:|---:|---:|
+| Inkling-2-Mini-Q8_0 | 25,9 GiB | llama-server | 8/12 | 0/12 | — |
+| Inkling-2-Mini-Q4_K_M | 16,3 GiB | erisinky base / `--fast` | 8/12 · 9/12 | 0/12 | 12/28 |
+| unsloth UD-Q2_K_XL | 8,5 GiB | llama-server | 6/12 | 0/12 | 15/28 |
+| FF1024-Q2_K (v1) | 7,74 GiB | erisinky base / `--fast` | 6/12 · 7/12 | 1/12 · 2/12 | 15/28 |
+| FF1024-Q2_K-v2 | 7,74 GiB | erisinky base + DSpark | 9/12 | 1/12 | 4/28 |
+| FF1024-Q3_K-v2 | 9,80 GiB | erisinky base + DSpark | 8/12 | 0/12 | 2/28 |
 
-Pantalla sub-8 GiB (64 HE+, 48 MBPP+, 60 xLAM, 12 AgentBench):
+Comprobaciones rápidas de código y tool use (effort=low, llama-server):
 
-| Modelo | Tamano | HE+ (64) | MBPP+ (48) | xLAM (60) | Macro 3 tareas | AgentBench (12) | Compuesto 4 tareas | M4 Max `erisinky` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| FF1024-Healed-imatrix-Q2_K | 7,74 GiB | 87,5 % | 72,9 % | 88,3 % | 82,92 % | 12/12 (1 err) | 87,19 % | 77,0 tok/s |
-| FF1024-QAD-Q2_K (exp.) | 7,74 GiB | 89,1 % | 77,1 % | 83,3 % | 83,16 % | 11/12 (3 err) | 85,28 % | 77,0 tok/s |
-| FF1024-ZS-imatrix-Q2_K | 7,74 GiB | 92,2 % | 64,6 % | 86,7 % | 81,15 % | 11/12 (5 err) | 83,78 % | 77,0 tok/s |
-| 96E-FF1024-Healed-imatrix-Q3_K | 7,62 GiB | 85,9 % | 60,4 % | 81,7 % | 76,00 % | 12/12 (1 err) | 82,01 % | 71,3 tok/s |
+| Modelo | HumanEval+ | MBPP+ | xLAM exact | JSON válido | AgentBench multi-turno |
+|---|---:|---:|---:|---:|---:|
+| FF1024-Q2_K-v2 | 32/32 | 25/32 | 85% | 95% | 11/12 |
+| FF1024-Q3_K-v2 | 30/32 | 24/32 | 90% | 97,5% | 12/12 (0 errores de herramienta) |
 
-No se han publicado resultados de MMLU, GSM8K ni otros benchmarks generales en la información disponible.
+Rendimiento de decodificación en Apple Silicon con erisinky: ~64 tok/s para Q2_K-v2 y ~56 tok/s para Q3_K-v2 en un M4 Max. No se publican datos de MMLU, GSM8K ni benchmarks de conocimiento general en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 7,62–7,74 GiB para variantes Q2_K; 9,80 GiB para Q3_K; 16,28 GiB para el Q4_K_M de referencia. Con `Kv256kPool` WHT-KV4 y contexto 256K el consumo total en un Mac de 16 GB es de ~8,4 GiB.
-- GPUs recomendadas: no se especifican modelos concretos; la model card apunta a GPUs con menos de 12 GiB y menos de 8 GiB de VRAM. Para el modelo base sin comprimir se requeriría hardware de gama alta (no detallado).
-- ¿Cabe en GPU consumer? Sí: las variantes Q2_K de 7,74 GiB caben en GPUs de 8 GiB; las Q3_K de 9,80 GiB caben en GPUs de 10–12 GiB.
-- Apple Silicon: objetivo explícito M1–M5 con 16 GB. La variante Q2_K "cabe en Macs M1–M4 de 16 GB" según la model card.
-- Opciones de despliegue: `llama.cpp` (`llama-server -m ... --jinja -c 16384 -ngl 99`) y el fork `jakemannix/erisinky` (rama `feat/m1-m4-and-compressed-models`) con kernels nativos Q2_K/Q3_K para Metal, decodificación especulativa DSpark y `Kv256kPool`.
-- Latencia/throughput: ~77 tok/s standalone en M4 Max para Q2_K; ~70–71 tok/s para Q3_K; ~85,5 tok/s para el Q4_K_M de 16,28 GiB; ~85+ tok/s con DSpark en Q3_K. No hay datos de throughput en GPU NVIDIA/AMD.
+- VRAM estimada: Q2_K-v2 ocupa 7,74 GiB en disco y requiere aproximadamente 8,4-11 GiB en total contando caché KV y overhead del runtime, según backend y longitud de contexto. Q3_K-v2 ocupa 9,80 GiB y apunta a 16 GB.
+- GPUs objetivo: tarjetas de 12-16 GB (por ejemplo RTX 4070 Ti, RTX 4080, RTX 4090 con margen amplio) y Macs Apple Silicon de 16 GB de memoria unificada.
+- En tarjetas de 8 GB no es realista: el propio autor lo desaconseja por el overhead de caché KV y runtime.
+- Despliegue: llama.cpp reciente con soporte `inkling2_loop` (probado con build 12774 de llama.cpp 1.1.0) mediante `llama-server -m <gguf> --jinja -c 16384 -ngl 99`; erisinky (rama `feat/m1-m4-and-compressed-models`) para kernels Metal nativos, caché KV4 dispersa de 256K y decodificación especulativa DSpark. Ollama en versiones antiguas sin `inkling2_loop` no puede cargar el modelo.
+- Throughput: ~64 tok/s (Q2_K-v2) y ~56 tok/s (Q3_K-v2) en M4 Max con erisinky. No se publican latencias para GPU NVIDIA en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini Compressed (esta ficha) | 23,35B totales (MoE, 128 expertos, poda FF a 1024) | 16K en ejemplos; 256K vía `Kv256kPool` | 83,11–83,51 % media 3 tareas (308 tareas); 87,19 % compuesto (pantalla sub-8 GiB) | Apache 2.0 | GGUF en Hugging Face |
-| Inkling-2-Mini (base, Q4_K_M) | 23,35B totales | no disponible | 83,74 % media 3 tareas | Apache 2.0 | GGUF y safetensors |
-| Inkling-2-Mini-96E-FF1024 (variante de esta colección) | 23,35B totales con 96 expertos | 16K | 76,00 % media 3 tareas; 82,01 % compuesto | Apache 2.0 | GGUF en Hugging Face |
-| Otros MoE de ~20–30B (p. ej. Mixtral 8x7B, Qwen MoE) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Tamano en disco | Contexto | SWE-bench (12) | Licencia | Disponibilidad |
+|---|---|---:|---|---:|---|---|
+| Inkling-2-Mini-FF1024-Q2_K-v2 | 23,35B (MoE) | 7,74 GiB | 16K+ (probado hasta 164K) | 9/12 | Apache 2.0 | GGUF en HF |
+| Inkling-2-Mini-FF1024-Q3_K-v2 | 23,35B (MoE) | 9,80 GiB | 16K+ | 8/12 | Apache 2.0 | GGUF en HF |
+| unsloth UD-Q2_K_XL (mismo base) | 23,35B (MoE) | 8,5 GiB | no disponible | 6/12 | Apache 2.0 | GGUF en HF |
+| Inkling-2-Mini-Q4_K_M (base) | 23,35B (MoE) | 16,3 GiB | no disponible | 8/12 · 9/12 | Apache 2.0 | GGUF en HF |
+| Inkling-2-Mini-Q8_0 (base) | 23,35B (MoE) | 25,9 GiB | no disponible | 8/12 | Apache 2.0 | GGUF en HF |
 
-La comparación con modelos de otras familias no puede completarse con los datos proporcionados; solo se dispone de comparaciones internas entre variantes del mismo modelo base.
+La comparativa se limita a variantes del mismo modelo base porque la información disponible no incluye otros modelos de la misma categoría. Frente al Q8_0 original, la variante Q2_K-v2 iguala o supera el número de tareas resueltas (9/12 frente a 8/12) con un tercio del tamaño, aunque con más bucles en el test de estrés (4/28 frente a no medido en Q8_0). Frente al Q4_K_M, el Q2_K-v2 resuelve una tarea más en la mejor ejecución y ocupa la mitad de espacio.
 
 ## Limitaciones y advertencias
 
-- La poda de ancho SwiGLU (1152 → 1024) y la cuantización Q2_K introducen degradación medible: la variante Q3_K queda a 0,2–0,6 pp del Q4_K_M, pero las Q2_K pierden hasta 2,6 pp en la media de 3 tareas y muestran mayor varianza entre tareas (por ejemplo, MBPP+ cae del 82,8 % al 64,6 % en la variante ZS-imatrix-Q2_K).
-- La variante QAD experimental tiene menor rendimiento agéntico (11/12 en AgentBench con 3 errores frente a 12/12 con 1 error de la Healed-imatrix-Q2_K); no se recomienda para producción sin validación propia.
-- No hay datos publicados sobre sesgos, alucinación, idiomas soportados ni comportamiento fuera del inglés en la información disponible.
-- El contexto nativo del modelo base no se especifica; los 16K son el valor usado en los ejemplos y los 256K dependen del `Kv256kPool` del fork `erisinky`, no de `llama.cpp` estándar.
-- El soporte nativo de kernels Q2_K/Q3_K y DSpark solo está en el fork `jakemannix/erisinky` (rama `feat/m1-m4-and-compressed-models`), no en `llama.cpp` upstream; esto limita la portabilidad y el soporte a largo plazo.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar que las obligaciones de atribución se cumplen al redistribuir los GGUF comprimidos.
-- Los benchmarks son autoinformados por el autor de la colección, con `effort="low"` y `temp=0`, y no han sido verificados de forma independiente.
+- La poda del 11% de anchura por experto y la cuantización a 2-3 bits introducen pérdida de calidad respecto al modelo original; el autor la compensa parcialmente con destilación y retuning, pero no la elimina.
+- Riesgo de bucles de repetición en razonamiento: Q2_K-v2 registró 1 bucle en 12 tareas a 164K de contexto en un caso difícil de Go, y 4/28 en el test de estrés; Q3_K-v2 bajó a 0/12 y 2/28, pero no es inmune.
+- El modelo v2 explora más en tareas multi-turno difíciles con thinking sin restricciones (effort=0.9), lo que alarga la latencia; el autor recomienda `--fast` en erisinky para recortar el pensamiento (2-3 veces más rápido en pruebas puntuales).
+- Las cachés KV precalculadas `.ikv` de la versión v1 no son compatibles con v2: hay que regenerarlas porque cambian los pesos de atención.
+- Ollama en versiones sin soporte `inkling2_loop` no puede cargar el modelo; es necesario llama.cpp reciente o erisinky.
+- Con 8 GB de VRAM no es viable en la práctica por el overhead de caché KV y runtime.
+- No se dispone de información sobre idiomas soportados ni sobre sesgos conocidos del modelo base en la documentación proporcionada.
+- Los benchmarks son autoinformados por el autor, con n=12 en SWE-bench y varianza esperada de 1-2 tareas; deben tomarse como orientativos, no como resultados oficiales del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini por si añade restricciones adicionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jakemannix/Inkling-2-Mini-Compressed-GGUF
+- Modelo en Hugging Face: https://huggingface.co/jakemannix/Inkling-2-Mini-Compressed-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Fork de inferencia `erisinky`: https://github.com/jakemannix/erisinky (rama `feat/m1-m4-and-compressed-models`)
-- `llama.cpp`: no se proporciona enlace en la información disponible
-- Paper, blog o demo: no disponible en la información proporcionada
+- Runtime erisinky para Apple Silicon: https://github.com/jakemannix/erisinky (rama `feat/m1-m4-and-compressed-models`)
+- llama.cpp: no se proporciona URL en la información disponible.

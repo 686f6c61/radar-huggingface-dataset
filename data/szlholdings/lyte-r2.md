@@ -2,87 +2,91 @@
 
 ## Resumen
 
-lyte-r2 es un adaptador LoRA (en concreto, un fine-tuning QLoRA con rsLoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B. No se trata de un modelo entrenado desde cero, sino de un conjunto de pesos derivados que ajustan las proyecciones de atención y de la MLP del modelo base (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj) mediante un adaptador de rango 8 con alpha 16. El repositorio tiene un tamaño de 0.0 GB y, en el momento de la consulta, no registra descargas ni likes, lo que sugiere que es un artefacto interno o experimental más que un modelo de uso generalizado.
+Llamk'aq lyte-r2 es un adaptador LoRA de tipo PEFT publicado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación (rank-8, alpha-16, rsLoRA) entrenados mediante QLoRA con la librería Unsloth sobre un corpus doctrinal propio denominado `SZLHOLDINGS/szl-1-doctrine-sft`, complementado con turnos verticales gobernados del dominio inmobiliario ("a11oy-estate"). El resultado es un ajuste fino de propósito muy específico sobre un modelo de 0,8 mil millones de parámetros.
 
-El modelo se presenta como parte de una ejecución denominada "M5 verticals receipted QLoRA run" con identificador lyte-r2-20261126T061837Z. La model card incluye un recibo de entrenamiento (training_receipt.unsloth.json, esquema szl.training_receipt.v2) que declara pérdida medida, así como una evaluación de humo (evaluations/smoke-eval-r1.json). El autor advierte explícitamente de que la finalización del entrenamiento no equivale a aprobación de despliegue: el modelo no está desplegado y cualquier puesta en producción queda condicionada a una revisión del propietario y a una evaluación sustantiva.
+El modelo resuelve un problema acotado: inyectar un estilo de respuesta y un conjunto de convenciones ("doctrina") propias de SZL Holdings en un modelo pequeño, de forma que pueda desplegarse en entornos con recursos limitados. La relevancia de esta ficha es más metodológica que de rendimiento: el autor documenta el entrenamiento con recibos verificables (esquema `szl.training_receipt.v2`, estado MEASURED, pérdida de entrenamiento de 0,7028 sobre 59 filas y 120 pasos), lo que permite auditar qué se hizo y con qué datos, algo poco habitual en adaptadores de este tamaño.
 
-Por su tamaño (0.8B de parámetros en el modelo base) y su naturaleza de adaptador, lyte-r2 encaja en escenarios de ajuste ligero y experimental, no en tareas de razonamiento complejo o generación de código de alta exigencia. La información pública disponible es muy escasa: no se detallan idiomas soportados, composición completa del dataset, resultados de benchmarks ni pipeline de inferencia, por lo que esta ficha debe leerse con esa cautela.
+Conviene subrayar que el propio autor declara explícitamente que el modelo **no está desplegado** y que la finalización del entrenamiento no constituye aprobación de despliegue. El conjunto de datos de entrenamiento es minúsculo (59 filas), por lo que el adaptador debe entenderse como una prueba de concepto de pipeline, no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rsLoRA rank-8, alpha-16) sobre transformer Qwen/Qwen3.5-0.8B |
-| Parametros totales | No disponible (modelo base de 0.8B; el adaptador añade un número no especificado) |
+| Arquitectura | LoRA (rsLoRA) sobre transformer decoder-only Qwen3.5-0.8B; rank 8, alpha 16, aplicado a q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 0,8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-0.8B, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (entrenamiento QLoRA; no se detallan formatos de inferencia) |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | No disponible (entrenado con QLoRA; el adaptador se distribuye en safetensors sin cuantizar) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`), formato PEFT |
 
 ## Arquitectura y entrenamiento
 
-lyte-r2 es un adaptador LoRA de tipo rsLoRA (rank-stabilized LoRA) con rango 8 y alpha 16, aplicado sobre las proyecciones de atención (q_proj, k_proj, v_proj, o_proj) y de la MLP (gate_proj, up_proj, down_proj) del modelo base Qwen/Qwen3.5-0.8B (revisión 2fc06364715b967f1860aea9cf38778875588b17). El entrenamiento se realizó en modo QLoRA, es decir, con el modelo base cuantizado durante el ajuste, y se empleó empaquetado automático (auto packing) de secuencias. La ejecución se identifica como "Light service lane" con "full rsLoRA rank-8 attn+mlp surface".
+El adaptador se construye sobre Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen, y utiliza la variante rsLoRA (rank-stabilized LoRA) con rango 8 y alpha 16. La superficie de adaptación cubre las proyecciones de atención (q, k, v, o) y las del bloque MLP (gate, up, down), lo que constituye una cobertura amplia para un adaptador de este tamaño. El entrenamiento se realizó con Unsloth en modo QLoRA, con empaquetado automático de secuencias y semilla fija 20260721, sobre la revisión `2fc06364715b967f1860aea9cf38778875588b17` del modelo base.
 
-El dataset de entrenamiento combina SZLHOLDINGS/szl-1-doctrine-sft con "governed vertical turns" (turnos verticales gobernados, sin más detalle público). La semilla declarada es 20260721. El autor publica un recibo de entrenamiento (training_receipt.unsloth.json) con pérdida medida y una evaluación de humo (evaluations/smoke-eval-r1.json), pero no se especifican el número de tokens de entrenamiento, la composición detallada del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del uso de rsLoRA y del empaquetado automático.
+Los datos provienen del dataset `SZLHOLDINGS/szl-1-doctrine-sft` (revisión `903c5e9dd8c4c88b86cbeb8ea38ae36dfa42c7fb`) más turnos verticales gobernados. El recibo de entrenamiento registra 59 filas, 120 pasos y una pérdida de entrenamiento de 0,7028, con estado MEASURED. No se documenta el número total de tokens vistos, la composición detallada del dataset, ni si hubo fases de RLHF o DPO; tampoco se describe ninguna innovación técnica más allá del uso de rsLoRA y el empaquetado automático. El repositorio incluye un recibo de evaluación de humo (`smoke-eval-r1.json`) que registra salidas medidas pero sin puntuaciones declaradas.
 
 ## Capacidades
 
-- Generación de texto y ajuste ligero sobre el modelo base Qwen3.5-0.8B, orientado a "verticales" y turnos gobernados según la model card.
-- Ajuste fino de las proyecciones de atención y MLP, lo que permite adaptar el comportamiento del modelo base a un dominio concreto sin reentrenarlo por completo.
-- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión o audio en la información disponible.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se documentan capacidades especiales (modo thinking, visión, audio, decodificación especulativa, etc.).
+- Generación de texto conversacional en el dominio doctrinal para el que fue ajustado.
+- Ajuste de estilo y convenciones de respuesta propias de SZL Holdings (tono, formato, terminología).
+- Soporte de conversaciones multi-turno, heredado del modelo base.
+- Capacidades de razonamiento, código y matemáticas: no verificadas en este adaptador; dependen íntegramente del modelo base y no se han evaluado.
+- Tool calling / function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no documentadas.
 
 ## Casos de uso
 
-- Ajuste de dominio experimental: el adaptador puede cargarse sobre Qwen3.5-0.8B para especializar el modelo base en un vertical concreto (por ejemplo, atención a turnos gobernados) sin reentrenar el modelo completo, gracias a su naturaleza LoRA de bajo rango.
-- Prototipado rápido en entornos con recursos limitados: al partir de un modelo base de 0.8B y un adaptador de rango 8, el coste de cómputo y memoria para pruebas es bajo, lo que permite iterar sobre el comportamiento del modelo en un portátil o en una GPU de consumo.
-- Investigación sobre fine-tuning eficiente: sirve como ejemplo reproducible de una ejecución QLoRA con rsLoRA, recibo de entrenamiento y evaluación de humo, útil para estudiar pipelines de ajuste con trazabilidad.
-- Evaluación de técnicas de empaquetado automático: el uso de auto packing durante el entrenamiento permite analizar su efecto en la pérdida y en la estabilidad del ajuste sobre un modelo pequeño.
-- Base para experimentos de alineación o gobernanza de turnos: los "governed vertical turns" del dataset sugieren un uso en investigación sobre control de respuestas y políticas de conversación, siempre con revisión humana.
-- Docencia y formación: por su tamaño reducido y su licencia Apache-2.0, puede emplearse en cursos o talleres sobre LoRA, QLoRA y despliegue de adaptadores, con la advertencia de que no está aprobado para producción.
+- Prototipado de asistentes verticales: el adaptador sirve para validar rápidamente cómo responde un modelo de 0,8B tras un ajuste doctrinal, antes de invertir en un entrenamiento con más datos.
+- Pruebas de pipeline de ajuste fino: dado que el autor publica recibos verificables, el adaptador es útil como referencia para construir flujos de QLoRA con Unsloth y auditoría de entrenamiento.
+- Respuestas con estilo corporativo fijo: en entornos internos donde se requiera un tono y una terminología homogéneos, el adaptador impone esas convenciones sobre el modelo base.
+- Despliegue en hardware muy limitado: al ser un adaptador sobre un modelo de 0,8B, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de concepto.
+- Investigación sobre evaluación de adaptadores pequeños: permite estudiar cómo se comporta un LoRA entrenado con 59 filas y 120 pasos, y hasta qué punto generaliza.
+- Base para iteraciones posteriores: el adaptador puede servir como punto de partida (merge o continuación del entrenamiento) para versiones con datasets mayores en el dominio inmobiliario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona únicamente una evaluación de humo (evaluations/smoke-eval-r1.json) sin cifras públicas en el texto proporcionado.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un archivo de evaluación de humo (`evaluations/smoke-eval-r1.json`) que registra salidas medidas, pero el autor indica explícitamente que no se declaran puntuaciones ("no scores claimed").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al partir de un modelo base de 0.8B, la inferencia en precisión reducida (por ejemplo, 8 o 4 bits) cabría previsiblemente en GPUs de consumo, pero no se confirma en la documentación.
-- GPU recomendadas: no disponibles; por el tamaño del modelo base, GPUs de consumo como RTX 3060, RTX 4060 o superiores serían suficientes en teoría, pero no se especifica.
-- ¿Cabe en GPU de consumo? Probablemente sí, dado el tamaño de 0.8B del modelo base, aunque no se documenta oficialmente.
-- Opciones de despliegue: no disponibles. El recibo de entrenamiento hace referencia a Unsloth (training_receipt.unsloth.json), lo que sugiere un pipeline de entrenamiento con Unsloth, pero no se detallan opciones de inferencia (vLLM, llama.cpp, Ollama, TGI, etc.).
+- VRAM estimada para inferencia: no disponible en la model card; al tratarse de un adaptador sobre un modelo de 0,8B, la huella vendrá determinada por el modelo base y la cuantización elegida.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo base, cualquier GPU consumer moderna (RTX 3060 en adelante) debería ser suficiente en cuantización de 4 u 8 bits.
+- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del modelo base; no confirmado por el autor.
+- Opciones de despliegue: `transformers` + `peft` (documentado en el quickstart del repositorio). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este adaptador.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lyte-r2 (SZLHOLDINGS) | Adaptador sobre base 0.8B | No disponible | Apache-2.0 | Hugging Face, 0 descargas | Adaptador LoRA experimental, sin benchmarks públicos |
-| Qwen/Qwen3.5-0.8B (base) | 0.8B | No disponible | Según el modelo base (no confirmado aquí) | Hugging Face | Modelo base sobre el que se aplica el adaptador |
-| Alternativas de 0.8B–1B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| SZLHOLDINGS/lyte-r2 | Adaptador sobre 0,8B | No disponible | LoRA PEFT | Apache 2.0 | Hugging Face |
+| unsloth/Qwen3.5-0.8B (base) | 0,8B | No disponible | Modelo completo | No disponible en esta ficha | Hugging Face |
+| Adaptadores LoRA genéricos sobre Qwen pequeños | Variable | Heredado del base | LoRA PEFT | Variable | Hugging Face |
 
-No se dispone de información suficiente para comparar lyte-r2 con alternativas de la misma categoría en términos de rendimiento o contexto.
+No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada; la comparación se limita a parámetros, tipo y licencia.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que la finalización del entrenamiento no equivale a aprobación de despliegue y que el modelo no está desplegado; cualquier uso en producción requiere revisión del propietario y una evaluación sustantiva.
-- No se han publicado benchmarks ni evaluaciones completas, solo una evaluación de humo; el rendimiento real es desconocido.
-- No se documentan los idiomas soportados, lo que impide garantizar un comportamiento multilingüe adecuado.
-- No se detalla la composición completa del dataset de entrenamiento, lo que dificulta evaluar sesgos y riesgos de alucinación.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se documentan mitigaciones específicas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-0.8B, que no se confirma en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0.0 GB, lo que sugiere que puede tratarse de un artefacto incompleto o meramente experimental.
-- No se documentan opciones de despliegue ni requisitos de hardware, lo que añade incertidumbre para su puesta en producción.
+- El autor declara explícitamente que el modelo **no está desplegado** y que el despliegue está condicionado a revisión del propietario y a una evaluación sustantiva.
+- El dataset de entrenamiento es muy reducido (59 filas, 120 pasos), lo que limita severamente la generalización y aumenta el riesgo de sobreajuste a la doctrina concreta.
+- No se han publicado benchmarks ni puntuaciones de evaluación; el único artefacto es una evaluación de humo sin métricas.
+- Riesgo de alucinación: no evaluado; al heredar el comportamiento del modelo base de 0,8B, es previsible un riesgo elevado en tareas de conocimiento factual.
+- Idiomas soportados no declarados; no se puede garantizar un comportamiento correcto fuera del idioma de entrenamiento.
+- Longitud de contexto no declarada en la model card; debe consultarse la del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no otorga ninguna garantía de idoneidad ni de calidad de las salidas.
+- La nomenclatura "Llamk'aq" es un nombre de visualización propuesto, no un identificador de repositorio; el ID real es `SZLHOLDINGS/lyte-r2`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/lyte-r2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/lyte-r2
+- Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
 - Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
-- Recibo de entrenamiento: training_receipt.unsloth.json (referenciado en la model card, sin URL pública confirmada)
-- Evaluación de humo: evaluations/smoke-eval-r1.json (referenciado en la model card, sin URL pública confirmada)
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/lyte-r2/blob/50b256e3a2d75f392bad9eef03f9a2fff6a16e6c/adapter-unsloth/training_receipt.json
+- Evaluación de humo: https://huggingface.co/SZLHOLDINGS/lyte-r2/blob/50b256e3a2d75f392bad9eef03f9a2fff6a16e6c/evaluations/smoke-eval-r1.json
+- Recibo Unsloth: https://huggingface.co/SZLHOLDINGS/lyte-r2/blob/50b256e3a2d75f392bad9eef03f9a2fff6a16e6c/training_receipt.unsloth.json
+- Repositorio de cableado canónico: https://github.com/szl-holdings/lyte-services
+- Registro de activos: https://github.com/szl-holdings/szl-asset-registry

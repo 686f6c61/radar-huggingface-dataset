@@ -2,116 +2,99 @@
 
 ## Resumen
 
-MoziAI-35B-A3B-MOE-MTP-Uncensored es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) publicado por el usuario chenyumo en Hugging Face, distribuido principalmente en formato GGUF para su uso con llama.cpp. Con 34.660.610.688 parámetros totales (aproximadamente 35B), se presenta como un derivado afinado del modelo base ornith-ai/Ornith-1.5-35B-A3B, que a su vez se apoya en la arquitectura Qwen3.6-35B-A3B. La model card del autor lo identifica como MoziAier-35B-V3.9, una iteración orientada a tareas financieras, tareas de horizonte largo (long-horizon), visión y tool calling, con despliegue local en GPUs de consumo.
+MoziAI-35B-A3B-MOE-MTP-Uncensored es una compilación cuantizada y modificada del modelo Qwen4-35B-A3B, un MoE de Alibaba Qwen con 35B parámetros totales y 3B activos por token, distribuida por el usuario chenyumo bajo la marca MoziAier (versión V4.0 de su model card). El paquete incluye una cuantización híbrida por capas propia, una capa de protocolo de razonamiento insertada en la plantilla de chat y soporte de visión, todo empaquetado en formato GGUF para llama.cpp.
 
-El modelo resuelve el problema de ejecutar cargas de trabajo agénticas prolongadas (decenas de llamadas a herramientas, análisis de documentos extensos, trabajo de ingeniería multiarchivo) dentro de una ventana de contexto de clase 256K, manteniendo un tamaño en disco reducido gracias a una cuantización híbrida propietaria denominada MoziSmartBit. Según el autor, el archivo principal IQ3_XXS ocupa 13,95 GB, frente a los 21-22 GB habituales de un Q4_K_M, lo que rebaja el suelo de VRAM hasta 8 GB con offload a RAM del sistema.
+La propuesta central es el despliegue local: un único archivo de 24,68 GiB que carga con unos 16,5 GiB de VRAM y el resto en memoria de sistema, permitiendo contexto largo en GPUs de consumo. El autor declara contexto nativo de 1M tokens en el modelo base, con 256K por defecto y 512K medido en pruebas propias. La model card indica que los pesos son PTQ puro sin entrenamiento adicional del protocolo, y que el comportamiento proviene de la plantilla embebida.
 
-Es relevante ahora porque combina tres tendencias: modelos MoE de ~35B con activación dispersa, contextos de 250K tokens viables en hardware de consumo y un enfoque explícito en tareas agénticas de largo recorrido. La etiqueta "uncensored" y la licencia "other" con uso comercial libre (según la model card) lo sitúan en un nicho de despliegue privado sin moderación integrada, lo que exige evaluación de riesgos por parte del integrador.
+La relevancia actual reside en la combinación de tres factores poco habituales en un mismo artefacto: cuantización agresiva de un MoE de 35B para una sola tarjeta, contexto de cientos de miles de tokens con caché KV comprimida en q4_0, y decodificación especulativa MTP integrada y activada por defecto. No obstante, conviene tratar con cautela las cifras de rendimiento y la licencia, que el autor describe como libre para uso comercial pero que Hugging Face registra como "other".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura Qwen3.6-35B-A3B, base Occamy-1.0-35B-A3B / ornith-ai/Ornith-1.5-35B-A3B) |
-| Parámetros totales | 34.660.610.688 (~35B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 256K (262.144 tokens); presets recomendados de 16K a 256K según VRAM |
-| Tipos de cuantización | MoziSmartBit híbrida (capas de expertos IQ3_XXS + imatrix occamy); mmproj Q8_0 para visión; KV cache q4_0 |
-| Idiomas soportados | zh, en (la model card declara herencia de 201 idiomas y dialectos de la base Qwen3.6) |
-| Licencia | other (la model card indica "free for commercial use") |
-| Formato de pesos | GGUF (librería llama-cpp); repo de 76,3 GB |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B): 35B totales, 3B activos, 256 expertos |
+| Parametros totales | 56.376.690.560 segun safetensors del repo; 35B segun la model card (discrepancia no aclarada) |
+| Parametros activos | 3B por token (MoE) |
+| Longitud de contexto | 1M nativo en el base; 256K por defecto; 512K medido; 500K-1M con 32 GB combinados |
+| Tipos de cuantizacion | Hibrida por capas (MoziSmartBit) guiada por imatrix; KV cache en q4_0; GGUF |
+| Idiomas soportados | Ingles y chino (segun tags y model card); cobertura multilingue heredada del base, no evaluada |
+| Licencia | "other" en Hugging Face; el autor declara uso comercial libre con atribucion |
+| Formato de pesos | GGUF (llama.cpp); repo de 104,7 GB con multiples archivos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con mezcla de expertos (MoE) de 35B parámetros totales, construido sobre la arquitectura Qwen3.6-35B-A3B a través del modelo base ornith-ai/Ornith-1.5-35B-A3B (referido en la model card como Occamy-1.0-35B-A3B). El autor declara una metodología de entrenamiento propia, un "marco de razonamiento de siete dimensiones" y un mecanismo de agente denominado LOOP orientado a la autocomprobación en tareas complejas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es un transformer de mezcla de expertos con 256 expertos, 35B parámetros totales y 3B activos por token, lo que sitúa su coste de inferencia en el orden de un modelo denso de 3B pese a la capacidad de un 35B. Sobre esa base, el autor aplica una cuantización híbrida por capas: distintos tensores reciben distinta precisión según su sensibilidad, calibrada con imatrix, de modo que el archivo final pesa 24,68 GiB con 24,02 GiB de pesos efectivos. No hay entrenamiento adicional: los pesos son post-training quantization puro.
 
-La innovación técnica más destacable es la cuantización híbrida MoziSmartBit, que combina capas de expertos en IQ3_XXS con una imatrix propia (occamy) para reducir el archivo a 13,95 GB manteniendo, según el autor, una perplejidad de 8,3044 (+0,47% respecto a BF16). El modelo incluye un proyector multimodal mmproj en Q8_0 (0,61 GB) para visión. La model card advierte explícitamente que la decodificación especulativa no está soportada por ausencia de cabeza MTP y debe permanecer desactivada, pese a que el nombre del repositorio incluya "MTP".
+La innovación declarada no está en los pesos sino en la plantilla de chat embebida, que implementa un protocolo de tres niveles de tipificación de tareas (razonamiento en siete dimensiones, descomposición de tareas complejas, recuperación activa para preguntas sensibles al tiempo y autocorrección en bucle "ejecutar-evaluar-ajustar-verificar"). El autor puntúa este protocolo en un 92% sobre un conjunto propio de 120 preguntas, una métrica no verificable de forma independiente. Además, el GGUF principal integra decodificación especulativa MTP activada por defecto, y el paquete incluye un proyector de visión para entrada image-text-to-text.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 256K tokens.
-- Razonamiento estructurado mediante el marco de siete dimensiones y el mecanismo LOOP de autocomprobación.
-- Ejecución de tareas de horizonte largo: cadenas de decenas de llamadas a herramientas sin pérdida de hilo.
-- Tool calling / function calling, con formato dependiente de la plantilla de chat incluida.
-- Capacidades de agente y razonamiento multi-paso.
-- Visión: lectura de capturas de pantalla locales y gráficos mediante el proyector mmproj Q8_0.
-- Dominio financiero: preguntas y respuestas financieras y codificación de estrategias cuantitativas.
-- Multilingüe según la base (201 idiomas declarados), con comprensión excelente en chino e inglés según el autor.
-- Modo "uncensored": sin moderación integrada en los pesos publicados.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Razonamiento estructurado mediante el protocolo de siete dimensiones embebido en la plantilla de chat, con niveles de profundidad según complejidad de la pregunta.
+- Descomposición de tareas complejas en pasos ejecutables antes de responder.
+- Recuperación activa: el modelo declara intención de búsqueda y emite una consulta en lugar de responder con datos de entrenamiento cuando la pregunta es sensible al tiempo.
+- Autocorrección en bucle con marcador de finalización para tareas de varios pasos.
+- Entrada de imagen junto a texto (pipeline image-text-to-text, con proyector de visión incluido).
+- Contexto largo de hasta 512K tokens medidos, con caché KV comprimida en q4_0.
+- Decodificación especulativa MTP integrada en el GGUF principal.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp.
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Análisis de documentos financieros extensos: con 192K-256K tokens de contexto puede ingerir informes anuales, transcripciones de resultados y estados financieros en una sola pasada y responder preguntas cruzadas entre secciones sin trocear el documento.
-- Agentes de investigación multi-paso: el mecanismo LOOP y la ventana de 250K permiten encadenar decenas de llamadas a herramientas (búsqueda, cálculo, consulta a bases de datos) manteniendo el estado intermedio en contexto.
-- Generación y revisión de código en pipelines: el soporte de tool calling permite integrarlo en flujos de CI/CD para revisión automatizada, generación de tests o refactorización multiarchivo con contexto de repositorio completo.
-- Asistencia en estrategias cuantitativas: el ajuste declarado en finanzas y la capacidad de generar código permiten prototipar backtests y expresiones de señales en Python a partir de especificaciones en lenguaje natural.
-- Atención al cliente especializada: conversaciones multi-turno con contexto largo para consultas de productos financieros, con la advertencia de que al ser "uncensored" requiere capas de moderación externas.
-- Análisis de gráficos y capturas: el proyector de visión permite extraer datos de charts y paneles de mercado a partir de imágenes, útil en herramientas de escritorio.
-- Despliegue local con privacidad: al caber en 8-16 GB de VRAM, permite ejecutar un modelo de 35B MoE en estaciones de trabajo sin enviar datos a la nube, relevante para datos financieros sensibles.
+- Análisis de documentos extensos: con 256K-512K tokens de contexto, el modelo puede ingerir contratos, informes anuales o expedientes completos en una sola pasada y responder preguntas cruzadas sobre secciones distantes, sin necesidad de fragmentación ni recuperación externa.
+- Asistencia técnica en local con datos sensibles: al ejecutarse en una sola GPU de consumo con pesos en GGUF, permite desplegar un asistente sobre documentación interna en entornos sin conexión, donde enviar datos a una API no es viable.
+- Investigación con recuperación activa: para preguntas dependientes de información reciente, el protocolo hace que el modelo emita una consulta de búsqueda en lugar de alucinar datos desactualizados, lo que encaja en pipelines de investigación asistida donde un orquestador ejecuta esa consulta y realimenta el resultado.
+- Procesamiento de imágenes con descripción textual: el proyector de visión permite extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados, combinándolo con el contexto largo para tareas de auditoría documental.
+- Generación de informes estructurados: la descomposición de tareas y el bucle de autocorrección resultan adecuados para producir entregables por fases (borrador, evaluación, ajuste, verificación), por ejemplo análisis de riesgos o planes de proyecto.
+- Prototipado y evaluación de modelos en estaciones de trabajo: con 16,5 GiB de VRAM a 256K, un equipo puede comparar variantes de prompt y protocolos sobre un MoE de 35B sin aprovisionar clústeres, útil para investigación aplicada y pruebas de concepto.
+- Despliegue comercial de bajo coste: si se confirma la licencia declarada por el autor, el modelo puede integrarse en productos comerciales sin pago de regalías, con atribución y conservación de la model card.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una evaluación siguiendo la línea base de Occamy-1.0 con pruebas MMLU, GSM8K y HumanEval, pero los resultados numéricos no están incluidos en la información proporcionada. El único dato cuantitativo disponible es la perplejidad de la cuantización:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor únicamente reporta una métrica propia: 92% de acierto en un conjunto de 120 preguntas sobre su protocolo de tipificación de tareas, sin comparación con otros modelos ni detalle del método de evaluación.
 
-| Métrica | Resultado |
-|---|---|
-| Perplejidad (IQ3_XXS híbrida) | 8,3044 (+0,47% vs BF16) |
-| MMLU | no disponible |
-| GSM8K | no disponible |
-| HumanEval | no disponible |
-
-No se han publicado resultados de benchmarks completos en la información disponible.
+| Metrica declarada | Valor | Contexto |
+|---|---|---|
+| Protocolo de tipificacion (conjunto propio, 120 preguntas) | 92% | Metrica interna del autor, no verificable de forma independiente |
+| VRAM a 256K de contexto | 16,49-16,64 GiB | Medicion del autor |
+| VRAM instantanea a 512K | 17,99 GiB | Medicion del autor, con ~5,8 GiB de KV cache estimada |
+| Contexto maximo medido | 512K tokens | `n_ctx_slot = 524288`, sin OOM |
 
 ## Requisitos de hardware
 
-- VRAM mínima: 8 GB con offload de capas a RAM del sistema (contexto 16K-32K, KV cache q4_0); rendimiento degradado.
-- VRAM recomendada: 12 GB para 64K-128K de contexto; 16 GB para 192K con ~0,4 GB de margen; 24 GB o más para 256K con visión.
-- El autor reporta que un contexto completo de 250K en una tarjeta de 16 GB ocupa aproximadamente 15,5 GB de VRAM, en el límite.
-- La KV cache debe ser q4_0: con q8_0 no cabe en 16 GB.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, Jan. No se menciona soporte de vLLM ni TGI para este formato GGUF.
-- Es obligatorio configurar explícitamente la plantilla de chat mediante el archivo .jinja incluido; los clientes principales no leen de forma fiable la plantilla embebida en el GGUF.
-- La decodificación especulativa debe estar desactivada (sin cabeza MTP).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 16,49-16,64 GiB para contexto de 256K; 17,99 GiB en pico para 512K; el resto de pesos (unos 11,5 GiB) reside en memoria de sistema.
+- GPU recomendadas: una GPU de 20 GB de VRAM ejecuta 500K a velocidad completa según el autor; 32 GB o más ofrece margen adicional pero no es requisito.
+- GPU de consumo: el modelo está diseñado explícitamente para caber en una tarjeta de consumo de 20 GB o más; por debajo de ese umbral el derrame a memoria de sistema degradaría la latencia.
+- Memoria de sistema: se necesitan al menos unos 12 GB de RAM libre para alojar los pesos no residentes en VRAM; con 32 GB combinados (VRAM + RAM) se alcanza el rango de 500K-1M.
+- Opciones de despliegue: llama.cpp (librería declarada) y, por extensión del formato GGUF, servidores compatibles con llama.cpp; el tag endpoints_compatible sugiere integración con endpoints estilo OpenAI, aunque no se detalla.
+- Latencia y throughput: no disponibles. El autor afirma "velocidad completa" a 500K en 20 GB, pero no publica tokens por segundo ni latencias medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Activos | Contexto | Formato / licencia | Notas |
 |---|---|---|---|---|---|
-| MoziAI-35B-A3B-MOE-MTP-Uncensored | ~35B MoE | 256K | other (uso comercial según model card) | GGUF | Cuantización híbrida de 13,95 GB, visión, uncensored |
-| Qwen3.6-35B-A3B (base arquitectónica) | ~35B MoE | no disponible | no disponible | no disponible | Arquitectura de referencia; sin ajuste financiero ni uncensored |
-| ornith-ai/Ornith-1.5-35B-A3B (modelo base) | ~35B MoE | no disponible | no disponible | no disponible | Base directa del ajuste; sin cuantización MoziSmartBit |
-| Un MoE de ~30-35B en Q4_K_M típico | ~35B MoE | variable | variable | GGUF | Referencia de tamaño: 21-22 GB frente a 13,95 GB |
+| MoziAI-35B-A3B-MOE-MTP-Uncensored | 35B (56,4B segun safetensors) | 3B | 256K por defecto, 512K medido, 1M nativo | GGUF, licencia "other" con uso comercial declarado | Cuantizacion propia, protocolo embebido, vision, MTP |
+| Qwen4-35B-A3B (base) | 35B | 3B | 1M nativo | Pesos originales, Apache-2.0 segun el autor | Sin cuantizar; requiere hardware de mayor VRAM; sin protocolo ni MTP |
+| Alternativas GGUF de MoE de ~30-35B | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificados en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada.
+La comparación directa con otras compilaciones cuantizadas de la misma familia no está disponible en la información proporcionada; los datos de rendimiento del base frente a este build tampoco se han publicado.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": no incorpora moderación en los pesos, por lo que puede generar contenido inapropiado o dañino; requiere filtros externos en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la model card no documenta evaluaciones de factualidad.
-- La licencia es "other": aunque la model card afirma uso comercial libre, conviene revisar los términos exactos antes de desplegar en producción, ya que la etiqueta de Hugging Face no es una licencia estándar.
-- Idiomas declarados oficialmente: chino e inglés; el resto de los 201 idiomas heredados de la base no están validados para este ajuste.
-- La plantilla de chat debe configurarse manualmente en LM Studio, Ollama y Jan; de lo contrario los marcadores de rol y el formato de tool calling pueden ser incorrectos.
-- La decodificación especulativa no funciona (sin cabeza MTP), lo que limita las optimizaciones de latencia.
-- El contexto de 250K en 16 GB de VRAM está en el límite y puede provocar OOM según el backend y el sistema operativo.
-- El rendimiento con 8 GB de VRAM implica offload a RAM y una velocidad notablemente inferior.
-- No se han publicado benchmarks completos, por lo que las afirmaciones de capacidad en tareas agénticas y financieras no están verificadas de forma independiente.
+- Discrepancia de parámetros: la model card declara 35B totales y 3B activos, pero el campo de safetensors del repo indica 56.376.690.560 parámetros. La diferencia no está explicada y conviene verificarla antes de dimensionar hardware.
+- Licencia ambigua: Hugging Face registra "other", mientras el autor afirma uso comercial libre con atribución. Al derivar de un base Apache-2.0, la obligación de conservar avisos de atribución persiste; conviene revisar los términos exactos antes de un despliegue comercial.
+- Métricas no verificables: el 92% del protocolo procede de un conjunto propio de 120 preguntas sin metodología publicada; no debe tratarse como benchmark comparable.
+- Sin benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8K ni evaluaciones de alucinación, lo que impide situar el modelo frente a alternativas.
+- Contexto extremo no probado: 1M tokens es el techo nativo declarado pero no medido; 512K está medido. A contextos muy largos la calidad de recuperación de información puede degradarse y la caché KV comprimida en q4_0 introduce pérdida de precisión.
+- Idiomas: solo inglés y chino están declarados; el rendimiento en castellano no se ha evaluado y probablemente sea inferior.
+- El calificativo "Uncensored" del identificador sugiere un ajuste de alineación reducido; no se documenta el alcance de esa modificación ni sus implicaciones de seguridad, por lo que requiere filtros propios en producción.
+- El comportamiento del protocolo depende de la plantilla de chat embebida; alterarla o usar plantillas propias desactiva las capacidades de razonamiento tipificado y recuperación activa.
+- El derrame de pesos a memoria de sistema puede degradar gravemente la latencia si la GPU no alcanza los 20 GB o si el ancho de banda PCIe es limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chenyumo/moziAI-35B-A3B-MOE-MTP-Uncensored
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- README en chino simplificado: README.zh.md (referenciado en la model card)
-- README en chino tradicional: V3.9/README.zh-hant.md
-- README en japonés: V3.9/README.ja.md
-- README en coreano: V3.9/README.ko.md
-- README en hindi: V3.9/README.hi.md
-- README en alemán: V3.9/README.de.md
-- README en francés: V3.9/README.fr.md
-- README en neerlandés: V3.9/README.nl.md
-- README en italiano: V3.9/README.it.md
-- README en ruso: V3.9/README.ru.md
-- Plantilla de chat: MoziAier-35B-V3.9-chat-template.jinja (incluida en el repositorio)
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
-- Jan: https://jan.ai
+- Repositorio de llama.cpp (librería de despliegue): https://github.com/ggml-org/llama.cpp
+- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales del autor.

@@ -5,7 +5,7 @@
   "author": "koreanhole",
   "url": "https://huggingface.co/koreanhole/android-testing-superpower",
   "created_at": "2026-09-08T01:34:04.000Z",
-  "updated_at": "2026-11-26T00:38:40.000Z",
+  "updated_at": "2026-12-02T07:36:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,6 +24,7 @@
     "dpo",
     "sft",
     "android-control",
+    "android-world",
     "mobile-automation",
     "text-generation",
     "en",
@@ -34,12 +35,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 193,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 276969396,
-  "storage_human": "277 MB",
+  "storage_bytes": 369268584,
+  "storage_human": "369 MB",
   "context_length": null,
   "base_model": "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit",
   "formats": [
@@ -56,29 +57,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Aktuelle Nachrichten | BILD.de",
-      "url": "https://www.bild.de/",
-      "snippet": "BILD.de: Die Seite 1 für aktuelle Nachrichten und Themen, Bilder und Videos aus den Bereichen News, Wirtschaft, Politik, Show, …"
+      "title": "Superpowerdaily",
+      "url": "http://go/v1/AZcDFbK_djT9axUkTAFI6AptnxeaqLIa3WXAY-MzgWuoSq0OdWvKh4dHbB6Zk1NmUt4OrJrSIqyWqme3XgLd5ZgC8pa7CjuV86kWTgIuUQnd73qSsCy6-rEpkxn1szh-xqWI1X6p2UiFJD6I0rzbWy0lrd6GhVTp9Q-lesbGTX9azsbv_Jc0Fg9JC5fKQ9EeZnVk_k0xI3nbLmW9NhpwfAoUH_n_WvtxDg",
+      "snippet": "Each tester is an AI agent with its own Android emulator or iOS Simulator on GitHub Actions, playing a persona: iPhone SE in Swedish at the largest text size, Pixel 7 at 200%…"
     },
     {
-      "title": "koreanhole/android-testing-superpower · Hugging Face",
-      "url": "https://huggingface.co/koreanhole/android-testing-superpower",
-      "snippet": "qwen2.5-coder-superpower-7bis a specialized On-Device Small Language Model (SLM) based on Qwen 2.5 Coder 7B, fine-tuned through 20-Iteration Post-Loop DPO (Direct Preference Optimization) Policy Optimization & SFTfor autonomous Android end-to-end testing. Developed as part of the android-testing-superpowerautonomous mobile testing agent framework."
-    },
-    {
-      "title": "News: Aktuelle Nachrichten und Videos - BILD.de",
-      "url": "https://www.bild.de/news/startseite/news/news-16804530.bild.html",
-      "snippet": "Aktuelle News aus Deutschland, Europa und der Welt. Alle Informationen, Bilder und Videos zu Skandalen, Krisen und Sensationen …"
-    },
-    {
-      "title": "Models – Hugging Face",
-      "url": "https://huggingface.co/models?other=uiautomator",
-      "snippet": "Sort: Trending Active filters:uiautomator Clear all koreanhole/android-testing-superpower Text Generation •Updated about 6 hours ago System theme Company"
-    },
-    {
-      "title": "Der Tag bei BILD.de - Schlagzeilen und Bilder des Tages",
-      "url": "https://www.bild.de/schlagzeilen-des-tages/ateaserseite/der-tag-bei-bild/ateaserseite-15480098.bild.html",
-      "snippet": "Solitär Sudoku BILD Der Tag bei BILD.de - Schlagzeilen und Bilder des Tages Newsticker Schlagzeilen des Tages Archiv"
+      "title": "Solo Stakers Smoothing Pool (Goerli Testing) : r/ethstaker - Reddit",
+      "url": "https://www.reddit.com/r/ethstaker/comments/10x6yxa/solo_stakers_smoothing_pool_goerli_testing/",
+      "snippet": "Similar to how relays are a trusted and temporary part of the solution to PBS until its built in protocol, we intend for our pool to be a …"
     }
   ]
 }

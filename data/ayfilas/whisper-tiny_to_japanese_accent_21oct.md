@@ -2,106 +2,102 @@
 
 ## Resumen
 
-`ayfilaS/whisper-tiny_to_japanese_accent_21oct` es un ajuste fino (fine-tune) del modelo de reconocimiento automático del habla `openai/whisper-tiny` (37.760.640 parámetros), publicado por el usuario ayfilaS el 21 de octubre de 2026 en Hugging Face. El modelo parte de la arquitectura encoder-decoder Transformer de Whisper en su variante más pequeña y se ha reentrenado sobre un conjunto de datos denominado `Japanese_english`, con el objetivo declarado de mejorar la transcripción de inglés hablado con acento japonés. El resultado es un checkpoint de 0,3 GB de repositorio, en formato safetensors y licencia Apache 2.0.
+Whisper tiny Japanese es un ajuste fino (fine-tuning) del modelo de reconocimiento automático del habla openai/whisper-tiny, publicado por el usuario ayfilaS en Hugging Face. El modelo parte de la arquitectura encoder-decoder transformer de Whisper en su variante más pequeña, con 37,7 millones de parámetros, y se ha reentrenado sobre el dataset Japanese_english con el objetivo declarado de mejorar el reconocimiento de habla inglesa con acento japonés. Es, por tanto, un modelo de nicho orientado a un caso muy concreto de ASR (automatic speech recognition) y no un modelo de propósito general.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso típico de ajuste ligero de Whisper: 2.000 pasos de entrenamiento, batch size de 2 y una tasa de aprendizaje de 1e-5, insuficientes para un cambio profundo de dominio pero suficientes para adaptar el decoder a un acento concreto. Por otro, sirve como ejemplo de model card incompleta: el autor no documenta la composición del dataset, no describe los usos previstos y no aporta comparaciones, de modo que cualquier evaluación debe apoyarse únicamente en la métrica WER declarada (20,6668 % sobre el split de test) y marcada como no verificada.
+La relevancia de este tipo de ajustes radica en que los modelos ASR multilingües grandes suelen degradarse ante acentos no nativos; un fine-tuning pequeño y ligero (0,3 GB de repositorio) puede adaptar el sistema a una variedad concreta sin necesidad de infraestructura pesada. El modelo se distribuye con licencia Apache 2.0, lo que facilita su uso comercial, y es compatible con la librería transformers y con endpoints de Hugging Face.
 
-El modelo no debe confundirse con un sistema de ASR para japonés: la etiqueta de idioma oficial es `en`, el dataset se llama `Japanese_english` y no se declara soporte de `ja`. Se trata, por tanto, de un experimento de adaptación de acento sobre inglés, no de un modelo multilingüe ni de un traductor japonés-inglés.
+No obstante, la información publicada es escasa: la model card está generada automáticamente y contiene secciones sin completar ("More information needed"). El autor declara un WER de 20,67 sobre el split de test del dataset Japanese_english, un valor que debe interpretarse con cautela porque no está verificado y el conjunto de evaluación es reducido y específico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder de tipo Whisper (variante tiny del modelo base `openai/whisper-tiny`); procesa audio como espectrograma log-Mel y genera texto autoregresivamente |
-| Parametros totales | 37.760.640 (~37,8 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento, heredada de la arquitectura Whisper; no se documenta el tamaño del conjunto de entrenamiento en tokens |
-| Tipos de cuantizacion | No disponible en el repositorio: solo se publican pesos safetensors. Al derivar de Whisper es convertible a fp16/int8 mediante CTranslate2, ONNX Runtime o whisper.cpp, pero el autor no distribuye variantes cuantizadas |
-| Idiomas soportados | `en` (según la etiqueta oficial del modelo). El nombre sugiere adaptación a inglés con acento japonés; no se declara soporte de `ja` |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer encoder-decoder (Whisper tiny) |
+| Parametros totales | 37.760.640 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de transformers, no documentada por el autor) |
+| Idiomas soportados | en (inglés, según la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura Whisper en su variante tiny: un encoder que consume espectrogramas log-Mel de 80 canales sobre ventanas de 30 segundos y un decoder autoregresivo que emite tokens de texto con tokens especiales de tarea e idioma. El ajuste fino se realizó con el `Trainer` de transformers (versión 5.21.0.dev0) sobre PyTorch 2.11.0+cu130, con optimizador AdamW fused (`betas=(0.9, 0.999)`, `epsilon=1e-08`), scheduler lineal con 500 pasos de warmup, `learning_rate=1e-05`, `train_batch_size=2`, `eval_batch_size=1`, semilla 42 y un total de 2.000 pasos de entrenamiento. No se especifica si se congelaron capas del encoder ni si se aplicó alguna técnica de aumento de datos o de regularización.
+El modelo hereda la arquitectura de openai/whisper-tiny: un transformer encoder-decoder con atención estándar, diseñado para transcribir audio en ventanas de 30 segundos y entrenado originalmente por OpenAI sobre datos de habla multilingüe. En esta variante se ha realizado un fine-tuning supervisado sobre el dataset Japanese_english, presumiblemente compuesto por audio en inglés hablado con acento japonés, aunque la model card no detalla su composición, tamaño ni procedencia.
 
-La información sobre los datos de entrenamiento es mínima: únicamente se cita el dataset `Japanese_english`, sin número de horas, número de utterances, composición de hablantes, procedencia del audio ni proceso de limpieza. Tampoco se documenta ningún tipo de alineación forzada, RLHF, DPO ni decodificación especulativa. El historial de entrenamiento registra solo dos puntos de evaluación (pasos 1.000 y 2.000), con una pérdida de validación que baja de 0,4419 a 0,4241 y un WER que mejora de 21,3146 a 20,6668. El hecho de que la pérdida de entrenamiento (0,1315 y 0,0836) sea muy inferior a la de validación sugiere sobreajuste al conjunto de entrenamiento en las etapas finales, aunque no puede confirmarse sin conocer el tamaño del dataset.
+Los hiperparámetros de entrenamiento sí están documentados: learning rate de 1e-05, batch de entrenamiento de 2, batch de evaluación de 1, semilla 42, optimizador AdamW fused con betas (0,9; 0,999), scheduler lineal con 500 pasos de warmup y 2000 pasos totales (aproximadamente 2,49 épocas). No se menciona uso de RLHF, DPO ni ninguna innovación técnica adicional; se trata de un ajuste fino convencional con el Trainer de transformers (versión 5.21.0.dev0) sobre PyTorch 2.11.0.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) sobre audio en inglés, con adaptación declarada a acento japonés.
-- Transcripción de audio en formato de pipeline `automatic-speech-recognition` de transformers, con ventanas de hasta 30 segundos por segmento.
-- Integración directa con `pipeline("automatic-speech-recognition", model="ayfilaS/whisper-tiny_to_japanese_accent_21oct")`.
-- Etiquetado `endpoints_compatible`, por lo que puede desplegarse en Inference Endpoints de Hugging Face.
-- Capacidad de generar marcas de tiempo a nivel de segmento o de palabra heredada de Whisper, aunque no ha sido validada tras el ajuste fino.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio más allá de la transcripción.
-- Capacidad multilingüe: no disponible; el modelo declara únicamente `en` y el ajuste parece orientado a un subconjunto acentual de ese idioma.
-- No hay modo "thinking", ni salida estructurada, ni control de estilo documentados.
+- Transcripción de voz a texto (ASR) en inglés, con especialización en habla con acento japonés.
+- Reconocimiento de audio de hasta 30 segundos por ventana, según el diseño estándar de Whisper.
+- Salida de transcripciones en texto plano; no se documenta salida con marcas de tiempo ni diarización.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada: la model card declara únicamente inglés, aunque el modelo base es multilingüe y podría conservar cierta capacidad residual no evaluada.
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Transcripción de reuniones con hablantes japoneses que se comunican en inglés: el ajuste busca reducir el WER en ese perfil acentual, y el pipeline estándar permite procesar grabaciones por segmentos de 30 segundos con `chunk_length_s`.
-- Subtitulado de vídeos corporativos o clases impartidas en inglés por ponentes nipones: el modelo puede generar transcripciones base que luego se revisan y se sincronizan con marcas de tiempo.
-- Preprocesado de audio para pipelines de análisis de sentimiento o resumen: transcribir primero con este modelo y pasar el texto a un modelo de lenguaje para tareas posteriores de NLP.
-- Prototipado rápido en CPU: con 37,8 M de parámetros, el checkpoint ocupa unos 151 MB en fp32 y puede ejecutarse en entornos sin GPU, lo que lo hace útil para pruebas de concepto y demos internas.
-- Evaluación comparativa de técnicas de adaptación de acento: sirve como referencia de un fine-tune ligero (2.000 pasos, batch 2) frente a adaptaciones más costosas, útil en experimentos académicos sobre robustez acentual.
-- Filtrado y etiquetado de corpus de audio: transcripción masiva de grabaciones para construir datasets de texto alineado, aceptando la tasa de error del 20,7 % como coste asumible en una primera pasada.
-- Integración en endpoints de Hugging Face para demos interactivas: al ser `endpoints_compatible`, se puede desplegar detrás de una API HTTP sin infraestructura propia.
+- Transcripción de reuniones o clases impartidas en inglés por hablantes japoneses: el ajuste fino está pensado para reducir errores en este perfil de habla concreto, donde los modelos genéricos suelen fallar por el acento.
+- Subtitulado de contenido audiovisual para audiencias japonesas que consumen material en inglés: permite generar subtítulos con mayor fidelidad en la variedad acentuada.
+- Atención al cliente en centros de soporte con agentes no nativos: transcripción de llamadas grabadas para su análisis posterior o generación de actas.
+- Investigación lingüística sobre acentos: evaluación comparativa de sistemas ASR sobre corpus de inglés con acento japonés, usando este modelo como referencia ajustada.
+- Prototipado rápido en entornos con recursos limitados: al pesar 0,3 GB y tener 37,7 M de parámetros, puede desplegarse en CPU o GPU de gama baja para pruebas de concepto.
+- Preprocesado de datasets de audio: transcripción masiva de grabaciones para construir corpus etiquetados o para búsqueda por contenido en archivos de audio.
+- Integración en aplicaciones móviles o embebidas: el reducido tamaño permite inferencia local sin conexión, siempre que la precisión requerida sea moderada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la `model-index` de la model card. La métrica WER está marcada como `verified: false`, es decir, no ha sido validada por el equipo de Hugging Face ni por un tercero independiente.
+Resultados declarados por el autor en la model card (no verificados):
 
-| Tarea | Dataset | Split | Métrica | Valor |
-|---|---|---|---|---|
-| Automatic Speech Recognition | Japanese English (`Japanese_english`, config default) | test | WER | 20,6668 % |
+| Dataset | Métrica | Valor |
+|---|---|---|
+| Japanese English (split test) | WER | 20,67 % |
+| Japanese English (split test) | Loss | 0,4241 |
 
-Resultados adicionales del conjunto de evaluación recogidos en la model card:
+Evolución durante el entrenamiento:
 
-| Punto de evaluación | Paso | Epoch | Validation loss | WER | WER basic | WER raw |
-|---|---|---|---|---|---|---|
-| 1 | 1.000 | 1,2438 | 0,4419 | 21,3146 | 21,2249 | 22,0238 |
-| 2 | 2.000 | 2,4876 | 0,4241 | 20,6668 | 20,4417 | 21,0370 |
+| Época | Paso | Validation loss | WER | WER basic | WER raw |
+|---|---|---|---|---|---|
+| 1,2438 | 1000 | 0,4419 | 21,31 % | 21,22 % | 22,02 % |
+| 2,4876 | 2000 | 0,4241 | 20,67 % | 20,44 % | 21,04 % |
 
-No se han publicado resultados en MMLU, HumanEval, GSM8K ni en benchmarks estándar de ASR como LibriSpeech, Common Voice o FLEURS. Tampoco se aporta comparación con el modelo base `openai/whisper-tiny` sobre el mismo conjunto, lo que impide cuantificar la mejora atribuible al ajuste.
+No se han publicado resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (pesos de ~151 MB más activaciones y buffers de atención); en fp16 en torno a 75 MB de pesos y en int8 en torno a 38 MB, aunque el autor no publica variantes cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente, incluidas GTX 1650, RTX 3050, RTX 4090, A100 o H100; el modelo está muy por debajo de la capacidad de todas ellas.
-- Cabe holgadamente en GPU de consumo e incluso en CPU: es viable la inferencia en un portátil moderno sin acelerador, con latencia dominada por el preprocesado Mel y la decodificación autoregresiva más que por el coste de los pesos.
-- Opciones de despliegue: pipeline de transformers, `faster-whisper`/CTranslate2 (requiere conversión previa), ONNX Runtime, whisper.cpp (requiere conversión a GGML/GGUF), Hugging Face Inference Endpoints (etiqueta `endpoints_compatible`). vLLM y TGI no están documentados para este checkpoint concreto.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de RTF (real-time factor) ni de tokens por segundo.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (37,7 M de parámetros); en la práctica, menos de 500 MB con cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU moderna sirve; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, aunque estas últimas están sobredimensionadas para este tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para uso no intensivo.
+- Opciones de despliegue: transformers (pipeline de automatic-speech-recognition), endpoints de Hugging Face (etiqueta endpoints_compatible), y potencialmente llama.cpp u Ollama no aplican al ser un modelo de audio; sí es compatible con servidores de inferencia basados en transformers como TGI en su variante de audio, aunque no está documentado por el autor.
+- Latencia y throughput: no disponibles; por el tamaño del modelo se espera una latencia muy baja, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de audio | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | WER (Japanese English) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ayfilaS/whisper-tiny_to_japanese_accent_21oct` | 37,8 M | 30 s por segmento | Apache 2.0 | Hugging Face, 0 descargas, 0 likes | WER 20,67 % en `Japanese_english` (no verificado) |
-| `openai/whisper-tiny` (modelo base) | ~37,8 M | 30 s por segmento | Apache 2.0 | Hugging Face, ampliamente usado | Multilingüe, referente estándar; no se aporta su WER en el mismo test |
-| `openai/whisper-base` | ~74 M | 30 s por segmento | Apache 2.0 | Hugging Face | Mayor capacidad que tiny a costa de duplicar parámetros |
-| `openai/whisper-small` | ~244 M | 30 s por segmento | Apache 2.0 | Hugging Face | Alternativa habitual cuando tiny no alcanza precisión suficiente |
+| whisper-tiny_to_japanese_accent_21oct | 37,7 M | 30 s de audio | 20,67 % (no verificado) | Apache 2.0 | Hugging Face |
+| openai/whisper-tiny | 39 M | 30 s de audio | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| openai/whisper-base | 74 M | 30 s de audio | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| openai/whisper-small | 244 M | 30 s de audio | no disponible en esta ficha | Apache 2.0 | Hugging Face |
 
-Los recuentos de parámetros de `whisper-base` y `whisper-small` son los publicados por OpenAI para la familia Whisper; no se han verificado contra este repositorio. No se dispone de comparaciones directas de WER sobre el dataset `Japanese_english` para ninguno de los modelos alternativos.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa de rendimiento no es posible.
 
 ## Limitaciones y advertencias
 
-- Model card incompleta: el autor deja secciones enteras como "More information needed" (descripción, usos previstos, limitaciones y datos de entrenamiento), lo que impide evaluar la idoneidad del modelo para producción.
-- WER del 20,67 % marcado como no verificado y medido sobre un único dataset propietario del autor (`Japanese_english`), sin descripción de su composición; la cifra no es extrapolable a otros dominios.
-- El nombre del modelo (`to_japanese_accent`) y la etiqueta de idioma (`en`) generan ambigüedad: no queda claro si el objetivo es transcribir inglés con acento japonés o japonés; no se declara soporte de `ja`.
-- Riesgo de sobreajuste: con 2.000 pasos, batch 2 y una pérdida de entrenamiento muy inferior a la de validación en el último punto, es probable que el modelo haya memorizado parte del conjunto de entrenamiento, lo que degradaría su generalización.
-- Riesgo de alucinación típico de Whisper: en segmentos silenciosos, ruidosos o con música puede generar texto inventado en inglés, incluso sin habla presente.
-- Sesgos no documentados: no se describe la distribución de hablantes, géneros, edades ni regiones del dataset, por lo que se desconocen los sesgos de rendimiento por subgrupo.
-- Al ser una variante tiny, la precisión en vocabulario técnico, nombres propios y entidades poco frecuentes es limitada incluso en condiciones ideales.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero se recomienda conservar el aviso de licencia y verificar las condiciones del dataset de origen, no especificadas.
-- Sin garantías de mantenimiento: 0 descargas y 0 likes en el momento de la consulta, y ninguna actualización posterior al 21 de octubre de 2026 (la actualización del mismo día corresponde a los metadatos).
-- No apto para japonés sin validación previa: no hay benchmarks ni etiqueta de idioma que respalden su uso en ese idioma.
+- El WER de 20,67 % es elevado para estándares de producción; implica que aproximadamente una de cada cinco palabras se transcribe incorrectamente en el conjunto evaluado.
+- El resultado no está verificado (verified: false) y el dataset de evaluación es específico y de tamaño no documentado; no es representativo de un uso general.
+- La model card está generada automáticamente y contiene secciones vacías: no hay información sobre composición del dataset, sesgos ni limitaciones declaradas por el autor.
+- El modelo solo declara inglés; no se garantiza un comportamiento correcto en otros idiomas pese a heredar el multilingüismo de Whisper tiny.
+- Riesgo de alucinación en pasajes de audio con ruido, silencios o habla solapada, comportamiento típico de los modelos Whisper.
+- No se documentan sesgos demográficos ni acústicos; al ser un ajuste sobre un corpus concreto, puede sobreajustarse a las características de ese corpus y degradarse en otras variedades de acento.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de openai/whisper-tiny conviene revisar las condiciones del modelo base.
+- No apto para aplicaciones críticas (médicas, legales, transcripción oficial) sin una validación adicional sobre datos propios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ayfilaS/whisper-tiny_to_japanese_accent_21oct
+- Hugging Face: https://huggingface.co/ayfilaS/whisper-tiny_to_japanese_accent_21oct
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Repositorio de transformers: no disponible en la información proporcionada
-- Paper de Whisper: no disponible en la información proporcionada
-- Blog o demo del autor: no disponible en la información proporcionada
-- Nota: la búsqueda web realizada no devolvió resultados técnicos relacionados con este modelo ni con Whisper; los enlaces encontrados eran contenido no pertinente y se han descartado.
+- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
+- Paper de Whisper: https://arxiv.org/abs/2212.04356

@@ -2,54 +2,56 @@
 
 ## Resumen
 
-vits-hu_hu-anna-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y reempaquetado por Phoonnx para su uso con la libreria ONNX phoonnx. El modelo convierte texto en hungaro (hu-HU) a audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que ofrece una voz TTS ligera y ejecutable en local, sin dependencia de servicios en la nube, dentro del ecosistema OVOS/Mycroft.
+vits-hu_hu-anna-medium-espeak es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y empaquetado por Phoonnx para su librería ONNX de TTS. El modelo genera audio a partir de texto en húngaro (hu-HU) y toma como entrada fonemas en alfabeto IPA producidos por espeak-ng, no texto en crudo.
 
-El modelo procede de la variante `hu/hu_HU/anna/medium` del repositorio rhasspy/piper-voices, que agrupa voces Piper preentrenadas. Phoonnx lo distribuye como un artefacto ONNX listo para cargar mediante su gestor de modelos, con un peso de repositorio de aproximadamente 0,1 GB. La licencia declarada es MIT, lo que facilita su integracion en productos comerciales y proyectos de codigo abierto.
+El modelo resuelve el problema de la síntesis de voz ligera y ejecutable en local para húngaro: al estar exportado a ONNX y pesar apenas 0,1 GB, puede integrarse en asistentes de voz, sistemas de accesibilidad o pipelines de audio sin depender de servicios en la nube. Su licencia MIT facilita el uso comercial y la redistribución.
 
-Se trata de un modelo especializado y de alcance acotado: una unica voz femenina para hungaro, sin capacidades multimodales ni de razonamiento. Su valor esta en la simplicidad de despliegue (Python, OVOS o navegador via phoonnx.js) y en el soporte de fonemizacion mediante espeak-ng, que permite una pronunciacion controlada del hungaro.
+Es relevante ahora por su integración con el ecosistema OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx, y porque el autor ha publicado una versión retrenada (v2) sobre los modelos base de Piper 1.5 que reemplaza a este repositorio. La voz concreta es "anna" en calidad media, una de las voces húngaras del catálogo de Piper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Arquitectura | VITS (end-to-end TTS, variacional con decoder adversarial) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato ONNX) |
-| Idiomas soportados | hungaro (hu-HU) |
+| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo no detalla variantes) |
+| Idiomas soportados | húngaro (hu-HU) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak en alfabeto IPA |
-| Tamano del repositorio | ~0,1 GB |
-| Libreria | phoonnx |
+| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
 | Pipeline | text-to-speech |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema de sintesis neuronal end-to-end que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con perdidas de reconstruccion y adversarias. VITS produce audio de forma directa a partir de la representacion fonetica, sin necesidad de un vocoder separado en tiempo de inferencia, lo que reduce la latencia y simplifica el despliegue.
+VITS es una arquitectura de síntesis de voz end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y de confrontación, además de alineamiento monotónico. El modelo original proviene de rhasspy/piper-voices, en la ruta hu/hu_HU/anna/medium, y fue entrenado por Rhasspy dentro del proyecto Piper.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino preferencial (no disponible). El modelo procede del catalogo Piper de Rhasspy, entrenado especificamente para la voz `anna` en hungaro con calidad `medium`. La innovacion practica del empaquetado Phoonnx es la conversion a ONNX y la integracion con `scriptconv` para normalizacion de texto y fonemizacion mediante espeak-ng, lo que permite ejecutar la sintesis en Python, en OVOS o en el navegador con phoonnx.js.
+El autor indica que upstream retrenó esta voz sobre los modelos base de Piper 1.5; esa versión retrenada es Phoonnx/vits-hu_hu-anna-medium-espeak-v2, que reemplaza a este repositorio. No se dispone de datos sobre número de tokens, composición del dataset, horas de audio de entrenamiento ni si hubo ajuste por RLHF o DPO; esa información no está disponible en la model card.
+
+La innovación técnica destacable es el empaquetado para phoonnx: el modelo se sirve vía ONNX y el front-end de texto delega en scriptconv, que normaliza el texto y lo convierte a fonemas mediante EspeakPhonemizer (extra scriptconv[espeak]). La calidad "medium" indica un compromiso entre tamaño y fidelidad dentro del catálogo de voces Piper.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en hungaro (hu-HU) con salida en formato WAV.
-- Fonemizacion mediante espeak-ng (alfabeto IPA) a traves de `scriptconv_copyleft.phonemizers.mul`.
-- Ejecucion local en CPU o GPU mediante ONNX Runtime, sin llamadas a servicios externos.
-- Integracion con el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion en navegador mediante phoonnx.js, con entrada espeak o unicode.
-- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (fuera del alcance del modelo).
-- Capacidad multilingue limitada exclusivamente al hungaro.
+- Síntesis de voz a partir de texto en húngaro (hu-HU), con salida en fichero WAV mediante voice.synthesize_wav.
+- Conversión de texto a fonemas IPA con espeak-ng o con el port espyak incluido en phoonnx[espeak].
+- Ejecución local sobre ONNX, sin dependencia de APIs externas.
+- Integración con OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx, seleccionable en mycroft.conf.
+- Ejecución en navegador a través de phoonnx.js, que soporta voces VITS con entrada espeak o unicode.
+- No soporta tool calling, agentes, razonamiento multi-step, visión ni audio de entrada; es exclusivamente un modelo TTS.
+- Capacidad multilingüe limitada al húngaro; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Asistentes de voz locales en hungaro: integracion en OVOS/Mycroft mediante `ovos-tts-plugin-phoonnx` para leer respuestas del asistente sin enviar texto a la nube, con la voz configurada como `piper/hu_HU-anna-medium`.
-- Lectura de notificaciones y alertas en aplicaciones de escritorio: el modelo sintetiza frases cortas en hungaro en local, con un coste computacional bajo y sin latencia de red.
-- Accesibilidad para personas con discapacidad visual: conversion de texto en pantalla a audio en hungaro dentro de lectores de pantalla o herramientas de escritorio que acepten salida WAV.
-- Generacion de audiolibros o contenido educativo en hungaro: sintesis por lotes de parrafos con la voz `anna` para producir narraciones consistentes, dado el caracter determinista de la voz.
-- Prototipado de interfaces conversacionales: pruebas de UX de voz en hungaro sin contratar servicios TTS comerciales, gracias a la licencia MIT y al despliegue en Python.
-- Sistemas de anuncios en kioscos o dispositivos embebidos: ejecucion en navegador con phoonnx.js o en dispositivos con ONNX Runtime para mensajes pregrabados o dinamicos en hungaro.
-- Investigacion en TTS: uso como linea base Piper/VITS para comparar calidad, latencia y fonemizacion con espeak-ng frente a otros sistemas en hungaro.
+- Asistentes de voz locales en húngaro: integrado en OVOS/Mycroft mediante ovos-tts-plugin-phoonnx, el modelo lee respuestas del asistente en tiempo real sin enviar texto a la nube, lo que preserva la privacidad del usuario.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla y de documentos en húngaro en aplicaciones de escritorio o web, aprovechando el tamaño reducido (0,1 GB) para ejecutarse en equipos modestos.
+- Sistemas de anuncios y megafonía automatizada: generación de avisos pregrabados o dinámicos en húngaro para transporte, comercios o edificios, con síntesis bajo demanda.
+- Audiolibros y contenido educativo: conversión de textos largos a audio en húngaro, encadenando frases mediante synthesize_wav en un pipeline por lotes.
+- Prototipado de interfaces de voz: desarrollo de demos y pruebas de concepto de IVR o chatbots de voz en húngaro, con despliegue local y licencia MIT que permite uso comercial.
+- Síntesis en el navegador: uso de phoonnx.js para generar voz en aplicaciones web sin backend, útil en herramientas de aprendizaje de idiomas o lectores web.
+- Generación de datasets de audio sintético: creación de muestras de voz en húngaro para aumentar datos de entrenamiento de otros sistemas de ASR o de diálogo.
 
 ## Benchmarks y rendimiento
 
@@ -57,40 +59,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa ~0,1 GB, por lo que la huella en memoria es reducida y compatible con ejecucion en CPU.
-- GPU recomendadas: no disponible; al ser un modelo ONNX de VITS de calidad `medium`, es viable en CPU y en GPU consumer, pero no se especifican modelos concretos.
-- Compatibilidad con GPU consumer: probable por el tamano del artefacto, aunque no se confirma en la documentacion.
-- Opciones de despliegue: phoonnx (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft), phoonnx.js (navegador), ONNX Runtime. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,1 GB) el modelo es apto para CPU y GPUs de gama baja.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente, incluidas GTX 1050 o superiores.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna e incluso en CPU, dado el reducido tamaño del modelo.
+- Opciones de despliegue: phoonnx (Python), ovos-tts-plugin-phoonnx (OVOS/Mycroft), phoonnx.js (navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vits-hu_hu-anna-medium-espeak (este modelo) | VITS | hu-HU | MIT | ONNX | Hugging Face (Phoonnx) |
-| rhasspy/piper-voices hu_HU anna medium (upstream) | VITS | hu-HU | MIT | Piper/ONNX | Hugging Face (Rhasspy) |
-| Otras voces Piper en hungaro | VITS | hu-HU | MIT (segun upstream) | Piper/ONNX | Hugging Face (Rhasspy) |
-| Sistemas TTS neuronales genericos | no disponible | multilingue | variable | variable | variable |
+| vits-hu_hu-anna-medium-espeak (este) | VITS | hu-HU | 0,1 GB | MIT | Hugging Face, phoonnx |
+| Phoonnx/vits-hu_hu-anna-medium-espeak-v2 | VITS | hu-HU | no disponible | MIT (según upstream) | Hugging Face, phoonnx |
+| Otras voces Piper hu_HU (catálogo rhasspy/piper-voices) | VITS | hu-HU | variable | MIT | Hugging Face, Piper |
 
-La comparativa detallada con alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico comparable directo documentado es la voz upstream de Rhasspy, de la que este modelo deriva.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada; la comparativa se limita a parámetros estructurales y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo monoidioma: solo sintetiza hungaro (hu-HU); no soporta otros idiomas.
-- Dependencia de espeak-ng: sin espeak-ng instalado, la fonemizacion puede fallar o requerir el extra `phoonnx[espeak]`; ademas, algunos fonemas de espyak difieren de espeak-ng y pueden producir pronunciaciones incorrectas.
-- Voz unica: solo esta disponible la voz `anna` en calidad `medium`; no hay variantes de hablante ni control de estilo.
-- Riesgo de alucinacion acustica: como todo modelo TTS, puede generar pronunciaciones erroneas en palabras fuera del dominio de entrenamiento o en texto no normalizado correctamente.
-- Sesgos: no se documentan sesgos especificos, pero al ser una voz unica y un dataset de origen no detallado, la representatividad linguistica es limitada (no disponible).
-- Licencia MIT: permite uso comercial, pero se recomienda verificar la licencia declarada por el upstream rhasspy/piper-voices, ya que el empaquetado remite a ella.
-- Sin datos de benchmarks ni de latencia: no es posible garantizar objetivos de rendimiento en produccion sin medicion previa.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de adopcion minimo, lo que reduce el soporte comunitario.
+- El repositorio está reemplazado por la versión v2 retrenada sobre Piper 1.5; se recomienda evaluar esa versión para nuevos despliegues.
+- Solo soporta húngaro; introducir texto en otros idiomas producirá una pronunciación incorrecta o ininteligible.
+- La entrada debe ser texto normalizado y fonemizado correctamente; el front-end depende de espeak-ng, y el port espyak puede diferir en algunos fonemas, provocando errores de pronunciación en ciertas palabras.
+- No se dispone de información sobre sesgos de género, acento o prosodia en la voz "anna"; al ser una voz sintética de calidad media, puede sonar menos natural que voces de mayor calidad.
+- Riesgo de alucinación acústica: en textos con caracteres especiales, números o abreviaturas mal normalizados, la síntesis puede producir artefactos o pausas anómalas.
+- La licencia MIT del upstream permite uso comercial, pero conviene verificar los términos de la model card original de rhasspy/piper-voices y las dependencias de espeak-ng (GPL) en la distribución del producto.
+- No se documentan límites de longitud de texto por invocación; para textos largos debe trocearse manualmente en frases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hu_hu-anna-medium-espeak
-- Upstream Piper: https://huggingface.co/rhasspy/piper-voices/tree/main/hu/hu_HU/anna/medium
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
+- Versión retrenada v2: https://huggingface.co/Phoonnx/vits-hu_hu-anna-medium-espeak-v2
+- Upstream (Piper voices, hu_HU/anna/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/hu/hu_HU/anna/medium
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

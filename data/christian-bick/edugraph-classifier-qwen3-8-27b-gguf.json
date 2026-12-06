@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 70,
+  "downloads_30d": 388,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bienvenue à la Pâtisserie | PATISSERIE CHRISTIAN",
-      "url": "https://www.christian.fr/",
-      "snippet": "La Pâtisserie Christian vous propose ses truffes au chocolat, un véritable délice pour les gourmets. Confectionnées avec un chocolat …"
-    },
-    {
-      "title": "Prénom Christian (garçon) : signification, origine, caractère, saint, avis",
-      "url": "https://www.journaldesfemmes.fr/prenoms/christian/prenom-2775",
-      "snippet": "Quelle est la signification du prénom Christian ? Christian est dérivé du prénom latin Christianus qui veut dire \"chrétien\" ou \"disciple …"
-    },
-    {
-      "title": "Christian (prénom) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Christian_(pr%C3%A9nom)",
-      "snippet": "Le prénom Christian trouve son origine dans le latin Christianus, qui signifie \"disciple du Christ\" ou \"chrétien\". Ce terme est lui-même …"
-    },
-    {
-      "title": "Prénom Christian : Origine - Caractère - Signification - Etymologie",
-      "url": "https://www.parents.fr/prenoms/christian-37761",
-      "snippet": "Signification et étymologie du prénom Christian La racine du prénom Christian est grecque. Il vient de « kristos », et veut dire « …"
-    },
-    {
-      "title": "Nos produits | PATISSERIE CHRISTIAN",
-      "url": "https://www.christian.fr/nos-produits",
-      "snippet": "Entre élégance et exigence, La Maison Christian signe une expérience culinaire où chaque détail compte. De la pause gourmande …"
-    }
-  ]
+  "sources": []
 }

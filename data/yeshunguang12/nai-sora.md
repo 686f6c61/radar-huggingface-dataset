@@ -2,84 +2,79 @@
 
 ## Resumen
 
-NAI-SORA no es un modelo de IA en el sentido estricto, sino una aplicación de escritorio para Windows distribuida a través de Hugging Face que actúa como editor y ensamblador de prompts para la generación de imágenes con NovelAI. El repositorio, publicado por el usuario yeshunguang12, contiene un archivo ZIP con un ejecutable (`NAI-SORA.exe`) y un entorno Python embebido. La herramienta permite componer prompts a partir de bloques predefinidos de personaje, pose, vestimenta, cuerpo, estado y estilo artístico, validar reglas de etiquetas (detectando tags ausentes o solapados) y lanzar la generación directamente contra la API de NovelAI usando un token persistente del usuario.
+NAI-SORA es un modelo publicado en Hugging Face por el usuario yeshunguang12 bajo una licencia propia denominada "nai-sora". A pesar de su nombre y de su ficha, no se trata de un modelo de lenguaje generativo al uso: la model card lo describe como una aplicación de escritorio para Windows ("all-in-one workspace") orientada a la generación de imágenes con NovelAI, con asistencia de un modelo local para tareas auxiliares de prompt engineering, etiquetado y organización de viñetas.
 
-El proyecto está etiquetado como `not-for-all-audiences` porque incluye prompts de poses de contenido sexual explícito y está restringido a usuarios adultos. No se trata de pesos de un modelo de lenguaje o de difusión: no hay arquitectura, parámetros ni contexto que reportar. El repositorio ocupa aproximadamente 0,1 GB y no registra descargas en el momento de la consulta.
+El repositorio contiene un paquete de software (NAI-SORA.zip) que integra una interfaz para ensamblar prompts por bloques (personaje, pose, vestuario, expresión), validación en tiempo real de etiquetas estilo Danbooru, un diccionario coreano de etiquetas y herramientas de posprocesado (upscaling, censura, borrado de EXIF, creación de cómics). La generación de imágenes propiamente dicha se delega en la API de NovelAI; el modelo de pesos incluido en el repo (8.190.735.360 parámetros según safetensors) actúa como asistente local ("SORA ASSIST") para revisión semántica de prompts, traducción de lenguaje natural a etiquetas y desglose de guiones en viñetas.
 
-Su relevancia es limitada desde el punto de vista de la investigación en IA open source: es una utilidad de autoría de prompts, no un modelo entrenado ni publicado con pesos. Resulta útil únicamente como ejemplo de herramienta de asistencia a la generación de imágenes vía API de terceros, con gestión local de credenciales y actualizaciones firmadas.
+El interés del artefacto es acotado: no es un modelo fundacional reutilizable ni una librería, sino una aplicación empaquetada con un modelo auxiliar de aproximadamente 8,2 mil millones de parámetros, distribuida en formato ONNX y GGUF, con etiqueta `not-for-all-audiences` por contenido para adultos y con soporte declarado únicamente para coreano. La información técnica publicada es muy limitada y la mayor parte de los datos habituales (arquitectura, contexto, benchmarks) no está disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una aplicación de escritorio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible |
+| Parámetros totales | 8.190.735.360 (según safetensors) |
+| Parámetros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la interfaz y la documentación están en coreano) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (distribución en ZIP con ejecutable y Python embebido) |
+| Tipos de cuantización | no disponible (el repo distribuye ONNX y GGUF) |
+| Idiomas soportados | coreano (único idioma declarado en la model card) |
+| Licencia | nai-sora (license: other, license_name: nai-sora) |
+| Formato de pesos | safetensors, ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No aplica. NAI-SORA es una aplicación de escritorio empaquetada para Windows que se ejecuta localmente sobre `127.0.0.1` y utiliza Microsoft Edge WebView2 como motor de interfaz. Incluye un intérprete de Python embebido, de modo que el usuario no necesita instalar dependencias. No hay proceso de entrenamiento, dataset, RLHF ni pesos publicados.
+No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, híbrido u otra), ni sobre el volumen o la composición del dataset de entrenamiento, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. La model card no incluye detalles técnicos del modelo de pesos; se limita a describir la aplicación que lo acompaña.
 
-La lógica funcional descrita en la model card consiste en: (1) un sistema de bloques categorizados (personaje, pose, vestimenta, cuerpo, estado, expresión, estilo) para ensamblar prompts; (2) un validador de reglas que señala etiquetas que faltan o se solapan; (3) un cliente de la API de NovelAI para generar imágenes; y (4) un mecanismo de actualización que verifica la firma de los archivos antes de aplicarlos. Las conexiones externas se limitan a la API de NovelAI y a la comprobación de nuevas versiones en el propio repositorio de Hugging Face.
+Lo único verificable es el recuento de parámetros (8.190.735.360) y la presencia de artefactos en formato ONNX y GGUF, lo que sugiere que el modelo está pensado para inferencia local en CPU o GPU de consumo mediante runtimes como ONNX Runtime o llama.cpp. La función declarada del modelo dentro de la aplicación es la de asistente local ("SORA ASSIST") que no envía prompts a servicios externos, encargado de detectar contradicciones que las reglas estáticas no capturan, convertir instrucciones en lenguaje natural a etiquetas y generar borradores de bloques o desgloses de guion en viñetas.
 
 ## Capacidades
 
-- Ensamblaje de prompts por bloques para generación de imágenes en NovelAI.
-- Validación de reglas de etiquetas: detección de tags ausentes o redundantes antes de generar.
-- Generación de imágenes directamente desde la aplicación mediante la API de NovelAI.
-- Gestión local del token persistente de NovelAI, cifrado con la cuenta de Windows del equipo (no portable a otro PC).
-- Actualización firmada de la aplicación conservando personajes, poses y estilos modificados por el usuario, así como el token, el historial y la carpeta de guardado.
-- Inclusión de seis personajes de ejemplo (todos adultos en sus obras originales) y un bloque de estilo artístico.
-- Soporte para añadir miniaturas e imágenes representativas propias.
-- Interfaz y documentación en coreano.
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento, al no ser un modelo generativo de texto.
+- Asistencia a la construcción de prompts: propone etiquetas a añadir o eliminar a partir de instrucciones en lenguaje natural ("que llueva de noche", "ponle gafas").
+- Revisión semántica de prompts: detecta contradicciones ambiguas, erratas fuera de diccionario y frases mal formadas que el validador basado en reglas no identifica.
+- Generación de borradores de bloques: crea nuevas descripciones de expresiones o vestuario no presentes en el catálogo.
+- Desglose de guiones en viñetas: divide una historia en capítulos y viñetas, asignando personaje, pose, vestuario, expresión, fondo y diálogo a cada una.
+- Integración con un diccionario coreano de etiquetas Danbooru (búsqueda por hangul y por consonantes iniciales).
+- Soporte de validación estática complementaria: formato de pesos, duplicados, conflictos entre bloques y límite de 1470 tokens de NovelAI.
+- No se declaran capacidades de tool calling, razonamiento multi-paso general, matemáticas, código ni visión más allá del etiquetado y la búsqueda de imágenes descritas en la aplicación.
 
 ## Casos de uso
 
-- Autoría asistida de prompts para NovelAI: un usuario adulto compone combinaciones de personaje, pose y estilo a partir de bloques predefinidos, reduciendo errores de sintaxis en las etiquetas.
-- Validación previa a la generación: el comprobador de reglas evita gastar tokens de la API en prompts con tags contradictorios o incompletos.
-- Flujo de trabajo local con credenciales protegidas: el token se guarda cifrado con la cuenta de Windows, lo que resulta adecuado para equipos personales compartidos ocasionalmente.
-- Iteración creativa sobre estilos: el bloque de estilo permite mantener una estética coherente entre generaciones sucesivas sin reescribir el prompt completo.
-- Actualización controlada de la herramienta: el mecanismo de firma permite recibir nuevas versiones sin perder personalizaciones locales, útil para usuarios que mantienen catálogos propios de personajes y poses.
-- Despliegue en Windows 10/11 sin instalación de Python: al incluir el intérprete embebido, sirve para usuarios sin entorno de desarrollo configurado que quieran automatizar la generación vía API.
+- Construcción asistida de prompts para NovelAI: el modelo traduce una descripción en coreano a un conjunto de etiquetas compatibles con Danbooru y las coloca en las casillas correctas (principal, personaje, positivo/negativo), reduciendo el conocimiento previo de etiquetas necesario.
+- Validación previa a la generación: revisa el prompt ensamblado y señala contradicciones semánticas (por ejemplo, combinaciones incompatibles de vestuario y estado) antes de consumir Anlas, lo que evita generaciones fallidas y gasto innecesario.
+- Creación de cómics a partir de un guion: desglosa una historia en capítulos y viñetas, asigna parámetros por viñeta y permite generar cada una con la proporción correcta, útil para flujos de webtoon vertical.
+- Etiquetado y organización de una biblioteca de imágenes: extrae etiquetas de archivos PNG con metadatos de NovelAI, busca imágenes por descripción o por similitud y borra EXIF antes de compartirlas.
+- Flujos de posproducción locales: combinado con las herramientas de la aplicación (upscaler 2x, censura por regiones, borrado de fondo), permite cerrar el ciclo de generación, retoque y publicación sin salir del equipo.
+- Despliegue en un equipo de escritorio modesto: al distribuirse en GGUF y ONNX y ejecutarse en local, puede usarse en un PC Windows sin GPU dedicada, manteniendo los prompts fuera de servicios de terceros (salvo la generación de imágenes, que sí llama a NovelAI).
+- Acceso desde dispositivos móviles en la misma red: la aplicación expone la interfaz por Wi-Fi o Tailscale, de modo que el modelo auxiliar se ejecuta en el PC y se consume desde el teléfono.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Windows 10 u 11.
-- Dependencia: Microsoft Edge WebView2 (habitualmente preinstalado en Windows 10 y 11).
-- Almacenamiento: aproximadamente 0,1 GB para el ZIP; el espacio descomprimido no se detalla en la información disponible.
-- VRAM: no aplica, ya que la generación de imágenes se delega a la API de NovelAI y no se ejecuta localmente.
-- GPU: no se requiere GPU local.
-- Opciones de despliegue: ejecución directa de `NAI-SORA.exe` o, en caso de bloqueo, del script `program\NAI-SORA.bat`.
-- Latencia y throughput: no disponibles; dependen íntegramente de la API de NovelAI y de la conexión del usuario.
+- VRAM estimada: no disponible. Con 8,19 mil millones de parámetros, una cuantización de 4 bits requeriría del orden de 4-5 GB de VRAM, y en FP16 alrededor de 16 GB, pero son estimaciones teóricas no confirmadas por el autor.
+- GPU recomendadas: no disponible. La aplicación declara que ciertas funciones (upscaling, censura) usan la tarjeta gráfica, pero no especifica modelos mínimos.
+- GPU de consumo: no confirmado. Por tamaño, un modelo de 8B cuantizado podría caber en tarjetas con 8 GB o más, pero no hay validación publicada.
+- Opciones de despliegue: la aplicación incluye su propio runtime (Python embebido y Microsoft Edge WebView2); los pesos se distribuyen en ONNX y GGUF, por lo que en teoría podrían cargarse con ONNX Runtime o llama.cpp, aunque no se documenta un procedimiento independiente.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. NAI-SORA no es un modelo de IA sino una utilidad de escritorio para NovelAI, por lo que no existen alternativas comparables en términos de parámetros, contexto o rendimiento. Herramientas como interfaces web de terceros para NovelAI podrían cumplir funciones parcialmente solapadas, pero no se dispone de datos verificables en la información proporcionada.
+No disponible. La información proporcionada no identifica modelos comparables de la misma categoría (asistentes locales para ingeniería de prompts de generación de imágenes), y las diferencias de formato (aplicación empaquetada frente a modelo fundacional) dificultan una comparación directa con LLM de 8B de propósito general.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: la model card advierte explícitamente de la presencia de prompts de poses sexuales y restringe el uso a mayores de edad.
-- No es un modelo de IA: no publica pesos, arquitectura ni datos de entrenamiento; no debe citarse como modelo en contextos de investigación.
-- Licencia no especificada: la ausencia de licencia impide determinar si el uso comercial es admisible; se debe contactar con el autor antes de cualquier uso profesional.
-- Dependencia de un servicio de terceros: toda la generación recae en la API de NovelAI, sujeta a sus propios términos, precios y políticas de contenido.
-- Seguridad de credenciales: el token se almacena cifrado con la cuenta de Windows, pero la aplicación no ha pasado auditorías públicas conocidas.
-- Idiomas: la interfaz y la documentación están en coreano, lo que limita su adopción por parte de usuarios hispanohablantes sin conocimientos de ese idioma.
-- Cero descargas registradas y un único "like": no hay evidencia de uso comunitario ni de validación independiente del binario.
-- Riesgo de software no verificado: se distribuye un ejecutable de Windows de un autor individual sin trazabilidad de compilación reproducible; conviene analizarlo en un entorno aislado antes de ejecutarlo.
-- Sin benchmarks ni métricas de calidad: no hay forma de evaluar objetivamente la utilidad del validador de etiquetas ni del ensamblador de prompts.
+- Contenido para adultos: el repositorio está marcado como `not-for-all-audiences` y la model card advierte de escenas y poses sexuales; no es apto para uso general ni para entornos profesionales sin control de acceso.
+- Licencia restrictiva y opaca: la licencia "nai-sora" es de tipo "other" y no se detallan sus términos en la información disponible; antes de cualquier uso comercial debe revisarse el texto completo de la licencia en el repositorio.
+- Dependencia de un servicio externo: la generación de imágenes requiere un token de la API de NovelAI y consume Anlas; el modelo local solo cubre tareas auxiliares.
+- Idioma: solo se declara coreano; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Documentación técnica insuficiente: no se publican arquitectura, contexto, datos de entrenamiento ni evaluaciones, lo que impide verificar su calidad o reproducibilidad.
+- Riesgo de alucinación: al proponer etiquetas y desgloses de guion, el modelo puede introducir etiquetas inexistentes o combinaciones incoherentes; la propia aplicación aplica una segunda validación por diccionario y límite de tokens, lo que sugiere que no es fiable sin ese filtro.
+- Distribución como ejecutable sin firma: el paquete se entrega como ZIP con un .exe no firmado, lo que obliga a comprobar su integridad y a aceptar advertencias de SmartScreen.
+- Sesgos: no documentados, pero el entrenamiento orientado a etiquetas Danbooru y contenido para adultos implica sesgos de representación propios de ese corpus.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/yeshunguang12/NAI-SORA
-- Descarga directa del ZIP: https://huggingface.co/yeshunguang12/NAI-SORA/resolve/main/NAI-SORA.zip
-- NovelAI (servicio de generación utilizado): https://novelai.net
+- Descarga del paquete: https://huggingface.co/yeshunguang12/NAI-SORA/resolve/main/NAI-SORA.zip

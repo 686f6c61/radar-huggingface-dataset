@@ -2,54 +2,53 @@
 
 ## Resumen
 
-vits-nl_nl-pim-medium-espeak es un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, desarrollado originalmente por Rhasspy como parte del proyecto Piper y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo convierte texto en neerlandés (variante nl-NL) a audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA y produciendo una forma de onda directamente, sin etapa vocoder separada.
+vits-nl_nl-pim-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y empaquetado por Phoonnx para su libreria de inferencia ONNX homonima. Convierte texto en neerlandes (variante nl-NL) en audio, tomando como entrada fonemas espeak en alfabeto IPA en lugar de texto plano, lo que exige un front-end de fonemizacion previo.
 
-La relevancia de este modelo es fundamentalmente práctica: es una voz de tamano medio (repo de 0,1 GB) pensada para despliegue local y de bajos requisitos, integrable en asistentes de voz domésticos (OVOS/Mycroft) y en aplicaciones web mediante phoonnx.js. No es un modelo de propósito general ni compite en calidad con sistemas neuronales de gran escala; su valor reside en la licencia MIT, el formato ONNX portable y la integración con el ecosistema de phonemización de espeak.
+El modelo resuelve el problema de la sintesis de voz local y ligera para una unica voz (identificada como "pim", de calidad media) en neerlandes. Su relevancia practica es limitada: se trata de un artefacto de empaquetado de un modelo upstream, con solo 81 descargas y sin likes, y el propio autor indica que ha sido reemplazado por una version retrainada sobre los modelos base de Piper 1.5 (vits-nl_nl-pim-medium-espeak-v2).
 
-La información pública disponible es escasa: la model card describe el empaquetado, la procedencia (rhasspy/piper-voices/nl/nl_NL/pim/medium) y el uso, pero no aporta detalles sobre datos de entrenamiento, número de parámetros, métricas de calidad ni benchmarks. Esta ficha refleja únicamente lo documentado y marca como no disponible todo lo demás.
+No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni los datos de entrenamiento en la documentacion proporcionada. El repositorio ocupa 0,1 GB, lo que sugiere un modelo compacto orientado a inferencia en CPU o GPU de gama baja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech, extremo a extremo) |
+| Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | neerlandés (nl-NL) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX) |
+| Idiomas soportados | neerlandes (nl-NL) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak (alfabeto IPA) |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
 | Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
+| Libreria de inferencia | phoonnx (Python, OVOS) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales; el resultado es un modelo que produce audio directamente a partir de fonemas sin vocoder externo. La model card confirma la arquitectura y la procedencia (Rhasspy, Piper), pero no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de ajuste fino o RLHF.
+La arquitectura es VITS, un modelo generativo de sintesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial (GAN) para generar formas de onda directamente a partir de fonemas. Es una arquitectura ampliamente utilizada en el ecosistema Piper por su buena relacion calidad-tamano y su capacidad de ejecucion en tiempo real en CPU.
 
-La innovación relevante aquí no es arquitectónica sino de empaquetado: Phoonnx exporta y distribuye los pesos en ONNX para inferencia portable, y delega la normalización de texto y la fonemización en la librería scriptconv, que usa `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`. La calidad de pronunciación depende por tanto de la coincidencia entre los fonemas de espeak-ng y los usados en el entrenamiento original; la propia model card advierte que la implementación espyak (usada cuando no está disponible espeak-ng) puede diferir en algunos fonemas y producir palabras mal pronunciadas.
+El modelo es un empaquetado del checkpoint original de Rhasspy en `rhasspy/piper-voices/nl/nl_NL/pim/medium`. Segun la model card, el autor upstream reentreno esta voz sobre los modelos base de Piper 1.5, dando lugar a la version v2 que reemplaza a este repositorio. No se detallan en la informacion disponible el numero de tokens de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (habitualmente no aplicables a TTS). El front-end de texto se delega en la libreria scriptconv, que normaliza el texto y lo convierte a fonemas mediante `EspeakPhonemizer`.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en neerlandés (nl-NL), con salida en fichero WAV.
-- Entrada basada en fonemas espeak en alfabeto IPA, no en texto crudo directo: la normalización y conversión la realiza scriptconv.
-- Integración con el gestor de modelos de phoonnx (`TTSModelManager`), incluyendo carga y fusión de voces por defecto.
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, seleccionable en `mycroft.conf`.
-- Ejecución en navegador mediante phoonnx.js, con entrada espeak o unicode.
-- No se documentan capacidades de clonación de voz, control de estilo, emoción, multilingüismo ni tool calling (no aplica a un modelo TTS).
-- No se documentan modos de razonamiento, visión ni audio de entrada.
+- Sintesis de voz (text-to-speech) en neerlandes nl-NL a partir de fonemas espeak en IPA.
+- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
+- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx` para asistentes de voz.
+- Ejecucion local en Python y en navegador mediante phoonnx.js (con entrada espeak o unicode).
+- Una unica voz predefinida ("pim", calidad media).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
+- No dispone de modo thinking ni capacidades multimodales mas alla de la salida de audio.
 
 ## Casos de uso
 
-- Asistentes de voz domésticos autoalojados: el modelo se integra en OVOS mediante `ovos-tts-plugin-phoonnx` y permite respuestas habladas en neerlandés sin depender de servicios en la nube, con un repo de 0,1 GB que cabe en dispositivos modestos.
-- Lectura de notificaciones y alertas en sistemas domóticos: la síntesis local rápida permite convertir mensajes de texto en audio para altavoces conectados, manteniendo la privacidad al no enviar texto a terceros.
-- Accesibilidad para usuarios neerlandófonos: conversión de texto de pantalla (documentos, correo, interfaces) a voz en aplicaciones de escritorio, aprovechando la licencia MIT para su inclusión en productos.
-- Síntesis en el navegador: mediante phoonnx.js y su demo, se puede generar voz neerlandesa en cliente sin backend, útil para aplicaciones web educativas o de lectura.
-- Pruebas y desarrollo de pipelines TTS: al ser ONNX y de tamano reducido, sirve como voz de referencia para validar la cadena scriptconv + phoonnx antes de desplegar voces mayores.
-- Generación de audio para prototipos de asistentes conversacionales en neerlandés: permite iterar sobre diálogos y prompts de voz sin coste de API, aunque con calidad de voz media.
-- Integración en sistemas embebidos o de bajos recursos: el formato ONNX y el tamano contenido permiten ejecución en CPU, útil para dispositivos tipo Raspberry Pi en entornos domésticos.
+- Asistentes de voz locales en neerlandes: integracion en OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz `piper/nl_NL-pim-medium` en `mycroft.conf`, para respuestas habladas sin dependencia de servicios en la nube.
+- Lectura de notificaciones y avisos en aplicaciones domesticas: el modelo puede sintetizar frases cortas en nl-NL con latencia baja gracias a su tamano reducido (0,1 GB) y a la inferencia ONNX en CPU.
+- Accesibilidad para usuarios neerlandofonos: conversion de texto a voz en lectores de pantalla o interfaces de usuario, ejecutandose localmente sin enviar datos a terceros.
+- Sistemas de megafonia o anuncios automatizados: generacion de avisos pregrabados o dinamicos en neerlandes para transporte, comercio o industria.
+- Prototipado de pipelines TTS: al ser un modelo pequeno y con licencia MIT, sirve para validar integraciones con phoonnx y scriptconv antes de migrar a la version v2 o a otras voces.
+- Pruebas de fonemizacion espeak: util para verificar la conversion de texto a IPA en neerlandes con `EspeakPhonemizer` y detectar discrepancias entre espeak-ng y espyak.
+- Educacion e investigacion: referencia ligera para experimentos de sintesis de voz en nl-NL con arquitectura VITS.
 
 ## Benchmarks y rendimiento
 
@@ -57,39 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un repo de 0,1 GB, la huella de memoria es muy reducida y compatible con ejecución en CPU.
-- GPU recomendadas: no se documentan; al ser un modelo ONNX de tamano medio, no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU moderna e incluso en CPU, aunque no se aportan cifras oficiales.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y phoonnx.js en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- VRAM estimada: no disponible; por el tamano del repositorio (0,1 GB) es previsible que quepa en CPU y en GPUs de gama baja, pero no se confirma en la documentacion.
+- GPU recomendadas: no disponible; al ser un modelo ONNX compacto, no requiere GPU dedicada para funcionar.
+- Compatibilidad con GPU de consumo: probable en cualquier GPU moderna por el reducido tamano, aunque no se especifica.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y phoonnx.js en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Requisito adicional: espeak-ng instalado en el sistema (por ejemplo `apt install espeak-ng`) o el extra `phoonnx[espeak]` con el port espyak.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| vits-nl_nl-pim-medium-espeak (este) | VITS | nl-NL | 0,1 GB (repo) | MIT | ONNX | Empaquetado Phoonnx, entrada espeak |
-| Otras voces Piper nl_NL (p. ej. nl_NL-mls-medium, nl_BE) | VITS | nl-NL / nl-BE | no disponible en esta busqueda | MIT (upstream Piper) | ONNX | Mismo origen Rhasspy; no se dispone de datos comparativos de calidad |
-| Voces TTS neuronales comerciales (p. ej. servicios cloud) | no disponible | múltiples | no disponible | propietaria | API | No comparables en licencia ni despliegue local |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Estado |
+|---|---|---|---|---|---|
+| vits-nl_nl-pim-medium-espeak (este) | VITS | nl-NL | MIT | ONNX | Reemplazado por v2 |
+| vits-nl_nl-pim-medium-espeak-v2 | VITS | nl-NL | no disponible | ONNX | Version vigente segun el autor |
+| piper-voices nl_NL pim medium (upstream) | VITS | nl-NL | MIT | ONNX | Checkpoint original de Rhasspy |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas; la comparativa se limita a atributos de licencia, formato y despliegue.
+No se dispone de datos de rendimiento comparado (benchmarks) entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad de voz media: la propia denominación "medium" y el origen Piper indican una voz funcional, no de alta fidelidad; no se aportan métricas MOS.
-- Dependencia de espeak-ng: sin espeak-ng instalado, phoonnx usa espyak, cuyos fonemas pueden diferir y provocar pronunciaciones incorrectas.
-- Cobertura limitada a neerlandés nl-NL; no se documenta soporte de otras variantes ni cambio de idioma.
-- Sin datos publicados sobre sesgos, alucinaciones (no aplica en el sentido textual, pero sí posibles errores de pronunciación) ni robustez ante texto ruidoso.
-- Licencia MIT declarada por el upstream en la model card de rhasspy/piper-voices; conviene verificar los términos del proyecto Piper original antes de uso comercial a gran escala.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema muy incipiente, con posible falta de soporte de la comunidad.
-- Fecha de creación indicada como 2026-11-16, posterior a la fecha habitual de consulta; tratar con cautela cualquier metadato temporal.
-- No apta para clonación de voz ni para control expresivo; su uso previsto es síntesis genérica.
+- Modelo obsoleto: el autor indica que la version v2 lo reemplaza; se desaconseja su uso en produccion nueva.
+- Dependencia de espeak-ng: sin el binario instalado, algunos fonemas generados por espyak difieren y el modelo puede pronunciar mal ciertas palabras.
+- Entrada restringida a fonemas IPA: no acepta texto plano directamente; requiere el front-end de scriptconv.
+- Idioma unico: solo neerlandes nl-NL; no soporta otros idiomas ni cambio de voz.
+- Sin datos publicados de sesgos, alucinacion o calidad subjetiva (MOS); no se puede evaluar su fidelidad mas alla de la descripcion del autor.
+- Licencia MIT declarada por el upstream en la model card de rhasspy/piper-voices; conviene verificar los terminos del proyecto Piper antes de un uso comercial a gran escala.
+- Repositorio con muy poca adopcion (81 descargas, 0 likes), lo que reduce la probabilidad de mantenimiento y soporte comunitario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-nl_nl-pim-medium-espeak
-- Upstream Piper (voz nl_NL/pim/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/nl/nl_NL/pim/medium
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Version v2 que lo reemplaza: https://huggingface.co/Phoonnx/vits-nl_nl-pim-medium-espeak-v2
+- Upstream en Piper: https://huggingface.co/rhasspy/piper-voices/tree/main/nl/nl_NL/pim/medium
 - Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
 - Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
 - Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "quantum-suite/SeedVR2-7B-Quantum-MLX",
+  "slug": "quantum-suite-seedvr2-7b-quantum-mlx",
+  "author": "quantum-suite",
+  "url": "https://huggingface.co/quantum-suite/SeedVR2-7B-Quantum-MLX",
+  "created_at": "2026-12-05T14:06:06.000Z",
+  "updated_at": "2026-12-06T08:27:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "apple-silicon",
+    "video-super-resolution",
+    "seedvr2",
+    "quantized",
+    "quantum-suite",
+    "video-to-video",
+    "arxiv:2506.05301",
+    "base_model:ByteDance-Seed/SeedVR2-7B",
+    "base_model:quantized:ByteDance-Seed/SeedVR2-7B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20891864846,
+  "storage_human": "20.9 GB",
+  "context_length": null,
+  "base_model": "ByteDance-Seed/SeedVR2-7B",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Quantum - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Quantum",
+      "snippet": "In physics, a quantum (pl.: quanta) is the minimum amount of any physical entity (physical property) involved in an interaction. The …Read more"
+    },
+    {
+      "title": "Quantum - Data Storage Platform for Performance, Protection",
+      "url": "https://www.quantum.com/",
+      "snippet": "Improve data performance, strengthen protection and reduce storage costs with Quantum’s Multi-Tier Storage Platform spanning …Read more"
+    },
+    {
+      "title": "Quantum — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Quantum",
+      "snippet": "En physique, quantum (mot latin signifiant « combien » et dont le pluriel est quanta1 ») représente la plus petite mesure indivisible, …Read more"
+    },
+    {
+      "title": "Définitions : quantum - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/quantum/65499",
+      "snippet": "quantum - Définitions Français : Retrouvez la définition de quantum, ainsi que les expressions, difficultés... - synonymes, …Read more"
+    },
+    {
+      "title": "Quantum mechanics - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Quantum_mechanics",
+      "snippet": "Quantum mechanics can describe many systems that classical physics cannot. Classical physics can describe many aspects of …Read more"
+    }
+  ]
+}

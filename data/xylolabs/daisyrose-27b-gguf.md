@@ -2,103 +2,106 @@
 
 ## Resumen
 
-DaisyRose-27B-GGUF es la distribución en formato GGUF del modelo RadixArk/DaisyRose-27B, un fine-tune multimodal (image-text-to-text) construido sobre Qwen3.8-27B. El repositorio lo publica Xylolabs, que se encarga de la conversión de los pesos originales a GGUF y de generar las cuantizaciones optimizadas para llama.cpp, incluyendo el proyector de visión necesario para la entrada de imágenes. El modelo resuelve el problema de desplegar un modelo multimodal de 27.000 millones de parámetros en hardware de consumo o en servidores modestos mediante cuantización agresiva con pérdida de precisión controlada y medida.
+DaisyRose-27B-GGUF es la distribucion en formato GGUF del modelo RadixArk/DaisyRose-27B, un ajuste fino multimodal (image-text-to-text) construido sobre Qwen3.8-27B. La publica Xylolabs, que se encarga de la conversion a GGUF y de la cuantizacion optimizada para llama.cpp, con soporte para CUDA, Metal y CPU, incluyendo el proyector de vision necesario para la entrada de imagenes. El modelo tiene 27.320.697.856 parametros totales y esta pensado para ejecucion local en hardware de consumo y estaciones de trabajo.
 
-La relevancia de esta ficha está en que el autor publica una tabla de fidelidad respecto a BF16 (divergencia KL y precisión top-1 sobre WikiText-2, un conjunto de chat y un conjunto held-out), lo que permite elegir el fichero de cuantización con datos objetivos en lugar de heurísticas. Además, incluye una tabla de recomendación de fichero por hardware que cubre desde una RTX 4090 de 24 GB hasta aceleradores B300 de 288 GB.
+El interes principal de esta publicacion no esta en el modelo base, sino en el trabajo de cuantizacion: Xylolabs ofrece siete niveles de cuantizacion (desde Q2_K de 9,92 GB hasta Q8_0 de 29,05 GB) con metricas de divergencia KL y precision top-1 frente a BF16, ademas de un imatrix propio. Esto permite elegir el compromiso entre calidad y memoria con datos objetivos, algo poco habitual en repositorios GGUF.
 
-El modelo base es un fine-tune de Qwen3.8-27B, con soporte declarado de inglés y coreano, licencia Apache 2.0 y modo de razonamiento activado por defecto (thinking mode), desactivable mediante `enable_thinking:false` en los kwargs de la plantilla de chat.
+La licencia Apache 2.0 y la disponibilidad de pesos en formato GGUF lo hacen atractivo para despliegues en produccion sobre infraestructura propia, sin dependencia de APIs externas. Los idiomas declarados son ingles y coreano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura del backbone no detallada en la información disponible, derivada de Qwen3.8-27B |
-| Parámetros totales | 27.320.697.856 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 256K según la tabla de hardware del autor; 32K en configuraciones de 24 GB; 128K con 48 GB |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M, Q2_K; además imatrix y proyectores de visión F16 y Q8_0 |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.8-27B |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 256K segun hardware (32K en GPU de 24 GB; 128K en 48 GB; 256K en 80 GB o mas) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_M, Q2_K; proyector de vision en F16 y Q8_0 |
 | Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), más ficheros mmproj para el proyector de visión |
+| Formato de pesos | GGUF (llama.cpp); proyector mmproj en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base más allá de su carácter multimodal: el pipeline es image-text-to-text y se distribuye un proyector de visión separado (`mmproj-DaisyRose-27B-F16.gguf` de 0,928 GB y `mmproj-DaisyRose-27B-Q8_0.gguf` de 0,629 GB), lo que confirma un diseño con torre visual y proyector hacia el espacio de embeddings del modelo de lenguaje. El backbone procede de Qwen3.8-27B, del que no se detallan en esta información ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo RLHF/DPO en el fine-tune de RadixArk.
+El modelo base es RadixArk/DaisyRose-27B, descrito en la model card como un fine-tune de Qwen3.8-27B. Se trata por tanto de una arquitectura transformer densa de aproximadamente 27.300 millones de parametros, con capacidad multimodal de entrada de imagen y texto (pipeline image-text-to-text), lo que implica un proyector de vision separado que en esta publicacion se distribuye como archivo mmproj en F16 (0,928 GB) o Q8_0 (0,629 GB).
 
-La innovación técnica destacable de esta distribución no está en el modelo sino en el proceso de cuantización: Xylolabs publica un fichero imatrix (`DaisyRose-27B.imatrix.gguf`) usado para la cuantización con importancia, y el fichero Q4_K_M sigue el layout por tensor de Unsloth UD-Q4_K_M para Qwen3.8-27B. El modelo base incorpora modo de razonamiento (thinking) por defecto, que puede desactivarse en tiempo de inferencia.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card de esta publicacion se centra exclusivamente en el proceso de cuantizacion: Xylolabs emplea tecnicas de Full-Hessian Block-OBS e Intra-Block GPTQ para generar algunas cuantizaciones (Q2_K y Q6_K actualizadas el 2026-12-06), y publica un archivo imatrix propio (0,023 GB) para cuantizacion con importancia matricial. El modelo incorpora modo de razonamiento activado por defecto, desactivable mediante el parametro de plantilla de chat `enable_thinking`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat compatible con `--jinja` en llama.cpp.
-- Comprensión de imágenes (image-text-to-text): descripción, respuesta a preguntas sobre la imagen y conversación sobre contenido visual.
-- Modo de razonamiento (thinking) activado por defecto; desactivable con `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Capacidades multilingües limitadas a inglés y coreano según los metadatos del modelo.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el modo thinking es compatible con ese uso.
-- Inferencia en CPU, CUDA y Metal mediante llama.cpp (requiere build b12531 o posterior).
+- Generacion de texto conversacional multi-turno.
+- Comprension de imagenes (image-text-to-text): descripcion, respuesta a preguntas sobre imagenes y tareas derivadas.
+- Razonamiento con modo thinking activado por defecto; puede desactivarse para respuestas directas.
+- Soporte de plantilla de chat compatible con llama.cpp (`--jinja`), lo que habilita tool calling segun la plantilla del modelo base.
+- Capacidades multilingues limitadas a ingles y coreano.
+- Ejecucion local en CUDA, Metal y CPU mediante llama.cpp.
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en local: con `llama-mtmd-cli` y el fichero `mmproj` se puede pasar una imagen y obtener una descripción o responder preguntas sobre ella sin enviar datos a la nube, lo que encaja en flujos con requisitos de privacidad.
-- Asistente conversacional de contexto largo: con Q8_0 en una H100 o en un Mac Studio de memoria unificada se alcanzan 256K de contexto, adecuado para resumir o consultar documentación extensa en una sola sesión.
-- Despliegue en estación de trabajo con GPU de consumo: el fichero Q4_K_M (16,6 GB) con contexto de 32K cabe en una RTX 4090 o RTX 3090 de 24 GB, lo que permite prototipar aplicaciones multimodales sin infraestructura de servidor.
-- Servicio de inferencia con `llama-server`: la build de llama.cpp expone una API compatible con endpoints, lo que facilita integrar el modelo en aplicaciones existentes que ya consumen APIs de chat.
-- Procesamiento de documentación con imágenes en coreano e inglés: el soporte declarado de ambos idiomas permite tareas de extracción y resumen sobre material bilingüe.
-- Evaluación comparativa de cuantizaciones: las tablas de KL y top-1 publicadas permiten seleccionar el compromiso tamaño/precisión para un pipeline concreto, por ejemplo IQ4_XS (15,5 GB) cuando la VRAM es el límite duro.
-- Razonamiento con modo thinking en tareas de análisis: activado por defecto, útil para problemas que requieren pasos intermedios; desactivable cuando se prioriza latencia.
+- Asistente conversacional local con privacidad de datos: desplegado con llama-server sobre una RTX 4090 con Q4_K_M (16,6 GB) y contexto de 32K, permite mantener conversaciones multi-turno sin enviar datos a terceros.
+- Analisis de imagenes en entornos sin conectividad: usando llama-mtmd-cli con el proyector F16, se pueden procesar fotografias y documentos escaneados localmente, util en entornos industriales o sanitarios con restricciones de red.
+- Atencion al cliente en coreano e ingles: el soporte nativo de ambos idiomas y el contexto largo (hasta 256K en H100) permiten gestionar historiales de conversacion extensos y documentacion de referencia en el prompt.
+- Procesamiento de documentos largos con imagenes intercaladas: con 128K de contexto en configuraciones de 48 GB, el modelo puede analizar informes con graficos y texto en una sola pasada.
+- Prototipado e investigacion en vision-lenguaje: la disponibilidad de siete cuantizaciones con metricas KL permite estudiar el impacto de la compresion en tareas multimodales sin reentrenar.
+- Despliegue en estaciones de trabajo Apple Silicon: con Mac Studio M5 Max o Ultra y Q8_0, se obtiene la maxima fidelidad (KL 0,000878 en WikiText-2) con contexto de hasta 256K en memoria unificada.
+- Generacion asistida en pipelines de codigo: aunque no se documentan benchmarks de codigo, la plantilla Jinja y el soporte de tool calling permiten integrarlo en flujos de automatizacion con llama.cpp como backend.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de cuantización frente a BF16, que se reproducen a continuación:
+La model card publica metricas de fidelidad de cuantizacion (divergencia KL y precision top-1 frente a BF16), no benchmarks de tareas estandar como MMLU o HumanEval.
 
-| Cuantización | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Q8_0 | 29,05 GB | 0,000878 | 98,64% | 0,001366 | 99,22% | 0,001049 | 98,92% |
-| Q6_K | 22,43 GB | 0,002243 | 97,81% | 0,004688 | 98,50% | 0,003307 | 98,05% |
+| Q6_K | 22,43 GB | 0,002062 | 97,82% | 0,003335 | 98,27% | 0,003036 | 98,04% |
 | Q5_K_M | 19,64 GB | 0,004663 | 96,89% | 0,008671 | 97,86% | 0,007632 | 96,83% |
 | Q4_K_M | 16,65 GB | 0,010676 | 95,28% | 0,017040 | 97,04% | 0,020638 | 95,44% |
 | IQ4_XS | 15,54 GB | 0,017650 | 94,11% | 0,022368 | 95,91% | 0,030512 | 94,15% |
 | IQ3_M | 12,97 GB | 0,038040 | 91,00% | 0,049326 | 93,80% | 0,064674 | 91,31% |
-| Q2_K | 11,22 GB | 0,145947 | 83,52% | 0,118504 | 89,14% | 0,215827 | 83,48% |
+| Q2_K | 9,92 GB | 0,108982 | 85,57% | 0,140202 | 88,38% | 0,195700 | 84,64% |
 
-El autor incluye además comparaciones con las cuantizaciones de RadixArk: su Q8_0 obtiene mejor KL en chat (0,001366 frente a 0,002264) y mejor top-1 en held-out (98,92% frente a 98,70%); su Q4_K_M queda ligeramente por encima en KL de WikiText-2 respecto a RadixArk Q4_K_M (0,010676 frente a 0,010575) pero con mejor top-1 en chat (97,04% frente a 96,79%).
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde 11,2 GB (Q2_K) hasta 29,0 GB (Q8_0), más 0,6-0,9 GB adicionales para el proyector de visión.
-- GPU de consumo: RTX 4090 o RTX 3090 (24 GB) con Q4_K_M y contexto de 32K; RTX 5090 (32 GB) con Q6_K y contexto de 32K.
-- GPU profesional: RTX 6000 Ada o dos GPU de 24 GB (48 GB) con Q8_0 y contexto de 128K; H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con Q8_0 y contexto de 256K.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB), Mac Studio M5 Ultra (256 GB y 512 GB) con Q8_0 y contexto de 256K.
-- Opciones de despliegue: llama.cpp (build b12531 o posterior) con `llama-server` y `llama-mtmd-cli`, compilado con `-DGGML_CUDA=ON` para NVIDIA; soporte de Metal y CPU.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: entre 9,92 GB (Q2_K) y 29,05 GB (Q8_0) para los pesos, mas el proyector de vision (0,629 GB en Q8_0 o 0,928 GB en F16) y la cache KV segun contexto.
+- GPU recomendadas segun la model card:
+  - RTX 4090 / RTX 3090 (24 GB): Q4_K_M, contexto 32K.
+  - RTX 5090 (32 GB): Q6_K, contexto 32K.
+  - RTX 6000 Ada o 2 x 24 GB (48 GB): Q8_0, contexto 128K.
+  - H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), B200 (192 GB), B300 (288 GB): Q8_0, contexto 256K.
+- Cabe en GPU de consumo: si, desde una RTX 3090/4090 con Q4_K_M hasta tarjetas de 32 GB con Q6_K.
+- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y M5 Ultra (256/512 GB) soportan Q8_0 con contexto de hasta 256K.
+- Opciones de despliegue: llama.cpp (llama-server, llama-mtmd-cli) a partir del release b12531, con `-ngl 99` para descarga completa en GPU; soporte CUDA, Metal y CPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| DaisyRose-27B-GGUF (Xylolabs) | 27,3B | hasta 256K según hardware | Apache 2.0 | GGUF | Multimodal; cuantizaciones con imatrix y tabla de fidelidad KL/top-1 |
-| RadixArk/DaisyRose-27B (original) | 27,3B | no disponible | Apache 2.0 | safetensors | Modelo base del que deriva esta conversión; el autor compara sus cuantizaciones con las de este repo |
-| Qwen3.8-27B | 27B (según denominación) | no disponible | no disponible | safetensors, GGUF | Backbone del que parte el fine-tune; el layout Q4_K_M de Unsloth UD-Q4_K_M se usa como referencia |
+| DaisyRose-27B-GGUF | 27,3B | hasta 256K | texto + imagen | Apache 2.0 | GGUF |
+| Qwen3.8-27B (base) | ~27B | no disponible | texto + imagen | no disponible | safetensors |
+| RadixArk/DaisyRose-27B | 27,3B | no disponible | texto + imagen | Apache 2.0 (segun esta publicacion) | safetensors |
 
-No se dispone de datos de benchmarks comparativos de rendimiento en tareas entre estos modelos en la información proporcionada.
+La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada. El modelo base Qwen3.8-27B y el fine-tune original RadixArk/DaisyRose-27B son las referencias directas; esta publicacion se distingue por ofrecer cuantizaciones GGUF con metricas de fidelidad publicadas.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declaran inglés y coreano; el rendimiento en castellano no está garantizado ni documentado.
-- Riesgo de alucinación: no cuantificado en la información disponible; como en cualquier modelo generativo, debe validarse la salida en producción.
-- Cuantizaciones agresivas: Q2_K presenta una degradación notable (KL de 0,145947 en WikiText-2 y top-1 del 83,52%), por lo que no es recomendable para tareas sensibles a la precisión.
-- Modo thinking por defecto: incrementa la latencia y el consumo de tokens; hay que desactivarlo explícitamente si no se necesita razonamiento.
-- Tool calling y comportamiento agéntico: no confirmados en la documentación; conviene validarlos antes de diseñar pipelines que dependan de ellos.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base y de los datos de entrenamiento del fine-tune no se detallan en esta información.
-- Requiere llama.cpp build b12531 o posterior; versiones anteriores pueden no cargar correctamente el modelo o el proyector de visión.
-- El repositorio ocupa 129,1 GB en total; conviene descargar solo los ficheros necesarios.
+- Idiomas: solo se declaran ingles y coreano; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad; como modelo conversacional de 27B, es esperable un riesgo apreciable en dominios especializados.
+- Sesgos: no se publica informacion sobre sesgos conocidos ni sobre el proceso de alineacion del modelo base.
+- Modo thinking por defecto: puede incrementar la latencia y el consumo de tokens si no se desactiva explicitamente con `enable_thinking: false`.
+- Contexto: aunque se anuncian hasta 256K, el contexto efectivo depende de la VRAM disponible; en GPU de 24 GB se limita a 32K.
+- Cuantizaciones agresivas: Q2_K e IQ3_M muestran una caida notable de fidelidad (top-1 del 85,57% y 91,00% en WikiText-2, respectivamente); no se recomiendan para produccion sensible a la precision.
+- Licencia: Apache 2.0 permite uso comercial, pero la informacion sobre la licencia del modelo base Qwen3.8-27B no se detalla en esta publicacion; conviene verificarla antes de un despliegue comercial.
+- Dependencia de version: requiere llama.cpp b12531 o posterior; versiones anteriores pueden no cargar correctamente el modelo o el proyector de vision.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-GGUF
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
 - Licencia: https://huggingface.co/Xylolabs/DaisyRose-27B-GGUF/blob/main/LICENSE
+- Benchmarks completos: https://huggingface.co/Xylolabs/DaisyRose-27B-GGUF/blob/main/BENCHMARKS.md
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Referencia de layout Q4_K_M (Unsloth Qwen3.8-27B GGUF): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Gráfica de KL por tamaño: https://huggingface.co/Xylolabs/DaisyRose-27B-GGUF/resolve/main/accuracy-kl-by-size-dark.png
-- Gráfica de top-1 por tamaño: https://huggingface.co/Xylolabs/DaisyRose-27B-GGUF/resolve/main/accuracy-top1-by-size-dark.png
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

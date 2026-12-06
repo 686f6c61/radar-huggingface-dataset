@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Group-Free 3D (variante L6, 256 candidatos) es un detector de objetos 3D para nubes de puntos, publicado originalmente por Ze Liu, Zheng Zhang, Yue Cao, Han Hu y Xin Tong en ICCV 2021. El modelo que nos ocupa es una conversión de los pesos oficiales al ecosistema `torch-pointcloud`, empaquetada en formato safetensors y publicada por el usuario `torch-pointcloud` bajo licencia MIT. Resuelve la detección de objetos 3D en escenas interiores a partir de nubes de puntos, prediciendo cajas 3D con orientación y clase sobre 10 categorías del dataset SUN RGB-D.
+Group-Free 3D es un detector de objetos 3D sobre nubes de puntos presentado por Ze Liu, Zheng Zhang, Yue Cao, Han Hu y Xin Tong en ICCV 2021. Este repositorio concreto, publicado por la organización torch-pointcloud, contiene los pesos convertidos del modelo Group-Free 3D con backbone L6 y 256 candidatos de objeto, entrenado sobre el dataset SUN RGB-D y empaquetado en formato safetensors para su uso con la librería torch-pointcloud.
 
-La arquitectura es un transformer que opera directamente sobre un conjunto de candidatos de objetos muestreados, sin depender de propuestas de regiones ni de agrupamientos geométricos explícitos. Con 14,4 millones de parámetros y 288 canales de características, es un modelo ligero pensado para investigación y prototipado, no para despliegue en producción a gran escala.
+El modelo aborda la detección de objetos 3D en interiores a partir de nubes de puntos, sin depender de agrupamiento geométrico previo: en lugar de generar propuestas mediante clustering, mantiene un conjunto de candidatos aprendidos y los refina iterativamente con un decoder transformer. La innovación central del paper es precisamente esa eliminación del paso de agrupación, sustituyéndolo por atención entre candidatos y puntos.
 
-Su relevancia actual es doble: por un lado, permite reproducir los resultados del paper original sin tener que recompilar el código de referencia; por otro, al estar integrado en `torch-pointcloud` con `create_model` y `forward_features`, se puede usar como extractor de características 3D o como bloque de detección dentro de pipelines de PyTorch modernos.
+Con 14,4 millones de parámetros y un tamaño de repositorio de 0,1 GB, es un modelo ligero orientado a investigación y prototipado en percepción 3D. Su relevancia actual radica en que ofrece una implementación reproducible y verificable de un método de referencia para detección 3D en interiores, con licencia MIT y una API sencilla de tres líneas para cargar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer sobre candidatos de objetos (Group-Free 3D) |
+| Arquitectura | Transformer detector sobre candidatos de objeto (Group-Free 3D), backbone L6 |
 | Parametros totales | 14.384.672 (14,4 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (nube de puntos, 8192 puntos en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision 3D, no linguistico) |
+| Longitud de contexto | no disponible (no aplica; entrada de 8.192 puntos en el ejemplo de uso) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32) |
+| Idiomas soportados | no disponible (modelo no linguistico) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Canales de caracteristicas | 288 |
-| Clases | 10 (SUN RGB-D) |
-| Numero de capas del decoder | 6 (variante L6) |
-| Candidatos de objeto | 256 (variante O256) |
+| Clases | 10 |
+| Dimension de caracteristicas | 288 |
 | Dataset de entrenamiento | SUN RGB-D |
-| Tamano del repositorio | 0,1 GB |
+| Numero de candidatos | 256 |
+| Tarea | Deteccion de objetos 3D (3d-object-detection) |
 
 ## Arquitectura y entrenamiento
 
-Group-Free 3D es un detector basado en transformer que recibe una nube de puntos y un conjunto de candidatos de objetos muestreados (256 en esta variante) y refina iterativamente sus representaciones mediante un decoder de 6 capas. A diferencia de aproximaciones anteriores como VoteNet o H3DNet, no agrupa puntos ni genera propuestas intermedias: cada candidato se trata como un token y el mecanismo de atención aprende a agregar la información relevante de la nube para predecir la caja 3D final. El backbone produce características de 288 canales que alimentan el decoder.
+El modelo sigue la arquitectura Group-Free 3D: un backbone de extraccion de caracteristicas por puntos (variante L6) que produce descriptores de 288 canales, seguido de un decoder transformer que mantiene 256 candidatos de objeto. Cada capa del decoder aplica atencion de los candidatos hacia los puntos de la nube y autoatencion entre candidatos, de modo que las propuestas se refinan de forma iterativa sin necesidad de agrupar puntos ni de generar semillas geometricas. La prediccion final incluye caja 3D, clase y puntuacion para cada candidato.
 
-El entrenamiento se realizó sobre SUN RGB-D, un benchmark de comprensión de escenas interiores RGB-D con 10 categorías de objetos. La model card no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables en este dominio). Un detalle técnico importante: las puntuaciones reportadas siguen el protocolo de los autores, que dimensiona cada caja de ground truth según la extensión alineada a ejes de la caja orientada y conserva su heading. Por tanto, los mAP no son directamente comparables con detectores evaluados contra cajas orientadas.
+El entrenamiento se realizo sobre SUN RGB-D, un benchmark de comprension de escenas RGB-D en interiores con 10 clases de objetos. La model card indica que el modelo se entreno y evaluo con el protocolo de los autores para SUN RGB-D, en el que cada caja de referencia se dimensiona segun la extension alineada con los ejes de la caja orientada, conservando su heading. Este detalle es importante: las puntuaciones no son directamente comparables con detectores evaluados contra las cajas orientadas originales. No se dispone de informacion sobre el numero de tokens, composicion exacta del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- Detección de objetos 3D en nubes de puntos de escenas interiores, con caja 3D (centro, dimensiones, orientación) y clase.
-- Clasificación sobre 10 categorías de SUN RGB-D (silla, mesa, cama, sofá, etc., según el protocolo del dataset).
-- Extracción de características 3D de 288 canales mediante `forward_features`, reutilizable para tareas downstream (segmentación, retrieval, clustering).
-- Procesamiento de nubes de puntos con coordenadas y color (el ejemplo de uso acepta `pos` y `color`).
-- Integración con PyTorch mediante `torch-pointcloud`, con pipeline de transformación y `collate` incluidos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modalidades de texto, audio o visión 2D.
-- No es multilingüe: no procesa lenguaje natural.
+- Deteccion de objetos 3D en nubes de puntos de escenas de interiores, con 10 clases de SUN RGB-D.
+- Prediccion de cajas 3D con clase y puntuacion de confianza por candidato (256 candidatos).
+- Extraccion de caracteristicas por punto de 288 canales mediante `forward_features`, util para tareas downstream.
+- Procesamiento de nubes de puntos con coordenadas y color (entrada `pos` y `color`).
+- Integracion con PyTorch mediante la libreria torch-pointcloud (`tp.create_model`).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues, de vision 2D, audio ni modo thinking.
 
 ## Casos de uso
 
-- Detección de mobiliario en escenas interiores: el modelo recibe una nube de puntos de una habitación (por ejemplo, capturada con un sensor RGB-D) y devuelve cajas 3D con clase para sillas, mesas, camas y el resto de categorías de SUN RGB-D. Es adecuado porque está entrenado específicamente en ese dominio y con ese protocolo de evaluación.
-- Prototipado de robótica de manipulación: para que un brazo robótico localice objetos sobre una mesa, se puede usar la salida de cajas 3D como entrada al módulo de planificación de agarre. Los 14,4 M de parámetros permiten ejecutarlo en la CPU o en una GPU modesta junto al resto del stack.
-- Extracción de características para modelos downstream: `forward_features` devuelve un vector de 288 canales por candidato, útil para entrenar clasificadores de escena, sistemas de búsqueda de objetos 3D o módulos de segmentación que necesiten un embedding geométrico preentrenado.
-- Evaluación comparativa de detectores 3D: al ser una conversión fiel de los pesos oficiales, sirve como baseline reproducible para comparar nuevos métodos contra Group-Free 3D sin reinstalar el repositorio original.
-- Análisis de inventario en entornos controlados: conteo y localización de objetos en almacenes o habitaciones monitorizadas, siempre que las categorías de interés estén entre las 10 de SUN RGB-D.
-- Docencia e investigación en visión 3D: el modelo es lo bastante pequeño (0,1 GB, 14,4 M de parámetros) para ejecutarse en portátiles y permite ilustrar el funcionamiento de un detector transformer sobre nubes de puntos con código mínimo.
-- Generación de datasets sintéticos anotados: usar las predicciones del modelo para preanotar nubes de puntos nuevas y acelerar el etiquetado manual de cajas 3D.
+- Deteccion de objetos en escenas de interior para robotica movil: el modelo procesa nubes de puntos de 8.192 puntos y devuelve cajas 3D con clase, lo que permite a un robot identificar sillas, mesas o camas en su entorno inmediato.
+- Prototipado de pipelines de percepcion 3D: al cargarse con `tp.create_model` en tres lineas y pesar solo 0,1 GB, sirve para validar rapidamente una etapa de deteccion antes de invertir en modelos mayores.
+- Extraccion de caracteristicas para aprendizaje por transferencia: `forward_features` devuelve descriptores de 288 canales por punto que pueden alimentar clasificadores o segmentadores propios.
+- Reproduccion de resultados academicos: permite verificar los valores de mAP@0.25 (63,86) y mAP@0.5 (46,38) declarados por el autor sobre SUN RGB-D con el protocolo original.
+- Benchmarking de nuevos detectores 3D: actua como linea base ligera contra la que comparar arquitecturas propias en el mismo dataset y protocolo de evaluacion.
+- Docencia y experimentacion con transformers para nubes de puntos: el tamano reducido (14,4 M de parametros) permite ejecutar el modelo en una GPU de consumo y estudiar el mecanismo de candidatos sin agrupamiento.
+- Analisis de escenas RGB-D en investigacion de vision artificial: util para estudiar el efecto del protocolo de evaluacion (cajas alineadas a ejes frente a cajas orientadas) en las metricas reportadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor del modelo en la model card (no verificados de forma independiente):
 
-| Benchmark | Metrica | Valor |
+| Metrica | Dataset | Valor |
 |---|---|---|
-| SUN RGB-D | mAP@0.25 | 64,1 |
-| SUN RGB-D | mAP@0.5 | 45,65 |
+| mAP@0.25 | SUN RGB-D | 63,86 |
+| mAP@0.5 | SUN RGB-D | 46,38 |
 
-Advertencia del autor: las puntuaciones siguen el protocolo de SUN RGB-D de los autores originales, que dimensiona cada caja de ground truth según la extensión alineada a ejes de la caja orientada y conserva su heading. No son comparables con detectores evaluados contra las cajas orientadas.
+Nota: el autor advierte que las puntuaciones se obtuvieron con el protocolo de SUN RGB-D que dimensiona cada caja de referencia segun la extension alineada con los ejes de la caja orientada, conservando su heading. Por tanto, no son comparables con detectores evaluados contra las cajas orientadas originales. No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para los pesos (14,4 M de parámetros ≈ 58 MB), más el espacio de activaciones de la nube de puntos (8192 puntos en el ejemplo). Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. También es viable en CPU para inferencia puntual.
-- Cabe en GPU consumer: sí, en todas las GPU modernas, incluidas las de gama baja.
-- Opciones de despliegue: la librería `torch-pointcloud` es la vía oficial (`pip install torch-pointcloud`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los pesos (14,4 M de parametros, unos 58 MB), mas el espacio de activaciones para una nube de 8.192 puntos; en la practica cabe holgadamente en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; no requiere A100 ni H100. Una RTX 3060, RTX 4060 o superior es mas que suficiente.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales e incluso en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: la libreria torch-pointcloud sobre PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Dataset | mAP@0.25 | mAP@0.5 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Group-Free 3D L6 O256 (este) | 14,4 M | SUN RGB-D | 64,1 | 45,65 | MIT | Hugging Face (torch-pointcloud) |
-| Group-Free 3D original (zeliu98) | no disponible en la informacion | SUN RGB-D | no disponible en la informacion | no disponible en la informacion | MIT | GitHub |
-| VoteNet | no disponible en la informacion | SUN RGB-D | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Repositorio original |
-| H3DNet | no disponible en la informacion | SUN RGB-D | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Repositorio original |
+| groupfree3d-l6-o256.sunrgbd.ze-liu | 14,4 M | SUN RGB-D | 63,86 | 46,38 | MIT | Hugging Face (torch-pointcloud) |
+| Group-Free 3D original (zeliu98) | no disponible | SUN RGB-D | no disponible en esta ficha | no disponible en esta ficha | MIT | GitHub |
+| Alternativas de deteccion 3D en interiores (VoteNet, H3DNet, etc.) | no disponible | SUN RGB-D | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que la comparación numérica queda limitada a este modelo.
+No se dispone en la informacion proporcionada de resultados numericos de modelos comparables para establecer una comparativa cuantitativa fiable. La unica comparacion posible es cualitativa: este repositorio es una conversion de los pesos originales de Group-Free 3D al ecosistema torch-pointcloud, por lo que su rendimiento deberia coincidir con el del modelo original bajo el mismo protocolo de evaluacion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrenó únicamente en SUN RGB-D, un dataset de escenas interiores con 10 categorías; su rendimiento fuera de ese dominio (exteriores, industria, objetos no representados) no está garantizado.
-- Riesgo de alucinación: como todo detector, puede generar cajas falsas positivas en regiones con geometría ambigua o ruido en la nube de puntos.
-- Limitaciones de contexto o idioma: no procesa lenguaje natural; la nube de puntos de entrada debe seguir el formato esperado por `torch-pointcloud` (coordenadas y color).
-- Restricciones de licencia: licencia MIT, permite uso comercial y modificación con atribución. No obstante, conviene revisar las licencias del dataset SUN RGB-D y del código original de Group-Free 3D para usos derivados.
-- Los mAP reportados no son comparables con los de detectores evaluados contra cajas orientadas; el propio autor lo advierte en la model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; se trata de una conversión reciente sin validación comunitaria amplia.
-- No se documentan cuantizaciones ni optimizaciones de despliegue; para producción a gran escala habría que evaluar exportación a ONNX o TensorRT por cuenta propia.
+- Las metricas declaradas no estan verificadas (`verified: false`) y usan un protocolo de evaluacion especifico (cajas alineadas a ejes) que impide compararlas directamente con otros detectores 3D.
+- El modelo esta entrenado exclusivamente en SUN RGB-D (escenas de interior, 10 clases); no generaliza a exterior, conduccion autonoma ni clases fuera de ese dataset.
+- No es un modelo linguistico: no procesa texto, no soporta tool calling ni agentes, y las filas de idiomas y contexto no aplican.
+- Riesgo de falsos positivos y negativos en escenas con oclusiones o puntos escasos, comun en detectores sobre nubes de puntos; no se documentan analisis de sesgo.
+- La entrada de ejemplo usa 8.192 puntos; variaciones en el numero de puntos o en la normalizacion pueden degradar el rendimiento si no se aplica la transformacion `info["transform"]` incluida.
+- Licencia MIT: permite uso comercial y modificacion, pero se recomienda citar el paper original y el repositorio de conversion.
+- El repositorio tiene muy poca traccion (87 descargas, 0 likes) y fue creado en 2026; no hay garantias de mantenimiento continuo.
+- No se documentan requisitos de preprocesado mas alla de la transformacion incluida; usarlo fuera de torch-pointcloud requiere adaptar los pesos manualmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/groupfree3d-l6-o256.sunrgbd.ze-liu
-- Paper: https://arxiv.org/abs/2104.00678
-- Repositorio original de Group-Free 3D: https://github.com/zeliu98/Group-Free-3D
+- Paper Group-Free 3D: https://arxiv.org/abs/2104.00678
+- Repositorio original Group-Free 3D: https://github.com/zeliu98/Group-Free-3D
 - Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632
-- Dataset SUN RGB-D (paper): https://arxiv.org/abs/1502.04356 (referencia habitual del benchmark; no incluida en la model card)
+- DOI de torch-pointcloud: https://doi.org/10.5281/zenodo.22159632
+- Dataset SUN RGB-D (paper): https://arxiv.org/abs/1506.05456

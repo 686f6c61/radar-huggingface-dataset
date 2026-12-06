@@ -2,110 +2,101 @@
 
 ## Resumen
 
-AST_Audio_768 es un modelo de extracción de características de audio publicado por EIDORA dentro de su catálogo de modelos ONNX. Deriva del checkpoint `MIT/ast-finetuned-audioset-10-10-0.4593`, un Audio Spectrogram Transformer (AST) afinado sobre AudioSet, y reutiliza únicamente el encoder preentrenado, descartando la cabeza de clasificación original. El resultado es un extractor que convierte una ventana de audio de 10 segundos en un vector de 768 dimensiones, normalizado L2 y pensado para flujos de similitud por coseno.
+AST Audio 768 es una adaptación ONNX del checkpoint Audio Spectrogram Transformer (AST) de MIT, publicada por EIDORA dentro de su catálogo de modelos. Convierte un fragmento de audio corto en un vector denso de 768 dimensiones, útil para búsqueda por similitud acústica, agrupamiento y exploración de archivos sonoros. A diferencia del checkpoint original, no devuelve etiquetas de eventos sonoros: se ha eliminado la cabeza de clasificación y se expone únicamente la representación del pooler.
 
-El modelo resuelve un problema concreto: obtener representaciones densas de audio listas para búsqueda por similitud, clustering y otras tareas de embeddings, sin necesidad de orquestar por separado el preprocesado de audio. El grafo ONNX integra la extracción de características (representación mel-filterbank compatible con AST), de modo que la entrada es directamente la forma de onda en float32 de `[1, 160000]` muestras a 16 kHz, mono, junto con un tensor `valid_samples` que indica la longitud válida cuando el audio es más corto y se rellena con ceros.
+El modelo subyacente es un transformer aplicado a un espectrograma de audio, inicializado con pesos destilados de DeiT preentrenados en ImageNet y afinado después con AudioSet completo (527 clases, clips de YouTube de hasta 10 segundos). EIDORA integra en el propio grafo ONNX el preprocesado de espectrograma/filterbank compatible con AST, de modo que el consumidor solo aporta la forma de onda en bruto.
 
-La relevancia actual del paquete es de infraestructura: empaqueta una arquitectura consolidada (AST, Interspeech 2021) en formato ONNX con un esquema de paquete propio (EIDORA ONNX package schema v3), lo que facilita su despliegue en entornos onnxruntime. No es un modelo de reconocimiento de voz ni de clasificación de audio: no genera transcripciones ni probabilidades de clase. El repositorio ocupa 0,4 GB y se distribuye con licencia BSD 3-Clause.
+La relevancia práctica es doble: por un lado, ofrece embeddings de audio general con un formato de despliegue portable (ONNX opset 18, ejecutable en CUDA, CPU y CoreML); por otro, elimina la dependencia de librerías Python de audio para el preprocesado. El paquete ocupa 0,4 GB y está pensado para integrarse en pipelines de búsqueda o deduplicación de audio sin necesidad de un clasificador de eventos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Audio Spectrogram Transformer (AST), encoder ViT sobre espectrograma mel |
+| Arquitectura | Audio Spectrogram Transformer (AST), encoder transformer sobre espectrograma |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de audio fija de 10 segundos (16.000 Hz, mono) |
-| Tipos de cuantizacion | no disponible (el paquete se distribuye en ONNX; no se detallan variantes cuantizadas) |
-| Idiomas soportados | no disponible (modelo de audio, no lingüístico) |
-| Licencia | BSD 3-Clause |
-| Formato de pesos | ONNX (librería `onnx`, runtime `onnxruntime`) |
-
-| Propiedad de entrada/salida | Valor |
-|---|---|
-| Modalidad de entrada | Audio |
-| Frecuencia de muestreo | 16.000 Hz |
-| Canales | Mono |
-| Duración del extracto | 10 segundos |
-| Forma de onda | float32 `[1, 160000]` |
-| Conteo de muestras válidas | int64 `[1]` |
-| Salida | float32 `[1, 768]` |
-| Normalización | L2 |
-| Similitud | Coseno |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 10 segundos de audio por elemento (160.000 muestras a 16 kHz) |
+| Tipos de cuantizacion | no disponible (exportación ONNX en float32) |
+| Idiomas soportados | no disponible (el modelo no transcribe ni procesa lenguaje; los tags de audio son universales) |
+| Licencia | BSD-3-Clause |
+| Formato de pesos | ONNX (opset 18), repo de 0,4 GB |
+| Dimension del embedding | 768 |
+| Entrada | `waveform` float32 `[1, 160000]`; `valid_samples` int64 `[1]` |
+| Salida | `embedding` float32 `[1, 768]` |
+| Preprocesado | Espectrograma/filterbank AST integrado en el grafo ONNX |
+| Pooling | Salida del pooler AST (tokens de clasificación y destilación) |
+| Normalizacion | L2 sobre el vector de salida |
+| Metricas de similitud | Similitud coseno |
+| Execution providers declarados | CUDA, CPU, CoreML |
+| Version del paquete | 1.1.0 |
+| Version minima de EIDORA | 0.2.6 |
+| Modelo base | MIT/ast-finetuned-audioset-10-10-0.4593 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Audio Spectrogram Transformer, es decir, un transformer tipo Vision Transformer aplicado sobre espectrogramas mel en lugar de imágenes. El checkpoint original (`MIT/ast-finetuned-audioset-10-10-0.4593`) fue afinado sobre AudioSet para clasificación de eventos sonoros; EIDORA conserva el encoder y elimina la cabeza de clasificación, de forma que la salida es el embedding de 768 dimensiones del encoder, normalizado L2. El preprocesado de audio (mel-filterbank compatible con AST) está embebido en el grafo ONNX, por lo que no se requiere un pipeline externo de feature extraction.
+AST es un transformer estándar que opera sobre un espectrograma 2D tratado como una secuencia de parches, análogo a ViT sobre imágenes. El checkpoint de origen se inicializó con pesos destilados de DeiT preentrenados en ImageNet y después se afinó de forma supervisada sobre AudioSet completo, que contiene clips cortos de YouTube con 527 etiquetas de eventos sonoros (voz, música, sonidos ambientales, etc.). El checkpoint 0.4593 corresponde al modelo entrenado con AudioSet completo y promediado de pesos (weight averaging), según la documentación de los autores.
 
-No se dispone de información sobre el número de parámetros, el volumen de tokens de entrenamiento adicional, ni sobre si EIDORA realizó entrenamiento o ajuste posterior más allá de la conversión y el reempaquetado del checkpoint base. La información disponible tampoco detalla técnicas de decodificación especulativa, atención lineal ni otras innovaciones de inferencia. La procedencia documentada es: arquitectura AST (Gong, Chung y Glass, Interspeech 2021), checkpoint fuente `MIT/ast-finetuned-audioset-10-10-0.4593`, dataset de ajuste AudioSet y licencia upstream BSD 3-Clause.
+La adaptación de EIDORA no reentrena el modelo: reexporta el encoder a ONNX, elimina la cabeza de clasificación y expone la representación del pooler (tokens de clasificación y destilación) seguida de normalización L2. El preprocesado de espectrograma y filterbank compatible con AST se integra en el grafo, de forma que la entrada es directamente la forma de onda a 16 kHz. El paquete no declara entrenamiento adicional específico de tarea ni fija la revisión exacta del checkpoint upstream.
 
 ## Capacidades
 
-- Extracción de embeddings de audio: convierte una ventana de 10 segundos a 16 kHz mono en un vector float32 de 768 dimensiones.
-- Normalización L2 integrada y similitud por coseno, lista para indexación y búsqueda vectorial.
-- Preprocesado integrado: la representación mel-filterbank compatible con AST se calcula dentro del grafo ONNX.
-- Gestión de audios cortos mediante relleno con ceros y el tensor `valid_samples` para indicar la longitud real.
-- Ejecución en onnxruntime, con despliegue portable en CPU o GPU según el proveedor de ejecución configurado.
-- No soporta tool calling ni function calling: es un modelo de feature extraction, no un modelo generativo.
-- No soporta agentes ni razonamiento multi-paso.
-- No realiza reconocimiento automático de voz: no emite transcripciones.
-- No emite probabilidades de clasificación de audio ni etiquetas de evento, emoción o música.
-- Capacidades multilingües: no aplica; el modelo no procesa texto.
+- Extracción de embeddings de audio general: un vector de 768 dimensiones por fragmento de hasta 10 segundos.
+- Búsqueda por similitud acústica y agrupamiento (clustering) mediante similitud coseno.
+- Deduplicación y detección de material sonoro repetido en archivos y archivos de sonido.
+- Exploración de archivos de audio con texturas acústicas similares, incluidos grabaciones con habla y ruido de fondo.
+- Manejo de múltiples formatos de entrada (WAV, FLAC, MP3, M4A, AAC, Ogg, Opus, WMA, AIFF) con decodificación, mezcla a mono y remuestreo a 16 kHz gestionados por EIDORA.
+- Ejecución portable: ONNX Runtime con providers CUDA, CPU y CoreML.
+- No realiza clasificación de eventos sonoros, transcripción de voz ni etiquetado de emociones.
 
 ## Casos de uso
 
-- Búsqueda de audio por similitud: indexar un corpus de clips de 10 segundos con sus embeddings de 768 dimensiones y recuperar los más parecidos mediante distancia coseno en un índice vectorial (FAISS, pgvector, Qdrant).
-- Deduplicación y detección de near-duplicates en archivos de audio: comparar embeddings normalizados L2 para identificar grabaciones repetidas o versiones casi idénticas dentro de un archivo sonoro.
-- Clustering y organización de archivos de audio: agrupar clips por similitud de representación para etiquetado exploratorio, sin depender de metadatos manuales.
-- Segmentación y análisis de material audiovisual histórico: generar embeddings por ventanas de 10 segundos para explorar patrones acústicos en colecciones, teniendo en cuenta que el autor advierte que el rendimiento en material histórico especializado no está establecido con un benchmark dedicado.
-- Construcción de pipelines de recomendación de contenido sonoro: usar los embeddings como características de entrada para un modelo de ranking o de recomendación entrenado aguas abajo.
-- Preprocesado para modelos supervisados: servir como extractor de características congelado en tareas de clasificación o detección de eventos, sustituyendo la cabeza original de AST por un clasificador propio.
-- Detección de anomalías acústicas: comparar la distancia de un clip frente a un centroide de referencia para marcar audio atípico en monitorización de entornos.
+- Búsqueda de audio por similitud: indexar un archivo de grabaciones ambientales y recuperar las más parecidas acústicamente usando similitud coseno sobre los embeddings de 768 dimensiones; adecuado porque el modelo está entrenado en sonidos generales de AudioSet.
+- Deduplicación de archivos de sonido: generar un embedding por fragmento y agrupar por cercanía para detectar copias o versiones del mismo clip, aprovechando la normalización L2 del vector.
+- Organización de archivos de efectos de sonido: agrupar automáticamente miles de clips cortos por textura acústica para facilitar la navegación, sin necesidad de etiquetas manuales.
+- Detección de cambios de escena sonora: dividir una grabación larga en fragmentos de 10 segundos, calcular embeddings y medir la deriva entre vectores consecutivos para segmentar programas de radio o podcasts.
+- Filtrado de calidad en pipelines de datos de audio: detectar clips con silencio, clipping o ruido de fondo comparando embeddings con los de una muestra de referencia, antes de alimentar un modelo de ASR o de clasificación.
+- Integración en aplicaciones de escritorio o móviles: al ser ONNX con providers CoreML y CPU, permite ejecutar la extracción de embeddings en local sin depender de servicios en la nube.
+- Análisis de contenido multimedia con habla y música: los embeddings capturan la textura acústica de fondo, útiles para separar entrevistas con música de fondo de grabaciones limpias.
 
 ## Benchmarks y rendimiento
 
-El model-index declarado por el autor no contiene resultados:
-
-| Modelo | Resultados publicados |
-|---|---|
-| AST_Audio_768 | ninguno (lista `results` vacía) |
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara la métrica `cosine-similarity` como criterio de uso, sin valores numéricos asociados.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de recuperación, mAP ni comparaciones numéricas con otros extractores de embeddings de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el paquete completo ocupa 0,4 GB, por lo que el modelo cabe holgadamente en GPU de consumo, pero no se publica el desglose de memoria en inferencia.
-- GPU recomendadas: no especificadas por el autor. Por tamaño de paquete, cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) debería alojarlo; para lotes grandes conviene una GPU de datacenter (A100, H100) por throughput.
-- Cabe en GPU de consumo: sí, a tenor del tamaño del repositorio (0,4 GB); no se detalla el consumo exacto en VRAM.
-- Opciones de despliegue: onnxruntime (CPU o GPU con los execution providers correspondientes); el paquete sigue el esquema EIDORA ONNX package schema v3.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM estimada: no disponible de forma explícita; el paquete ONNX ocupa 0,4 GB, por lo que la inferencia en float32 debería caber holgadamente en GPUs de consumo con 4-8 GB.
+- GPU recomendadas: cualquier GPU compatible con CUDA; el modelo es lo bastante pequeño para ejecutarse en RTX 3060, RTX 4060, RTX 4090, A100 o H100 sin problemas de memoria.
+- Cabe en GPU de consumo: sí, con toda probabilidad, dado el tamaño del paquete.
+- Despliegue: ONNX Runtime con providers CUDA, CPU o CoreML. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Salida | Ventana de entrada | Licencia | Formato |
+| Modelo | Tipo | Dimension del embedding | Contexto de audio | Licencia | Formato |
 |---|---|---|---|---|---|
-| EIDORA/AST_Audio_768 | AST encoder como extractor | Embedding 768 d, L2 | 10 s, 16 kHz mono | BSD 3-Clause | ONNX |
-| MIT/ast-finetuned-audioset-10-10-0.4593 | AST con cabeza de clasificación | Probabilidades de clase AudioSet | 10 s, 16 kHz mono | BSD 3-Clause | PyTorch (safetensors/bin) |
-| EIDORA/AST_Audio_768 vs. checkpoint base | Mismo encoder, distinta cabeza | Embedding frente a logits | Idéntica | Idéntica | Distinto |
+| EIDORA/AST_Audio_768 | AST (encoder) | 768 | 10 s | BSD-3-Clause | ONNX |
+| MIT/ast-finetuned-audioset-10-10-0.4593 | AST (clasificador) | no aplica (527 clases) | 10 s | BSD-3-Clause | PyTorch |
+| Otros extractores de embeddings de audio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente al checkpoint original de MIT, la diferencia es funcional: el modelo de EIDORA elimina la cabeza de clasificación y expone el embedding normalizado, además de integrar el preprocesado en el grafo ONNX. No se dispone de datos de benchmarks para comparar rendimiento numérico con alternativas de extracción de embeddings de audio.
+La comparación directa con alternativas de embeddings de audio (por ejemplo, modelos basados en wav2vec2 o CLAP) no está cubierta en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las representaciones provienen de un modelo entrenado para clasificación general de eventos sonoros; no deben interpretarse directamente como etiquetas de voz, emoción o música.
-- La calidad del embedding depende del contenido de entrada y de la distribución de entrenamiento original (AudioSet); el rendimiento en material audiovisual histórico especializado no está establecido mediante un benchmark dedicado.
-- No es un modelo de ASR: no produce transcripciones.
-- No emite probabilidades de clasificación ni etiquetas; quien necesite clasificación deberá añadir una cabeza propia.
-- Ventana fija de 10 segundos: audios más largos requieren segmentación manual y audios más cortos se rellenan con ceros, lo que puede diluir la señal si el clip es muy breve.
-- Entrada restringida a 16 kHz mono; hay que remuestrear y convertir a mono antes de la inferencia.
-- Riesgo de sesgo heredado de AudioSet, cuya distribución de clases y fuentes no es uniforme; no se documenta un análisis de sesgos específico.
-- Licencia BSD 3-Clause: permite uso comercial con atribución y conservación del aviso de copyright; conviene revisar los términos del checkpoint upstream.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no publica benchmarks; la validación en producción corre por cuenta del integrador.
-- No se detallan variantes cuantizadas ni mediciones de latencia, lo que dificulta el dimensionamiento previo del despliegue.
+- No identifica eventos sonoros ni devuelve las 527 etiquetas de AudioSet; es solo un extractor de representaciones.
+- No transcribe palabras ni etiqueta emociones.
+- Solo procesa hasta 10 segundos por elemento, tomados del inicio por defecto; es necesario dividir grabaciones más largas para cubrir el resto.
+- Los embeddings pueden ser menos significativos para material acústico poco habitual, ya que el entrenamiento se basa en AudioSet.
+- La calidad de la grabación (silencio, ruido, clipping, cambios de condiciones) puede alterar las similitudes aparentes.
+- Los grupos obtenidos por proyección no implican necesariamente un evento, hablante o significado compartido.
+- La revisión exacta del checkpoint upstream no está fijada en los metadatos del paquete; tampoco se identifica el subconjunto exacto de clips de YouTube recuperados.
+- La licencia BSD-3-Clause permite uso comercial, pero el crédito corresponde a los autores de AST y a los mantenedores del checkpoint de MIT.
+- No se declaran pruebas de todos los execution providers listados; el soporte efectivo depende del runtime, sistema operativo y hardware instalados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/EIDORA/AST_Audio_768
-- Checkpoint base: https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593
-- Paper AST: Audio Spectrogram Transformer: https://arxiv.org/abs/2104.01778
-- Cita: Gong, Yuan; Chung, Yu-An; Glass, James (2021). *AST: Audio Spectrogram Transformer.* Interspeech 2021.
+- Checkpoint upstream: https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593
+- Paper AST: https://arxiv.org/abs/2104.01778
+- Implementación AST: https://github.com/YuanGongND/ast/blob/master/src/models/ast_models.py
+- Documentación de modelos preentrenados de los autores: https://github.com/YuanGongND/ast#pretrained-models
+- Descripción del dataset AudioSet: https://research.google.com/audioset/

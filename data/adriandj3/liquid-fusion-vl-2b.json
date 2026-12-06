@@ -5,7 +5,7 @@
   "author": "adriandj3",
   "url": "https://huggingface.co/adriandj3/Liquid-Fusion-VL-2B",
   "created_at": "2026-11-29T20:36:19.000Z",
-  "updated_at": "2026-12-03T18:57:34.000Z",
+  "updated_at": "2026-12-06T02:31:29.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -90,7 +90,7 @@
   "trending_score": 0,
   "parameters": 1918181888,
   "parameters_human": "1.92B",
-  "storage_bytes": 13335364918,
+  "storage_bytes": 13335547314,
   "storage_human": "13.3 GB",
   "context_length": 128000,
   "base_model": "LiquidAI/LFM3-VL-2B, LiquidAI/LFM3-1.7B",
@@ -154,6 +154,30 @@
       "dataset": "ScreenSpot-v2 (desktop and web, 656 cases)",
       "metric": "accuracy (self-reported)",
       "value": 92.4
+    },
+    {
+      "task": null,
+      "dataset": "Video-MME (no subtitles)",
+      "metric": "accuracy (self-reported)",
+      "value": 61.9
+    },
+    {
+      "task": null,
+      "dataset": "LVBench",
+      "metric": "accuracy (self-reported)",
+      "value": 41.1
+    },
+    {
+      "task": null,
+      "dataset": "MotionBench dev",
+      "metric": "accuracy (self-reported)",
+      "value": 63.5
+    },
+    {
+      "task": null,
+      "dataset": "MMVU val (open questions judged by Claude Haiku)",
+      "metric": "accuracy (self-reported)",
+      "value": 52
     }
   ],
   "sources": []

@@ -2,93 +2,97 @@
 
 ## Resumen
 
-`anlp-a3-mamba` es un modelo de secuencia decoder-only de tipo Mamba implementado desde cero en PyTorch por el autor `vipenl26` para la asignacion 3 (Parte A) de la asignatura ANLP Monsoon 2026. Con 3.964.416 parametros, 9 capas y una dimension de modelo de 256, se entrena como prefix LM sobre secuencias de la forma `[BOS] ciphertext [SEP] plaintext [EOS]`, calculando la perdida unicamente sobre el tramo de texto plano. El objetivo declarado es el descifrado de un cifrado por sustitucion posicional.
+anlp-a3-mamba es un modelo de secuencia decoder-only basado en la arquitectura Mamba (state space model selectivo), implementado desde cero en PyTorch sin dependencias de `mamba-ssm` ni `fla`. Fue desarrollado por el usuario vipenl26 como parte de la asignación 3 (Parte A) del curso ANLP Monsoon 2026. El modelo resuelve una tarea muy concreta: descifrado de texto cifrado con un esquema de cifrado por flujo determinista, condicionado por el tipo de cifrado.
 
-La relevancia del modelo es fundamentalmente pedagogica: demuestra como construir un bloque Mamba selectivo (SSM) sin depender de librerias como `mamba-ssm` o `fla`, y sirve como banco de pruebas para analizar el comportamiento de modelos de estado en tareas de modelado de secuencias. La model card incluye una nota tecnica honesta que acota sus capacidades: el cifrado liberado es un one-time pad por posicion en el que, tras eliminar los 18 simbolos de puntuacion nulos, cada simbolo de cifrado es estadisticamente independiente del caracter de texto plano que codifica.
+Con apenas 3.964.416 parámetros, 9 capas y una dimensión de modelo de 256, se trata de un modelo de laboratorio académico orientado a demostrar la viabilidad de Mamba para modelado de secuencias en una tarea de descifrado condicionado. Su relevancia es fundamentalmente didáctica y de investigación: permite estudiar cómo un SSM pequeño aprende dependencias de prefijo en un cifrado determinista, y documenta de forma explícita las limitaciones de generalización fuera del conjunto de entrenamiento.
 
-Como consecuencia, el checkpoint no funciona como descifrador real, sino como un modelo de lenguaje a nivel de caracter con una senal exacta de longitud. Su interes practico es limitado fuera del ambito academico, pero resulta util como referencia reproducible de una implementacion Mamba minima y de un pipeline de evaluacion sobre tareas de cifrado.
+El modelo se entrenó como prefix LM sobre el formato `[BOS] ciphertext [SEP] plaintext [EOS]`, calculando la pérdida únicamente sobre el span de plaintext. Alcanzó una precisión de token de validación de 0,8364. La model card advierte que, pese a esa métrica, el modelo solo recupera por completo plaintexts que aparecen en el conjunto de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba (decoder-only, SSM selectivo) |
+| Arquitectura | Mamba (SSM selectivo, decoder-only) |
 | Parametros totales | 3.964.416 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (entrenado a nivel de caracter) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0.0 GB; se carga via `load_checkpoint` del paquete `part1.hf_utils`) |
+| Formato de pesos | no disponible (checkpoint PyTorch cargado via `load_checkpoint`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer alternativo basado en Mamba, un modelo de espacio de estados selectivo con recurrencia lineal en la longitud de secuencia. La configuracion concreta es `d_model = 256`, 9 capas y una longitud maxima de secuencia de 256 tokens. El autor indica que la implementacion es desde cero en PyTorch, sin usar `mamba-ssm` ni `fla`, lo que la convierte en una referencia util para estudiar los detalles internos del bloque (proyecciones de entrada, parametrizacion de `delta`, matrices A/B/C dependientes de la entrada y conexion residual).
+El modelo es un decoder-only basado en Mamba, la familia de state space models selectivos que sustituye la atención por una recurrencia lineal con parámetros dependientes de la entrada. La implementación es propia en PyTorch, sin usar las librerías `mamba-ssm` ni `fla`, lo que la hace útil como referencia didáctica. La configuración concreta es d_model = 256, 9 capas y longitud máxima de secuencia de 256 tokens. El coste analítico declarado es de 2.115.764.224 FLOPs por secuencia de 256 tokens.
 
-El entrenamiento sigue un esquema de prefix LM: la secuencia de entrada es `[BOS] ciphertext [SEP] plaintext [EOS]` y la perdida se aplica solo al span de texto plano, de modo que el modelo aprende a condicionar la generacion del plaintext sobre el ciphertext precedente. La tasa de aprendizaje es 0.001 y la mejor precision de token en validacion alcanza 0.7196. El coste computacional declarado es de 2.115.764.224 FLOPs analiticos por secuencia de 256 tokens. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizó como prefix LM sobre pares `[BOS] ciphertext [SEP] plaintext [EOS]`, con la pérdida aplicada solo al span de plaintext. Se usó el dataset revisado `data_new` (publicado el 2026-11-11), con pares que cumplen `len(cipher) + len(plain) <= 253`, 200.000 pares durante 2 épocas y una tasa de aprendizaje de 0,001. La model card indica que el cifrado es un cifrado de flujo determinista con clave derivada del prefijo del plaintext, y que tras eliminar los 18 símbolos de puntuación nulos el cifrado queda alineado 1:1 con el plaintext. No se documenta uso de RLHF, DPO ni datos multilingües.
 
 ## Capacidades
 
-- Modelado de lenguaje a nivel de caracter sobre secuencias de hasta 256 tokens.
-- Condicionamiento por cifrado: procesa un ciphertext como prefijo y genera el plaintext correspondiente.
-- Recuperacion exacta de la longitud del plaintext (senal de longitud codificada en el par cifrado/plano).
-- Generacion autoregresiva condicionada (prefix LM) con atencion causal implicita en el SSM.
-- No dispone de tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues declaradas ni modo thinking, vision o audio.
-- No se ha documentado soporte de instrucciones conversacionales.
+- Descifrado condicionado: dado un ciphertext y una indicación de cifrado, genera el plaintext correspondiente sobre el span de salida.
+- Modelado de secuencias con SSM selectivo: aprende dependencias de prefijo en secuencias de hasta 256 tokens.
+- Condicionamiento por tipo de cifrado ("cipher conditioning" real según la model card).
+- Generación autoregresiva de texto limitada al dominio de la tarea de descifrado.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: no disponibles; el modelo está entrenado sobre un dataset sintético de cifrado, no sobre corpus lingüísticos generales.
 
 ## Casos de uso
 
-- Docencia de arquitecturas SSM: el modelo sirve como ejemplo reproducible de un bloque Mamba implementado desde cero, util para comparar con implementaciones de referencia en cursos de procesamiento de lenguaje natural.
-- Analisis de tareas de cifrado: permite estudiar empiricamente por que un one-time pad por posicion no es aprendible mas alla de la longitud, sirviendo como caso negativo en experimentos de descifrado neuronal.
-- Benchmark de modelos de caracter: con 3,96 M de parametros y contexto de 256 tokens, es un candidato ligero para comparar arquitecturas (transformer vs. Mamba) en tareas de modelado de caracteres.
-- Reproduccion de experimentos academicos: el checkpoint y el codigo de carga (`part1.hf_utils.load_checkpoint`) permiten replicar los resultados de la asignacion ANLP Monsoon 2026.
-- Pruebas de infraestructura de carga de modelos: util para validar pipelines de `snapshot_download` y carga en CUDA con modelos de muy bajo coste.
-- Educacion sobre limitaciones de los benchmarks: la nota de la model card sobre la independencia estadistica entre cifrado y plano es un material didactico excelente para discutir la validez de las metricas de precision de token.
+- Investigación educativa sobre SSM: sirve como implementación de referencia en PyTorch de un Mamba decoder-only para estudiar el flujo de entrenamiento y la dinámica de estados en cursos de procesamiento de lenguaje natural.
+- Análisis de generalización en tareas de cifrado: permite reproducir el experimento de la model card y medir hasta qué punto un modelo de ~4M de parámetros memoriza frente a generalizar en descifrado determinista.
+- Benchmark de implementaciones Mamba: útil para comparar el rendimiento de una implementación propia frente a `mamba-ssm` o `fla` en términos de precisión y FLOPs.
+- Prototipado de pipelines de descifrado condicionado: el formato prefix LM con separador permite experimentar con variantes de la tarea (otros cifrados, otras longitudes) reutilizando el código de carga.
+- Docencia y trabajos de asignatura: base para que estudiantes extiendan el modelo con más capas, mayor contexto o datasets distintos y comparen resultados.
+- Estudio de límites de memorización: dado que solo recupera plaintexts vistos en entrenamiento, es un caso práctico para ilustrar el sobreajuste y diseñar métricas de evaluación más allá de la precisión de token.
+- Reproducibilidad de experimentos académicos: al estar publicado con licencia MIT y código de carga documentado, facilita replicar los resultados del informe asociado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es la mejor precision de token en validacion: 0.7196.
-
 | Metrica | Valor |
 |---|---|
-| Precision de token en validacion (mejor) | 0.7196 |
+| Precision de token en validacion | 0,8364 |
 | FLOPs analiticos por secuencia de 256 tokens | 2.115.764.224 |
 | Parametros totales | 3.964.416 |
+| Epocas de entrenamiento | 2 |
+| Pares de entrenamiento | 200.000 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32), dado el tamano de 3,96 M de parametros; en la practica cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con CUDA, incluidas GTX 1650, RTX 3060, RTX 4090, A100 o H100; el modelo es demasiado pequeno para aprovechar GPUs de datacenter.
-- Cabe en GPU consumer sin problema, e incluso en CPU para inferencia interactiva.
-- Opciones de despliegue: el autor proporciona carga via `huggingface_hub.snapshot_download` y `part1.hf_utils.load_checkpoint`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano, se espera un throughput muy alto y latencia despreciable, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (≈16 MB de pesos) más overhead de activaciones y estados; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe en GPU consumer: sí, en cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: carga mediante `huggingface_hub.snapshot_download` y `part1.hf_utils.load_checkpoint`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se trata de un checkpoint academico de 3,96 M de parametros sin benchmarks publicos que permitan una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| anlp-a3-mamba | 3,96 M | 256 | Mamba | MIT | Hugging Face |
+| Mamba-130M | 130 M | 2048 | Mamba | Apache 2.0 | Hugging Face |
+| Mamba-370M | 370 M | 2048 | Mamba | Apache 2.0 | Hugging Face |
+| GPT-2 small | 124 M | 1024 | Transformer | MIT | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| anlp-a3-mamba | 3.964.416 | 256 | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La comparación es orientativa: los modelos Mamba oficiales y GPT-2 small son modelos de propósito general con contextos y volúmenes de entrenamiento mucho mayores, mientras que anlp-a3-mamba es un modelo académico especializado en una única tarea de descifrado.
 
 ## Limitaciones y advertencias
 
-- El cifrado liberado es un one-time pad por posicion: el simbolo de cifrado es estadisticamente independiente del caracter de texto plano, por lo que el modelo no puede descifrar realmente; solo recupera la longitud.
-- La precision de token de 0.7196 debe interpretarse con cautela: gran parte de la senal proviene de la pista de longitud y de la distribucion de caracteres, no de una decodificacion real.
-- Contexto muy limitado (256 tokens), insuficiente para la mayoria de aplicaciones practicas.
-- Modelado a nivel de caracter, sin tokenizacion subword ni capacidades multilingues declaradas.
-- No apto para produccion: es un checkpoint academico sin evaluacion externa, sin pipeline declarado y con 0 descargas.
-- No se documentan sesgos especificos, pero al entrenarse sobre un dataset no descrito no puede descartarse la presencia de sesgos en los datos.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
-- La carga depende del paquete `part1.hf_utils`, no incluido en el repo de Hugging Face, lo que puede dificultar la reproducibilidad fuera del entorno del curso.
+- Generalización nula fuera del conjunto de entrenamiento: según la model card, solo recupera por completo plaintexts que aparecen en el conjunto de entrenamiento; no descifra plaintexts no vistos en su totalidad.
+- Métrica engañosa: la precisión de token de 0,8364 no implica descifrado correcto, ya que el modelo acierta los primeros caracteres pero falla en la recuperación completa.
+- Contexto muy limitado: 256 tokens, insuficiente para la mayoría de aplicaciones reales.
+- Dominio restringido: entrenado exclusivamente sobre pares ciphertext/plaintext sintéticos; no es un modelo de lenguaje general.
+- Idiomas: no se documenta soporte multilingüe ni corpus lingüístico; no debe usarse para generación de texto libre.
+- Sesgos: no se documentan sesgos conocidos, pero al entrenarse sobre datos sintéticos no se han realizado evaluaciones de sesgo.
+- Riesgo de alucinación: alto en cualquier uso fuera de la tarea de descifrado; el modelo no está diseñado para responder preguntas ni generar contenido fiable.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo no ofrece garantías y su utilidad práctica fuera del ámbito académico es muy limitada.
+- Dependencia de código externo: la carga requiere el paquete `part1` del autor, no incluido en el repositorio de Hugging Face según la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vipenl26/anlp-a3-mamba
-- Model card original: incluida en el repositorio de Hugging Face
-- Paper de Mamba (referencia arquitectonica): no disponible en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/vipenl26/anlp-a3-mamba
+- Repositorio Mamba original (referencia): https://github.com/state-spaces/mamba
+- Paper Mamba: https://arxiv.org/abs/2312.00752
+- Librería `mamba-ssm`: https://github.com/state-spaces/mamba
+- Librería `fla` (Flash Linear Attention): https://github.com/fla-org/flash-linear-attention

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 78,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 5543447,
   "parameters_human": "5.5M",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Codex with Azure OpenAI in Microsoft Foundry Models",
-      "url": "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/codex",
-      "snippet": "Sep 3, 2026 · Learn how to use the Codex CLI and the Codex extension for Visual Studio Code with Azure OpenAI in Microsoft …"
-    },
-    {
-      "title": "Azure OpenAI Model Deployment Step-by-Step | Microsoft ... - YouTube",
-      "url": "https://www.youtube.com/watch?v=wn7pBoGT9jA",
-      "snippet": "Feb 23, 2026 · How to Deploy a Model in Azure OpenAI Resource 🚀 How to Deploy OpenAI Model on Azure Foundry 2026 📊 Struggling …"
-    }
-  ]
+  "sources": []
 }

@@ -2,49 +2,47 @@
 
 ## Resumen
 
-`mradermacher/finiteloop-halo-gptoss-20b-GGUF` es una coleccion de cuantizaciones GGUF estaticas del modelo `wrongnebula/finiteloop-halo-gptoss-20b`, un fine-tuning de la familia GPT-OSS de 20B parametros. El repositorio lo publica mradermacher, conocido por generar y distribuir cuantizaciones GGUF de modelos abiertos para su uso con llama.cpp y herramientas compatibles. El modelo base sobre el que se construye es GPT-OSS-20B, una arquitectura Mixture of Experts (MoE) de OpenAI publicada en abierto, aunque la model card del repositorio no aporta detalles adicionales sobre el proceso de fine-tuning aplicado.
+finiteloop-halo-gptoss-20b es un modelo de lenguaje de aproximadamente 20.900 millones de parametros, derivado de la familia gpt-oss y afinado por el usuario wrongnebula bajo el proyecto "finiteloop-halo". El modelo que nos ocupa es la version cuantizada en formato GGUF publicada por mradermacher, pensada para ejecucion local y despliegue en entornos con recursos limitados. La model card original lo etiqueta con terminos como "superoptimization", "z3", "arm64", "rlvr" y "grpo", lo que sugiere un entrenamiento orientado a tareas de razonamiento tecnico y optimizacion de codigo, aunque no se detalla la composicion exacta del dataset.
 
-El interes practico de esta publicacion es que permite ejecutar un fine-tuning de 20B en hardware de consumo mediante cuantizaciones de 2 a 8 bits, con un rango de tamanos que va desde los ~7-8 GB de las versiones Q2 hasta los ~40 GB de F16. No obstante, la informacion disponible es muy limitada: no se detalla el dataset de fine-tuning, la licencia, los idiomas soportados ni resultados de evaluacion, por lo que debe tratarse como un artefacto experimental sin garantias documentadas.
+La relevancia actual del modelo radica en su disponibilidad en multiples cuantizaciones GGUF (desde Q2_K hasta Q8_0), lo que permite ejecutarlo en estaciones de trabajo e incluso en GPUs de consumo con suficiente VRAM. Esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en pipelines propios.
 
-La relevancia es acotada: se trata de un derivado de un modelo base conocido (GPT-OSS-20B) con un fine-tuning no documentado y cero descargas en el momento de la consulta, lo que sugiere un uso potencialmente muy restringido o un experimento personal. Cualquier evaluacion seria requiere probar el modelo directamente.
+Se trata de un modelo de tipo conversacional, con etiquetas que apuntan a un uso en ingles y a capacidades de razonamiento reforzado mediante RLVR (reinforcement learning with verifiable rewards) y GRPO. No se dispone de informacion publica sobre la longitud de contexto, los idiomas soportados ni los resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivado de GPT-OSS-20B; detalles del fine-tuning no disponibles) |
+| Arquitectura | Transformer (derivado de gpt-oss), detalles no disponibles |
 | Parametros totales | 20.914.757.184 (~20,9 B) |
-| Parametros activos | no disponible (GPT-OSS-20B activa ~3,6 B segun el modelo base, no confirmado para este fine-tuning) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors para el modelo base original) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (original en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente pertenece a la familia GPT-OSS-20B, que emplea una arquitectura Mixture of Experts con atencion por ventanas deslizantes y atencion completa alternadas, disenada por OpenAI para inferencia eficiente en hardware modesto. El fine-tuning `finiteloop-halo-gptoss-20b` parte de ese checkpoint, pero la model card no documenta el dataset, el numero de tokens de entrenamiento, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se especifica si se modifico el tokenizador o el vocabulario.
+El modelo base wrongnebula/finiteloop-halo-gptoss-20b es un fine-tuning de la familia gpt-oss, segun indican las etiquetas de la model card. La informacion disponible no detalla el numero de capas, la dimension del modelo ni el mecanismo de atencion exacto, por lo que no es posible confirmar si emplea atencion lineal, decodificacion especulativa u otras innovaciones propias de la familia gpt-oss.
 
-La unica informacion tecnica concreta del repositorio es la relativa al proceso de cuantizacion: se han generado cuantizaciones estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf) que cubren desde 2 bits hasta 16 bits, incluyendo la variante IQ4_XS de cuantizacion con importancia. No se indica que se haya omitido el proyector multimodal (`skip_mmproj` vacio), lo que sugiere que el modelo base es solo texto.
+Las etiquetas "rlvr" y "grpo" apuntan a un proceso de ajuste mediante aprendizaje por refuerzo con recompensas verificables y optimizacion de politica relativa de grupo, tecnicas habituales para mejorar el razonamiento en tareas con respuesta comprobable (codigo, matematicas, optimizacion). Las etiquetas "z3", "superoptimization" y "arm64" sugieren un enfasis en tareas de verificacion formal y optimizacion de codigo para arquitecturas ARM. No se especifica el volumen de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag `conversational` es el unico descriptor funcional presente).
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`), lo que indica que puede servirse mediante la infraestructura de Hugging Face o backends compatibles con GGUF.
-- Capacidades de razonamiento, codigo y matematicas: presumibles por herencia de GPT-OSS-20B, pero no verificadas ni documentadas para este fine-tuning.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento tecnico orientado a optimizacion y verificacion de codigo (etiquetas z3, superoptimization).
+- Posible soporte de tool calling y function calling, heredado de la familia gpt-oss (no confirmado en la documentacion).
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se confirma soporte de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (~12-13 GB) permiten ejecutar el modelo en una RTX 4090 o RTX 3090 de 24 GB, util para prototipado de asistentes conversacionales sin depender de la nube.
-- Experimentacion con fine-tunings de GPT-OSS-20B: sirve como banco de pruebas para comparar el comportamiento del fine-tuning frente al modelo base en tareas conversacionales, usando llama.cpp para alternar rapidamente entre cuantizaciones.
-- Inferencia en CPU con llama.cpp u Ollama: las variantes Q2_K y Q3_K_S (~8-10 GB) permiten ejecucion en equipos sin GPU dedicada, adecuado para demos y pruebas de integracion.
-- Evaluacion de calidad de cuantizacion: al ofrecer 12 variantes, permite medir la degradacion de perplexity y calidad conversacional entre Q2 y F16 sobre el mismo fine-tuning.
-- Servicio de chat interno de baja concurrencia: con un backend compatible con GGUF (llama.cpp server, Ollama), puede montarse un endpoint conversacional para uso interno, siempre que se valide antes la calidad del fine-tuning.
-- Investigacion sobre fine-tunings no documentados: util para estudiar como se comporta un derivado de GPT-OSS-20B sin model card detallada, comparando respuestas con el original y detectando posibles degradaciones o sesgos introducidos.
+- Optimizacion de codigo para ARM64: el modelo puede emplearse para proponer reescrituras de funciones y verificar su equivalencia semantica, aprovechando el enfasis del fine-tuning en superoptimizacion.
+- Verificacion formal asistida: integrado con Z3 u otros solvers, puede generar restricciones y sugerir transformaciones de codigo que preserven la semantica.
+- Asistente de desarrollo en local: al estar disponible en GGUF, puede desplegarse en estaciones de trabajo sin conexion para tareas de generacion y revision de codigo.
+- Prototipado de agentes de razonamiento: su entrenamiento con RLVR/GRPO lo hace adecuado para pipelines de razonamiento multi-paso en entornos controlados.
+- Educacion tecnica: explicacion de transformaciones de codigo y tecnicas de optimizacion en ingles.
+- Investigacion en RL aplicado a codigo: util como base para experimentos de refuerzo con recompensas verificables.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +50,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y ventana de contexto):
-  - Q2_K: ~8-9 GB.
-  - Q3_K_M / Q3_K_L: ~10-11 GB.
-  - Q4_K_M / Q4_K_S: ~12-13 GB.
-  - Q5_K_M / Q5_K_S: ~14-15 GB.
-  - Q6_K: ~17-18 GB.
-  - Q8_0: ~22-23 GB.
-  - F16: ~40-42 GB.
-- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para Q4-Q6; A100 40 GB o H100 para Q8_0 y F16; RTX 4080 (16 GB) para Q3-Q4 con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M o inferiores; en RTX 4070 Ti Super (16 GB) con Q3_K_M o Q4_K_S y contexto reducido.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en la infraestructura de Hugging Face.
-- Latencia y throughput: no disponibles. Al ser un MoE con ~3,6 B parametros activos (segun el modelo base), se espera un throughput notablemente superior al de un denso de 20B, pero no hay mediciones publicadas para este fine-tuning.
+- VRAM estimada segun cuantizacion: Q2_K ~12,2 GB, Q4_K_M ~15,9 GB, Q6_K ~22,3 GB, Q8_0 ~22,4 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para Q8_0 o Q6_K; RTX 3090 (24 GB) equivalente; A100/H100 para despliegues concurrentes.
+- Cabe en GPU de consumo: si, en modelos con 16 GB o mas para cuantizaciones Q4, y en 24 GB para Q8_0.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base puede servirse con vLLM o TGI en formato safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| finiteloop-halo-gptoss-20b-GGUF | ~20,9 B (MoE) | no disponible | no disponible | GGUF | Fine-tuning no documentado, 0 descargas |
-| GPT-OSS-20B (original) | ~20,9 B (MoE, ~3,6 B activos) | 131.072 tokens (segun OpenAI) | Apache 2.0 (segun OpenAI) | safetensors, GGUF | Modelo base oficial, documentado y evaluado |
-| gpt-oss-20b GGUF (otras cuantizaciones) | ~20,9 B (MoE) | 131.072 tokens | Apache 2.0 | GGUF | Cuantizaciones del original sin fine-tuning |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| finiteloop-halo-gptoss-20b (este) | ~20,9 B | no disponible | Apache 2.0 | GGUF / safetensors |
+| gpt-oss-20b (base de referencia) | ~20 B | no disponible | no disponible | safetensors |
+| Modelos de ~20 B en GGUF (genericos) | ~20 B | variable | variable | GGUF |
 
-La comparativa se limita al modelo base porque no hay datos de rendimiento del fine-tuning. Frente al GPT-OSS-20B original, este repositorio anade un fine-tuning sin documentar y pierde la trazabilidad de licencia e idiomas.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede asumirse uso comercial; hay que contactar con el autor o verificar el modelo base antes de cualquier despliegue productivo.
-- Fine-tuning sin documentacion: se desconoce el dataset, el objetivo y los posibles sesgos introducidos; la calidad conversacional puede diferir sustancialmente del GPT-OSS-20B original.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion publicada no puede acotarse.
-- Idiomas no declarados: no hay garantia de soporte del castellano ni de otros idiomas distintos del ingles.
-- Contexto no disponible: no se confirma la ventana de 131.072 tokens del modelo base; el fine-tuning podria haberla alterado.
-- Cero descargas y cero likes: sin validacion comunitaria; tratar como artefacto experimental.
-- El repositorio ocupa 141,2 GB por incluir todas las cuantizaciones; la descarga selectiva de un solo archivo GGUF es posible pero requiere identificar el fichero concreto.
-- Las estimaciones de VRAM son calculadas a partir del numero de parametros y bits por peso, no medidas reales.
+- Idioma limitado al ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en tareas de verificacion formal donde un error puede propagarse.
+- No se documenta la longitud de contexto, lo que dificulta planificar su uso en tareas de contexto largo.
+- El fine-tuning especifico puede degradar capacidades generales respecto al modelo base gpt-oss.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base original antes de un uso comercial a gran escala.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden reducir notablemente la fidelidad en tareas de razonamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/finiteloop-halo-gptoss-20b-GGUF
-- Modelo base del fine-tuning: https://huggingface.co/wrongnebula/finiteloop-halo-gptoss-20b
-- GPT-OSS-20B original (OpenAI): https://huggingface.co/openai/gpt-oss-20b
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- [Hugging Face: mradermacher/finiteloop-halo-gptoss-20b-GGUF](https://huggingface.co/mradermacher/finiteloop-halo-gptoss-20b-GGUF)
+- [Modelo base: wrongnebula/finiteloop-halo-gptoss-20b](https://huggingface.co/wrongnebula/finiteloop-halo-gptoss-20b)
+- [Pagina de descargas del cuantizador](https://hf.tst.eu/model#finiteloop-halo-gptoss-20b-GGUF)
+- [FAQ y solicitudes de cuantizacion de mradermacher](https://huggingface.co/mradermacher/model_requests)

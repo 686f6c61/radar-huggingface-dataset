@@ -1,111 +1,104 @@
 # loom-fun/unsloth-gemma-4-E4B-it-loom
 
 ## Resumen
+El modelo `loom-fun/unsloth-gemma-4-E4B-it-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) construido sobre el checkpoint GGUF sin modificar `unsloth/gemma-4-E4B-it-GGUF`, en su cuantizacion Q4_K_M. Lo publica el equipo de loom-fun y esta pensado especificamente para las GPU AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB), generado con el flujo de trabajo loom-skills. No es un modelo entrenado desde cero ni un fine-tune: es un artefacto de empaquetado y optimizacion para el runtime `loom-serve` sobre ROCm.
 
-`loom-fun/unsloth-gemma-4-E4B-it-loom` es un paquete de despliegue en formato Loom (`.loom` y un `model.json`) para el checkpoint GGUF `gemma-4-E4B-it-Q4_K_M.gguf` de Unsloth, que a su vez es una cuantizacion del modelo Gemma 4 E4B instruct de Google DeepMind. No se trata de un modelo nuevo ni de un fine-tuning: el checkpoint GGUF es el original sin modificar. Lo que aporta este repositorio es un artefacto listo para ejecutarse con `loom-serve` sobre hardware AMD, en concreto sobre un Ryzen AI Max+ 395 "Strix Halo" (gfx1151), generado con el flujo de trabajo `loom-skills`.
+El modelo subyacente es Gemma 4 E4B instruct, un modelo multimodal de Google con capacidad de entrada imagen-texto y salida de texto, con modo de razonamiento opcional (etiquetas think) que puede desactivarse mediante `enable_thinking`. El paquete incorpora decodificacion especulativa con un modelo asistente (`AtomicChat/gemma-4-E4B-it-assistant-GGUF`) y ajustes de memoria (`pool_backing=fixed`, espera activa de finalizaciones de GPU) orientados a maximizar el throughput de decodificacion en hardware AMD de consumo y estaciones de trabajo.
 
-El interes practico esta en el motor de inferencia, no en los pesos. Loom incluye decodificacion especulativa activada por defecto con un drafter asistente (`AtomicChat/gemma-4-E4B-it-assistant-GGUF`, profundidad 3), soporte de vision mediante el proyector `mmproj-F16.gguf`, tool calling estilo OpenAI, modo thinking desactivable y una API compatible con `/v1/chat/completions`. Segun la model card, el rendimiento supera a llama.cpp con el mismo GGUF en la misma maquina: entre un 5 % y un 28 % mas de tokens por segundo en decodificacion y entre un 18 % y un 83 % en prefill.
-
-El modelo base, Gemma 4 E4B, forma parte de la familia Gemma 4 de Google DeepMind (12B, E2B, E4B, 26B-A4B y 31B), multimodal, con soporte declarado de mas de 140 idiomas y hasta 256K de contexto, bajo licencia Apache 2.0. La ficha del repositorio fija el contexto servible en 131.072 tokens por peticion y un maximo de 4.096 tokens de salida.
+Su relevancia actual radica en que ofrece una via de despliegue de Gemma 4 en GPU AMD con mediciones publicas frente a llama.cpp ROCm y Vulkan: en Strix Halo alcanza 89,3 tok/s de decodificacion en prompt corto (+17 % frente al mejor llama.cpp) y 2.493,9 tok/s de prefill con documentos de 1k tokens. La licencia del paquete es MIT, aunque el uso del modelo base queda sujeto a los terminos de Gemma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto e imagen) del modelo base Gemma 4 E4B; empaquetado Loom sobre GGUF |
-| Parametros totales | no disponible en la informacion proporcionada |
-| Parametros activos | no disponible (la variante E4B no se describe como MoE en la informacion disponible) |
-| Longitud de contexto | 131.072 tokens por peticion (segun la model card); el modelo base declara hasta 256K |
-| Tipos de cuantizacion | Q4_K_M (checkpoint empaquetado); proyector de vision en F16 (`mmproj-F16.gguf`); drafter asistente en Q8_0 |
-| Idiomas soportados | no disponible en la model card de este repositorio; la documentacion de Gemma 4 declara mas de 140 idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`gemma-4-E4B-it-Q4_K_M.gguf`) empaquetado como programa Loom (`.loom` + `model.json`) |
+| Arquitectura | Transformer multimodal (Gemma 4 E4B instruct), pesos en GGUF Q4_K_M |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens en la configuracion de llama.cpp ROCm del paquete (contexto nativo del modelo base: no disponible) |
+| Tipos de cuantizacion | Q4_K_M (checkpoint servido); el drafter especulativo usa Q8_0 |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (paquete Loom); modelo base Gemma sujeto a sus propios terminos |
+| Formato de pesos | GGUF (Q4_K_M) empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
+El paquete no define arquitectura propia: sirve el checkpoint `gemma-4-E4B-it-Q4_K_M.gguf` de Unsloth, derivado de Gemma 4 E4B instruct de Google. Se trata de un transformer multimodal con torre de vision que acepta entradas de imagen y texto y genera texto, con pipeline `image-text-to-text`. El modelo incorpora un modo de razonamiento opcional controlado por la plantilla de chat (`enable_thinking`), que por defecto aparece desactivado en los ejemplos del autor.
 
-El repositorio no entrena ni modifica el modelo: empaqueta el GGUF `gemma-4-E4B-it-Q4_K_M.gguf` de Unsloth junto con un `model.json` que describe como servirlo en Loom. El modelo subyacente es Gemma 4 E4B en su variante instruct, un transformer multimodal de la familia Gemma 4 de Google DeepMind, capaz de procesar texto e imagenes (pipeline `image-text-to-text`). La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; la documentacion de Unsloth confirma que la familia admite fine-tuning de vision, texto, audio y RL.
-
-La innovacion tecnica relevante esta en el runtime. Loom ejecuta kernels generados y verificados contra implementaciones de referencia (55/55 tests superados) y activa por defecto decodificacion especulativa con un drafter asistente de profundidad 3, con una tasa de aceptacion de tokens redactados del 62 % en la puerta `spec`. Ademas, el empaquetado incluye el proyector de vision F16 y una API compatible con OpenAI que soporta tool calling, muestreo (`temperature`, `top_p`, `top_k`, `seed`) y hasta 4 peticiones concurrentes.
+La innovacion tecnica del paquete esta en el runtime y en la configuracion, no en los pesos. `loom-serve` se ejecuta sobre ROCm con `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consumiendo CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva por adelantado el pool de memoria del preset en lugar de crecimiento elastico). Ademas se activa decodificacion especulativa con un drafter Q8_0 de la misma familia y profundidad de borrador 3, lo que en las mediciones acepta el 58 % de los tokens propuestos. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni etapas de RLHF/DPO del modelo base en la informacion proporcionada.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en modo instruct, con modo thinking opcional (`chat_template_kwargs: {"enable_thinking": true}`), desactivado por defecto.
-- Entrada de imagenes mediante partes `image_url` estilo OpenAI, con proyector `mmproj-F16.gguf`; verificado contra llama.cpp con los mismos tokens de prompt y respuestas equivalentes salvo empates cercanos.
-- Tool calling estilo OpenAI (`tools` y `tool_calls`), con bucle multi-turno de agente verificado (renderizado exacto del prompt, reutilizacion de historial y llamadas validas).
-- Decodificacion especulativa con drafter asistente, activada por defecto, que produce exactamente la misma salida que con la decodificacion especulativa desactivada.
-- Concurrencia de 4 peticiones con resultados identicos a ejecuciones aisladas.
-- Muestreo configurable (`temperature`, `top_p`, `top_k`, `seed`) con primera distribucion de token equivalente a llama.cpp.
-- Capacidades multilingues: no detalladas en la model card de este repositorio; la documentacion de Gemma 4 declara mas de 140 idiomas.
-- No soporta audio ni entrada/salida de voz, ni niveles de esfuerzo de razonamiento (`reasoning effort`).
+- Generacion de texto conversacional multi-turno en formato chat compatible con la API OpenAI (`/v1/chat/completions`).
+- Entrada multimodal imagen-texto: el pipeline declarado es `image-text-to-text`, con torre de vision.
+- Modo de razonamiento opcional (etiquetas think) activable o desactivable por peticion mediante `chat_template_kwargs`.
+- Decodificacion especulativa integrada con modelo asistente para acelerar la generacion.
+- Servicio concurrente: soporta multiples streams (medido con 4 peticiones paralelas).
+- Contexto largo: las mediciones cubren prompts de hasta 32k tokens y la configuracion de referencia usa 65.536 tokens de contexto.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Asistente local multimodal en estacion de trabajo AMD: servir el modelo con `loom-serve --device=amdgpu` permite consultas de texto e imagen en local con una API compatible con OpenAI, sin depender de la nube, aprovechando los 131.072 tokens de contexto.
-- Atencion al cliente automatizada con contexto largo: la ventana de 131.072 tokens permite mantener conversaciones multi-turno con historial extenso y documentos adjuntos; la concurrencia de 4 peticiones cubre cargas de trabajo de un equipo pequeno.
-- Procesamiento de documentos con imagenes: extraccion y descripcion de contenido a partir de capturas, diagramas o formularios escaneados, usando la entrada `image_url` y el proyector F16, con prefill medido de 2.351 tok/s en documentos de 1k tokens.
-- Agentes con herramientas: integracion en flujos que requieren function calling (consultas a bases de datos, APIs internas) gracias al soporte de `tools`/`tool_calls` y al bucle de agente verificado.
-- Generacion de codigo asistida en local: el modelo instruct puede generar y explicar codigo, y el tool calling permite conectarlo a pipelines de CI/CD o a editores mediante la API `/v1/chat/completions`.
-- Prototipado e investigacion en hardware consumer: con 31 GB de memoria reservada (`--memory_bytes=31000000000`) sobre un Ryzen AI Max+ 395, sirve como banco de pruebas para evaluar decodificacion especulativa y tecnicas de serving sin GPU dedicada.
-- Analisis de imagenes en lote con contexto largo: combinacion de vision y ventanas de 32k tokens para revision de documentacion tecnica o auditoria de capturas, con throughput agregado de 204,9 tok/s en 4 streams.
+- Asistente conversacional local en estacion de trabajo AMD: desplegar `loom-serve` en una Radeon AI PRO R9700 de 32 GB y servir un endpoint compatible con OpenAI para un chatbot interno, aprovechando los 89 tok/s de decodificacion en prompt corto.
+- Procesamiento de documentos largos: ingerir contratos o informes de hasta 32k tokens con un prefill de 2.035 tok/s y contexto configurado a 65.536 tokens, adecuado para resumen y extraccion de datos.
+- Analisis de imagenes en flujo continuo: al ser un modelo image-text-to-text, sirve para clasificar capturas, describir diagramas o extraer texto de imagenes en pipelines internos.
+- Evaluacion de hardware AMD para IA: usar el paquete como referencia reproducible para comparar ROCm frente a Vulkan y llama.cpp con las mismas prompts y el mismo GGUF.
+- Servicio multiusuario ligero: con 4 streams agregados a 214,2 tok/s en Strix Halo, puede atender un pequeno equipo de desarrollo sin GPU dedicada.
+- Prototipado de razonamiento con modo think: activar `enable_thinking` para tareas de analisis paso a paso y desactivarlo en produccion para reducir latencia.
+- Inferencia en equipos con GPU integrada: Strix Halo permite ejecutar el modelo en un mini-PC sin tarjeta grafica discreta, util para demos y entornos de campo.
 
 ## Benchmarks y rendimiento
+Mediciones publicadas por el autor en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), frente a llama.cpp ROCm b1374 y llama.cpp Vulkan b12211 con el mismo GGUF:
 
-Rendimiento medido el 2026-11-07 en un AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), Ubuntu 24.04, `hrx-loom 0.1.0`, mismo GGUF en ambos motores:
+| Metrica | Loom | Margen vs mejor llama.cpp | % del roofline |
+|---|---|---|---|
+| Decode tok/s, prompt corto | 89,3 | +17 % | 63 % |
+| Decode tok/s, contexto 2k | 94,4 | +18 % | 61 % |
+| Decode tok/s, contexto 32k | 56,5 | +2 % | 52 % |
+| Prefill tok/s, documento 1k | 2.493,9 | +4 % | 27 % |
+| Prefill tok/s, documento 2k | 2.707,2 | +6 % | 30 % |
+| Prefill tok/s, documento 8k | 2.660,5 | +5 % | 30 % |
+| Prefill tok/s, documento 16k | 2.407,7 | +5 % | 29 % |
+| Prefill tok/s, documento 32k | 2.035,4 | +6 % | 27 % |
+| 4 streams, decode agregado | 214,2 | +23 % | 73 % |
+| Tokens borrador aceptados (especulativa) | 58 % | n/a | n/a |
 
-| Metrica | llama.cpp | Loom | Margen | Roofline | Loom % del roofline |
-|---|---|---|---|---|---|
-| Decode tok/s, prompt corto | 70,4 | 87,4 | +24 % | 132,9 | 66 % |
-| Decode tok/s, contexto 2k | 70,8 | 90,6 | +28 % | 143,7 | 63 % |
-| Decode tok/s, contexto 32k | 56,2 | 59,0 | +5 % | 103,7 | 57 % |
-| Prefill tok/s, documento 1k | 1.336,7 | 2.351,3 | +76 % | 7.146,0 | 33 % |
-| Prefill tok/s, documento 2k | 1.312,6 | 2.401,9 | +83 % | 7.093,8 | 34 % |
-| Prefill tok/s, documento 8k | 1.286,5 | 1.973,5 | +53 % | 6.812,0 | 29 % |
-| Prefill tok/s, documento 16k | 1.057,1 | 1.498,4 | +42 % | 6.469,3 | 23 % |
-| Prefill tok/s, documento 32k | 853,8 | 1.005,3 | +18 % | 5.878,0 | 17 % |
-| 4 streams, decode agregado tok/s | 117,9 | 204,9 | +74 % | 762,9 | 27 % |
-| Decodificacion especulativa, tokens aceptados | — | 62 % | — | n/a | n/a |
-
-Notas de la medicion: en llama.cpp se uso `llamacpp-rocm/b1369` con `-ngl 99 -cram 0`, `--mmproj` F16, `--spec-type draft-mtp` con drafter Q8_0, `--spec-draft-n-max 3`, `-ngld 99 -c 35024 -kvu -np 4`. En Loom, decodificacion especulativa activada (drafter asistente, profundidad 3). Los tiempos de Loom son del lado del cliente y los de llama.cpp del lado del servidor. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Metodologia: mediana de 3 sesiones (2 en el caso de 4 streams), mismas prompts y mismo tipo de runner DevLab, sin barrido de tuning en ninguno de los dos motores. llama.cpp medido el 2026-11-13 y Loom el 2026-12-02, en jobs distintos del mismo tipo de runner. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria: la orden de ejemplo reserva 31.000.000.000 bytes (unos 31 GB) con `--memory_bytes=31000000000` sobre memoria unificada AMD.
-- GPU recomendada: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo); el dispositivo se selecciona con `--device=amdgpu`.
-- GPU consumer: el empaquetado esta pensado para graficos integrados AMD con memoria unificada, no para GPUs discretas NVIDIA; no hay datos de funcionamiento en RTX 4090 u otras GPU consumer en la informacion disponible.
-- Despliegue: `pip install "hrx-loom[hf]"`, descarga con `loom-fetch` y servicio con `loom-serve`; expone `/v1/chat/completions` en `127.0.0.1:8080`. Tambien es posible usar el mismo GGUF con llama.cpp (referencia de comparacion).
-- Latencia y throughput: 87,4 tok/s en decodificacion con prompt corto, 90,6 tok/s a 2k de contexto, 59,0 tok/s a 32k, 2.351 tok/s de prefill en documentos de 1k y 204,9 tok/s agregados con 4 streams.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) y AMD Radeon AI PRO R9700 (gfx1201, 32 GB).
+- VRAM estimada: no disponible de forma explicita; el checkpoint es Q4_K_M y el contexto de referencia en ROCm es de 65.536 tokens, lo que condiciona el consumo. La R9700 dispone de 32 GB.
+- GPU consumer: si, en el caso de Strix Halo (GPU integrada en APU); en tarjetas discretas no se documentan otras opciones AMD o NVIDIA.
+- Despliegue: `loom-serve` sobre ROCm mediante `pipx install "hrx-loom[hf]==0.3.0"`, o a traves de Lemonade con `lemonade pull loom-fun/unsloth-gemma-4-E4B-it-loom`.
+- Configuracion recomendada: `--pool_backing=fixed` y `completion_spin_ns=4294967295` para reproducir las mediciones del autor.
+- Throughput: 89,3 tok/s de decodificacion en prompt corto y 2.493,9 tok/s de prefill en Strix Halo; 214,2 tok/s agregados con 4 streams.
+- Decodificacion especulativa: requiere cargar el drafter `gemma-4-E4B-it-assistant.Q8_0.gguf` en Q8_0, con coste adicional de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en Strix Halo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| unsloth-gemma-4-E4B-it-loom (este) | no disponible (Gemma 4 E4B, Q4_K_M) | 131.072 tokens | 87,4 tok/s decode; 2.351 tok/s prefill (Strix Halo) | Apache 2.0 | Hugging Face, empaquetado Loom |
-| unsloth/gemma-4-E4B-it-GGUF (base) | no disponible | hasta 256K segun documentacion de Gemma 4 | mismo GGUF; 70,4 tok/s decode en llama.cpp | Apache 2.0 | Hugging Face |
-| Gemma 4 12B | 12B | hasta 256K | no disponible | Apache 2.0 | Hugging Face / Unsloth |
-| Gemma 4 26B-A4B (MoE) | 26B totales, 4B activos | hasta 256K | no disponible | Apache 2.0 | Hugging Face / Unsloth |
+| loom-fun/unsloth-gemma-4-E4B-it-loom | no disponible (GGUF Q4_K_M) | 65.536 (config. ROCm) | 89,3 tok/s decode; 2.493,9 tok/s prefill 1k | MIT (paquete) | Hugging Face, 88 descargas |
+| unsloth/gemma-4-E4B-it-GGUF | no disponible | no disponible | linea base del mismo GGUF en llama.cpp | segun Gemma | Hugging Face (modelo base) |
+| llama.cpp ROCm b1374 con el mismo GGUF | no disponible | 65.536 | hasta un 18 % inferior en decode | MIT (runtime) | GitHub |
+| llama.cpp Vulkan b12211 con el mismo GGUF | no disponible | 36.864 | hasta un 18 % inferior en decode | MIT (runtime) | GitHub |
 
-La comparacion con otras familias (Qwen, Llama) no esta disponible en la informacion proporcionada. La unica comparacion cuantitativa documentada es frente a llama.cpp ejecutando el mismo GGUF en el mismo hardware.
+La comparativa se limita a motores de inferencia sobre el mismo checkpoint, ya que no se dispone de datos de otros modelos de tamano o categoria comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El repositorio no aporta mejoras al modelo: es un empaquetado de serving. Cualquier limitacion del Gemma 4 E4B instruct subyacente se hereda sin cambios.
-- No hay evidencia de la puerta `needle_full`: no se ha demostrado que se sirva correctamente un needle-in-a-haystack con el contexto completo; solo se verifico hasta la mitad del contexto.
-- La puerta `decision` figura como no aplicable, por lo que no hay validacion de respuestas de decision (eleccion, puntuacion, probabilidades).
-- La tasa de aceptacion del drafter varia por sesion (29 % en decode corto, 36 % a 2k, 30 % a 32k, 62 % en la puerta `spec`); el rendimiento de decodificacion especulativa no es constante.
-- El contexto maximo por peticion es 131.072 tokens y la salida maxima 4.096 tokens, por debajo de los 256K que declara la familia Gemma 4.
-- No soporta audio ni niveles de esfuerzo de razonamiento; el modo thinking esta desactivado por defecto.
-- No hay datos publicados de sesgos, tasa de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- El rendimiento reportado corresponde exclusivamente a un Ryzen AI Max+ 395 con memoria unificada; no hay mediciones en otras GPU ni en otros sistemas operativos.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar los terminos del modelo base Gemma 4 y del drafter asistente antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- El paquete no incluye pesos propios: depende del checkpoint `unsloth/gemma-4-E4B-it-GGUF` y de la politica de uso de Gemma, que puede restringir el uso comercial aunque la licencia del empaquetado sea MIT.
+- Las mediciones proceden de un unico tipo de hardware AMD (Strix Halo) y de jobs distintos para cada motor; el autor advierte que los runners cambian entre sesiones y que un margen dentro de +-3 % es empate.
+- No hay datos publicados de benchmarks academicos ni de calidad del modelo; las cifras disponibles son solo de throughput.
+- El rendimiento en contexto de 32k cae a 56,5 tok/s de decodificacion, un 37 % menos que en prompt corto.
+- La decodificacion especulativa exige cargar un segundo modelo (drafter Q8_0), lo que incrementa el uso de memoria y anade complejidad operativa.
+- El modo de razonamiento (etiquetas think) debe desactivarse explicitamente si se busca baja latencia; el ejemplo del autor lo hace con `enable_thinking: false`.
+- Idiomas soportados, sesgos y tasa de alucinacion del modelo base: no disponible en la informacion proporcionada.
+- El repo figura con 0,0 GB de tamano, por lo que el contenido real del paquete debe verificarse al descargarlo.
 
 ## Enlaces
-
-- Hugging Face del empaquetado: https://huggingface.co/loom-fun/unsloth-gemma-4-E4B-it-loom
-- GGUF base: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
-- Drafter asistente: https://huggingface.co/AtomicChat/gemma-4-E4B-it-assistant-GGUF
-- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Ejecucion de referencia (DevLab Dispatch): https://github.com/loom-fun/loom-skills/actions/runs/42353362155
-- Documentacion de Gemma 4 en Unsloth (ejecucion local): https://unsloth.ai/docs/models/gemma-4
-- Guia de fine-tuning de Gemma 4 en Unsloth: https://unsloth.ai/docs/models/gemma-4/train
+- Modelo en Hugging Face: https://huggingface.co/loom-fun/unsloth-gemma-4-E4B-it-loom
+- Modelo base GGUF: https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF
+- Repositorio del runtime Loom (ROCm): https://github.com/ROCm/hrx-system
+- Flujo loom-skills: https://github.com/loom-fun/loom-skills
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Run de medicion Loom (DevLab Dispatch 46934830735): https://github.com/loom-fun/loom-skills/actions/runs/46934830735
+- Run de medicion llama.cpp (DevLab Dispatch 43376548212): https://github.com/loom-fun/loom-skills/actions/runs/43376548212/job/131724300426

@@ -5,7 +5,7 @@
   "author": "jcbtc",
   "url": "https://huggingface.co/jcbtc/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T",
   "created_at": "2026-12-03T23:29:28.000Z",
-  "updated_at": "2026-12-04T18:45:12.000Z",
+  "updated_at": "2026-12-05T22:21:05.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,6 +26,7 @@
     "base_model:quantized:Amazon-FMR/Ergo",
     "license:other",
     "8-bit",
+    "ciru_cvq",
     "region:us"
   ],
   "likes": 0,
@@ -33,8 +34,8 @@
   "trending_score": 0,
   "parameters": 311114105600,
   "parameters_human": "311.11B",
-  "storage_bytes": 487242977099,
-  "storage_human": "487.2 GB",
+  "storage_bytes": 973071385691,
+  "storage_human": "973.1 GB",
   "context_length": null,
   "base_model": "Amazon-FMR/Ergo",
   "formats": [
@@ -46,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/M5-Ultra-512-CVQ-Amazon-Ergo-1.1T",
+  "renamed_at": "2026-12-06T08:37:18.712Z",
   "benchmarks": [],
   "sources": []
 }

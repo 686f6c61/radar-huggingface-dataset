@@ -2,101 +2,105 @@
 
 ## Resumen
 
-ja-phish-guard-v1 es un clasificador de texto en japones especializado en la deteccion de phishing, fraude y spam, desarrollado por Japan Open Data Lab (bajo el identificador japan-opendata). El modelo toma el cuerpo de un mensaje o correo y lo clasifica en cinco categorias (phishing, fraud, spam, benign_hard, benign), devolviendo ademas un risk score calculado como la suma de probabilidades de las tres clases de ataque. Se posiciona explicitamente como un scorer auxiliar de riesgo, no como sustituto de DMARC, inspeccion de URL o autenticacion de remitente.
+ja-phish-guard-v1 es un clasificador de texto en japones especializado en la deteccion de phishing, fraude y spam, desarrollado por Japan Open Data Lab (organizacion japan-opendata). El modelo toma el cuerpo de un mensaje o correo y lo clasifica en cinco categorias (phishing, fraud, spam, benign_hard y benign), devolviendo ademas un risk score calculado como la suma de probabilidades de las tres clases de ataque. Esta construido sobre el modelo base tohoku-nlp/bert-base-japanese-v3, un transformer tipo BERT adaptado al japones, con 111 millones de parametros.
 
-Tecnicamente es un fine-tuning de tohoku-nlp/bert-base-japanese-v3, un transformer encoder BERT de 111.211.013 parametros (aproximadamente 111M), con una longitud de contexto de 512 tokens. Se distribuye en formato safetensors y ONNX (fp32), lo que facilita su despliegue en CPU mediante onnxruntime. La licencia es Apache 2.0 y el unico idioma soportado es el japones.
+El modelo se posiciona explicitamente como un scorer auxiliar de riesgo, no como sustituto de mecanismos como DMARC, inspeccion de URL o autenticacion de remitente. Su interes actual reside en que cubre un nicho poco poblado: la deteccion de fraude textual en japones con licencia permisiva (Apache 2.0) y artefactos ONNX listos para despliegue en CPU. El contexto maximo de entrada es de 512 tokens, adecuado para el cuerpo tipico de un correo o SMS.
 
-Su relevancia actual radica en dos factores: por un lado, cubre un nicho poco atendido como es la deteccion de fraude textual en japones con un modelo pequeno y desplegable en CPU; por otro, su model card es inusualmente transparente sobre las limitaciones, advirtiendo que tanto el entrenamiento como el conjunto de test estan compuestos integramente por datos sinteticos, por lo que las metricas perfectas reportadas no deben extrapolarse sin cautela a correos reales.
+La limitacion fundamental es que tanto el entrenamiento como la evaluacion se han realizado con datos sinteticos, por lo que las metricas perfectas reportadas por el autor deben interpretarse como un limite superior teorico y no como rendimiento esperado en produccion sobre correos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT), fine-tuning de tohoku-nlp/bert-base-japanese-v3 |
+| Arquitectura | Transformer encoder tipo BERT (base_model: tohoku-nlp/bert-base-japanese-v3) |
 | Parametros totales | 111.211.013 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length en tokenizacion) |
-| Tipos de cuantizacion | no disponible (se publica ONNX fp32; no se documentan variantes cuantizadas) |
-| Idiomas soportados | japones (ja) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (max_length de tokenizacion indicado en la model card) |
+| Tipos de cuantizacion | No disponible (se distribuye fp32 en safetensors y ONNX fp32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX (onnx/model.onnx, fp32) |
+| Formato de pesos | safetensors, ONNX (onnx/model.onnx, fp32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base japones (tohoku-nlp/bert-base-japanese-v3) adaptado a clasificacion de secuencias con cinco etiquetas de salida. La entrada se trunca a 512 tokens y la salida es una distribucion softmax sobre las clases phishing, fraud, spam, benign_hard y benign. El risk score se obtiene sumando las probabilidades de las tres clases de ataque.
+El modelo es un encoder transformer clasico de la familia BERT, inicializado desde tohoku-nlp/bert-base-japanese-v3 y con una cabeza de clasificacion de secuencias de cinco clases. Con 111 millones de parametros y contexto de 512 tokens, es un modelo ligero orientado a inferencia de baja latencia, no a generacion. Se distribuye en safetensors para uso con transformers y en ONNX fp32 para ejecucion con onnxruntime.
 
-El entrenamiento se realizo exclusivamente con datos sinteticos en japones, generados por familias de tecnicas de ataque (manipulacion de metodos). Para medir generalizacion, los conjuntos de desarrollo y de test sellado incluyen familias de ataque no vistas durante el entrenamiento (por ejemplo, variantes de tipo codigo de verificacion por SMS y de fraude de alquiler). Parte del texto benigno proviene de HuggingFaceFW/fineweb-2 en japones (licencia ODC-By 1.0). No se emplearon correos reales ni datos personales, y los nombres de marca se sustituyeron por marcas ficticias y nombres de rol. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no disponible).
+El entrenamiento se realizo integramente con texto japones sintetico generado por familias de tecnicas de ataque; el autor indica que no se emplearon correos reales ni informacion personal, y que las marcas reales se sustituyeron por marcas ficticias y nombres de rol. Para las clases benignas se uso parcialmente HuggingFaceFW/fineweb-2 en japones (licencia ODC-By 1.0). El diseno experimental reserva familias de tecnicas no vistas durante el entrenamiento para el conjunto de desarrollo y el conjunto sellado de test, con el objetivo de medir generalizacion. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa (no aplicables a un clasificador).
 
 ## Capacidades
 
 - Clasificacion de texto en cinco clases: phishing, fraud, spam, benign_hard y benign.
-- Calculo de un risk score continuo como suma de probabilidades de las tres clases de ataque.
-- Deteccion de familias de ataque no vistas durante el entrenamiento, segun los resultados reportados en el test sellado.
-- Inferencia rapida en CPU mediante el grafo ONNX incluido (aproximadamente 27,6 ms por muestra en un Core i7-11700F).
-- Soporte de truncacion a 512 tokens para mensajes largos.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al japones.
+- Calculo de un risk score continuo como suma de las probabilidades de las tres clases de ataque, con umbral recomendado de 0,5.
+- Deteccion sobre cuerpo de mensaje en japones (correo electronico, SMS, mensajeria).
+- Inferencia en CPU con latencia medida de 27,6 ms por elemento en un Core i7-11700F usando ONNX.
+- Despliegue via transformers (AutoModelForSequenceClassification) y via onnxruntime.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo thinking: es exclusivamente un clasificador discriminativo.
+- Capacidad multilingue limitada al japones; no se reporta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Filtrado previo de correo entrante en pasarelas de correo corporativo: el modelo puede puntuar el cuerpo del mensaje y elevar la puntuacion de riesgo para que el sistema antispam existente aplique cuarentena o revision humana, aprovechando su baja latencia en CPU.
-- Moderacion de mensajes en plataformas de mensajeria y foros en japones: integrado como microservicio ONNX, clasifica cada mensaje y activa flujos de revision cuando el risk score supera un umbral configurable.
-- Senalizacion de SMS fraudulentos en aplicaciones moviles o pasarelas de operadores: el modelo detecta patrones de phishing y fraude en el texto, incluyendo variantes de tipo codigo de verificacion, segun los resultados del autor.
-- Enriquecimiento de alertas en un SIEM: el risk score y las probabilidades por clase pueden incorporarse como campos adicionales en eventos de seguridad para priorizar la investigacion por analistas.
-- Deteccion de fraude en comunicaciones de alquiler o inmobiliarias: el autor reporta deteccion de familias de fraude de alquiler no vistas en entrenamiento, lo que permite usarlo como capa adicional en portales de anuncios.
-- Analisis por lotes de buzones historicos: al ser un modelo de 111M parametros ejecutable en CPU, puede procesarse grandes volumenes de correos archivados para etiquetar y priorizar casos sospechosos sin coste de GPU.
-- Prototipado e investigacion en seguridad: sirve como baseline reproducible para experimentos de deteccion de fraude textual en japones, con pesos abiertos y licencia Apache 2.0.
+- Filtrado previo en pasarelas de correo: integrar el modelo como etapa de scoring textual antes de las reglas heuristicas, usando el risk score con umbral 0,5 para marcar mensajes sospechosos y derivarlos a cuarentena o revision humana.
+- Moderacion de SMS y mensajeria corporativa: clasificar mensajes entrantes en japones en busca de tecnicas de smishing (por ejemplo, solicitudes de codigo de verificacion) y activar avisos al usuario.
+- Enriquecimiento de alertas en SOC: adjuntar el risk score a cada alerta de correo para priorizar la cola de analisis, combinando la senal textual con DMARC, reputacion de IP y analisis de URL.
+- Formacion y simulacros de phishing internos: puntuar automaticamente el texto de campanas de concienciacion para verificar que el contenido sintetico genera senales de riesgo detectables antes de enviarlo a los empleados.
+- Clasificacion por lotes de corpus historicos: procesar buzones archivados en japon con ONNX en CPU para etiquetar conversaciones y construir informes de exposicion a fraude sin necesidad de GPU.
+- Prototipado rapido de productos antiphishing: al ser Apache 2.0 y con pesos ONNX, permite integrar un baseline funcional en una aplicacion japonesa en horas, con coste de infraestructura minimo.
+- Investigacion sobre deteccion de fraude textual: servir como punto de partida o baseline para comparar con modelos entrenados con datos reales, dado que el pipeline de datos sinteticos esta descrito.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el test sellado (2.990 muestras de datos sinteticos no usados en entrenamiento ni en seleccion de umbral):
+Resultados reportados por el autor sobre un conjunto sellado de 2.990 elementos sinteticos no usados en entrenamiento ni en seleccion de umbral:
 
-| Metrica | Valor |
+| Metrica | Valor reportado |
 |---|---|
-| Tasa de deteccion (clases de ataque, 1.640/1.640) | 1,0 |
+| Tasa de deteccion (3 clases de ataque) | 1,0 (1.640/1.640) |
 | Tasa de falsos positivos con umbral 0,5 | 0,0 |
-| Tasa de falsos positivos con umbral bajo fijado en dev (restriccion de 1 % de FP) | 0,0022 |
+| Tasa de falsos positivos con umbral bajo fijado en dev (restriccion FPR 1%) | 0,0022 |
 | Precision por clase (5 clases) | 1,0 en todas |
-| Tasa de deteccion en familias no vistas (SMS de verificacion, fraude de alquiler) | 1,0 |
+| Deteccion en familias no vistas (SMS con codigo de verificacion, fraude de alquiler) | 1,0 |
 | AUC del risk score | 1,0 |
 | Precision de la clase fraud en dev | 0,7483 |
-| Latencia (ONNX, CPU, Core i7-11700F) | 27,6 ms por muestra (media) |
+| Latencia (ONNX, CPU, Core i7-11700F) | 27,6 ms/elemento de media |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados sobre correos reales ni comparaciones con otros modelos en la informacion disponible. Las cifras anteriores corresponden a datos sinteticos y no deben extrapolarse a produccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 0,45 GB solo para pesos (111M parametros x 4 bytes), mas activaciones; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) acelera la inferencia, pero el caso de uso principal es CPU.
-- Cabe en GPU consumer: si, con margen amplio; tambien en CPU sin GPU dedicada.
-- Opciones de despliegue: transformers (PyTorch), onnxruntime con el grafo ONNX incluido, y servidores de inferencia compatibles con modelos de clasificacion de transformers. No se documenta soporte especifico para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 27,6 ms por muestra en CPU (Core i7-11700F) segun el autor; el throughput no se documenta de forma explicita (no disponible).
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (111 millones de parametros); menos de 0,3 GB si se cuantiza a int8, aunque el autor no distribuye variantes cuantizadas.
+- Cabe holgadamente en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) y tambien en CPU.
+- GPU recomendadas para alto throughput: A100, H100 o L4 para servir lotes grandes con transformers; para volumenes moderados, CPU es suficiente.
+- Despliegue: transformers con PyTorch, onnxruntime (via onnx/model.onnx), y potencialmente servidores de inferencia compatibles con modelos de clasificacion (por ejemplo, Text Embeddings Inference no aplica; vLLM y llama.cpp no son adecuados para un clasificador BERT). Ollama no soporta este formato de forma nativa.
+- Latencia medida: 27,6 ms/elemento en CPU (Core i7-11700F) con ONNX. El throughput en GPU no se documenta.
+- Memoria en disco: repositorio de 0,9 GB (incluye safetensors y ONNX fp32).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros clasificadores de phishing en japones en la informacion proporcionada. La siguiente tabla recoge solo los datos verificables del modelo y deja como no disponible la comparacion cuantitativa:
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Datos comparativos |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| ja-phish-guard-v1 | 111M | 512 tokens | ja | Apache 2.0 | Test sintetico propio: deteccion 1,0, FP 0,0 (umbral 0,5) |
-| Alternativas de clasificacion de phishing en japones | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ja-phish-guard-v1 | 111 M | 512 tokens | Clasificacion phishing/fraude/spam en japones | Apache 2.0 | Entrenado con datos sinteticos; ONNX disponible |
+| tohoku-nlp/bert-base-japanese-v3 | ~111 M | 512 tokens | Modelo base japones (MLM) | Apache 2.0 | No es un clasificador de phishing; requiere fine-tuning |
+| Clasificadores antispam genericos (por ejemplo, variantes de BERT multilingue ajustadas) | 100-300 M | 512 tokens | Clasificacion de spam | Variable | No disponibles en la informacion proporcionada con metricas comparables en japones |
+
+No se dispone de datos publicados que permitan una comparacion cuantitativa con alternativas especificas de deteccion de phishing en japones; los modelos comparables citados no aportan metricas sobre la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento y test completamente sinteticos: las metricas perfectas del test sellado no deben extrapolarse a correos reales; el propio autor advierte que el rendimiento real sera inferior.
-- Las familias "no vistas" del test proceden del mismo mecanismo de generacion, por lo que no representan tacticas nuevas del mundo real.
-- Precision de la clase fraud en dev de 0,7483, inferior al resto de clases; el modelo es mas debil ante variaciones de redaccion en fraudes.
-- Solo analiza el texto del mensaje: no sustituye a la autenticacion de remitente (DMARC), a la inspeccion de URL ni al analisis de adjuntos; debe usarse como scorer auxiliar combinado con otras defensas.
-- No se entrenó con marcas reales (solo ficticias), por lo que el rendimiento ante suplantacion de marcas reales no esta verificado.
-- Idioma limitado al japones; no se documenta rendimiento en otros idiomas.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea (falsos negativos y positivos) en dominios distintos al sintetico.
-- Sesgos conocidos: no documentados por el autor (no disponible).
-- Licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad de validar el modelo en su dominio antes de produccion.
+- Datos de entrenamiento y test completamente sinteticos: las metricas perfectas del conjunto sellado no son extrapolables a correos reales; el propio autor advierte que el rendimiento caera en produccion.
+- Las familias "no vistas" del test se generaron con el mismo mecanismo de sintesis, por lo que no representan tecnicas de ataque nuevas reales.
+- Debilidad documentada en la clase fraud: precision de 0,7483 en dev, inferior al resto de clases; las formulaciones de fraude mas variadas pueden pasar desapercibidas.
+- No incluye marcas reales en el entrenamiento (se usaron marcas ficticias); el rendimiento con textos que suplantan marcas reales no esta verificado.
+- Analiza unicamente el texto: no sustituye a DMARC, SPF, DKIM, inspeccion de URL ni analisis de adjuntos; debe combinarse con esas capas.
+- Solo japones; no se ha evaluado en otros idiomas.
+- Contexto limitado a 512 tokens: mensajes largos se truncan y pueden perder senales relevantes.
+- Riesgo de sesgo por el proceso de generacion sintetica: los estilos de redaccion representados son los de las plantillas usadas, no la diversidad del japones real.
+- Licencia Apache 2.0 permisiva para uso comercial, pero la ausencia de validacion con datos reales desaconseja su uso como unico filtro en produccion.
+- Riesgo de falsos negativos ante ataques dirigidos o redactados de forma atipica, dado el origen sintetico del corpus.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/japan-opendata/ja-phish-guard-v1
 - Pagina de presentacion del modelo: https://jpopendata.jp/models/ja-phish-guard-v1/
-- Serie de modelos de Japan Open Data Lab: https://jpopendata.jp/models/
+- Catalogo de modelos de Japan Open Data Lab: https://jpopendata.jp/models/
+- Perfil del autor en Hugging Face: https://huggingface.co/japan-opendata
 - Modelo base: https://huggingface.co/tohoku-nlp/bert-base-japanese-v3
-- Dataset de texto benigno citado: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset usado para texto benigno: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2

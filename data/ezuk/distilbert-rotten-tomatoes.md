@@ -2,90 +2,87 @@
 
 ## Resumen
 
-distilbert-rotten-tomatoes es un modelo de clasificación de texto obtenido mediante ajuste fino (fine-tuning) de distilbert-base-uncased, la versión destilada de BERT desarrollada originalmente por Hugging Face. Lo publica el usuario ezuk en Hugging Face bajo licencia Apache 2.0. El nombre sugiere que se ha entrenado sobre reseñas de la web Rotten Tomatoes, aunque la model card no confirma el dataset utilizado ni la tarea exacta de clasificación.
+distilbert-rotten-tomatoes es un modelo de clasificación de texto publicado por el usuario ezuk en Hugging Face. Se trata de un ajuste fino (fine-tuning) del modelo base distilbert-base-uncased de DistilBERT, la variante destilada de BERT desarrollada por Hugging Face. El nombre sugiere que el ajuste se ha realizado sobre el corpus de críticas de cine de Rotten Tomatoes, aunque la model card no documenta explícitamente el conjunto de datos de entrenamiento ni las etiquetas de clasificación utilizadas.
 
-Se trata de un modelo encoder-only de tipo transformer con 66.955.010 parámetros, derivado de la arquitectura DistilBERT, que reduce BERT-base a seis capas y aproximadamente la mitad de parámetros manteniendo en torno al 97 % del rendimiento de su modelo original en tareas de comprensión del lenguaje. Su utilidad práctica es limitada: la model card es automática, no declara métricas, no especifica el conjunto de datos ni el número de etiquetas, y el repositorio registra cero descargas y cero likes en el momento de la consulta.
+El modelo cuenta con 66.955.010 parámetros totales y se distribuye en formato safetensors bajo licencia Apache 2.0. Su tamaño reducido lo hace adecuado para tareas de clasificación de texto en entornos con recursos limitados, incluyendo inferencia en CPU y despliegues de baja latencia.
 
-Es relevante únicamente como artefacto de referencia para quien quiera inspeccionar un ajuste fino ligero de DistilBERT para análisis de sentimiento o clasificación de reseñas, o como punto de partida para reentrenar con un dataset documentado. No debe considerarse un modelo listo para producción sin una evaluación previa propia.
+La relevancia de esta ficha es limitada: se trata de un modelo de nicho con escasa documentación, sin resultados de evaluación publicados y con un número muy bajo de descargas (84). No obstante, su licencia permisiva y su arquitectura bien conocida lo convierten en un punto de partida potencial para tareas de análisis de sentimiento en dominios similares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (DistilBERT, 6 capas, destilado de BERT-base) |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) |
 | Parametros totales | 66.955.010 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de la arquitectura DistilBERT; no declarado explícitamente en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización dinámica estándar de PyTorch, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base es uncased en inglés, pero el autor no lo declara) |
+| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens, no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo base es uncased en ingles, pero la model card no lo declara) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de distilbert-base-uncased, un transformer encoder-only de 6 capas y 66,9 millones de parámetros que emplea tokenización WordPiece sin distinción de mayúsculas y atención multi-cabeza estándar. DistilBERT se obtuvo por destilación de conocimiento de BERT-base, con lo que conserva aproximadamente el 97 % de su rendimiento en GLUE con un 40 % menos de parámetros y una inferencia alrededor de un 60 % más rápida.
+El modelo se basa en DistilBERT, una arquitectura transformer de tipo encoder con 6 capas, resultado de la destilación del conocimiento de BERT-base. DistilBERT reduce el número de parámetros aproximadamente un 40 % respecto a BERT-base manteniendo alrededor del 97 % de su rendimiento en tareas de comprensión del lenguaje, según los datos publicados originalmente por Hugging Face. El modelo base es distilbert-base-uncased, con vocabulario en minúsculas y entrenado originalmente en inglés.
 
-Los hiperparámetros declarados en la model card son: learning rate 2e-5, batch size de entrenamiento y evaluación de 8, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal, 2 épocas y `OptimizerNames.ADAMW_TORCH_FUSED`. El dataset de entrenamiento no se especifica ("unknown dataset"), no se documenta ninguna fase de RLHF, DPO ni aumento de datos, y la sección de resultados de entrenamiento está vacía. Las versiones de framework declaradas son Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El ajuste fino se realizó con los siguientes hiperparámetros declarados en la model card: learning rate de 2e-05, batch size de entrenamiento y evaluación de 8, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y 2 épocas de entrenamiento. Se utilizaron Transformers 5.22.1, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos de clasificación de este tamaño).
 
 ## Capacidades
 
-- Clasificación de texto por secuencia (pipeline `text-classification`): asigna una etiqueta a una entrada de hasta 512 tokens.
-- Análisis de sentimiento o clasificación de reseñas, presumiblemente binaria o multiclase, aunque el número y nombre de etiquetas no se documenta.
-- Codificación de representaciones contextuales reutilizables para extracción de características o fine-tuning posterior.
-- No soporta generación de texto: es un modelo encoder-only sin cabeza de lenguaje.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo de pensamiento (thinking), visión ni audio.
-- Capacidades multilingües no declaradas; el vocabulario uncased del modelo base está orientado al inglés.
+- Clasificación de texto: el pipeline declarado es text-classification, orientado a asignar una etiqueta a una secuencia de entrada.
+- Análisis de sentimiento: por el nombre del modelo (Rotten Tomatoes), es plausible que clasifique críticas de cine en categorías de sentimiento, aunque las etiquetas exactas no están documentadas.
+- Codificación de texto: puede emplearse como extractor de embeddings contextuales para tareas posteriores.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo).
+- Capacidades multilingües: no declaradas; el modelo base es uncased en inglés.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de reseñas de cine o productos: el modelo puede etiquetar críticas cortas como positivas o negativas, aunque requiere validar previamente el número y significado real de las etiquetas de salida, ya que no están documentadas.
-- Filtrado de retroalimentación de usuarios en un foro o tienda: con 66,9 millones de parámetros y contexto de 512 tokens, es adecuado para clasificar mensajes individuales con baja latencia en CPU.
-- Etiquetado de datasets a gran escala: sirve como anotador automático preliminar para preetiquetar corpus de reseñas antes de una revisión humana.
-- Prototipado rápido en investigación: al ser un ajuste fino ligero y con licencia Apache 2.0, es un punto de partida para experimentos de clasificación de sentimiento con DistilBERT.
-- Extracción de embeddings para búsqueda semántica: las representaciones del token `[CLS]` o la media de estados ocultos pueden alimentar índices vectoriales de documentos cortos.
-- Base para fine-tuning específico de dominio: el checkpoint puede reentrenarse con un dataset propio documentado, corrigiendo la falta de trazabilidad del ajuste original.
+- Análisis de sentimiento de críticas de cine: el modelo puede clasificar reseñas de películas en categorías positivas o negativas, aprovechando su ajuste sobre un corpus presumiblemente relacionado con Rotten Tomatoes. Adecuado por su tamaño reducido y su especialización de dominio.
+- Moderación de reseñas en plataformas de contenido: integrado en un pipeline de preprocesado, puede filtrar o priorizar reseñas según su tono antes de la revisión humana.
+- Enrutamiento de feedback de usuarios: en un sistema de atención al cliente, clasificar mensajes entrantes por polaridad para dirigirlos al equipo adecuado.
+- Análisis de opiniones en redes sociales: procesar grandes volúmenes de texto corto en batch, gracias a la baja huella computacional de un modelo de 67 millones de parámetros.
+- Extracción de señales para sistemas de recomendación: usar la predicción de sentimiento como característica adicional en un motor de recomendación de películas.
+- Prototipado rápido en investigación: servir como baseline de clasificación en experimentos de PLN, dado su formato safetensors y su compatibilidad con la librería transformers y text-embeddings-inference.
+- Inferencia en CPU o dispositivos de borde: su tamaño permite despliegues en entornos sin GPU, aunque no se han publicado mediciones de latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara una lista de resultados vacía y la sección de resultados de entrenamiento no contiene métricas.
+No se han publicado resultados de benchmarks en la informacion disponible. El model-index de la model card declara una entrada con la lista de resultados vacía, por lo que no existen métricas oficiales de precisión, F1, MMLU, HumanEval ni GSM8K asociadas a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: en torno a 270 MB de pesos (66,9 M de parámetros × 4 bytes), más activaciones; cabe holgadamente en cualquier GPU con 1 GB o más.
-- VRAM estimada en FP16: aproximadamente 135 MB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso GPUs de gama baja; también funciona en CPU con latencias de milisegundos por secuencia corta.
-- Cabe en GPU consumer: sí, en todas las GPU con al menos 1 GB de VRAM, y en la mayoría de sistemas integrados.
-- Opciones de despliegue: `transformers` con pipeline de clasificación, Text Embeddings Inference (el repo está marcado como `text-embeddings-inference` y `endpoints_compatible`), ONNX Runtime, TorchScript y cuantización dinámica de PyTorch. No se documenta soporte GGUF ni integración con Ollama o llama.cpp.
-- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- VRAM estimada para inferencia: aproximadamente 270 MB en fp32 (67 M de parámetros × 4 bytes), alrededor de 135 MB en fp16 y unos 70 MB en int8. Estas cifras son estimaciones a partir del recuento de parámetros, no mediciones publicadas.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre es suficiente; no se requiere hardware de datacenter.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: transformers (pipeline de text-classification), text-embeddings-inference (declarado en los tags), y potencialmente ONNX Runtime o llama.cpp no aplican al ser un encoder; vLLM y TGI están orientados a modelos generativos y no son la vía natural para este modelo.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ezuk/distilbert-rotten-tomatoes | 66,9 M | 512 tokens | Clasificación de texto (etiquetas no documentadas) | Apache 2.0 | Hugging Face |
-| distilbert-base-uncased-finetuned-sst-2-english | 67 M | 512 tokens | Análisis de sentimiento binario (SST-2) | Apache 2.0 | Hugging Face, ampliamente usado |
-| distilbert-base-uncased | 66,9 M | 512 tokens | Modelo base sin cabeza de tarea | Apache 2.0 | Hugging Face |
-| bert-base-uncased | 110 M | 512 tokens | Modelo base sin cabeza de tarea | Apache 2.0 | Hugging Face |
+| ezuk/distilbert-rotten-tomatoes | 66,9 M | no disponible | Clasificación de texto | Apache 2.0 | Hugging Face |
+| distilbert-base-uncased-finetuned-sst-2-english | ~67 M | 512 tokens | Análisis de sentimiento | Apache 2.0 | Hugging Face |
+| roberta-base | ~125 M | 512 tokens | Clasificación de texto | MIT | Hugging Face |
+| bert-base-uncased | ~110 M | 512 tokens | Clasificación de texto | Apache 2.0 | Hugging Face |
 
-La diferencia principal frente a alternativas como `distilbert-base-uncased-finetuned-sst-2-english` es la trazabilidad: el modelo de referencia de Hugging Face documenta dataset, etiquetas y métricas en SST-2, mientras que este checkpoint no aporta ninguno de esos datos. En parámetros y contexto son equivalentes.
+La comparación se limita a modelos de la misma familia y tamaño, ya que no se dispone de resultados de evaluación del modelo analizado que permitan contrastar rendimiento numérico.
 
 ## Limitaciones y advertencias
 
-- La model card es automática y no documenta el dataset, el número de etiquetas ni el significado de las clases de salida; usar el modelo sin inspeccionar `config.json` puede producir interpretaciones erróneas.
-- No se han publicado métricas de evaluación, por lo que se desconoce su precisión real y su comportamiento fuera de la distribución de entrenamiento.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas o sobreconfiadas en entradas ambiguas, sarcásticas o fuera de dominio.
-- El modelo base es uncased y orientado al inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Límite de 512 tokens por secuencia; textos más largos requieren truncado o segmentación.
-- Sesgos heredados de distilbert-base-uncased (corpus WebText, Wikipedia y BookCorpus), sin auditoría conocida en este ajuste fino.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre el dataset de entrenamiento impide verificar la procedencia de los datos y posibles restricciones asociadas a Rotten Tomatoes.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- Documentación insuficiente: la model card está generada automáticamente y no especifica el dataset de entrenamiento, las etiquetas de clasificación ni el idioma de los datos.
+- Sin métricas de evaluación: no hay resultados de validación publicados, por lo que se desconoce su precisión real y su posible sobreajuste.
+- Sesgos: al derivar de distilbert-base-uncased, hereda los sesgos presentes en los corpus web en inglés utilizados para preentrenar el modelo base; no se han documentado análisis de sesgo específicos.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas o poco calibradas en dominios alejados del corpus de entrenamiento.
+- Limitaciones de contexto e idioma: el modelo base está entrenado en inglés y limita la entrada a 512 tokens; el rendimiento en castellano u otros idiomas no está garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero se recomienda verificar la procedencia del dataset de ajuste fino, no documentada, por posibles restricciones de los datos de origen.
+- Caveat para producción: con 84 descargas y sin validación externa, no se recomienda su uso en producción sin una evaluación previa sobre datos propios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ezuk/distilbert-rotten-tomatoes
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
 - Paper de DistilBERT: https://arxiv.org/abs/1910.01108
-- Paper de BERT: https://arxiv.org/abs/1810.04805
-- Documentación de Transformers para clasificación de texto: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- Documentación de DistilBERT en transformers: https://huggingface.co/docs/transformers/model_doc/distilbert

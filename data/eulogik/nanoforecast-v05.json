@@ -53,7 +53,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 83,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 6518104,
   "parameters_human": "6.5M",
@@ -73,32 +73,91 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "eulogik/nanoforecast-v05 · Hugging Face",
-      "url": "https://huggingface.co/eulogik/nanoforecast-v05",
-      "snippet": "nanoforecast-v05 like 0 Follow Eulogik 1 Time Series Forecasting Safetensors PyTorch ONNX 6 datasets nanoforecast time-series forecasting transformer edge-ai deployable lightweight cpu-inference streaming real-time iot raspberry-pi quantile-regression zero-shot foundation-model longconv deltanet multivariate probabilistic-forecasting ..."
+      "task": "Time Series Forecasting",
+      "dataset": "ETTh1",
+      "metric": "MASE",
+      "value": 0.676
     },
     {
-      "title": "GitHub - eulogik/NanoForecast: World&#x27;s most deployable time series ...",
-      "url": "https://github.com/eulogik/NanoForecast",
-      "snippet": "🔮 NanoForecast World&#x27;s most deployable time series transformer NanoForecast is the world&#x27;s most deployable time series foundation model — a tiny transformer for zero-shot forecasting, streaming inference, and edge deployment. At just 200K-6.5M parameters, it runs on CPU, Raspberry Pi, and in the browser via ONNX."
+      "task": "Time Series Forecasting",
+      "dataset": "ETTh1",
+      "metric": "sMAPE (%)",
+      "value": 16.63
     },
     {
-      "title": "Eulogik — AI Infrastructure & Edge Intelligence",
-      "url": "https://eulogik.com/",
-      "snippet": "We design, train, and deploy bespoke AI models and enterprise systems — from our open-source edge models (pico-type, NanoForecast) to custom RAG terminals (LexRAG) and private on-premises infrastructure."
+      "task": "Time Series Forecasting",
+      "dataset": "ETTh2",
+      "metric": "MASE",
+      "value": 1.11
     },
     {
-      "title": "Nanoforecast - a Hugging Face Space by eulogik",
-      "url": "https://huggingface.co/spaces/eulogik/nanoforecast",
-      "snippet": "🔮 NanoForecast — Deployable Time Series Forecasting Upload your CSV or use an example. The smallest deployable time series model on the Hub (~700K params, runs on a Raspberry Pi, exports to 1.4 MB ONNX). GitHub · Model on HF · Paper / Docs"
+      "task": "Time Series Forecasting",
+      "dataset": "ETTh2",
+      "metric": "sMAPE (%)",
+      "value": 10.41
     },
     {
-      "title": "Lab — Open Research & Models | Eulogik",
-      "url": "https://eulogik.com/lab",
-      "snippet": "Open-source AI models, technical research, and publications from Eulogik. pico-type, NanoForecast, TinyDoc-VLM, fugusashi, KARN, and more."
+      "task": "Time Series Forecasting",
+      "dataset": "ETTm1",
+      "metric": "MASE",
+      "value": 0.287
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "ETTm1",
+      "metric": "sMAPE (%)",
+      "value": 7.56
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "exchange_rate",
+      "metric": "MASE",
+      "value": 4.317
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "exchange_rate",
+      "metric": "sMAPE (%)",
+      "value": 3.28
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "electricity",
+      "metric": "MASE",
+      "value": 2.029
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "electricity",
+      "metric": "sMAPE (%)",
+      "value": 23.08
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "traffic",
+      "metric": "MASE",
+      "value": 1.805
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "traffic",
+      "metric": "sMAPE (%)",
+      "value": 57.6
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "Overall",
+      "metric": "Overall MASE",
+      "value": 1.704
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "Overall",
+      "metric": "Overall sMAPE (%)",
+      "value": 19.76
     }
-  ]
+  ],
+  "sources": []
 }

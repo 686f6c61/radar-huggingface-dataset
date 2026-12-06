@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "christianengel/faithfulness-guard-32m",
+  "slug": "christianengel-faithfulness-guard-32m",
+  "author": "christianengel",
+  "url": "https://huggingface.co/christianengel/faithfulness-guard-32m",
+  "created_at": "2026-12-06T06:34:20.000Z",
+  "updated_at": "2026-12-06T07:06:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "faithfulness",
+    "hallucination-detection",
+    "groundedness",
+    "rag",
+    "nli",
+    "guardrails",
+    "ettin",
+    "transformers.js",
+    "webgpu",
+    "en",
+    "dataset:KRLabsOrg/lettucedetect-prose-hallucination",
+    "dataset:lytang/C2D-and-D2C-MiniCheck",
+    "dataset:tasksource/doc-nli",
+    "dataset:alisawuffles/WANLI",
+    "dataset:KRLabsOrg/rag-bioasq-lettucedetect",
+    "base_model:jhu-clsp/ettin-encoder-32m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-32m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32031746,
+  "parameters_human": "32.0M",
+  "storage_bytes": 411893825,
+  "storage_human": "412 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/ettin-encoder-32m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "RAG Hallucination & Faithfulness Detection",
+      "dataset": "RAGTruth (English Official Test, n=2,700)",
+      "metric": "AUROC",
+      "value": 0.8748
+    },
+    {
+      "task": "RAG Hallucination & Faithfulness Detection",
+      "dataset": "RAGTruth (English Official Test, n=2,700)",
+      "metric": "Accuracy",
+      "value": 0.8007
+    },
+    {
+      "task": "RAG Hallucination & Faithfulness Detection",
+      "dataset": "RAGTruth (English Official Test, n=2,700)",
+      "metric": "Macro F1",
+      "value": 0.786
+    },
+    {
+      "task": "Zero-Shot OOD RAG Faithfulness",
+      "dataset": "Kicaulah RAG Faithfulness Benchmark (Zero-Shot OOD, n=93)",
+      "metric": "AUROC",
+      "value": 0.8411
+    },
+    {
+      "task": "Zero-Shot OOD RAG Faithfulness",
+      "dataset": "Kicaulah RAG Faithfulness Benchmark (Zero-Shot OOD, n=93)",
+      "metric": "Accuracy",
+      "value": 0.6989
+    }
+  ],
+  "sources": []
+}

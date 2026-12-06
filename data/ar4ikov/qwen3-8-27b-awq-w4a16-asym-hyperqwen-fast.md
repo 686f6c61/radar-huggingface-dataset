@@ -2,106 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen-fast es una version cuantizada y reempaquetada del modelo multimodal Qwen3.8-27B, publicada por el usuario Ar4ikov y pensada para servirse en una unica tarjeta grafica de 24 GB. No es un modelo entrenado desde cero: parte del checkpoint Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM, a su vez una cuantizacion int4 asimetrica de Qwen/Qwen3.8-27B (licencia Apache-2.0), y lo adapta al pipeline de HyperQwen del proyecto syv-ai para anadir decodificacion especulativa y reducir el peso de las cabezas de salida.
+Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen-fast es una cuantizacion optimizada del modelo Qwen3.8-27B, un transformer hibrido de 27.356 millones de parametros desarrollado originalmente por el equipo Qwen de Alibaba. Esta version concreta, publicada por el usuario Ar4ikov, aplica cuantizacion AWQ int4 asimetrica con grupo de 128 y puntos cero sobre el cuerpo del modelo, manteniendo en bf16 la torre de vision y las proyecciones de compuerta SSM, y anade un conjunto de transformaciones especificas del pipeline HyperQwen para habilitar decodificacion especulativa en tarjetas de 24 GB.
 
-El modelo tiene 27.356.728.560 parametros (dato de safetensors) y ocupa 16,1 GB en el repositorio. La arquitectura descrita es hibrida, con capas de atencion y capas Gated-DeltaNet (proyecciones de puerta tipo SSM), 64 capas en el cuerpo, una torre de vision en bf16 y un modulo MTP (multi-token prediction) para decodificacion especulativa. El pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada.
+El objetivo de esta variante es hacer viable el despliegue del modelo completo, incluyendo vision, en una unica GPU de consumo con 24 GB de VRAM, reservando espacio para la cache KV y para el modulo de decodificacion especulativa MTP (multi-token prediction). Para ello reduce el `lm_head` a int4 GPTQ, el `embed_tokens` y el modulo MTP a int8, y anade una cabeza drafter de 40.960 filas derivada del `lm_head` cuantizado.
 
-Su relevancia practica es de ingenieria de despliegue: el autor publica el resultado de un paso de preparacion que normalmente se ejecutaria en CPU en cada maquina (~10 minutos), de modo que sirve una sola descarga. En las mediciones del propio autor alcanza 130,7 tok/s en un unico flujo y 449 tok/s con ocho flujos concurrentes en una RTX 3090. El repositorio tiene 7 descargas y 0 likes en el momento de la consulta, por lo que se trata de un artefacto muy poco adoptado.
+El modelo base emplea una arquitectura hibrida que combina capas Gated-DeltaNet (SSM) con atencion clasica, lo que reduce el coste de la cache KV en contextos largos. La licencia Apache-2.0 y la integracion con vLLM 0.29.0 lo hacen relevante para equipos que necesitan servir un modelo multimodal de ~27B en infraestructura modesta sin renunciar a vision ni a tecnicas de aceleracion por especulacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas de atencion y capas Gated-DeltaNet; 64 capas en el cuerpo; torre de vision; cabezal MTP (multi-token prediction) |
+| Arquitectura | Transformer hibrido Gated-DeltaNet (SSM) + atencion, con torre de vision y modulo MTP |
 | Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (la informacion no documenta estructura MoE) |
-| Longitud de contexto | 65.536 tokens en la configuracion documentada (`--max-model-len 65536`); el perfil `CTX=fast` corresponde a 64k |
-| Tipos de cuantizacion | Cuerpo: int4 AWQ asimetrico, grupo 128, con zero points (compressed-tensors, generado con llm-compressor desde bf16). `lm_head`: int4 GPTQ simetrico grupo 128. `embed_tokens`: int8 simetrico grupo 128. Modulo MTP (`mtp.*`, 8 lineales incluido `mtp.fc`): int8 simetrico grupo 128. Torre de vision, proyecciones de puerta SSM y normas del cabezal MTP: bf16. Cabezal de borrador: 40.960 filas, int4 |
-| Idiomas soportados | no disponible (el repositorio no declara idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors con compressed-tensors, formato esperado por vLLM |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens (perfil `CTX=fast`); hasta 49.152 en decodificacion especulativa dflash2 |
+| Tipos de cuantizacion | AWQ int4 asimetrica W4A16, grupo 128, con puntos cero; `lm_head` int4 GPTQ simetrico g128; `embed_tokens` y modulo MTP int8 simetrico g128; torre de vision y proyecciones SSM en bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado por el autor, sino de una cuantizacion y reempaquetado. El cuerpo es un transformer hibrido: la ficha menciona explicitamente "hybrid Gated-DeltaNet / attention layers" y la receta de cuantizacion AWQ para esas capas hibridas, con 64 capas en el cuerpo. Se conservan en bf16 la torre de vision, las proyecciones de puerta del bloque SSM y las normas del cabezal MTP. El modelo base Qwen3.8-27B es de tipo instruct multimodal, pero la informacion disponible no detalla el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo RLHF o DPO.
+El modelo base Qwen3.8-27B emplea una arquitectura hibrida que intercala capas Gated-DeltaNet, un mecanismo de espacio de estados con compuertas, con capas de atencion tradicionales. Esta combinacion reduce el crecimiento de la cache KV en secuencias largas, lo que resulta especialmente relevante para contextos de 64k tokens. El modelo incorpora ademas una torre de vision para entrada image-text-to-text y un modulo MTP (multi-token prediction) que actua como cabeza drafter para decodificacion especulativa.
 
-La innovacion tecnica del repositorio esta en la preparacion del checkpoint para el pipeline de HyperQwen: el `lm_head` original en bf16 (2,5 GB) se convierte a int4 GPTQ con grupo 128 y calibracion sobre 400.000 estados ocultos finales del propio modelo, lo que reduce la divergencia KL de 0,0070 (RTN int4) a 0,0024 respecto a la cabeza en bf16; `embed_tokens` pasa a int8 con un error de ida y vuelta del 0,65 %; el modulo MTP (850 MB en bf16) pasa a int8; y se anade un cabezal de borrador de 40.960 filas en int4, recortado del `lm_head`, junto a la lista de identificadores `mtp_draft_vocab_ids.pt`. Ese cabezal pequeno es lo que permite la decodificacion especulativa (`SPEC=mtp`) y el modo `SPEC=dflash2`.
+Sobre el checkpoint original en bf16, esta variante aplica cuantizacion AWQ con `llm-compressor`, usando calibracion sobre un conjunto propio del modelo y mapeos AWQ especificos para las capas hibridas Gated-DeltaNet/atencion. El pipeline HyperQwen transforma ademas el `lm_head` a int4 GPTQ calibrado sobre 400.000 estados ocultos finales del propio modelo (KL de 0,0070 con RTN frente a 0,0024 con GPTQ respecto a la cabeza bf16), el `embed_tokens` a int8 con error de ida y vuelta del 0,65 %, y el modulo MTP a int8. Se anade una cabeza drafter de 40.960 filas derivada del `lm_head` int4 junto con la lista de identificadores de vocabulario del drafter. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, con decodificacion especulativa activada mediante el cabezal MTP o el modo dflash2.
-- Entrada multimodal imagen-texto: la pipeline declarada es image-text-to-text y la torre de vision permanece en bf16 y se puede activar con `VISION=1`.
-- Descripcion de imagenes: la ficha indica que las imagenes se describen correctamente en todos los perfiles probados (cuadrado rojo dibujado, circulo azul y una linea de texto, en `boost/image_smoke.py`).
-- Contexto largo: hasta 65.536 tokens en la configuracion documentada, con un pool de KV medido de 53.233 entradas en el perfil `CTX=fast`.
-- Servicio concurrente: vLLM con 8 flujos simultaneos medidos a 449 tok/s.
-- Soporte de tool calling / function calling: no disponible en la informacion publicada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas de forma explicita.
-- Capacidades multilingues: no disponibles (no se declaran idiomas en el repositorio).
-- Modo "thinking": no documentado en esta ficha.
+- Generacion de texto conversacional e instructiva en formato multi-turno.
+- Razonamiento y respuesta a instrucciones complejas.
+- Comprension de imagenes y respuesta image-text-to-text: descripcion de contenido visual, incluidos formas geometricas y texto en imagenes.
+- Decodificacion especulativa mediante el modulo MTP y la cabeza drafter, con aceptacion de hasta 3,17-3,44 tokens por paso forward.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking explicito: no disponible; la model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de 27B en una sola GPU de consumo: con 16,1 GB de pesos, una tarjeta de 24 GB como la RTX 3090 o la RTX 4090 deja espacio para la cache KV (pool medido de 53.233 entradas), que es precisamente el objetivo declarado del repositorio.
-- Inferencia multimodal de baja latencia: el uso de decodificacion especulativa con `SPEC=mtp` o `SPEC=dflash2` eleva los tokens aceptados por paso a 3,17-3,44, lo que se traduce en 130,7 tok/s en un unico flujo.
-- Procesamiento por lotes de documentos con imagen: extraccion de informacion de capturas, formularios o diagramas activando `VISION=1`, con 8 peticiones concurrentes a 449 tok/s agregados.
-- Investigacion en cuantizacion: el repositorio publica la receta y las mediciones de KL para `lm_head` (0,0070 con RTN frente a 0,0024 con GPTQ) y el error de ida y vuelta del 0,65 % en `embed_tokens`, por lo que sirve como caso de estudio reproducible de cuantizacion mixta.
-- Evaluacion de decodificacion especulativa: los perfiles `SPEC=mtp` y `SPEC=dflash2` con distintos `DFLASH_MAX_LEN` permiten comparar velocidad frente a calidad en el mismo hardware.
-- Servicio de asistentes conversacionales con contexto largo: la ventana de 65.536 tokens admite conversaciones multi-turno extensas o documentos largos acompanados de imagenes.
-- Despliegue reproducible en contenedor: la imagen `vllm-qwen-boost` descarga, verifica y sirve el modelo, lo que reduce el riesgo de errores de configuracion en entornos de produccion internos.
+- Asistente multimodal en una unica GPU de 24 GB: el modelo completo, con torre de vision, cabe en una RTX 3090 o RTX 4090 gracias a la cuantizacion W4A16 y al `lm_head` int4, lo que permite desplegar un asistente que responde sobre imagenes sin infraestructura multi-GPU.
+- Descripcion y analisis de imagenes en produccion: con `VISION=1`, el modelo describe correctamente formas, colores y texto en imagenes, adecuado para moderacion de contenido visual, alt-text automatico o inspeccion de capturas.
+- Servicio de chat con contexto largo: los 65.536 tokens de ventana y la arquitectura hibrida SSM reducen el coste de cache KV, lo que lo hace apto para conversaciones multi-turno con documentos extensos adjuntos.
+- Inferencia de baja latencia con decodificacion especulativa: el perfil `SPEC=dflash2` alcanza 130,7 tok/s en una RTX 3090 con prompts reales y respuestas de 1.024 tokens, util para asistentes interactivos donde la latencia percibida importa.
+- Despliegue en contenedor reproducible: el repositorio TurboQwen incluye Docker Compose con descarga, verificacion y servicio, lo que simplifica el despliegue en entornos de staging o produccion con GPU unica.
+- Prototipado e investigacion en vision-lenguaje: al ser Apache-2.0 y cargar en vLLM estandar, sirve como base para experimentos de cuantizacion, especulacion o evaluacion multimodal sin coste de licencia.
+- Batch de alta concurrencia moderada: con `C8` alcanza 449 tok/s en la misma GPU, adecuado para procesamiento por lotes de descripciones de imagenes o resumenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos son mediciones de throughput del propio autor en una RTX 3090 a 350 W con vLLM 0.29.0, usando `bench/run_benchmarks.sh single` en una segunda ejecucion tras el arranque y con `VISION=1` (la torre de vision se transmite desde la RAM del host por imagen).
+Mediciones publicadas en la model card sobre RTX 3090 (350 W), vLLM 0.29.0, HyperQwen `bench/run_benchmarks.sh single`, segunda ejecucion tras el arranque, `VISION=1` (torre de vision transmitida desde RAM del host por imagen). C1 = un flujo de prompts reales con respuestas de 1.024 tokens; tok/step = tokens aceptados por paso forward.
 
-| Perfil | C1, T=default | C1, T=0 | Tokens por paso | C8, T=default | Pool de KV |
+| Perfil | C1 T=default | C1 T=0 | tok/step | C8 T=default | Pool KV |
 |---|---|---|---|---|---|
-| `SPEC=dflash2 CTX=fast KV_MEM=4.600.000.000 DFLASH_MAX_LEN=49152` | 130,7 tok/s | 144,9 tok/s | 3,17 / 3,44 | 449 tok/s | 53.233 |
-| `SPEC=mtp CTX=fast` (64k) | no ejecutado por separado; el hermano con cabeza int8 mide 111,4 / 116,0, y la variante rapida sin censura gana un +5 % / +9 % sobre su hermano | | | | |
+| `SPEC=dflash2 CTX=fast KV_MEM=4600000000 DFLASH_MAX_LEN=49152` | 130,7 tok/s | 144,9 tok/s | 3,17 / 3,44 | 449 tok/s | 53.233 |
+| `SPEC=mtp CTX=fast` (64k) | no ejecutado por separado; el hermano con cabeza int8 mide 111,4 / 116,0 y esta variante rapida gana +5 % / +9 % sobre el | no disponible | no disponible | no disponible | no disponible |
 
-C1 equivale a un flujo unico con prompts reales y respuestas de 1.024 tokens; C8, a ocho flujos concurrentes. La ficha tambien remite a `github.com/Ar4ikov/vllm-qwen-boost` para la tabla completa, los perfiles W4A8 (cabeza int8) y las mediciones de kernels.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el repositorio ocupa 16,1 GB. El objetivo declarado es servirlo en una tarjeta de 24 GB dejando hueco para la cache KV; en el perfil medido se reservaron 4,6 GB (`KV_MEM=4600000000`) para un pool de 53.233 entradas.
-- GPU recomendadas: el autor mide sobre una RTX 3090 a 350 W y describe el objetivo como "one 24 GB card", lo que incluye la RTX 4090. No se documentan mediciones en A100, H100 ni otras GPU de centro de datos.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB con el perfil publicado. No hay datos para tarjetas de 12 o 16 GB.
-- RAM del host: la torre de vision se transmite desde la RAM del sistema imagen a imagen cuando `VISION=1`; no se especifica la cantidad necesaria.
-- Opciones de despliegue: vLLM 0.29.0 con la serie de parches (`Ar4ikov/HyperQwen@awq-asym` y el kernel `marlin-int8-asym-zp`); la imagen Docker `vllm-qwen-boost` con `docker compose --profile single up -d`; y vLLM 0.29 estandar (`vllm serve ... --max-model-len 65536`), aunque en ese caso se pierden la decodificacion especulativa, el cabezal de borrador y la ruta int8 Marlin.
-- No se documentan opciones llama.cpp, Ollama, TGI ni pesos GGUF.
-- Latencia y throughput: 130,7 tok/s en C1 con temperatura por defecto y 144,9 tok/s con T=0; 449 tok/s con 8 flujos. La velocidad por paso se situa en 3,17-3,44 tokens aceptados por paso gracias a la decodificacion especulativa.
+- VRAM estimada: aproximadamente 16,1 GB de pesos en disco; en inferencia cabe en 24 GB con cache KV de 53.233 tokens en el perfil medido y margen para la cabeza drafter.
+- GPU recomendadas: RTX 3090 (medida oficial), RTX 4090, y por capacidad A100 40 GB, H100 y L40S.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, 4090) con el perfil `CTX=fast`; en 16 GB no hay datos publicados.
+- Opciones de despliegue: vLLM 0.29.0 (carga estandar sin especulacion, `vllm serve ... --max-model-len 65536`), fork `Ar4ikov/HyperQwen@awq-asym` con vLLM 0.29.0 y kernel `marlin-int8-asym-zp` para especulacion y ruta int8 Marlin, y contenedor Docker de TurboQwen (`docker compose --profile single up -d`).
+- Latencia y throughput: 130,7 tok/s en C1 con temperatura por defecto y 449 tok/s en C8 sobre RTX 3090; 144,9 tok/s en C1 con temperatura 0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Rendimiento medido | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen-fast (este) | 27,36 B | Cuerpo int4 AWQ asim g128, `lm_head` int4 GPTQ, cabezal de borrador int4 | 65.536 tokens | 130,7 tok/s C1 (dflash2); 449 tok/s C8 | apache-2.0 |
-| Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen | 27,36 B (no confirmado en la informacion) | Igual, pero `lm_head` en int8 | 64k en el perfil `SPEC=mtp` | 111,4 / 116,0 tok/s C1 (perfil mtp); +0,6 % menos de perplejidad que este | apache-2.0 |
-| Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM | no disponible | Cuerpo int4 AWQ asim g128; `lm_head` y `embed_tokens` en bf16 (2,5 GB cada uno) | no disponible | no disponible | apache-2.0 |
-| Qwen/Qwen3.8-27B (modelo raiz) | no disponible | bf16 (sin cuantizar) | no disponible | no disponible | apache-2.0 |
-
-No se dispone de comparaciones con modelos de otras familias de tamano similar en la informacion proporcionada.
+| Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen-fast | 27,36B | 65.536 | AWQ int4 asim. + int4/int8 selectivos | Apache-2.0 | Variante optimizada para 24 GB con especulacion |
+| Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen | 27,36B | 65.536 | AWQ int4 asim. con `lm_head` int8 | Apache-2.0 | +0,6 % menos de perplejidad, unos tok/s menos |
+| Qwen3.8-27B-AWQ-W4A16-ASYM | 27,36B | no disponible | AWQ int4 asim. g128 | Apache-2.0 | Export base sin transformaciones HyperQwen |
+| Qwen/Qwen3.8-27B | 27,36B | no disponible | bf16 | Apache-2.0 | Modelo raiz sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Se trata de una cuantizacion de terceros (Ar4ikov), no de un artefacto oficial de Qwen; no hay evaluacion de calidad mas alla de la perplejidad del `lm_head` y de una prueba de humo con imagenes.
-- Adopcion muy baja: 7 descargas y 0 likes en el momento de la consulta, lo que implica poca validacion externa.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser una cuantizacion int4 de un modelo instruct, la degradacion respecto al modelo en bf16 no esta cuantificada de forma global.
-- Idiomas soportados: no declarados. No hay garantia documentada de comportamiento multilingue ni de calidad en castellano.
-- La ventana de contexto documentada es de 65.536 tokens; la ficha no confirma si el modelo raiz admite una ventana mayor que este reempaquetado no degrade.
-- Sin soporte verificado de tool calling, function calling ni flujos de agente multi-paso.
-- Restricciones de licencia: Apache-2.0 tanto en este repositorio como en el modelo raiz, por lo que el uso comercial esta permitido; conviene revisar igualmente las condiciones del checkpoint intermedio y de los componentes de HyperQwen en sus propios repositorios.
-- Dependencia de infraestructura no estandar: rendimiento maximo solo con la serie de parches de HyperQwen y vLLM 0.29.0; en vLLM estandar se pierde la decodificacion especulativa y la ruta int8 Marlin.
-- Inconsistencia en el etiquetado: las etiquetas del repositorio incluyen simultaneamente `qwen3_5` y `qwen3.8`, lo que puede inducir a confusion sobre la version real del modelo raiz.
-- La ficha menciona una "variante rapida sin censura" sin especificar si este checkpoint concreto es esa variante; la ausencia de evaluaciones de seguridad y de alineacion es un caveat relevante para produccion.
-- El modo de vision transmite la torre desde la RAM del host por imagen, lo que puede anadir latencia variable segun la maquina.
+- El modelo es una cuantizacion: la perdida de precision frente al bf16 es medible (KL de 0,0024 en el `lm_head` y 0,65 % de error en `embed_tokens`), con impacto esperado en tareas de razonamiento fino.
+- La decodificacion especulativa, la cabeza drafter y la ruta int8 Marlin requieren el fork `Ar4ikov/HyperQwen@awq-asym`; con vLLM estandar se pierden esas aceleraciones.
+- El modelo base deriva de una variante "Uncensored" (`orcarouter/Qwen3.8-27B-Uncensored`), lo que puede reducir los filtros de seguridad y aumentar el riesgo de contenido inapropiado; conviene evaluar salvaguardas externas en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo LLM, puede generar afirmaciones incorrectas, especialmente en descripcion de imagenes ambiguas.
+- Idiomas soportados no documentados; no hay garantia de calidad fuera del ingles y el chino sin evaluacion propia.
+- El rendimiento medido corresponde a una unica RTX 3090 con vLLM 0.29.0 y un fork concreto; los numeros pueden variar en otro hardware o version de vLLM.
+- El autor reporta 84 descargas y 0 likes, por lo que se trata de una publicacion reciente y poco validada por la comunidad; conviene verificar los pesos y el proceso de cuantizacion antes de usarla en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y la variante uncensored pueden tener implicaciones legales o de cumplimiento que deben revisarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen-fast
-- Modelo base (cuantizacion de origen): https://huggingface.co/Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM
-- Variante con `lm_head` en int8: https://huggingface.co/Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen
+- Hugging Face: https://huggingface.co/Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen-fast
+- Modelo base cuantizado: https://huggingface.co/Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM
+- Variante uncensored: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
 - Modelo raiz: https://huggingface.co/Qwen/Qwen3.8-27B
-- HyperQwen (proyecto de syv-ai): https://github.com/syv-ai/HyperQwen
-- Rama con los parches utilizados: https://github.com/Ar4ikov/HyperQwen/tree/awq-asym
-- Imagen de servicio vLLM: https://github.com/Ar4ikov/vllm-qwen-boost
-- Los resultados de la busqueda web no contienen enlaces relevantes para este modelo (las paginas devueltas tratan de letras del alfabeto frances, letras de canciones y mirrors de Wikipedia).
+- Hermano con cabeza int8: https://huggingface.co/Ar4ikov/Qwen3.8-27B-AWQ-W4A16-ASYM-HyperQwen
+- Repositorio HyperQwen: https://github.com/syv-ai/HyperQwen
+- Fork con soporte AWQ asimetrico: https://github.com/Ar4ikov/HyperQwen/tree/awq-asym
+- Repositorio TurboQwen (contenedor y benchmarks): https://github.com/Ar4ikov/TurboQwen

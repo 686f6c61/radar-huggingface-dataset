@@ -2,48 +2,48 @@
 
 ## Resumen
 
-`vits-hf_community_mahwizzzz_vits-ur` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, publicado por el usuario Phoonnx como parte del repositorio agregador `Phoonnx/phoonnx-vits`. Se trata de una extracción de la carpeta `hf_community__mahwizzzz__vits-ur` del repositorio original, mantenida con las mismas rutas de archivo y distribuida en formato ONNX para su uso con la librería `phoonnx` del proyecto TigreGotico. El identificador del modelo sugiere que se trata de una voz para urdu (`ur`), aunque la model card no lo confirma explícitamente.
+`Phoonnx/vits-hf_community_mahwizzzz_vits-ur` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por el usuario mahwizzzz y empaquetado por Phoonnx para su libreria de inferencia ONNX homonima. El modelo convierte texto en urdu (`ur`) a audio, tomando como entrada caracteres del texto (graphemes) y no fonemas, lo que simplifica el front end pero limita el control sobre la pronunciacion.
 
-El modelo resuelve el problema de la conversión de texto a voz offline y ligera: al estar exportado a ONNX, puede ejecutarse en entornos sin GPU dedicada y con dependencias mínimas, lo que lo hace adecuado para aplicaciones de asistencia por voz, lectura de contenido o sistemas embebidos. Su tamaño de repositorio, 0,1 GB, indica un modelo compacto, coherente con las variantes VITS de una sola voz.
+La relevancia de esta ficha es acotada: se trata de un empaquetado de un modelo upstream de terceros, con 88 descargas y sin datos publicados de benchmarks, calidad o composicion del corpus de entrenamiento. Su interes practico reside en que permite integrar TTS en urdu dentro del ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, con un repo de solo 0,1 GB y licencia MIT.
 
-La relevancia de esta ficha es limitada en el momento actual: el repositorio registra cero descargas y cero likes, no incluye resultados de benchmarks ni documentación técnica detallada más allá de la licencia y el identificador de voz. La información disponible procede exclusivamente de la model card y de los metadatos de Hugging Face, por lo que muchos parámetros quedan marcados como no disponibles.
+No debe confundirse con un modelo de lenguaje: es un sistema acustico VITS de extremo a extremo (texto a mel-espectrograma y vocoder integrados) pensado para sintesis de voz de una sola hablante o voz concreta, segun el modelo upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos exportados a ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | presumiblemente urdu (`ur`) por el identificador; no confirmado en la model card |
+| Longitud de contexto | no disponible (no aplica a TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible; el paquete distribuido es ONNX |
+| Idiomas soportados | urdu (`ur`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (empaquetado para la libreria phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas de reconstrucción, adversariales y de coincidencia de características. El resultado es un modelo que genera formas de onda directamente a partir de fonemas o caracteres, sin necesidad de un vocoder separado, lo que simplifica el despliegue.
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional, un decoder generativo y un vocoder basado en flujos normalizadores y discriminadores adversariales, entrenada con perdidas de reconstruccion, adversariales y de alineamiento monotono. El modelo toma caracteres del texto (graphemes) como entrada, gestionados por `GraphemePhonemizer` de la libreria `scriptconv`, sin conversion a fonemas.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de horas de audio, el hablante o hablantes utilizados, ni sobre el proceso de alineamiento fonético. La model card únicamente indica que el modelo proviene de la carpeta `hf_community__mahwizzzz__vits-ur` del repositorio `Phoonnx/phoonnx-vits` y que conserva las rutas de archivo originales. Tampoco se documenta si hubo ajuste fino, destilación ni ninguna innovación técnica adicional más allá de la exportación a ONNX para inferencia con `phoonnx`.
+No se dispone de informacion sobre el numero de tokens de audio, horas de corpus, composicion del dataset, hablantes, ni sobre si se aplicaron tecnicas de RLHF/DPO (no aplicables habitualmente en TTS). El modelo upstream es `mahwizzzz/vits-ur`; Phoonnx solo lo ha convertido y empaquetado en ONNX para su runtime.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto (pipeline `text-to-speech`).
-- Generación de audio en formato de onda mediante un modelo VITS exportado a ONNX.
-- Ejecución con la librería `phoonnx`, que actúa como runtime específico para este tipo de voces.
-- Identificador de voz `hf_community/mahwizzzz/vits-ur` para su selección dentro de `phoonnx`.
-- Presunta cobertura del urdu, deducida del sufijo `-ur` del nombre; no verificado en la documentación.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Sintesis de voz (texto a audio) en urdu a partir de caracteres del texto.
+- Normalizacion y conversion de texto mediante `scriptconv` antes de la inferencia.
+- Salida en formato WAV mediante `voice.synthesize_wav(text, wav_file)`.
+- Integracion como plugin de TTS en OVOS (`ovos-tts-plugin-phoonnx`).
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de modo thinking ni capacidades multilingues mas alla del urdu.
 
 ## Casos de uso
 
-- Lectura de contenido en urdu: el modelo puede convertir artículos o textos en audio para aplicaciones de accesibilidad o consumo pasivo, siempre que se confirme la cobertura del idioma.
-- Asistentes de voz offline: al ser un modelo ONNX compacto, puede integrarse en aplicaciones de escritorio o móviles que necesiten síntesis sin conexión.
-- Sistemas de anuncios automáticos: generación de avisos pregrabados en tiempo de ejecución para paneles informativos o transporte público.
-- Pruebas de concepto de TTS multilingüe: uso como una de las voces del conjunto `phoonnx-vits` para evaluar la calidad de la familia VITS en distintos idiomas.
-- Integración en pipelines de `phoonnx`: selección de la voz mediante el identificador `hf_community/mahwizzzz/vits-ur` dentro de flujos ya construidos sobre esa librería.
-- Generación de audiolibros o pódcast de bajo coste: al no requerir GPU, permite procesar lotes de texto en CPU con un consumo de recursos reducido.
+- Asistentes de voz en urdu sobre OVOS: seleccionando la voz `hf_community/mahwizzzz/vits-ur` en `mycroft.conf`, el asistente sintetiza respuestas habladas en urdu sin infraestructura adicional.
+- Lectura de notificaciones y alertas: el modelo puede convertir mensajes cortos en audio para sistemas de aviso en entornos de habla urdu, con un repo de 0,1 GB facil de desplegar en dispositivos modestos.
+- Accesibilidad para personas con discapacidad visual: sintesis de contenido textual en urdu para lectores de pantalla o aplicaciones de lectura asistida.
+- Prototipado rapido de interfaces de voz: al ser ONNX y con licencia MIT, permite integrar TTS en urdu en demos y pruebas de concepto sin coste de licencia.
+- Generacion de audio para contenido educativo: locucion automatizada de materiales en urdu en pipelines por lotes, dado que la inferencia es local y sin dependencia de APIs.
+- Integracion en asistentes de atencion al cliente por voz: sintesis de respuestas en urdu en sistemas telefonicos o chatbots de voz, siempre que se valide previamente la calidad del audio generado.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; por el tamaño del repositorio (0,1 GB) es plausible que la inferencia quepa en CPU con memoria RAM convencional, pero no se documenta.
-- GPU recomendadas: no disponible; el formato ONNX permite ejecución en CPU y en GPU compatibles con ONNX Runtime.
-- GPU de consumo: no confirmado; el tamaño reducido sugiere que podría ejecutarse en cualquier GPU consumer, pero no hay datos oficiales.
-- Opciones de despliegue: `phoonnx` (runtime indicado por la librería del modelo) y, en general, ONNX Runtime.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del repo (0,1 GB) el modelo es muy ligero y cabe en CPU y en GPU de gama baja.
+- GPU recomendadas: no se especifican; cualquier GPU consumer (por ejemplo, GTX 1060 o superior) es sobrada para un modelo de este tamano.
+- Cabe en GPU consumer: si, con margen amplio; tambien es viable en CPU.
+- Opciones de despliegue: runtime `phoonnx` (Python) con backend ONNX; plugin `ovos-tts-plugin-phoonnx` en OVOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS VITS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| vits-hf_community_mahwizzzz_vits-ur | VITS (ONNX) | no aplica | MIT | Hugging Face, 0 descargas | Voz aislada del repositorio `phoonnx-vits`; sin benchmarks |
-| Otras voces de `Phoonnx/phoonnx-vits` | VITS (ONNX) | no aplica | variable por subcarpeta | Hugging Face | Misma familia y runtime; calidad e idioma no comparados por falta de datos |
-| Piper voices | VITS (ONNX) | no aplica | variable | GitHub releases | Referenciadas en la model card como origen de algunas voces del repositorio; no se dispone de comparación numérica |
+| Modelo | Arquitectura | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Phoonnx/vits-hf_community_mahwizzzz_vits-ur | VITS (ONNX) | urdu | no disponible | no aplica | MIT | Hugging Face, 88 descargas |
+| mahwizzzz/vits-ur (upstream) | VITS | urdu | no disponible | no aplica | MIT (segun model card upstream) | Hugging Face |
+| Otros VITS empaquetados en la coleccion Phoonnx | VITS (ONNX) | varios | no disponible | no aplica | MIT (segun cada modelo) | Hugging Face |
 
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card no confirma el idioma real del modelo; el sufijo `-ur` es la única indicación y podría no corresponder a urdu.
-- No se documenta el hablante, el corpus ni la calidad del audio generado.
-- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí de pronunciación incorrecta o artefactos acústicos en fonemas no vistos durante el entrenamiento.
-- La licencia MIT se hereda del repositorio fuente, pero la model card advierte que las licencias de las subcarpetas siguen a los originales; conviene revisar la carpeta de origen antes de un uso comercial.
-- El repositorio registra cero descargas y cero likes, sin evidencia de uso en producción ni de validación por la comunidad.
-- No hay información sobre sesgos de género, acento o dialecto en la voz.
-- El modelo depende de la librería `phoonnx`; su portabilidad a otros runtimes ONNX no está documentada.
-- No se especifican limitaciones de longitud de texto de entrada ni de manejo de caracteres fuera del alfabeto previsto.
+- Ausencia total de datos de entrenamiento, hablantes y evaluacion: no es posible estimar la calidad o naturalidad del audio sin probarlo.
+- Entrada por graphemes: al no usar fonemas, la pronunciacion de palabras ambiguas o prestamos puede ser incorrecta.
+- Modelo monoidioma (urdu); no soporta otros idiomas ni cambio de voz documentado.
+- Riesgo de alucinacion acustica: como todo TTS, puede generar artefactos, prosodia incorrecta o ruido en textos fuera de dominio.
+- Sesgos: no documentados; al desconocerse el corpus, no se puede evaluar sesgo de genero, dialecto o registro.
+- Licencia MIT permite uso comercial, pero la responsabilidad sobre el modelo upstream y sus datos de entrenamiento recae en el usuario.
+- Empaquetado de terceros: cambios en la libreria `phoonnx` o `scriptconv` pueden romper la integracion.
+- No apto para tareas de lenguaje, razonamiento o codigo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_mahwizzzz_vits-ur
-- Repositorio fuente `Phoonnx/phoonnx-vits`: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería `phoonnx`: https://github.com/TigreGotico/phoonnx
-- Repositorio `michsethowusu/kasanoma` (referenciado en la model card): https://github.com/michsethowusu/kasanoma
+- Modelo upstream: https://huggingface.co/mahwizzzz/vits-ur
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

@@ -2,109 +2,108 @@
 
 ## Resumen
 
-basal-omni-2.0-mini-preview-MLX es un port a MLX en cuantización de 8 bits del modelo basal-omni-2.0-mini-preview, desarrollado por Remek. Se trata de un modelo de decisión con tipado (typed-decisions) construido sobre la arquitectura Gemma 4 E4B, orientado a tareas de clasificación, toma de decisiones y calibración, con soporte para polaco e inglés. El modelo base emplea una lectura bidireccional del estado antes de responder; este port, servido con el motor basal en modo MLX, solo puede realizar una lectura unidireccional (de izquierda a derecha), lo que lo convierte en una versión degradada del modelo original.
+basal-omni-2.0-mini-preview-MLX es un port a MLX en cuantizacion de 8 bits del modelo Remek/basal-omni-2.0-mini-preview, un modelo de toma de decisiones tipadas ("typed decisions") construido sobre una base Gemma 4 E4B. Lo desarrolla el autor Remek (organizacion rkinas) y esta pensado para ejecutarse en Apple Silicon mediante el motor de inferencia propio del proyecto, `basal-serve --mode mlx`. El modelo resuelve tareas de clasificacion y eleccion entre opciones con umbrales de calibracion certificados, no generacion de texto libre al uso.
 
-El modelo resuelve el problema de la toma de decisiones automática con umbrales de error certificados: dado un conjunto de opciones, el modelo selecciona una respuesta y proporciona una calibración que permite automatizar un porcentaje de decisiones con garantías de error (por ejemplo, 1% o 5%). Es relevante porque combina generación de texto con un mecanismo de decisión calibrado, algo poco habitual en modelos de este tamaño.
+La relevancia de esta ficha es doble. Por un lado, documenta un modelo de decision con 7.463.013.376 parametros y licencia Apache 2.0, que admite calibracion para automatizar decisiones con objetivos de error del 1 % y del 5 %. Por otro, y de forma critica, el propio autor marca este port como **experimental y no recomendado**: el modelo original lee el estado en dos direcciones (bidireccional) y el modo MLX del motor solo lo lee en una direccion (izquierda a derecha), lo que degrada la precision de forma medible.
 
-Con 7.463.013.376 parámetros y un repositorio de 8.6 GB, el modelo está pensado para Apple Silicon. El autor lo marca explícitamente como experimental y no recomendado, ya que la lectura unidireccional reduce la precisión respecto al modelo original servido de forma bidireccional. La licencia es Apache 2.0.
+El contexto de esta publicacion es una preview de noviembre de 2026, con solo 83 descargas y sin likes, orientada a evaluacion temprana. El modelo es solo texto: los codificadores de imagen y audio del modelo original no estan incluidos en esta carpeta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 E4B) con lectura de estado bidireccional en el modelo base; unidireccional en este port |
+| Arquitectura | Transformer (base Gemma 4 E4B) con cabecera de decisiones tipadas |
 | Parametros totales | 7.463.013.376 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX) |
+| Tipos de cuantizacion | 8 bits (MLX) |
 | Idiomas soportados | pl, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX, 8 bits) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Gemma 4 E4B, un transformer de aproximadamente 7.460 millones de parámetros. La innovación principal del modelo base es la lectura bidireccional del estado: antes de emitir una respuesta, el modelo procesa el estado en ambas direcciones, lo que mejora la precisión en tareas de decisión. Este port a MLX, sin embargo, solo realiza una lectura unidireccional (de izquierda a derecha), lo que según el autor lo convierte efectivamente en un modelo más débil con los mismos pesos.
+El modelo se apoya en una base Gemma 4 E4B (aproximadamente 7,46 mil millones de parametros) sobre la que se anade una capa de decisiones tipadas. La innovacion central no esta en la arquitectura del transformer, sino en el paradigma de inferencia: el modelo original lee el estado de entrada en dos direcciones antes de responder, lo que le permite contrastar opciones y producir una decision calibrada. Esta lectura bidireccional es la que sostiene los umbrales de error certificados del modelo principal.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo está especializado en decisiones tipadas (typed-decisions) y calibración, con conjuntos de calibración específicos (CALIBRATION.mlx.json) ajustados para la lectura unidireccional de este port. El modelo base incluye codificadores de imagen y audio, pero este port es solo texto: los codificadores no están incluidos en la carpeta.
+El port MLX, en cambio, solo puede leer en una direccion (izquierda a derecha) porque el modo MLX del motor basal aun no implementa la lectura bidireccional. Segun el autor, la perdida de rendimiento proviene de esa lectura unidireccional, no de la cuantizacion: el port en 8 bits coincide con la lectura unidireccional en bf16 en el 98,9 % de las decisiones sobre 4.280 casos de test. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en polaco e inglés.
-- Toma de decisiones con tipado (typed-decisions): selección entre opciones con formato estructurado.
-- Clasificación con calibración: proporciona umbrales de error certificados para automatizar decisiones.
-- Decisiones con certificación de error: solo las preguntas de tipo `choice` obtienen un umbral certificado del 1%.
-- Capacidades multilingües limitadas a polaco e inglés.
-- No incluye visión ni audio en este port (solo texto).
-- No se menciona soporte de tool calling ni function calling.
-- No se menciona soporte de agentes ni razonamiento multi-paso.
+- Toma de decisiones tipadas: seleccion entre opciones con calibracion y umbrales de error certificados (1 % y 5 %).
+- Clasificacion de documentos y textos en polaco e ingles.
+- Calibracion especifica por port (`CALIBRATION.mlx.json`), ajustada sobre la lectura unidireccional.
+- Automatizacion parcial: con la calibracion de este port, el 13,9 % de las decisiones se resuelven de forma automatica al objetivo de error del 1 % (sin errores observados) y el 51,0 % al objetivo del 5 % (4,53 % de error observado).
+- Solo texto: sin vision ni audio en esta carpeta.
+- Generacion de texto conversacional segun el pipeline declarado (`text-generation`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Automatización de decisiones con garantía de error: el modelo permite decidir automáticamente un 13,9% de las decisiones con un objetivo de error del 1% (sin errores observados) y un 51,0% con un objetivo del 5% (4,53% de error observado), usando la calibración incluida. Adecuado para flujos donde se requiere certificar la tasa de error.
-- Clasificación de documentos en polaco: con una precisión de 0,953 en el conjunto PL-Real (300 documentos reales polacos), el modelo puede clasificar documentos reales con alta fiabilidad en lectura unidireccional.
-- Moderación o triaje de contenido en inglés: con una precisión de 0,669 en el corpus EN y 0,762 en el panel externo EN, puede usarse para tareas de clasificación binaria o multietiqueta donde se tolere cierta tasa de error.
-- Sistemas de recomendación con opciones discretas: el modelo selecciona entre opciones predefinidas con formato tipado, útil para asistentes que deben elegir entre acciones o productos.
-- Evaluación de exámenes o preguntas de conocimiento en polaco: con una precisión de 0,758 en el conjunto PL general (conocimiento, exámenes, lectura), puede emplearse para responder preguntas de opción múltiple.
-- Despliegue en Apple Silicon para prototipado: al estar en formato MLX 8-bit, puede ejecutarse en un Mac con M4 Pro (24 GB) usando el motor basal en modo MLX, adecuado para pruebas locales y desarrollo.
-- Filtrado de decisiones en pipelines de datos: dado que el 98,9% de las respuestas coinciden con la lectura unidireccional en bf16, puede usarse como aproximación rápida en entornos Apple antes de validar con el modelo original.
+- Triaje de tickets de soporte en polaco: el modelo puede clasificar y priorizar incidencias eligiendo entre categorias predefinidas, con la ventaja de que la calibracion permite fijar un objetivo de error del 5 % y automatizar la mitad de los casos sin revision humana.
+- Moderacion de contenido en ingles y polaco: clasificacion binaria o multiclase de textos con umbral de error controlado, adecuada para prefiltrar antes de la revision manual.
+- Enrutamiento de documentos en flujos administrativos: dado un documento en polaco, decidir a que departamento o cola corresponde, aprovechando el rendimiento de 0,953 en el conjunto PL-Real de documentos reales.
+- Validacion de formularios y respuestas: comprobar si una respuesta cumple criterios definidos y emitir una decision tipada con calibracion, util en pipelines de calidad de datos.
+- Clasificacion de intenciones en asistentes conversacionales: elegir entre un conjunto cerrado de intenciones en ingles y polaco, con la ventaja de que el modelo es pequeno (7,46 B) y cabe en un Mac de 24 GB.
+- Evaluacion automatica de examenes y pruebas de conocimiento: el modelo muestra 0,758 en pruebas generales de conocimiento en polaco, lo que permite usarlo como clasificador de respuestas correctas o incorrectas en entornos controlados.
+- Prototipado local en Apple Silicon: desarrolladores que quieran probar el paradigma de decisiones calibradas sin GPU NVIDIA, aceptando la perdida de precision documentada.
 
 ## Benchmarks y rendimiento
 
-Los datos proporcionados comparan la lectura bidireccional (modelo original) con la unidireccional (este port), medidas con el motor basal 2.8.0 en una NVIDIA H100 en bf16:
+Resultados del port MLX medidos en Apple M4 Pro (24 GB) sobre 4.280 decisiones de test (cada 2.a de las 8.560 del test de cobertura del modelo principal):
 
-| Benchmark | Dos vías (modelo original) | Una vía (lectura de este port) | Misma respuesta top que dos vías |
+| Lectura | Precision | Misma respuesta que dos vias (bf16) | Misma respuesta que una via (bf16) |
 |---|---|---|---|
-| PL decisions (held-out, 7.081 items) | 0,951 | 0,843 | 85,5% |
-| PL general (3.079 items) | 0,767 | 0,758 | 84,5% |
-| PL-Real (300 documentos) | 0,960 | 0,953 | 96,0% |
-| EN corpus test (1.479 items) | 0,692 | 0,669 | 83,3% |
-| EN external panel (3.842 items) | 0,811 | 0,762 | 84,5% |
+| Dos vias, motor basal, bf16 (repo principal) | 0,906 | – | 85,1 % |
+| Una via, motor basal, bf16 | 0,810 | 85,1 % | – |
+| Una via, MLX 8 bits (este port) | 0,810 | 85,0 % | 98,9 % |
 
-Medición del port MLX en Apple M4 Pro (24 GB) sobre 4.280 decisiones:
+Comparativa de benchmarks entre lectura bidireccional (repo principal) y unidireccional (lectura de este port), motor basal 2.8.0 en una NVIDIA H100:
 
-| Lectura | Precisión | Misma respuesta top que dos vías (bf16) | Misma respuesta top que una vía (bf16) |
+| Benchmark | Dos vias (repo principal) | Una via (lectura de este port) | Misma respuesta top que dos vias |
 |---|---|---|---|
-| Dos vías, motor basal, bf16 (modelo original) | 0,906 | – | 85,1% |
-| Una vía, motor basal, bf16 | 0,810 | 85,1% | – |
-| Una vía, MLX 8-bit (este port) | 0,810 | 85,0% | 98,9% |
-
-La pérdida de precisión se debe a la lectura unidireccional, no a la cuantización: el port 8-bit coincide con la lectura unidireccional en bf16 en el 98,9% de las respuestas top.
+| PL decisions (test held-out, 7.081 items) | 0,951 | 0,843 | 85,5 % |
+| PL general (conocimiento, examenes, lectura; 3.079 items) | 0,767 | 0,758 | 84,5 % |
+| PL-Real (300 documentos polacos reales) | 0,960 | 0,953 | 96,0 % |
+| EN corpus test (1.479 items) | 0,692 | 0,669 | 83,3 % |
+| EN external panel (10 tareas publicas de decision en ingles, 3.842 items) | 0,811 | 0,762 | 84,5 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8,6 GB para los pesos en 8-bit (tamaño del repositorio); el modelo original en bf16 requiere unos 16 GB.
-- GPU recomendadas: Apple Silicon (M4 Pro con 24 GB probado). Para el modelo original en bf16 se usó una NVIDIA H100.
-- Cabe en GPU de consumo: sí, en Apple Silicon con al menos 16 GB de memoria unificada; en GPUs NVIDIA consumer no se ha probado con este port MLX.
-- Opciones de despliegue: motor basal en modo MLX (`basal-serve --mode mlx`) con mlx 0.32.4 y mlx-lm 0.32.2. Para el modelo original, motor basal en modo eager con device mps (Apple Silicon) o modo fast/eager en NVIDIA.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los pesos del modelo original en bf16 ocupan aproximadamente 16 GB; el port MLX en 8 bits ocupa 8,6 GB en disco.
+- GPU recomendadas: Apple Silicon (M-series). El autor verifico el port en un Apple M4 Pro con 24 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en Mac con al menos 16-24 GB de memoria unificada. No se documenta soporte para GPU NVIDIA en este port concreto (el modo `mlx` es exclusivo de Apple Silicon).
+- Opciones de despliegue: `basal-serve --mode mlx` con el extra `mlx` del motor basal (mlx 0.32.4, mlx-lm 0.32.2, Python 3.11+). El modelo original se sirve con `basal-serve --mode eager --device mps` en Mac o `--mode fast`/`--mode eager` en NVIDIA.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión PL decisions | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| basal-omni-2.0-mini-preview-MLX (este port) | 7,46B | no disponible | 0,843 (una vía) | Apache 2.0 | MLX, Apple Silicon |
-| basal-omni-2.0-mini-preview (original) | 7,46B | no disponible | 0,951 (dos vías) | Apache 2.0 | Motor basal, bf16 |
-| basal-omni-2.0-mini-preview-GGUF | no disponible | no disponible | no disponible | Apache 2.0 | GGUF (lectura bidireccional pendiente de cambio upstream) |
+| basal-omni-2.0-mini-preview-MLX (este) | 7,46 B | no disponible | Decisiones tipadas, lectura unidireccional, MLX 8 bits | Apache 2.0 | Hugging Face, experimental |
+| basal-omni-2.0-mini-preview (repo principal) | 7,46 B | no disponible | Decisiones tipadas, lectura bidireccional, bf16 | Apache 2.0 | Hugging Face, recomendado |
+| basal-omni-2.0-mini-preview-GGUF | 7,46 B | no disponible | Decisiones tipadas, GGUF (lectura bidireccional pendiente de cambio upstream en llama.cpp) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría (decisión calibrada) en la información proporcionada.
+No se dispone de comparativas con modelos de clasificacion genericos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor marca explícitamente este port como experimental y no recomendado: la lectura unidireccional lo convierte en un modelo más débil que el original.
-- Pérdida de precisión significativa: 0,843 frente a 0,951 en PL decisions; solo coincide con el modelo original en aproximadamente el 85% de las decisiones.
-- La calibración incluida (CALIBRATION.mlx.json) está ajustada para la lectura unidireccional; la calibración del modelo original no es válida para este port.
-- Solo texto: no incluye codificadores de imagen ni audio.
-- Idiomas limitados a polaco e inglés.
-- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de alucinación: no se proporcionan datos específicos, pero es un modelo de 7,46B con capacidades generales limitadas (PL general 0,758, EN corpus 0,669).
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la degradación de rendimiento desaconsejan su uso en producción.
-- Para la lectura bidireccional exacta en Mac, se recomienda usar el repositorio principal con `basal-serve --mode eager --device mps` (más lento).
-- La lectura bidireccional en MLX está planificada para una versión futura de basal, sin fecha.
+- **No recomendado por el propio autor**: el modelo se marca explicitamente como experimental y no recomendado para produccion.
+- Perdida de precision por lectura unidireccional: la precision en decisiones PL cae de 0,951 a 0,843 y en el panel externo EN de 0,811 a 0,762.
+- La calibracion `CALIBRATION.json` del modelo principal no es valida para este port; solo sirve `CALIBRATION.mlx.json`, ajustada sobre lectura unidireccional.
+- La automatizacion con umbral de error es mucho menor que en el modelo original: 13,9 % al 1 % frente a 58,3 %, y 51,0 % al 5 % frente a 87,8 %.
+- Solo texto: sin vision ni audio.
+- Solo polaco e ingles; sin soporte multilingue adicional documentado.
+- Riesgo de alucinacion: no documentado en la informacion disponible, pero al ser un modelo de decision con opciones cerradas el riesgo se limita a elegir la opcion incorrecta.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado experimental desaconseja su uso en produccion sin validacion propia.
+- El soporte bidireccional en MLX y GGUF esta pendiente de versiones futuras del motor basal y de un cambio upstream en llama.cpp, sin fecha.
 
 ## Enlaces
 
 - Hugging Face (este port): https://huggingface.co/Remek/basal-omni-2.0-mini-preview-MLX
 - Modelo base: https://huggingface.co/Remek/basal-omni-2.0-mini-preview
-- Versión GGUF: https://huggingface.co/Remek/basal-omni-2.0-mini-preview-GGUF
-- GitHub del motor basal: https://github.com/rkinas/basal
-- Web del proyecto: https://basal.si5.pl/
+- Version GGUF: https://huggingface.co/Remek/basal-omni-2.0-mini-preview-GGUF
+- Repositorio del motor de inferencia: https://github.com/rkinas/basal
+- Sitio web del proyecto: https://basal.si5.pl/

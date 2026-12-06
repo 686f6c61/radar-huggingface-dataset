@@ -2,111 +2,89 @@
 
 ## Resumen
 
-Hodge-5.1 es un modelo de lenguaje causal ternarizado publicado por EncryptidSystems en Hugging Face. Se construye a partir de Hodge-5 como base y mezcla en su interior material procedente de gpt-oss, manteniendo la topología de la base, lo que da como resultado una profundidad de salida de 36 capas. Las capas lineales son "Hodge linear" y se cuantizan offline en formato ternario empaquetado con escalas en bfloat16.
+Hodge-5.1 es un modelo de lenguaje causal ternarizado publicado por EncryptidSystems. Se construye a partir de Hodge-5, un modelo base del mismo autor, al que se le ha aplicado una cuantización offline de las capas lineales mediante el esquema propietario "Hodge linear", con pesos almacenados en ternario empaquetado y escalas en bfloat16. Adicionalmente, el autor indica que se ha mezclado (mixed in) el modelo openai/gpt-oss-120b como fuente, aunque la topología final permanece sobre Hodge-5, con una profundidad de salida de 36 capas.
 
-El checkpoint ocupa 5,68 GB y contiene 3.338 tensores, de los cuales aproximadamente 2.100 planos de dígitos adicionales (procedentes de la mezcla) tienen escala cero en el cuerpo del modelo: no contribuyen al producto matricial pero sí ocupan memoria. La cola del modelo (capas 30-35) tiene la puerta del feed-forward prácticamente cerrada (escala en torno a 0,0003 frente a escalas de cuerpo de ~2), mientras que la atención de la cola sigue activa.
+El modelo resuelve el problema de reducir el coste de memoria y cómputo de un transformer denso mediante pesos ternarios, manteniendo las proyecciones densas originales en las capas 0-29 y reservando las capas 30-35 como "cola" (tail) con atención activa pero feed-forward prácticamente desactivado (escala de compuerta en torno a 0,0003 frente a escalas corporales cercanas a 2). El checkpoint ocupa 5,68 GB y se distribuye en un único fichero safetensors ternario.
 
-El modelo está pensado para generación de texto conversacional en inglés, con una longitud de contexto de 4.096 tokens y un vocabulario de 563.206 entradas. Es relevante por su enfoque poco habitual de cuantización ternaria offline y por la técnica de mezcla de checkpoints con planos de dígitos residuales, aunque la documentación disponible es escasa y no se han publicado benchmarks ni detalles completos de entrenamiento.
+Es relevante para quienes experimentan con cuantización extrema (ternaria), arquitecturas MoE y formatos de pesos no convencionales, y para evaluar la viabilidad de ejecutar modelos en entornos con memoria limitada mediante el runtime propietario gptrun. El contexto es de 4096 tokens y el vocabulario es inusualmente grande (563.206 entradas), con embeddings atados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con capas lineales ternarias ("Hodge linear") y mezcla de expertos almacenada en el checkpoint (128 expertos locales, 4 por token) |
-| Parametros totales | no disponible |
-| Parametros activos | 4 expertos por token en el fichero (total de parámetros no disponible) |
+| Arquitectura | Transformer causal denso con capas lineales ternarizadas (Hodge linear); incluye un gráfico de expertos cuaternario almacenado junto a la compuerta densa |
+| Parametros totales | no disponible (el autor no publica el recuento; el checkpoint ocupa 5,68 GB en ternario empaquetado) |
+| Parametros activos | no disponible (expertos locales en el fichero: 128; expertos por token: 4) |
 | Longitud de contexto | 4096 tokens |
 | Tipos de cuantizacion | Ternario empaquetado (packed ternary) con escalas en bfloat16; cuantización offline |
-| Idiomas soportados | en (inglés) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`hodge-5.1.bnz.ternary.safetensors`) |
+| Formato de pesos | safetensors ternario (`hodge-5.1.bnz.ternary.safetensors`) |
 
-Otras especificaciones declaradas en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Hidden size | 2560 |
-| Capas | 36 |
-| Intermediate size | 6912 |
-| Cabezas de atención | 20 |
-| Cabezas key-value | 5 |
-| Tamaño de cabeza | 128 |
-| Vocabulario | 563206 |
-| RoPE theta | 500000 |
-| Activación | relu2 |
-| Expertos locales en el fichero | 128 |
-| Expertos por token en el fichero | 4 |
-| Embeddings | tied |
-| BOS token id | 128000 |
-| EOS token ids | 128001, 128009 |
-| Tamaño del checkpoint | 5,68 GB |
-| Tensores en el checkpoint | 3338 |
+Otros parámetros técnicos declarados: hidden size 2560, 36 capas, intermediate size 6912, 20 cabezas de atención, 5 cabezas key-value, tamaño de cabeza 128, vocabulario 563.206, rope theta 500000, activación relu2, embeddings atados. Tokens especiales: bos 128000; eos 128001 y 128009. El checkpoint expone 3.338 tensores frente a los 1.244 de Hodge-5o.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal con 36 capas, hidden size de 2560, tamaño intermedio de 6912, 20 cabezas de atención y 5 cabezas key-value (GQA con ratio 4:1), tamaño de cabeza 128 y activación relu2. Las capas lineales son "Hodge linear" cuantizadas offline en ternario empaquetado con escalas bfloat16. El modelo incorpora además un "quaternary expert chart" almacenado junto a la puerta densa: el bloque denso `mlp.gate_proj` corresponde a la ruta relu2, y un runtime que añada el chart sobre esa puerta mezcla un segundo feed-forward en el residual. El checkpoint declara 128 expertos locales y 4 expertos por token.
+La arquitectura es un transformer causal con atención multi-cabeza (20 cabezas de consulta, 5 de clave-valor, tamaño de cabeza 128) y activación relu2 en el feed-forward. Las capas lineales se han cuantizado offline a ternario empaquetado con escalas bfloat16, siguiendo el esquema "Hodge linear". La topología se hereda de Hodge-5: las capas 0-29 conservan las proyecciones densas originales, mientras que las capas 30-35 forman una cola con atención operativa pero feed-forward desactivado por escala (compuerta en torno a 0,0003). La capa 35 incorpora un plano de salida con escala 0,40 sobre una escala primaria de 0,14.
 
-La construcción del modelo se basa en una mezcla de checkpoints: la topología procede de Hodge-5 y se le incorpora material de gpt-oss. Las capas 0-29 conservan las proyecciones densas de Hodge-5; la mezcla almacenó el material sobrante como planos de dígitos adicionales (unos 2.100 planos presentes en este fichero y ausentes en Hodge-5o), con escala cero en el cuerpo, por lo que no afectan al producto matricial pero sí consumen memoria. En la cola (capas 30-35), la escala de la puerta del feed-forward es de aproximadamente 0,0003 frente a ~2 en el cuerpo, lo que desactiva de facto ese feed-forward, mientras que la atención de la cola sigue operando. La capa 35 incluye un plano de salida con escala 0,40 sobre una escala primaria de 0,14, ausente en Hodge-5o; la cabeza lee el residual después de ese plano.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El autor declara que el modelo mezcla como fuente openai/gpt-oss-120b sobre la base Hodge-5, y que el proceso de mezcla almacenó el remanente como planos de dígitos adicionales: unos 2.100 de esos planos están presentes en este fichero y no en Hodge-5o; en el cuerpo su escala es 0, por lo que no contribuyen al producto matricial pero sí ocupan memoria. El checkpoint también almacena un gráfico de expertos cuaternario junto a la compuerta densa `mlp.gate_proj` (ruta relu2); un runtime que añada ese gráfico sobre la compuerta mezclaría un segundo feed-forward en el residual. No se publican datos sobre volumen de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto causal y conversacional en inglés.
-- Formato de chat por turnos: cada turno es una línea de rol cerrada por `<|eot_id|>`, y la generación comienza en `Assistant: `.
-- Muestreo configurado por defecto con temperatura 0,6 y top-p 0,9, con límite de longitud de 4096.
-- Soporte de vocabulario amplio (563.206 entradas).
-- Capacidad de mezcla de expertos almacenada en el checkpoint (128 expertos locales, 4 por token), sujeta a que el runtime implemente el chart de expertos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto causal en inglés, con formato conversacional basado en líneas de rol cerradas por el token de fin de turno y arranque de generación en "Assistant: ".
+- Razonamiento y respuesta multi-turno dentro de la ventana de 4096 tokens.
+- Soporte de arquitectura con expertos (128 expertos locales, 4 por token) almacenados en el fichero, aunque su activación depende del runtime.
+- Capacidad multilingüe limitada al inglés según la model card.
+- No se declaran capacidades de visión, audio, tool calling ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Generación de texto conversacional en inglés: el modelo está entrenado y formateado para diálogo por turnos con el esquema `User:` / `Assistant:` y cierre con `<|eot_id|>`, por lo que puede usarse como base para asistentes de chat en inglés con contextos de hasta 4.096 tokens.
-- Experimentación con cuantización ternaria: al ser un checkpoint ternario empaquetado con escalas bfloat16, resulta útil para investigar técnicas de compresión extrema y su impacto en la calidad de generación, comparándolo con su base Hodge-5.
-- Investigación sobre mezcla de checkpoints: los planos de dígitos residuales y la cola con feed-forward desactivado lo convierten en un caso de estudio para analizar cómo se comporta un modelo cuando parte de sus pesos tiene escala cero o casi cero.
-- Prototipado de runtimes alternativos: la model card especifica que `gptrun` lee 3.338 tensores y carga el safetensors junto a `config.json` y `tokenizer.json`, lo que permite probar implementaciones de inferencia compatibles con pesos ternarios.
-- Evaluación de modelos pequeños en hardware modesto: con un checkpoint de 5,68 GB y 36 capas, es viable ejecutarlo en GPUs de consumo para pruebas de generación de texto en inglés, siempre que el runtime soporte el formato ternario.
-- Docencia y divulgación: sirve para ilustrar conceptos de cuantización offline, GQA (20 cabezas de atención y 5 key-value) y activación relu2 en un modelo de tamaño contenido.
+- Experimentación con cuantización ternaria: el modelo sirve como banco de pruebas para medir la degradación de calidad al pasar capas lineales a ternario empaquetado con escalas bfloat16, comparando contra la base Hodge-5.
+- Investigación en formatos de pesos no convencionales: permite estudiar cómo afectan los planos de dígitos con escala 0 al consumo de memoria (5,68 GB frente a 4,06 GB de Hodge-5o) y al rendimiento del runtime.
+- Evaluación de runtimes propietarios: útil para validar gptrun y su lectura de 3.338 tensores, así como para comparar con implementaciones alternativas que no interpreten el gráfico de expertos cuaternario.
+- Prototipado de asistentes conversacionales en inglés con contexto corto (4096 tokens), usando el formato de líneas de rol y los tokens eos declarados.
+- Estudio de arquitecturas con cola de capas desactivada: las capas 30-35 con feed-forward apagado permiten analizar el efecto de eliminar cómputo en las últimas capas sobre la calidad de generación.
+- Despliegue en entornos con memoria limitada: el tamaño del checkpoint (5,68 GB) hace viable su carga en GPUs de consumo con suficiente VRAM, siempre que el runtime soporte el formato ternario.
+- Reproducción de experimentos de mezcla de modelos: dado que el autor declara la mezcla con gpt-oss-120b, sirve para estudiar técnicas de fusión de pesos y su efecto en la topología final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 5,68 GB en disco; dado que los pesos son ternarios empaquetados con escalas bfloat16, la VRAM necesaria en inferencia será del orden del tamaño del checkpoint más el overhead de activaciones y caché KV. No se dispone de una cifra oficial.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del checkpoint (5,68 GB) sugiere que podría caber en GPUs con 8 GB o más de VRAM, pero no hay datos oficiales.
-- Opciones de despliegue: `gptrun` es el runtime indicado por el autor (`gptrun run --config hodge-5.1.bnz.yaml`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint ternario ocupa 5,68 GB en disco; la VRAM necesaria depende del runtime y de si se materializan las escalas bfloat16 y los planos de dígitos, por lo que no se puede estimar con precisión a partir de los datos publicados.
+- GPU recomendadas: no disponible. El tamaño del checkpoint sugiere que podría cargarse en GPUs de consumo con 8-12 GB de VRAM, pero el autor no confirma requisitos.
+- Cabe en consumer GPU: probablemente en GPUs con al menos 8 GB de VRAM, condicionado al soporte del formato ternario por parte del runtime; no confirmado por el autor.
+- Opciones de despliegue: el autor indica exclusivamente gptrun (`gptrun run --config hodge-5.1.bnz.yaml`), que carga el safetensors ternario junto a `config.json` y `tokenizer.json`. No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hodge-5.1 | no disponible (checkpoint de 5,68 GB) | 4096 | Ternario empaquetado, escalas bfloat16 | no disponible | Hugging Face (EncryptidSystems/hodge-5.1) |
-| Hodge-5o | no disponible (checkpoint de 4,06 GB, 1244 tensores) | no disponible | Ternario (según referencia de la model card) | no disponible | Referenciado en la model card de Hodge-5.1 |
-| Hodge-5 | no disponible | no disponible | no disponible | no disponible | Base del modelo según la model card |
+| Hodge-5.1 | no disponible | 4096 | Ternario empaquetado | no disponible | Hugging Face (76 descargas) |
+| Hodge-5o | no disponible | no disponible | Ternario (4,06 GB, 1.244 tensores) | no disponible | Hugging Face (mismo autor) |
+| Hodge-5 | no disponible | no disponible | Denso (base) | no disponible | Hugging Face (mismo autor) |
+| openai/gpt-oss-120b | 120.000 M (aproximado, MoE) | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face (OpenAI) |
 
-No se dispone de datos de rendimiento ni de benchmarks para establecer una comparación cuantitativa con alternativas de la misma categoría.
+La comparación con modelos de la misma categoría (ternarios o de cuantización extrema) no está disponible en la información proporcionada. Los datos de Hodge-5o y Hodge-5 se limitan a lo que menciona la model card de Hodge-5.1.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo solo declara soporte para inglés; no se garantiza un comportamiento correcto en otros idiomas.
-- Contexto limitado a 4.096 tokens, inferior al de muchos modelos actuales.
-- Riesgo de alucinación: no evaluado ni documentado por el autor.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial; conviene contactar con el autor antes de usarlo en producción.
-- El checkpoint contiene unos 2.100 planos de dígitos con escala cero en el cuerpo que no contribuyen al producto matricial pero ocupan memoria, lo que reduce la eficiencia respecto a Hodge-5o (4,06 GB y 1.244 tensores).
-- La cola del modelo (capas 30-35) tiene el feed-forward prácticamente desactivado (escala ~0,0003), lo que puede afectar a la calidad de las representaciones en esas capas.
-- El uso del chart de expertos requiere un runtime que lo implemente; un runtime que lo añada sobre la puerta densa mezcla un segundo feed-forward en el residual, con efectos no documentados.
-- No hay información sobre el proceso de entrenamiento, datos utilizados ni alineación, lo que dificulta evaluar su fiabilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de repo de 0,0 GB pese a que la model card menciona un checkpoint de 5,68 GB; conviene verificar la integridad de los ficheros antes de usarlo.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier despliegue en producción.
+- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está verificado.
+- Contexto limitado a 4096 tokens, insuficiente para muchas tareas de documentación larga o agentes con memoria extensa.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual del modelo.
+- Sesgos: no se documentan sesgos conocidos ni proceso de alineación (RLHF/DPO) en la información disponible.
+- Dependencia de un runtime propietario: el modelo requiere gptrun y un formato ternario específico; no hay evidencia de soporte en ecosistemas estándar como transformers, vLLM o llama.cpp.
+- Ambigüedad en la arquitectura: la presencia de un gráfico de expertos cuaternario junto a la compuerta densa puede provocar comportamientos distintos según el runtime, incluyendo la mezcla de un segundo feed-forward en el residual si no se interpreta correctamente.
+- Planos de dígitos con escala 0: unos 2.100 planos ocupan memoria sin contribuir al cómputo, lo que infla el checkpoint (5,68 GB frente a 4,06 GB de Hodge-5o) sin beneficio funcional aparente.
+- Cola con feed-forward desactivado: las capas 30-35 tienen la compuerta a escala 0,0003, lo que reduce la capacidad efectiva del modelo en las últimas capas; el impacto en calidad no está documentado.
+- Trazabilidad limitada: el autor no publica recuento de parámetros, datos de entrenamiento ni evaluación, lo que dificulta la reproducibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EncryptidSystems/hodge-5.1
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/EncryptidSystems/hodge-5.1
+- Modelo base Hodge-5: https://huggingface.co/EncryptidSystems/Hodge-5
+- Modelo fuente de la mezcla: https://huggingface.co/openai/gpt-oss-120b

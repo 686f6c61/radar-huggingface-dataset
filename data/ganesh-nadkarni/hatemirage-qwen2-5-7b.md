@@ -2,96 +2,105 @@
 
 ## Resumen
 
-hatemirage-Qwen2.5-7B es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base Qwen/Qwen2.5-7B-Instruct, desarrollado por Ganesh-Nadkarni. Su propósito es generar las tres anotaciones requeridas en la tarea compartida HateMirage del congreso ICON 2026 para comentarios de "Faux Hate" (discurso de odio impulsado por narrativas falsas o desmentidas), en inglés y en texto code-mixed hindi-inglés. Las tres anotaciones son Target (contra quién se dirige el comentario), Intent (el motivo detrás del comentario) e Implication (su probable consecuencia social).
+HateMirage-Qwen2.5-7B es un adaptador LoRA entrenado con QLoRA sobre Qwen/Qwen2.5-7B-Instruct, desarrollado por Ganesh-Nadkarni para la tarea compartida HateMirage de ICON 2026. El modelo genera tres anotaciones estructuradas sobre comentarios de odio basados en narrativas falsas o desmentidas (faux hate) en ingles y texto code-mixed hindi-ingles: el objetivo del comentario (Target), el motivo subyacente (Intent) y su posible consecuencia social (Implication). Un unico adaptador cubre los tres campos, seleccionados mediante la instruccion del prompt.
 
-El adaptador no es un modelo completo: el repositorio contiene únicamente los pesos LoRA (aproximadamente 173 MB), que deben cargarse sobre Qwen2.5-7B-Instruct. Un solo adaptador sirve para los tres campos, seleccionando cuál generar mediante la instrucción incluida en el prompt. El modelo base Qwen2.5-7B-Instruct es un transformer denso de 7.600 millones de parámetros con 32.768 tokens de contexto, entrenado por Alibaba Qwen.
+El repositorio contiene unicamente los pesos del adaptador (unos 173 MB), no el modelo base. Se trata de un modelo de comparacion: fue entrenado con exactamente la misma receta que el adaptador Mistral-7B del mismo autor y obtuvo puntuaciones inferiores en todos los campos sobre el split de validacion local, por lo que no se uso para el envio final a la competicion. Su interes es, por tanto, como referencia metodologica y como artefacto reproducible para investigacion sobre deteccion de discurso de odio en contextos multilingues y code-mixed.
 
-Es relevante ahora porque aborda una subtarea específica y poco cubierta: la explicación estructurada del discurso de odio basado en desinformación en entornos multilingües y code-mixed, un fenómeno creciente en plataformas como YouTube. Su licencia Apache 2.0 y su reducido tamaño de adaptador lo hacen fácil de desplegar para investigación.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-7B-Instruct y su ventana de contexto, aunque el entrenamiento se realizo con una longitud maxima de 768 tokens. La licencia Apache 2.0 permite uso comercial, si bien el modelo esta disenado especificamente para anotacion de faux hate y no como un asistente generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (QLoRA) sobre transformer denso Qwen2.5-7B-Instruct |
-| Parámetros totales | No disponible (adaptador LoRA; base de 7.600 millones) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-7B-Instruct); entrenamiento con longitud máxima de 768 tokens |
-| Tipos de cuantización | Base cargada en 4-bit NF4 con doble cuantización (bitsandbytes); adaptador en safetensors |
-| Idiomas soportados | Inglés (en) e hindi-inglés code-mixed (hi) |
+| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA sobre Qwen2.5-7B-Instruct |
+| Parametros totales | 7.655.986.688 (modelo base); 40.370.176 entrenables en el adaptador (0,53 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; entrenamiento con maximo de 768 tokens |
+| Tipos de cuantizacion | Base cargado en 4-bit NF4 con doble cuantizacion (BitsAndBytes); adaptador en safetensors |
+| Idiomas soportados | Ingles (en) e hindi-ingles code-mixed (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el modelo base se descarga aparte |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso. El entrenamiento empleó QLoRA: el modelo base permaneció congelado en 4-bit NF4 con doble cuantización, y se entrenaron matrices LoRA con r = 16, alpha = 32 y dropout de 0,05 sobre los módulos `down_proj`, `gate_proj`, `k_proj`, `o_proj`, `q_proj`, `up_proj` y `v_proj`. La pérdida se calculó únicamente sobre los tokens de respuesta (tokens de prompt enmascarados), con longitud máxima de 768 tokens.
+El adaptador se aplica sobre Qwen2.5-7B-Instruct, un transformer decoder-only denso de 7.656 millones de parametros. La tecnica de ajuste es QLoRA: el modelo base permanece congelado en 4-bit NF4 con doble cuantizacion y se entrenan modulos LoRA con r = 16, alpha = 32 y dropout de 0,05 sobre las proyecciones down_proj, gate_proj, k_proj, o_proj, q_proj, up_proj y v_proj. El entrenamiento uso el split etiquetado de HateMirage: de las 3.162 filas totales, 316 (10 %, semilla 42) se reservaron para validacion y las 2.846 restantes generaron 8.538 ejemplos de entrenamiento (hasta uno por campo y comentario). La perdida se calculo unicamente sobre los tokens de respuesta, con los tokens del prompt enmascarados y longitud maxima de 768 tokens.
 
-Los datos provienen del split de entrenamiento etiquetado de HateMirage: se reservó un 10 % de las filas (316 comentarios, semilla 42) y los 2.846 comentarios restantes generaron 8.538 ejemplos de entrenamiento (hasta uno por campo y comentario). La optimización consistió en 1 época (534 pasos), batch por dispositivo de 2 con 8 pasos de acumulación de gradiente (batch efectivo de 16), tasa de aprendizaje de 2e-4 con decaimiento lineal, AdamW 8-bit paginado, fp16 y checkpointing de gradientes. Todo el entrenamiento se ejecutó en una única GPU de Google Colab en aproximadamente 1 hora y 42 minutos.
+La optimizacion consistio en 1 epoca (534 pasos), batch por dispositivo de 2 con 8 pasos de acumulacion (batch efectivo 16), tasa de aprendizaje 2e-4 con decaimiento lineal, AdamW 8-bit paginado, fp16 y gradient checkpointing. Todo el entrenamiento se ejecuto en una sola GPU de Google Colab en aproximadamente 2 horas y 2 minutos. El formato de prompt es fijo (introduccion mas instruccion por campo mas el comentario) y el autor advierte que anadir ejemplos few-shot o contexto recuperado degrada las puntuaciones. Cargar el adaptador sobre un modelo base distinto no produce error pero genera texto degenerado.
 
 ## Capacidades
 
-- Generación de la anotación Target: identifica la entidad o entidades contra las que se dirige un comentario de Faux Hate, separando múltiples objetivos por comas.
-- Generación de la anotación Intent: describe en una frase concisa el motivo o propósito detrás del comentario.
-- Generación de la anotación Implication: describe en una frase la posible consecuencia social del comentario.
-- Un único adaptador cubre los tres campos, seleccionando el campo mediante la instrucción del prompt.
-- Procesamiento de texto en inglés y en hindi-inglés code-mixed.
-- Generación determinista configurable (el ejemplo de la model card usa `do_sample=False`).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido de forma específica; son capacidades del modelo base, no del adaptador.
+- Generacion de anotaciones estructuradas de faux hate: extraccion del Target (entidad o entidades objetivo, separadas por comas si hay varias), descripcion del Intent en una frase y de la Implication en una frase.
+- Procesamiento de texto code-mixed hindi-ingles, habitual en redes sociales de la India.
+- Un unico adaptador conmutable entre los tres campos mediante la instruccion del prompt, sin necesidad de pesos separados.
+- Generacion determinista configurable (do_sample=False en el ejemplo de la model card) para anotacion reproducible.
+- Capacidades heredadas del modelo base Qwen2.5-7B-Instruct (generacion de texto, conversacion, instrucciones), aunque el ajuste LoRA las especializa hacia la tarea de anotacion.
+- No se documenta soporte de tool calling, agentes, vision ni modo de razonamiento extendido en el adaptador.
 
 ## Casos de uso
 
-- Investigación en explicabilidad del discurso de odio: el adaptador permite obtener, para un comentario dado, una descomposición estructurada en objetivo, intención e implicación, útil para estudiar cómo se articula el odio basado en narrativas falsas.
-- Participación en la tarea compartida HateMirage (ICON 2026): genera directamente las tres anotaciones evaluadas por la competición con el formato de prompt exacto esperado.
-- Análisis de comentarios en YouTube en hindi-inglés: el modelo fue entrenado sobre comentarios code-mixed de esta plataforma, por lo que es adecuado para corpus con esa mezcla lingüística.
-- Estudio de narrativas desmentidas: permite identificar a qué colectivos se dirige el odio asociado a bulos o desinformación, apoyando análisis de campañas de desinformación.
-- Generación de datos anotados para aumentar corpus: puede producir anotaciones preliminares que revisar humanamente para ampliar conjuntos de datos de investigación sobre Faux Hate.
-- Evaluación comparativa de modelos de moderación explicable: sirve como línea base especializada frente a la que comparar otros enfoques de anotación estructurada de discurso de odio.
-- Docencia y formación en PLN: por su reducido tamaño de adaptador y su entrenamiento en una sola GPU de Colab, es un ejemplo práctico de ajuste fino con QLoRA para tareas de clasificación generativa.
+- Moderacion de contenido en plataformas: el modelo puede anotar comentarios sospechosos de odio basado en narrativas falsas con el objetivo, el motivo y la consecuencia social, facilitando la revision humana priorizada por gravedad.
+- Investigacion en ciencias sociales y comunicacion: permite anotar a escala corpus de comentarios sobre desinformacion y discurso de odio, generando variables estructuradas (Target, Intent, Implication) para analisis cuantitativo.
+- Monitorizacion de campanas de desinformacion: al identificar el objetivo y la narrativa implicita, ayuda a detectar patrones coordinados de faux hate dirigidos a grupos concretos.
+- Sistemas de alerta temprana en redes sociales en hindi-ingles: su soporte de code-mixed lo hace adecuado para moderar comunidades donde el ingles y el hindi se mezclan, un escenario poco cubierto por modelos genericos.
+- Anotacion asistida en proyectos de etiquetado: como preanotador que reduce el coste de anotacion humana en tareas de tres campos, con revision posterior por anotadores.
+- Reproducibilidad de la tarea compartida ICON 2026: sirve como linea base publica y comparativa frente al adaptador Mistral-7B del mismo autor para quienes quieran replicar o mejorar los resultados.
+- Filtrado previo en pipelines de datasets: descartar o marcar comentarios de odio con narrativas falsas antes de usarlos en entrenamiento de otros modelos.
 
 ## Benchmarks y rendimiento
 
-Puntuaciones oficiales del conjunto de test de la ejecución principal (media de similitud Sentence-BERT y ROUGE-L F1, según la definición de la tarea compartida):
+Resultados sobre el split de validacion local (316 comentarios nunca usados en entrenamiento). La metrica de la tarea es la media de similitud Sentence-BERT y ROUGE-L F1; Task A corresponde a Target y Task B a la media de Intent e Implication.
 
-| Tarea | SBERT | ROUGE-L F1 | Overall |
+| Campo | SBERT | ROUGE-L F1 | Overall |
 |---|---|---|---|
-| Task A (Target) | 0,8257 | 0,7460 | 0,7859 |
-| Task B (Intent + Implication) | 0,7485 | 0,4118 | 0,5801 |
+| Target (Task A) | 0,8059 | 0,7172 | 0,7616 |
+| Intent | 0,7320 | 0,4637 | 0,5978 |
+| Implication | 0,6503 | 0,3215 | 0,4859 |
+| Task B (media de Intent e Implication) | - | - | 0,5419 |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+Resultados reportados por la plataforma de la tarea compartida sobre el conjunto de validacion con etiquetas ocultas:
+
+| Campo | SBERT | ROUGE-L F1 | Overall |
+|---|---|---|---|
+| Task A (Target) | 0,82 | 0,71 | 0,76 |
+| Task B (Intent + Implication) | - | - | No disponible |
+
+El autor indica que este adaptador obtuvo puntuaciones inferiores al adaptador Mistral-7B en todos los campos del split local, pero no se incluyen las cifras concretas de esa comparacion en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con el modelo base en 4-bit NF4 (configuración de la model card), aproximadamente 5-6 GB; en fp16, en torno a 15-16 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para la carga en 4-bit (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4090); A100 o H100 para mayor throughput o fp16.
-- Cabe en GPU de consumo: sí, en 4-bit con GPUs de 8 GB o más; en fp16 requiere GPUs de 16 GB o más (RTX 4080, RTX 4090, A100).
-- Opciones de despliegue: transformers + PEFT + bitsandbytes (configuración documentada en la model card); también es posible fusionar el adaptador con el modelo base y servir con vLLM, TGI o llama.cpp tras conversión a GGUF, aunque estas rutas no están documentadas por el autor.
-- Latencia y throughput: no disponibles. El entrenamiento completo requirió aproximadamente 1 hora y 42 minutos en una GPU de Colab.
+- VRAM estimada para inferencia: con el base en 4-bit NF4 y el adaptador en fp16, el modelo completo ocupa aproximadamente 4-5 GB de VRAM; en fp16 completo, en torno a 15-16 GB.
+- GPU recomendadas: cualquier GPU con 16 GB o mas para fp16 (RTX 4090, A100, H100); con cuantizacion 4-bit cabe en GPUs consumer de 8 GB (RTX 3060 Ti, RTX 3070, RTX 4060 Ti).
+- Cabe en GPU consumer: si, tanto en 4-bit como en fp16 en tarjetas de gama alta.
+- Opciones de despliegue: transformers con PEFT y BitsAndBytes (metodo documentado en la model card); tambien es posible fusionar el adaptador en el base y servir con vLLM, TGI o llama.cpp tras conversion a GGUF, aunque estas rutas no estan documentadas por el autor.
+- Latencia y throughput: no disponibles. El entrenamiento completo se ejecuto en una GPU de Colab en unas 2 horas y 2 minutos, dato que no informa sobre inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Metodo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hatemirage-Qwen2.5-7B (este) | Adaptador LoRA sobre base de 7,6 B | 32.768 tokens | Anotación Target/Intent/Implication de Faux Hate en inglés y hindi-inglés | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B-Instruct (base) | 7,6 B | 32.768 tokens | Asistente general, multilingüe | Apache 2.0 | Hugging Face |
-| Qwen2.5-7B | 7,6 B | 32.768 tokens | Modelo preentrenado general | Apache 2.0 | Hugging Face |
+| HateMirage-Qwen2.5-7B (este) | 7,66 B (0,53 % entrenable) | No disponible (entrenamiento a 768 tokens) | QLoRA sobre Qwen2.5-7B-Instruct | Apache 2.0 | Hugging Face, 82 descargas |
+| HateMirage-Mistral-7B-QLoRA | 7 B (aprox.) | No disponible | QLoRA sobre Mistral-7B-Instruct-v0.3 | No disponible | Hugging Face (modelo final del autor) |
+| Qwen2.5-7B-Instruct (base) | 7,66 B | 32.768 tokens (ampliable) | Transformer denso con RLHF | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos alternativos especializados en la misma tarea en la información proporcionada.
+El adaptador Mistral-7B del mismo autor supero a este modelo en todos los campos del split local segun la model card, pero no se publican las cifras exactas en la informacion disponible. No se dispone de comparaciones con otros sistemas de la tarea compartida HateMirage.
 
 ## Limitaciones y advertencias
 
-- El modelo ve un único comentario sin contexto y puede nombrar la entidad equivocada o producir un Intent que no concuerde con el Target generado.
-- Las salidas de Implication suelen recurrir a frases genéricas ("This statement could incite negative sentiment against ...") menos específicas que una explicación humana.
-- Fue entrenado sobre comentarios de YouTube en inglés y hindi-inglés sobre un conjunto limitado de temas; no se han probado otros idiomas, plataformas ni temáticas.
-- La evaluación se realizó con una sola ejecución de entrenamiento y un único split aleatorio; las diferencias pequeñas entre variantes deben tratarse como ruido.
-- Los datos de entrenamiento contienen lenguaje de odio y reflejan las decisiones de sus anotadores; el modelo puede reproducir sus sesgos.
-- No está pensado para moderación automatizada ni para tomar decisiones sobre personas o grupos; su uso previsto es exclusivamente de investigación.
-- El adaptador debe cargarse sobre Qwen2.5-7B-Instruct: cargarlo sobre otro modelo base no produce error pero genera texto degenerado.
-- Cambiar el formato de prompt (por ejemplo, añadir ejemplos few-shot o recuperación) reduce las puntuaciones según los experimentos del autor.
-- Las generaciones en la submission original se posprocesaron: Intent e Implication truncados a las dos primeras frases y cada token de Target ajustado a la cadena más cercana de las 712 vistas en entrenamiento (umbral de similitud 0,72).
+- Es un modelo de comparacion: no fue el envio final del autor y rindio por debajo del adaptador Mistral-7B en todos los campos evaluados.
+- El adaptador solo funciona correctamente sobre Qwen/Qwen2.5-7B-Instruct; cargarlo sobre otro base no da error pero produce texto degenerado.
+- El formato de prompt es estricto: anadir ejemplos few-shot o contexto recuperado degrada las puntuaciones segun los experimentos del autor.
+- Las puntuaciones dependen de un post-procesado especifico: Intent e Implication se recortan a las dos primeras frases y cada token de Target se ajusta a la cadena mas cercana entre las 712 vistas en entrenamiento (similitud de cadena con umbral 0,72). Sin ese post-procesado los resultados no son directamente comparables.
+- El campo Implication es el mas debil (ROUGE-L F1 de 0,3215), lo que refleja la dificultad de predecir consecuencias sociales y un mayor riesgo de respuestas genericas o alucinadas.
+- Cobertura linguistica limitada a ingles e hindi-ingles; no se documenta rendimiento en otras lenguas ni en variantes code-mixed distintas.
+- Entrenado con solo 2.846 comentarios y 1 epoca, lo que limita la generalizacion a dominios o plataformas distintas del corpus HateMirage.
+- Riesgo de sesgo heredado del corpus de entrenamiento y del modelo base; no se documentan evaluaciones de sesgo ni de robustez adversarial.
+- Aunque la licencia es Apache 2.0, el uso en produccion para moderacion debe acompanarse de revision humana por la sensibilidad del dominio y el riesgo de falsos positivos y negativos.
+- No se documentan resultados de benchmarks generales (MMLU, HumanEval, GSM8K) para el adaptador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ganesh-Nadkarni/hatemirage-Qwen2.5-7B
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Colección Qwen2.5: https://huggingface.co/collections/Qwen/qwen25
-- Página de Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
-- Paper referenciado (arXiv:2603.02684): https://arxiv.org/abs/2603.02684
+- Adaptador Mistral-7B complementario: https://huggingface.co/Ganesh-Nadkarni/hatemirage-mistral-7b-qlora
+- Repositorio de codigo (entrenamiento, inferencia y evaluacion): https://github.com/GANESH-NADKARNI/HATEMIRAGE-ICON-2026
+- Paper de referencia citado en los tags: arXiv:2603.02684 (referencia incluida en los metadatos del repositorio; no se dispone de URL verificada en la informacion proporcionada)

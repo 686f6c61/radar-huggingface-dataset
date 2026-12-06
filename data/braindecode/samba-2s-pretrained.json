@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 83,
+  "downloads_30d": 87,
   "trending_score": 0,
   "parameters": 391987,
   "parameters_human": "391987",
@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Braindecode",
-      "url": "http://go/v1/AQDObxn836-CawFDUAE1p7tCn5CkORuu60omtArsgxme6HbZ1XFtgD25xd8Yra4dPAx0raIiQeZovb6451pptfnOyXAN4fagEfK3ToFiBQUw_1PKzs0u007QTX8cDnfgh0LTTbZxTB2zS7RVLzE8-zkOM9jfMjazNEmZ0U1A1uIkvCavKf_ruIhYqD_MbwvJwXXvjra6Iisn6R0xBTA9T8IfJ4j51ut8hicId3dLuNtIImZRHZX4MlMgLAFPHykMAXZ3-DFtzcMNvYOK8JW8EAQ83h49HB6rw09nDQ",
-      "snippet": "If you are not redirected automatically, follow this link"
-    }
-  ]
+  "sources": []
 }

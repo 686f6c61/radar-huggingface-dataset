@@ -2,110 +2,101 @@
 
 ## Resumen
 
-Esta ficha describe una conversión de cuantización, no un modelo original. Se trata de tres archivos en formato MQ4-Lloyd (tipo de cuantización 52) generados por el usuario Raufaser a partir del checkpoint `DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU`, un modelo de la familia Qwen 3.8 con 27.000 millones de parámetros nominales según su nombre. Los archivos están pensados exclusivamente para el motor de inferencia hipfire y no son legibles por llama.cpp, lo que limita drásticamente su portabilidad.
+Este repositorio contiene tres cuantizaciones del fine-tune DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU, un modelo derivado de Qwen/Qwen3.8-27B, publicadas por el usuario Raufaser en el formato propietario MQ4G256V2Lloyd (tipo de cuantizacion 52) del motor de inferencia hipfire. No se trata de un modelo nuevo: los pesos son los del fine-tune de DavidAU y este repositorio solo cambia el formato numerico, aplicando cuantizacion de 4 bits con codebook Lloyd-Max de 16 niveles por tensor y escalas de activacion AWQ derivadas de una importance matrix especifica del checkpoint.
 
-La innovación técnica del repositorio es el códec MQ4-Lloyd: un contenedor MQ4V2 rotado con FWHT que mantiene grupos de 136 bytes, pero sustituye la rejilla uniforme de 4 bits por un codebook Lloyd-Max de 16 niveles por tensor, al mismo régimen de bits. Los archivos incorporan escalas de activación AWQ derivadas de una matriz de importancia específica del checkpoint. Según el autor, esto reduce la divergencia KL entre un 10,3 % y un 10,7 % frente a la cuantización MQ4V2 uniforme con AWQ.
+La relevancia practica es doble. Por un lado, ofrece una via para ejecutar un modelo de gran tamano en hardware AMD mediante el motor hipfire, con ficheros de entre 15 y 16,5 GB que reducen el peso del checkpoint original en BF16. Por otro, documenta de forma inusualmente detallada la metodologia de cuantizacion: la imatrix, el proceso de calibracion, las metricas de divergencia KL y los hashes de verificacion, algo poco habitual en repositorios de cuantizaciones.
 
-El interés del repositorio es, por tanto, metodológico y de nicho: documenta un pipeline de cuantización reproducible sobre hardware AMD (gfx1100, RX 7900 XTX) y publica métricas de calidad (KLD) comparables entre sí. No aporta información sobre el modelo base más allá de su nombre, y no se han publicado benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Conviene subrayar que el nombre comercial del modelo ("27B") no se corresponde con el dato real de parametros del repositorio: la informacion de safetensors indica 6.789.424 parametros, cifra que probablemente refleja un recuento parcial o de un tensor suelto y no el total del checkpoint. Los ficheros publicados, de unos 15 GB en 4 bits, son coherentes con un modelo de decenas de miles de millones de parametros, no con 6,8 millones. Esta discrepancia debe tratarse con cautela.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere Qwen 3.8; los archivos incluyen tensores `linear_attn.out_proj` y `ssm_out`, compatibles con capas de atención lineal/SSM, pero no se detalla) |
-| Parámetros totales | 27B según el nombre del checkpoint; el campo safetensors del repo indica 6.789.424 (dato inconsistente, probablemente recuento parcial de tensores) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | MQ4-Lloyd (qt 52), 4 bits con codebook Lloyd-Max de 16 niveles por tensor, escalas AWQ; tres tiers: `xt`, `base`, `pro` |
+| Arquitectura | Transformer derivado de Qwen3.8-27B, con atencion lineal (linear_attn) y componentes SSM (ssm_out); detalles completos no disponibles |
+| Parametros totales | 6.789.424 segun safetensors (dato inconsistente con el nombre "27B"); no disponible el recuento real |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | MQ4G256V2Lloyd (quant type 52), 4 bits con codebook Lloyd-Max de 16 niveles por tensor y escalas AWQ; tres tiers: base, pro y xt |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (declarada por el checkpoint origen; el autor no reclama derechos sobre los pesos) |
-| Formato de pesos | `.mq4l` (contenedor MQ4V2-Lloyd propietario de hipfire; no compatible con GGUF ni con llama.cpp) |
-
-Tamaños de archivo publicados:
-
-| Archivo | Tier | Bytes |
-|---|---|---:|
-| `...NM-DAU.mq4l` | base | 15.671.109.632 |
-| `...NM-DAU.mq4l-pro` | pro | 16.472.669.184 |
-| `...NM-DAU.mq4l-xt` | xt | 14.995.679.296 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.mq4l` (contenedor propietario de hipfire; no compatible con llama.cpp) |
+| Tamano de los ficheros | base: 15.671.109.632 bytes; pro: 16.472.669.184 bytes; xt: 14.995.679.296 bytes |
+| Motor de inferencia | hipfire (build con soporte qt 52); llama.cpp no puede leerlos |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada. El nombre del checkpoint remite a la familia Qwen 3.8 con 27B de parámetros, y la reproducción menciona tensores `ssm_out` (`linear_attn.out_proj`), lo que sugiere la presencia de capas de atención lineal o módulos híbridos, pero no se confirma la composición completa de la red, el número de capas, las dimensiones ocultas ni el esquema de atención.
+La arquitectura subyacente corresponde al checkpoint base Qwen/Qwen3.8-27B, segun la lineage declarada, sobre el que DavidAU aplico un fine-tune con el nombre TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU. La model card de este repositorio no describe la arquitectura interna del modelo original ni los datos de entrenamiento del fine-tune; solo menciona la presencia de proyecciones de atencion lineal (`linear_attn.out_proj`) y de un tensor `ssm_out`, lo que sugiere un diseno hibrido con componentes de espacio de estados, aunque no se detalla su configuracion.
 
-Lo que sí está documentado es el proceso de cuantización. Se parte de los safetensors en BF16 y de una imatrix recogida específicamente sobre este checkpoint con `llama-imatrix` de llama.cpp, sobre la rebanada congelada WT2 (128 fragmentos de 2048 tokens, 262.000 tokens en total, archivo de 27 MB). Se probó una imatrix mayor de 1,27 millones de tokens con corpus mixto y produjo peor KLD en la evaluación WT2, por lo que se descartó. La cuantización usa `hipfire-quantize` con `--format mq4v2-lloyd`, `--awq` y `--awq-fix-la-head-order`, este último para reordenar las entradas de las cabezas V de atención lineal del imatrix de llama.cpp al orden de Hugging Face. Los tres tiers difieren en qué tensores se elevan de precisión: `xt` mantiene `lm_head` en el códec base, `base` eleva `embed` y `lm_head`, y `pro` eleva además `ssm_out`.
+La innovacion tecnica documentada en este repositorio es exclusivamente la cuantizacion. El contenedor MQ4V2 con rotacion FWHT mantiene grupos de 136 bytes y sustituye la rejilla uniforme de 4 bits por un codebook Lloyd-Max de 16 niveles por tensor, al mismo regimen de bits. Los ficheros incorporan escalas de activacion AWQ calculadas a partir de una importance matrix recogida sobre este mismo checkpoint con `llama-imatrix` (262.000 tokens en 128 chunks de 2.048 tokens sobre la rebanada WT2, fichero de 27 MB). El flag `--awq-fix-la-head-order` remapea las entradas de cabezas V de atencion lineal del formato tiled de llama.cpp al orden de Hugging Face. No hay informacion sobre RLHF, DPO ni composicion del dataset del fine-tune original.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es `text-generation`.
-- Razonamiento y código: no hay información específica ni benchmarks que lo confirmen.
-- Tool calling / function calling: no disponible.
+- Generacion de texto: pipeline declarado como text-generation, uso general de conversacion y continuacion de texto.
+- Razonamiento y codigo: no hay documentacion especifica en la model card; las capacidades heredadas del fine-tune DavidAU no estan detalladas.
+- Tool calling y function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas no está poblado).
-- Modo thinking, visión o audio: no disponible.
-- La etiqueta `Heretic-Uncensored` en el nombre del checkpoint sugiere un ajuste orientado a reducir rechazos, pero no se documenta el método ni su alcance.
+- Capacidades multilingues: no disponibles; el campo de idiomas no esta relleno.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Vision o audio: no disponible.
+- Inferencia especulativa: la model card indica `--spec off` en el ejemplo de ejecucion y senala que no se incluye sidecar MTP, por lo que no hay decodificacion especulativa disponible.
 
 ## Casos de uso
 
-- Evaluación de códecs de cuantización: comparar MQ4-Lloyd frente a MQ4V2 uniforme con las mismas escalas AWQ usando las métricas KLD publicadas y la rebanada WT2, para decidir qué códec conviene en un despliegue concreto.
-- Investigación sobre cuantización con codebooks no uniformes: el repositorio documenta el pipeline completo (`hipfire-quantize`, imatrix, tiers) y permite reproducir el experimento sobre otros checkpoints.
-- Despliegue en hardware AMD con hipfire: los archivos están validados en gfx1100 (RX 7900 XTX) con HIP 7.16 / TheRock 10.1, por lo que sirven como referencia para pipelines de inferencia en GPUs AMD.
-- Pruebas de inferencia local con KV en q8: el comando de ejemplo (`hipfire serve ... --kv q8 --spec off`) permite levantar el modelo con caché de clave-valor cuantizada a 8 bits, útil para medir consumo de VRAM en un equipo concreto.
-- Selección de tier según presupuesto de memoria: los tres tamaños (14,99 GB, 15,67 GB y 16,47 GB) permiten ajustar el equilibrio calidad/memoria en una misma máquina.
-- Estudio de sensibilidad de tensores: la diferencia entre `xt`, `base` y `pro` permite analizar cuánto aporta elevar `embed`, `lm_head` y `ssm_out` a la fidelidad global del modelo cuantizado.
+- Experimentacion con cuantizacion de 4 bits en hardware AMD: el repositorio sirve para evaluar el codec MQ4-Lloyd frente a la rejilla uniforme MQ4V2 en una RX 7900 XTX (gfx1100), comparando las metricas de divergencia KL documentadas.
+- Despliegue local en GPU de consumo con 16 GB o mas de VRAM: el tier `xt` ocupa unos 15 GB y el `base` unos 15,7 GB, por lo que encajan en tarjetas de 16 GB con margen ajustado y en tarjetas de 24 GB con holgura.
+- Investigacion sobre el efecto de la imatrix y AWQ: el repositorio documenta la recoleccion de la imatrix, el descarte de una version mayor de 1,27 millones de tokens por peor KLD y los hashes de cada artefacto, lo que permite reproducir el proceso.
+- Evaluacion comparativa de motores de inferencia: util para medir el rendimiento de hipfire frente a llama.cpp en un mismo checkpoint, ya que los ficheros no son compatibles con este ultimo.
+- Generacion de texto creativo sin filtros: el nombre "Heretic-Uncensored" sugiere un fine-tune con menos restricciones de rechazo, aunque la model card no documenta el comportamiento real en ese aspecto.
+- Pruebas de robustez y evaluacion de sesgos: al tratarse de un fine-tune sin censura declarada, puede emplearse en estudios de seguridad de modelos, siempre con las cautelas de la seccion de limitaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Lo único publicado son métricas de divergencia KL frente al profesor `DavidAU.mq5v2-pro.hfq`, sobre la rebanada WT2 (24 fragmentos de 2048 tokens, 24.552 tokens puntuados), en gfx1100 con `--scoring-mode prefill --max-chunks 24 --kv-mode q8 --kv-v q8`, `HIPFIRE_GRAPH=0`, `HIPFIRE_NORMALIZE_PROMPT=0` y `HIPFIRE_IU4_PREFILL=0`:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica publicada es la divergencia KL sobre la rebanada WT2 (24 chunks de 2.048 tokens, 24.552 tokens puntuados), comparando la rejilla uniforme MQ4V2 con el codec Lloyd, ambas con AWQ:
 
-| Tier | MQ4V2 uniforme con AWQ | MQ4-Lloyd con AWQ | Reducción |
+| Tier | MQ4V2 uniforme, AWQ | MQ4-Lloyd, AWQ | Reduccion con Lloyd |
 |---|---:|---:|---:|
 | base | 0,044981 | 0,040335 | 10,3 % |
 | pro | 0,042598 | 0,038053 | 10,7 % |
 | xt | 0,051776 | 0,046369 | 10,4 % |
 
-El propio autor advierte que estas cifras son comparables entre sí, pero no con las publicadas en `hipfire-models/qwen3.8-27b`, que usan un profesor distinto.
+El profesor de referencia es `DavidAU.mq5v2-pro.hfq` y la referencia nativa top-256 es `davidau-wt2-native.kldref.bin`. La model card advierte que estas cifras son comparables entre si, pero no con las publicadas en `hipfire-models/qwen3.8-27b`, que usan otro profesor. La evaluacion se ejecuto en gfx1100 (RX 7900 XTX, HIP 7.16 / TheRock 10.1) con `HIPFIRE_GRAPH=0`, `HIPFIRE_NORMALIZE_PROMPT=0` y `HIPFIRE_IU4_PREFILL=0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los archivos pesan entre 14,99 GB (`xt`) y 16,47 GB (`pro`); hay que sumar la caché KV (el ejemplo usa `--kv q8`) y el overhead del runtime, por lo que en la práctica se necesita bastante más que el tamaño del archivo.
-- GPU validadas: AMD RX 7900 XTX (gfx1100) con HIP 7.16 / TheRock 10.1, según la documentación de reproducción y evaluación.
-- GPU NVIDIA: no hay datos publicados de funcionamiento en A100, H100 o RTX 4090 para estos archivos; el imatrix se recogió en una RTX 4090, pero la inferencia documentada es en AMD.
-- ¿Cabe en GPU de consumo? Los tamaños de archivo son compatibles con GPUs de 24 GB, pero no se confirma el consumo real con caché KV incluida.
-- Opciones de despliegue: exclusivamente hipfire (build con soporte de qt 52). llama.cpp no puede leer estos archivos. No hay conversión a GGUF ni a safetensors publicada en este repo.
-- Latencia y throughput: no disponibles.
-- No se incluye sidecar MTP; el ejemplo de ejecución desactiva la decodificación especulativa (`--spec off`).
+- VRAM estimada: entre 15 y 16,5 GB solo para los pesos, segun el tier; hay que anadir la cache KV (configurada como q8/q8 en la evaluacion) y el overhead del runtime.
+- GPU recomendadas: AMD gfx1100 (RX 7900 XTX) es la plataforma validada en la model card. No se documenta soporte para NVIDIA ni para otras arquitecturas.
+- GPU de consumo: si, cabe en tarjetas de 16 GB de VRAM de forma ajustada y en tarjetas de 24 GB con margen; requiere una build de hipfire con soporte qt 52.
+- Opciones de despliegue: exclusivamente hipfire (`hipfire serve <fichero> --kv q8 --spec off`). No es compatible con llama.cpp, vLLM, TGI, Ollama ni otros runners.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (MQ4-Lloyd, tier base) | 27B (según nombre) | no disponible | `.mq4l` (solo hipfire) | Apache-2.0 | 3 archivos, 47,2 GB de repo |
-| Checkpoint origen `DavidAU/Qwen3.8-27B-...-NM-DAU` | 27B (según nombre) | no disponible | safetensors / GGUF según el autor | Apache-2.0 | Hugging Face |
-| `DavidAU.mq5v2-pro.hfq` (profesor de la evaluación) | 27B (según nombre) | no disponible | `.hfq` (hipfire) | no disponible | usado como referencia interna |
-| Familia Qwen 3.8 estándar | no disponible | no disponible | safetensors, GGUF | no disponible | Hugging Face |
+| Este repositorio (MQ4-Lloyd) | no disponible (nombre "27B") | no disponible | `.mq4l` (hipfire) | Apache-2.0 | 88 descargas, 0 likes |
+| DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU | no disponible | no disponible | safetensors / GGUF | Apache-2.0 | checkpoint de origen |
+| Qwen/Qwen3.8-27B | no disponible | no disponible | safetensors | no disponible | modelo base de la lineage |
 
-No se dispone de datos suficientes para comparar rendimiento (benchmarks) con alternativas de la misma categoría.
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada. La diferencia practica principal es el formato: los dos primeros son cuantizaciones o fine-tunes sobre el tercero, y este repositorio es el unico que exige el motor hipfire.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: los archivos solo se cargan en hipfire con soporte de qt 52; llama.cpp, vLLM, TGI, Ollama y transformers no pueden leerlos.
-- Inconsistencia en el recuento de parámetros: el nombre indica 27B, pero el campo safetensors del repo marca 6.789.424; conviene verificar el checkpoint origen antes de asumir cualquier cifra.
-- Sin benchmarks de capacidad: no hay MMLU, HumanEval ni GSM8K publicados, por lo que no se puede evaluar la calidad real del modelo base a partir de este repo.
-- Métricas KLD no comparables con las publicadas en `hipfire-models/qwen3.8-27b`: usan un profesor distinto, según advierte el autor.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Idiomas: el campo de idiomas no está poblado; no se puede confirmar cobertura multilingüe.
-- La etiqueta `Heretic-Uncensored` implica un ajuste orientado a reducir rechazos; no se documenta el método, el alcance ni los riesgos asociados, y puede ser inadecuado para aplicaciones en producción con requisitos de moderación.
-- Licencia: Apache-2.0 declarada por el checkpoint origen; el autor de la conversión no reclama derechos sobre los pesos, pero la licencia del modelo base debería verificarse en su propia model card.
-- Repo de 47,2 GB con tres variantes del mismo modelo; el espacio en disco es considerable para un único checkpoint.
-- Sin sidecar MTP: no hay decodificación especulativa disponible en esta publicación.
-- Fecha de creación del repo: 19 de noviembre de 2026; sin descargas ni likes en el momento de la consulta.
+- Incompatibilidad de formato: los ficheros `.mq4l` solo se cargan en hipfire con soporte qt 52; llama.cpp y el resto de runners habituales no pueden leerlos.
+- Dependencia de plataforma: la validacion documentada es exclusivamente sobre AMD gfx1100; no hay evidencia de funcionamiento en NVIDIA u otras GPU.
+- Discrepancia en el recuento de parametros: safetensors declara 6.789.424 parametros frente al "27B" del nombre y a los ~15 GB de los ficheros; conviene verificar el checkpoint antes de dimensionar el despliegue.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados; el sufijo "Heretic-Uncensored" indica un fine-tune con menos rechazos, lo que aumenta el riesgo de contenido inapropiado o danino en produccion.
+- Idiomas: no declarados; no se puede garantizar cobertura multilingue.
+- Licencia: Apache-2.0 declarada por el checkpoint de origen, pero el repositorio no reclama derechos sobre los pesos; el uso comercial queda sujeto a la licencia del modelo base y del fine-tune, que no se detallan aqui.
+- Sin decodificacion especulativa: no se incluye sidecar MTP y el ejemplo de ejecucion desactiva `--spec`.
+- Repositorio con muy poca adopcion (88 descargas, 0 likes) y sin publicacion de benchmarks de tareas, por lo que la calidad real del fine-tune no esta validada de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Raufaser/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-hipfire-MQ4L
-- Checkpoint origen: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
-- Repositorio hipfire: https://github.com/warpfront/hipfire
-- PRIOR-ART de hipfire: https://github.com/warpfront/hipfire/blob/master/PRIOR-ART.md
-- PR que añade MQ4-Lloyd: https://github.com/warpfront/hipfire/pull/768
-- PR de la ruta Lloyd para gfx1100: https://github.com/warpfront/hipfire/pull/1029
+- Repositorio en Hugging Face: https://huggingface.co/Raufaser/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-hipfire-MQ4L
+- Modelo base del que se cuantiza: https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio de hipfire: https://github.com/warpfront/hipfire
+- Documento de prior art de hipfire: https://github.com/warpfront/hipfire/blob/master/PRIOR-ART.md
+- Pull request de MQ4-Lloyd: https://github.com/warpfront/hipfire/pull/768
+- Pull request de la ruta Lloyd para gfx1100: https://github.com/warpfront/hipfire/pull/1029

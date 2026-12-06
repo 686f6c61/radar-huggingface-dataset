@@ -54,39 +54,39 @@
   "benchmarks": [
     {
       "task": "Document OCR, with the n-gram language model",
-      "dataset": "OmniParseBench",
+      "dataset": "OmniParseBench 1.8",
       "metric": "Headline (mean of text, tables and layout), n-gram mode",
-      "value": 55.1
+      "value": 63.7
     },
     {
       "task": "Document OCR, with the n-gram language model",
-      "dataset": "OmniParseBench",
+      "dataset": "OmniParseBench 1.8",
       "metric": "Text tests passed (%), n-gram mode",
-      "value": 31.2
+      "value": 40.8
     },
     {
       "task": "Document OCR, with the n-gram language model",
-      "dataset": "OmniParseBench",
+      "dataset": "OmniParseBench 1.8",
       "metric": "Table tests passed (%), n-gram mode",
-      "value": 47.9
+      "value": 63
     },
     {
       "task": "Document OCR, with the n-gram language model",
-      "dataset": "OmniParseBench",
+      "dataset": "OmniParseBench 1.8",
       "metric": "Layout tests passed (%), n-gram mode",
-      "value": 86.3
+      "value": 87.4
     },
     {
       "task": "Document OCR, with the n-gram language model",
       "dataset": "olmOCR-Bench",
       "metric": "Headline (mean of its test files, %), n-gram mode",
-      "value": 52.5
+      "value": 52.7
     },
     {
       "task": "Document OCR, with the n-gram language model",
       "dataset": "olmOCR-Bench",
       "metric": "Table tests passed (%), n-gram mode",
-      "value": 55.5
+      "value": 57
     },
     {
       "task": "Document OCR, with the n-gram language model",
@@ -98,19 +98,19 @@
       "task": "Document OCR, with the n-gram language model",
       "dataset": "OmniDocBench (English pages)",
       "metric": "Text edit distance (lower is better), n-gram mode",
-      "value": 0.15
+      "value": 0.147
     },
     {
       "task": "Document OCR, with the n-gram language model",
       "dataset": "OmniDocBench (English pages)",
       "metric": "Table TEDS, n-gram mode",
-      "value": 49.7
+      "value": 52.5
     },
     {
       "task": "Document OCR, with the n-gram language model",
       "dataset": "OmniDocBench (English pages)",
       "metric": "Reading order edit distance (lower is better), n-gram mode",
-      "value": 0.274
+      "value": 0.272
     }
   ],
   "sources": []

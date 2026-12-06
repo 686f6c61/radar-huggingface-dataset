@@ -2,109 +2,112 @@
 
 ## Resumen
 
-qwen2.5-coder-1.5b-xss es un adaptador QLoRA sobre Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por hareramray325, especializado en la deteccion de vulnerabilidades de cross-site scripting (XSS) en codigo fuente. El modelo lee ficheros de codigo y genera informes JSON estructurados con fuentes (sources), sumideros (sinks), la ruta de flujo de datos, el contexto de salida, la severidad, una correccion propuesta y una prueba de concepto para pruebas autorizadas. Cubre codigo de Vue 3, Django y Spring Boot (Thymeleaf/JSP).
+Qwen2.5-Coder-1.5B XSS Analyst es un adaptador LoRA (QLoRA) sobre el modelo base Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario hareramray325. Su proposito es especializar un modelo de codigo pequeno en la deteccion de vulnerabilidades de cross-site scripting (XSS) en codigo fuente, devolviendo un informe JSON estructurado con fuentes, sinks, ruta de flujo de datos, contexto de salida, severidad, propuesta de correccion y prueba de concepto para pruebas autorizadas. Cubre codigo de Vue 3, Django y Spring Boot (Thymeleaf/JSP).
 
-El modelo resuelve un problema concreto: automatizar una primera pasada de analisis de seguridad sobre codigo de aplicaciones web, devolviendo resultados verificables (cada fichero, linea y fragmento citado existe en la entrada) en un formato consumible por herramientas. Es relevante para equipos de AppSec y desarrolladores que quieran integrar deteccion de XSS en pipelines de revision, aunque sus propios benchmarks muestran una tasa de falsos positivos del 50 % en patrones no vistos, por lo que debe tratarse como triaje asistido, no como auditoria.
+El modelo resuelve un problema concreto: integrar un analisis de seguridad de primera pasada en pipelines de revision de codigo sin depender de modelos grandes ni de servicios externos. Al estar construido sobre un modelo de 1.5B parametros, puede ejecutarse en hardware modesto, lo que lo hace atractivo para equipos que quieren un filtro automatizado previo a la revision humana.
 
-Arquitectonicamente es un adaptador PEFT (LoRA/QLoRA) de bajo rango sobre un transformer decoder-only de 1.500 millones de parametros. El repositorio ocupa 0,1 GB, correspondiente unicamente a los pesos del adaptador; el modelo base debe descargarse por separado.
+Es relevante porque combina un modelo base ampliamente disponible (Qwen2.5-Coder-1.5B-Instruct) con un adaptador ligero (0.1 GB) entrenado especificamente para una tarea de seguridad, y porque publica un benchmark propio con conjuntos in-distribution y out-of-distribution, lo que permite evaluar su generalizacion real. El adaptador esta bajo licencia MIT y solo soporta ingles. El modelo base es de tipo transformer decoder-only con 1.5B parametros y una ventana de contexto de 32 768 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptador LoRA/QLoRA (PEFT) |
-| Parametros totales | 1.500 millones en el modelo base; el adaptador LoRA anade un numero no especificado de parametros entrenables |
+| Arquitectura | Transformer decoder-only (modelo base Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA/QLoRA |
+| Parametros totales | 1.5B (modelo base); el adaptador LoRA anade un numero no especificado de parametros entrenables |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base; no confirmada) |
-| Tipos de cuantizacion | QLoRA durante el entrenamiento; cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 32 768 tokens (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el modelo base admite cuantizaciones estandar como GGUF, AWQ, GPTQ, pero no se documentan en la model card) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros orientado a codigo. El entrenamiento se realizo en dos etapas de QLoRA sobre una unica GPU de 8 GB. La etapa 1 entreno la capacidad de escaneo de codigo; la etapa 2 (la que corresponde a este adaptador, denominada "chat/mix") anadio datos conversacionales para que el modelo pudiera tanto escanear ficheros como responder preguntas sobre XSS en prosa.
+El modelo es un adaptador LoRA (entrenado con QLoRA) sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.5B parametros. El adaptador se distribuye como pesos PEFT en safetensors y debe combinarse con el modelo base en tiempo de inferencia. No se especifican en la model card el rango del adaptador, el numero de parametros entrenables ni la configuracion exacta de QLoRA.
 
-El formato de prompt es especifico: un system prompt mas el codigo con cada linea prefijada por su numero de linea. La generacion de datos de entrenamiento se baso en plantillas (20 plantillas de codigo segun la model card), lo que explica las puntuaciones casi perfectas en el conjunto de test sintetico y la caida acusada en el conjunto out-of-distribution. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
+El entrenamiento se realizo sobre el dataset hareramray325/xss-detection-bench, que incluye ejemplos sinteticos generados a partir de 20 plantillas de codigo en Vue 3, Django y Spring Boot (Thymeleaf/JSP). La model card menciona dos etapas: un adaptador "scan-only" entrenado solo para escaneo y este adaptador "chat/mix" que anade datos conversacionales de preguntas y respuestas sobre XSS. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se uso RLHF o DPO. La innovacion principal es el formato de salida: un informe JSON fundamentado (grounded) que cita fichero, linea y codigo existente en la entrada, con validacion automatica de que las referencias son reales.
 
 ## Capacidades
 
-- Deteccion de XSS en codigo fuente de Vue 3, Django y Spring Boot (Thymeleaf/JSP).
-- Generacion de informes JSON estructurados y validos (97,2 % de JSON valido en el conjunto OOD) con sources, sinks, ruta de flujo de datos, contexto de salida, severidad, correccion y prueba de concepto.
-- Citacion verificable: cada fichero, linea y fragmento citado existe en la entrada (83,3 % de citas correctamente ancladas en OOD).
-- Clasificacion del tipo de XSS (reflejado, almacenado, DOM-based) con un 75 % de acierto sobre verdaderos positivos en OOD.
-- Respuesta a preguntas sobre XSS en prosa (por ejemplo, "que es DOM-based XSS"), con redaccion basada en plantillas.
+- Deteccion de vulnerabilidades XSS en codigo fuente de Vue 3, Django y Spring Boot (Thymeleaf/JSP).
+- Generacion de informes JSON estructurados con fuentes, sinks, ruta de flujo de datos, contexto de salida, severidad, correccion propuesta y prueba de concepto.
+- Citas fundamentadas (grounded): cada fichero, linea y fragmento de codigo citado existe en la entrada.
+- Respuestas en prosa sobre preguntas de XSS en modo conversacional.
+- Clasificacion del tipo de XSS y del contexto de salida en los verdaderos positivos.
 - Generacion de payloads de prueba de concepto para pruebas de seguridad autorizadas.
-- Capacidad de chat multi-turno y escaneo interactivo mediante la CLI del repositorio.
-- No se documenta soporte de tool calling, function calling ni de agentes multi-paso en la informacion disponible.
+- Capacidad de conversacion multi-turno (heredada del modelo base Instruct).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision ni audio en la model card.
 
 ## Casos de uso
 
-- Revision de seguridad en pipelines de CI/CD: el modelo puede escanear ficheros de vistas Django o plantillas Thymeleaf en cada pull request y emitir un informe JSON que un paso posterior parsee y publique como comentario. Su 97,2 % de JSON valido en OOD lo hace apto para consumo automatico, aunque el 50 % de falsos positivos exige un filtro o revision humana.
-- Triaje previo a una auditoria manual: un equipo de AppSec puede pasar un repositorio por el modelo para localizar candidatos a XSS con su ruta de flujo de datos y priorizar la revision humana por severidad, reduciendo el tiempo de lectura inicial.
-- Formacion de desarrolladores: el modelo responde preguntas sobre XSS en prosa y explica la diferencia entre XSS reflejado, almacenado y DOM-based, util en sesiones de concienciacion o documentacion interna.
-- Generacion de pruebas de concepto en entornos controlados: dado un fragmento vulnerable, produce un payload de ejemplo para validar el fallo en un entorno de staging propio o autorizado, con la advertencia explicita de uso etico.
-- Analisis de plantillas frontend Vue 3: detecta el uso de `v-html` y otros sumideros en componentes, senalando si la entrada es controlada por el atacante o esta saneada, aunque con la limitacion conocida de sobre-marcado.
-- Integracion en una CLI de escaneo: el repositorio qwen-cyber expone comandos para escanear ficheros concretos o abrir un modo interactivo, lo que permite incorporarlo como herramienta local en el flujo de trabajo de un desarrollador sin infraestructura adicional.
-- Respuesta a preguntas tecnicas sobre saneamiento: puede orientar sobre correcciones (escape de salida, uso de APIs seguras) en el contexto de los frameworks cubiertos, si bien sus respuestas siguen plantillas y no deben tomarse como asesoria definitiva.
+- Revision de codigo en CI/CD: el modelo puede analizar ficheros de Vue, Django o Spring Boot en cada pull request y generar un informe JSON con vulnerabilidades XSS, integrándose como paso previo a la revision humana. Su formato de salida validado (97-100% de JSON valido) facilita el parseo automatico.
+- Primera pasada en auditorias de seguridad: un analista puede pasar fragmentos de codigo al modelo para obtener una lista de posibles sinks y fuentes XSS con severidad y correccion propuesta, reduciendo el tiempo de triaje manual.
+- Formacion y concienciacion en seguridad: el modo conversacional permite explicar por que un fragmento de codigo es vulnerable, que contexto de salida lo hace explotable y como corregirlo, con respuestas en prosa fundamentadas.
+- Generacion de pruebas de concepto para pentesting autorizado: el modelo produce payloads de PoC para los hallazgos, limitados a sistemas propios o con autorizacion explicita, lo que acelera la validacion de vulnerabilidades.
+- Analisis de codigo legacy: en proyectos con plantillas Django o Thymeleaf antiguas, el modelo puede identificar usos de `mark_safe`, `v-html` o atributos sin comillas que introducen riesgo XSS, aunque con limitaciones en patrones no vistos.
+- Integracion en herramientas de SAST: al ser un adaptador ligero (0.1 GB) sobre un modelo de 1.5B, puede desplegarse en un servidor modesto o incluso en local para complementar analizadores estaticos tradicionales con explicaciones en lenguaje natural.
+- Asistente de correccion: dado un hallazgo, el modelo propone una correccion concreta y explica el contexto de salida afectado, util para desarrolladores que no son expertos en seguridad.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados). Conjunto out-of-distribution de 36 ejemplos escritos a mano, con patrones que el generador de entrenamiento nunca produce:
+Datos declarados por el autor del modelo (no verificados de forma independiente). El adaptador comparado es la columna "chat/mix"; se incluyen el modelo base y un adaptador "scan-only" como referencia.
 
-| Metrica | Modelo base | Adaptador scan-only | Este adaptador (chat/mix) |
+Conjunto out-of-distribution (36 ejemplos escritos a mano, patrones que el generador de entrenamiento no produce):
+
+| Metrica | Modelo base | Scan-only | Este adaptador |
 |---|---|---|---|
-| JSON valido | 66,7 % | 97,2 % | 97,2 % |
-| Citas ancladas (grounded) | 22,2 % | 66,7 % | 83,3 % |
-| Precision de deteccion | 41,7 % | 55,6 % | 58,3 % |
-| Recall | 100 % | 64,7 % | 70,6 % |
-| Tasa de falsos positivos (menor es mejor) | 90,0 % | 50,0 % | 50,0 % |
-| Linea del sink (sobre verdaderos positivos) | 64,3 % | 100 % | 100 % |
-| Precision del tipo de XSS | 42,9 % | 54,5 % | 75,0 % |
-| Precision del contexto de salida | 35,7 % | 81,8 % | 83,3 % |
+| JSON valido | 66,7% | 97,2% | 97,2% |
+| Citas fundamentadas (grounded) | 22,2% | 66,7% | 83,3% |
+| Precision de deteccion | 41,7% | 55,6% | 58,3% |
+| Recall | 100% | 64,7% | 70,6% |
+| Tasa de falsos positivos (menor es mejor) | 90,0% | 50,0% | 50,0% |
+| Linea del sink (en verdaderos positivos) | 64,3% | 100% | 100% |
+| Precision del tipo de XSS | 42,9% | 54,5% | 75,0% |
+| Precision del contexto de salida | 35,7% | 81,8% | 83,3% |
 
-Conjunto sintetico de test reservado (593 ejemplos), medido sobre el predecesor scan-only (misma etapa 1, antes de anadir el mix de chat); este adaptador no fue reevaluado en este conjunto:
+Conjunto de test sintetico reservado (593 ejemplos, mismas 20 plantillas que el entrenamiento):
 
-| Metrica | Modelo base | Adaptador scan-only |
-|---|---|---|
-| JSON valido | 65,3 % | 100 % |
-| Citas ancladas (grounded) | 13,7 % | 99,3 % |
-| Precision de deteccion | 43,0 % | 100 % |
-| Recall | 97,5 % | 100 % |
-| Tasa de falsos positivos (menor es mejor) | 87,5 % | 0 % |
+| Metrica | Modelo base | Scan-only | Este adaptador |
+|---|---|---|---|
+| JSON valido | 65,3% | 100% | 100% |
+| Citas fundamentadas (grounded) | 13,7% | 99,3% | 100% |
+| Precision de deteccion | 43,0% | 100% | 86,0% |
+| Recall | 97,5% | 100% | 87,0% |
+| Tasa de falsos positivos (menor es mejor) | 87,5% | 0% | 15,8% |
+| Linea del sink / tipo / contexto (verdaderos positivos) | 75,1 / 61,2 / 38,8% | 100 / 100 / 100% | 100 / 100 / 100% |
 
-El propio autor advierte que el conjunto sintetico usa las mismas 20 plantillas que el entrenamiento, por lo que las puntuaciones casi perfectas reflejan memorizacion de plantillas y no capacidad general de deteccion; la tabla OOD es la referencia honesta. Con solo 36 ejemplos, cada metrica se mueve unos 3 puntos, por lo que diferencias pequenas deben leerse como ruido.
+El autor advierte que en el conjunto OOD cada ejemplo mueve una metrica unos 3 puntos, por lo que las diferencias pequenas deben leerse como ruido. El adaptador scan-only obtiene puntuaciones casi perfectas en el test sintetico porque aprendio las plantillas de entrenamiento, no porque tenga capacidad general de deteccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base tiene 1.500 millones de parametros; en precision completa (fp16) rondaria los 3 GB de pesos, y en cuantizacion de 4 bits aproximadamente 1 GB, mas overhead de contexto y del adaptador.
-- GPU recomendadas: el entrenamiento QLoRA se realizo en una unica GPU de 8 GB; para inferencia basta una GPU consumer con 8 GB o mas (por ejemplo, RTX 3060, RTX 4060, RTX 4090).
-- Cabe en GPU consumer: si, dado el tamano del modelo base y el bajo consumo del adaptador.
-- Opciones de despliegue: transformers + peft (documentado en la model card); la CLI del repositorio qwen-cyber carga el adaptador directamente desde el Hub. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 1.5B en FP16 requiere aproximadamente 3 GB de VRAM; en cuantizacion de 8 bits, unos 1,5-2 GB; en 4 bits, alrededor de 1 GB. El adaptador LoRA anade una sobrecarga minima (repo de 0.1 GB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar el modelo base en cuantizacion. Para FP16 sin cuantizar, se recomienda una RTX 3060, RTX 4060 o superior. Para despliegue en servidor, A100 o H100 no son necesarias por el tamano del modelo.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3050, RTX 3060, RTX 4060, RTX 4090 o incluso en CPU con llama.cpp en cuantizacion 4 bits.
+- Opciones de despliegue: el adaptador es PEFT, por lo que requiere cargar el modelo base con la libreria transformers y PEFT, o fusionar el adaptador y exportar a GGUF para llama.cpp u Ollama. Tambien puede servirse con vLLM o TGI tras fusionar los pesos. No se documentan recetas especificas de despliegue en la model card.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. La comparativa mas directa disponible es contra el propio modelo base y contra el adaptador predecesor scan-only, recogida en la seccion de benchmarks:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen2.5-Coder-1.5B XSS (este) | 1.5B + LoRA | 32 768 | Deteccion XSS especializada (Vue, Django, Spring Boot) | MIT | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | 32 768 | Generacion de codigo general | Apache 2.0 (modelo base) | Hugging Face |
+| Adaptador scan-only del mismo autor | 1.5B + LoRA | 32 768 | Deteccion XSS sin modo conversacional | no disponible | Referenciado en la model card, no se enlaza un repo independiente |
 
-| Modelo | Parametros | Contexto | Precision OOD | Recall OOD | Falsos positivos OOD | Licencia |
-|---|---|---|---|---|---|---|
-| qwen2.5-coder-1.5b-xss (este) | 1,5 B + LoRA | no disponible | 58,3 % | 70,6 % | 50 % | MIT |
-| Adaptador scan-only (predecesor) | 1,5 B + LoRA | no disponible | 55,6 % | 64,7 % | 50 % | no disponible |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5 B | no disponible | 41,7 % | 100 % | 90 % | no disponible |
+No se dispone de datos de benchmarks de modelos comparables de deteccion XSS en la informacion proporcionada. La comparativa se limita al modelo base y al adaptador scan-only del mismo autor, con los datos de las tablas de benchmarks anteriores.
 
 ## Limitaciones y advertencias
 
-- Aproximadamente la mitad del codigo seguro se marca como vulnerable en patrones no vistos: el modelo reacciona a APIs peligrosas como `v-html` o `mark_safe` sin comprobar si la entrada esta controlada por el atacante o ya saneada.
-- Omite sumideros de tipo `javascript:` en URLs que no ha visto, como `src` de iframe o `format_html` construyendo un `href`.
-- Las respuestas en prosa siguen plantillas generadas automaticamente: son correctas pero rigidas y poco flexibles.
-- Sobrerrechaza algunas peticiones legitimas de codigo de explotacion en chat libre; el escaneo de codigo es la via fiable para obtener una prueba de concepto.
-- El modelo debe tratarse como una primera pasada para verificacion humana, no como una auditoria de seguridad.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado, pero las citas no ancladas (16,7 % en OOD) implican referencias a lineas o fragmentos inexistentes en algunos casos.
-- Limitacion de idioma: solo ingles.
-- Restricciones de licencia: MIT permite uso comercial, pero la model card restringe explicitamente el uso a educacion y pruebas de seguridad autorizadas; los payloads generados solo deben usarse en sistemas propios o con autorizacion explicita.
-- Las metricas del conjunto sintetico (593 ejemplos) no demuestran capacidad de generalizacion, segun el propio autor, y este adaptador no fue reevaluado en ese conjunto.
+- Aproximadamente la mitad del codigo seguro se marca como vulnerable en patrones no vistos (tasa de falsos positivos del 50% en OOD). El modelo reacciona a APIs peligrosas como `v-html` o `mark_safe` sin comprobar si la entrada esta controlada por el atacante o ya saneada.
+- No detecta sinks de URL `javascript:` no vistos, como `src` de iframe o `format_html` construyendo un `href`.
+- Falla en Vue `:href` y `v-html` alimentados desde `route.query`, y marca como vulnerable la salida autoescapada segura de Django (34 de 41 casos), tres patrones que el adaptador scan-only si maneja.
+- Las respuestas en prosa siguen plantillas fijas, ya que los datos conversacionales se generaron a partir de plantillas; son precisas pero guionizadas.
+- Rechaza en exceso algunas peticiones legitimas de codigo de explotacion en chat libre; para obtener una prueba de concepto es mas fiable escanear el codigo.
+- Solo soporta ingles.
+- Uso exclusivo para educacion y pruebas de seguridad autorizadas; los payloads generados solo deben usarse en sistemas propios o con autorizacion explicita.
+- El modelo debe tratarse como una primera pasada para revision humana, no como un analizador definitivo.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- La licencia MIT del adaptador no exime de cumplir la licencia del modelo base (Apache 2.0 para Qwen2.5-Coder-1.5B-Instruct).
 
 ## Enlaces
 

@@ -2,113 +2,121 @@
 
 ## Resumen
 
-GuiAworld/zen-image-edit-SDNQ-uint4-f16 es una version cuantizada con SDNQ en uint4 (con computo fp16) de AiArtLab/zen-image-edit, un modelo de difusion para generacion y edicion de imagenes construido sobre Qwen-Image-2.1. El autor del repositorio es GuiAworld, que aplica su propia herramienta de cuantizacion SDNQ para reducir el peso del modelo: el repositorio ocupa 7,1 GB frente a los 14,5 GB fp16 que ocupa solo el DiT del modelo original, y declara 3.971.855.366 parametros en los metadatos de safetensors.
+Zen Image Edit es un pipeline de difusion para generacion y edicion de imagenes derivado de Qwen-Image-2.1, publicado por el usuario GuiAworld en Hugging Face bajo el identificador `GuiAworld/zen-image-edit-SDNQ-uint4-f16`. Su aportacion principal es sustituir el codificador de texto nativo (Qwen3-VL-8B, 17,5 GB en fp16) por un modelo mucho mas pequeno, Qwen3.5-0.8B (1,7 GB en fp16), acompanado de un adaptador de fusion de texto de 158M parametros integrado dentro del propio DiT. El resultado es una carpeta diffusers autocontenida que no necesita cargar un codificador de 17,5 GB.
 
-El modelo subyacente sustituye el codificador de texto nativo (Qwen3-VL-8B, 17,5 GB en fp16) por Qwen3.5-0.8B (1,7 GB) mas un adaptador de fusion de texto de 158M integrado dentro del DiT. Esa sustitucion busca reproducir la salida del codificador nativo con una huella de memoria mucho menor: el autor reporta una similitud coseno de 0,95 en texto y 0,97 en las posiciones de vision de los prompts de edicion contra el codificador nativo. El resultado es una carpeta diffusers autocontenida, con pipeline propio (ZenImageEditPipeline) y sin necesidad de cargar el encoder de 17,5 GB.
+El modelo resuelve el problema del coste de memoria y de almacenamiento en pipelines de edicion de imagen de alta calidad: mantiene el transformer DiT de Qwen-Image-2.1 (32 capas, 14,5 GB en fp16) pero reduce drasticamente el peso del codificador de texto, con una similitud coseno de 0,95 en texto y 0,97 en las posiciones de vision frente al codificador nativo. Ademas, incluye un VAE decodificador reentrenado que elimina una retícula de 2 px que el decodificador original dejaba en la salida.
 
-Es relevante ahora porque cubre tres tareas en un solo pipeline (texto a imagen, edicion con una o varias imagenes de referencia y generacion con transparencia RGBA) con un pico declarado de ~17,5 GB de VRAM en fp16, rebajado en esta variante por la cuantizacion uint4. Su principal freno es la licencia: se distribuye bajo qwen-research, lo que obliga a revisar con cuidado el uso comercial antes de llevarlo a produccion.
+La variante concreta de este repositorio aplica cuantizacion SDNQ uint4 con f16, lo que reduce el peso de los pesos del transformer y del adaptador. El modelo esta pensado para text-to-image, edicion con una o varias imagenes de condicion y generacion con canal alfa (RGBA), con una resolucion de salida de 1024 px por defecto y un pico de VRAM de aproximadamente 17,5 GB en la version fp16 completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (transformer de difusion) de 32 capas single-stream de Qwen-Image-2.1, con adaptador de fusion de texto de 158M integrado |
-| Parametros totales | 3.971.855.366 segun metadatos de safetensors del repositorio |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no es un modelo de lenguaje; el adaptador de fusion cubre 2.304 posiciones y fue ajustado a condiciones de ~2.000 tokens a 1.024 px. No se declara ventana de contexto de texto |
-| Tipos de cuantizacion | SDNQ uint4 con f16 (nombre del repositorio); el Hub lo etiqueta ademas como 8-bit; el modelo base se distribuye en fp16, con VAE en fp32 |
-| Idiomas soportados | no disponibles |
-| Licencia | qwen-research (license: other), enlazada al LICENSE de AiArtLab/zen-image-edit |
-| Formato de pesos | safetensors dentro de una carpeta diffusers (model_index.json y pipeline.py propios); no se publican GGUF ni ONNX |
-| Pipeline | image-to-image (ZenImageEditPipeline); soporta tambien texto a imagen |
-| Resolucion de salida | 1.024 px por defecto via `output_resolution`; sigue la relacion de aspecto de la imagen de condicion |
-| Scheduler | FlowMatchEulerDiscreteScheduler con shift estatico 5.0 (dynamic shifting desactivado) |
-| VAE | Qwen-Image-2.1, factor espacial 16x, en fp32 |
+| Arquitectura | DiT (Diffusion Transformer) de Qwen-Image-2.1, 32 capas, con adaptador de fusion de texto de 158M integrado |
+| Parametros totales | 3.971.855.366 (dato real de safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (condiciones de hasta ~2000 tokens en inferencia a 1024 px) |
+| Tipos de cuantizacion | SDNQ uint4 con f16 (variante del repo); el modelo base admite fp16 y GGUF Q5_K en el repo de recoilme |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (licencia `other` con nombre `qwen-research`) |
+| Formato de pesos | safetensors (libreria diffusers) |
+| Modelo base | Qwen/Qwen-Image-2.1 y Qwen/Qwen3.5-0.8B |
+| VAE | Qwen-Image-2.1 con decodificador reentrenado (texture-fix), 16x espacial, fp32 |
+| Scheduler | FlowMatchEulerDiscreteScheduler, shift estatico 5.0 (dynamic shifting desactivado) |
+| Resolucion de salida | 1024 por defecto, sigue la relacion de aspecto de la imagen de condicion |
 | Precision | fp16 en todo excepto el VAE |
-| VRAM pico declarada (modelo base fp16) | ~17,5 GB residentes, menos con `enable_model_cpu_offload()` |
-| Tamano del repositorio | 7,1 GB |
-| Modelo base | Qwen/Qwen-Image-2.1 y Qwen/Qwen3.5-0.8B (sobre AiArtLab/zen-image-edit) |
-| Fecha de publicacion | 27 de septiembre de 2026 (ultima actualizacion el mismo dia) |
-| Descargas / likes | 0 / 0 |
+| VRAM pico | ~17,5 GB residente; menos con `enable_model_cpu_offload()` |
+| Tamano del repo | 6,0 GB |
+| Descargas | 79 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un transformer de difusion (DiT) de 32 capas single-stream heredado de Qwen-Image-2.1, con un VAE de factor espacial 16x en fp32 y un scheduler FlowMatchEulerDiscreteScheduler configurado con un shift estatico de 5.0 en lugar del dynamic shifting original. La innovacion principal es la compresion del condicionamiento de texto: el encoder nativo Qwen3-VL-8B (17,5 GB en fp16) se reemplaza por Qwen3.5-0.8B re-guardado en fp16 (1,7 GB, con tokenizer y processor sin cambios) mas un adaptador de 158M que vive dentro del DiT como bloque de fusion de texto. El adaptador se entreno para reproducir la salida del encoder nativo tanto a partir de texto plano como de texto leido junto con las imagenes de referencia, alcanzando un coseno de 0,95 en texto y 0,97 en las posiciones de vision.
+El modelo se construye sobre el transformer DiT de Qwen-Image-2.1, con 32 capas y 14,5 GB en fp16, al que se le incorpora un adaptador de fusion de texto de 158M parametros que vive dentro del propio DiT como bloque de text-fusion. El codificador de texto nativo, Qwen3-VL-8B (17,5 GB en fp16), se sustituye por Qwen3.5-0.8B (1,7 GB en fp16), re-guardado en fp16 con tokenizer y processor sin cambios. El adaptador se entreno para reproducir la salida del codificador nativo tanto desde texto plano como desde texto leido junto con las imagenes de referencia, alcanzando una similitud coseno de 0,95 en texto y 0,97 en las posiciones de vision de los prompts de edicion.
 
-La revision incluida del adaptador es la v12: su tabla de posiciones de la rama de atencion cubre 2.304 slots y se ajusto a la geometria real de inferencia (~2.000 tokens de condicion a 1.024 px), de modo que las imagenes de referencia conservan sus posiciones en lugar de caer en una cola rellenada con ceros; segun el autor, eso movio el coseno de vision de 0,93 a 0,97. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. Sobre esta base, el repositorio que nos ocupa aplica cuantizacion SDNQ uint4 mediante la herramienta publicada por el propio autor en el Space GuiAworld/SDNQ, que permite descargar un modelo Qwen-Image, fusionar opcionalmente un adaptador LoRA Turbo y cuantizarlo.
+La revision del adaptador incluida es la v12: su tabla de posiciones de la rama de atencion cubre 2304 slots y se ajusto con la geometria real de inferencia (~2000 tokens de condicion a 1024 px), de modo que las imagenes de referencia conservan sus posiciones en lugar de caer en un relleno de ceros; la coseno de vision frente al codificador nativo paso de 0,93 a 0,97. El sampler usa un shift estatico de 5.0 en lugar del dynamic shifting original.
+
+El VAE incluido no es el de Qwen-Image-2.1: es un decodificador reentrenado a partir de `madebyollin/texture-fix-vae-for-qwen-image-2.1`, entrenado durante 5300 pasos solo en el decodificador con una mezcla de perdidas lpips, mse, mae y edge, mas un termino extra que penaliza la diferencia pico a pico entre las medias de subreticula 2x2 de la reconstruccion y del objetivo. El codificador es bit-identico, por lo que el espacio latente no cambia. En reconstruccion sobre 32 imagenes reservadas a 512 px, este VAE obtiene PSNR 33,397, LPIPS 0,05291 y reticula 0,000 frente al original (33,073 / 0,05316 / 2,631). En generacion a 768x1280 con 50 pasos y semilla fija, la reticula baja de 1,78 / 1,70 / 2,59 a 0,09 / 0,25 / 0,17 segun el prompt.
 
 ## Capacidades
 
-- Generacion de texto a imagen a 1.024 px (por ejemplo, la muestra del autor con 30 pasos y semilla fija).
-- Edicion de imagen con una sola imagen de condicion: cambio de fondo manteniendo el sujeto.
-- Edicion con dos imagenes: sustitucion de personaje, donde `<image1>` fija pose, ropa y escena y la identidad se copia de `<image2>`.
-- Edicion con tres imagenes: objetivo y composicion de `<image1>`, persona de `<image2>`, color e iluminacion de `<image3>`.
-- Generacion con transparencia (RGBA) en la misma pipeline.
-- Referencia explicita a las imagenes de entrada mediante etiquetas `<image1>`, `<image2>`, etc. dentro del prompt.
-- Control de la relacion de aspecto desde la imagen de condicion, con ancho y alto forzables de forma explicita.
-- Ejecucion por lotes: el CLI `example.py` acepta un fichero de prompts (uno por linea, `#` como comentario) cargando la pipeline una sola vez.
-- Modo de comparacion de scheduler (`--scheduler-test`) que renderiza cada prompt dos veces con la misma semilla, con el shift estatico y con el schedule dinamico original.
-- Integracion con ComfyUI mediante el nodo estandar, que documenta la convencion de orden de las imagenes.
-- No dispone de tool calling, function calling ni capacidades de agente: es un modelo de generacion y edicion de imagenes.
-- No se declaran capacidades multilingues ni lista de idiomas en el Hub.
+- Generacion de texto a imagen (text-to-image) con resolucion de salida configurable, 1024 px por defecto.
+- Edicion de imagen con una o varias imagenes de condicion: la primera es el objetivo de edicion y las siguientes son referencias, referenciables en el prompt mediante etiquetas de imagen (`<image1>`, `<image2>`, etc.).
+- Edicion de personajes y escenas: sustitucion de identidad manteniendo pose, ropa y escena de la imagen objetivo, o traslado de color e iluminacion desde una tercera referencia.
+- Generacion con transparencia (RGBA) en el mismo pipeline.
+- Soporte de multiples imagenes de condicion (se documentan ejemplos con una, dos y tres imagenes).
+- Capacidades de edicion basadas en instrucciones en lenguaje natural, incluyendo referencias cruzadas entre imagenes.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso: es un modelo generativo de imagen, no un modelo de lenguaje conversacional.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Postproduccion audiovisual y publicidad: sustitucion de un actor o modelo por otro conservando pose, vestuario y escena a partir de dos imagenes, utiles para variantes de campana sin repetir rodaje.
-- Catalogo de comercio electronico: generacion de imagenes de producto con fondo transparente en RGBA, listas para composicion sobre cualquier fondo de web o aplicacion.
-- Retoque de escenas con control de iluminacion: usando tres imagenes de referencia se puede trasladar la paleta y la luz de una referencia a una escena existente, un flujo tipico de direccion de arte.
-- Creacion de assets para interfaces y videojuegos: la salida con transparencia y la resolucion de 1.024 px encajan con sprites, iconos y elementos de UI que despues se escalan en el pipeline de arte.
-- Generacion masiva de variaciones de prompt: el CLI con fichero de prompts permite producir lotes completos de imagenes con una sola carga del modelo, adecuado para pruebas A/B de creatividades.
-- Flujos de trabajo en ComfyUI: al exponerse como carpeta diffusers con pipeline propio, se integra en grafos de nodos existentes para encadenar edicion, upscaling y composicion.
-- Despliegue en hardware limitado: la cuantizacion uint4 reduce el peso a 7,1 GB de repositorio, lo que facilita servir el modelo en GPUs de 24 GB con offload de CPU en lugar de requerir el encoder nativo de 17,5 GB.
-- Demostraciones e investigacion sobre compresion de condicionamiento: el par encoder pequeno + adaptador de 158M es un caso de estudio reproducible de destilacion de un encoder multimodal grande.
+- Edicion de producto en catalogo: sustituir el fondo de una fotografia manteniendo el sujeto intacto, usando la imagen original como `<image1>` y un prompt que describa el nuevo entorno; el modelo conserva pose y detalles del producto.
+- Intercambio de identidad en retratos: reemplazar a una persona de una escena por otra de referencia, manteniendo pose, ropa y escena de la imagen objetivo y copiando la identidad desde `<image2>`, util para pruebas de vestuario o previsualizacion de reparto.
+- Composicion con multiples referencias: combinar la composicion de `<image1>`, la persona de `<image2>` y el color e iluminacion de `<image3>` en una sola generacion, adecuado para direccion de arte y moodboards.
+- Generacion de assets con transparencia: producir imagenes RGBA para interfaces, sprites o material de marketing sin necesidad de recorte posterior, gracias al canal alfa integrado en el pipeline.
+- Prototipado rapido de conceptos visuales: generar imagenes a 1024 px con 30 pasos para iterar sobre ideas de diseno antes de encargar produccion final.
+- Restauracion de detalle en imagenes generadas: usar el VAE texture-fix incluido para eliminar la reticula de 2 px que deja el decodificador original, util en flujos donde se amplian o imprimen las salidas.
+- Despliegue en entornos con VRAM limitada: la variante GGUF Q5_K del transformer (4,52 GiB) permite mantenerlo residente en una tarjeta de 16 GB con un pico de 8,9 GB, evitando el offload en cada paso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta metricas internas de fidelidad del condicionamiento (coseno de 0,95 en texto y 0,97 en vision contra el encoder nativo Qwen3-VL-8B) y datos de uso (30 pasos de inferencia a 1.024 px), sin tablas tipo MMLU, GenEval, HumanEval o similares.
+Los unicos datos cuantitativos publicados en la model card son los del VAE y la similitud del codificador de texto, no benchmarks estandar de generacion (MMLU, HumanEval, GSM8K no aplican a este tipo de modelo).
+
+| Metrica | Original Qwen-Image-2.1 | texture-fix | Este VAE |
+|---|---:|---:|---:|
+| PSNR (reconstruccion, 32 imagenes, 512) | 33,073 | 32,840 | 33,397 |
+| LPIPS (reconstruccion) | 0,05316 | 0,05388 | 0,05291 |
+| Reticula (/255, reconstruccion) | 2,631 | 0,125 | 0,000 |
+
+| Metrica | Original | Este VAE |
+|---|---:|---:|
+| Reticula en generacion 768x1280, 50 pasos (3 prompts) | 1,78 / 1,70 / 2,59 | 0,09 / 0,25 / 0,17 |
+
+| Metrica | Valor |
+|---|---:|
+| Similitud coseno texto vs codificador nativo | 0,95 |
+| Similitud coseno vision vs codificador nativo (v12) | 0,97 (antes 0,93) |
+
+No se han publicado resultados de benchmarks estandar de generacion de imagen en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano de pesos: el repositorio completo ocupa 7,1 GB, frente a los 14,5 GB fp16 del DiT original mas 1,7 GB del encoder de texto reducido.
-- VRAM estimada: la model card del modelo base declara ~17,5 GB residentes en fp16 y recomienda `enable_model_cpu_offload()` porque el DiT de 14,5 GB y el decodificador VAE en fp32 no conviven en 32 GB. Para esta variante cuantizada no se publica una cifra de VRAM propia; como referencia orientativa, 7,1 GB de pesos mas el VAE en fp32 y las activaciones de una condicion de ~2.000 tokens.
-- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) con offload de CPU; A100 40/80 GB o H100 para mantener todo residente en memoria sin offload.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB con offload activado; no hay confirmacion publicada para tarjetas de 16 GB.
-- Opciones de despliegue: diffusers con `DiffusionPipeline.from_pretrained(..., custom_pipeline="pipeline", trust_remote_code=True)` o clonando el repositorio y usando `ZenImageEditPipeline`; ComfyUI con el nodo estandar; CLI incluido (`example.py`) para una imagen o un fichero de prompts. No aplican vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles. La unica referencia publicada es que las imagenes de ejemplo se generaron con 30 pasos a 1.024 px.
-- La cuantizacion se genera con la herramienta del autor en el Space GuiAworld/SDNQ, que permite fusionar un LoRA Turbo opcional antes de cuantizar.
+- VRAM estimada en fp16 completo: ~17,5 GB residentes (14,5 GB del DiT mas VAE fp32 y el codificador de 1,7 GB); con `enable_model_cpu_offload()` baja, pero el DiT y el decodificador VAE fp32 no co-residen en 32 GB.
+- Variante GGUF Q5_K del transformer: 13,55 GiB a 4,52 GiB, con pico de 8,9 GB, apta para tarjetas de 16 GB sin offload por paso; el bloque `text_fusion` queda sin cuantizar.
+- GPU recomendadas: A100 40/80 GB o H100 para fp16 sin offload; RTX 4090 (24 GB) para fp16 con offload o para la variante GGUF; RTX 4080/4070 Ti Super (16 GB) para la variante GGUF Q5_K.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas con la variante GGUF, y en 24 GB con fp16 y offload.
+- Opciones de despliegue: diffusers con `DiffusionPipeline.from_pretrained(..., custom_pipeline="pipeline", trust_remote_code=True)`; llama.cpp/Ollama no aplican directamente al pipeline completo, pero el transformer GGUF de recoilme esta pensado para flujos de bajo VRAM.
+- Latencia y throughput: no disponibles en la informacion proporcionada; los ejemplos de la model card usan 30 pasos a 1024 px y 50 pasos a 768x1280.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Condicionamiento | Resolucion | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| GuiAworld/zen-image-edit-SDNQ-uint4-f16 | 3.971.855.366 declarados en safetensors | Qwen3.5-0.8B (1,7 GB) + adaptador de 158M, 2.304 slots | 1.024 px por defecto | qwen-research | safetensors (diffusers) | Repositorio con 0 descargas y 0 likes |
-| AiArtLab/zen-image-edit | no disponible en la informacion | Qwen3.5-0.8B (1,7 GB) + adaptador de 158M | 1.024 px por defecto | qwen-research | safetensors (diffusers) | Modelo de referencia del que deriva esta cuantizacion |
-| Qwen/Qwen-Image-2.1 | ~7 B en el componente de generacion visual (32 capas DiT), segun listado de terceros en Civitai | Qwen3-VL-8B nativo (17,5 GB fp16) | no disponible | no disponible en la informacion recogida | safetensors | Modelo base de la familia Qwen-Image |
-| Qwen-Image-Edit (implementaciones de terceros) | no disponible | Qwen-Image | no disponible | no disponible | safetensors | Repositorios de la comunidad; sin datos verificados en esta busqueda |
+| Modelo | Parametros | Contexto / condicion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Zen Image Edit (este repo, SDNQ uint4 f16) | 3.971.855.366 | condiciones de ~2000 tokens a 1024 px | qwen-research | Hugging Face, diffusers |
+| Qwen-Image-2.1 (nativo) | no disponible | codificador Qwen3-VL-8B, 17,5 GB fp16 | qwen-research | Hugging Face |
+| zen-image-edit (AiArtLab, fp16) | no disponible | mismo pipeline, codificador Qwen3.5-0.8B + adaptador 158M | qwen-research | Hugging Face |
+| zen-image-edit-gguf (recoilme) | transformer Q5_K 4,52 GiB | mismo pipeline, enfocado a 16 GB de VRAM | qwen-research | Hugging Face |
 
-La comparativa cuantitativa de calidad entre estas variantes no puede establecerse: no hay benchmarks publicados para ninguna de ellas en la informacion disponible.
+No se dispone de datos de benchmarks comparativos con otros modelos de edicion de imagen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research (license: other) con enlace al LICENSE del repositorio base: hay que revisar el texto antes de cualquier uso comercial, ya que este tipo de licencias de investigacion suelen restringirlo.
-- No hay resultados de benchmarks publicados, por lo que la calidad real de la cuantizacion uint4 frente al modelo fp16 no esta documentada.
-- No se declara lista de idiomas soportados; la model card esta en ingles y las etiquetas de referencia de las imagenes son tokens del tipo `<image1>`, sin garantia de comportamiento optimo con prompts en otros idiomas.
-- Riesgo de alucinacion y de ediciones no solicitadas: en tareas de sustitucion de personaje o de fondo, el modelo puede alterar zonas que el prompt pide conservar.
-- Convencion critica de uso: la primera imagen es siempre el objetivo de la edicion y el resto son referencias. Colocar la referencia en primer lugar es, segun el autor, la causa habitual de que una sustitucion "no ocurra".
-- El tamano del lienzo se toma de la relacion de aspecto de la ultima imagen; si se necesita fijarlo hay que pasar `height` y `width` de forma explicita.
-- El adaptador de fusion cubre 2.304 posiciones de atencion y se ajusto a condiciones de ~2.000 tokens a 1.024 px; condiciones mucho mas largas o resoluciones muy distintas pueden degradar el condicionamiento de las imagenes de referencia.
-- Los metadatos declaran 3.971.855.366 parametros, una cifra inferior a la esperable para un DiT de 14,5 GB en fp16 (~7,2 B); el repositorio no publica el desglose de pesos cuantizados y no cuantizados.
-- Repositorio sin descargas ni likes y con licencia de investigacion: no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- La cuantizacion SDNQ requiere el soporte correspondiente en el entorno de ejecucion; conviene validar que la version de diffusers y del backend de cuantizacion son compatibles antes de desplegar.
+- Licencia `qwen-research`: restringe el uso comercial; es necesario revisar el enlace de licencia antes de cualquier despliegue en produccion.
+- El VAE incluido no es el original de Qwen-Image-2.1; aunque el codificador es bit-identico y el espacio latente no cambia, conviene validar la salida si se mezcla con pesos del VAE original.
+- El adaptador de texto sustituye al codificador nativo con coseno 0,95 en texto y 0,97 en vision: no es una reproduccion exacta, por lo que pueden aparecer diferencias en prompts complejos o con muchas referencias.
+- La tabla de posiciones del adaptador cubre 2304 slots; condiciones que excedan esa geometria pueden degradar la fidelidad de las referencias.
+- La variante SDNQ uint4 introduce cuantizacion en los pesos; no se publican metricas de degradacion para esta variante concreta.
+- No se documentan sesgos conocidos, idiomas soportados ni tasas de alucinacion visual en la informacion disponible.
+- El pipeline requiere `trust_remote_code=True` y un `custom_pipeline`, lo que implica ejecutar codigo del autor; conviene auditar el codigo antes de usarlo en produccion.
+- El modelo esta orientado a generacion y edicion de imagen; no es adecuado para tareas de texto, razonamiento o codigo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/GuiAworld/zen-image-edit-SDNQ-uint4-f16
-- Modelo base sin cuantizar: https://huggingface.co/AiArtLab/zen-image-edit
-- Licencia del modelo base: https://huggingface.co/AiArtLab/zen-image-edit/blob/main/LICENSE
-- Modelo base de difusion: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Encoder de texto reducido: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Herramienta de cuantizacion SDNQ del autor: https://huggingface.co/spaces/GuiAworld/SDNQ
-- Ficha de Qwen-Image-2.1 en Civitai: https://civitai.com/models/2953241/qwenimage21
-- Implementacion de Qwen-Image-Edit en GitHub: https://github.com/MozDevApps/Qwen-Image-Edit
-- Documentacion de Zen (OpenCode): https://opencode.ai/docs/zen/
+- Modelo base Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Pipeline original zen-image-edit: https://huggingface.co/AiArtLab/zen-image-edit
+- Licencia qwen-research: https://huggingface.co/AiArtLab/zen-image-edit/blob/main/LICENSE
+- Variante GGUF de bajo VRAM: https://huggingface.co/recoilme/zen-image-edit-gguf
+- VAE texture-fix: https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1

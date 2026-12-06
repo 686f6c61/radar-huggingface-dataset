@@ -5,7 +5,7 @@
   "author": "chenyumo",
   "url": "https://huggingface.co/chenyumo/MoziAier-35B-A3B-MOE",
   "created_at": "2026-08-10T19:42:08.000Z",
-  "updated_at": "2026-12-04T23:21:07.000Z",
+  "updated_at": "2026-12-05T18:20:56.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,11 +38,11 @@
   "likes": 27,
   "downloads_30d": 14045,
   "trending_score": 0,
-  "parameters": 34660610688,
-  "parameters_human": "34.66B",
-  "storage_bytes": 76298227865,
-  "storage_human": "76.3 GB",
-  "context_length": 262144,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 104683807557,
+  "storage_human": "104.7 GB",
+  "context_length": 1048576,
   "base_model": null,
   "formats": [
     "gguf"
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MoziAier/MoziAier-35B-A3B-MOE",
+  "renamed_at": "2026-12-06T06:57:16.656Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,105 +2,88 @@
 
 ## Resumen
 
-Esta ficha describe el repositorio `gabrielmtzcarrillo/deepcogito-cogito-v1-preview-llama-3B-heretic-gguf`, una conversión a formato GGUF del modelo `deepcogito/cogito-v1-preview-llama-3B`, que a su vez deriva de `meta-llama/Llama-3.2-3B`. Se trata, por tanto, de una redistribucion cuantizada de un modelo de 3.212.749.888 parametros (dato real de los pesos en safetensors del modelo origen), no de un entrenamiento nuevo ni de un ajuste fino documentado.
+Deepcogito Cogito v1 Preview Llama 3B Heretic GGUF es una conversión a formato GGUF del modelo deepcogito/cogito-v1-preview-llama-3B, que a su vez deriva de meta-llama/Llama-3.2-3B. El repositorio lo publica el usuario gabrielmtzcarrillo y su particularidad es que los pesos de origen fueron modificados localmente antes de la conversión, además de aplicar una variante "heretic" que en la práctica suele implicar un ajuste orientado a reducir rechazos excesivos del modelo base. El resultado es un modelo conversacional de 3.212.749.888 parámetros empaquetado en GGUF para inferencia local.
 
-El autor indica que los pesos de origen fueron modificados localmente antes de la conversion a GGUF, pero la model card no especifica en que consistio esa modificacion. El sufijo "heretic" del nombre del repositorio no aparece explicado en la documentacion disponible; en el ecosistema abierto ese termino suele asociarse a procesos de ablacion de direcciones de rechazo (decensurado), pero no hay confirmacion en la informacion proporcionada. El repositorio contiene un unico artefacto practico: pesos en GGUF listos para inferencia con llama.cpp.
+El interés práctico de esta ficha es doble. Por un lado, permite ejecutar un modelo de la familia Llama 3.2 en hardware de consumo mediante cuantización Q4_K_M o F16 con llama.cpp. Por otro, documenta un caso de redistribución de pesos modificados bajo la Llama 3.2 Community License, con las obligaciones de atribución que ello conlleva. No hay información pública sobre los detalles del ajuste "heretic" aplicado, ni sobre el dataset o el procedimiento seguido.
 
-La relevancia de esta publicacion es limitada y fundamentalmente practica: ofrece acceso en formato GGUF a un modelo pequeno (3B) de razonamiento hibrido, cuantizado en F16 y Q4_K_M, lo que permite ejecutarlo en hardware de consumo. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni documentacion adicional sobre el proceso de modificacion.
+La relevancia es acotada: se trata de una variante comunitaria con 182 descargas y sin likes, sin benchmarks publicados ni model card detallada más allá de la procedencia y los ficheros incluidos. Debe evaluarse como un artefacto de inferencia local, no como un modelo de referencia para producción crítica sin validación previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada; el modelo base ultimo es Llama 3.2 3B (transformer decoder-only) |
+| Arquitectura | Transformer decoder-only (derivada de Llama 3.2 3B); detalles del ajuste heretic no disponibles |
 | Parametros totales | 3.212.749.888 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; Llama 3.2 3B declara hasta 128.000 tokens de contexto |
-| Tipos de cuantizacion | F16 y Q4_K_M (los dos unicos formatos publicados en el repositorio) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Llama 3.2 Community License (etiqueta `license:llama3.2`), con Acceptable Use Policy aplicable |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 8,5 GB |
-| Modelo base | `deepcogito/cogito-v1-preview-llama-3B` |
-| Herramienta de conversion | llama.cpp (el JSON de conversion incluido registra los comandos y la version) |
-| Pipeline declarado | `text-generation` |
-| Fecha de creacion | 2026-09-22 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Llama 3.2 3B emplea 128K tokens, pero la modificacion local no garantiza su conservacion) |
+| Tipos de cuantizacion | F16 y Q4_K_M (GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | Llama 3.2 Community License (con Acceptable Use Policy) |
+| Formato de pesos | GGUF (safetensors en el modelo base de origen) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre el entrenamiento del modelo base en la documentacion facilitada. El repositorio es una conversion de formato, no un entrenamiento: el autor declara que los pesos de origen fueron modificados localmente y despues convertidos a GGUF con llama.cpp, conservando un JSON con los comandos y la version empleada. No se documentan numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento.
+La arquitectura subyacente es la de Llama 3.2 3B: un transformer decoder-only denso con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU, entrenado originalmente por Meta con datos multilingües y ajuste por instrucciones. Sobre esa base, deepcogito publicó cogito-v1-preview-llama-3B, presumiblemente con un post-entrenamiento adicional, y el autor de este repositorio aplicó una modificación local de los pesos antes de la conversión a GGUF.
 
-La unica innovacion tecnica atribuible al pipeline de publicacion es la propia cuantizacion: la variante Q4_K_M reduce el peso del modelo a una fraccion del original para permitir inferencia en CPU y GPU de gama baja, mientras que la variante F16 preserva la precision numerica del punto de partida modificado. La procedencia "heretic" sugiere una intervencion sobre los pesos orientada a modificar el comportamiento de rechazo, pero la model card no detalla la tecnica, el alcance ni las metricas de evaluacion asociadas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni sobre la naturaleza exacta de la modificación "heretic" (habitualmente orientada a reducir la tasa de rechazos, pero sin confirmación en la model card). La conversión y cuantización se realizaron con llama.cpp en el commit 5f436dd, y la model card advierte explícitamente que los ficheros GGUF difieren de los pesos upstream tanto en formato como, en el caso de Q4_K_M, en cuantización, además de la modificación previa de los pesos.
 
 ## Capacidades
 
-La informacion disponible no incluye una descripcion funcional detallada del modelo. Lo que puede afirmarse con base en los datos proporcionados es lo siguiente:
-
-- Generacion de texto conversacional: el pipeline declarado es `text-generation` y la etiqueta `conversational` aparece en los metadatos del repositorio.
-- Compatibilidad con endpoints de inferencia: la etiqueta `endpoints_compatible` indica que el artefacto GGUF esta preparado para su despliegue en servicios compatibles.
-- Razonamiento: el modelo base pertenece a la familia Cogito, orientada a razonamiento hibrido, pero no hay documentacion en la informacion proporcionada que confirme modos concretos (por ejemplo, modo "thinking" explicito) ni su comportamiento tras la modificacion de pesos.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas en el repositorio.
-- Capacidades especiales (vision, audio, modo thinking verificable): no disponible.
+- Generación de texto conversacional multi-turno, heredada del pipeline text-generation del modelo base.
+- Razonamiento y respuesta a instrucciones, sujeto a la calidad del ajuste de cogito-v1-preview y a la modificación heretic aplicada.
+- Ejecución local en CPU y GPU mediante llama.cpp y ecosistemas compatibles con GGUF.
+- Compatibilidad declarada con endpoints (tag endpoints_compatible), lo que facilita su exposición mediante servidores de inferencia compatibles.
+- Capacidades multilingües: no confirmadas en esta variante; el modelo base Llama 3.2 soporta varios idiomas, pero no hay datos específicos de esta conversión.
+- Tool calling, function calling, agentes y modos de razonamiento explícito: no disponibles en la información proporcionada.
+- Visión y audio: no soportados (modelo de texto).
 
 ## Casos de uso
 
-- Prototipado local en portatil o estacion de trabajo sin GPU dedicada: con la cuantizacion Q4_K_M el modelo ocupa del orden de 2 GB, por lo que puede ejecutarse con llama.cpp u Ollama en CPU y validar rapidamente flujos conversacionales antes de escalar a modelos mayores.
-- Asistentes conversacionales de bajo coste: al ser un modelo denso de 3B con pipeline `text-generation` y etiqueta `conversational`, encaja en chatbots de soporte interno donde el coste por token y la latencia importan mas que la precision experta.
-- Experimentacion sobre modificacion de pesos: dado que el autor declara haber alterado los pesos de origen antes de la conversion, el repositorio sirve como material de estudio para comparar el comportamiento del modelo base frente a la variante modificada en tareas de rechazo y seguridad.
-- Despliegue en el borde (edge) y dispositivos con memoria limitada: el formato GGUF con Q4_K_M permite ejecucion en mini-PC, Raspberry Pi de gama alta o telefonos mediante bindings de llama.cpp, con requisitos de memoria muy contenidos.
-- Evaluacion de pipelines de cuantizacion: el repositorio incluye F16 y Q4_K_M del mismo punto de partida, lo que permite medir la degradacion introducida por la cuantizacion en tareas concretas de generacion.
-- Generacion de texto offline y procesamiento por lotes: al no requerir acceso a API externa, es adecuado para tareas de resumen, clasificacion o extraccion sobre corpus que no pueden salir de la organizacion.
-- Base para ajuste fino ligero: un modelo de 3B en F16 puede servir como punto de partida para LoRA o QLoRA en una unica GPU de consumo, siempre que la licencia Llama 3.2 lo permita para el caso de uso previsto.
+- Prototipado local de asistentes conversacionales: con Q4_K_M el modelo cabe en GPU de consumo y permite iterar sobre prompts y flujos multi-turno sin coste de API, usando llama.cpp o servidores compatibles con GGUF.
+- Evaluación de variantes "uncensored" o de baja tasa de rechazo: útil para investigar cómo afecta la modificación heretic al comportamiento del modelo en tareas de redacción abierta, comparándolo con el modelo base en el mismo hardware.
+- Despliegue en entornos con conectividad limitada: al ser un fichero GGUF autocontenido, puede ejecutarse en estaciones de trabajo o dispositivos edge sin depender de servicios externos.
+- Generación de texto en pipelines por lotes: tareas de resumen, reescritura o clasificación ligera donde el coste por token importa y la latencia no es crítica, aprovechando la cuantización Q4_K_M.
+- Base para fine-tuning o experimentación con llama.cpp: el formato GGUF y el reducido tamaño permiten probar técnicas de decodificación, plantillas de chat y parámetros de muestreo con rapidez.
+- Docencia y experimentación con licencias de modelos abiertos: sirve como caso práctico para estudiar las obligaciones de la Llama 3.2 Community License al redistribuir pesos derivados y modificados.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La busqueda web realizada no devolvio ningun resultado relacionado con el modelo: los enlaces recuperados corresponden a paginas de seguimiento de envios de FedEx y no aportan datos tecnicos. La model card tampoco incluye tablas de evaluacion (MMLU, HumanEval, GSM8K u otras), ni comparaciones con el modelo base, ni mediciones de latencia o throughput.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion orientativa a partir del numero de parametros; no verificada por el autor):
-  - Q4_K_M: aproximadamente 3 GB de VRAM con contexto moderado.
-  - F16: aproximadamente 7-8 GB de VRAM, incluyendo pesos y cache KV.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para Q4_K_M (RTX 3050, RTX 4060, GTX 1660 Super). Para F16 se recomienda 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 3070). No se requiere A100 ni H100 para un modelo de este tamano.
-- Compatibilidad con GPU de consumo: si, en ambos formatos. Q4_K_M cabe en practicamente cualquier GPU dedicada moderna e incluso en iGPU con memoria unificada.
-- Ejecucion en CPU: viable con Q4_K_M, con un requisito de RAM del orden de 4 GB incluyendo overhead del runtime.
-- Opciones de despliegue: llama.cpp (herramienta de conversion declarada), Ollama, LM Studio y otros frontends basados en GGUF. El soporte de vLLM y TGI para GGUF es parcial y no esta confirmado para este artefacto; la etiqueta `endpoints_compatible` sugiere compatibilidad con servicios de inferencia gestionados, sin mas detalle.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas por el autor.
+- VRAM estimada: Q4_K_M en torno a 2-2,5 GB de pesos más overhead de contexto y caché KV; F16 en torno a 6,5-7 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (RTX 3050, RTX 4060, RTX 3060); para F16 se recomienda 8 GB o más (RTX 4060 Ti, RTX 4070, A10, L4).
+- Cabe en GPU de consumo: sí, tanto en Q4_K_M como en F16 en tarjetas de 8 GB o superiores.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama, LM Studio, y servidores compatibles con la API de OpenAI que acepten GGUF; vLLM y TGI no soportan GGUF de forma nativa para este formato.
+- Latencia y throughput: no disponibles; dependerán del hardware, la cuantización y la longitud de contexto. En una RTX 4060 con Q4_K_M es razonable esperar decenas de tokens por segundo, pero no hay mediciones publicadas para esta variante.
 
 ## Comparativa con modelos similares
 
-La comparacion se limita a los datos verificables en la informacion proporcionada. No se dispone de resultados de benchmarks de este repositorio, por lo que la columna de rendimiento se deja como no disponible en todos los casos.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Datos de rendimiento |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `gabrielmtzcarrillo/deepcogito-cogito-v1-preview-llama-3B-heretic-gguf` | 3.212.749.888 | No disponible | GGUF (F16, Q4_K_M) | Llama 3.2 Community License | No disponibles |
-| `deepcogito/cogito-v1-preview-llama-3B` (modelo base) | 3.212.749.888 | No disponible en la informacion proporcionada | Safetensors (pesos originales) | Llama 3.2 Community License | No disponibles en la informacion proporcionada |
-| `meta-llama/Llama-3.2-3B` (origen ultimo) | 3.200 millones aproximadamente | Hasta 128.000 tokens segun la documentacion de Meta | Safetensors y GGUF oficiales | Llama 3.2 Community License | No disponibles en la informacion proporcionada |
-
-Alternativas de terceros del mismo segmento (por ejemplo, Qwen2.5-3B-Instruct o Phi-3.5-mini) no aparecen mencionadas en la informacion proporcionada; no se incluyen datos comparativos para no introducir cifras no verificadas.
+| deepcogito/cogito-v1-preview-llama-3B-heretic-gguf | 3,21B | No disponible | GGUF (F16, Q4_K_M) | Llama 3.2 Community | Pesos modificados localmente; sin benchmarks |
+| deepcogito/cogito-v1-preview-llama-3B | 3,21B | No disponible | Safetensors | Llama 3.2 Community | Modelo base de esta conversión; sin modificación heretic |
+| meta-llama/Llama-3.2-3B-Instruct | 3,21B | 128K | Safetensors, GGUF oficial | Llama 3.2 Community | Referencia upstream; benchmarks publicados por Meta |
+| Qwen2.5-3B-Instruct | 3,09B | 32K | Safetensors, GGUF | Apache 2.0 | Alternativa de tamaño similar con licencia permisiva |
 
 ## Limitaciones y advertencias
 
-- Trazabilidad limitada: la model card no documenta que modificacion concreta se aplico a los pesos de origen, ni quien la realizo, ni con que metodologia. Esto dificulta reproducir el artefacto o auditar su comportamiento.
-- Termino "heretic" sin definir: si la modificacion consiste en una ablacion de rechazos, es esperable un aumento de respuestas a peticiones que el modelo original rechazaria. No hay confirmacion ni evaluacion de seguridad publicada.
-- Riesgo de alucinacion: inherente a un modelo denso de 3B; no se han publicado evaluaciones de fidelidad factual sobre esta conversion.
-- Idiomas: no se declaran idiomas soportados en el repositorio. La calidad fuera de los idiomas oficialmente cubiertos por Llama 3.2 no esta garantizada.
-- Contexto: no se especifica la longitud de contexto efectiva tras la modificacion y la conversion. Aunque el modelo origen anuncia ventanas amplias, el artefacto GGUF no declara un valor propio.
-- Restricciones de licencia: se aplica la Llama 3.2 Community License junto con la Acceptable Use Policy de Meta. El uso comercial esta sujeto a las condiciones de dicha licencia, incluidos los requisitos de atribucion (conservados en el fichero NOTICE del repositorio) y las clausulas de uso aceptable.
-- Ausencia de benchmarks y de adopcion: 0 descargas y 0 likes en el momento de la consulta, sin evaluaciones independientes publicadas. No se recomienda su uso en produccion sin una validacion propia previa.
-- Deriva de cuantizacion: la variante Q4_K_M introduce perdida de precision respecto a F16; no se han publicado mediciones del impacto en tareas concretas.
-- Resultados de busqueda no relevantes: las consultas web asociadas devolvieron unicamente paginas de seguimiento de paqueteria, sin informacion tecnica aprovechable.
+- No hay información pública sobre el dataset, el procedimiento ni los objetivos exactos de la modificación heretic; el comportamiento puede desviarse del modelo base de formas no documentadas.
+- Riesgo de alucinación inherente a un modelo de 3B parámetros, especialmente en tareas de conocimiento factual y razonamiento multi-paso.
+- La modificación orientada a reducir rechazos puede aumentar la probabilidad de generar contenido inapropiado o inseguro; requiere filtros y validación en producción.
+- Sesgos conocidos del modelo base Llama 3.2 no mitigados de forma documentada en esta variante.
+- Idiomas soportados no confirmados; el rendimiento fuera del inglés puede degradarse respecto al modelo original.
+- Longitud de contexto no verificada tras la modificación de pesos; conviene validar empíricamente antes de asumir 128K tokens.
+- La Llama 3.2 Community License impone obligaciones de atribución, aceptación de la Acceptable Use Policy y restricciones para usos prohibidos; revisar antes de uso comercial.
+- Repositorio con muy poca tracción (182 descargas, 0 likes) y sin mantenimiento garantizado; no hay issues ni discusiones que permitan evaluar su fiabilidad.
+- Solo se ofrecen F16 y Q4_K_M; no hay cuantizaciones intermedias (Q5, Q6, Q8) ni versiones para otros backends.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/gabrielmtzcarrillo/deepcogito-cogito-v1-preview-llama-3B-heretic-gguf
-- Modelo base Cogito v1 Preview Llama 3B: https://huggingface.co/deepcogito/cogito-v1-preview-llama-3B
-- Modelo origen de Meta: https://huggingface.co/meta-llama/Llama-3.2-3B
-- Licencia Llama 3.2 Community License: fichero LICENSE del repositorio
-- Politica de uso aceptable: fichero USE_POLICY.md del repositorio
-- Atribuciones: fichero NOTICE del repositorio
-- Papers, blogs, repositorios o demos adicionales: no disponibles en la informacion proporcionada
+- Repositorio Hugging Face: https://huggingface.co/gabrielmtzcarrillo/deepcogito-cogito-v1-preview-llama-3B-heretic-gguf
+- Modelo base: https://huggingface.co/deepcogito/cogito-v1-preview-llama-3B
+- Modelo upstream de Meta: https://huggingface.co/meta-llama/Llama-3.2-3B
+- Commit de llama.cpp usado para la conversión: https://github.com/ggml-org/llama.cpp/commit/5f436dddb440a288ee5611d7d1eca564a6aca9f4
+- Licencia Llama 3.2: https://huggingface.co/gabrielmtzcarrillo/deepcogito-cogito-v1-preview-llama-3B-heretic-gguf/blob/main/LICENSE
+- Política de uso aceptable: https://huggingface.co/gabrielmtzcarrillo/deepcogito-cogito-v1-preview-llama-3B-heretic-gguf/blob/main/USE_POLICY.md

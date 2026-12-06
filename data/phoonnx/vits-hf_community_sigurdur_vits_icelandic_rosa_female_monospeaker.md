@@ -2,86 +2,89 @@
 
 ## Resumen
 
-El modelo `vits-hf_community_Sigurdur_vits_icelandic_rosa_female_monospeaker` es un modelo de síntesis de voz (text-to-speech) publicado por el usuario Phoonnx en Hugging Face. Se trata de una extracción concreta del repositorio agregador `Phoonnx/phoonnx-vits`, que empaqueta distintas voces Piper/VITS en formato ONNX para su uso con la librería phoonnx. La voz corresponde a una hablante femenina de islandés identificada como "rosa", originalmente alojada en el repositorio del usuario Sigurdur.
+Este repositorio contiene un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, empaquetado en formato ONNX para su uso con la libreria phoonnx del mismo autor (Phoonnx). El modelo original fue entrenado por el usuario Sigurdur y publicado como `Sigurdur/vits_icelandic_rosa_female_monospeaker`; este repositorio es una redistribucion lista para consumir desde phoonnx y desde el ecosistema OVOS.
 
-El modelo resuelve un problema muy específico: ofrecer una voz islandesa femenina en formato ONNX lista para inferencia local dentro del ecosistema phoonnx, sin necesidad de recurrir a frameworks de TTS más pesados. Por su tamaño de repositorio (0,1 GB) y su arquitectura VITS, está pensado para despliegue ligero en CPU o GPU modesta, más que para producción a gran escala.
+Se trata de un modelo monospeaker de voz femenina para islandes (`is-IS`), con entrada de texto basada en grafemas (caracteres) en lugar de fonemas, lo que simplifica el front-end y evita depender de un diccionario fonetico especifico del idioma. El repositorio ocupa aproximadamente 0,1 GB, lo que lo situa en el rango de modelos TTS ligeros aptos para ejecucion en CPU o en hardware modesto.
 
-La relevancia actual es limitada pero clara para nichos concretos: el islandés es un idioma con escasa cobertura en TTS de código abierto, y disponer de una voz empaquetada en ONNX con licencia MIT (según registra el repositorio fuente) facilita su integración en aplicaciones de accesibilidad, lectura de contenido o asistentes de voz en ese idioma. No obstante, la información pública disponible sobre el modelo es mínima: no hay métricas, ni detalles de entrenamiento, ni descripción del dataset.
+Su relevancia es acotada pero clara: cubre una lengua de bajos recursos como el islandes dentro de un ecosistema de asistentes de voz open source (OVOS), con licencia MIT y despliegue via ONNX Runtime. No es un modelo de proposito general ni compite con sistemas TTS neuronales de gran escala; es una pieza de infraestructura para sintesis local de islandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
-| Idiomas soportados | islandés (según el nombre del modelo; no confirmado en la model card) |
+| Longitud de contexto | no disponible (no aplica en el sentido de LLM; la entrada es una frase en grafemas) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el repo no detalla variantes cuantizadas) |
+| Idiomas soportados | islandes (`is-IS`) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (empaquetado para la libreria phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decoder generativo basado en flujos normales y un discriminador adversarial multiperiodo para el entrenamiento. Permite generar audio de forma directa a partir de texto sin un vocoder separado, lo que reduce la latencia y simplifica el despliegue. El modelo se distribuye en formato ONNX, lo que facilita su ejecución con ONNX Runtime en distintos entornos.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial multiperiodo durante el entrenamiento. El resultado es un modelo que genera formas de onda directamente a partir de la secuencia de entrada, sin necesidad de un vocoder externo. En este caso, la entrada es a nivel de grafemas, procesada por el `GraphemePhonemizer` de la libreria scriptconv, que normaliza el texto y lo convierte en la secuencia de caracteres que consume el modelo.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de horas de audio, el hablante original ni el proceso de ajuste. La model card únicamente indica que el modelo proviene de la carpeta `hf_community__Sigurdur__vits_icelandic_rosa_female_monospeaker` del repositorio `Phoonnx/phoonnx-vits`, y que los archivos conservan las rutas originales. No se documentan innovaciones técnicas adicionales ni procesos de RLHF (no aplicables a TTS en este contexto).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el hablante de origen mas alla de la etiqueta "rosa_female_monospeaker", ni sobre si se aplicaron tecnicas de RLHF o ajuste fino posteriores. La model card no documenta hiperparametros, duracion del audio de entrenamiento ni procedimiento de alineacion. La unica innovacion tecnica reseñable documentada es el empaquetado ONNX para phoonnx y la integracion con el plugin `ovos-tts-plugin-phoonnx` para asistentes OVOS.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en islandés, con voz femenina ("rosa").
-- Generación de audio en formato ONNX, ejecutable con ONNX Runtime a través de la librería phoonnx.
-- Integración con el ecosistema phoonnx mediante el identificador de voz `hf_community/Sigurdur/vits_icelandic_rosa_female_monospeaker`.
-- Inferencia local sin dependencia de servicios en la nube.
-- No se documentan capacidades de clonación de voz, control de emoción, multi-hablante ni tool calling (no aplicables a un modelo TTS).
-- Cobertura multilingüe: únicamente islandés según el nombre del modelo; no confirmado explícitamente.
+- Sintesis de voz a partir de texto en islandes (`is-IS`), con salida en formato WAV mediante `voice.synthesize_wav`.
+- Voz femenina monospeaker (una sola identidad vocal, "rosa").
+- Entrada basada en grafemas: no requiere fonemizacion dependiente de diccionario, lo que reduce el riesgo de errores en palabras fuera de vocabulario.
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
+- Ejecucion via ONNX Runtime, lo que permite despliegue en CPU sin GPU dedicada.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada; es exclusivamente un modelo TTS.
+- No se documentan capacidades de control de prosodia, emocion, velocidad ni clonacion de voz.
 
 ## Casos de uso
 
-- Lectura de contenido en islandés: el modelo puede convertir artículos, noticias o documentos a audio para aplicaciones de accesibilidad o consumo pasivo, aprovechando su naturaleza TTS ligera y su formato ONNX.
-- Asistentes de voz locales para islandés: integrable en aplicaciones de escritorio o móviles mediante ONNX Runtime y phoonnx, sin requerir conexión a internet.
-- Audiolibros y pódcast automatizados: generación de narración con una voz femenina consistente para contenido en islandés, adecuada para proyectos de bajo presupuesto.
-- Sistemas de navegación o avisos por voz: al ser un modelo pequeño (repo de 0,1 GB), puede ejecutarse en dispositivos con recursos limitados para anuncios hablados en islandés.
-- Prototipado de interfaces conversacionales: útil para desarrolladores que necesiten una voz islandesa rápida para pruebas de concepto en asistentes o chatbots por voz.
-- Preservación y difusión del islandés: aplicaciones educativas o culturales que requieran síntesis de voz en un idioma con poca cobertura en TTS de código abierto.
+- Asistentes de voz locales en islandes: integrado en OVOS mediante `ovos-tts-plugin-phoonnx`, el modelo permite dotar de voz a un asistente domestico que opere en islandes sin depender de servicios cloud, gracias a su ejecucion ONNX en CPU.
+- Lectura de notificaciones y alertas en islandes: en sistemas de monitorizacion o domotica, el modelo puede convertir mensajes cortos en audio para anuncios verbales, con latencia baja por el tamano reducido del modelo (0,1 GB).
+- Accesibilidad para usuarios islandeses con discapacidad visual: sintesis de contenido web o de documentos en voz femenina islandesa, ejecutable localmente para preservar privacidad.
+- Prototipado de interfaces de voz para productos dirigidos al mercado islandes: al ser un modelo MIT y ligero, permite iterar rapidamente en demos y pruebas de concepto sin coste de licencia.
+- Generacion de audio para contenido educativo en islandes: narracion de material didactico o de aprendizaje de idiomas, donde la pronunciacion por grafemas simplifica el manejo de palabras poco frecuentes.
+- Investigacion en TTS de bajos recursos: como punto de partida o baseline para experimentos con islandes, al estar disponible en ONNX y con pipeline reproducible via phoonnx y scriptconv.
+- Pruebas de integracion en pipelines CI/CD de asistentes de voz: el modelo puede cargarse en tests automatizados para verificar que el plugin TTS devuelve audio valido en cada build.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; por el tamaño del repositorio (0,1 GB) y la arquitectura VITS, se estima un consumo muy bajo, inferior a 1 GB en inferencia.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime (por ejemplo, GTX 1650, RTX 3060, A100) sería suficiente, aunque el modelo está pensado para ejecución en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime a través de la librería phoonnx; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; por el tamano del repo (0,1 GB) es plausible ejecucion en CPU, pero no se documenta el consumo exacto.
+- GPU recomendadas: no disponible; al ser un modelo VITS ligero en ONNX, no requiere GPU dedicada y puede ejecutarse en CPU.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; el despliegue documentado es via ONNX Runtime, que soporta CPU y GPU, pero no se detallan requisitos.
+- Opciones de despliegue: libreria phoonnx (`pip install --pre phoonnx`), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ONNX Runtime como backend subyacente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (Phoonnx vits islandés rosa) | VITS | islandés | ONNX | MIT | Hugging Face |
-| Piper (voces islandesas) | VITS | islandés | ONNX | según voz original | GitHub / Hugging Face |
-| Coqui TTS (voces multilingües) | VITS / otros | varios | varios | MPL-2.0 / otras | GitHub |
-| MMS-TTS (Meta) | VITS | 1100+ idiomas | PyTorch | CC-BY-NC 4.0 | Hugging Face |
+| Modelo | Arquitectura | Idioma | Contexto/entrada | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (Phoonnx / Sigurdur) | VITS | Islandes (`is-IS`) | Grafemas | MIT | ONNX | Hugging Face, phoonnx, OVOS |
+| VITS original (Kim et al., 2021) | VITS | Multiples (segun checkpoint) | Fonemas | MIT | PyTorch | Repositorios academicos |
+| Modelos TTS de OVOS/Phoonnx para otras lenguas | VITS | Varias | Grafemas o fonemas | Segun modelo | ONNX | Coleccion VITS de Phoonnx |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a aspectos estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo (MOS, latencia, WER) entre este modelo y alternativas, por lo que la comparativa se limita a caracteristicas estructurales. Para islandes, no se identifican en la informacion proporcionada otros modelos TTS open source comparables.
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no hay datos sobre el dataset, el hablante original, la calidad del audio ni métricas objetivas.
-- El idioma declarado (islandés) no está confirmado explícitamente en la model card; se deduce del nombre del modelo.
-- Posibles sesgos de la voz original (tono, acento, género) no documentados.
-- Riesgo de pronunciación incorrecta en palabras poco frecuentes o extranjeras, inherente a los modelos VITS con front-end espeak.
-- La licencia MIT se hereda del repositorio fuente, pero la model card advierte que "las licencias siguen a los originales por subcarpeta"; conviene verificar la licencia de la voz original antes de uso comercial.
-- Sin soporte documentado para control de prosodia, emoción ni velocidad.
-- No apto para clonación de voz ni para síntesis multi-hablante.
-- El modelo tiene 0 descargas y 0 likes, lo que sugiere ausencia de validación por parte de la comunidad.
+- Modelo monospeaker: solo genera una voz femenina ("rosa"); no permite seleccion de hablante ni clonacion.
+- Cobertura limitada a islandes: no se documenta soporte de otras lenguas ni de code-switching.
+- Entrada por grafemas: aunque simplifica el front-end, puede producir pronunciaciones incorrectas en palabras extranjeras, siglas o numeros mal normalizados por scriptconv.
+- Riesgo de alucinacion acustica: como todo modelo generativo TTS, puede producir artefactos, ruido o pronunciaciones erroneas en entradas atipicas o muy largas.
+- Sin datos de evaluacion: no hay MOS, WER ni benchmarks publicados, lo que impide estimar calidad objetiva frente a alternativas.
+- Licencia MIT: permite uso comercial, pero el autor remite a los terminos del release upstream (`Sigurdur/vits_icelandic_rosa_female_monospeaker`), que conviene verificar antes de produccion.
+- Dependencia de phoonnx y scriptconv: el uso practico requiere estas librerias del mismo autor, lo que introduce acoplamiento a su mantenimiento.
+- Repositorio con muy poca traccion (84 descargas, 0 likes): senal de escasa validacion por parte de la comunidad.
+- No se documentan limites de longitud de texto por inferencia; entradas largas pueden requerir troceado manual.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/vits-hf_community_Sigurdur_vits_icelandic_rosa_female_monospeaker](https://huggingface.co/Phoonnx/vits-hf_community_Sigurdur_vits_icelandic_rosa_female_monospeaker)
-- [Repositorio fuente: Phoonnx/phoonnx-vits](https://huggingface.co/Phoonnx/phoonnx-vits)
-- [Librería phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [Repositorio kasanoma (referencia de licencias en la model card)](https://github.com/michsethowusu/kasanoma)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_Sigurdur_vits_icelandic_rosa_female_monospeaker
+- Modelo upstream: https://huggingface.co/Sigurdur/vits_icelandic_rosa_female_monospeaker
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

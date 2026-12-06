@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Agentic-Harness-3D-Coder-GGUF es una cuantización GGUF publicada por el usuario ponzles a partir de un modelo fusionado (merge) de 27.320.697.856 parámetros construido sobre Qwen/Qwen3.8-27B. El modelo resultante combina ocho linajes distintos —entre ellos adaptadores LoRA de código terso, un adaptador "super" orientado a agentes, variantes de razonamiento tipo thinking y un LoRA específico de generación 3D— para especializarse en codificación agéntica aplicada a gráficos 3D, Blender, Three.js y GLSL. Su pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen.
+Agentic-Harness-3D-Coder-GGUF es una cuantización en formato GGUF de un modelo de fusión (merge) construido sobre Qwen3.8-27B, publicado por el usuario ponzles en Hugging Face. El modelo está orientado a generación de código agéntico con especial énfasis en gráficos 3D, combinando capacidades de codificación general (software engineering) con generación de escenas y shaders para herramientas como Blender, Three.js y GLSL. El pipeline declarado es image-text-to-text, lo que indica soporte de entrada multimodal con visión.
 
-La relevancia del modelo reside en su enfoque vertical: no es un asistente generalista, sino un "harness" de codificación 3D pensado para integrarse en flujos de trabajo agénticos con contexto largo, decodificación especulativa y compatibilidad con llama.cpp y LM Studio. El repositorio GGUF ocupa 957,2 GB, lo que refleja que contiene múltiples niveles de cuantización y, presumiblemente, los tensores completos junto a variantes comprimidas.
+El modelo resulta de la fusión de al menos ocho checkpoints derivados de la familia Qwen3.8-27B, incluyendo LoRAs y adaptadores especializados en codificación tersa, razonamiento (ThinkingCap), adaptadores "harness" y un modelo específico de 3D Coder. Esta técnica de merge acumula capacidades de distintos fine-tunes sobre la misma base, algo habitual en la comunidad open source para obtener modelos "todo en uno". El resultado se distribuye cuantizado con imatrix y optimizado para llama.cpp y LM Studio.
 
-La licencia es Apache 2.0 y el modelo declara compatibilidad con endpoints, si bien los detalles sobre idiomas soportados no están disponibles en la información proporcionada. Con 48.137 descargas y solo 2 likes en el momento de la consulta, se trata de un artefacto de nicho con tracción de uso pero escasa validación comunitaria explícita.
+Con 27.320 millones de parámetros y licencia Apache 2.0, el modelo apunta a desarrolladores que necesitan un asistente de código local capaz de manejar tareas de generación 3D y agentes multi-paso sin depender de APIs propietarias. El repositorio acumula más de 91.000 descargas, lo que sugiere una adopción considerable pese a contar con solo 3 likes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basado en Qwen3.8-27B; detalles de atención no disponibles |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra concreta) |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix; niveles concretos no disponibles |
+| Arquitectura | Transformer denso (derivado de Qwen3.8-27B); multimodal image-text-to-text |
+| Parámetros totales | 27.320.697.856 (27,32 mil millones) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (etiqueta "long-context" en la model card, sin cifra concreta) |
+| Tipos de cuantización | GGUF con imatrix (niveles concretos no especificados en la información disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo con safetensors base de 27,3B parámetros) |
+| Formato de pesos | GGUF (repo de 1095,7 GB, incluye múltiples cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de una fusión (merge) de ocho linajes: Qwen/Qwen3.8-27B como base, RadixArk/DaisyRose-27B, harness-hub/Qwen3.8-27B-super-adapter, bottlecapai/ThinkingCap-Qwen3.8-27B, ukisai/Swift-1.5-Qwen3.8-27b, Shockem/Qwen3.8-27b-Terse-Coder-LoRA, syaikhipin/Qwen3.8-27B-3D-Coder y 3dcodeverse/3dcodeverse-qwen3.8-27b-lora. La relación declarada es `merge`, lo que implica una combinación de pesos y no un simple apilamiento de adaptadores. La arquitectura subyacente es la de Qwen3.8-27B, un transformer multimodal con pipeline image-text-to-text, aunque no se detallan en la información disponible ni el número de tokens de entrenamiento, ni la composición del dataset, ni si hubo RLHF/DPO.
+La arquitectura subyacente es un transformer denso de 27.320 millones de parámetros heredado de Qwen3.8-27B, con capacidad multimodal (image-text-to-text) y ventana de contexto larga según la etiqueta "long-context". El modelo distribuido no es un entrenamiento desde cero, sino una fusión (merge) de ocho checkpoints: Qwen/Qwen3.8-27B como base, junto con RadixArk/DaisyRose-27B, harness-hub/Qwen3.8-27B-super-adapter, bottlecapai/ThinkingCap-Qwen3.8-27B, ukisai/Swift-1.5-Qwen3.8-27b, Shockem/Qwen3.8-27b-Terse-Coder-LoRA, syaikhipin/Qwen3.8-27B-3D-Coder y 3dcodeverse/3dcodeverse-qwen3.8-27b-lora.
 
-Las innovaciones técnicas declaradas en las etiquetas incluyen decodificación especulativa (speculative-decoding), un componente denominado "dflash", un "harness-adapter", una plantilla de chat propia ("qwen-sharp") y cuantización con imatrix. No se especifica en la información proporcionada el mecanismo exacto de atención, el tipo de positional encoding ni la estrategia de fusión empleada. La presencia de la etiqueta "long-context" sugiere una ventana extendida, pero sin cifra concreta no es posible confirmarla.
+La model card menciona innovaciones de inferencia como decodificación especulativa (etiqueta "speculative-decoding" y "dflash"), un adaptador "harness" para agentes, plantilla de chat propia ("qwen-sharp") y compatibilidad con llama.cpp y LM Studio. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en los modelos base fusionados.
 
 ## Capacidades
 
-- Generación de código especializado en gráficos 3D: Blender (scripts Python), Three.js y shaders GLSL.
-- Codificación agéntica: etiquetas "agentic" y "agentic-coding" indican orientación a flujos multi-paso con herramientas.
-- Razonamiento con modo thinking: heredado de bottlecapai/ThinkingCap-Qwen3.8-27B.
-- Entrada multimodal de imagen: pipeline image-text-to-text, útil para interpretar referencias visuales de escenas 3D.
-- Contexto largo: etiqueta "long-context" sin cifra publicada.
-- Decodificación especulativa: soporte declarado para acelerar la inferencia.
-- Compatibilidad con llama.cpp y LM Studio: despliegue local en formato GGUF.
-- Plantilla de chat propia ("qwen-sharp") y adaptador de harness para orquestación agéntica.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de código en múltiples lenguajes, con orientación explícita a ingeniería de software.
+- Generación de código 3D: escenas para Blender, Three.js y shaders GLSL.
+- Razonamiento agéntico multi-paso (etiquetas "agentic" y "agentic-coding").
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text), útil para interpretar referencias visuales al generar escenas 3D.
+- Soporte de contexto largo (etiqueta "long-context", sin cifra confirmada).
+- Modo conversacional con plantilla de chat propia.
+- Compatibilidad con tool calling / function calling: no confirmado explícitamente en la información disponible.
+- Capacidades multilingües: no disponible.
+- Decodificación especulativa para acelerar inferencia.
 
 ## Casos de uso
 
-- Generación de scripts de Blender: el modelo puede producir código Python para automatizar modelado, materiales y renderizado en Blender, aprovechando el linaje 3D-Coder y el LoRA específico de 3dcodeverse.
-- Creación de escenas Three.js: generación de código JavaScript para visualización 3D en navegador, adecuado por su especialización declarada en Three.js y su contexto largo para mantener coherencia en escenas complejas.
-- Escritura de shaders GLSL: producción de fragment y vertex shaders para efectos visuales, apoyada en la etiqueta GLSL y en el entrenamiento de código terso.
-- Pipelines agénticos de software engineering: el modelo actúa como agente multi-paso con tool calling dentro de un harness, idóneo para tareas de refactorización o generación de código en cadena.
-- Interpretación de referencias visuales: gracias a su pipeline image-text-to-text, puede recibir una imagen de una escena o un wireframe y generar el código correspondiente.
-- Asistencia en IDE local: desplegado vía llama.cpp o LM Studio en formato GGUF, sirve como copiloto de código 3D sin dependencia de la nube.
-- Prototipado rápido de assets 3D: generación de geometría procedural y materiales a partir de descripciones textuales o imágenes de referencia.
+- Generación de escenas Three.js: el modelo puede producir código JavaScript completo para montar escenas 3D interactivas en navegador, aprovechando su especialización en Three.js y su base de codificación general.
+- Shaders GLSL para efectos en tiempo real: útil para escribir fragment y vertex shaders con parámetros ajustables, gracias al fine-tune específico en GLSL.
+- Scripting de Blender en Python: automatización de modelado, materiales y renderizado mediante scripts generados por el modelo, adecuado por su entrenamiento en 3D Coder.
+- Asistente de código agéntico en IDE: con contexto largo y capacidades multi-paso, puede resolver tareas de refactorización o corrección de bugs en repositorios extensos.
+- Generación de código a partir de referencias visuales: al aceptar entrada de imagen, puede interpretar un boceto o captura y traducirlo a código 3D o de UI.
+- Despliegue local en estaciones de trabajo: al estar cuantizado en GGUF, se ejecuta con llama.cpp u Ollama en equipos sin GPU de datacenter, preservando privacidad del código.
+- Prototipado rápido de demos 3D: combinación de generación de código y shaders para iterar sobre prototipos visuales en estudios pequeños.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +55,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; para un modelo de 27,3B parámetros en GGUF, las estimaciones orientativas serían aproximadamente 16-18 GB en Q4, 20-22 GB en Q5 y 28-30 GB en Q8, aunque no se confirman en la información proporcionada.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría esperar A100 40/80 GB, H100 o RTX 4090 para cuantizaciones bajas, sin confirmación del autor.
-- Cabe en GPU de consumo: probable en RTX 4090 (24 GB) con cuantizaciones Q4/Q5, no confirmado.
-- Opciones de despliegue: llama.cpp y LM Studio (declarados); vLLM y TGI no se mencionan.
-- Latencia y throughput: no disponibles; la decodificación especulativa declarada podría mejorar el throughput, pero sin cifras.
+- VRAM estimada: para 27,32 mil millones de parámetros, una cuantización Q4_K_M ronda los 16-17 GB; Q5_K_M en torno a 19-20 GB; Q8_0 cerca de 29 GB; FP16 aproximadamente 55 GB. Estas cifras son estimaciones por tamaño, no datos publicados por el autor.
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 y cuantizaciones altas; RTX 4090 (24 GB) para Q4 y Q5; RTX 3090 (24 GB) para Q4.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones Q4-Q5; en GPUs de 16 GB solo con cuantizaciones más agresivas (Q3 o inferiores) o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama (por formato GGUF); vLLM y TGI requerirían los pesos originales en safetensors, no incluidos en este repo GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Agentic-Harness-3D-Coder-GGUF | 27,3B | no disponible | Apache 2.0 | Código 3D agéntico (Blender, Three.js, GLSL) | GGUF en HF |
-| Qwen/Qwen3.8-27B | 27B | no disponible | no disponible | Base generalista multimodal | HF |
-| syaikhipin/Qwen3.8-27B-3D-Coder | 27B | no disponible | no disponible | Código 3D | HF |
-| bottlecapai/ThinkingCap-Qwen3.8-27B | 27B | no disponible | no disponible | Razonamiento con thinking | HF |
+| Agentic-Harness-3D-Coder-GGUF | 27,32 B | no disponible (long-context) | Apache 2.0 | GGUF | Merge multimodal especializado en 3D y código agéntico |
+| Qwen3.8-27B (base) | 27 B aprox. | no disponible | según Qwen | safetensors/GGUF | Modelo base del merge; sin especialización 3D |
+| syaikhipin/Qwen3.8-27B-3D-Coder | 27 B aprox. | no disponible | no disponible | no disponible | Uno de los componentes del merge, centrado en 3D |
+| bottlecapai/ThinkingCap-Qwen3.8-27B | 27 B aprox. | no disponible | no disponible | no disponible | Componente orientado a razonamiento |
 
-Los tres comparadores son linajes de origen del propio modelo, por lo que la comparación es de ascendencia más que de competencia directa. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
+Los datos de contexto, rendimiento y disponibilidad de los modelos comparables no están confirmados en la información proporcionada; la comparativa se limita a lo declarado en las etiquetas de modelo base.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho con solo 2 likes: escasa validación comunitaria y ausencia de benchmarks publicados.
-- Fusión de ocho linajes: el merge puede producir degradaciones o comportamientos impredecibles no documentados.
-- Riesgo de alucinación en código 3D: sin benchmarks, no es posible cuantificar la fiabilidad de las APIs generadas (Blender, Three.js, GLSL).
-- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano u otros idiomas distintos del inglés.
-- Contexto largo sin cifra: la etiqueta "long-context" no viene acompañada de un número verificable.
-- Tamaño del repo (957,2 GB): el despliegue requiere descarga masiva y almacenamiento considerable.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.8-27B conviene verificar las condiciones del modelo base.
-- Sin información sobre sesgos, datos de entrenamiento ni evaluación de seguridad.
+- Al ser un merge de múltiples fine-tunes, puede heredar sesgos y comportamientos inconsistentes de cada componente; no hay evaluación publicada que lo valide.
+- Riesgo de alucinación en código 3D y APIs de Blender/Three.js, especialmente en versiones recientes de estas librerías.
+- No se especifican idiomas soportados; el rendimiento en castellano no está garantizado.
+- La longitud de contexto no está cuantificada; la etiqueta "long-context" no confirma un valor concreto.
+- El repo ocupa 1095,7 GB por incluir múltiples cuantizaciones; conviene descargar solo el archivo GGUF necesario.
+- Licencia Apache 2.0 permite uso comercial, pero los modelos base fusionados pueden tener condiciones adicionales que conviene verificar.
+- Solo 3 likes frente a 91.000 descargas sugiere poca validación comunitaria; tratar como experimental en producción.
+- No se confirma soporte explícito de tool calling ni de function calling en la model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ponzles/Agentic-Harness-3D-Coder-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Linaje DaisyRose: https://huggingface.co/RadixArk/DaisyRose-27B
-- Linaje super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Linaje ThinkingCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
-- Linaje Swift-1.5: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
-- Linaje Terse-Coder: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-LoRA
-- Linaje 3D-Coder: https://huggingface.co/syaikhipin/Qwen3.8-27B-3D-Coder
-- Linaje 3dcodeverse: https://huggingface.co/3dcodeverse/3dcodeverse-qwen3.8-27b-lora
+- Modelo base principal: https://huggingface.co/Qwen/Qwen3.8-27B
+- Componente 3D Coder: https://huggingface.co/syaikhipin/Qwen3.8-27B-3D-Coder
+- Componente ThinkingCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
+- Componente DaisyRose: https://huggingface.co/RadixArk/DaisyRose-27B
+- Componente super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Componente Swift-1.5: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-27b
+- Componente Terse-Coder: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-LoRA
+- Componente 3dcodeverse: https://huggingface.co/3dcodeverse/3dcodeverse-qwen3.8-27b-lora

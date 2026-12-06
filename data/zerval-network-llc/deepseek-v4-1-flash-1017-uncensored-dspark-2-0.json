@@ -5,7 +5,7 @@
   "author": "Zerval-Network-LLC",
   "url": "https://huggingface.co/Zerval-Network-LLC/DeepSeek-V4.1-Flash-1017-uncensored-DSpark-2.0",
   "created_at": "2026-12-05T15:19:02.000Z",
-  "updated_at": "2026-12-05T15:51:44.000Z",
+  "updated_at": "2026-12-05T19:10:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,7 +22,7 @@
     "research",
     "red-team",
     "moe",
-    "fp8",
+    "dspark",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "license:mit",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Zerval-Network-LLC/DeepSeek-V4.1-Flash-1017-uncensored-GB10-2.0",
+  "renamed_at": "2026-12-06T05:58:53.465Z",
   "benchmarks": [],
   "sources": []
 }

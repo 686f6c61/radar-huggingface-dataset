@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 77,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
@@ -42,31 +42,5 @@
   "renamed_to": "OpenTensorLab/Qwen3.5-4B-W4A16-AutoRound-GPTQ",
   "renamed_at": "2026-12-05T05:49:00.933Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vishva007 (Vishva R) - Hugging Face",
-      "url": "https://huggingface.co/Vishva007",
-      "snippet": "Deeply interested in Generative AI, particularly Large Language Models (LLMs). Focusing on model fine-tuning, prompt engineering, and practical applications using the Hugging Face ecosystem (Transf..."
-    },
-    {
-      "title": "Vishva007/Qwen3.5-0.8B-W4A16-AutoRound-GPTQ · Hugging Face",
-      "url": "https://huggingface.co/Vishva007/Qwen3.5-0.8B-W4A16-AutoRound-GPTQ",
-      "snippet": "This is a W4A16 (4-bit weight, 16-bit activation) GPTQ-format quantized version of Qwen/Qwen3.5-.8B, produced using AutoRound — Intel&#x27;s sign gradient descent based quantization method designed for production-grade accuracy retention."
-    },
-    {
-      "title": "GitHub - intel/auto-round: A SOTA quantization toolkit for high ...",
-      "url": "https://github.com/intel/auto-round",
-      "snippet": "By default, AutoRound only quantize the text module of VLMs and uses NeelNanda/pile-10k for calibration. To quantize the entire model, you can enable quant_nontext_module by setting it to True, though support for this feature is limited. For more information, please refer to the AutoRound readme."
-    },
-    {
-      "title": "Qwen3.8 27B W4A16 AutoRound GPTQ by Vishva007 - LLM Explorer",
-      "url": "https://llm-explorer.com/model/Vishva007%2FQwen3.8-27B-W4A16-AutoRound-GPTQ,1qBp4bLUnhzd9vvVJNApYc",
-      "snippet": "Rank the Qwen3.8 27B W4A16 AutoRound GPTQ capabilities Have you tried this model? Rate its performance — this feedback helps the ML community find the right model for their needs."
-    },
-    {
-      "title": "Qwen3.8-27B AutoRound W4A16 on 2x RTX 3090 - GitHub",
-      "url": "https://github.com/tonyd2wild/Qwen3.8-27B-AutoRound-W4A16-2x3090/tree/main/",
-      "snippet": "Production Docker deployment for Qwen3.8-27B AutoRound W4A16 (Vishva007) on 2x RTX 3090 (NVLink or PCIe). OpenAI-compatible vLLM with MTP speculative decoding, tool calling, separated reasoning, vision, and CUDA graphs."
-    }
-  ]
+  "sources": []
 }

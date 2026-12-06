@@ -2,90 +2,97 @@
 
 ## Resumen
 
-UniVI-PBMC-CITE-seq es un checkpoint de referencia del modelo UniVI, un autoencoder variacional (VAE) con arquitectura de mezcla de expertos (mixture-of-experts) disenado para la integracion multimodal de datos de celula unica. Lo publica el usuario ashford-andrew en Hugging Face y acompana al articulo de Ashford AJ et al. en *Genome Research* (2026). No es un modelo de lenguaje: es un modelo biologico que aprende representaciones latentes conjuntas de expresion genica (RNA) y abundancia proteica (ADT) a partir de experimentos CITE-seq.
+UniVI-PBMC-CITE-seq es un checkpoint de referencia del modelo UniVI, un autoencoder variacional (VAE) multimodal disenado para el analisis integrado de datos de celula unica. Lo publica el autor ashford-andrew como parte del trabajo "UniVI" (Ashford AJ et al., Genome Research, 2026). El modelo aprende representaciones latentes conjuntas de expresion genica (RNA) y niveles de proteinas de superficie (ADT) a partir de datos CITE-seq, y permite predecir la abundancia de proteinas a partir del perfil transcriptomico.
 
-El modelo resuelve el problema de integrar dos modalidades de alta dimension y ruido heterogeneo (transcriptoma y proteoma de superficie) en un espacio latente comun, de modo que celulas con perfiles biologicos similares queden proximas independientemente de la modalidad observada. Se entrena sobre 30.000 celulas emparejadas del dataset PBMC CITE-seq de Hao et al. (GEO GSE164378) y se distribuye como un bundle de pesos PyTorch (`model.pt`) mas transformaciones de preprocesado ajustadas (`preprocessing.joblib`).
+Este checkpoint concreto se ha reentrenado sobre el conjunto publico PBMC CITE-seq de Hao et al. (GEO GSE164378), con un split estratificado por tipo celular de 37.862 celulas de entrenamiento, 4.722 de validacion y 119.180 de test, cubriendo un panel de 228 etiquetas derivadas de anticuerpos. No es el checkpoint original del articulo, sino una referencia reproducible con preprocesado fijado.
 
-Es relevante para investigadores en genomica computacional porque ofrece un punto de partida reproducible para tareas de integracion multimodal, imputacion cruzada de modalidades y visualizacion de poblaciones inmunitarias, con codigo MIT y documentacion publica. El autor advierte explicitamente de que se trata de un modelo de referencia sobre PBMC y no de un modelo fundacional ni de una herramienta validada clinicamente.
+Su relevancia practica esta en que ofrece un pipeline completo y versionado (pesos, transformaciones de preprocesado, orden de features y metricas de evaluacion) para tareas de prediccion de proteinas, alineamiento multimodal y transferencia de etiquetas en inmunologia de celula unica. El repositorio ocupa 0,0 GB y acumula 84 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder variacional (beta-VAE) con mezcla de expertos (mixture-of-experts) |
+| Arquitectura | Autoencoder variacional (VAE) multimodal para integracion RNA/ADT |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (la arquitectura es MoE; no se publica el desglose) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en punto flotante, `model.pt`) |
-| Idiomas soportados | no aplica (modelo biologico, no linguistico) |
-| Licencia | no disponible en el repo; el codigo fuente UniVI es MIT y los datos procesados de Zenodo son CC BY 4.0 |
-| Formato de pesos | PyTorch (`model.pt`) + transformaciones `preprocessing.joblib`; features en `rna_features.json` y `adt_features.json` |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt`, sin variantes GGUF/AWQ) |
+| Idiomas soportados | no disponible (dominio biologico, no linguistico) |
+| Licencia | no disponible en la model card; el codigo fuente de UniVI es MIT y el dataset original reporta CC BY 4.0, pero la licencia de los pesos no se especifica |
+| Formato de pesos | `model.pt` (PyTorch) junto con `preprocessing.joblib` (joblib) |
 
 ## Arquitectura y entrenamiento
 
-UniVI es un beta-VAE con capa de mezcla de expertos que procesa dos modalidades de entrada, expresion genica (RNA) y abundancia de proteinas de superficie (ADT), y las proyecta en un espacio latente compartido. El objetivo combina reconstruccion gaussiana de ambas modalidades con un termino KL ponderado por el parametro beta, lo que favorece representaciones latentes mas disentangled. Los objetivos de reconstruccion operan sobre transformaciones ajustadas de RNA y ADT, por lo que las predicciones no son recuentos crudos sino valores en el espacio transformado.
+UniVI es un autoencoder variacional multimodal que proyecta dos modalidades (expresion genica y conteos de anticuerpos) a un espacio latente compartido. El checkpoint almacena en `model.pt` los pesos, la configuracion y los conmutadores de objetivos de entrenamiento; el preprocesado correspondiente se guarda por separado en `preprocessing.joblib` y debe usarse conjuntamente con los pesos, sin reajustarlo al aplicar la referencia. El orden de las features transformadas queda registrado en `rna_features.json` y `adt_features.json`.
 
-El entrenamiento se realizo sobre 30.000 celulas emparejadas muestreadas aleatoriamente del dataset PBMC CITE-seq de Hao et al. (GEO GSE164378), con semilla 0 y particion estratificada por tipo celular: 23.989 de entrenamiento, 2.987 de validacion y 3.024 de test. El preprocesado se ajusto unicamente sobre las celulas de entrenamiento. La particion es aleatoria estratificada por tipo celular y no retiene donantes completos, de modo que la evaluacion no mide robustez frente a donantes nuevos. El checkpoint publicado es un reentrenamiento fresco y no el utilizado en el articulo original.
+El entrenamiento se realizo sobre el dataset PBMC CITE-seq de Hao et al., con un split estratificado por tipo celular (no por donante) de 37.862 celulas de entrenamiento, 4.722 de validacion y 119.180 de test. El preprocesado se ajusto unicamente sobre las celulas de entrenamiento. Las predicciones de proteinas se expresan en unidades preprocesadas de ADT, no en conteos crudos. Las versiones de paquetes estan fijadas en `versions.json` y el codigo fuente de UniVI esta anclado al commit `c573e6637edd635189a906e996ca8e521b3aca71`.
 
 ## Capacidades
 
-- Aprendizaje de representaciones latentes conjuntas de RNA y ADT en celulas individuales.
-- Reconstruccion e imputacion cruzada de modalidades: predecir el perfil proteico a partir del transcriptomico y viceversa.
-- Integracion multimodal de datos CITE-seq para analisis de poblaciones celulares.
-- Generacion de embeddings de celula unica para clustering, UMAP/t-SNE y analisis de vecindad.
-- Evaluacion cuantitativa de reconstruccion mediante las metricas incluidas (`metrics.json`, `protein_metrics.csv`).
-- No incluye cabecera de clasificacion de tipos celulares entrenada; las etiquetas son solo anotaciones para evaluacion y visualizacion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: no es un modelo de lenguaje.
-- No incorpora las extensiones geometricas especificas de UniVII.
+- Prediccion de niveles de proteinas de superficie (228 ADT) a partir de perfiles de expresion genica.
+- Aprendizaje de representaciones latentes multimodales conjuntas de RNA y proteina.
+- Alineamiento entre modalidades, evaluado con FOSCTTM bidireccional y Recall@1/5/10 sobre embeddings latentes originales (no sobre coordenadas UMAP).
+- Transferencia de etiquetas: clasificacion de tipos celulares usando celulas de entrenamiento como referencia y celulas retenidas como consulta, con metricas de accuracy, macro-F1 y matrices de confusion.
+- Exploracion interactiva de los datos CITE-seq en 3D mediante un Space de Hugging Face.
+- No exporta una cabeza de clasificacion de tipos celulares entrenada; las anotaciones se emplean solo para evaluacion.
 
 ## Casos de uso
 
-- Integracion multimodal de CITE-seq en inmunologia: cargar datos crudos de RNA en AnnData, restaurar el preprocesado publicado sin reajustarlo y obtener embeddings conjuntos de RNA y proteina para estudiar subpoblaciones de PBMC.
-- Imputacion de marcadores proteicos: predecir la abundancia de proteinas de superficie a partir del perfil transcriptomico en experimentos donde el panel ADT sea limitado, usando las predicciones en el espacio transformado.
-- Analisis exploratorio de poblaciones inmunitarias: proyectar celulas en el espacio latente para clustering y visualizacion con UMAP, apoyandose en las anotaciones incluidas para interpretar los grupos.
-- Reproduccion de resultados: servir como referencia reproducible con semilla fija y particiones documentadas para comparar variantes de UniVI o de otros metodos de integracion multimodal.
-- Validacion de pipelines bioinformaticos: usar el bundle como caso de prueba controlado para verificar que un pipeline de preprocesado y carga de pesos produce reconstrucciones coherentes con las metricas publicadas.
-- Docencia y formacion en aprendizaje profundo aplicado a biologia: ilustrar el funcionamiento de un beta-VAE con mezcla de expertos sobre datos reales de celula unica con codigo y documentacion publicos.
-- Exploracion interactiva de resultados: consultar el Space asociado para inspeccionar resultados derivados a nivel de celula antes de ejecutar el modelo localmente.
+- Prediccion de panel de proteinas en experimentos de scRNA-seq: dado un AnnData de conteos de RNA, el modelo estima la abundancia de las 228 proteinas del panel sin necesidad de realizar la libreria de anticuerpos, reduciendo coste experimental.
+- Integracion multimodal en estudios de inmunologia: proyectar RNA y ADT en un espacio latente comun para analizar poblaciones de celulas mononucleares de sangre periferica (PBMC) de forma conjunta.
+- Transferencia de etiquetas en nuevos datasets: usar las celulas de entrenamiento como referencia para anotar celulas consulta de un experimento propio, con metricas de accuracy y macro-F1 ya documentadas.
+- Validacion de pipelines bioinformaticos: servir como referencia reproducible con preprocesado fijado y versiones ancladas para comparar implementaciones de integracion multimodal.
+- Analisis exploratorio interactivo: el Space asociado permite inspeccionar la estructura del dataset CITE-seq en 3D antes de disenar analisis downstream.
+- Docencia y formacion en biologia computacional: ejemplo completo de VAE multimodal con codigo MIT, documentacion en Read the Docs y datos publicos CC BY 4.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `metrics.json` y `protein_metrics.csv` con las metricas de reconstruccion del checkpoint, pero sus valores no se detallan en la informacion proporcionada.
+| Metrica | Resultado |
+|---|---|
+| Correlacion de Pearson RNA-proteina (mediana, test) | 0,5388 |
+| FOSCTTM bidireccional | en `alignment_metrics.json` / `alignment_metrics.csv` (no se detalla el valor en la informacion disponible) |
+| Recall@1/5/10 | en `alignment_metrics.json` / `alignment_metrics.csv` (no se detalla el valor) |
+| Accuracy y macro-F1 de transferencia de etiquetas | en `alignment_metrics.json` / `alignment_metrics.csv` (no se detalla el valor) |
+
+Los ficheros `metrics.json`, `protein_metrics.csv`, `alignment_metrics.json` y `alignment_metrics.csv` contienen las metricas completas, incluidos los conteos de consultas y candidatos evaluados. No se han publicado en la informacion disponible comparaciones numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repo es de 0,0 GB y no se publica el numero de parametros.
-- GPU recomendadas: no disponible; por la escala del dataset (30.000 celulas) y la naturaleza del modelo, es probable que quepa en GPU de consumo, pero no hay datos publicados que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: inferencia en PyTorch con `load_example.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- El repositorio ocupa 0,0 GB y los pesos se distribuyen en un unico `model.pt`; el modelo es de escala pequena en comparacion con LLM, por lo que la inferencia cabe con holgura en GPU consumer.
+- VRAM estimada: no disponible de forma explicita; por el tamano del repositorio, es esperable que quepa en GPUs con 8-16 GB, aunque no se confirma en la documentacion.
+- GPU recomendadas: no especificadas; cualquier GPU con soporte CUDA y suficiente memoria para cargar el checkpoint y los lotes de celulas deberia ser suficiente.
+- Despliegue: inferencia via PyTorch directamente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Modalidades | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| UniVI-PBMC-CITE-seq | beta-VAE con MoE para CITE-seq | no disponible | no aplica | no disponible (codigo MIT, datos CC BY 4.0) | Hugging Face |
-| UniVI (original) | beta-VAE con MoE para CITE-seq | no disponible | no aplica | MIT (codigo) | GitHub y documentacion |
-| UniVII | Extension geometrica de UniVI | no disponible | no aplica | no disponible | no disponible |
-| Alternativas de integracion multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| UniVI-PBMC-CITE-seq | VAE multimodal | RNA + ADT | no aplica | no disponible para pesos | Hugging Face |
+| Modelos de integracion CITE-seq tipo totalVI / scVI | VAE multimodal | RNA + ADT | no aplica | MIT (codigo) | scvi-tools |
+| Metodos de transferencia de etiquetas tipo Seurat | basados en anclas | RNA (+ ADT opcional) | no aplica | GPL (segun version) | CRAN / GitHub |
+
+No se dispone de resultados numericos comparativos en la informacion proporcionada; la comparativa anterior es cualitativa y se basa en la categoria de herramienta, no en mediciones.
 
 ## Limitaciones y advertencias
 
-- Ambito restringido: es una referencia de PBMC RNA/proteina, no un modelo fundacional; no se espera que generalice a otros tejidos, paneles o especies sin reentrenamiento.
-- Particion no retenida por donante: la evaluacion estratifica por tipo celular, no por donante, por lo que no constituye evidencia de robustez frente a donantes nuevos ni de rendimiento clinico.
-- Predicciones en espacio transformado: las salidas gaussianas no son recuentos crudos; interpretarlas como tales es incorrecto.
-- Sin cabecera de clasificacion: no se exporta un clasificador de tipos celulares entrenado; las etiquetas son anotaciones para evaluacion y visualizacion.
-- Licencia sin definir en el repo: el autor pide revisar la procedencia y elegir una licencia de checkpoint antes de publicar; no se debe asumir que la licencia MIT del codigo cubre los datos subyacentes.
-- Riesgo de seguridad en el bundle: `preprocessing.joblib` usa pickle; debe cargarse solo desde un origen de confianza y revisado.
-- Sin matrices crudas: el upload no incluye las matrices de origen, solo resultados derivados y anotaciones del explorador.
-- Sin datos de sesgo, alucinacion ni rendimiento fuera de dominio publicados; no hay informacion sobre latencia ni coste computacional.
+- El split esta estratificado por tipo celular y no retenido por donante, por lo que los resultados no demuestran generalizacion a donantes no vistos.
+- Las predicciones de proteinas usan unidades preprocesadas de ADT, no conteos crudos; comparaciones directas con conteos requieren aplicar la misma transformacion.
+- No se exporta una cabeza de clasificacion de tipos celulares entrenada; las anotaciones solo se usan para evaluacion.
+- El preprocesado no debe reajustarse al aplicar la referencia: debe usarse `preprocessing.joblib` tal cual.
+- La licencia de los pesos no esta especificada; la licencia MIT del codigo no cubre automaticamente datos ni pesos, y el dataset original reporta CC BY 4.0.
+- Solo deben cargarse checkpoints y ficheros de preprocesado de confianza, segun advierte la propia model card.
+- Ambito limitado a PBMC y al panel de 228 ADT; no se garantiza su validez en otros tejidos o paneles de proteinas.
+- Riesgo de sesgo derivado de la composicion del dataset de origen (PBMC de Hao et al.) y de la estratificacion por tipo celular.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ashford-andrew/UniVI-PBMC-CITE-seq
-- Explorador interactivo: https://huggingface.co/spaces/ashford-andrew/UniVI-explorer
+- Explorador interactivo 3D: https://huggingface.co/spaces/ashford-andrew/UniVI-explorer
+- Dataset procesado (Zenodo): https://zenodo.org/records/22883697
+- Articulo UniVI (Genome Research, 2026): https://doi.org/10.1101/gr.281431.125
 - Codigo fuente: https://github.com/Ashford-A/UniVI
 - Documentacion: https://univi.readthedocs.io/
-- Articulo: https://doi.org/10.1101/gr.281431.125
-- Datos procesados (Zenodo): https://zenodo.org/records/22883697
-- Dataset original PBMC CITE-seq (GEO): https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE164378
+- Version anterior del repositorio: https://huggingface.co/ashford-andrew/UniVI-PBMC-CITE-seq/tree/575bf05e4070d8aec6e7d18fe9492dca0cf14167
+- Checkpoint anterior archivado (Zenodo): https://doi.org/10.5281/zenodo.24150907
+- Dataset original Hao et al. (GEO): GSE164378

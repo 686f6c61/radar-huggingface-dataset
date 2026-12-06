@@ -2,53 +2,55 @@
 
 ## Resumen
 
-Vishva007/Qwen3.5-4B-Signature es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.5-4B, publicado por el usuario Vishva007 en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto como salida, construido sobre la arquitectura Qwen3.5 de Alibaba. El repositorio contiene los pesos en formato FP16 (16 bits) derivados del modelo base, con un total de 4.659.865.088 parametros segun los metadatos de safetensors.
+Qwen3.5-4B-Signature es un ajuste fino (fine-tuning) del modelo vision-language Qwen/Qwen3.5-4B, desarrollado por Vishva007 y publicado bajo el paraguas de OpenTensorLab. El modelo esta especializado en deteccion y verificacion de firmas en documentos, atribucion de roles de firmantes, conteo de firmas y localizacion de cajas delimitadoras normalizadas en el rango [0, 1000]. Resuelve el problema de la extraccion estructurada y verificable de firmas en flujos de document AI, donde la ambiguedad y las alucinaciones son criticas.
 
-El modelo se ha entrenado utilizando Unsloth y la libreria TRL de Hugging Face, segun indica el autor en la model card, lo que sugiere un proceso de ajuste fino supervisado optimizado para velocidad de entrenamiento. No se especifican en la informacion disponible los datos de entrenamiento, el numero de tokens utilizados ni la composicion del dataset de ajuste.
+Con 4.659.865.088 parametros totales (aproximadamente 4,66 mil millones), el modelo se distribuye como checkpoint fusionado en BF16 con un tamano de repositorio de 9,3 GB. Emplea la arquitectura Qwen3.5 multimodal (image-text-to-text) y se entreno mediante Unsloth sobre el dataset OpenTensorLab/signature-detection-sft. Su relevancia radica en que produce salidas JSON deterministas validadas mediante Pydantic, lo que lo hace adecuado para pipelines de produccion que requieren structured outputs fiables.
 
-La relevancia de este modelo es limitada en el momento de la publicacion: cuenta con cero descargas y cero likes, y la model card es practicamente generica, generada automaticamente por la herramienta de entrenamiento. Resulta util como ejemplo de ajuste fino ligero sobre Qwen3.5-4B, pero carece de documentacion sobre capacidades especificas, evaluaciones o casos de uso previstos por el autor.
+El modelo forma parte de una familia que incluye variantes de 9B (recomendada por el autor por su mayor precision espacial) y adaptadores LoRA. Esta ficha se centra en la variante de 4B fusionada, orientada a escenarios de baja latencia y VRAM restringida. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (qwen3_5), image-text-to-text |
-| Parametros totales | 4.659.865.088 |
+| Arquitectura | Qwen3.5 multimodal (image-text-to-text, transformer vision-language) |
+| Parametros totales | 4.659.865.088 (aprox. 4,66 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de vLLM usa max-model-len 16384) |
+| Tipos de cuantizacion | BF16 (checkpoint fusionado); W4A16 disponible en la variante 9B; no se detalla cuantizacion para 4B |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 9.3 GB |
-| Modelo base | Qwen/Qwen3.5-4B |
-| Pipeline | image-text-to-text |
-| Libreria | transformers |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.5-4B de Alibaba, un transformer multimodal disenado para tareas de image-text-to-text. Los metadatos confirman la presencia de la etiqueta qwen3_5 y el pipeline image-text-to-text, lo que implica un codificador visual acoplado a un decodificador de lenguaje. No se dispone de informacion detallada sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni estrategia de fusion multimodal en la informacion proporcionada.
+El modelo se basa en Qwen3.5-4B, un modelo vision-language de tipo image-text-to-text que procesa imagenes de documentos junto con instrucciones textuales y genera respuestas estructuradas. El ajuste fino se realizo con Unsloth sobre el dataset OpenTensorLab/signature-detection-sft, que cubre cuatro tareas complementarias: grounding positivo (verificar si un rol concreto ha firmado y devolver coordenadas), rechazo de negativos dificiles (devolver is_present false y lista vacia ante roles plausibles pero ausentes), descubrimiento abierto (localizar todas las firmas de la pagina con su rol) y VQA documental (conteo e inventario de roles firmantes).
 
-En cuanto al entrenamiento, el autor indica que el ajuste fino se realizo con Unsloth y TRL, lo que tipicamente implica un proceso de supervised fine-tuning (SFT) sobre el modelo base. No se especifica el volumen de datos, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o preferencia. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las heredadas del modelo base Qwen3.5-4B.
+La innovacion tecnica principal es la imposicion de un esquema JSON estricto validado con Pydantic, con cajas delimitadoras normalizadas a [0, 1000] relativas a la imagen en orientacion vertical (upright). El entrenamiento busca suprimir alucinaciones en la deteccion de firmas mediante ejemplos negativos dificiles. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El ejemplo de despliegue con vLLM desactiva el modo thinking mediante enable_thinking false en el chat template.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base Qwen3.5-4B.
-- Procesamiento de entradas imagen-texto (pipeline image-text-to-text), lo que permite tareas de descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre contenido grafico.
-- Compatibilidad con text-generation-inference (TGI) segun las etiquetas del repositorio.
-- Integracion con transformers y endpoints compatibles.
-- Capacidades especificas de tool calling, function calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Capacidades de audio o vision avanzada mas alla del pipeline declarado: no disponibles.
+- Deteccion y verificacion de firmas en documentos con salida booleana (is_present).
+- Atribucion de rol del firmante (Director, Secretary, Applicant, Authorized Signatory, etc.).
+- Localizacion de firmas mediante cajas delimitadoras normalizadas [x1, y1, x2, y2] en rango [0, 1000].
+- Conteo de firmas presentes en una pagina.
+- Descubrimiento abierto de todas las firmas de un documento con su rol asociado.
+- Rechazo de negativos dificiles para suprimir falsos positivos y alucinaciones.
+- VQA documental sobre inventario y numero de firmantes.
+- Salidas JSON estructuradas y deterministas validadas con Pydantic.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Capacidad especial: structured outputs con esquema fijo y modo thinking desactivable.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en ingles: el modelo puede recibir una imagen y generar una descripcion textual, util para accesibilidad o catalogacion de contenido visual, aprovechando su pipeline image-text-to-text.
-- Respuesta a preguntas visuales (VQA): integrable en asistentes que necesiten responder preguntas sobre capturas de pantalla, fotografias o diagramas en ingles.
-- Extraccion de informacion de documentos escaneados: aunque no se documenta soporte OCR especifico, el pipeline multimodal permite procesar imagenes con texto y generar respuestas estructuradas.
-- Prototipado rapido de aplicaciones multimodales: al estar en formato safetensors y ser compatible con transformers y TGI, puede desplegarse en entornos de experimentacion con poco esfuerzo de integracion.
-- Base para nuevos ajustes finos: su licencia apache-2.0 y su naturaleza de modelo ajustado lo convierten en un punto de partida para experimentos de fine-tuning adicionales sobre Qwen3.5-4B.
-- Evaluacion comparativa de tecnicas de ajuste con Unsloth/TRL: util para investigadores que quieran reproducir o comparar pipelines de entrenamiento ligero sobre modelos multimodales de 4B.
+- Verificacion de contratos: el modelo comprueba si el rol "Director" ha firmado un contrato y devuelve las coordenadas de la firma, permitiendo validar automaticamente la completitud de documentos legales antes de su archivado.
+- Onboarding bancario y KYC: en formularios de alta de clientes se consulta por roles como "Applicant" o "Authorized Signatory" y se verifica la presencia y localizacion de cada firma, integrándose en el flujo de validacion documental.
+- Procesamiento de nominas y justificantes: el descubrimiento abierto permite extraer todas las firmas de una pagina junto con su rol, facilitando la auditoria de documentos internos de recursos humanos.
+- Automatizacion de cuentas de gastos: en facturas y vales se verifica la firma del aprobador y se rechaza automaticamente cuando el rol consultado no aparece, reduciendo falsos positivos en la aprobacion.
+- Digitalizacion de archivos historicos: el modelo localiza firmas en documentos escaneados y devuelve cajas normalizadas, lo que permite recortar y catalogar regiones de firma para su indexacion.
+- Control de calidad en pipelines de OCR: las salidas JSON validadas con Pydantic se integran como paso de verificacion posterior al OCR, marcando documentos incompletos o con firmas ausentes.
+- Extraccion estructurada en produccion: al desplegarse con vLLM y el SDK de OpenAI, el modelo responde con un esquema fijo que se consume directamente en servicios backend sin post-procesado heuristico.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 9.3 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 12-16 GB de VRAM para inferencia comoda.
-- VRAM estimada en cuantizacion 8 bits: en torno a 5-6 GB de pesos, con overhead adicional.
-- VRAM estimada en cuantizacion 4 bits: en torno a 3-4 GB de pesos, con overhead adicional.
-- GPU recomendadas para FP16: NVIDIA A100, H100, L40S o RTX 4090 (24 GB).
-- GPU consumer: cabe en RTX 4090, RTX 3090 y potencialmente en GPUs de 16 GB con cuantizacion; en 8 GB solo con cuantizaciones agresivas y contexto reducido.
-- Opciones de despliegue: transformers, text-generation-inference (TGI) segun etiquetas, y potencialmente llama.cpp u Ollama si se generan conversiones GGUF (no disponibles en el repositorio).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 9,3 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 16 GB de VRAM para comodidad.
+- GPU recomendadas: A100, H100 o L40S para serving de alta concurrencia; RTX 4090 (24 GB) para desarrollo y despliegue de una sola instancia.
+- Cabe en GPU de consumo: si, en GPUs con 16 GB o mas (RTX 4080, 4090, A5000); en GPUs de 12 GB requeriria cuantizacion adicional no documentada para esta variante.
+- Opciones de despliegue: vLLM (recomendado por el autor, con enable-prefix-caching y max-model-len 16384), transformers; llama.cpp, Ollama y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Vishva007/Qwen3.5-4B-Signature | 4.659.865.088 | no disponible | image-text-to-text | apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-4B (base) | ~4B (no confirmado en detalle) | no disponible | multimodal | no disponible en esta ficha | Hugging Face (modelo base) |
-| Otros ajustes de Qwen3.5-4B | variable | no disponible | multimodal | variable | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
+| Qwen3.5-4B-Signature (este) | 4,66 B | no disponible | BF16 safetensors | apache-2.0 | Variante de baja latencia y VRAM restringida |
+| OpenTensorLab/Qwen3.5-9B-Signature | no disponible | no disponible | BF16 safetensors | apache-2.0 | Recomendado por el autor; mayor precision espacial y rechazo de negativos |
+| OpenTensorLab/Qwen3.5-9B-Signature-W4A16 | no disponible | no disponible | W4A16 cuantizado | apache-2.0 | Serving de alto throughput en una sola GPU con vLLM |
+| Qwen/Qwen3.5-4B (base) | 4,66 B aprox. | no disponible | safetensors | apache-2.0 | Modelo base sin especializacion en firmas |
 
 ## Limitaciones y advertencias
 
-- Modelo practicamente sin validacion externa: cero descargas y cero likes en el momento de la consulta, sin evaluaciones publicadas.
-- Model card generica: no documenta el dataset de ajuste, el objetivo del fine-tuning ni las capacidades esperadas, lo que dificulta evaluar su calidad frente al modelo base.
-- Idiomas: solo se declara ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones especificas no puede cuantificarse.
-- Sesgos: no documentados; al heredar del modelo base Qwen3.5-4B, podria reproducir sesgos presentes en los datos originales de Alibaba.
-- Licencia apache-2.0: permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Qwen3.5-4B y de los datos de ajuste, no documentadas aqui.
-- Longitud de contexto no especificada: no puede planificarse su uso en tareas de contexto largo sin verificacion empirica.
-- Formato unico FP16: no se ofrecen versiones GGUF ni cuantizadas en el repositorio, lo que limita el despliegue en hardware modesto sin conversion manual.
+- Solo soporta ingles segun los metadatos; no se garantiza rendimiento en castellano u otros idiomas.
+- Las coordenadas estan normalizadas a orientacion vertical; imagenes rotadas o sin transposicion EXIF produciran cajas incorrectas.
+- Riesgo de alucinacion en roles no vistos durante el entrenamiento, aunque el modelo incluye entrenamiento especifico de rechazo de negativos dificiles.
+- El autor recomienda la variante 9B para mayor precision espacial; la variante 4B puede ser menos fiable en formularios complejos con multiples firmantes.
+- No se documentan datos de sesgo, numero de tokens de entrenamiento ni composicion del dataset.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantias de exactitud legal para verificacion de firmas en entornos regulados.
+- El modo thinking debe desactivarse en produccion segun los ejemplos del autor; su activacion puede alterar el formato de salida.
+- No se dispone de informacion sobre soporte de tool calling ni agentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Vishva007/Qwen3.5-4B-Signature
+- Hugging Face: https://huggingface.co/Vishva007/Qwen3.5-4B-Signature
+- Dataset de entrenamiento: https://huggingface.co/datasets/OpenTensorLab/signature-detection-sft
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
-- TRL (Hugging Face): https://github.com/huggingface/trl
+- Checkpoint recomendado 9B: https://huggingface.co/OpenTensorLab/Qwen3.5-9B-Signature
+- Variante cuantizada W4A16: https://huggingface.co/OpenTensorLab/Qwen3.5-9B-Signature-W4A16
+- Adaptador LoRA 9B: https://huggingface.co/OpenTensorLab/Qwen3.5-9B-Signature-Adapter
+- Variante 4B: https://huggingface.co/OpenTensorLab/Qwen3.5-4B-Signature
+- Adaptador LoRA 4B: https://huggingface.co/OpenTensorLab/Qwen3.5-4B-Signature-Adapter
+- Coleccion de la familia: https://huggingface.co/collections/OpenTensorLab/signature-detection

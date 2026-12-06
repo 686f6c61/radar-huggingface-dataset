@@ -2,97 +2,103 @@
 
 ## Resumen
 
-`pi05_telearms_v5_exp_elo_1500` es un checkpoint intermedio de un fine-tune completo del modelo de robotica π₀.₅ (`lerobot/pi05_base`) sobre el dataset `mliu48/telearms-yam-cube-v5-exp-elo-1500`. Lo publica el usuario `helen9975` dentro de una familia de ocho experimentos v5 (Random-50/100/500/1000/1500, Elo-1500, Score-1500, DemInf-1500) entrenados con la misma receta y el mismo presupuesto de muestras para poder compararlos entre si. El checkpoint corresponde al paso 28.500 de 30.000: el entrenamiento seguia en marcha en el momento de la publicacion.
+pi05_telearms_v5_exp_elo_1500 es un ajuste fino completo del modelo de robótica π₀.₅ (`lerobot/pi05_base`) realizado por el usuario helen9975 sobre el conjunto de datos `mliu48/telearms-yam-cube-v5-exp-elo-1500`. Se trata de un modelo de política visomotora (vision-language-action) destinado al control de un robot bimanual YAM en tareas de manipulación de cubos, entrenado exclusivamente en simulación. El checkpoint final corresponde al paso 30.000 de entrenamiento y contiene 4.143.404.816 parámetros en formato safetensors.
 
-El modelo resuelve el problema de aprendizaje por imitacion en manipulacion bimanual simulada: 15.000 demostraciones de 10 tareas sobre el robot YAM, 10.273.656 fotogramas a 30 Hz y tres camaras de 224×224, sin domain randomization. La seleccion de datos de este run concreto usa 1.500 demostraciones por tarea extraidas del tercio superior por ELO del jugador en el momento de la grabacion, lo que lo convierte en un punto de comparacion para estudiar el efecto de la curacion de datos por calidad frente a seleccion aleatoria.
+El modelo forma parte de una familia de ocho experimentos v5 (Random-50/100/500/1000/1500, Elo-1500, Score-1500, DemInf-1500) entrenados con la misma receta y el mismo presupuesto de muestras (15,36 millones), lo que permite comparar el efecto de distintas estrategias de selección de datos. En este caso, la selección se hizo tomando 1.500 demostraciones por tarea del tercio superior según el ELO del jugador en el momento de la grabación.
 
-Con 4.143.404.816 parametros y un repositorio de 9,4 GB en safetensors, es un modelo de investigacion en robotica, no un modelo de lenguaje de proposito general. Su relevancia es metodologica: forma parte de un barrido controlado de estrategias de seleccion de datos para políticas vision-language-action (VLA), y su licencia y condiciones de uso no estan declaradas.
+Su relevancia radica en que documenta de forma reproducible un pipeline completo de ajuste fino de π₀.₅ sobre datos teleoperados bimanuales, con resultados de evaluación en simulación del 94,5% de éxito (189/200 episodios) en las diez tareas entrenadas. No obstante, el propio autor advierte que no se reservaron episodios de validación, por lo que no existe pérdida de validación y la generalización fuera de distribución no está medida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | π₀.₅ (vision-language-action, fine-tune completo de `lerobot/pi05_base`); detalles internos de la arquitectura no disponibles en la informacion proporcionada |
+| Arquitectura | π₀.₅ (vision-language-action, transformer con experto de acción; ajuste fino completo de LLM, visión y experto de acción) |
 | Parametros totales | 4.143.404.816 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16/safetensors) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (política de acción con chunks de 50 pasos) |
+| Tipos de cuantizacion | no disponible (entrenamiento en bf16; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (modelo de robótica; las instrucciones de tarea son variantes de prompt por tarea) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (directorio `pretrained_model/` del checkpoint) |
-| Biblioteca | LeRobot 0.6.1 (commit `e40b58a8`) con parche del repositorio |
-| Entradas | 3 camaras a 224×224, estado del robot, prompt de tarea |
-| Salidas | chunks de 50 acciones, acciones relativas con pinzas absolutas |
-| Frecuencia de datos | 30 Hz |
-| Precision de entrenamiento | bf16 con gradient checkpointing |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune completo (LLM, torre de vision y experto de accion) de π₀.₅, la VLA de Physical Intelligence distribuida como `lerobot/pi05_base`. La informacion disponible no detalla la composicion interna de la arquitectura (numero de capas, atencion, tokenizacion de acciones), solo que se entrenan conjuntamente los tres componentes y que la cabeza de accion produce chunks de 50 pasos con acciones relativas y valores absolutos de pinza.
+El modelo es un ajuste fino completo de π₀.₅, una política visomotora que combina un modelo de lenguaje, un codificador visual y un experto de acción. El ajuste se realizó en bf16 con gradient checkpointing sobre 8 GPU H100 (un nodo), con batch de 64 por GPU (global 512) y 30.000 pasos, lo que equivale a 15,36 millones de muestras. Se usó AdamW (β = 0,9 y 0,95, weight decay 0,01), LR pico de 1e-4 (2,5e-5 × sqrt(512/32)), 1.000 pasos de warmup y decaimiento coseno hasta 1e-5. Las acciones se modelan en chunks de 50 pasos, con acciones relativas y pinzas absolutas. La pérdida de entrenamiento reciente reportada es 0,024.
 
-El entrenamiento uso 8 GPU H100 en un nodo, batch de 64 por GPU (global 512), AdamW con β = (0,9; 0,95) y weight decay 0,01, LR pico de 1e-4 (2,5e-5 × sqrt(512/32)), 1.000 pasos de warmup y decaimiento coseno hasta 1e-5 en 30.000 pasos, equivalentes a 15,36 millones de muestras; este checkpoint ha visto 14,59 millones. El dataset contiene 15.000 demostraciones bimanuales del robot YAM en 10 tareas (10.273.656 fotogramas a 30 Hz, tres camaras de 224×224, sin domain randomization), con 1.500 demostraciones por tarea seleccionadas del tercio superior por ELO del jugador, restringidas a demostraciones exitosas con demo score y ELO de jugador registrados. Se aplicaron variantes de prompt por tarea (`meta/task_prompt_variants.json`) y no se reservaron episodios de validacion, por lo que no existe perdida de validacion. La perdida de entrenamiento reciente reportada es 0,024. El codigo parte de `helen9975/RoboEval-telearms`, rama `PI05_training` en `9dc9e9f`, con cambios locales (protecciones contra NaN, correccion de logging PyAV para acelerar la carga de datos y minimo configurable de episodios por tarea).
+Los datos de entrenamiento provienen de 15.000 demostraciones bimanuales simuladas del robot YAM, repartidas en 10 tareas, con 10.273.656 fotogramas a 30 Hz y tres cámaras de 224×224 píxeles, sin aleatorización de dominio. La selección de datos para esta variante tomó 1.500 demostraciones por tarea del tercio superior según el ELO del jugador, dentro de las demostraciones exitosas con puntuación y ELO registrados. Se emplearon variantes de prompt por tarea (`meta/task_prompt_variants.json`). El código corresponde a `helen9975/RoboEval-telearms` (rama `PI05_training`, commit `9dc9e9f`) con cambios locales (protecciones contra NaN, corrección de logging PyAV para acelerar la carga de datos, mínimo de episodios por tarea configurable) y LeRobot 0.6.1 (`e40b58a8`) con el parche del repositorio.
 
 ## Capacidades
 
-- Control de robot bimanual por imitacion: genera trayectorias de accion a partir de observaciones visuales de tres camaras y del estado del robot.
-- Ejecucion de 10 tareas simuladas de manipulacion sobre YAM, condicionadas por prompt de tarea (con variantes de prompt por tarea).
-- Prediccion de chunks de accion de 50 pasos con acciones relativas y pinzas absolutas, adecuada para control a 30 Hz.
-- Fusión vision-lenguaje-accion: el modelo hereda la torre de vision y el LLM de π₀.₅, aunque la informacion disponible no detalla capacidades de razonamiento linguistico o tool calling.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (thinking mode, vision general, audio): no disponibles; la vision esta integrada exclusivamente como entrada de politica.
+- Control visomotor bimanual: genera secuencias de acciones para un robot YAM de dos brazos a partir de observaciones de tres cámaras de 224×224 y de un prompt de tarea.
+- Ejecución de tareas de manipulación de cubos: colocación de parches, alineación de filas y líneas de cubos, disposición en L, alineación de caras con letras, relaciones espaciales (delante, a la izquierda), apilamiento semántico sobre parches y empuje secuencial de bloques hacia un objetivo.
+- Seguimiento de instrucciones por prompt: soporta variantes de prompt por tarea definidas en `meta/task_prompt_variants.json`.
+- Generación de acciones en chunks de 50 pasos con acciones relativas y pinzas absolutas.
+- Operación en simulación: el modelo está entrenado y evaluado exclusivamente en entornos simulados, sin aleatorización de dominio.
+- No se documentan capacidades de tool calling, razonamiento multi-paso en lenguaje, visión general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigacion sobre curacion de datos en VLA: comparar este checkpoint con los otros siete runs v5 (Random-50/100/500/1000/1500, Score-1500, DemInf-1500) para medir el efecto de seleccionar demostraciones por ELO alto frente a seleccion aleatoria, con el mismo presupuesto de 15,36 millones de muestras.
-- Reproduccion de experimentos de aprendizaje por imitacion: el checkpoint permite reanudar o auditar un entrenamiento documentado paso a paso (receta, hiperparametros, commits de codigo y dataset con revision fija `940f41ef`).
-- Punto de partida para fine-tune en tareas bimanuales propias: al ser un fine-tune completo de π₀.₅ sobre YAM, sirve como inicializacion para nuevos datasets de manipulacion con el mismo formato LeRobot.
-- Evaluacion de politicas en simulacion: aunque el autor indica que aun no se ha evaluado en simulacion, el checkpoint esta pensado para integrarse en el pipeline `RoboEval-telearms` y medir tasas de exito por tarea.
-- Estudio de estabilidad de entrenamiento: los cambios locales del codigo (protecciones contra NaN, correccion de logging PyAV) hacen de este checkpoint un caso util para analizar la robustez del fine-tune completo de π₀.₅ en bf16 con gradient checkpointing.
-- Analisis de seleccion por ELO como proxy de calidad: permite estudiar si las demostraciones grabadas por jugadores con mayor ELO producen politicas mas robustas en las 10 tareas del dataset, aislando la variable de seleccion del resto de la receta.
+- Evaluación comparativa de estrategias de selección de datos: al formar parte de una familia de ocho ejecuciones con la misma receta y presupuesto, permite aislar el efecto del filtrado por ELO frente a selección aleatoria, por puntuación o por diversidad en el rendimiento final de la política.
+- Investigación en aprendizaje por imitación bimanual: sirve como referencia reproducible para estudiar cómo el ajuste fino completo de π₀.₅ sobre demostraciones teleoperadas afecta a tareas de manipulación con dos brazos en simulación.
+- Desarrollo de pipelines de entrenamiento en LeRobot: el repositorio de código asociado (con protecciones contra NaN y mejoras de carga de datos) puede reutilizarse para entrenar variantes sobre otros conjuntos de demostraciones.
+- Pruebas de robustez en simulación: con 20 episodios por tarea y semillas fijas (900000001 en adelante), el modelo permite repetir evaluaciones controladas y comparar escenas idénticas entre variantes.
+- Generación de datos sintéticos de política: las trayectorias generadas pueden usarse para análisis de comportamiento, depuración de entornos simulados o como política de referencia en estudios de destilación.
+- Docencia y divulgación: el modelo y su model card documentan de forma detallada la receta de entrenamiento (hiperparámetros, presupuesto de muestras, evaluación), lo que lo hace útil como ejemplo práctico de ajuste fino de un modelo VLA en robótica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el checkpoint no ha sido evaluado en simulacion. El unico dato cuantitativo de rendimiento es la perdida de entrenamiento reciente (0,024), que no es comparable con metricas de exito en tareas.
+Evaluación en simulación con `training/evaluate_pi.py suite` sobre las 10 tareas entrenadas, 20 episodios por tarea (semillas fijas 900000001 en adelante, mismas escenas para los ocho modelos del experimento), hasta 5.400 pasos, chunks de acción de 25 pasos; éxito si la tarea se completa en algún momento.
+
+| Tarea | Éxito |
+|---|---|
+| Cube Patch Placement | 20/20 |
+| Front Edge Cube Row | 18/20 |
+| Front To Back Cube Line | 20/20 |
+| L Cube Arrangement | 16/20 |
+| Letter Face Alignment | 17/20 |
+| Red Cube In Front Of Blue Cube | 20/20 |
+| Red Left Of Blue Placement | 20/20 |
+| Semantic Cube On Red Patch A Up | 18/20 |
+| Sequential Push Block to Target | 20/20 |
+| Three Cube Wall Row | 20/20 |
+| **Total** | **189/200 = 94,5%** (intervalo de Wilson al 95%: 90-97%) |
+
+No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible, ni comparaciones numéricas con las otras siete variantes v5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 4.143.404.816 parametros, en bf16 los pesos ocupan aproximadamente 8,3 GB, a los que hay que sumar activaciones y buffers de las tres camaras de 224×224.
-- GPU de entrenamiento documentadas: 8 × H100 en un nodo, batch 64 por GPU, bf16 y gradient checkpointing.
-- GPU recomendadas para inferencia: no disponibles; por tamano de pesos, una GPU con 16-24 GB de VRAM (RTX 4090, A100 40 GB, H100) es el rango plausible, pero no esta confirmado en la informacion.
-- Cabe en GPU de consumo: no confirmado; los pesos en bf16 caben en 16 GB, pero el pico real depende de la implementacion de inferencia de π₀.₅ en LeRobot.
-- Opciones de despliegue: LeRobot 0.6.1 con el parche del repositorio (`tools/install_lerobot_patch.py`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son aplicables a una politica VLA de robotica.
+- VRAM estimada para inferencia: con 4.143.404.816 parámetros, en bf16 se requieren aproximadamente 8,3 GB solo para pesos; sumando activaciones, buffers de visión (tres cámaras de 224×224) y overhead del runtime, se estima un mínimo práctico de 16-24 GB de VRAM. No se documentan cifras oficiales.
+- GPU recomendadas: el entrenamiento se realizó en 8× H100. Para inferencia, una H100 o A100 de 40/80 GB es holgada; una RTX 4090 (24 GB) podría ser suficiente en bf16 según la estimación anterior, aunque no está verificado en la información disponible.
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 (24 GB) y posiblemente en GPUs de 16 GB con cuantización, pero no se documentan cuantizaciones ni pruebas en hardware de consumo.
+- Opciones de despliegue: LeRobot 0.6.1 con el parche del repositorio (`tools/install_lerobot_patch.py`) y el código de `helen9975/RoboEval-telearms` (rama `PI05_training`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que no están orientados a políticas VLA de robótica.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dataset / seleccion | Estado | Licencia |
-|---|---|---|---|---|
-| `pi05_telearms_v5_exp_elo_1500` (este) | 4.143.404.816 | 15.000 demos, 10 tareas, top tercio por ELO, 1.500 por tarea | Checkpoint paso 28.500/30.000, sin evaluar | no disponible |
-| `helen9975/pi05_telearms_v5_exp_random_1500` | no disponible en la busqueda | Misma receta, seleccion aleatoria de 1.500 por tarea | Run hermano del mismo barrido | no disponible |
-| `helen9975/pi05_telearms_v5_mixed` | no disponible en la busqueda | 60.093 demos de 7 tareas, 77,4M fotogramas, camaras 16:9 letterboxed a 224×224 | Entrenamiento en curso | no disponible |
-| `lerobot/pi05_base` | no disponible en la informacion | Modelo base π₀.₅ sin fine-tune sobre este dataset | Base publica de LeRobot | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pi05_telearms_v5_exp_elo_1500 | 4.143.404.816 | no disponible | 94,5% de éxito en simulación (10 tareas, 200 episodios) | no disponible | Hugging Face (77 descargas) |
+| lerobot/pi05_base | no disponible en la información | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Otras variantes v5 del mismo autor (Random-50/100/500/1000/1500, Score-1500, DemInf-1500) | misma receta y presupuesto | no disponible | no disponible en la información | no disponible | no disponible en la información |
+
+No se dispone de datos numéricos de las variantes hermanas ni de otros modelos VLA comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio: corresponde al paso 28.500 de 30.000; no es el modelo final del run y puede diferir del checkpoint convergido.
-- Sin evaluacion: el autor declara que no se ha evaluado en simulacion, por lo que no hay evidencia publica de tasa de exito en ninguna de las 10 tareas.
-- Sin conjunto de validacion: no se reservaron episodios, de modo que no existe perdida de validacion ni estimacion de generalizacion fuera de entrenamiento.
-- Dominio estrecho: entrenado solo en simulacion bimanual YAM con 10 tareas y sin domain randomization; no se espera transferencia directa a robot real ni a tareas fuera del dataset.
-- Sesgo de seleccion: las demostraciones provienen del tercio superior por ELO del jugador, lo que puede limitar la diversidad de estilos de ejecucion frente a los runs aleatorios del mismo barrido.
-- Licencia no declarada: no hay licencia indicada en la model card ni en los metadatos de Hugging Face, por lo que el uso comercial no esta autorizado de forma explicita y requiere contactar con el autor.
-- Idiomas no declarados: al ser una politica VLA condicionada por prompt de tarea, el soporte multilingue no esta documentado.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto libre, pero una politica de imitacion puede producir acciones fuera de distribucion ante observaciones no vistas.
-- Dependencia de codigo: requiere LeRobot 0.6.1 con un parche concreto y una rama especifica de `RoboEval-telearms`, lo que complica la reproducibilidad a medio plazo.
-- Repositorio de 9,4 GB: el despliegue exige almacenamiento y ancho de banda considerables para descargar los pesos.
+- Entrenado y evaluado exclusivamente en simulación, sin aleatorización de dominio: el rendimiento en un robot físico o en escenas con condiciones distintas a las de entrenamiento no está medido y probablemente sea inferior.
+- No se reservaron episodios de validación: no existe pérdida de validación y la evaluación se realizó sobre las mismas diez tareas entrenadas, por lo que el 94,5% no mide generalización fuera de distribución.
+- La evaluación usa 20 episodios por tarea con semillas fijas compartidas entre los ocho modelos del experimento; el intervalo de Wilson (90-97%) refleja la incertidumbre con esa muestra.
+- Sesgos conocidos: la selección por ELO del jugador puede sobrerrepresentar estilos de teleoperación de jugadores con mayor puntuación; no se documenta análisis de sesgo.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto libre, pero la política puede generar trayectorias plausibles que no completen la tarea; las tasas de fallo por tarea oscilan entre 0/20 y 4/20.
+- Limitaciones de idioma: no se documentan; las instrucciones de tarea son variantes de prompt predefinidas, no lenguaje natural libre.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse con el autor antes de cualquier despliegue productivo.
+- Dependencia de un parche específico de LeRobot 0.6.1 y de cambios locales en el código: la reproducibilidad requiere el commit exacto (`9dc9e9f` y `e40b58a8`).
+- Tamaño del repositorio de 18,7 GB, lo que condiciona el almacenamiento y la transferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/helen9975/pi05_telearms_v5_exp_elo_1500
 - Dataset de entrenamiento: https://huggingface.co/datasets/mliu48/telearms-yam-cube-v5-exp-elo-1500
-- Run hermano con seleccion aleatoria: https://huggingface.co/helen9975/pi05_telearms_v5_exp_random_1500
-- Run hermano mixto: https://huggingface.co/helen9975/pi05_telearms_v5_mixed
 - Modelo base: https://huggingface.co/lerobot/pi05_base
-- Codigo de entrenamiento: `helen9975/RoboEval-telearms`, rama `PI05_training`, commit `9dc9e9f` (no se proporciona URL directa)
-- LeRobot 0.6.1, commit `e40b58a8` (no se proporciona URL directa)
+- Código de entrenamiento y evaluación: `helen9975/RoboEval-telearms`, rama `PI05_training`, commit `9dc9e9f`
+- LeRobot 0.6.1: commit `e40b58a8`

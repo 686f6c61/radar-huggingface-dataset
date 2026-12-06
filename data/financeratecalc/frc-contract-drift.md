@@ -2,96 +2,107 @@
 
 ## Resumen
 
-frc-contract-drift es un clasificador de texto multi-etiqueta publicado por FinanceRateCalc, un proyecto centrado en la trazabilidad de cifras financieras. El modelo resuelve un problema muy concreto: detectar cuando una frase que reformula una cifra publicada (por ejemplo, un tipo hipotecario o un dato HMDA/FHA) incurre en una distorsion que el registro original no puede sostener. Para ello asigna una o varias etiquetas de "razon de deriva" como CAUSALITY_NOT_ESTABLISHED, INDIVIDUAL_PREDICTION_PROHIBITED o PROGRAM_MISMATCH, entre otras seis.
+frc-contract-drift es un clasificador de texto multi-etiqueta desarrollado por FinanceRateCalc, un sitio especializado en calculadoras y contenidos sobre hipotecas y productos financieros estadounidenses. El modelo recibe una frase y devuelve los codigos de motivo que el sistema determinista del sitio (denominado "gate") asigna cuando una cifra publicada se reformula de una manera que el registro no puede respaldar. Los ocho codigos posibles son CAUSALITY_NOT_ESTABLISHED, INDIVIDUAL_PREDICTION_PROHIBITED, LEGAL_CONCLUSION_NOT_SUPPORTED, LENDER_RECOMMENDATION, PROGRAM_MISMATCH, QUALIFIER_DELETED, SAME_APPLICANT_FRAMING y SCOPE_TOO_BROAD.
 
-Tecnicamente es un fine-tuning de distilroberta-base sobre un corpus pequeno y sintetico: 4.850 frases generadas por reglas a partir de 386 contratos de afirmacion, mas un conjunto de fixtures de decision de citacion. El autor declara explicitamente que ninguna frase de entrenamiento fue escrita por un modelo. Cuenta con 82.124.552 parametros y un repositorio de 0,3 GB en formato safetensors.
+Tecnicamente es un fine-tuning de distilroberta-base, un transformer encoder de 82,1 millones de parametros con licencia CC-BY-4.0 y pesos en safetensors. No es un modelo generativo ni un asistente: es un segundo lector que complementa las expresiones regulares del gate para detectar parafrasis que las reglas no capturan. Su relevancia radica en el enfoque de trazabilidad: cada decision se documenta con un conjunto de datos reproducible y una especificacion publica, algo poco habitual en modelos pequenos de clasificacion.
 
-Su relevancia es acotada pero clara: actua como segundo lector para parafrasis que las expresiones regulares del gate determinista de FinanceRateCalc no capturan, y como artefacto reproducible del registro. No toma decisiones en produccion; el gate lo hace. La model card insiste en que el modelo no conoce cifras que no se le han mostrado y que la verificacion numerica corresponde al recibo, no al clasificador.
+El modelo esta entrenado exclusivamente en ingles y su alcance es muy acotado: dominio hipotecario estadounidense (HMDA, FHA), frases de contratos de afirmaciones y codigos de citation. No conoce cifras que no se le hayan mostrado y no sustituye la verificacion contra el recibo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa, via distilroberta-base) |
+| Arquitectura | Transformer encoder (RoBERTa, variante destilada distilroberta-base) |
 | Parametros totales | 82.124.552 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; no se documentan variantes GGUF/ONNX) |
 | Idiomas soportados | en (ingles) |
 | Licencia | cc-by-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de distilroberta-base, una version destilada de RoBERTa con seis capas y 82 millones de parametros, y se especializa como clasificador multi-etiqueta para la tarea de deteccion de deriva contractual. La cabeza de clasificacion se entrena sobre ocho etiquetas discretas que corresponden a los codigos de razon del gate determinista de FinanceRateCalc.
+El modelo parte de distilroberta-base, un encoder transformer de 6 capas y 82 millones de parametros, y se ajusta como clasificador multi-etiqueta sobre la cabeza de clasificacion. La tarea es asignar cero o mas codigos de motivo a una frase; la salida no es generativa sino un vector de probabilidades por etiqueta.
 
-El conjunto de entrenamiento consta de 4.850 frases generadas por reglas a partir de 386 contratos de afirmacion. La construccion sigue un esquema controlado: la frase canonica y sus parafrasis fieles se etiquetan como "sin codigo", mientras que las distorsiones escritas por reglas reciben el codigo correspondiente. Se anaden tambien los candidatos del fixture de decision de citacion con los codigos que el gate les asigno. La particion de validacion se hace por identificador de afirmacion (held out by claim id), lo que evita fuga de informacion entre variantes de un mismo contrato. El autor declara un exact-match de 0,998 en el conjunto reservado y remite a `eval.json` para precision y recall por etiqueta. No se documenta uso de RLHF, DPO ni datos generados por modelos.
+El conjunto de entrenamiento consta de 8896 frases generadas por reglas a partir de 386 contratos de afirmaciones: la frase canonica y parafrasis fieles se etiquetan sin codigo, mientras que las distorsiones escritas por reglas reciben el codigo correspondiente. Ademas se incluyen los candidatos del fixture de decisiones de citation con los codigos que el gate les asigno. Ningun modelo generativo escribio frases de entrenamiento. La particion de validacion se hace por identificador de afirmacion (held out by claim id), lo que evita fuga de informacion entre variantes del mismo contrato. No se documenta el uso de RLHF, DPO ni datos anotados por humanos en el entrenamiento.
+
+La innovacion principal no es arquitectonica sino metodologica: el modelo se concibe como un artefacto reproducible del registro, con dataset, especificacion y codigo fuente publicados, y con una evaluacion out-of-template separada de la metrica in-template para evitar el sesgo de medir sobre frases generadas por el mismo generador de reglas.
 
 ## Capacidades
 
-- Clasificacion de texto multi-etiqueta: asigna una o varias de las ocho etiquetas de deriva (CAUSALITY_NOT_ESTABLISHED, INDIVIDUAL_PREDICTION_PROHIBITED, LEGAL_CONCLUSION_NOT_SUPPORTED, LENDER_RECOMMENDATION, PROGRAM_MISMATCH, QUALIFIER_DELETED, SAME_APPLICANT_FRAMING, SCOPE_TOO_BROAD).
-- Deteccion de parafrasis distorsionadas: pensado para reformulaciones que esquivan las expresiones regulares del gate determinista.
-- Verificacion de fidelidad de citas: comprueba si una frase que reformula una cifra publicada mantiene las condiciones del registro original.
-- Operacion monolingue: solo ingles.
-- No genera texto, no razona de forma abierta, no hace tool calling ni soporta agentes multi-paso.
-- No dispone de vision, audio ni modo de pensamiento extendido.
-- No conoce cifras que no se le hayan mostrado; su funcion es clasificar la formulacion, no validar el dato numerico.
+- Clasificacion multi-etiqueta de frases en ingles con ocho codigos de citation predefinidos.
+- Deteccion de parafrasis que evaden las expresiones regulares del gate determinista.
+- Asignacion de multiples codigos simultaneos a una misma frase.
+- Evaluacion de frases de contratos de afirmaciones sobre hipotecas, HMDA y FHA.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene modo thinking, vision ni audio.
+- Multilingue: no, solo ingles.
+- No genera texto: no es un modelo instruct ni chat.
 
 ## Casos de uso
 
-- Revision de citas en publicaciones financieras: clasificar parafrasis de tipos hipotecarios o datos HMDA/FHA antes de publicarlas, para detectar reformulaciones que eliminan calificadores o amplian el alcance de la afirmacion original.
-- Segunda pasada sobre el gate determinista: ejecutar el clasificador sobre las frases que las regexes del gate no han marcado, usando sus etiquetas como senal de revision manual.
-- Auditoria de textos regulatorios o informes de prestamos: identificar frases que presentan una conclusion legal no respaldada (LEGAL_CONCLUSION_NOT_SUPPORTED) o que recomiendan un prestamista concreto (LENDER_RECOMMENDATION).
-- Control de calidad en pipelines de contenido: integrar el modelo como etapa de filtrado previo a la publicacion de resumenes o notas que citan cifras de FinanceRateCalc.
-- Trazabilidad reproducible: servir como artefacto versionado que permite reconstruir por que una frase fue marcada, dado que el entrenamiento es enteramente sintetico y basado en reglas.
-- Investigacion sobre provenance y atribucion: usar el modelo y su conjunto de datos publico para estudiar como se degradan las afirmaciones al ser parafraseadas en el dominio financiero.
-- Deteccion de encuadres indebidos sobre el mismo solicitante (SAME_APPLICANT_FRAMING) en materiales explicativos o comparativas de productos.
+- Verificacion de parafrasis en publicaciones financieras: el modelo actua como segunda pasada sobre frases que el gate por regex no marca, detectando reformulaciones que eliminan calificadores o amplian el alcance de una cifra.
+- Control de calidad editorial en blogs de hipotecas: integrado en el pipeline de publicacion, revisa frases candidatas y devuelve los codigos de motivo para que el editor corrija antes de publicar.
+- Auditoria de contenido historico: se ejecuta sobre el corpus ya publicado para identificar afirmaciones que hoy incumplirian la especificacion de citation, con trazabilidad via dataset y spec publicos.
+- Deteccion de recomendaciones de prestamista: marca frases que sugieren un prestamista concreto (LENDER_RECOMMENDATION), un riesgo regulatorio en contenido financiero.
+- Deteccion de conclusiones legales no respaldadas: identifica frases que afirman cumplimiento normativo o legalidad sin base (LEGAL_CONCLUSION_NOT_SUPPORTED), util en revision de cumplimiento.
+- Filtrado de predicciones individuales: bloquea frases que predicen el resultado de una solicitud concreta (INDIVIDUAL_PREDICTION_PROHIBITED), un uso sensible en el dominio HMDA.
+- Investigacion sobre provenance: sirve como caso de estudio reproducible de clasificacion de citation con evaluacion out-of-template publicada, util para equipos que disenan sistemas de verificacion de afirmaciones.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Exact-match (held out by claim id) | 0,998 |
-| Precision por etiqueta | disponible en `eval.json` (no reproducido aqui) |
-| Recall por etiqueta | disponible en `eval.json` (no reproducido aqui) |
-| MMLU / HumanEval / GSM8K | no disponible |
+| Metrica | Resultado | Conjunto |
+|---|---|---|
+| Exact-match (in-template) | 0,999 | Held out por claim id |
+| Frase infractora marcada con algun codigo | 91% | Out-of-template, 144 frases infractoras |
+| Frase infractora marcada con el codigo correcto | 86% | Out-of-template, 144 frases infractoras |
+| Frase limpia marcada erroneamente | 11% | Out-of-template, 36 frases limpias |
+| Deteccion en mitad held-out (40 infractoras) | 33 de 40 | Out-of-template |
+| Deteccion del gate por reglas (misma prueba) | 26 de 40 | Out-of-template |
+| Deteccion combinada modelo + gate | 37 de 40 | Out-of-template |
 
-No se han publicado resultados de benchmarks generales de lenguaje en la informacion disponible; el unico dato reportado es el exact-match sobre el conjunto de validacion reservado por identificador de afirmacion.
+La metrica in-template (0,999) se mide sobre frases del mismo generador de reglas que escribio el entrenamiento y no debe citarse como rendimiento real. Las etiquetas mas debiles en la prueba out-of-template son SAME_APPLICANT_FRAMING y las conclusiones sobre el mercado completo. La prueba out-of-template fue escrita por el asistente del editor, no por anotadores independientes, y con un tamano de muestra pequeno (n=180). Los valores de precision y recall por etiqueta estan en el archivo eval.json del repositorio, no reproducidos aqui.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entorno de 0,3-0,5 GB en fp32 para los 82 millones de parametros, mas overhead de activaciones; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: innecesarias para uso dedicado; funciona en CPU con latencia de milisegundos por frase. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) sobra para el modelo.
-- Cabe en consumer GPU y tambien en CPU y en entornos sin acelerador.
-- Opciones de despliegue: transformers con pipeline de text-classification, ONNX Runtime, o exportacion a otros runtimes de encoder; vLLM y llama.cpp no aplican a este tipo de clasificador.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, el coste por frase es bajo en CPU y despreciable en GPU.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,7 GB en fp32 para 82 millones de parametros; menos de 0,5 GB en fp16. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia de milisegundos por frase. Una RTX 4090, A100 o H100 estan sobredimensionadas para este modelo.
+- Cabe en GPU consumer: si, en cualquier GPU con 1 GB o mas de VRAM, e incluso en CPU.
+- Opciones de despliegue: transformers (pipeline de text-classification), posible exportacion a ONNX no documentada; vLLM, llama.cpp, Ollama y TGI no son aplicables a un encoder de clasificacion.
+- Latencia y throughput: no disponibles de forma oficial; por el tamano del modelo se espera un throughput alto en CPU y practicamente despreciable en GPU, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| frc-contract-drift | 82.124.552 | no disponible | Clasificacion multi-etiqueta de deriva contractual | cc-by-4.0 | Hugging Face |
-| distilroberta-base | ~82 M | 512 tokens (tipico de RoBERTa) | Modelo base de lenguaje enmascarado | MIT (upstream) | Hugging Face |
-| roberta-base | ~125 M | 512 tokens (tipico de RoBERTa) | Modelo base de lenguaje enmascarado | MIT (upstream) | Hugging Face |
+| frc-contract-drift | 82,1 M | no disponible | Clasificacion multi-etiqueta de citation en hipotecas | cc-by-4.0 | Hugging Face |
+| distilroberta-base (base) | 82,1 M | 512 tokens (estandar RoBERTa) | Modelo base de lenguaje enmascarado | mit | Hugging Face |
+| roberta-base | 125 M | 512 tokens | Modelo base de lenguaje enmascarado | mit | Hugging Face |
+| Un clasificador generico de texto multi-etiqueta sobre roberta-base | 125 M | 512 tokens | Clasificacion multi-etiqueta generica | variable | Hugging Face |
 
-La comparacion relevante es con su modelo base y con roberta-base: frc-contract-drift no compite en capacidades generales, sino que anade una cabeza de clasificacion especifica sobre un dominio muy restringido. No se conocen alternativas publicas equivalentes para la tarea concreta de deteccion de deriva en citas financieras; en ese sentido, la comparativa de rendimiento especifico es no disponible.
+La comparacion directa con alternativas de la misma tarea especifica (codigos de citation en contenido hipotecario) no esta disponible: no se conocen modelos publicos equivalentes. Frente al modelo base, frc-contract-drift anade la cabeza de clasificacion y el ajuste de dominio, pero hereda del base la ventana de contexto estandar de RoBERTa (512 tokens), aunque la model card no la declara explicitamente.
 
 ## Limitaciones y advertencias
 
-- Dominio muy estrecho: solo clasifica las ocho etiquetas definidas por el gate de FinanceRateCalc; fuera de ese esquema no aporta valor.
-- Entrenamiento sintetico y basado en reglas: el modelo aprende los patrones del generador de distorsiones, no la variabilidad del lenguaje real; puede fallar ante parafrasis humanas alejadas de esas plantillas.
-- Monolingue: solo ingles; no cubre castellano ni otros idiomas.
-- No valida cifras: la model card advierte explicitamente que no conoce numeros que no se le han mostrado y que la comprobacion numerica debe hacerse contra el recibo.
-- No sustituye al gate determinista: es un segundo lector auxiliar; las decisiones en financeratecalc.com las toma el gate, no este modelo.
-- Riesgo de alucinacion de etiqueta: al ser un clasificador, puede asignar codigos con confianza alta a frases ambiguas; conviene calibrar umbrales por etiqueta con `eval.json`.
-- Licencia cc-by-4.0: permite uso comercial con atribucion; hay que respetar los terminos de atribucion del autor.
-- Trazabilidad de datos limitada: el conjunto de datos y la especificacion estan enlazados publicamente, pero el modelo no documenta composicion detallada por etiqueta ni tamanos de particiones mas alla del total.
-- Sesgos: no documentados en la model card; al derivar de distilroberta-base, puede heredar sesgos del corpus original de RoBERTa, aunque el dominio de aplicacion los acota.
+- El modelo no decide nada en financeratecalc.com: la decision la toma el gate determinista. Es un segundo lector, no un arbitro.
+- No conoce cifras que no se le hayan mostrado; la verificacion numerica debe hacerse contra el recibo, no contra el modelo.
+- La metrica in-template (0,999) esta inflada por el sesgo del generador de reglas; el numero realista es el out-of-template (86-91% de deteccion, 11% de falsos positivos).
+- La prueba out-of-template tiene un tamano de muestra pequeno (144 infractoras y 36 limpias) y fue escrita por el asistente del editor, no por anotadores independientes.
+- Etiquetas mas debiles: SAME_APPLICANT_FRAMING y las conclusiones sobre el mercado completo.
+- Solo ingles; no soporta otros idiomas.
+- Dominio muy estrecho (hipotecas y productos financieros de EE. UU.); no generaliza a otros dominios sin reentrenamiento.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de falsos positivos (11% en frases limpias) y de asignar el codigo equivocado (86% de acierto de codigo correcto entre las marcadas).
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; conviene revisar los terminos exactos de la licencia para el uso previsto.
+- En produccion debe combinarse con el gate por reglas: la combinacion (37 de 40) supera a cualquiera de los dos por separado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FinanceRateCalc/frc-contract-drift
-- Conjunto de datos de entrenamiento: https://financeratecalc.com/eval/drift-training-set.jsonl
-- Especificacion de decision de citacion: https://financeratecalc.com/rl-env/CITATION-DECISION-SPEC.md
-- Repositorio fuente: https://github.com/financeratecalc/financeratecalc.github.io
+- Dataset de entrenamiento: https://financeratecalc.com/eval/drift-training-set.jsonl
+- Especificacion de citation: https://financeratecalc.com/rl-env/CITATION-DECISION-SPEC.md
+- Codigo fuente: https://github.com/financeratecalc/financeratecalc.github.io
+- Dataset out-of-template: https://financeratecalc.com/eval/drift-ood-set.jsonl
+- Resultado out-of-template: https://financeratecalc.com/eval/drift-model-ood.json
 - Modelo base: https://huggingface.co/distilbert/distilroberta-base

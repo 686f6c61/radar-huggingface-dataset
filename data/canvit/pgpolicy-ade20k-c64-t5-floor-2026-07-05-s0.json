@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 78,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 5543447,
   "parameters_human": "5.5M",
@@ -48,16 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SFR Mail - La Communauté SFR",
-      "url": "https://la-communaute.sfr.fr/t5/sfr-mail/bd-p/SFR-Mail",
-      "snippet": "6 days ago · Bonjour, pourquoi sfr mail ce déconnecte a chaque fermeture d'internet 13/11/2026 | Posté dans SFR Mail Réponse …"
-    },
-    {
-      "title": "Résolu : connexion boite mail impossible - La Communauté SFR",
-      "url": "https://la-communaute.sfr.fr/t5/sfr-mail/connexion-boite-mail-impossible/td-p/2493930",
-      "snippet": "Mar 15, 2026 · Résolu : Bonjour, La connexion avec ma boite mail sfr est devenue impossible, que ce soit avec Thunderbird ou …"
-    }
-  ]
+  "sources": []
 }

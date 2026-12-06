@@ -2,99 +2,96 @@
 
 ## Resumen
 
-DeepQuill trait verifier es un modelo de clasificación de texto desarrollado por deepquillapp, un fine-tune del encoder convaiinnovations/laya (ModernBERT-large más una cabeza de decisión tipada) que se distribuye en formato ONNX para ejecutarse con ONNX Runtime. Su función es verificar afirmaciones sobre rasgos de personajes de ficción extraídas automáticamente por un extractor local: para cada claim compuesto por un personaje objetivo, un par `campo = valor`, la cita y el pasaje de origen, el modelo responde a cuatro preguntas binarias (si la afirmación trata sobre ese personaje, si describe un atributo duradero y no un estado momentáneo, si es literal y no figurada, y si está afirmada por la narración).
+DeepQuill trait verifier es un modelo de clasificación de texto desarrollado por DeepQuill, un proyecto centrado en herramientas de análisis literario local. Se trata de un ajuste fino (fine-tune) del modelo Laya de Convai Innovations, que combina un encoder ModernBERT-large con una cabeza de decisión tipada. Su función concreta es verificar afirmaciones sobre rasgos de personajes extraídas automáticamente de obras de ficción: para cada afirmación (personaje objetivo, campo, valor, cita y pasaje), el modelo responde cuatro preguntas binarias de forma independiente.
 
-El modelo resuelve un problema de precisión en pipelines de extracción: el claim solo se conserva si las cuatro respuestas son afirmativas, lo que lo convierte en un filtro de validación colocado después del extractor. Es relevante ahora por dos motivos concretos: funciona como alternativa compacta y ejecutable en local a un verificador basado en un LLM generativo, y su calibración está documentada sobre conjuntos de evaluación separados por libros y personajes.
+El modelo resuelve un problema muy específico dentro de un pipeline de extracción de información literaria: filtrar falsos positivos generados por un extractor local antes de que lleguen al usuario. Frente a usar un LLM generativo como verificador, la propuesta de DeepQuill es un clasificador compacto de 1.880 millones de parámetros que decide con cuatro etiquetas tipadas (aboutTarget, lasting, literal, asserted) y que solo conserva la afirmación si las cuatro pasan.
 
-La evaluación publicada por el autor usa la métrica keep-F1. Frente a un verificador con Qwen3-4B y frente a no usar verificador alguno, este modelo obtiene 0,75 sobre 524 claims de novelas de dominio público de los años veinte y 0,88 sobre 157 claims de manuscritos contemporáneos, frente a 0,32 y 0,24 del verificador con LLM y 0,45 del escenario sin verificador. El repositorio ocupa 0,6 GB e incluye únicamente el peso ONNX cuantizado, el tokenizador y un fichero de configuración.
+Es relevante por su enfoque de eficiencia y trazabilidad: se distribuye en ONNX con cuantización weight-only de 8 bits, tiene licencia Apache 2.0, y su conjunto de entrenamiento es completamente público (3.760 afirmaciones etiquetadas sobre novelas de dominio público de 1894–1930 más pasajes sintéticos contemporáneos). Su rendimiento declarado en keep-F1 supera ampliamente tanto a un verificador basado en Qwen3-4B como a la ausencia de verificación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT-large (fine-tune de convaiinnovations/laya) con cabeza de decisión tipada |
-| Parametros totales | No disponible (la model card indica que el encoder base es ModernBERT-large, sin cifra de parámetros) |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible (el fichero `verifier_config.json` define límites de secuencia, pero el valor no se publica) |
-| Tipos de cuantizacion | Weight-only 8 bits (MatMulNBits); las activaciones se ejecutan en fp32 |
-| Idiomas soportados | No disponible. Los datos de entrenamiento son novelas en dominio público de EE. UU. (1894-1930) y pasajes sintéticos contemporáneos |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model.w8.onnx`), más `tokenizer.json` y `verifier_config.json` |
-| Libreria de inferencia | onnxruntime |
-| Pipeline | text-classification |
-| Tamano del repositorio | 0,6 GB |
-| Modelo base | convaiinnovations/laya |
-| Descargas / likes en Hugging Face | 0 / 0 |
+| Arquitectura | Encoder ModernBERT-large con cabeza de decisión tipada (typed-decision head) |
+| Parámetros totales | 1.881.825.088 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la model card menciona límites de secuencia en `verifier_config.json` sin especificarlos) |
+| Tipos de cuantización | Weight-only 8-bit (MatMulNBits) en ONNX; activaciones en fp32; también se distribuye en GGUF |
+| Idiomas soportados | no disponible (entrenado presumiblemente en inglés, no declarado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`model.w8.onnx`), GGUF; tokenizer en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Laya, descrito en la propia model card como un encoder ModernBERT-large con una cabeza de decisión tipada. Sobre esa base, el fine-tune produce cuatro decisiones binarias por claim: `aboutTarget`, `lasting`, `literal` y `asserted`. La salida es una clasificación, no una generación de texto, y la política de agregación es conjuntiva: el claim se mantiene solo si las cuatro preguntas pasan. El artefacto distribuido es un peso ONNX cuantizado en 8 bits con esquema MatMulNBits, con activaciones en fp32 para que el resultado de un claim no dependa del lote con el que se procesa, según declara el autor.
+El modelo parte de Laya (convaiinnovations/laya), un encoder ModernBERT-large al que se le añade una cabeza de decisión tipada. En lugar de generar texto, el modelo formula cuatro preguntas de sí/no sobre cada afirmación de rasgo de personaje: si la afirmación es sobre el personaje objetivo (aboutTarget), si describe un atributo duradero y no un estado momentáneo (lasting), si es literal y no figurada (literal), y si la narración la afirma explícitamente (asserted). La afirmación se conserva solo cuando las cuatro respuestas son positivas.
 
-Los datos de entrenamiento son íntegramente públicos: 3.760 claims etiquetados procedentes de salidas reales del extractor sobre novelas estadounidenses de dominio público publicadas entre 1894 y 1930 (Project Gutenberg), más pasajes contemporáneos sintéticos escritos específicamente para este propósito. El autor afirma explícitamente que el modelo nunca se entrenó con manuscritos de usuarios. No se documentan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de ajuste por preferencias (RLHF, DPO) o decodificación especulativa.
+El entrenamiento se realizó exclusivamente con datos públicos: 3.760 afirmaciones etiquetadas procedentes de la salida real del extractor sobre novelas de dominio público estadounidense de 1894–1930 (Project Gutenberg), complementadas con pasajes contemporáneos sintéticos escritos para el propósito. La model card afirma explícitamente que el modelo nunca se entrenó con manuscritos de usuarios. No se detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO; al ser un clasificador, lo esperable es entrenamiento supervisado con etiquetas binarias. La cuantización weight-only de 8 bits con activaciones en fp32 garantiza que el resultado de una afirmación no dependa del lote con el que se procese, una propiedad relevante para reproducibilidad en producción.
 
 ## Capacidades
 
-- Clasificación binaria de cuatro preguntas por claim: pertenencia al personaje objetivo, carácter duradero del atributo, literalidad frente a lenguaje figurado y afirmación por parte de la narración.
-- Verificación de atributos de personajes de ficción a partir de un claim, su cita textual y el pasaje de origen.
-- Funcionamiento determinista respecto al lote: al ejecutar las activaciones en fp32, el resultado de un claim no varía según con qué otros claims se agrupe.
-- Integración como etapa de filtrado posterior a un extractor de rasgos, con política de conservación conjuntiva.
-- Ejecución mediante ONNX Runtime, lo que permite despliegue en CPU y en aceleradores compatibles con dicho runtime.
-- No dispone de generación de texto, razonamiento multi-paso, tool calling ni capacidades de agente según la información disponible.
-- No se documentan capacidades multilingües, de visión, audio ni modo de razonamiento explícito.
+- Clasificación binaria tipada: responde cuatro preguntas independientes de sí/no por afirmación (aboutTarget, lasting, literal, asserted).
+- Verificación de afirmaciones sobre rasgos de personajes en textos de ficción, con cita y pasaje de contexto.
+- Decisión agregada: conserva la afirmación solo si las cuatro preguntas pasan.
+- Inferencia determinista por lote: las activaciones en fp32 evitan dependencia del batching.
+- Despliegue en ONNX Runtime y en formato GGUF.
+- No es un modelo generativo: no produce texto libre, no hace tool calling, no soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no declaradas; los datos de entrenamiento son en inglés.
+- Sin capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Filtrado de extracción de atributos en análisis literario: colocado detrás de un extractor de rasgos, el verificador descarta los claims que no pasan las cuatro preguntas, lo que en la evaluación publicada eleva el keep-F1 de 0,45 (sin verificador) a 0,75 sobre novelas de los años veinte.
-- Curación de bases de conocimiento de personajes: para alimentar fichas de personajes en herramientas de escritura o wikis, el modelo permite validar automáticamente que cada atributo sea duradero y esté afirmado por el texto antes de persistirlo.
-- Coherencia de personajes en asistentes de escritura y rol conversacional: la pregunta `lasting` separa atributos permanentes de estados momentáneos, lo que evita que un estado pasajero de un personaje se consolide como rasgo estable en la memoria del sistema.
-- Verificación de anotaciones humanas o crowdsourced: el modelo actúa como segunda opinión sobre etiquetas de atributos de personajes, detectando anotaciones figuradas o atribuidas al personaje equivocado.
-- Control de continuidad narrativa en series largas: al validar claims contra pasajes concretos, permite detectar contradicciones en la descripción de un personaje a lo largo de una obra o saga.
-- Procesamiento por lotes de corpus de dominio público: con un peso ONNX de 8 bits y un repositorio de 0,6 GB, el modelo puede ejecutarse sobre colecciones completas tipo Project Gutenberg sin depender de GPU dedicada.
-- Investigación sobre verificación tipada de decisiones: sirve como punto de comparación reproducible frente a verificadores basados en LLM generativos, con una diferencia de keep-F1 documentada de 0,43 puntos en el conjunto de 1920 y de 0,64 puntos en el de manuscritos contemporáneos.
+- Filtrado de extracción de rasgos en análisis literario: integrado tras un extractor local, el modelo descarta afirmaciones que no son sobre el personaje, que describen estados momentáneos, que son figuradas o que la narración no afirma, reduciendo el ruido antes de mostrar resultados al usuario.
+- Herramientas de escritura y edición de ficción: un asistente puede comprobar si una ficha de personaje generada automáticamente está respaldada por el texto, con la ventaja de que el verificador es un clasificador compacto y no un LLM generativo.
+- Construcción de bases de conocimiento de personajes: al conservar solo afirmaciones literales y duraderas, el modelo produce atributos estables y citables para fichas de personajes en proyectos de humanidades digitales.
+- Procesamiento por lotes de corpus de dominio público: con 1.880 millones de parámetros y cuantización de 8 bits, permite verificar miles de afirmaciones sobre novelas de Gutenberg en hardware modesto, algo inviable con un LLM verificador de mayor tamaño.
+- Evaluación de pipelines de extracción: sirve como componente de referencia para medir la precisión de extractores de atributos, ya que su salida es determinista y su conjunto de entrenamiento es público y reproducible.
+- Moderación de calidad en plataformas de contenido conversacional: el tag `conversational` sugiere su uso para validar afirmaciones sobre personajes en contextos de chat o narrativa interactiva, donde la coherencia de los rasgos es importante.
+- Investigación en clasificación con cabezas tipadas: como ejemplo de arquitectura de decisión multi-etiqueta sobre un encoder ModernBERT, útil para estudiar alternativas a verificadores generativos.
 
 ## Benchmarks y rendimiento
 
-Métrica empleada: keep-F1. Los conjuntos de evaluación son held-out y no comparten libros ni personajes con los datos de entrenamiento, según el autor.
+La model card reporta resultados en keep-F1 sobre conjuntos de validación sin libros ni personajes compartidos con el entrenamiento:
 
-| Conjunto de test | Este modelo | Verificador con Qwen3-4B | Sin verificador |
+| Conjunto de prueba | Este modelo | Verificador LLM Qwen3-4B | Sin verificador |
 |---|---|---|---|
-| Claims de dominio público de los años veinte (524) | 0,75 | 0,32 | 0,45 |
-| Claims de manuscritos contemporáneos (157) | 0,88 | 0,24 | 0,45 |
+| Afirmaciones de dominio público de los años 1920 (524) | 0,75 | 0,32 | 0,45 |
+| Afirmaciones de manuscritos contemporáneos (157) | 0,88 | 0,24 | 0,45 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, lo cual es coherente con que el modelo sea un clasificador especializado y no un modelo de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no publicada por el autor. El repositorio completo ocupa 0,6 GB y el peso está cuantizado a 8 bits, por lo que el peso del modelo queda por debajo de esa cifra; el consumo total depende de la longitud de secuencia y del tamaño de lote, que no se documentan.
-- GPU recomendadas: no disponibles. Al usar ONNX Runtime, el modelo puede ejecutarse en CPU y en las GPU soportadas por los execution providers de ONNX Runtime (por ejemplo CUDA o TensorRT), pero el autor no publica una lista de hardware validado.
-- GPU de consumo: por el tamaño del repositorio (0,6 GB en 8 bits), es razonable esperar que quepa en GPU de consumo con 4 GB o más de VRAM, si bien se trata de una estimación derivada del tamaño del fichero y no de un dato publicado.
-- Opciones de despliegue: ONNX Runtime es la librería declarada (`library_name: onnxruntime`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; estos motores están orientados a modelos generativos y no constan como soportados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 1.880 millones de parámetros en 8 bits, los pesos ocupan aproximadamente 1,9 GB; con activaciones en fp32 y overhead de ONNX Runtime, cabe holgadamente en GPUs de 4–6 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona bien en RTX 3060, RTX 4060, RTX 4090, A100 y H100 (en estas últimas el rendimiento estará limitado por el tamaño del lote y la CPU de preprocesado más que por la GPU).
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: ONNX Runtime (formato principal), llama.cpp/Ollama mediante el GGUF distribuido, y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un encoder de 1.880 millones de parámetros con cuantización de 8 bits, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Keep-F1 (1920s / contemporaneo) | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| deepquillapp/trait-verifier | No disponible (encoder ModernBERT-large) | No disponible | 0,75 / 0,88 | Apache-2.0 | ONNX 8 bits |
-| Verificador con Qwen3-4B | 4B (segun denominacion) | No disponible | 0,32 / 0,24 | No disponible | No disponible |
-| Sin verificador (extractor solo) | No aplica | No aplica | 0,45 / 0,45 | No aplica | No aplica |
-| convaiinnovations/laya (modelo base) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| DeepQuill trait verifier | 1.880 M | no disponible | Clasificación tipada de afirmaciones sobre personajes | Apache 2.0 | Hugging Face (ONNX, GGUF) |
+| Qwen3-4B como verificador (referencia de la model card) | 4.000 M (aprox.) | no disponible | Verificación generativa | no disponible en la información | no disponible en la información |
+| Laya (modelo base) | no disponible | no disponible | Encoder ModernBERT-large con cabeza tipada | no disponible en la información | Hugging Face |
 
-La comparativa se limita a los elementos citados en la model card. No se dispone de datos de contexto, licencia ni formato de pesos de las alternativas, ni de modelos comparables de terceros con la misma tarea de verificación tipada.
+La comparación directa con Qwen3-4B solo está disponible en términos de keep-F1 en los dos conjuntos de prueba de la model card (0,75 frente a 0,32 y 0,88 frente a 0,24). No se dispone de datos de otros clasificadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio y de registro: el entrenamiento se apoya en 3.760 claims de novelas estadounidenses de dominio público de 1894-1930 (Project Gutenberg) más pasajes sintéticos contemporáneos, por lo que el comportamiento sobre otros géneros, épocas o estilos narrativos no está validado.
-- Idiomas: la model card no declara idiomas soportados. Los datos de entrenamiento son en inglés, de modo que el rendimiento en castellano u otras lenguas no está documentado y no debería asumirse.
-- Riesgo de error de clasificación: el keep-F1 es 0,75 en el conjunto de 1920 y 0,88 en el contemporáneo, lo que implica falsos positivos y falsos negativos. Al exigir que las cuatro preguntas pasen, un fallo en cualquiera de ellas descarta el claim.
-- No es un modelo generativo: no produce texto ni razonamiento explicable, solo cuatro etiquetas binarias, lo que dificulta auditar por qué un claim se ha descartado.
-- Ausencia de datos sobre el contexto máximo y sobre calibración fuera de los conjuntos de evaluación publicados; la temperatura de calibración está en `verifier_config.json` pero su valor no se reproduce en la model card.
-- Licencia Apache-2.0: permite uso comercial y modificación con las obligaciones habituales de atribución y conservación del aviso de licencia. La licencia del modelo base Laya no consta en la información disponible y conviene verificarla antes de un despliegue en producción.
-- Adopción nula: el repositorio registra 0 descargas y 0 likes, por lo que no hay validación independiente de los resultados más allá de la evaluación publicada por el propio autor.
-- Dependencia de un extractor previo: el modelo verifica claims ya generados; su calidad está acotada por la del extractor que los produzca y por el formato exacto de claim, cita y pasaje definido en `verifier_config.json`.
+- Especialización estrecha: solo responde las cuatro preguntas definidas; no sirve como modelo de propósito general ni como generador de texto.
+- Dominio limitado: entrenado sobre novelas de dominio público estadounidense de 1894–1930 y pasajes sintéticos contemporáneos; su comportamiento en otros géneros, épocas o idiomas no está validado.
+- Idiomas: no se declaran idiomas soportados; los datos de entrenamiento son en inglés, por lo que el rendimiento en castellano es incierto.
+- Riesgo de sesgo: los corpus de Gutenberg de esa época reflejan sesgos culturales y de representación propios del periodo; el modelo podría heredar patrones de lo que considera un rasgo "afirmado" o "duradero".
+- Riesgo de alucinación: al ser un clasificador, no genera contenido, pero puede producir falsos positivos o negativos en la verificación, lo que afectaría a la calidad del pipeline que lo integra.
+- Dependencia del contexto: la decisión depende de la cita y el pasaje proporcionados; pasajes truncados o mal segmentados pueden degradar el resultado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Laya puede tener condiciones adicionales que conviene revisar antes de producción.
+- Trazabilidad de la evaluación: los benchmarks reportados son los de la propia model card y no han sido replicados de forma independiente en la información disponible.
+- Advertencia de producción: el modelo está pensado como componente de filtrado, no como fuente de verdad; conviene mantener una etapa de revisión humana en flujos sensibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/deepquillapp/trait-verifier
 - Modelo base Laya: https://huggingface.co/convaiinnovations/laya
-- Sitio del autor: https://deepquill.app
+- Sitio del desarrollador: https://deepquill.app
+- Project Gutenberg (origen de los datos de entrenamiento): https://www.gutenberg.org

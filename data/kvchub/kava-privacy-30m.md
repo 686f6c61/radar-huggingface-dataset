@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Kava-Privacy-30M es un encoder de clasificación de tokens especializado en detección y redacción de información personal identificable (PII) y secretos técnicos en 36 idiomas. Lo desarrolla KvcHub y se distribuye con licencia Apache 2.0. A diferencia de los grandes modelos generativos, es un modelo discriminativo: etiqueta cada token con BIO y devuelve spans exactos, de modo que no puede alucinar texto ni reescribir contenido que no debería tocar.
+Kava-Privacy-30M es un modelo encoder de tipo `ModernBertForTokenClassification` con 30.457.021 parametros, desarrollado por KvcHub y entrenado integramente desde cero (tokenizer y pesos) para la deteccion y redaccion determinista de informacion personal identificable (PII) y secretos en 36 idiomas. Su proposito es sustituir a los grandes modelos generativos en la tarea de redaccion de datos sensibles, eliminando el riesgo de alucinacion inherente a los LLM: al ser un modelo discriminativo de etiquetado BIO, cada prediccion es un span acotado y verificable, no texto generado.
 
-La arquitectura es ModernBertForTokenClassification con 10 capas, dimensión oculta 384, 6 cabezas de atención, GeGLU de 1024 y RoPE, con 30.457.021 parámetros (unos 116 MB en safetensors). Se entrenó al 100 % desde cero, sin pesos preentrenados, con un tokenizador BPE a nivel de byte propio de 32.768 entradas que separa los dígitos individualmente, algo relevante para detectar tarjetas, identificadores y claves.
+El modelo cubre 30 clases de entidades (61 etiquetas BIO) que abarcan datos personales, financieros, medicos e identificadores gubernamentales, ademas de secretos tecnicos como claves de API, tokens JWT y URIs de bases de datos. Con un tamano de repositorio de 0,2 GB y un peso de inferencia de aproximadamente 116 MB, esta disenado para despliegue local y 100% offline, lo que evita el envio de PII a servicios en la nube.
 
-Su relevancia práctica está en el tamaño y el coste: cubre 30 clases de entidad (datos personales, financieros, médicos, identificadores gubernamentales y secretos como API keys, JWT o URLs de base de datos) en 36 idiomas y 12 sistemas de escritura, ejecutándose en CPU, MPS o CUDA con latencia de decenas de milisegundos por documento. El entrenamiento completo declarado ocupó 121,4 minutos y 34,6 millones de tokens en un único Apple M5 Pro de 24 GB.
+Su relevancia actual radica en la combinacion de tres factores: una huella minima que permite ejecutarlo en CPU en unos 12 ms por documento (p50), soporte multilingue amplio (36 idiomas en 12 sistemas de escritura) y un F1 exacto de span de 0,9094 en su conjunto de test de 11.003 documentos. Todo el entrenamiento se realizo en una sola Apple M5 Pro de 24 GB de memoria unificada, lo que demuestra que un modelo de esta categoria puede entrenarse con recursos de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | ModernBertForTokenClassification (10 capas, hidden 384, 6 cabezas, GeGLU 1024, RoPE) |
-| Parámetros totales | 30.457.021 (30,46 M) |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 30.457.021 (30,46M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos safetensors en el repo; el autor no documenta GGUF ni otras variantes) |
-| Idiomas soportados | 36: en, es, fr, de, it, pt, nl, pl, ru, uk, tr, ar, he, fa, hi, bn, ur, ta, zh, ja, ko, vi, th, id, ms, tl, sv, no, da, fi, cs, ro, hu, el, sw |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | 36 idiomas: en, es, fr, de, it, pt, nl, pl, ru, uk, tr, ar, he, fa, hi, bn, ur, ta, zh, ja, ko, vi, th, id, ms, tl, sv, no, da, fi, cs, ro, hu, el, sw |
+| Licencia | other (kava-privacy-30m-license) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer bidireccional de tipo ModernBERT adaptado a clasificación de tokens. Usa 10 capas con dimensión oculta 384, 6 cabezas de atención, FFN GeGLU de 1024 y embeddings posicionales rotatorios (RoPE). La cabeza de clasificación emite 61 etiquetas BIO que cubren 30 clases de entidad. El tokenizador es un BPE a nivel de byte de vocabulario 32.768 entrenado para 36 idiomas, con separación explícita de dígitos individuales, lo que facilita la delimitación exacta de cadenas numéricas como tarjetas, identificadores fiscales o números de pasaporte.
+El modelo emplea una arquitectura ModernBERT adaptada a token classification: 10 capas transformer con dimension oculta de 384, 6 cabezas de atencion, activacion GeGLU con dimension intermedia de 1024 y embeddings posicionales rotatorios (RoPE). El tokenizer es un Byte-Level BPE personalizado con vocabulario de 32.768 tokens, disenado especificamente para los 36 idiomas y con separacion individual de digitos, lo que facilita la deteccion de identificadores numericos como telefonos, documentos y claves.
 
-El entrenamiento se declara íntegramente from scratch, sin inicialización desde pesos preentrenados, en dos fases sobre el dataset KvcHub/Kava-Privacy-30M-Dataset (284.526 ejemplos en 36 idiomas): 30 minutos de preentrenamiento MLM multilingüe seguidos de 90 minutos de clasificación de tokens BIO. El cómputo total fue de 34,6 millones de tokens en 121,4 minutos sobre un Apple M5 Pro con 24 GB de memoria unificada y sin swap a disco. No se documenta uso de RLHF, DPO ni decodificación especulativa; al ser un modelo discriminativo, esas técnicas no aplican.
+El entrenamiento se realizo integramente desde cero (sin pesos preentrenados) en una unica Apple M5 Pro con 24 GB de memoria unificada, sin swap a disco. El curriculum consto de dos etapas: primero un preentrenamiento MLM multilingue de 30 minutos y despues un ajuste de clasificacion BIO de 90 minutos, sumando 121,4 minutos y 34,6 millones de tokens en total. El conjunto de entrenamiento fue exclusivamente KvcHub/Kava-Privacy-30M-Dataset (361.526 ejemplos en 36 idiomas). No se menciona uso de RLHF ni DPO, algo coherente con un modelo discriminativo de etiquetado. La innovacion principal es la combinacion de un encoder minimo con un tokenizer multilingue especializado en PII, que logra resultados competitivos sin pesos preentrenados.
 
 ## Capacidades
 
-- Detección y redacción de PII en 36 idiomas y 12 sistemas de escritura, con 30 clases de entidad y 61 etiquetas BIO.
-- Clasificación de tokens con spans exactos (offset de inicio, offset de fin y tipo de entidad), apta para sustitución determinista por marcadores.
-- Detección de secretos técnicos: claves de API, tokens de autenticación, JWT, URLs de conexión a base de datos y carteras de criptomonedas.
-- Detección de identificadores de alto riesgo: tarjetas de crédito, identificadores fiscales, pasaportes, identificadores médicos e identificadores nacionales.
-- Salida determinista sin generación de texto: no reescribe el contenido no sensible ni puede ser manipulado mediante prompt injection al no existir prompt.
-- Ejecución en CPU, MPS y CUDA, con throughput declarado de 33,3 documentos por segundo en Apple M5 Pro MPS (unos 30 ms por documento).
-- No soporta tool calling, razonamiento multi-paso, agentes, visión ni audio: es exclusivamente un etiquetador de tokens.
+- Deteccion y redaccion de PII en 36 idiomas y 12 sistemas de escritura mediante etiquetado BIO (61 etiquetas para 30 clases de entidad).
+- Deteccion de secretos tecnicos: claves de API, tokens de autenticacion, JWT, URIs de bases de datos y wallets de criptomonedas.
+- Identificacion de datos personales, financieros, medicos e identificadores gubernamentales (pasaporte, identificador fiscal, identificador medico).
+- Salida determinista sin generacion de texto: cada prediccion es un span de caracteres acotado, lo que elimina el riesgo de alucinacion.
+- Capacidad multilingue simultanea en 36 idiomas, incluidos arabe, hebreo, persa, hindi, bengali, urdu, tamil, chino, japones, coreano, vietnamita, tailandes, indonesio, malayo, tagalo y una amplia cobertura europea.
+- No soporta tool calling ni function calling (es un modelo de token classification, no generativo).
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Redacción de PII en pipelines de ingesta de datos: el modelo se sitúa antes del almacenamiento para sustituir spans sensibles por marcadores, con la ventaja de que su salida BIO no altera el resto del texto y permite conservar el documento íntegro para análisis posterior.
-- Cumplimiento de RGPD en registros de soporte: se aplica sobre tickets y transcripciones multi-idioma para anonimizar nombres, correos, teléfonos e identificadores fiscales antes de que el texto llegue a sistemas de analítica o a modelos generativos de terceros.
-- Saneado de logs de aplicación: detecta API keys, tokens de autenticación y URLs de conexión a base de datos en líneas de log antes de enviarlas a plataformas de observabilidad, con la ventaja de ejecutarse en el propio host sin coste de API.
-- Preprocesado para entrenamiento de modelos: elimina PII de corpus multilingües antes de usarlos en ajuste fino, reduciendo el riesgo de memorización de datos personales en el modelo resultante.
-- Anonimización en el borde (edge): al ocupar unos 116 MB y funcionar en CPU, se puede empaquetar en aplicaciones de escritorio o móviles para redactar datos localmente sin enviar nada a la nube.
-- Filtrado previo a la revisión humana en entornos sanitarios o legales: marca identificadores médicos y nacionales en documentos para que el revisor humano se centre en los spans detectados, con una tasa declarada de falsos positivos del 0,00 % sobre documentos sin PII.
-- Enmascarado en formularios y exportaciones de bases de datos: se aplica por lotes sobre registros estructurados serializados a texto para producir versiones compartibles con terceros.
+- Redaccion de PII en pipelines de ingesta de datos: el modelo se aplica como paso previo al almacenamiento o al entrenamiento de modelos, sustituyendo spans sensibles por etiquetas antes de que los datos salgan del perimetro. Su naturaleza de etiquetado BIO garantiza que no se inventen valores.
+- Cumplimiento de RGPD en atencion al cliente: se integra en el preprocesado de tickets y correos para anonimizar nombres, correos, telefonos e identificadores antes de que el texto llegue a un LLM en la nube, resolviendo el problema de enviar PII a terceros.
+- Saneamiento de logs y trazas de aplicaciones: detecta claves de API, tokens de autenticacion y URIs de bases de datos en lineas de log antes de enviarlas a sistemas de observabilidad o almacenamiento centralizado.
+- Anonimizacion de documentos legales y financieros multilingues: procesa contratos y formularios en varios idiomas, con un F1 exacto de 0,7272 en contratos legales largos del conjunto gretelai/synthetic_pii_finance_multilingual.
+- Procesamiento en el borde (edge) y entornos air-gapped: con 116 MB de peso y 12 ms p50 en CPU, puede ejecutarse en portatiles o servidores sin GPU y sin conexion, lo que encaja en entornos sanitarios o gubernamentales con requisitos de soberania del dato.
+- Filtrado previo en pipelines de anotacion humana: el modelo preetiqueta spans de PII para que los anotadores solo revisen, reduciendo el coste de construir corpus anonimizados en 36 idiomas.
+- Deteccion de secretos en repositorios de codigo: integrado en hooks de pre-commit o en CI/CD para bloquear la publicacion de claves de API y tokens, con una tasa de falsos positivos declarada del 0,00% en 1.305 documentos adversariales sin PII.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), sobre 8.503 documentos de test retenidos con 54.326 spans de PII en 36 idiomas, con coincidencia exacta de span a nivel de carácter:
+Resultados declarados por el autor en el model-index y la model card (no verificados de forma independiente):
 
-| Métrica | Valor |
-|---|---|
-| Exact Span F1 | 0,9146 (91,46 %) |
-| Exact Span Precision | 0,8952 (89,52 %) |
-| Exact Span Recall | 0,9348 (93,48 %) |
-| Tasa de falsos positivos en negativos duros (605 documentos sin PII) | 0,0000 (0,00 %) |
-| Exact Span F1 en nvidia/Nemotron-PII (10.045 spans) | 0,9326 (93,26 %) |
-| Recall en nvidia/Nemotron-PII | 0,9529 (95,29 %) |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Kava-Privacy-30M-Dataset (test, 11.003 docs, 61.107 spans, 36 idiomas) | Exact Span F1 | 0,9094 |
+| Kava-Privacy-30M-Dataset (test) | Exact Span Precision | 0,8956 |
+| Kava-Privacy-30M-Dataset (test) | Exact Span Recall | 0,9236 |
+| nvidia/Nemotron-PII (10.045 spans, formularios reales no vistos) | Exact Span F1 | 0,9545 (P 0,9442 / R 0,9651) |
+| gretelai/synthetic_pii_finance_multilingual (6.921 spans, contratos legales largos) | Exact Span F1 | 0,7272 |
+| Documentos adversariales sin PII (1.305 docs) | Tasa de falsos positivos | 0,0000 |
+| Sondas en vivo en prosa natural y adversariales | Tasa de exito | 10/10 (100%) |
+| Clases de alto riesgo (extracto) | DB_CONNECTION 100,0% · CRYPTO_WALLET 99,9% · TAX_ID 99,8% · PASSPORT 99,2% · MEDICAL_ID 99,5% · AUTH_TOKEN 99,4% · API_KEY 98,5% · EMAIL 98,1% | — |
 
-Rendimiento por clase de entidad de alto riesgo (según el autor): DB_CONNECTION 100,0 %, CRYPTO_WALLET 100,0 %, TAX_ID 99,8 %, PASSPORT 99,4 %, MEDICAL_ID 99,2 %, AUTH_TOKEN 98,6 %, API_KEY 98,2 %, NATIONAL_ID 97,9 %, CREDIT_CARD 97,8 %, EMAIL 97,3 %.
-
-Throughput declarado: 33,3 documentos por segundo en Apple M5 Pro con MPS, aproximadamente 30 ms por documento.
+Rendimiento declarado: 37,2 documentos por segundo en MPS y 12 ms p50 en CPU; 27 ms en MPS segun la tabla comparativa de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (116 MB de pesos más activaciones y overhead del runtime); en la práctica cabe en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en Apple Silicon vía MPS y en cualquier GPU NVIDIA con CUDA. Para lotes grandes, una RTX 4090 o una A100 aportan margen de sobra, pero no son necesarias.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos 1-2 GB de memoria libre, incluidas iGPU y dispositivos de borde.
-- Opciones de despliegue: transformers con pipeline de token-classification; exportación a ONNX Runtime para CPU; TorchScript; integración en servicios FastAPI o similares. vLLM, llama.cpp, Ollama y TGI no aplican porque no es un modelo generativo.
-- Latencia y throughput: unos 30 ms por documento y 33,3 documentos por segundo en Apple M5 Pro MPS según el autor; no se han publicado cifras para CPU x86 ni para CUDA.
+- VRAM estimada para inferencia: aproximadamente 116 MB de pesos en safetensors; en FP32 el modelo ocupa del orden de 120 MB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no requiere GPU. Funciona en CPU y en Apple Silicon (MPS). Cualquier GPU consumer (GTX 1060 en adelante, RTX 3060, RTX 4090) es mas que suficiente; en A100 o H100 el cuello de botella sera el preprocesado, no el modelo.
+- Cabe en GPU consumer: si, en practicamente todas, incluidos portatiles integrados.
+- Opciones de despliegue: transformers (pipeline de token-classification), exportacion a ONNX para inferencia en CPU, y servidores de inferencia compatibles con la libreria transformers. El tag endpoints_compatible sugiere compatibilidad con endpoints gestionados de Hugging Face.
+- Latencia y throughput declarados: 12 ms p50 por documento en CPU, 27 ms en MPS y 37,2 documentos por segundo en MPS. Para lotes grandes conviene el procesamiento por lotes en CPU multinucleo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Clases de PII | Licencia | F1 declarado | Notas |
-|---|---|---|---|---|---|---|
-| Kava-Privacy-30M | 30,46 M | 36 | 30 | Apache 2.0 | 0,9146 exact span F1 | Entrenado from scratch; incluye secretos técnicos |
-| iiiorg/piiranha-v1 (mDeBERTa-v3-base) | ~280 M | 6 | 17 | no disponible en la información | 0,9312 token-level F1 multiclase | Unas 9 veces más grande; sin secretos técnicos |
-| nvidia/gliner-PII | ~160-300 M | principalmente inglés | configurable zero-shot | no disponible en la información | 0,870 strict F1 (evaluación interna, τ=0,3) | Extracción de spans zero-shot |
-| urchade/gliner_multi_pii-v1 | ~280 M | 6 | 40+ etiquetas zero-shot | no disponible en la información | no disponible | Flexibilidad zero-shot, mayor huella |
+| Modelo | Parametros / tamano | Idiomas | Alcance PII y secretos | Offline | Riesgo de alucinacion | Velocidad | Notas |
+|---|---|---|---|---|---|---|---|
+| Kava-Privacy-30M (v2) | 30,46M (116 MB) | 36 (12 sistemas) | 30 clases, incluidos secretos tecnicos | Si | Ninguno (etiquetado BIO) | 12 ms CPU / 27 ms MPS | F1 exacto 0,9094 en 36 idiomas; 0,00% FPR en 1.305 negativos adversariales |
+| iiiorg/piiranha-v1 (mDeBERTa-v3) | 278M (~1,1 GB) | 6 europeos | 17 clases de PII | Si | Ninguno | ~65 ms/doc en MPS | 0,571 en el benchmark PolyPII-36 del autor; 0,528 en 6 idiomas europeos; 0,333 FPR en negativos duros |
+| nvidia/gliner-PII | ~160M–300M | Principalmente ingles | Zero-shot | Si | Ninguno | Decenas de ms en GPU | F1 estricto reportado de 0,870 en suite interna de NVIDIA |
+| Microsoft Presidio | Ligero | Principalmente ingles | Regex + NER de spaCy | Si | Ninguno | <10–50 ms | Solido en regex rigidos; 0,30–0,50 de F1 en prosa no estructurada |
+
+Las cifras de modelos comparables provienen de la propia model card de Kava-Privacy-30M y no han sido verificadas de forma independiente.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; los resultados en dominios distintos del dataset de entrenamiento pueden diferir.
-- Es un modelo discriminativo: no genera explicaciones, resúmenes ni texto redactado, solo etiquetas de span. La sustitución por marcadores debe implementarla el sistema que lo consume.
-- La cobertura de 36 idiomas es declarada, pero el dataset tiene 284.526 ejemplos repartidos entre todos ellos, por lo que la calidad en idiomas con pocos ejemplos puede ser notablemente inferior a la de inglés o español.
-- No se documenta la longitud máxima de contexto; conviene truncar o fragmentar documentos largos, con el riesgo de perder spans que crucen la frontera de fragmento.
-- Riesgo de falso negativo en formatos de PII no representados en el dataset (identificadores regionales poco frecuentes, formatos propietarios), lo que exige una capa de validación o revisión humana en flujos de alto riesgo.
-- Al ser un etiquetador de tokens, la exactitud depende de la tokenización: identificadores con separadores atípicos pueden quedar mal delimitados.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; no se documentan restricciones adicionales, pero conviene revisar los términos del dataset de entrenamiento por separado.
-- No se han publicado análisis de sesgos por idioma, script o dominio; en producción conviene medir la tasa de error por segmento demográfico y lingüístico.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados; conviene reproducirlos en el dominio propio antes de adoptar el modelo en produccion.
+- El rendimiento cae de forma notable en contratos legales largos (F1 exacto de 0,7272 frente a 0,9094 en el test general), por lo que en documentos extensos puede requerir revision humana o chunking cuidadoso.
+- Al ser un modelo entrenado desde cero y con solo 34,6 millones de tokens vistos, su cobertura linguistica y de dominios puede ser mas fragil que la de encoders preentrenados de mayor tamano en idiomas de bajos recursos.
+- No es un modelo generativo: no puede explicar sus decisiones ni reformular texto; solo emite etiquetas BIO sobre spans.
+- La licencia es "other" (kava-privacy-30m-license), por lo que las condiciones de uso comercial deben consultarse en el archivo LICENSE del repositorio antes de desplegarlo.
+- Riesgo de sesgo en la deteccion: los identificadores con formatos poco frecuentes o de regiones subrepresentadas pueden pasar desapercibidos (falsos negativos), con implicaciones de cumplimiento normativo.
+- La longitud maxima de contexto no esta documentada; para entradas largas hay que asumir truncamiento o segmentacion manual.
+- No se han publicado datos sobre cuantizacion ni sobre el comportamiento del modelo tras conversion a GGUF u otros formatos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KvcHub/Kava-Privacy-30M
-- Dataset de entrenamiento: https://huggingface.co/KvcHub/Kava-Privacy-30M-Dataset
-- Dataset de referencia para evaluación externa: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Modelo comparable piiranha-v1: https://huggingface.co/iiiorg/piiranha-v1
-- Modelo comparable gliner-PII: https://huggingface.co/nvidia/gliner-PII
-- Modelo comparable gliner_multi_pii-v1: https://huggingface.co/urchade/gliner_multi_pii-v1
+- Dataset de entrenamiento: https://huggingface.co/datasets/KvcHub/Kava-Privacy-30M-Dataset
+- Licencia: https://huggingface.co/KvcHub/Kava-Privacy-30M/blob/main/LICENSE
+- Papers de investigacion (Markdown, LaTeX y figuras): https://huggingface.co/datasets/KvcHub/KvcHub-Research-Papers

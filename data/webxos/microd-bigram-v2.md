@@ -2,100 +2,88 @@
 
 ## Resumen
 
-`webxos/microd-bigram-v2` (etiquetado internamente como MICROD-BIGRAM-V2.5) no es un modelo de lenguaje basado en transformer, sino un **modelo bigram de caracteres** publicado en Hugging Face por el usuario `webxos`. El artefacto consiste esencialmente en una tabla de transición de 27×27 entradas que almacena la frecuencia con la que un carácter sigue a otro, generada a partir de corpus abiertos (la model card cita `names.txt` de Andrej Karpathy) y exportada como `model.json` dentro de un bundle `.zip` con formato propio `mD-v2` / versión `2.5.0`.
+Microd-bigram-v2 es un modelo de lenguaje a nivel de caracter publicado por el usuario webxos en Hugging Face. No se trata de un transformer: es una tabla de transición de bigramas de 27×27 caracteres entrenada con un pipeline propio denominado Micro Distillery v2.5, una aplicación web de un solo archivo (PWA) que funciona íntegramente en el navegador. El modelo no contiene pesos neuronales, sino probabilidades de transición entre pares de caracteres, y se exporta como un paquete `.zip` con `config.json`, `vocab.json` y utilidades de prueba en Python.
 
-El modelo se produce con **Micro Distillery v2.5**, una aplicación web de un solo archivo HTML (PWA) que descarga corpus, cuenta pares de caracteres, aplica un post-procesado opcional mediante APIs externas (LanguageTool, MyMemory, Datamuse) y exporta un paquete listo para subir a Hugging Face. La model card describe además un bucle de "policy-gradient simplificado (estilo GRPO)" para el entrenamiento de trayectorias a nivel de carácter, campos VAE registrados únicamente como metadatos y una "superposición de 4 osciladores armónicos cuánticos" que, según el propio autor, funciona solo como generador pseudoaleatorio determinista para fijar la semilla (1251963776).
+El modelo se presenta como un experimento de destilación y entrenamiento reproducible más que como un modelo de propósito general. Su relevancia es fundamentalmente didáctica y de investigación: demuestra un flujo completo de captura de corpus, conteo de bigramas, ajuste mediante un bucle de refuerzo basado en reglas (estilo GRPO) y empaquetado listo para Hugging Face. El tamaño efectivo es mínimo (una tabla de 729 entradas), por lo que la inferencia es prácticamente instantánea y puede ejecutarse en cualquier entorno con Python 3.8+ o en el propio navegador.
 
-Su relevancia es, por tanto, **didáctica y de infraestructura**, no de rendimiento: sirve para ilustrar los fundamentos de la predicción de siguiente token con un modelo Markoviano de orden 1, para probar pipelines de publicación de artefactos en Hugging Face y para demostrar capas de post-proceso NLP en el navegador. Con 209 descargas y 6 "likes" en el momento de la consulta, es un proyecto experimental de nicho, sin resultados de evaluación publicados.
+La model card menciona componentes adicionales como "VAE fields" (registrados solo como metadatos), osciladores armónicos cuánticos simulados como PRNG determinista y una capa de predicción de código denominada Jev Code Nous. Estos elementos deben interpretarse como parte del entorno de entrenamiento y no como capacidades del modelo en sí. El modelo está etiquetado únicamente para inglés y no dispone de pipeline declarado en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo bigram de caracteres (cadena de Markov de orden 1) materializado como tabla de transición de 27×27; sin pesos de transformer |
-| Parámetros totales | No aplicable en el sentido habitual: 729 entradas en la tabla de transición (27×27). El autor no publica un recuento de parámetros |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. Por diseño, la dependencia se limita al carácter inmediatamente anterior (orden 1) |
-| Tipos de cuantización | No aplica: los valores son probabilidades/frecuencias de transición, no pesos en coma flotante de una red neuronal |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `model.json` (tabla de transición) dentro de un bundle `.zip` con esquema `mD-v2` / `2.5.0`; el paquete incluye `config.json`, `vocab.json`, `test.py` (wrapper de prueba en Python), `README.md`, `pipeline.svg` y utilidades opcionales como `to_parquet.py` |
-| Librería declarada | `micro-distillery` (propia, no estándar de Hugging Face Transformers) |
-| Modelos base declarados | HuggingFaceTB/SmolLM2-135M, Qwen/Qwen2.5-0.5B, allenai/OLMo-2-0425-1B, TinyLlama/TinyLlama-1.1B-Chat-v1.0 (usados como referencia en las etiquetas, no como inicialización de pesos) |
-| Entorno de ejecución | Navegador (PWA) o Python 3.8+ |
+| Arquitectura | Bigramas a nivel de caracter (tabla de transición 27×27); sin pesos de transformer |
+| Parametros totales | 729 entradas de tabla de transición (no aplica el concepto de parámetros neuronales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de bigramas, sin ventana de contexto definida) |
+| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | JSON (`model.json` con la tabla de transición); bundle `.zip` con `config.json` y `vocab.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una **tabla de transición de caracteres de orden 1**: para cada uno de los 27 símbolos del vocabulario (probablemente 26 letras más un token de fin de secuencia) se almacena la distribución de frecuencias del carácter siguiente. La generación consiste en muestrear secuencialmente de esa tabla, sin atención, sin capas ocultas y sin representaciones vectoriales aprendidas. No hay embeddings contextuales ni mecanismo alguno de memoria más allá del carácter previo, lo que sitúa al modelo en la clase más simple de generador de lenguaje estadístico.
+La arquitectura es un modelo de bigramas de caracteres: se construye una tabla de 27×27 que cuenta las transiciones entre pares de caracteres a partir de un corpus de texto abierto (la model card cita `names.txt` de Andrej Karpathy como ejemplo). El entrenamiento se realiza en el navegador mediante Micro Distillery v2.5, que incluye un bucle de refuerzo basado en reglas descrito como "GRPO-style" para optimizar las trayectorias de caracteres. No hay tokenizador subword ni capas de atención.
 
-El proceso de construcción descrito en la model card incluye: descarga de corpus abiertos en el navegador, conteo de pares de caracteres, una "optimización de rutas" mediante un bucle de refuerzo basado en reglas, y el citado módulo de semilla determinista. Cabe señalar que las etiquetas `grpo` y `vae` **no corresponden a una implementación estándar de GRPO ni a un autoencoder variacional**: el autor indica explícitamente que los campos VAE se registran solo como metadatos y no afectan a la tabla de transición, y que la superposición de osciladores armónicos se usa exclusivamente como PRNG. No se publican datos sobre volumen de tokens de entrenamiento, composición del corpus, ni fases de RLHF/DPO.
+La reproducibilidad se garantiza mediante una semilla entera fija (1251963776) generada por una simulación de cuatro osciladores armónicos cuánticos, que actúa únicamente como PRNG determinista al final del pipeline. Los "VAE fields" se registran como metadatos y no afectan a la tabla de transición. El bundle exportado incluye configuración, vocabulario, scripts de prueba (`test.py`), model card y diagramas de arquitectura (`pipeline.svg`). No se especifican número de tokens de entrenamiento ni composición detallada del corpus.
 
 ## Capacidades
 
-- Generación de texto a nivel de carácter: produce cadenas verosímiles en la distribución del corpus de entrenamiento (por ejemplo, nombres inventados con patrones ortográficos plausibles en inglés).
-- Predicción de siguiente carácter mediante consulta directa a la tabla de transición 27×27.
-- Reproducibilidad determinista: la semilla fija (1251963776) garantiza que la tabla exportada y las rutas de muestreo sean idénticas en cualquier máquina.
-- Capa "Jev Code Nous": un arnés local y determinista que simula un pipeline de predicción de tokens orientado a código (tokenizar → contexto → candidatos → puntuar → seleccionar → validar) con confirmación del usuario. Es una simulación/arnés, no un motor de generación de código funcional.
-- Post-proceso opcional en inferencia (fan-out): comprobación gramatical vía LanguageTool (público o autoalojado en Docker), paráfrasis/retrotraducción vía MyMemory con control de cuota diaria, y puntuación léxica vía Datamuse con caché local.
-- Exportación de artefactos: generación automática de un bundle `.zip` compatible con Hugging Face (config, vocab, wrapper de test, model card, diagramas SVG).
-- No soporta tool calling nativo, function calling, agentes, razonamiento multi-paso, matemáticas, visión, audio ni modo "thinking".
+- Generación de texto a nivel de caracter: produce secuencias mediante muestreo sobre la tabla de bigramas, sin comprensión semántica.
+- Predicción de caracteres siguiente en dominios muy acotados (nombres, cadenas cortas) si el corpus de entrenamiento es representativo.
+- Capa Jev Code Nous: harness local de predicción de tokens orientado a código (tokenize → contexto → candidatos → puntuación → selección → validación), con confirmación del usuario; es una utilidad del entorno, no una capacidad del modelo.
+- Post-procesado fan-out opcional: integración con LanguageTool (gramática), MyMemory (parafraseo/traducción) y Datamuse (validez léxica) como capa externa de filtrado.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- **Docencia de fundamentos de modelos de lenguaje**: sirve para explicar en clase, con código ejecutable, la diferencia entre un bigrama de Markov y un transformer, mostrando por qué un modelo de orden 1 genera texto localmente plausible pero globalmente incoherente.
-- **Generación de datasets sintéticos de nombres para pruebas**: alimentar tests de validación de formularios, pipelines de anonimización o fixtures de bases de datos con identificadores ficticios que respetan patrones ortográficos del inglés.
-- **Smoke test de infraestructura de publicación de modelos**: el bundle `mD-v2` permite verificar de extremo a extremo el flujo de subida, versionado y descarga de artefactos en Hugging Face sin consumir GPU ni ancho de banda significativo.
-- **Prototipado de capas de post-proceso NLP**: el panel fan-out con LanguageTool, MyMemory y Datamuse permite evaluar latencias, cuotas y modos de fallo (CORS, timeouts, cuota agotada) de estas APIs antes de integrarlas en un pipeline real.
-- **Banco de pruebas de reproducibilidad**: útil para comprobar que dos entornos distintos (Python 3.8+ y navegador) producen exactamente la misma tabla de transición a partir de la misma semilla, un requisito habitual en auditorías de artefactos.
-- **Demostración offline-first en el navegador**: al ser una PWA de un solo archivo, permite talleres o demos sin conectividad ni backend, entrenando y ejecutando el modelo en la propia pestaña.
-- **Generación de semillas léxicas para data augmentation**: producir candidatos de nombres o cadenas cortas que luego se filtran con modelos mayores, útil para aumentar diversidad en tareas de etiquetado de entidades ficticias.
+- Docencia de fundamentos de NLP: ilustrar cómo se construye una tabla de bigramas, cómo se muestrea y por qué un modelo de este tipo no generaliza; el bundle incluye `test.py` para experimentar.
+- Demostración de pipelines reproducibles: mostrar un flujo completo de captura de corpus, entrenamiento, semilla determinista y empaquetado para Hugging Face en una sola sesión de navegador.
+- Generación de nombres sintéticos en dominios restringidos: si el corpus de entrenamiento son listas de nombres, el modelo puede producir variantes plausibles para pruebas de software.
+- Pruebas de infraestructura de despliegue: validar integraciones de Hugging Face, carga de artefactos `.zip` y scripts de inferencia con un modelo de coste computacional nulo.
+- Prototipado de capas de post-procesado: usar la integración con LanguageTool, MyMemory y Datamuse para ensayar arquitecturas de filtrado posteriores a la inferencia.
+- Investigación sobre evaluación de modelos ligeros: servir como línea base extrema en estudios comparativos de calidad, latencia y huella de memoria frente a transformers pequeños como SmolLM2-135M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de perplejidad, MMLU, HumanEval, GSM8K ni ninguna otra evaluación cuantitativa, y tampoco se han encontrado resultados en los repositorios o páginas de terceros consultados. Cualquier cifra de calidad atribuida a este artefacto debe considerarse no verificada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU. La inferencia opera sobre una tabla de 729 enteros en memoria principal.
-- **Memoria RAM**: despreciable (órdenes de kilobytes para la tabla); el autor no publica el tamaño exacto del bundle `.zip`.
-- **GPU recomendadas**: ninguna. El entrenamiento y la inferencia se ejecutan en CPU, y el entrenamiento puede correr íntegramente en el navegador.
-- **Consumer GPU**: irrelevante; funciona en cualquier portátil, e incluso en dispositivos móviles modernos a través del navegador.
-- **Opciones de despliegue**: la propia PWA de un solo archivo HTML (offline tras la primera carga), o el wrapper `test.py` incluido en el bundle con Python 3.8+. No hay soporte para vLLM, TGI, llama.cpp, Ollama ni formatos GGUF/safetensors, ya que el artefacto no es un modelo neuronal.
-- **Latencia y throughput**: no se publican mediciones. Por la naturaleza del artefacto (una consulta a tabla y un muestreo por carácter), la latencia esperada es de microsegundos por carácter en CPU; no se dispone de cifras oficiales del autor.
-- **Dependencias de red en inferencia opcional**: el post-proceso fan-out requiere acceso a `api.languagetool.org`, MyMemory y Datamuse, salvo que se autoalojen (se documenta un quick-start con Docker para LanguageTool).
+- VRAM: no aplica; el modelo es una tabla JSON de 729 entradas que ocupa unos pocos kilobytes.
+- GPU: no requiere GPU; funciona en CPU y en el navegador.
+- Consumer GPU: irrelevante, cabe en cualquier dispositivo con memoria despreciable.
+- Despliegue: ejecución directa con Python 3.8+ mediante los scripts del bundle; la PWA Micro Distillery v2.5 se ejecuta en el navegador y puede funcionar offline una vez cargada.
+- Latencia y throughput: no disponibles de forma oficial; por la naturaleza del modelo, la generación es prácticamente instantánea y el coste dominante es el de las APIs externas opcionales (LanguageTool, MyMemory, Datamuse).
 
 ## Comparativa con modelos similares
 
-La comparación directa es problemática porque este artefacto no pertenece a la misma clase que los modelos citados como base. Se incluye a título orientativo, marcando explícitamente los datos no verificados en la información proporcionada.
-
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| webxos/microd-bigram-v2 | Bigrama de caracteres (tabla 27×27) | 729 entradas de tabla (no se publica recuento de parámetros) | Orden 1 (un carácter); longitud de contexto no disponible | Apache 2.0 | Hugging Face, bundle `.zip` + PWA |
-| HuggingFaceTB/SmolLM2-135M | Transformer decoder-only | 135M (según el nombre del modelo) | No verificado en la información disponible | No verificado en la información disponible | Hugging Face |
-| Qwen/Qwen2.5-0.5B | Transformer decoder-only | 0,5B (según el nombre del modelo) | No verificado en la información disponible | No verificado en la información disponible | Hugging Face |
-| TinyLlama/TinyLlama-1.1B-Chat-v1.0 | Transformer decoder-only | 1,1B (según el nombre del modelo) | No verificado en la información disponible | No verificado en la información disponible | Hugging Face |
+| webxos/microd-bigram-v2 | 729 entradas de tabla | no aplica | Bigramas de caracter | Apache 2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM2-135M | 135 M | 8.192 tokens (según model card del base) | Transformer decoder | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-0.5B | 0,5 B | 32.768 tokens (según model card del base) | Transformer decoder | Apache 2.0 | Hugging Face |
+| TinyLlama/TinyLlama-1.1B-Chat-v1.0 | 1,1 B | 2.048 tokens (según model card del base) | Transformer decoder | Apache 2.0 | Hugging Face |
 
-Nota: los cuatro modelos aparecen citados en el campo `base_model` del repositorio, pero el bigrama no se inicializa a partir de ellos ni comparte su arquitectura; la relación es de etiquetado, no de destilación efectiva de pesos.
+La comparación es asimétrica por diseño: los tres modelos base citados en las etiquetas son transformers reales con capacidades lingüísticas generales, mientras que microd-bigram-v2 es una tabla de transición sin comprensión semántica. No se dispone de datos de rendimiento comparables para este último.
 
 ## Limitaciones y advertencias
 
-- **Ausencia total de comprensión semántica**: al depender solo del carácter anterior, el modelo no puede mantener coherencia a nivel de palabra, frase o documento. El texto generado es, en el mejor de los casos, morfológicamente plausible.
-- **Contexto efectivamente nulo**: no admite instrucciones, prompts, system messages ni ventanas de contexto; cualquier caso de uso conversacional o de razonamiento queda fuera de su alcance.
-- **Idioma**: solo inglés; el vocabulario de 27 símbolos no cubre acentos, diacríticos ni caracteres no ASCII, lo que lo inutiliza para castellano.
-- **Discrepancia entre etiquetas y arquitectura**: las etiquetas `grpo`, `vae` y `distilled` sugieren técnicas que la propia model card describe como simuladas o meramente declarativas (VAE como metadatos, osciladores cuánticos como PRNG). Conviene tratar el vocabulario técnico de la ficha con escepticismo.
-- **Riesgo de alucinación conceptual**: el uso de términos como "quantum harmonic oscillator superposition" para describir un generador pseudoaleatorio puede inducir a error a lectores no expertos sobre las capacidades reales del artefacto.
-- **Sin evaluación publicada**: no hay benchmarks, métricas de perplejidad ni validación humana; no es posible comparar su calidad de forma objetiva.
-- **Licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios, pero el valor práctico en producción es prácticamente nulo más allá de tareas didácticas o de prueba.
-- **Dependencia de APIs externas para el post-proceso**: LanguageTool, MyMemory y Datamuse introducen límites de cuota, latencia de red y restricciones CORS; no son aptos para pipelines de baja latencia.
-- **Mantenimiento**: librería propia (`micro-distillery`) no estándar, sin ecosistema de herramientas compatible; la trazabilidad depende de un único autor.
-- **Formato propietario**: el bundle `mD-v2` no es interoperable con `transformers`, `safetensors` ni GGUF, lo que impide reutilizar tooling estándar de inferencia.
+- Ausencia total de comprensión semántica: la generación se limita a dependencias de segundo orden entre caracteres.
+- Riesgo elevado de texto incoherente y de alucinación estructural (secuencias gramaticalmente inválidas) fuera de dominios muy acotados.
+- Contexto inexistente: no hay ventana de atención ni memoria más allá del carácter anterior.
+- Solo inglés; no hay soporte multilingüe declarado.
+- Las afirmaciones de la model card sobre "GRPO-style", "VAE fields" y "osciladores cuánticos" deben tratarse con cautela: son componentes del entorno de entrenamiento o metadatos, no innovaciones que mejoren la calidad del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo no es adecuado para producción en tareas de lenguaje natural.
+- Dependencia de APIs externas opcionales (LanguageTool, MyMemory, Datamuse) con cuotas diarias y posibles restricciones de CORS; no forman parte del artefacto.
+- El pipeline no está declarado en Hugging Face y la librería `micro-distillery` es específica del autor, lo que puede complicar la integración con ecosistemas estándar (transformers, vLLM, llama.cpp).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webxos/microd-bigram-v2
-- Carpeta de la PWA dentro del repositorio: https://huggingface.co/webxos/microd-bigram-v2/tree/main/micro-distillery-pwa
-- Versión previa del modelo (microd_v2): https://huggingface.co/webxos/microd_v2
-- Ficha de terceros con índice de popularidad de microd_v2: https://free2aitools.com/model/webxos/microd_v2
-- Repositorio MicroCUDA del mismo autor: https://github.com/webxos/microcuda
-- Comparativa de terceros no relacionada con el modelo (referencia de benchmark): https://goldiebench.com/tasks/webos
-- Paper, blog técnico o demo oficial: no disponible en la información proporcionada.
+- Carpeta de la PWA en el repositorio: https://huggingface.co/webxos/microd-bigram-v2/tree/main/micro-distillery-pwa
+- Modelo base SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
+- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Modelo base OLMo-2-0425-1B: https://huggingface.co/allenai/OLMo-2-0425-1B
+- Modelo base TinyLlama-1.1B-Chat: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0

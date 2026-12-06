@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Lucasgitguy-co/RE-USE-Lite-Inworld",
+  "slug": "lucasgitguy-co-re-use-lite-inworld",
+  "author": "Lucasgitguy-co",
+  "url": "https://huggingface.co/Lucasgitguy-co/RE-USE-Lite-Inworld",
+  "created_at": "2026-12-06T06:09:15.000Z",
+  "updated_at": "2026-12-06T06:26:19.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "nemotron_reuse",
+    "speech-enhancement",
+    "mamba",
+    "audio-to-audio",
+    "en",
+    "dataset:JacobLinCool/VoiceBank-DEMAND-16k",
+    "base_model:Lucasgitguy-co/RE-USE-Lite",
+    "base_model:finetune:Lucasgitguy-co/RE-USE-Lite",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2382659,
+  "parameters_human": "2.4M",
+  "storage_bytes": 9560756,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": "Lucasgitguy-co/RE-USE-Lite",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,87 +2,92 @@
 
 ## Resumen
 
-`act_PickUpTheCube_Blue_Red_Dual_2x100_Focus` es una política de robótica entrenada con el algoritmo ACT (Action Chunking with Transformers) dentro del ecosistema LeRobot de Hugging Face. El modelo lo publica el usuario `arvinesmaeilydev` y está diseñado para controlar un brazo robótico en una tarea concreta de manipulación: recoger un cubo azul y otro rojo en una configuración dual, con un conjunto de datos de 2 episodios de 100 frames cada uno ("2x100") y un enfoque de entrenamiento centrado ("Focus").
+ACT (Action Chunking with Transformers) es un metodo de aprendizaje por imitacion para control robotico que predice trozos cortos de acciones (action chunks) en lugar de pasos individuales, lo que reduce el error de acumulacion y mejora la estabilidad en tareas de manipulacion. Este repositorio concreto, publicado por el usuario arvinesmaeilydev, contiene una politica ACT entrenada con LeRobot sobre un robot `so_follower` (SO-100/SO-101 de bajo coste) equipado con dos camaras (vista superior y vista de muneca) para la tarea de recoger un cubo azul o rojo.
 
-ACT es una arquitectura de imitación (imitation learning) que predice secuencias de acciones (action chunks) en lugar de acciones individuales, lo que reduce el error acumulado y permite un control más suave en tareas de manipulación. Este tipo de políticas se usan habitualmente en robots de bajo coste como SO-100/SO-101 o Koch, y se despliegan en tiempo real sobre el hardware del robot.
+El modelo resuelve una tarea muy acotada: dado el estado articular de 6 dimensiones y dos imagenes RGB de 480x640, genera una accion de 6 dimensiones por paso. Es relevante como ejemplo reproducible de entrenamiento de politicas de imitacion en hardware asequible y como punto de partida para quien quiera replicar el flujo de LeRobot con datasets propios.
 
-La relevancia de esta ficha es limitada: se trata de un modelo experimental de nicho, con cero descargas y cero likes en el momento de la consulta, un repositorio de 0.0 GB (probablemente solo pesos y configuración) y sin model card detallada más allá de los metadatos. No hay información publicada sobre benchmarks, composición del dataset ni resultados de evaluación.
+Con 51,6 millones de parametros y un repositorio de 2,5 GB (que incluye pesos y artefactos de entrenamiento), se trata de un modelo pequeno orientado a inferencia en tiempo real en el propio robot o en una GPU de consumo. La licencia Apache 2.0 facilita su reutilizacion y modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), política de imitación para robótica |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de LLM; ACT opera sobre observaciones de cámara y estado del robot) |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder visual y decodificador de acciones |
+| Parametros totales | 51.668.614 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (politica de control; ventana de observacion definida por el chunk de acciones) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio LeRobot; habitualmente safetensors/pytorch_model.bin, pero no confirmado) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es ACT (Action Chunking with Transformers), un transformer que procesa observaciones visuales (imágenes de cámara) y el estado de las articulaciones del robot para predecir un chunk de acciones futuras. Esta formulación, introducida en el paper de Zhao et al. (2023), mitiga el problema de compounding error típico de las políticas de imitación que predicen una acción por paso. El modelo se entrena con aprendizaje por imitación supervisado sobre demostraciones teleoperadas.
+ACT combina un backbone visual (encoder de imagenes) con un transformer que procesa la secuencia de observaciones y genera un chunk de acciones. La politica consume `observation.state` de forma `(6,)` y dos imagenes `(3, 480, 640)` correspondientes a las camaras `top` y `wrist`, y produce una accion `(6,)`. El entrenamiento se realizo con LeRobot version 0.6.2, 20.000 pasos, batch de 32, optimizador AdamW, learning rate 1e-5 y semilla 1000.
 
-El dataset asociado es `arvinesmaeilydev/PickUpTheCube_Blue_Red_Dual_2x100_Focus`, que por su nombre sugiere 2 episodios de 100 frames cada uno, con dos objetos (cubo azul y rojo) y una configuración dual (probablemente dos cámaras o dos brazos). No se dispone de información sobre el número total de tokens/transiciones, la composición exacta del dataset, ni si hubo aumento de datos o técnicas de regularización. Los hiperparámetros de entrenamiento están en `training_params.json` y `train_config.json` del repositorio, pero no se han publicado en la información disponible.
+El dataset de entrenamiento es `arvinesmaeilydev/PickUpTheCube_Blue_Red_Dual_2x100_Focus`, con 200 episodios, 85.682 frames a 30 FPS y dos tareas: "pick up the blue cube" y "pick up the red cube". No se documenta en la model card el uso de RLHF, DPO ni tecnicas de refinamiento posteriores; se trata de aprendizaje por imitacion supervisado a partir de datos de teleoperacion.
 
 ## Capacidades
 
-- Control de robot manipulador mediante imitación: predice secuencias de acciones (action chunks) a partir de observaciones visuales y propioceptivas.
-- Tarea específica: recogida de un cubo azul y un cubo rojo en un entorno dual.
-- Ejecución en tiempo real sobre hardware LeRobot (SO-100/SO-101, Koch, etc.) mediante el stack de LeRobot.
-- No soporta tool calling, function calling, agentes multi-paso ni razonamiento simbólico: es una política motora, no un modelo de lenguaje.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo "thinking", visión general, audio ni otras capacidades cognitivas.
+- Control robotico de manipulacion: genera acciones de 6 dimensiones para un robot `so_follower` a partir de estado y vision.
+- Percepcion visual dual: procesa simultaneamente las camaras `top` y `wrist` a 480x640.
+- Ejecucion de dos tareas discretas: "pick up the blue cube" y "pick up the red cube".
+- Aprendizaje por imitacion: reproduce comportamientos aprendidos de teleoperacion humana.
+- Inferencia en tiempo real: disenado para ejecutarse a 30 FPS en el bucle de control del robot.
+- No soporta tool calling, function calling, agentes multi-paso ni capacidades multilingues; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en imitación robótica: servir como baseline reproducible para experimentos con ACT en tareas de pick-and-place con dos objetos y configuración dual.
-- Reproducción de experimentos: al estar en LeRobot y con licencia Apache 2.0, se puede clonar el repo y reentrenar o afinar sobre el mismo dataset para comparar hiperparámetros.
-- Docencia y demos: ejemplo mínimo de pipeline LeRobot (dataset + política + TensorBoard) para enseñar el flujo completo de entrenamiento de una política de imitación.
-- Prototipado de manipulación dual: útil como punto de partida para tareas que requieren coordinar dos efectores o dos cámaras sobre los mismos objetos.
-- Pruebas de integración hardware-software: validar la cadena de despliegue (LeRobot → robot real) con una política ligera y de bajo coste computacional.
-- Benchmark interno de infraestructura: medir latencia de inferencia y throughput en GPUs consumer con un modelo ACT pequeño antes de escalar a políticas más grandes.
+- Recogida de objetos en laboratorio: el modelo ejecuta la tarea de coger un cubo azul o rojo sobre un `so_follower`, util para validar pipelines de imitacion antes de escalar a tareas mas complejas.
+- Base para fine-tuning con datos propios: sirve como punto de partida para entrenar politicas ACT sobre nuevos objetos o posiciones usando el flujo `lerobot-train` documentado.
+- Benchmark de hardware de bajo coste: permite medir el rendimiento de brazos SO-100/SO-101 con vision estereo en tareas de pick-and-place.
+- Docencia y divulgacion: ejemplo completo y reproducible de entrenamiento de politicas con LeRobot, con dataset, configuracion y comandos de rollout.
+- Investigacion en aprendizaje por imitacion: referencia para comparar variantes de ACT, chunking de acciones y configuraciones de camaras.
+- Prototipado de automatizacion en linea de montaje: la politica puede integrarse en una celda robotica para tareas repetitivas de clasificacion por color.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han proporcionado resultados de evaluacion en robot real para esta politica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Las políticas ACT típicas en LeRobot ocupan pocos cientos de MB en FP32, por lo que suelen caber en GPUs consumer de 4-8 GB, pero no se confirma para este modelo concreto.
-- GPU recomendadas: no disponible. Por la naturaleza de ACT, una RTX 3060/4060 o superior sería suficiente en la mayoría de configuraciones, pero no hay datos publicados.
-- ¿Cabe en GPU consumer? Probablemente sí, dado el tamaño habitual de ACT, pero no confirmado.
-- Opciones de despliegue: LeRobot (librería oficial), con soporte de inferencia en tiempo real sobre el robot. No se indica soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a políticas robóticas).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 dado el tamano de 51,6 M de parametros; en la practica el cuello de botella es el procesamiento de las dos imagenes de 480x640.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060 o superiores son suficientes. A100/H100 no son necesarias para este modelo.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer moderna e incluso en CPU para inferencia a baja frecuencia.
+- Opciones de despliegue: LeRobot (`lerobot-rollout`) con backend PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo esta pensado para operar a 30 FPS en el bucle de control.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `arvinesmaeilydev/act_PickUpTheCube_Blue_Red_Dual_2x100_Focus` | ACT | Pick-and-place dual (cubo azul/rojo) | Apache 2.0 | Hugging Face (LeRobot) |
-| Políticas ACT de referencia en LeRobot (p. ej. `lerobot/act_aloha_*`) | ACT | Tareas ALOHA / SO-100 | Apache 2.0 | Hugging Face |
-| Políticas Diffusion Policy en LeRobot | Diffusion Policy | Manipulación diversa | Apache 2.0 | Hugging Face |
-| Políticas π0 / OpenVLA (VLA) | VLA (transformer multimodal) | Manipulación generalista | variable | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ACT (este modelo) | 51,6 M | no aplica | Pick-and-place con SO-100/SO-101 | apache-2.0 | Hugging Face |
+| Diffusion Policy | no disponible | no aplica | Politicas de imitacion visual | no disponible | Hugging Face / repos de investigacion |
+| VQ-BeT | no disponible | no aplica | Politicas de imitacion con cuantizacion vectorial | no disponible | Hugging Face / repos de investigacion |
 
-No se dispone de datos de rendimiento comparativo para este modelo concreto; la comparativa se limita a categoría, licencia y disponibilidad.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada; la comparativa se limita a categoria y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Dataset extremadamente pequeño (2 episodios de 100 frames según el nombre): alta probabilidad de sobreajuste y baja generalización a variaciones de posición, iluminación u objetos.
-- Tarea muy específica: solo recogida de cubo azul y rojo en configuración dual; no es un modelo generalista.
-- Sin model card detallada ni benchmarks: no se puede evaluar su calidad objetivamente antes de desplegarlo.
-- Cero descargas y cero likes: sin validación por parte de la comunidad.
-- Riesgo de fallo en producción por compounding error si el entorno difiere del de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- No es un modelo de lenguaje: no debe evaluarse con métricas de NLP (MMLU, HumanEval, etc.).
-- Posibles sesgos derivados de las demostraciones del teleoperador (estilos de agarre, velocidades, posiciones preferidas).
+- Entrenado exclusivamente para dos tareas concretas ("pick up the blue cube" y "pick up the red cube"); no generaliza a otros objetos, posiciones o robots sin reentrenamiento.
+- No hay resultados de evaluacion publicados en robot real, por lo que se desconoce la tasa de exito real.
+- Sensible a cambios en iluminacion, posicion de camaras y configuracion del robot respecto al dataset original.
+- Requiere que los nombres de las camaras (`top`, `wrist`) coincidan con las claves de observacion usadas en el entrenamiento.
+- No es un modelo de lenguaje: no soporta conversacion, codigo, matematicas ni capacidades multilingues.
+- Riesgo de sobreajuste al dataset de 200 episodios; el rendimiento fuera de la distribucion de entrenamiento puede degradarse.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de seguridad ni de comportamiento en entornos no controlados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arvinesmaeilydev/act_PickUpTheCube_Blue_Red_Dual_2x100_Focus
-- Dataset asociado: https://huggingface.co/datasets/arvinesmaeilydev/PickUpTheCube_Blue_Red_Dual_2x100_Focus
-- LeRobot (librería): https://github.com/huggingface/lerobot
-- Paper ACT (Action Chunking with Transformers): https://arxiv.org/abs/2304.13705
-- TensorBoard del modelo: disponible en la pestaña "TensorBoard" del repositorio de Hugging Face.
+- Modelo en Hugging Face: https://huggingface.co/arvinesmaeilydev/act_PickUpTheCube_Blue_Red_Dual_2x100_Focus
+- Dataset de entrenamiento: https://huggingface.co/datasets/arvinesmaeilydev/PickUpTheCube_Blue_Red_Dual_2x100_Focus
+- Visualizacion del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=arvinesmaeilydev/PickUpTheCube_Blue_Red_Dual_2x100_Focus
+- Paper de ACT: https://huggingface.co/papers/2304.13705
+- Guia de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
+- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Guia de instalacion: https://huggingface.co/docs/lerobot/main/en/installation
+- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
+- Guia de grabacion y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
+- Cheat-sheet de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentacion de inferencia (rollout): https://huggingface.co/docs/lerobot/main/en/inference

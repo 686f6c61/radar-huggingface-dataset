@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Gemma 4 12B: gemma-4-12B-it, think symbolic image es un adaptador LoRA publicado por AbstractPhil sobre el modelo multimodal google/gemma-4-12B-it. Su proposito es especializar al modelo base en una tarea muy concreta: la descripcion estructurada de imagenes de arte (dibujos, grabados, pinturas, fotografias y objetos de museo) mediante una cadena de pensamiento simbolica escrita en lenguaje natural, con un paso nombrado por linea y un formato de salida fijo.
+Ulisse 12B v1.2 es un adaptador LoRA sobre el modelo multimodal google/gemma-4-12B-it, desarrollado por AbstractPhil (con la release oficial publicada bajo la cuenta AbstractPowered). El adaptador especializa al modelo base en una tarea concreta: mirar una imagen y producir una "lectura" estructurada de la misma, consistente en una cadena corta de pensamientos en lenguaje llano (un paso nombrado por linea), seguida de formulaciones (caption, prompt, etiquetas, critica por profundidad) y de preguntas que un observador cuidadoso se haria, cada una con su respuesta y su justificacion.
 
-El adaptador no es un fine-tune completo: la linea Gemma 4 se distribuye unicamente como adaptadores. El autor lo entrena sobre dos datasets propios, thought-symbolic-image-captions y qwen-symbolic-thinking-image-training, y lo evalua contra otras variantes de la misma familia (Gemma 4 E4B) y contra Lucia v1, un modelo de clase similar basado en Qwen3.5 9B.
+El modelo forma parte de la linea Ulisse, la familia de "observadores pensantes" del autor, junto a Lucia, y se apoya en Gemma 4. La version 1.2 traslada la receta de Ulisse E4B v1.2 al tamano de 12 mil millones de parametros: mismos datos, una sola pasada de entrenamiento y un segundo objetivo que mantiene al adaptador cerca del modelo base en peticiones ordinarias, de modo que solo cambia su comportamiento cuando se le pide una lectura de imagen.
 
-La relevancia de esta ficha es acotada: se trata de un adaptador de investigacion con cero descargas y cero likes en el momento de la consulta, orientado a un nicho (catalogacion y analisis de imagenes artisticas) y con un formato de salida muy prescrito. No es un modelo de proposito general ni compite en benchmarks estandar como MMLU o HumanEval.
+Es relevante porque ejemplifica el entrenamiento de adaptadores pequenos (1,1 GB) sobre modelos multimodales grandes para tareas de vision-lenguaje con razonamiento explicito y trazable, con un enfasis inusual en la documentacion del proceso (registros de la ejecucion, notebook, versiones) y en la preservacion del comportamiento original del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer multimodal (vision-language) google/gemma-4-12B-it |
-| Parametros totales | 12 mil millones (modelo base); el adaptador LoRA ocupa 0,6 GB en el repositorio |
+| Arquitectura | LoRA (PEFT) sobre google/gemma-4-12B-it (transformer multimodal vision-lenguaje) |
+| Parametros totales | 12B en el modelo base; el adaptador ocupa 1,1 GB en el repositorio |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor no documenta cuantizaciones del adaptador) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre google/gemma-4-12B-it, un transformer multimodal de 12 mil millones de parametros que procesa imagen y texto mediante un procesador propio (AutoProcessor y AutoModelForMultimodalLM en transformers 5.10 o superior). El adaptador se carga con peft 0.18 o superior y se fusiona en el modelo base con merge_and_unload(). El repositorio incluye tambien el processor del adaptador, conservando los ficheros del processor base.
+El adaptador se aplica sobre gemma-4-12B-it, un transformer multimodal de 12 mil millones de parametros que procesa imagen y texto. El adaptador LoRA modifica el comportamiento del modelo base sin reentrenarlo por completo, y se distribuye como pesos PEFT en safetensors.
 
-El entrenamiento se realiza sobre dos datasets del autor: thought-symbolic-image-captions y qwen-symbolic-thinking-image-training. El formato aprendido es una "fila" de pensamiento simbolico compuesta por pasos nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), seguida de textos derivados (caption, prompt, tags, critica por profundidad) y de preguntas con su respuesta y su origen: [record] si es un hecho de la imagen, [chain] si lo deduce la cadena y [unknown] si no puede determinarse. El autor indica que todas las tallas de la familia se entrenan con las mismas filas y la misma receta, y que este tamano "define poco en las filas largas de especificacion" y mantiene la vision a un cuarto de la tasa de aprendizaje de la receta. No se documentan el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
+El entrenamiento uso 91.138 filas (frente a las 20.836 de la version 1), correspondientes a la parte Apache 2.0 de la release 5 del dataset thought-symbolic-image-recaptioned (95.481 filas), menos 3.718 filas sobre fotografias COCO 2017 con otras licencias, 609 filas de imagenes reservadas para validacion y 16 filas cuyas imagenes no estan disponibles. Las lecturas cubren fotografias de DOCCI y COCO 2017, obras de la National Gallery of Art y especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas mediante revision ciega; 30.250 son "vistas largas". Se realizo una sola pasada (10.137 pasos) con una tasa de aprendizaje de 5e-5, un cuarto de la del modelo base. Un segundo objetivo mantiene las elecciones de siguiente palabra cerca de las del modelo base en peticiones ordinarias (1.768 peticiones escritas por Qwen3.5-9B y Qwen3.5-4B y respondidas por gemma-4-12B-it). El autor documenta que ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados con filas de Claude.
+
+La innovacion principal es el formato de salida estructurado: pasos de cadena nombrados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), con una vista rapida de 1-2 pensamientos, una cercana de 3-5 y una larga de 6-10, y preguntas etiquetadas como [record], [chain] o [unknown] segun su origen.
 
 ## Capacidades
 
-- Generacion de cadenas de pensamiento escritas y estructuradas sobre imagenes, con un paso nombrado por linea segun el vocabulario fijo de 16 pasos.
-- Descripcion de imagenes de arte en multiples formatos derivados: caption, prompt, etiquetas y critica por profundidad.
-- Control de profundidad del razonamiento mediante palabras clave en el prompt: "a quick look" (1-2 pensamientos), "a closer look" (3-5) y "a long look" (6-10).
-- Formulacion de preguntas residuales sobre la imagen, clasificando cada respuesta como hecho registrado, deduccion de la cadena o desconocido.
-- Clasificacion del tipo de imagen en el primer termino de la linea de prompt: painting, print, drawing, photograph u object.
-- Capacidades multimodales heredadas del modelo base (image-text-to-text), con el modo thinking desactivado por defecto en la plantilla de chat.
-- Soporte de conversacion multi-turno segun el pipeline declarado (conversational).
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico multi-paso.
+- Generacion de descripciones de imagen (image captioning) en formato estructurado.
+- Razonamiento visual explicito mediante cadenas de pensamiento con pasos nombrados.
+- Generacion de prompts fotograficos y etiquetas a partir de una imagen.
+- Critica de imagen por niveles de profundidad.
+- Formulacion de preguntas y respuestas sobre el contenido de una imagen, con justificacion.
+- Conversacion multimodal multi-turno (pipeline image-text-to-text).
+- Capacidad de mantener el comportamiento del modelo base en peticiones de texto ordinarias gracias al segundo objetivo de entrenamiento.
+- Solo en ingles.
 
 ## Casos de uso
 
-- Catalogacion de fondos museisticos: el adaptador genera fichas descriptivas estructuradas (tipo de obra, medio, composicion, color, estado de animo) a partir de una fotografia de la pieza, con un formato estable que puede volcarse directamente a una base de datos documental.
-- Generacion de metadatos para bancos de imagenes y archivos digitales: produce caption, prompt y etiquetas en una sola pasada, lo que reduce el trabajo manual de indexacion y mejora la busqueda semantica sobre colecciones.
-- Creacion de prompts para modelos generativos a partir de obras existentes: la linea "prompt" del formato de salida sintetiza los rasgos visuales (tecnica, vista, soporte, fondo) en una cadena reutilizable como entrada de un modelo texto-a-imagen.
-- Analisis critico asistido en educacion artistica: la linea de critica y las preguntas residuales permiten construir ejercicios de observacion guiada, distinguiendo lo que se ve de lo que se deduce y de lo que se desconoce.
-- Enriquecimiento de catalogos de subastas y galerias: clasificacion del tipo de pieza (pintura, grabado, dibujo, fotografia, objeto) y descripcion del medio, util para triaje previo a la revision de un especialista.
-- Documentacion de colecciones fotograficas: el modelo nombra correctamente fotografias en una proporcion alta de la muestra evaluada (81 de 100 en el conjunto de 500 imagenes retenidas), lo que lo hace util para primeras pasadas de descripcion de archivos fotograficos.
-- Prototipado de asistentes de sala o audioguias: la salida estructurada por pasos facilita convertir la descripcion en un guion breve para visitantes, aunque requiere revision humana por la tasa de acierto limitada en las lineas de definicion.
+- Generacion de metadatos para catalogos fotograficos: el modelo produce caption, prompt, etiquetas y critica de una imagen en una sola pasada estructurada, adecuado para enriquecer archivos de fotografia con campos homogeneos.
+- Descripcion accesible de imagenes: la cadena de pensamientos y el caption final permiten generar texto alternativo detallado para personas con discapacidad visual, con pasos intermedios auditables.
+- Anotacion asistida de datasets de vision: las preguntas con respuesta y justificacion ([record], [chain], [unknown]) sirven para generar pares pregunta-respuesta de entrenamiento o validacion sobre imagenes.
+- Analisis de obras de arte: al haber sido entrenado con imagenes de la National Gallery of Art, puede producir lecturas con pasos de mood, mean e intend utiles en catalogacion museistica.
+- Generacion de prompts para modelos de difusion: el campo prompt del formato de salida proporciona descripciones densas y etiquetadas a partir de una imagen de referencia.
+- Control de calidad de descripciones automaticas: la critica por profundidad y las preguntas residuales permiten detectar omisiones en captions existentes, como el propio autor documenta con el ejemplo del camion.
+- Investigacion sobre razonamiento visual: el formato de cadena con pasos nombrados facilita estudiar como un modelo multimodal descompone la interpretacion de una escena.
 
 ## Benchmarks y rendimiento
 
-El autor publica lecturas propias sobre 60 imagenes y 40 especificaciones no vistas en entrenamiento, mas dos conjuntos externos: 500 imagenes del National Gallery of Art y 200 imagenes de AIC, NGA, Cleveland y el Met. Se comparan con Gemma 4 E4B y Lucia v1 (Qwen3.5 9B). No hay benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye evaluaciones cualitativas propias:
 
-| Lectura | Gemma 4 12B | Gemma 4 E4B | Lucia v1 (9B) |
-|---|---|---|---|
-| Forma de fila, imagenes / especificaciones | 1,00 / 1,00 | 1,00 / 1,00 | 1,00 / 1,00 |
-| Said / backed, filas completas | 0,18 / 0,27 | 0,17 / 0,28 | 0,19 / 0,30 |
-| Definiciones, imagenes / especificaciones | 0,02 / 0,12 | 0,00 / 0,28 | 0,02 / 0,08 |
-| 500 imagenes retenidas: pintura / grabado / dibujo / fotografia / objeto acertados de 100 | 83 / 74 / 80 / 81 / 91 | 83 / 71 / 80 / 82 / 90 | 83 / 76 / 86 / 80 / 90 |
-| 200 imagenes de museo: pintura / grabado / dibujo / fotografia / objeto | 13 de 27 / 36 de 39 / 12 de 13 / 11 de 13 / 66 de 66 | 13 de 27 / 36 de 3 (dato truncado en la model card) | no disponible |
+| Evaluacion | Resultado |
+|---|---|
+| Peticiones ordinarias respondidas en formato de lectura (held-out) | 0 (version 1: 47 de 373) |
+| Imagenes con rotulacion: nombre de palabra citado en vista cercana | 77 de 245 (modelo base: 207) |
+| Imagenes con rotulacion: nombre de palabra citado en vista larga | 129 de 245 |
+| Pregunta directa sobre rotulacion: acierto | 0,89 de 245 (modelo base: 0,86) |
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,6 GB, pero requiere cargar el modelo base completo de 12 mil millones de parametros en bfloat16, lo que implica del orden de 24 GB de VRAM solo para pesos, mas el coste del procesador visual y la cache KV.
-- GPU recomendadas: A100 40 GB o H100 para inferencia comoda y lotes; en consumer, RTX 4090 (24 GB) queda al limite para bfloat16 y exige cuantizacion o descarga por capas para margen suficiente.
-- No cabe en GPUs consumer de 8-16 GB sin cuantizar el modelo base; el autor no documenta recetas de cuantizacion del adaptador.
-- Despliegue: la ruta documentada es transformers 5.10 o superior con peft 0.18 o superior, fusionando el adaptador con merge_and_unload(). No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles. La generacion de referencia usa decodificacion greedy (do_sample=False) con max_new_tokens=800.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, un modelo multimodal de 12B en precision completa requiere del orden de 24 GB solo para pesos, y mas con cache de vision.
+- GPU recomendadas: no disponible; por tamano del modelo base, cabria esperar A100, H100 o RTX 4090 en cuantizaciones adecuadas, pero no hay datos confirmados.
+- Cabe en GPU de consumo: no confirmado; el adaptador en si ocupa 1,1 GB y se suma a los pesos del modelo base.
+- Opciones de despliegue: el repositorio usa la libreria peft; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AbstractPhil/gemma-4-12b-think-symbolic-image | 12B (base) + LoRA | no disponible | Descripcion simbolica de arte con cadena de pensamiento | apache-2.0 | Adaptador en Hugging Face, 0 descargas |
-| Gemma 4 E4B (misma linea) | no disponible | no disponible | Misma tarea, menor talla | no disponible | Referenciado en la model card |
-| Lucia v1 (Qwen3.5 9B) | 9B | no disponible | Misma clase de tarea | no disponible | Referenciado en la model card |
+| Ulisse 12B v1.2 (este) | 12B (base) + LoRA | no disponible | Adaptador LoRA de vision-lenguaje | Apache 2.0 | Hugging Face |
+| Ulisse E4B v1.2 | no disponible | no disponible | Adaptador LoRA de vision-lenguaje | no disponible | Hugging Face |
+| google/gemma-4-12B-it | 12B | no disponible | Modelo base multimodal | no disponible | Hugging Face |
 
-En las lecturas del autor, las tres opciones empatan en forma de fila (1,00) y presentan valores muy proximos en said/backed (0,17-0,19 y 0,27-0,30). Lucia v1 supera ligeramente en dibujo (86 frente a 80) y Gemma 4 12B en grabado (74 frente a 76 de Lucia, en realidad inferior) y en objetos (91 frente a 90). Las diferencias son pequenas y el autor no publica intervalos de confianza.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo declara soporte de ingles; no se documenta comportamiento en castellano ni en otros idiomas.
-- La tasa de "said / backed" en filas completas es baja (0,18 / 0,27): el modelo afirma mas de lo que respalda con evidencia de la imagen en la mayoria de los casos.
-- Las definiciones son practicamente inexistentes sobre imagenes (0,02) y muy bajas sobre especificaciones (0,12), lo que limita su uso para glosarios o explicaciones de conceptos.
-- Riesgo de alucinacion en la identificacion de la identidad del sujeto y en detalles finos: el propio formato contempla la etiqueta [unknown], pero no garantiza que el modelo la use correctamente.
-- El formato de salida es muy prescrito y esta aprendido; desviarse de las palabras de profundidad o anadir un system prompt puede degradar la estructura.
-- Requiere versiones concretas de librerias (transformers 5.10+, peft 0.18+) y no hay fine-tune completo disponible para la linea Gemma 4.
-- Cero descargas y cero likes en el momento de la consulta: no hay validacion externa de la comunidad.
-- La licencia del adaptador es apache-2.0, pero el uso comercial queda sujeto tambien a los terminos del modelo base google/gemma-4-12B-it, que deben revisarse por separado.
-- Los datos de la model card estan parcialmente truncados (la fila de 200 imagenes de museo para Gemma 4 E4B y para Lucia v1 no esta completa).
+- Solo soporta ingles; no se documenta cobertura multilingue.
+- Riesgo de error en el conteo y en detalles finos: el propio autor documenta que en el ejemplo de la model card el modelo dice "single" y cuenta un camion cuando hay al menos tres.
+- La rotulacion (lettering) de las imagenes se cita con mucha menos frecuencia que en el modelo base en vistas libres (77 frente a 207 de 245), aunque mejora ligeramente en pregunta directa.
+- Las peticiones ordinarias de entrenamiento son de baja calidad segun el autor (963 de 1.768 sin puntuacion final; de 30 revisadas a mano, 12 se cortan a mitad de frase y 11 no incluyen el texto o la pregunta necesarios), lo que puede afectar a la robustez fuera de la tarea de lectura.
+- El adaptador esta disenado para preservar el comportamiento del modelo base, por lo que fuera del formato de lectura su valor anadido es limitado.
+- Licencia Apache 2.0 declarada para el adaptador; deben verificarse las condiciones del modelo base gemma-4-12B-it para uso comercial.
+- El repositorio es un registro de investigacion; la release oficial esta en la cuenta AbstractPowered, lo que puede generar confusion sobre cual version usar.
+- No hay datos publicados de benchmarks estandar ni de latencia en produccion.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/AbstractPhil/gemma-4-12b-think-symbolic-image
+- Repositorio del adaptador: https://huggingface.co/AbstractPhil/gemma-4-12b-think-symbolic-image
+- Release oficial: https://huggingface.co/AbstractPowered/lora-gemma-4-12b-think-symbolic-image
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Modelo hermano E4B: https://huggingface.co/AbstractPhil/gemma-4-e4b-think-symbolic-image
+- Dataset principal: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned
 - Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Dataset de entrenamiento: https://huggingface.co/datasets/AbstractPhil/qwen-symbolic-thinking-image-training
-- Repositorio con parser, scorer y trainer: https://github.com/AbstractEyes/qwen-symbolic-thinking
+- Release 5 del dataset: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned/tree/cac40b93d7b063aafd0cb70d3c1b1a7a100562ef
+- Imagen de ejemplo COCO 2017: https://cocodataset.org/#explore?id=376084

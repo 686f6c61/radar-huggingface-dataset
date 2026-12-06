@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-BF16-GGUF es una redistribución en formato GGUF del modelo multimodal Inkling-2-Mini, publicado por AMAImedia a partir del trabajo original de Thinking Machines Lab y de la variante "Unbound" de nokeepai. Se trata de un modelo de imagen-a-texto (image-text-to-text) de arquitectura transformer con mezcla de expertos (MoE) y pesos compartidos entre capas, pensado para generación de texto, razonamiento, código y tareas agénticas con soporte de tool calling. El paquete incluye variantes cuantizadas y un checkpoint BF16 derivado de la versión abliterated/uncensored, lo que elimina las capas de rechazo del modelo base.
+Inkling-2-Mini-Uncensored-BF16-GGUF es una cuantizacion GGUF publicada por AMAImedia sobre el modelo multimodal Inkling 2 Mini de Thinking Machines Lab. El modelo original es un transformer autoregresivo con arquitectura "looped" y capas feed-forward de mezcla de expertos (MoE) dispersa: 24 capas de pesos en las que las 12 intermedias se ejecutan tres veces con pesos compartidos, lo que da 48 aplicaciones de capa por token. Acepta entradas de texto e imagen y genera texto, y esta pensado para uso conversacional, agentes, tool use y asistentes de codigo.
 
-El modelo base Inkling-2-Mini fue publicado por Thinking Machines Lab el 20 de noviembre de 2026 bajo licencia Apache 2.0, con unos 26.400 millones de parámetros totales y un diseño de 24 capas de las cuales las 12 centrales se ejecutan tres veces con pesos compartidos, dando 48 aplicaciones de capa por token. Cada token se enruta a 8 de 128 expertos en cada capa, y la atención combina capas locales y globales. El checkpoint original se distribuye en precisiones mixtas NVFP4 y MXFP8 con un tamaño aproximado de 20 GB.
+El checkpoint original se distribuye en precisiones mixtas NVFP4 y MXFP8 con un tamano aproximado de 20 GB, lo que permite inferencia local en hardware de consumo alto o en estaciones de trabajo. Esta variante concreta anade el calificativo "Uncensored" y las etiquetas "abliterated", derivadas de la variante nokeepai/Inkling-2-Mini-Unbound, que elimina total o parcialmente los mecanismos de rechazo del modelo base. Conviene tenerlo en cuenta: no es un ajuste oficial de Thinking Machines Lab.
 
-Esta ficha cubre la versión GGUF redistribuida por AMAImedia, que añade cuantizaciones de 8 bits y BF16 orientadas a inferencia local en llama.cpp, Ollama y Unsloth, además de mantener compatibilidad con los endpoints estándar de transformers. Es relevante para desarrolladores que necesitan un modelo multimodal con ventana de contexto amplia y comportamiento sin filtros de rechazo, ejecutable en hardware de consumo de gama alta o en una sola GPU profesional.
+La relevancia de esta ficha radica en que combina tres factores poco habituales: licencia Apache 2.0, tamano contenido (26.388.646.440 parametros totales segun safetensors) y capacidades multimodales con soporte de tool calling. El repositorio pesa 59,0 GB e incluye pesos en safetensors y GGUF, con 10.458 descargas acumuladas en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con MoE disperso y capas recurrentes de pesos compartidos (looped transformer) |
-| Parámetros totales | 26.388.646.440 (~26,4 mil millones) |
-| Parámetros activos | 8 de 128 expertos por capa y token (total de activos no disponible) |
+| Arquitectura | Transformer decoder-only con MoE dispersa y capas "looped" (24 capas de pesos, 12 centrales reutilizadas 3 veces = 48 aplicaciones por token) |
+| Parametros totales | 26.388.646.440 |
+| Parametros activos | no disponible (el modelo enruta cada token a 8 de 128 expertos por capa, pero no se publica el computo activo exacto) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16, 8-bit (modelopt), GGUF (varias cuantizaciones; lista exacta no disponible) |
-| Idiomas soportados | Inglés y soporte multilingüe general (etiqueta principal: en) |
+| Tipos de cuantizacion | BF16, GGUF (incluye variantes cuantizadas), NVFP4 y MXFP8 en el checkpoint original; etiqueta 8-bit y modelopt |
+| Idiomas soportados | Ingles y soporte multilingue general |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
-| Capas | 24 capas de pesos, 48 aplicaciones por token (12 capas centrales repetidas 3 veces) |
-| Atención | Híbrida local/global |
-| Entrada/salida | Texto e imagen de entrada, texto de salida |
-| Tamaño del repo | 59,0 GB |
 
 ## Arquitectura y entrenamiento
 
-Inkling-2-Mini es un transformer autorregresivo multimodal con capas de alimentación hacia delante de tipo Mixture-of-Experts disperso. El diseño tiene 24 capas de pesos, pero las 12 capas centrales se aplican tres veces con pesos compartidos, lo que resulta en 48 aplicaciones de capa por token procesado. En cada capa, el router asigna cada token a 8 de 128 expertos. La atención es híbrida, combinando capas de atención local con capas de atención global, lo que permite manejar dependencias de corto y largo alcance de forma eficiente en cómputo.
+El modelo es un transformer decoder-only de 24 capas con capas feed-forward de tipo Mixture-of-Experts dispersa. La innovacion estructural principal es el bucle de capas: las 12 capas centrales se ejecutan tres veces compartiendo pesos, de modo que cada token atraviesa 48 aplicaciones de capa efectivas a partir de solo 24 conjuntos de pesos. En cada capa, el router asigna cada token a 8 de 128 expertos. La atencion es hibrida, combinando capas locales y globales, un patron habitual para reducir coste computacional en contextos largos sin renunciar a dependencias de largo alcance.
 
-El modelo acepta entradas de texto e imagen y produce texto, por lo que integra un codificador visual (detalles no disponibles en la información proporcionada). El checkpoint original se distribuye en precisiones mixtas NVFP4 y MXFP8 con un tamaño de unos 20 GB, lo que sugiere un proceso de cuantización consciente del hardware (modelopt) durante el empaquetado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en la información proporcionada. La variante "Unbound" de nokeepai, sobre la que se construye esta redistribución, aplica técnicas de abliteration para eliminar el comportamiento de rechazo, y AMAImedia la reempaqueta en BF16 y GGUF.
+El modelo original lo desarrolla Thinking Machines Lab y se publico el 20 de noviembre de 2026 con pesos abiertos bajo Apache 2.0. El checkpoint oficial se distribuye en precisiones mixtas NVFP4 y MXFP8 con un peso aproximado de 20 GB. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La variante aqui descrita parte de nokeepai/Inkling-2-Mini-Unbound, una modificacion de tipo "abliterated" que suprime los comportamientos de rechazo del modelo base; AMAImedia publica ademas la cuantizacion GGUF. El autor declara que el trabajo de cuantizacion se realiza con hardware local limitado (RTX 3060 Laptop de 6 GB y 64 GB de DDR5) y que los modelos de mas de 9B y las busquedas asociadas requieren GPUs alquiladas tipo H200/Blackwell.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con instrucciones en inglés y otros idiomas.
-- Comprensión de imágenes y respuesta en texto (image-text-to-text), incluyendo descripción, razonamiento visual y respuesta a preguntas sobre imágenes.
-- Razonamiento multi-paso y resolución de problemas.
-- Generación y asistencia de código en múltiples lenguajes de programación.
-- Soporte de tool calling y function calling para sistemas agénticos.
-- Capacidades multilingües generales, aunque el idioma principal declarado es el inglés.
-- Comportamiento sin filtros de rechazo (uncensored/abliterated), orientado a investigación y casos donde las capas de seguridad del modelo base resultan restrictivas.
-- Compatibilidad con endpoints estándar de transformers y con el ecosistema GGUF (llama.cpp, Ollama, Unsloth).
+- Generacion de texto conversacional multi-turno con instrucciones en lenguaje natural.
+- Procesamiento de imagenes como entrada (pipeline image-text-to-text): descripcion, respuesta a preguntas visuales y tareas que combinan texto e imagen.
+- Razonamiento y resolucion de problemas de varios pasos.
+- Generacion y asistencia de codigo en multiples lenguajes de programacion.
+- Soporte de tool calling y function calling para integracion en sistemas de agentes.
+- Uso en sistemas agenticos con razonamiento encadenado.
+- Capacidades multilingues generales, con ingles como idioma principal.
+- Uso en pipelines de recuperacion aumentada (RAG) por su naturaleza conversacional.
+- Al ser una variante "uncensored"/"abliterated", reduce los rechazos ante peticiones que el modelo base declinaria; esto es una capacidad declarada por el autor de la variante, no una garantia tecnica verificada.
+- Etiquetas think: la model card no las menciona de forma explicita para esta variante.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente: el modelo puede gestionar conversaciones multi-turno con entradas de texto e imagen (por ejemplo, capturas de pantalla o fotos de productos enviadas por el usuario) y responder de forma contextualizada, gracias a su naturaleza multimodal y a su ventana de contexto (longitud exacta no disponible).
-- Generación de código en producción: con soporte de tool calling, puede integrarse en pipelines de CI/CD como agente que consulta APIs, ejecuta comandos y propone parches, o como asistente dentro del IDE.
-- Análisis de documentos e imágenes técnicas: extracción de información de diagramas, capturas y figuras, útil en herramientas de soporte técnico o auditoría.
-- Investigación en alineación y seguridad: al ser una variante abliterated, sirve para estudiar el comportamiento del modelo sin capas de rechazo, comparar respuestas frente al modelo base y evaluar riesgos de desalineación.
-- Agentes autónomos multi-paso: el modelo puede orquestar llamadas a herramientas y razonamiento encadenado en flujos de automatización de tareas, como recopilación de datos o resumen de fuentes.
-- Despliegue local en hardware de consumo: con cuantizaciones GGUF y un checkpoint BF16, puede ejecutarse en una RTX 4090, en Apple Silicon con 32 GB o más, o en una NVIDIA DGX Spark, lo que facilita prototipado sin depender de la nube.
-- Fine-tuning y adaptación: al publicarse con pesos abiertos y licencia Apache 2.0, puede ajustarse con Miles o SkyRL para dominios específicos, como atención médica o legal, siempre que se asuma la ausencia de filtros de seguridad.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con instrucciones complejas y, gracias al soporte de tool calling, consultar sistemas internos (estado de pedidos, bases de conocimiento) dentro del mismo flujo conversacional. La naturaleza multimodal permite ademas procesar capturas o fotos enviadas por el usuario.
+- Asistentes de codigo en produccion: integrable en pipelines de CI/CD y en editores mediante function calling para leer archivos, ejecutar tests o consultar documentacion; su tamano contenido facilita el despliegue en infraestructura propia sin depender de APIs externas.
+- Agentes autonomos de varios pasos: la arquitectura con razonamiento encadenado y tool use lo hace adecuado para tareas de investigacion, extraccion de datos y automatizacion de flujos donde el agente debe decidir que herramienta invocar en cada paso.
+- Procesamiento de documentos con imagenes: facturas, formularios escaneados o capturas de pantalla pueden enviarse como imagen y el modelo devuelve texto estructurado o respuestas, lo que simplifica pipelines de digitalizacion sin OCR separado.
+- Generacion de contenido sin restricciones de rechazo: para equipos que necesitan redaccion creativa, guiones o material editorial donde los filtros del modelo base resultan un obstaculo; la variante abliterated reduce las negativas, aunque exige revision humana por los riesgos asociados.
+- Despliegue local y prototipado rapido: con un checkpoint de aproximadamente 20 GB en el original y variantes GGUF, es viable ejecutarlo en una estacion de trabajo con 32 GB de VRAM o en Apple Silicon con 32 GB o mas, lo que permite experimentar sin coste de API.
+- Investigacion y fine-tuning: al publicarse con licencia Apache 2.0 y pesos abiertos, sirve como base para ajuste fino con plataformas como Tinker, Miles o SkyRL en dominios especializados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint original en NVFP4/MXFP8 ocupa unos 20 GB, por lo que se recomiendan 32 GB o más de VRAM para el modelo sin cuantizar en BF16 (26,4 mil millones de parámetros a 16 bits requieren aproximadamente 53 GB solo para pesos, más memoria para KV cache y activaciones).
-- GPU recomendadas: NVIDIA DGX Spark (soporte oficial), GPUs con 32 GB o más de VRAM (A100 40 GB, H100, RTX 4090 24 GB con cuantización GGUF agresiva), y Apple Silicon con 32 GB o más de memoria unificada.
-- Cabe en GPU de consumo: sí, con cuantizaciones GGUF de 8 bits o inferiores en tarjetas de 24 GB como la RTX 4090; en 16 GB o menos probablemente no quepa el modelo completo sin cuantización muy agresiva (no confirmado).
-- Opciones de despliegue: transformers, SGLang, vLLM, TokenSpeed, NVIDIA Dynamo, Unsloth, llama.cpp, Llama App, Ollama y Exo Labs (estos dos últimos en Apple Silicon).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el checkpoint original ocupa aproximadamente 20 GB en precisiones mixtas NVFP4/MXFP8; se recomienda un minimo de 32 GB de VRAM para inferencia comoda. Las variantes GGUF cuantizadas reducen el requisito, aunque no se detalla el tamano exacto de cada una en la informacion disponible.
+- GPU recomendadas: 1x NVIDIA DGX Spark segun el autor original; otras GPUs con 32 GB o mas de VRAM. Para el trabajo de cuantizacion de esta variante, el autor menciona el uso de H200/Blackwell alquiladas.
+- Apple Silicon: dispositivos con 32 GB o mas de memoria unificada (MacBook, Mac mini, Mac Studio).
+- GPU de consumo: cabe en tarjetas de gama alta con 24-32 GB (por ejemplo RTX 4090 con 24 GB en cuantizaciones agresivas, aunque el margen es ajustado); en GPUs de 6-12 GB solo serian viables cuantizaciones muy reducidas, no confirmadas en la informacion disponible.
+- Opciones de despliegue: Hugging Face Transformers, SGLang, vLLM, TokenSpeed, NVIDIA Dynamo, Unsloth, llama.cpp, Llama App, Ollama y Exo Labs (estos dos ultimos en Apple silicon).
+- Post-entrenamiento: Miles y SkyRL.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-BF16-GGUF | ~26,4 mil millones (MoE) | no disponible | Apache 2.0 | Hugging Face, GGUF | Variante abliterated multimodal |
-| Inkling-2-Mini (base) | ~26,4 mil millones (MoE) | no disponible | Apache 2.0 | Hugging Face, Tinker | Modelo original con filtros de seguridad |
-| Inkling-2-Mini-Unbound | ~26,4 mil millones (MoE) | no disponible | no disponible | Hugging Face | Variante abliterated de nokeepai |
-| Inkling-2-Mini-Ora-GGUF | ~26,4 mil millones (MoE) | no disponible | no disponible | Hugging Face | Cuantizaciones GGUF de oracomputing |
+| Inkling-2-Mini-Uncensored (esta ficha) | 26.388.646.440 | no disponible | Texto + imagen | Apache 2.0 | Hugging Face, GGUF y safetensors |
+| Inkling-2-Mini (original, Thinking Machines Lab) | mismo tamano base | no disponible | Texto + imagen | Apache 2.0 | Hugging Face, Tinker |
+| Inkling-2-Mini-Unbound (nokeepai) | mismo tamano base | no disponible | Texto + imagen | no disponible en esta ficha | Hugging Face |
+| Inkling-2-Mini-Ora-GGUF (oracomputing) | mismo tamano base | no disponible | Texto + imagen | no disponible en esta ficha | Hugging Face (GGUF) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada. La diferencia principal entre ellas es el grado de moderacion (el original mantiene los rechazos; Unbound y esta variante los reducen) y el formato de distribucion (pesos completos frente a GGUF cuantizado).
 
 ## Limitaciones y advertencias
 
-- Al ser una variante abliterated/uncensored, el modelo carece de las capas de rechazo del modelo base, por lo que puede generar contenido dañino, sesgado o inapropiado sin advertencia; no es recomendable para aplicaciones orientadas al público sin moderación adicional.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad factual en la información disponible.
-- El idioma principal declarado es el inglés; el soporte multilingüe es general y no está garantizado para todos los idiomas.
-- La longitud de contexto no está especificada, lo que dificulta planificar casos de uso con documentos extensos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la redistribución no ofrece garantías sobre el comportamiento del modelo ni sobre el cumplimiento normativo en sectores regulados.
-- El repositorio tiene 59 GB y solo 1 like, con 7.870 descargas; es una redistribución de terceros, no el repositorio oficial de Thinking Machines Lab, por lo que la trazabilidad y el soporte son limitados.
-- No se dispone de información sobre sesgos específicos medidos, ni sobre el proceso exacto de abliteration aplicado.
+- La variante es "uncensored" y "abliterated": reduce los rechazos del modelo base, lo que aumenta el riesgo de generar contenido inapropiado, ofensivo o danino. No se recomienda su uso en produccion orientada al publico sin filtros adicionales y supervision humana.
+- No es un modelo oficial de Thinking Machines Lab; es una modificacion de terceros. La calidad y la fidelidad respecto al original no estan garantizadas por el desarrollador original.
+- Riesgo de alucinacion inherente a los modelos generativos, agravado por la ausencia de benchmarks publicados que permitan calibrar su fiabilidad.
+- La model card solo declara ingles y soporte multilingue general; el rendimiento en castellano no esta documentado y puede ser inferior al del ingles.
+- La longitud de contexto no se especifica en la informacion disponible, lo que impide planificar casos de uso con documentos largos.
+- El repositorio ocupa 59,0 GB, por lo que la descarga completa requiere espacio en disco considerable; conviene seleccionar solo los archivos GGUF necesarios.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la naturaleza "uncensored" puede implicar obligaciones adicionales de moderacion segun la jurisdiccion y el sector (por ejemplo, servicios dirigidos a menores).
+- La variante se publica como cuantizacion de un modelo derivado; los errores de cuantizacion pueden degradar la calidad respecto al checkpoint original en BF16.
+- El autor declara que parte del trabajo se realizo con hardware local limitado y GPUs alquiladas, sin detallar el proceso de validacion de las cuantizaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AMAImedia/Inkling-2-Mini-Uncensored-BF16-GGUF
-- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio de esta variante: https://huggingface.co/AMAImedia/Inkling-2-Mini-Uncensored-BF16-GGUF
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Variante Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Cuantizaciones GGUF de oracomputing: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF
+- GGUF de oracomputing: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF
 - GitHub de Thinking Machines (Tinker Cookbook): https://github.com/thinking-machines-lab/tinker-cookbook
 - Blog de Hugging Face sobre Inkling 2 Mini: https://hf.co/blog/inkling2mini
 - Receta de SGLang: https://docs.sglang.io/cookbook/autoregressive/ThinkingMachines/Inkling-2-Mini
 - Receta de vLLM: https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini
 - Receta de TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#inkling-2-mini
-- Documentación de Unsloth: https://unsloth.ai/docs/inkling-2-mini
-- Documentación de Miles: https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
-- Documentación de SkyRL: https://docs.skyrl.ai/docs/models/inkling2
-- Playground de Tinker: https://tinker.thinkingmachines.ai/playground
-- Paquete tml-renderers en PyPI: https://pypi.org/project/tml-renderers/
+- Documentacion de Unsloth: https://unsloth.ai/docs/inkling-2-mini
 - Llama App: https://llama.app/
-- Sitio web de AMAImedia: https://www.amaimedia.com
+- Documentacion de Miles: https://miles.radixark.com/docs/models/thinkingmachines/inkling-2-mini
+- Documentacion de SkyRL: https://docs.skyrl.ai/docs/models/inkling2
+- Playground de Tinker: https://tinker.thinkingmachines.ai/playground
+- Paquete tml-renderers: https://pypi.org/project/tml-renderers/
+- Sitio de AMAImedia: https://www.amaimedia.com

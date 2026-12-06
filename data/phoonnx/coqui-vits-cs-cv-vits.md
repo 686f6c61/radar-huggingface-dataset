@@ -1,84 +1,94 @@
 # Phoonnx/coqui-vits-cs-cv-vits
 
 ## Resumen
-Phoonnx/coqui-vits-cs-cv-vits es un modelo de sintesis de voz (text-to-speech) en checo (cs-CZ) empaquetado en formato ONNX para su uso con la libreria phoonnx. Deriva del modelo `cs-cv-vits` del proyecto Coqui, entrenado presumiblemente sobre el corpus Common Voice en checo, y se distribuye como un subconjunto extraido del repositorio agregador `Phoonnx/phoonnx-coqui-vits`. La arquitectura corresponde a VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo end-to-end que mapea texto a forma de onda mediante un autoencoder variacional condicionado, un prior normalizing flow y un discriminador adversarial.
 
-El modelo resuelve la conversion de texto checo a audio inteligible en una unica etapa, sin necesidad de un vocoder externo, lo que simplifica el despliegue en produccion. Su relevancia actual radica en la disponibilidad de un checkpoint TTS para una lengua de recursos medios dentro del ecosistema ONNX y phoonnx, lo que permite inferencia portable en CPU y GPU sin depender del stack original de Coqui.
+El modelo `coqui-vits-cs-cv-vits` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx en formato ONNX para su uso con la librería `phoonnx`. Está entrenado para checo (`cs-CZ`) sobre el corpus Common Voice y su función es convertir texto en audio inteligible para aplicaciones de lectura en voz alta, asistentes y sistemas de accesibilidad.
 
-La informacion publicada es muy escasa: el repositorio ocupa 0,1 GB, no registra descargas ni likes y la model card se limita a identificar el origen, el idioma y la licencia. No se detallan hiperparametros, dataset exacto, ni metricas de calidad.
+La relevancia de este modelo reside en su empaquetado ligero (0,1 GB), su licencia permisiva BSD-3-Clause y su integración directa con el ecosistema OVOS/Mycroft mediante el plugin `ovos-tts-plugin-phoonnx`. Frente a modelos TTS neuronales de gran tamaño, este VITS ofrece una inferencia rápida en CPU con una huella de memoria reducida, lo que lo hace adecuado para dispositivos de borde y asistentes locales.
+
+Se trata de un modelo de voz única, con entrada basada en grafemas (sin fonemización compleja) y sin capacidades multilingües más allá del checo. No se dispone de información sobre parámetros totales ni longitud de contexto, ya que no son magnitudes aplicables a un modelo TTS de este tipo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (autoencoder variacional end-to-end con normalizing flow y discriminador adversarial) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; la longitud de entrada depende del texto a sintetizar) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | checo (cs-CZ) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por grafemas) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Idiomas soportados | checo (`cs-CZ`) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | ONNX |
 | Tamano del repositorio | 0,1 GB |
-| Libreria de inferencia | phoonnx |
-| Pipeline | text-to-speech |
+| Entrada de texto | grafemas (caracteres) mediante `GraphemePhonemizer` |
+| Voz | única (modelo de un solo hablante) |
 
 ## Arquitectura y entrenamiento
-VITS combina en un solo modelo un codificador de texto, un prior condicionado por texto con normalizing flows, un decodificador generativo basado en HiFi-GAN y un discriminador adversarial multiperiodo entrenado conjuntamente. Esta formulacion permite generar forma de onda directamente desde texto sin vocoder separado, con entrenamiento end-to-end y una funcion de perdida que combina verosimilitud variacional, perdida adversarial y perdida de match espectral.
 
-Segun la model card, el modelo procede del checkpoint `cs-cv-vits` del proyecto Coqui, asociado al corpus Common Voice en checo. No se especifican el numero de horas de audio, el numero de pasos de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de alineamiento forzado o ajuste fino adicional. Tampoco se documenta el proceso de exportacion a ONNX ni las optimizaciones aplicadas en el empaquetado para phoonnx.
+VITS es una arquitectura end-to-end que combina un codificador de texto, un prior variacional, un decodificador basado en normalizing flows y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. Este enfoque permite generar audio de forma directa desde texto sin necesidad de un vocoder externo, lo que simplifica el despliegue y reduce la latencia.
+
+El modelo fue entrenado por Coqui sobre el corpus Common Voice en checo, según se desprende del nombre del checkpoint (`tts_models--cs--cv--vits`). No se dispone de información sobre el número de tokens, horas de audio, composición exacta del dataset ni sobre si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en TTS). La innovación principal del empaquetado de Phoonnx es la conversión a ONNX para inferencia multiplataforma y su integración con la librería `scriptconv` para normalización de texto y conversión a grafemas.
 
 ## Capacidades
-- Sintesis de voz a partir de texto en checo (cs-CZ) con salida de audio en forma de onda.
-- Generacion end-to-end sin vocoder externo, gracias a la arquitectura VITS.
-- Inferencia portable mediante ONNX, ejecutable en CPU y GPU a traves de runtimes compatibles.
-- Integracion con la libreria phoonnx mediante el identificador de voz `coqui/cs-cv-vits`.
-- No se documentan capacidades de clonacion de voz, control de estilo, emocion, prosodia avanzada ni multilingueismo.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+
+- Síntesis de voz en checo (`cs-CZ`) a partir de texto escrito.
+- Entrada basada en grafemas: no requiere fonemización manual, lo que simplifica el pipeline.
+- Generación de audio en formato WAV mediante la API de `phoonnx`.
+- Integración con OVOS/Mycroft como plugin TTS (`ovos-tts-plugin-phoonnx`).
+- Inferencia en CPU y GPU mediante ONNX Runtime.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No soporta visión, audio de entrada ni modo thinking.
+- No es multilingüe: únicamente checo.
 
 ## Casos de uso
-- Lectura de articulos y documentos en checo: el modelo convierte texto plano a audio, adecuado para sistemas de accesibilidad y lectores de pantalla en entornos checo-parlantes.
-- Asistentes de voz para aplicaciones moviles o de escritorio: al distribuirse en ONNX y pesar 0,1 GB, puede integrarse en clientes ligeros con inferencia local sin depender de servicios en la nube.
-- Generacion de avisos y notificaciones habladas: util para sistemas de transporte, domotica o telefonia que necesiten mensajes pregrabados dinamicamente en checo.
-- Preproduccion de audiolibros y podcasts: sintesis de borradores de narracion para revision antes de una locucion humana definitiva.
-- Prototipado de interfaces conversacionales: permite validar flujos de voz en checo antes de invertir en un modelo comercial o en grabaciones profesionales.
-- Investigacion en TTS para lenguas eslavas: sirve como checkpoint de referencia o linea base en experimentos de sintesis en checo dentro del ecosistema Coqui y phoonnx.
-- Sistemas de aprendizaje de idiomas: generacion de ejemplos de pronunciacion en checo para aplicaciones educativas.
+
+- Lectura en voz alta de artículos y documentos: el modelo convierte texto checo en audio WAV de forma directa, adecuado para aplicaciones de accesibilidad y lectores de pantalla en checo.
+- Asistentes de voz locales (OVOS/Mycroft): se integra como plugin TTS en `mycroft.conf`, permitiendo respuestas habladas en checo sin depender de servicios en la nube.
+- Sistemas de navegación y anuncios por voz: su bajo consumo de memoria (0,1 GB) permite ejecutarlo en dispositivos embebidos o Raspberry Pi para generar avisos hablados en checo.
+- Automatización de locuciones para vídeos y podcasts: generación por lotes de audio a partir de guiones de texto, con inferencia rápida en CPU.
+- Pruebas de integración continua para pipelines TTS: al ser ONNX y ligero, se puede usar en tests automatizados que verifiquen la síntesis de frases checas sin necesidad de GPU.
+- Prototipado de interfaces conversacionales en checo: permite validar flujos de voz en etapas tempranas de desarrollo con una licencia permisiva y sin coste de API.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible con precision; por el tamano del repositorio (0,1 GB) se trata de un modelo pequeno que probablemente requiere menos de 1 GB de memoria en inferencia, aunque no se confirma en la documentacion.
-- GPU recomendadas: no documentadas. Por su tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, pero no hay datos oficiales.
-- Compatibilidad con GPU consumer: previsiblemente si, dado el reducido tamano del checkpoint, aunque no se confirma.
-- Opciones de despliegue: ONNX Runtime y la libreria phoonnx. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: inferior a 1 GB (modelo de 0,1 GB en ONNX); puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en cualquier GPU compatible con ONNX Runtime (por ejemplo, GTX 1050, RTX 3060) para acelerar la inferencia.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU de un solo núcleo para frases cortas.
+- Opciones de despliegue: `phoonnx` (Python), ONNX Runtime, plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft. No se distribuye en formato GGUF ni es compatible con llama.cpp, vLLM o TGI (no son aplicables a modelos TTS de este tipo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
+| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato |
 |---|---|---|---|---|---|
-| Phoonnx/coqui-vits-cs-cv-vits | VITS | Checo (cs-CZ) | ONNX | BSD-3-Clause | Checkpoint empaquetado para phoonnx |
-| Coqui `cs-cv-vits` (origen) | VITS | Checo (cs-CZ) | Coqui (no ONNX) | BSD-3-Clause | Requiere stack Coqui TTS original |
-| Otros modelos VITS multilingues de Coqui | VITS | Multiples | Coqui | Varía por checkpoint | No disponible comparativa detallada |
-| Modelos TTS comerciales (p. ej. servicios en la nube) | Propietaria | Multiples | API | Propietaria | No comparables en licencia ni despliegue local |
+| coqui-vits-cs-cv-vits (este) | VITS | Checo | 0,1 GB | BSD-3-Clause | ONNX |
+| Coqui VITS cs-cv (original) | VITS | Checo | no disponible | BSD-3-Clause | PyTorch |
+| Piper (voces checas) | VITS | Checo | ~0,06-0,1 GB | MIT (mayoría) | ONNX |
+| MMS-TTS (Meta) | VITS | Checo | no disponible | CC-BY-NC | PyTorch |
 
-No se dispone de datos de benchmarks ni de parametros exactos para establecer una comparacion cuantitativa con alternativas.
+La comparativa con Piper y MMS-TTS se basa en conocimiento general de la categoría; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
-- La documentacion publica es minima: no hay informacion sobre calidad subjetiva (MOS), cobertura fonetica ni condiciones de entrenamiento.
-- El modelo solo cubre checo; no se documenta soporte multilingue ni cambio de voz.
-- Riesgo de alucinacion acustica y errores de pronunciacion en palabras extranas, nombres propios, siglas o numeros no contemplados en el corpus de entrenamiento.
-- Posibles sesgos derivados del corpus Common Voice: dominancia de determinados acentos, edades y generos, con menor representacion de otras variantes del checo.
-- No se documentan limitaciones de longitud de entrada; en arquitecturas VITS la calidad suele degradarse en secuencias muy largas, por lo que conviene fragmentar el texto.
-- La licencia BSD-3-Clause permite uso comercial con atribucion y conservacion del aviso de copyright, pero conviene verificar las condiciones del corpus Common Voice subyacente antes de un despliegue comercial.
-- El repositorio no registra descargas ni validacion de la comunidad, por lo que su fiabilidad en produccion no esta contrastada.
-- No se documenta el proceso de exportacion a ONNX; posibles discrepancias entre la salida ONNX y la del modelo original Coqui no estan verificadas.
+
+- Modelo de un solo hablante: no permite cambiar de voz ni clonar voces.
+- Entrada por grafemas: la pronunciación puede ser menos precisa que en modelos con fonemización completa, especialmente en palabras extranjeras o siglas.
+- Únicamente checo: no soporta otros idiomas ni code-switching.
+- Riesgo de artefactos y prosodia limitada en frases largas o con puntuación compleja, habitual en VITS entrenados con Common Voice.
+- Posibles sesgos derivados del corpus Common Voice (distribución demográfica de los hablantes, acentos y calidad de grabación variable).
+- Licencia BSD-3-Clause: permite uso comercial, pero se recomienda revisar las condiciones del corpus Common Voice original y del checkpoint de Coqui.
+- No es un modelo de lenguaje: no genera texto, no razona ni soporta agentes.
+- La fecha de creación indicada (2026) es anterior a la fecha actual en algunos contextos; verificar la vigencia del repositorio.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-cs-cv-vits
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-coqui-vits
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Proyecto Coqui TTS (origen de la arquitectura y checkpoints): https://github.com/coqui-ai/TTS
-- Corpus Common Voice (Mozilla): https://commonvoice.mozilla.org/
+
+- Hugging Face: https://huggingface.co/Phoonnx/coqui-vits-cs-cv-vits
+- Checkpoint original de Coqui: https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--cs--cv--vits.zip
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Repositorio Coqui TTS: https://github.com/coqui-ai/TTS

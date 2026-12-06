@@ -59,7 +59,7 @@
     {
       "task": null,
       "dataset": "GoodJob held-out test split (author-grouped)",
-      "metric": "macro-F1 (type head)",
+      "metric": "macro-F1",
       "value": 0.854
     }
   ],

@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 84,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 108924674,
   "parameters_human": "108.9M",
@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - ClaudioSS01/portuguese-Bertimbau: Portuguese pre-trained BERT ...",
-      "url": "https://github.com/ClaudioSS01/portuguese-Bertimbau",
-      "snippet": "BERTimbau - Portuguese BERT This repository contains pre-trained BERT models trained on the Portuguese language. BERT-Base and BERT-Large Cased variants were trained on the BrWaC (Brazilian Web as Corpus), a large Portuguese corpus, for 1,000,000 steps, using whole-word mask. Model artifacts for TensorFlow and PyTorch can be found below."
-    },
-    {
-      "title": "tubyneto/bertimbau · Hugging Face",
-      "url": "https://huggingface.co/tubyneto/bertimbau",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    }
-  ]
+  "sources": []
 }

@@ -2,77 +2,85 @@
 
 ## Resumen
 
-Spark-X2.6-4B-Abdullah es un modelo de lenguaje publicado en Hugging Face por el usuario MLInASMR bajo licencia Apache 2.0. Por el identificador se deduce que se trata de un modelo de aproximadamente 4.000 millones de parametros, presumiblemente una variante o fine-tuning de la familia Spark, aunque la model card no aporta ninguna descripcion tecnica que lo confirme. El repositorio no incluye pipeline declarado, idiomas soportados ni documentacion sobre arquitectura, datos de entrenamiento o capacidades.
+Spark-X2.6-4B-Abdullah es un fine-tune comunitario del modelo XHToken/Spark-X2.6-4B, publicado por el usuario MLInASMR en Hugging Face. Se distribuye unicamente en formato GGUF Q4_K_M y esta orientado a generacion de codigo, razonamiento eficiente en tokens y flujos de trabajo con agentes autonomos. El modelo base pertenece a la familia Spark-X2.6, de la que no se han publicado detalles tecnicos en la informacion disponible.
 
-La relevancia de esta ficha es limitada desde el punto de vista practico: el modelo acumula cero descargas y cero likes en el momento de la consulta, y su unico metadato sustantivo es la licencia Apache 2.0. No se dispone de informacion sobre el proceso de entrenamiento, el contexto maximo, los formatos de pesos ni los resultados de evaluacion, por lo que cualquier evaluacion de idoneidad para produccion resulta imposible con los datos publicos actuales.
+El modelo cuenta con 4.447.623.680 parametros totales (aproximadamente 4,4 mil millones) y un tamano de repositorio de 4,2 GB, coherente con una cuantizacion Q4_K_M. Esta disenado explicitamente para inferencia local en GPUs de consumo: el autor valida su funcionamiento en una NVIDIA GTX 1660 con 6 GB de VRAM, e incluso en configuraciones de 4 GB recurriendo a CPU y RAM del sistema para la cuantizacion del KV cache.
 
-Se recomienda tratar esta entrada como un artefacto de disponibilidad incierta: puede ser un experimento personal, un fine-tuning comunitario o un modelo en fase de publicacion inicial. Hasta que el autor amplie la model card, no existen elementos para compararlo con alternativas consolidadas de su categoria.
+Su relevancia actual reside en que combina un modelo de ~4B con un contexto optimizado de 65.536 tokens, soporte de razonamiento con etiquetas think y decodificacion especulativa mediante un componente denominado DSpark, todo empaquetado para llama.cpp. La licencia es Apache 2.0, lo que facilita su adopcion comercial, aunque el autor restringe explicitamente los usos de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4B (inferido del identificador, no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (modelo base XHToken/Spark-X2.6-4B; familia DSpark) |
+| Parametros totales | 4.447.623.680 (~4,4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 65.536 tokens (optimizado); extensible con degradacion |
+| Tipos de cuantizacion | GGUF Q4_K_M (pesos); KV cache en q8_0 o q4_0 |
+| Idiomas soportados | ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (Q4_K_M); borrador DSpark en BF16 y Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El identificador "4B" sugiere un tamano en el entorno de los 4.000 millones de parametros, pero se desconoce si emplea un transformer denso, una arquitectura de mezcla de expertos (MoE), un diseno hibrido con capas de estado o cualquier otra variante.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base XHToken/Spark-X2.6-4B en la documentacion proporcionada. La model card menciona la familia "DSpark" y la existencia de un archivo borrador (draft) DSpark en BF16, alojado en el repositorio oficial del modelo base, que se utiliza para decodificacion especulativa y aceleracion de la generacion de tokens. Esto sugiere un esquema de inferencia con modelo borrador mas modelo objetivo, aunque no se especifica si la arquitectura subyacente es un transformer clasico u otra variante.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del corpus, la posible aplicacion de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El sufijo "Abdullah" en el nombre podria indicar un fine-tuning orientado a un idioma o dominio concreto, pero es una especulacion sin respaldo documental.
+El fine-tune fue entrenado mediante aprendizaje por refuerzo (RL) y optimizado para rendimiento de razonamiento en tiempo de test, usando prompts de sistema personalizados. El entrenamiento se realizo en una unica NVIDIA GTX 1660 de consumo, lo que implica un volumen de datos y computo limitado. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como DPO. El modelo soporta un modo de razonamiento explicito (etiquetas think) con parametros de esfuerzo y presupuesto de razonamiento configurables en llama.cpp.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Se desconoce si soporta generacion de texto, razonamiento, codigo o matematicas.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades agenticas o de razonamiento multi-paso.
-- No se ha declarado soporte multilingue ni idiomas concretos.
-- No se ha declarado modo de razonamiento extendido, vision, audio ni ninguna otra modalidad.
+- Generacion de texto conversacional en ingles y chino.
+- Generacion, depuracion y escritura de codigo y scripts ligeros.
+- Razonamiento paso a paso con modo thinking opcional (etiquetas think), con control de esfuerzo y presupuesto de razonamiento.
+- Razonamiento eficiente en tokens, disenado para respuestas concisas y precisas.
+- Flujos de agentes y planificacion de tareas de corta y media duracion.
+- Decodificacion especulativa mediante el borrador DSpark para acelerar la generacion.
+- Compatibilidad con harnesses de inferencia: llama.cpp, Unsloth Studio, OpenCode (recomendado), Pi Agent y DSH.
+- Soporte de endpoints compatibles (tag endpoints_compatible).
+- No se documenta soporte explicito de tool calling ni de vision o audio en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion experimental en laboratorio: el modelo puede descargarse y probarse en tareas genericas de generacion de texto para verificar su calidad real, dado que no existe documentacion que permita anticiparla.
-- Fine-tuning sobre dominio propio: al estar bajo Apache 2.0, un equipo puede partir de estos pesos como base para un ajuste supervisado en un dominio vertical, asumiendo el coste de validar previamente que el checkpoint es funcional.
-- Pruebas de integracion en pipelines de inferencia: util para verificar la compatibilidad del checkpoint con herramientas como vLLM o llama.cpp, siempre que los pesos esten en un formato estandar (extremo no confirmado).
-- Comparacion de checkpoints comunitarios: sirve como punto de referencia en estudios internos sobre fine-tunings de la familia Spark, si esta familia existe y es trazable.
-- Prototipado de bajo riesgo: para demos internas no criticas donde la licencia permisiva sea el requisito principal y la calidad del modelo sea secundaria.
-- Investigacion sobre publicacion de modelos: como caso de estudio de repositorios con documentacion minima y su impacto en la reproducibilidad.
+- Asistencia de codigo en local: el modelo puede generar y depurar scripts en una GPU de 4-6 GB de VRAM usando llama.cpp, lo que lo hace adecuado para desarrolladores con hardware modesto que necesitan un asistente offline.
+- Prototipado de agentes autonomos: con 65.536 tokens de contexto y modo thinking, permite construir bucles de planificacion y ejecucion de varios pasos en entornos de prueba, tal como recomienda el autor con OpenCode y Pi Agent.
+- Razonamiento eficiente en tokens: para tareas de clasificacion, extraccion o resumen donde el coste por token importa, el modelo esta optimizado para respuestas concisas sin sacrificar precision.
+- Inferencia autoalojada y offline: gracias a su tamano y cuantizacion, puede desplegarse en estaciones de trabajo sin conexion, util en entornos con requisitos de privacidad o sin acceso a la nube.
+- Generacion bilingue ingles-chino: para equipos que trabajan con documentacion tecnica o comunicacion en ambos idiomas en contextos no regulados.
+- Resumen de notas tecnicas: el contexto largo permite procesar documentos extensos y condensarlos, aunque con la advertencia de posible degradacion mas alla de 65.536 tokens.
+- Aceleracion con decodificacion especulativa: en pipelines de generacion de codigo donde la latencia importa, el uso del borrador DSpark en CPU puede aumentar el throughput de tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; para un modelo denso de ~4B, una estimacion orientativa en FP16 seria de unos 8 GB de pesos mas overhead de activaciones y cache KV, y en cuantizacion de 4 bits en torno a 2,5-3 GB, pero estas cifras no estan confirmadas para este checkpoint.
-- GPU recomendadas: no disponible; por tamano, una GPU consumer de 8-12 GB podria bastar en cuantizacion, y una A100 o H100 seria sobredimensionada salvo para despliegue en lote.
-- Compatibilidad con GPU consumer: probable por tamano, no verificada.
-- Opciones de despliegue: no disponible; depende del formato de pesos, que no se ha declarado (safetensors, GGUF u otros).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 6 GB con cuantizacion Q4_K_M y KV cache q8_0; 4 GB con KV cache q4_0 apoyandose en CPU y RAM del sistema.
+- GPU validadas: NVIDIA GTX 1660 (6 GB) segun el autor; no se documentan otras GPU probadas.
+- Cabe en GPU de consumo: si, en tarjetas con 4-6 GB de VRAM como la GTX 1660; se espera compatibilidad con otras GPU consumer de VRAM similar, aunque no esta validado.
+- Opciones de despliegue: llama.cpp (llama-server), Unsloth Studio, OpenCode, Pi Agent, DSH.
+- Contexto de inferencia: optimizado para 65.536 tokens; extenderlo puede provocar bucles y ralentizacion.
+- Latencia y throughput: no se proporcionan cifras numericas; el autor indica que el borrador DSpark mejora la velocidad de generacion, especialmente en contextos largos.
+- Requiere compilaciones recientes de la rama main de llama.cpp para flags avanzados como --reasoning-effort y --cpu-strict-draft.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma familia ni se dispone de datos de rendimiento que permitan una comparacion fundamentada con alternativas de ~4B parametros.
+No se dispone de datos de rendimiento del modelo ni de especificaciones detalladas del modelo base, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se puede verificar arquitectura, contexto, tokenizador ni formato de pesos.
-- Riesgo elevado de que el checkpoint no sea directamente utilizable en frameworks estandar si los pesos no siguen un formato conocido.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, idioma, cultura o dominio.
-- Riesgo de alucinacion no caracterizado: sin benchmarks ni evaluaciones publicadas, no hay base para estimar la fiabilidad factual.
-- Idiomas no declarados: no se puede asumir un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Licencia Apache 2.0 permisiva para uso comercial, pero la ausencia de garantias y de trazabilidad del entrenamiento traslada al integrador toda la responsabilidad legal y de cumplimiento.
-- Cero descargas y cero likes: no existe validacion por parte de la comunidad, lo que incrementa el riesgo de que el repositorio sea un experimento abandonado.
-- Fecha de creacion futura en los metadatos (2026-12-03): inconsistencia que sugiere posibles errores en la publicacion y que conviene verificar antes de cualquier uso.
+- Entrenado con datos y computo limitados en una GTX 1660, puede producir alucinaciones factuales, logica de codigo incorrecta o razonamiento inconsistente en dominios tecnicos nicho.
+- No garantiza resultados deterministas ni libres de errores, incluso con temperatura baja, especialmente en calculos numericos de alta precision.
+- El rendimiento solo esta validado a 65.536 tokens de contexto; ampliarlo puede causar repeticiones, bucles y perdida de calidad.
+- Sesgos demograficos y de dominio no verificados; puede heredar sesgos del modelo base y de sus datos de entrenamiento.
+- Idiomas limitados a ingles y chino; no se documenta soporte de castellano.
+- Riesgo de bucles de razonamiento; el autor recomienda subir repeat-penalty o la temperatura si ocurre.
+- Flags avanzados de llama.cpp pueden no funcionar en versiones estables etiquetadas.
+- Usos prohibidos por el autor: diagnostico medico, scoring crediticio, control de riesgo financiero, asesoramiento legal vinculante, control industrial de seguridad critica, conduccion autonoma y generacion de contenido danino o ilegal.
+- No apto para sistemas de produccion de cara al publico sin validacion de seguridad independiente.
+- Licencia Apache 2.0 permite uso comercial, pero el autor restringe explicitamente los escenarios de alto riesgo anteriores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MLInASMR/Spark-X2.6-4B-Abdullah
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/MLInASMR/Spark-X2.6-4B-Abdullah
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B

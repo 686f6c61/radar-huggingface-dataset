@@ -2,105 +2,105 @@
 
 ## Resumen
 
-LFM3-VL-2B-MobileAgent-v1 es un ajuste fino del modelo multimodal LiquidAI/LFM3-VL-2B orientado a la operación autónoma de teléfonos Android a partir de capturas de pantalla. Lo desarrolla el usuario experimentalmachines y resuelve un problema concreto: convertir un modelo visión-lenguaje genérico de 2B parámetros en un agente de interfaz gráfica (GUI agent) capaz de emitir una única acción JSON por paso, con coordenadas normalizadas en una rejilla de 0 a 1000.
+LFM3-VL-2B-MobileAgent-v1 (renombrado por el autor como LFM3-VL-2B-MobileAgent-Dev-AndroidControlOnly) es un ajuste fino del modelo vision-lenguaje LiquidAI/LFM3-VL-2B orientado a la operacion de telefonos Android a partir de capturas de pantalla. Lo desarrolla el usuario experimentalmachines y resuelve un problema concreto: dado un objetivo en lenguaje natural, el historial de los ultimos 8 pasos y una captura de pantalla, el modelo emite una unica accion siguiente en formato JSON compacto con coordenadas normalizadas en una rejilla de 0 a 1000. Es relevante porque demuestra que un VLM de menos de 2000 millones de parametros puede ejecutar tareas de agente GUI movil con un coste de inferencia muy bajo.
 
-El entrenamiento se realizó mediante LoRA SFT (rango 64, alpha 128) sobre el modelo de lenguaje, con la torre de visión congelada, y los adaptadores se fusionaron en los pesos finales (el adaptador original se conserva en `lora_adapter/`). Se usaron 99.216 filas del split oficial de entrenamiento de AndroidControl en 1.250 pasos con 32 filas por paso y una tasa de aprendizaje de 2e-4.
+El modelo parte de la base LFM3-VL-2B de LiquidAI (arquitectura LFM3 con torre de vision, 1.918.181.888 parametros reales en safetensors) y se ha entrenado mediante LoRA SFT de rango 64 y alpha 128 sobre el modelo de lenguaje, con la torre de vision congelada y el adaptador fusionado en los pesos finales. El entrenamiento consistio en 1250 pasos con lotes de 32 filas y tasa de aprendizaje 2e-4 sobre el split oficial de entrenamiento de AndroidControl (99.216 filas).
 
-Es relevante como referencia metodológica para quien quiera construir agentes móviles pequeños y desplegables en hardware modesto, pero el propio autor lo marca como **superado por la versión v4** y lo mantiene únicamente como línea base en comparaciones sobre conjuntos de evaluación reservados. El modelo tiene 1.918.181.888 parámetros totales y un repositorio de 4,1 GB.
+El autor lo marca explicitamente como modelo de desarrollo, conservado solo para reproducibilidad y sustituido por la version Main. No esta recomendado para uso en produccion. Su interes practico es servir de linea base reproducible para investigacion en agentes GUI moviles de bajo coste y para entender el efecto del dataset de entrenamiento en el comportamiento del agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LFm3-VL) con torre de visión congelada y modelo de lenguaje ajustado por LoRA; clase `lfm3_vl` con código personalizado |
-| Parametros totales | 1.918.181.888 (aprox. 1,92B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF de 4 bits (versión publicada aparte); no se detallan otros formatos |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | LFM Open License v1.0 (heredada de LiquidAI/LFM3-VL-2B) |
-| Formato de pesos | safetensors (transformers); GGUF de 4 bits en repositorio separado |
+| Arquitectura | LFM3-VL (transformer vision-lenguaje con torre de vision congelada durante el ajuste) |
+| Parametros totales | 1.918.181.888 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit GGUF publicado por el autor; el resto no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | LFM Open License v1.0 (lfm1.0), heredada de LiquidAI/LFM3-VL-2B |
+| Formato de pesos | safetensors (transformers), GGUF 4-bit; adaptador LoRA incluido en `lora_adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-VL-2B, un modelo visión-lenguaje que procesa una captura de pantalla por paso, redimensionada a un máximo de 880 × 880 píxeles de área (aproximadamente 720 tokens de imagen). El ajuste se aplicó como LoRA SFT de rango 64 y alpha 128 exclusivamente sobre el modelo de lenguaje, manteniendo la torre de visión congelada; posteriormente los pesos del adaptador se fusionaron en el modelo final.
+El modelo se construye sobre LiquidAI/LFM3-VL-2B, un VLM con torre de vision que procesa una captura de pantalla por paso, redimensionada a un maximo de 880 x 880 px de area (unos 720 tokens de imagen). El ajuste se realizo con LoRA SFT de rango 64 y alpha 128 aplicado unicamente al modelo de lenguaje, manteniendo la torre de vision congelada; el adaptador se fusiono posteriormente en los pesos, y se conserva una copia en `lora_adapter/`. El entrenamiento consistio en 1250 pasos con 32 filas por paso y tasa de aprendizaje 2e-4, ejecutado en GPU de Modal.
 
-Los datos provienen de AndroidControl (split oficial de entrenamiento, 99.216 filas), un corpus de demostraciones grabadas con etiquetas de intención y acción. El entrenamiento se ejecutó en GPU de Modal durante 1.250 pasos con 32 filas por paso y tasa de aprendizaje 2e-4. No se menciona en la información disponible el uso de RLHF, DPO ni otras fases de alineación posteriores al SFT. La entrada de usuario sigue un formato fijo con `Goal: …`, `Previous steps:` (los últimos 8 pasos como `n. <intent> -> <action JSON>`) y la pregunta `What is the next action?`; la salida es `<think>intención breve</think>` seguido de una única acción JSON compacta.
+Los datos de entrenamiento son el split oficial de train de AndroidControl, empaquetado en el dataset experimentalmachines/MobileAgent-SFT-AndroidControl con 99.216 filas. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La entrada combina el objetivo (`Goal: ...`), el historial de los ultimos 8 pasos en formato `n. <intent> -> <action JSON>` (o `None`) y la pregunta `What is the next action?`. La salida es una intencion corta entre etiquetas think seguida de un unico objeto JSON de accion.
 
 ## Capacidades
 
-- Generación de acciones de interfaz Android en formato JSON: `click`, `long_press`, `input_text`, `scroll`, `open_app`, `navigate_back`, `navigate_home`, `keyboard_enter`, `wait`, `answer` y `status`.
-- Localización visual de elementos: emite coordenadas enteras normalizadas en una rejilla 0-1000 sobre la captura de pantalla.
-- Razonamiento breve explícito mediante la etiqueta `<think>`, con decodificación en modo thinking y temperatura 0.
-- Comprensión de imágenes (capturas de pantalla) y texto (objetivo e historial de pasos) en una tarea image-text-to-text.
-- Seguimiento de historial limitado a los últimos 8 pasos en texto.
-- Capacidad de responder preguntas sobre la pantalla mediante la acción `answer` (aunque en la práctica el modelo no la emite, ver limitaciones).
-- Capacidad de marcar el objetivo como `complete` o `infeasible` mediante la acción `status`.
-- No dispone de soporte documentado de tool calling genérico, function calling, audio ni agentes multi-turno más allá del historial de 8 pasos.
+- Generacion de acciones GUI sobre Android a partir de una captura de pantalla por paso: click, long_press, input_text, scroll, open_app, navigate_back, navigate_home, keyboard_enter, wait, answer y status.
+- Emision de coordenadas normalizadas en una rejilla entera de 0 a 1000 (x desde la izquierda, y desde arriba).
+- Razonamiento breve previo a la accion mediante una intencion corta entre etiquetas think, con decodificacion en modo thinking y temperatura 0.
+- Seguimiento de objetivos en ingles con memoria limitada al historial textual de los ultimos 8 pasos.
+- Comprension de imagenes de interfaz movil (image-text-to-text) para localizar elementos y decidir la siguiente interaccion.
+- Respuesta a preguntas sobre la pantalla mediante la accion `answer`, aunque en este modelo de desarrollo esa accion no se emite nunca por falta de supervision en el dataset.
+- No se documenta soporte de tool calling generico, function calling fuera del esquema de acciones, agentes multi-paso con planificacion autonoma ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigación en agentes GUI móviles: sirve como línea base reproducible para comparar nuevas técnicas de ajuste sobre AndroidControl, dado que el autor publica resultados y arneses de evaluación en su repositorio.
-- Automatización de pruebas de aplicaciones Android: el modelo puede generar secuencias de acciones sobre capturas para validar flujos de UI en entornos de test controlados, sin cuentas reales.
-- Prototipado de asistentes de accesibilidad: con objetivos en inglés y una captura por paso, puede proponer la siguiente acción (pulsar, desplazar, escribir) para usuarios con dificultades motoras, siempre con supervisión humana.
-- Extracción de flujos de navegación a partir de demostraciones: al predecir la siguiente acción con alta precisión de bajo nivel (0,948 en AndroidControl test), resulta útil para generar trayectorias sintéticas de entrenamiento.
-- Evaluación comparativa de modelos pequeños multimodales: su tamaño de 1,92B y su despliegue en GGUF de 4 bits permiten ejecutarlo en hardware de consumo para estudios de latencia y precisión.
-- Docencia y divulgación: ejemplo didáctico de ajuste LoRA sobre un VLM para una tarea de agente, con datos, código y resultados publicados de forma abierta.
-- Despliegue en dispositivos con recursos limitados: la versión GGUF de 4 bits permite inferencia local en portátiles (el autor reporta 2,66 s por paso de mediana en GPU Apple M5).
+- Investigacion en agentes GUI moviles: sirve como linea base reproducible para comparar tecnicas de ajuste sobre AndroidControl, ya que el autor publica resultados y harness de evaluacion en el repositorio del proyecto.
+- Automatizacion de pruebas de interfaz en Android: el modelo puede predecir la siguiente accion sobre una captura en un banco de pruebas controlado, permitiendo generar secuencias de interaccion para test end-to-end sin tocar dispositivos reales con cuentas activas.
+- Evaluacion de modelos VLM pequenos en tareas de control de pantalla: con 1918 millones de parametros y 2,66 segundos por paso en GPU Apple M5, es adecuado para experimentos con presupuesto de computo ajustado.
+- Extraccion de intenciones de bajo nivel: la salida estructurada JSON con tipos de accion y coordenadas facilita su integracion en pipelines de analisis de trayectorias y en la generacion de datasets sinteticos de acciones.
+- Estudio del sesgo inducido por el dataset: el modelo reproduce el patron de `wait` de las etiquetas de AndroidControl, lo que lo convierte en un caso de estudio util para investigar como los datos de demostracion condicionan el comportamiento del agente.
+- Prototipado de asistentes de accesibilidad supervisados: en un entorno simulado y con revision humana, puede proponer acciones para usuarios con dificultades motoras, aunque no esta recomendado para uso desatendido.
+- Reproduccion de resultados academicos: al estar conservado explicitamente para reproducibilidad, permite replicar las cifras publicadas en la comparacion held-out del proyecto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, una ejecución por benchmark, temperatura 0, GGUF de 4 bits; las excepciones cuentan como fallos.
+Resultados publicados por el autor, una ejecucion por benchmark, temperatura 0, GGUF 4-bit, con las excepciones contadas como fallos.
 
-| Benchmark | v1 | v4 (posterior) |
+| Benchmark | AndroidControlOnly (este modelo) | Main (posterior) |
 |---|---|---|
-| AndroidWorld, seeds reservados 7 / 1234 / 2026 (348 tareas) | 32 (11 / 10 / 11) | 54 |
-| AndroidWorld, seed 30 (116 tareas, desarrollo) | 15 (modelo base: 1) | 18 |
-| AndroidControl test, precisión de paso alto / bajo nivel | 0,715 / 0,948 | 0,728 / 0,908 |
-| Precisión terminal `complete` | 0,792 | 0,716 |
-| Splits de desarrollo: GUI-Odyssey / AMEX / ScreenQA | 0,269 / 0,306 / 0,000 | no disponible |
-| MMStar / MMLU (base: 52,1 % / 48,9 %) | 57,1 % / 49,5 % | 52,9 % / 50,4 % |
-| GPU Apple M5, mediana de segundos por paso | 2,66 | 2,96 |
+| AndroidWorld held-out seeds 7 / 1234 / 2026 (348 tareas) | 32 (11 / 10 / 11) | 54 |
+| AndroidWorld seed 30 (116 tareas, desarrollo) | 15 (modelo base: 1) | 18 |
+| AndroidControl test, precision de paso high-level / low-level | 0,715 / 0,948 | 0,728 / 0,908 |
+| Precision terminal `complete` | 0,792 | 0,716 |
+| Dev splits: GUI-Odyssey / AMEX / ScreenQA | 0,269 / 0,306 / 0,000 | no disponible |
+| MMStar / MMLU (base 52,1 % / 48,9 %) | 57,1 % / 49,5 % | 52,9 % / 50,4 % |
+| Apple M5 GPU, mediana de segundos por paso | 2,66 | 2,96 |
 
-La diferencia v4 − v1 en los seeds reservados es de +6,3 puntos (IC 95 % de +1,1 a +11,5; p = 0,02).
+La diferencia de Main frente a AndroidControlOnly en los seeds held-out es de +6,3 puntos (IC 95 % de +1,1 a +11,5, p = 0,02).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,92B parámetros, la cuantización de 4 bits del repositorio GGUF debería situarse en torno a 1-2 GB de pesos, más el coste de los tokens de imagen (unos 720 por captura).
-- GPU recomendadas: no se especifican; el autor reporta mediciones en GPU Apple M5 (2,66 s por paso de mediana).
-- Cabe en GPU de consumo: sí, en principio, dada la cuantización de 4 bits publicada; no se detallan modelos concretos de NVIDIA o AMD.
-- Opciones de despliegue: transformers (librería principal, con `custom_code`), GGUF de 4 bits para runners compatibles; no se confirman vLLM, TGI, llama.cpp ni Ollama en la información disponible.
-- Latencia y throughput: 2,66 s por paso (mediana) en GPU Apple M5; no hay datos de throughput agregado.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Con 1918 millones de parametros, en 4-bit el peso ronda 1 GB y en fp16 unos 3,8 GB, mas el coste de la torre de vision y de los aproximadamente 720 tokens de imagen por paso.
+- GPU recomendadas: no se especifican modelos concretos. El autor reporta mediciones en GPU de Apple M5.
+- Cabe en GPU de consumo: si, por el tamano del modelo, aunque la informacion no detalla modelos concretos ni margenes de VRAM.
+- Opciones de despliegue: transformers (libreria declarada), con soporte de pesos safetensors y una version GGUF 4-bit publicada por el autor para inferencia cuantizada.
+- Latencia y throughput: mediana de 2,66 segundos por paso en GPU Apple M5 con GGUF 4-bit; no se publican datos de throughput en otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-MobileAgent-v1 | 1,92B | no disponible | Agente GUI Android (SFT sobre AndroidControl) | LFM Open License v1.0 | Hugging Face (7 descargas) |
-| LiquidAI/LFM3-VL-2B (base) | 2B (aprox.) | no disponible | VLM genérico | LFM Open License v1.0 | Hugging Face |
-| LFM3-VL-2B-MobileAgent-v4 | no disponible | no disponible | Agente GUI Android (versión posterior del mismo autor) | LFM Open License v1.0 | Hugging Face (según el autor) |
+| LFM3-VL-2B-MobileAgent-v1 (este) | 1.918.181.888 | no disponible | AndroidWorld held-out 32/348; AndroidControl test 0,715 / 0,948 | LFM Open License v1.0 | Hugging Face, 78 descargas |
+| LFM3-VL-2B-MobileAgent (Main) | no disponible | no disponible | AndroidWorld held-out 54/348; AndroidControl test 0,728 / 0,908 | LFM Open License v1.0 (presumible) | Hugging Face |
+| LiquidAI/LFM3-VL-2B (base) | no disponible | no disponible | AndroidWorld seed 30: 1/116; MMStar 52,1 %; MMLU 48,9 % | LFM Open License v1.0 | Hugging Face |
 
-No se dispone en la información proporcionada de datos de otros agentes GUI móviles comparables (parámetros, contexto, rendimiento) para ampliar la comparativa.
+No se dispone en la informacion proporcionada de comparaciones con otros agentes GUI moviles de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el autor advierte explícitamente de que no debe operar sin supervisión en un teléfono con cuentas reales, mensajes o pagos.
-- Nunca emite la acción `answer`: AndroidControl no incluye supervisión de respuestas, por lo que falla todas las tareas de pregunta (ScreenQA: 0,000).
-- Bucles de espera: un tercio de sus pasos en AndroidWorld son `wait` bajo intenciones que no implican esperar, un patrón copiado de las etiquetas de AndroidControl (corregido en v4.1).
-- Solo admite objetivos en inglés, una captura por paso y sin memoria más allá del historial de 8 pasos.
-- Entrenado únicamente con demostraciones grabadas; nunca ha interactuado con un teléfono real durante el entrenamiento.
-- Estado superado: el propio autor lo sustituye por v4 y lo conserva solo como línea base.
-- Licencia LFM Open License v1.0: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar.
-- Riesgo de alucinación en la localización de elementos y en la interpretación de pantallas no vistas durante el entrenamiento.
-- Sesgos: no se documentan sesgos específicos en la información disponible, más allá del dominio y el idioma de los datos de entrenamiento.
+- Modelo de investigacion: el autor advierte explicitamente de que no debe dejarse actuar sin supervision en un telefono con cuentas reales, mensajes o pagos.
+- Estado de desarrollo: esta sustituido por la version Main y no esta recomendado para uso en produccion; se conserva solo para reproducibilidad.
+- Nunca emite la accion `answer`: AndroidControl no tiene supervision de respuestas, por lo que falla todas las tareas de pregunta sobre la pantalla (ScreenQA 0,000).
+- Bucles de espera: un tercio de sus pasos en AndroidWorld son `wait` bajo intenciones que no implican esperar, un patron copiado de las etiquetas de AndroidControl y corregido despues en WaitRelabel.
+- Solo objetivos en ingles y una unica captura por paso, sin memoria mas alla del historial textual de 8 pasos.
+- Entrenado exclusivamente con demostraciones grabadas; nunca ha interactuado con un telefono en vivo durante el entrenamiento.
+- Riesgo de alucinacion en la localizacion de elementos y en la eleccion de acciones, especialmente fuera de la distribucion de AndroidControl.
+- Licencia LFM Open License v1.0 heredada del modelo base: es necesario revisar sus terminos antes de cualquier uso comercial, ya que la model card la etiqueta como "other".
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v1
-- Versión GGUF de 4 bits: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v1-GGUF
-- Dataset de ajuste: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-v1
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Repositorio del proyecto: https://github.com/experimentalmachines/lfm3-mobile-agent
-- Documentación de modelos: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/models.md
-- Resultados: https://github.com/experimentalmachines/lfm3-mobile-agent/blob/main/docs/results.md
+- Version Main recomendada: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent
+- GGUF 4-bit: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-Dev-AndroidControlOnly-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/experimentalmachines/MobileAgent-SFT-AndroidControl
+- Repositorio del proyecto: https://github.com/ExperimentalMachines/lfm3-mobile-agent
+- Guia de nombres: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/naming.md
+- Documentacion de modelos: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/models.md
+- Resultados: https://github.com/ExperimentalMachines/lfm3-mobile-agent/blob/main/docs/results.md
 - Licencia: https://huggingface.co/experimentalmachines/LFM3-VL-2B-MobileAgent-v1/blob/main/LICENSE

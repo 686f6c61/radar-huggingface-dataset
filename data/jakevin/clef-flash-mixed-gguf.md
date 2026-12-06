@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Clef-Flash mixed-precision GGUF es una cuantizacion post-entrenamiento no oficial de Cloudflare/clef-flash, publicada por el usuario Jakevin. El modelo base es la espina dorsal de texto de Clef-Flash (revision 17f0b0ad), un modelo de 8.953.803.264 parametros (unos 8,95 mil millones) construido sobre un backbone de arquitectura qwen35 con componentes SSM, disenado no para generar texto libre sino para emitir decisiones estructuradas mediante una cabeza conjunta ("joint schema head") que se ejecuta en Python sobre los ultimos estados ocultos.
+Clef-flash-mixed-GGUF es una cuantización post-entrenamiento no oficial del modelo Cloudflare/clef-flash, publicada por el usuario Jakevin. El modelo base es un transformer de la familia Qwen3.5 (arquitectura `qwen35` según los metadatos GGUF) con 8.953.803.264 parámetros totales y un backbone de texto sin torre de visión. Esta versión comprime el release bf16 original (19,06 GB) hasta 3,300 GB mediante una asignación de tipos ggml por tensor basada en sensibilidad KL medida, combinando IQ2_XXS, IQ2_S, Q2_K, IQ3_XXS, Q3_K, Q4_K y Q8_0.
 
-El repositorio contiene unicamente la espina dorsal de texto en formato GGUF, cuantizada a precision mixta con una estrategia de sensibilidad medida por KL. No incluye torre de vision, y el archivo GGUF no produce por si solo las decisiones de Clef: la cabeza de clasificacion se ejecuta aparte en Python y las filas de opciones provienen del lm_head en bf16 del modelo original. Esta relevancia practica: permite ejecutar un modelo de ~8,95B parametros en 3.300 GB, frente a los 19,06 GB del bf16 original, con una retencion de precision declarada del 99,5% en decision-v7 y del 98,1% en transfer-v9.
+La relevancia de esta ficha es doble. Por un lado, documenta una técnica de cuantización mixta con medición de KL por tensor y resolución mediante knapsack, que retiene el 99,5% de la precisión del bf16 en la suite decision-v7 y el 98,1% en transfer-v9 según los datos del autor. Por otro, advierte de una limitación crítica: el archivo GGUF contiene únicamente el backbone de texto y no produce decisiones Clef por sí solo, ya que la cabeza de esquema conjunta se ejecuta en Python sobre los estados ocultos finales y las filas de opciones provienen del `lm_head` bf16 original.
 
-Es una release no oficial, no respaldada por Cloudflare ni por el equipo de Qwen, licenciada Apache-2.0 igual que el original. Se renombro desde Jakevin/clef-flash-ternary-GGUF el 2026-10-09, aunque no usa formatos ternarios.
+El modelo está pensado para clasificación y salida estructurada, no para generación conversacional general, pese a la etiqueta `conversational` del repositorio. La licencia es Apache-2.0, heredada del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen35 (espina dorsal de texto Qwen3.5 con componentes SSM: ssm_alpha, ssm_beta, ssm_conv1d, ssm_a, ssm_dt) |
-| Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS (68 tensores), IQ2_S (23), IQ3_XXS (35), Q2_K (16), Q3_K (13), Q4_K (36), Q8_0 (11), BF16 (48), F32 (177) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (archivo clef-flash-mkl-3.30GB.gguf, 3.300 GB) |
+| Arquitectura | Transformer Qwen3.5 (metadato `general.architecture: qwen35`), backbone de texto sin torre de visión |
+| Parámetros totales | 8.953.803.264 |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Mixta por tensor: IQ2_XXS, IQ2_S, Q2_K, IQ3_XXS, Q3_K, Q4_K, Q8_0; BF16 para `ssm_alpha` y `ssm_beta`; F32 para normas, `ssm_conv1d`, `ssm_a` y `ssm_dt` |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (archivo `clef-flash-mkl-3.30GB.gguf`, 3.299.992.800 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en el GGUF es `qwen35`, es decir, el backbone de texto de Qwen3.5. El modelo no se exporta con arquitectura `clef` porque el grafo `clef` de llama.cpp no exporta `t_h_nextn`, el estado oculto que lee la receta de clasificacion; por eso el archivo es el modelo de texto Qwen3.5 y no la arquitectura `clef`. El repositorio contiene 427 tensores con presencia de componentes SSM (`ssm_alpha` y `ssm_beta` fijados a BF16, y `ssm_conv1d`, `ssm_a`, `ssm_dt` en F32), lo que apunta a un diseno hibrido con bloques de espacio de estados junto a las capas lineales del cuerpo. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base es Cloudflare/clef-flash, revisión `17f0b0ad64efb65d273590632833508766b2aae6`, del que se hereda la arquitectura Qwen3.5. El grafo `clef` de llama.cpp no exporta `t_h_nextn`, el estado oculto que lee esta receta, por lo que el archivo GGUF es el modelo de texto Qwen3.5 y no la arquitectura `clef` completa. La conversión se realizó con `llama-quantize --tensor-type` usando una imatrix generada con 128 registros de calibración de decision-v7 (semilla 1234) y los primeros 32 de ese sorteo (10.383 tokens) para el cálculo de KL por tensor. La asignación final de tipos proviene de un knapsack sobre la sensibilidad KL medida de cada tensor, almacenada en `alloc/selection.json`, con el patrón de tipos en `alloc/tensor-types.txt`.
 
-En cuanto al proceso de cuantizacion (que es el "entrenamiento" relevante de esta release), se aplico una sensibilidad KL medida por tensor y despues un problema de mochila (knapsack) que asigna a cada tensor medido un tipo ggml de entre IQ2_XXS, IQ2_S, Q2_K, IQ3_XXS, Q3_K, Q4_K y Q8_0. El archivo final se genero con `llama-quantize --tensor-type` usando esa imatrix. La calibracion empleo 128 registros de decision-v7 con semilla 1234 para la imatrix y los primeros 32 de ese sorteo (10.383 tokens) para la KL por tensor. Las normas, la convolucion y los parametros `ssm_alpha`/`ssm_beta` no se cuantizan. `output.weight` queda fijado a Q2_K y no lo lee la cabeza de clasificacion, mientras que `token_embd` se cuantiza a IQ3_XXS. La suma de los valores KL por tensor usados por el knapsack es 0.009015. La estimacion en dry-run fue de 3.300 GB.
+El archivo contiene 427 tensores distribuidos así: 68 en IQ2_XXS (lineales del cuerpo), 23 en IQ2_S, 35 en IQ3_XXS (lineales y `token_embd`), 16 en Q2_K (15 lineales más `output.weight`), 13 en Q3_K, 36 en Q4_K, 11 en Q8_0, 48 en BF16 (`ssm_alpha` y `ssm_beta`, 24 cada uno) y 177 en F32 (normas, `ssm_conv1d`, `ssm_a`, `ssm_dt`). Las normas, convoluciones y parámetros SSM no se cuantizan. `output.weight` está fijado en Q2_K y no lo lee la cabeza de clasificación. `token_embd` usa IQ3_XXS porque IQ2_XXS exige una imatrix que `llama-quantize` no pasa para el embedding. La suma de KL por tensor usada por el knapsack es 0,009015, un valor que no equivale al KL del modelo completo. No se dispone de información sobre el dataset de preentrenamiento, número de tokens ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Clasificacion y decision estructurada: el modelo esta disenado para emitir decisiones mediante una cabeza conjunta sobre los estados ocultos finales, con soporte de salida estructurada (structured-output) y clasificacion.
-- Salida estructurada: orientado a preguntas del tipo `choice` y `noul` (ejemplo de factura de la model card de Cloudflare) con un esquema definido.
-- Texto conversacional: etiquetado como `conversational`, aunque la ficha del autor se centra en la tarea de decision.
-- Solo texto: no hay torre de vision; el archivo es unicamente el backbone de texto.
-- No genera las decisiones por si solo en llama.cpp: el joint schema head se ejecuta en Python sobre los estados ocultos finales del backbone.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio): no disponible; solo texto.
+- Clasificación y decisiones estructuradas: el modelo está diseñado para producir decisiones Clef mediante una cabeza de esquema conjunta que se ejecuta en Python sobre los estados ocultos finales del backbone.
+- Salida estructurada: las filas de opciones provienen del `lm_head` bf16 original, lo que permite generar opciones dentro de un esquema predefinido.
+- Procesamiento de texto: el archivo es únicamente el backbone de texto, sin capacidades de visión.
+- Razonamiento y generación de texto: capacidades heredadas del modelo Qwen3.5 subyacente, aunque no documentadas en la información disponible para esta cuantización.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificacion documental estructurada: el modelo puede puntuar o etiquetar documentos (por ejemplo, facturas) generando decisiones sobre un esquema fijo, aprovechando la cabeza conjunta que se ejecuta sobre los estados ocultos del backbone.
-- Enrutamiento o triaje de tickets: dado que emite decisiones tipo `choice`, puede usarse para asignar categorias o resolver opciones discretas en pipelines de soporte.
-- Validacion de campos y extraccion de decisiones: en el ejemplo de factura de referencia, una pregunta `choice` y una `noul` permiten decidir y validar contenido de forma reproducible.
-- Despliegue en entornos con poca VRAM: al ocupar 3.300 GB en GGUF, permite ejecutar la espina dorsal de un modelo de ~8,95B en GPU de consumo, integr\u00e1ndola con la cabeza en Python en el mismo host.
-- Evaluacion de cuantizacion en produccion: util para equipos que quieren comparar retencion de precision (99,5% en decision-v7, 98,1% en transfer-v9) frente al bf16 antes de desplegar.
-- Servicio de inferencia local con llama.cpp: integrable en un binario con `hsdump` (llama.cpp b11407 o superior) para volcar estados ocultos y alimentar la logica de decision en Python.
-- Reproduccion de pipelines de clasificacion: permite reconstruir exactamente el flujo de decision (backbone GGUF + `lm_head` en bf16) para auditar resultados o comparar con la variante MLX.
+- Clasificación de tickets de soporte: el modelo puede asignar categorías y prioridades a tickets entrantes mediante la cabeza de esquema conjunta, ejecutada en Python sobre los estados ocultos del backbone, con un tamaño de 3,3 GB que permite desplegarlo en servidores modestos.
+- Enrutamiento de consultas en pipelines RAG: dado un esquema de destinos predefinido, el modelo selecciona la opción adecuada para dirigir cada consulta al índice o servicio correspondiente, aprovechando la retención del 98,1% en transfer-v9.
+- Moderación de contenido con etiquetas estructuradas: la salida por esquema permite clasificar textos en categorías de riesgo con umbrales calibrados (ECE de 0,0278 en decision-v7), útil para sistemas de revisión automatizada.
+- Extracción de campos en documentos: el modelo puede mapear fragmentos de texto a un esquema de campos predefinido, con la ventaja de que la cabeza de clasificación no depende de `output.weight` y mantiene la precisión del bf16 en las suites medidas.
+- Despliegue en entornos con recursos limitados: con 3,3 GB de pesos, cabe en GPUs de consumo y en CPU mediante llama.cpp, lo que permite ejecutar clasificación estructurada en estaciones de trabajo sin aceleradores de datacenter.
+- Evaluación comparativa de técnicas de cuantización: el repositorio incluye resultados de retención de precisión y métricas de calibración (Brier, NLL, ECE) que sirven como referencia para investigar cuantización mixta con KL medida por tensor.
+- Prototipado de sistemas de decisión con requisitos de calibración: las métricas ECE publicadas (0,0278 y 0,0421) permiten estimar la fiabilidad de las probabilidades en aplicaciones donde la confianza de la decisión importa.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card del autor sobre sus splits privados congelados (un unico seed, sin intervalo de confianza). Cabe advertir que decision-v7 puede ser optimista, ya que tanto la imatrix como la asignacion KL usaron registros de decision-v7.
+Los datos provienen de las divisiones privadas congeladas del autor (kev), con una sola semilla y sin intervalos de confianza.
 
-| Suite | n (clean) | bf16 acc | Este modelo | Retencion |
+| Suite | n (clean) | bf16 acc | Este modelo | Retención |
 |---|---:|---:|---:|---:|
-| decision-v7 | 1264 | 0.8861 | 0.8813 | 99,5% |
-| transfer-v9 | 1046 | 0.8011 | 0.7859 | 98,1% |
+| decision-v7 | 1264 | 0,8861 | 0,8813 | 99,5% |
+| transfer-v9 | 1046 | 0,8011 | 0,7859 | 98,1% |
 
 | Suite | Brier | NLL | ECE |
 |---|---:|---:|---:|
-| decision-v7 | 0.1755 | 0.3382 | 0.0278 |
-| transfer-v9 | 0.3061 | 0.6042 | 0.0421 |
+| decision-v7 | 0,1755 | 0,3382 | 0,0278 |
+| transfer-v9 | 0,3061 | 0,6042 | 0,0421 |
 
-El autor indica explicitamente que no son los numeros publicos del Decision Index ni de Typesafe. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que decision-v7 puede ser optimista porque tanto la imatrix como la asignación KL usaron registros de esa suite (128 registros de calibración y los primeros 32 para el KL por tensor). transfer-v9 no se usó para calibración. Estas cifras no son el Decision Index público ni los números de Typesafe.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 3,3 GB para el archivo GGUF (3.300 GB) mas el espacio necesario para ejecutar la cabeza en Python (torch, safetensors, numpy, transformers) y el backbone completo cuando se carga para volcar estados ocultos.
-- Modelo original en bf16: 19,06 GB (18,82 GB de shards + 0,24 GB de cabeza), lo que requiere GPU de gama alta o multi-GPU.
-- GPU recomendadas: para el GGUF cuantizado, cualquier GPU consumer con 6-8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para los pesos; para el bf16 original, A100 40GB/H100 o similar.
-- Compatibilidad con GPU de consumo: si, el archivo de 3.300 GB cabe en GPU de consumo, siempre que se disponga de memoria adicional para el proceso Python de la cabeza.
-- Opciones de despliegue: llama.cpp b11407 o superior (text-only qwen35) con el binario `hsdump` compilado desde `hsdump.cpp`; la cabeza requiere torch, safetensors, numpy y transformers. No se menciona soporte de vLLM, TGI, Ollama ni otros motores en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 3,3 GB para los pesos del backbone, más el espacio del contexto y de la cabeza de clasificación en Python; el `lm_head` bf16 original (0,24 GB) debe cargarse por separado.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para el backbone y el contexto; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son válidas, aunque el modelo no aprovecha las GPU de datacenter por su tamaño reducido.
+- Cabe en GPU de consumo: sí, en modelos con 6 GB o más de VRAM, y también en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp para el backbone; la cabeza de clasificación conjunta requiere Python y el `lm_head` bf16 original. No se documenta soporte para vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Release | Formato | Tamano | decision-v7 | transfer-v9 |
-|---|---|---:|---|---|
-| Este repo, v1.0 | GGUF precision mixta (KL medida) | 3.300 GB | 0.8813 (99,5% de bf16) | 0.7859 (98,1% de bf16) |
-| Jakevin/clef-flash-ternary-mlx v2.0 | MLX packed mixed-bit GPTQ | 3,13 GB | 0.8766 (98,9% de bf16) | 0.7361 (91,9% de bf16) |
-| bartowski/Cloudflare_clef-flash-GGUF (Q2_K) | GGUF Q2_K | 4,19 GB | no evaluado aqui | no evaluado aqui |
-| Cloudflare/clef-flash original | bf16 | 19,06 GB | 0.8861 | 0.8011 |
+| Modelo | Formato | Tamaño | decision-v7 acc (retención) | transfer-v9 acc (retención) | Licencia |
+|---|---|---:|---|---|---|
+| Cloudflare/clef-flash bf16 (referencia) | safetensors bf16 | 17,90 GB texto | 0,8861 (100%) | 0,8011 (100%) | Apache-2.0 |
+| Este repo, v1.0 | GGUF mixto con KL medida | 3,300 GB | 0,8813 (99,5%) | 0,7859 (98,1%) | Apache-2.0 |
+| Jakevin/clef-flash-ternary-mlx v2.0 (b31) | MLX packed mixed-bit GPTQ | 3,13 GB | 0,8766 (98,9%) | 0,7361 (91,9%) | Apache-2.0 |
+| Jakevin/clef-flash-ternary-mlx v1.0 (T-cloq16) | MLX ternary + CLoQ | 3,13 GB | 0,8497 (95,9%) | 0,6788 (84,7%) | Apache-2.0 |
+| bartowski/Cloudflare_clef-flash-GGUF Q2_K | GGUF estático Q2_K | 4,19 GB | no medido | no medido | Apache-2.0 |
 
-La model card del autor no afirma que una asignacion sea mejor que otra; la comparacion MLX se toma de la propia ficha de ese repositorio y usa las mismas referencias bf16 (0.8861 y 0.8011). El archivo Q2_K de bartowski no fue evaluado por el autor.
+Los tamaños excluyen la cabeza conjunta de 0,24 GB, que cada variante necesita por separado. Las builds MLX usan una calibración y un formato empaquetado distintos de este GGUF. Cada cifra es una sola ejecución con una semilla y sin intervalos de confianza. El KL(bf16‖modelo) solo se midió para las builds MLX; para este GGUF no se midió.
 
 ## Limitaciones y advertencias
 
-- No es una release oficial de Cloudflare ni esta respaldada por Cloudflare ni por el equipo de Qwen.
-- Solo contiene la espina dorsal de texto: no hay torre de vision.
-- El GGUF no genera decisiones de Clef por si solo; la cabeza conjunta se ejecuta en Python y las filas de opciones provienen del lm_head en bf16 del modelo original. `output.weight` dentro del GGUF no es la cabeza de clasificacion.
-- Se debe pasar `--base` con un checkout de Cloudflare/clef-flash (misma revision); solo se lee `lm_head.weight` de el.
-- Requiere llama.cpp b11407 o superior con qwen35 text-only; las dos llamadas de embedding estan en `src/llama-ext.h`, no en el `llama.h` instalado, por lo que puede hacer falta compilar `hsdump.cpp` con las declaraciones correspondientes.
-- La evaluacion procede de splits privados del autor, con un unico seed y sin intervalo de confianza; decision-v7 puede ser optimista porque se uso para calibrar la imatrix y la asignacion KL.
-- Los numeros no son el Decision Index ni Typesafe publicos.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible (el modelo no se evalua para generacion abierta en esta release).
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia: Apache-2.0, igual que el original; el uso comercial esta permitido por la licencia, pero conviene revisar `NOTICE.md` y las condiciones del modelo base.
-- Caveat de produccion: `general.name` es "Snap Text" porque el directorio de conversion tenia ese nombre, lo que puede inducir a confusion sobre la identidad del modelo.
+- No es un release oficial de Cloudflare ni está respaldado por Cloudflare o el equipo de Qwen; es una cuantización no oficial publicada por un tercero.
+- El archivo GGUF contiene solo el backbone de texto: llama.cpp por sí solo no produce decisiones Clef. La cabeza de esquema conjunta se ejecuta en Python sobre los estados ocultos finales y las filas de opciones provienen del `lm_head` bf16 original.
+- El metadato `general.architecture` es `qwen35`, no `clef`, porque el grafo `clef` de llama.cpp no exporta `t_h_nextn`. El archivo es el modelo de texto Qwen3.5, no la arquitectura Clef completa.
+- `general.name` aparece como `Snap Text` por el nombre del directorio de conversión, lo que puede confundir en herramientas que lean los metadatos.
+- El repositorio se renombró desde `Jakevin/clef-flash-ternary-GGUF` el 2026-10-09; la URL antigua redirige y la etiqueta `v1.0` no cambió. No usa formato ternario (TQ1_0/TQ2_0).
+- decision-v7 puede ser optimista porque la imatrix y la asignación KL usaron registros de esa suite; transfer-v9 no se usó para calibración.
+- Los resultados son de una sola semilla y sin intervalos de confianza; no se ha probado la diferencia entre este GGUF y las builds MLX.
+- El KL(bf16‖modelo) del modelo completo no se midió para este GGUF; el valor 0,009015 es una suma de KL por tensor contra una referencia Q8_0, no un KL del modelo.
+- No hay información sobre sesgos, riesgo de alucinación, limitaciones de contexto o idioma, ni restricciones adicionales de licencia más allá de Apache-2.0.
+- La etiqueta `conversational` del repositorio no está respaldada por una evaluación de generación conversacional en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Jakevin/clef-flash-mixed-GGUF
 - Modelo base: https://huggingface.co/Cloudflare/clef-flash
-- Variante MLX: https://huggingface.co/Jakevin/clef-flash-ternary-mlx
-- Cuantizacion alternativa de bartowski: https://huggingface.co/bartowski/Cloudflare_clef-flash-GGUF
+- Cuantización MLX v2.0 (b31): https://huggingface.co/Jakevin/clef-flash-ternary-mlx
+- Cuantización GGUF de bartowski: https://huggingface.co/bartowski/Cloudflare_clef-flash-GGUF

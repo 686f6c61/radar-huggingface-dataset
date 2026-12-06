@@ -39,12 +39,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 14982930,
   "parameters_human": "15.0M",
-  "storage_bytes": 332326955,
-  "storage_human": "332 MB",
+  "storage_bytes": 212410852,
+  "storage_human": "212 MB",
   "context_length": null,
   "base_model": "olaverse/YellowMIST-Encoder-15M-SEA",
   "formats": [

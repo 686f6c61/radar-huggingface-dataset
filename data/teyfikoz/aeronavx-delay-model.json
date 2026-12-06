@@ -5,7 +5,7 @@
   "author": "teyfikoz",
   "url": "https://huggingface.co/teyfikoz/aeronavx-delay-model",
   "created_at": "2026-12-05T21:09:46.000Z",
-  "updated_at": "2026-12-05T21:09:50.000Z",
+  "updated_at": "2026-12-06T06:03:41.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "aviation",
     "delay-prediction",
     "tabular",
-    "en",
+    "dataset:divyansh22/flight-delay-prediction",
     "license:mit",
     "region:us"
   ],
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 806239,
-  "storage_human": "806239 B",
+  "storage_bytes": 1280682,
+  "storage_human": "1 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

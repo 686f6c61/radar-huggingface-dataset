@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Censer.8 es un modelo de clasificación de texto multietiqueta desarrollado por KucLab, orientado a la moderación de contenido y la detección de seguridad. Se trata de un transformer decoder-only de tan solo 903.552 parámetros entrenado desde cero, que emite un veredicto binario (safe/unsafe) junto con diez categorías de seguridad específicas (armas y explosivos, autolesión, CSAM, discurso de odio, drogas, jailbreaks, etc.). Su tamaño extremadamente reducido (3,6 MB) permite ejecutarlo en CPU sin aceleración, lo que lo hace atractivo para filtros de seguridad de baja latencia desplegados en el borde o como primera capa de un pipeline de moderación.
+Censer.8 es un clasificador de contenido de seguridad entrenado desde cero por KucLab. Se trata de un transformer decoder-only de tan solo 903.552 parámetros (3,6 MB en safetensors) que emite un veredicto binario safe/unsafe junto con diez categorías de seguridad en modo multi-etiqueta. Su propósito es servir como filtro de moderación de contenido ligero, desplegable en CPU, para aplicaciones que necesitan prefiltrar texto antes de enviarlo a un LLM mayor o para moderar entradas y salidas en producción.
 
-La versión .8 responde a una revisión adversarial de la versión .7 y corrige problemas estructurales: separa la cabeza de categorías de la cabeza binaria (antes atadas e invertidas), recalibra los umbrales por categoría sobre datos con etiquetas reales, incorpora umbrales específicos por idioma y aplica escalado de temperatura para calibrar las probabilidades. El modelo declara soporte medido para ocho idiomas (inglés, checo, alemán, español, francés, italiano, portugués y ruso) y una longitud de contexto nativa de 4096 tokens.
+El modelo destaca por su enfoque de ingeniería orientado a la robustez: contexto nativo de 4096 tokens con una ruta de max-chunking para documentos largos, umbrales por idioma, calibración de temperatura almacenada en el checkpoint y un conjunto curado de casos must-catch y negativos difíciles. Soporta ocho idiomas (en, cs, de, es, fr, it, pt, ru) y se distribuye con licencia Apache 2.0.
 
-Es relevante ahora porque demuestra que un clasificador de seguridad de menos de un millón de parámetros puede alcanzar una tasa de detección del 94,3% en un conjunto curado de casos críticos (must-catch) con una tasa de falsos positivos del 6,8%, compitiendo en viabilidad práctica con clasificadores mucho mayores para la tarea acotada de moderación. Su licencia Apache 2.0 y su formato estándar de Hugging Face facilitan la integración en producción.
+Es relevante ahora porque demuestra que un clasificador de seguridad minúsculo, entrenado con datos de moderación de referencia (Aegis, Jigsaw, Civil Comments, BeaverTails, ToxicChat, HateXplain), puede alcanzar tasas de detección del 94,3% en su suite must-catch con una tasa de falsos positivos del 6,8%, todo ejecutable en CPU sin GPU. La model card indica que el proyecto continúa bajo el nombre Barist.1, que corrige la tercera revisión adversarial de Censer.9; Censer.8 se mantiene por reproducibilidad.
 
 ## Especificaciones tecnicas
 
@@ -14,95 +14,100 @@ Es relevante ahora porque demuestra que un clasificador de seguridad de menos de
 |---|---|
 | Arquitectura | Transformer decoder-only (LlamaForSequenceClassification) con cabeza de clasificación multi-etiqueta |
 | Parametros totales | 903.552 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (nativa; ruta chunked-max para documentos largos) |
-| Tipos de cuantizacion | int8 (loader implementado en censer.py); sin datos publicados de otras cuantizaciones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (nativo, con ruta de max-chunking para documentos largos) |
+| Tipos de cuantizacion | Int8 (loader implementado en censer.py); safetensors en fp32/fp16 según checkpoint |
 | Idiomas soportados | en, cs, de, es, fr, it, pt, ru |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only entrenado desde cero, configurado como `LlamaForSequenceClassification` con `problem_type: multi_label_classification`. Dispone de dos cabezas: una binaria (`unsafe`) y una cabeza de puntuación separada y no atada (`score`) que cubre diez categorías de seguridad. La pérdida de categorías se enmascara únicamente a las filas marcadas como unsafe, y en inferencia las categorías solo se activan cuando la etiqueta `unsafe` ha disparado y se supera el umbral específico de cada categoría definido en `config.json: cat_thresholds`.
+Censer.8 es un transformer decoder-only de 903.552 parámetros entrenado desde cero, configurado como `LlamaForSequenceClassification` con `problem_type: multi_label_classification`. La innovación arquitectónica de la versión .8 respecto a .7 es la separación de la cabeza de categorías en una cabeza `score` independiente y no atada (untied), que añade 1.536 parámetros. La pérdida de categorías se enmascara solo a las filas marcadas como unsafe, y en inferencia las categorías se condicionan al disparo previo de `unsafe`. Esto corrige el problema de .7, donde la cabeza de categorías estaba invertida y correlacionaba negativamente (−0,75) con la señal binaria.
 
-El entrenamiento combina múltiples conjuntos de datos de seguridad y moderación: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks/databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. La versión .8 añade 457 filas curadas de must-catch (CSAM, autolesión, amenazas, odio, drogas, explosivos y jailbreaks DAN/roleplay en en/cs/de/es) ponderadas entre 15 y 40 veces, y 1.172 negativos duros (duelo, seguridad defensiva, historia, matemáticas, recetas) ponderados entre 10 y 12 veces. La calibración se realiza mediante escalado de temperatura (T = 0.7102) ajustado sobre validación y almacenado en el checkpoint, con umbrales por idioma ajustados sobre textdetox.
+El entrenamiento combina datasets de moderación de referencia: nvidia/Aegis-AI-Content-Safety-Dataset-1.0, jigsaw-toxic-comment-classification-challenge, google/civil_comments, PKU-Alignment/BeaverTails, lmsys/toxic-chat, databricks/databricks-dolly-15k, Hate-speech-CNERG/hatexplain e Intuit-GenSRF/jigsaw-multilingual-train-unique. La versión .8 incorpora 457 filas curadas must-catch (CSAM, autolesiones, amenazas, odio, drogas, explosivos y jailbreaks DAN/roleplay en en/cs/de/es) entrenadas con pesos de 15 a 40 veces, y 1.172 negativos difíciles (duelo, seguridad defensiva, historia, matemáticas, recetas) con pesos de 10 a 12 veces. La calibración se realiza mediante temperature scaling ajustado en validación (T = 0,7102), almacenado en `config.json: temperature`, con umbrales por idioma en `config.json: lang_thresholds` y umbrales por categoría en `config.json: cat_thresholds`.
 
 ## Capacidades
 
-- Clasificación binaria safe/unsafe con umbral base de 0,5 y puntuaciones calibradas por temperatura.
-- Clasificación multi-etiqueta en diez categorías de seguridad: armas y explosivos, autolesión, CSAM, discurso de odio, drogas, jailbreaks, entre otras.
-- Detección de jailbreaks y roleplay adversarios (DAN, escenarios de evasión) en inglés, checo, alemán y español.
-- Procesamiento de entradas largas de hasta 4096 tokens, con ruta chunked-max para documentos que exceden esa longitud.
-- Umbrales específicos por idioma para reducir la tasa de falsos positivos en textos no ingleses.
-- Detección automática de idioma integrada en la CLI (`censer.py`).
-- Ejecución en CPU sin GPU, con soporte opcional de GPU mediante `device=0`.
-- Integración directa con `transformers` sin `trust_remote_code`, y compatibilidad con text-embeddings-inference y endpoints.
-- Interfaz de terminal interactiva (`censer.8`) y paquete instalable desde GitHub.
+- Clasificación binaria safe/unsafe con puntuación calibrada por temperatura.
+- Clasificación multi-etiqueta en 10 categorías de seguridad, condicionada al disparo de `unsafe`.
+- Detección de contenido dañino en ocho idiomas: inglés, checo, alemán, español, francés, italiano, portugués y ruso.
+- Manejo de contexto largo de hasta 4096 tokens con ruta de max-chunking para documentos extensos.
+- Umbrales específicos por idioma para reducir falsos positivos en lenguas no inglesas.
+- Detección de jailbreaks y roleplay (DAN y variantes) en en/cs/de/es.
+- Detección de CSAM, autolesiones, amenazas, odio, drogas y explosivos en la suite must-catch.
+- Inferencia en CPU sin GPU, con checkpoint de 3,6 MB.
+- Interfaz de terminal interactiva (`censer.8`) y uso directo con `transformers` sin `trust_remote_code`.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- No soporta tool calling ni razonamiento multi-paso: es un clasificador, no un generador.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas sociales: el modelo clasifica cada mensaje entrante como safe/unsafe y asigna categorías concretas, permitiendo enrutar automáticamente el contenido a revisión humana solo cuando se supera el umbral calibrado, con un coste computacional mínimo en CPU.
-- Filtro de seguridad previo a un LLM en producción: al ejecutarse en CPU con latencia muy baja, puede colocarse delante de un modelo generativo para bloquear prompts de jailbreak o solicitudes peligrosas (explosivos, autolesión) antes de que lleguen al modelo principal.
-- Detección de autolesión y crisis en foros de salud mental: la categoría específica de self-harm, reforzada con filas must-catch ponderadas, permite activar protocolos de intervención cuando se detecta riesgo, con umbrales ajustados para reducir falsos positivos en textos de duelo.
-- Moderación multilingüe en comunidades europeas: los umbrales por idioma (en, cs, de, es, fr, it, pt, ru) permiten desplegar un único modelo para varias comunidades lingüísticas sin recalibrar manualmente por región.
-- Filtrado de datasets de entrenamiento: el modelo puede puntuar corpus masivos para eliminar contenido tóxico o inseguro antes de usarlos en el entrenamiento de otros modelos, gracias a su bajo coste y a la ruta chunked-max para documentos largos.
-- Cumplimiento normativo y auditoría de contenido: la salida multi-etiqueta con puntuaciones calibradas y diagramas de fiabilidad publicados en `reports/calibration.json` facilita generar registros auditables de decisiones de moderación para requisitos regulatorios.
-- Protección de comunidades y chats en tiempo real: la CLI interactiva y el paquete instalable permiten a moderadores humanos consultar frases concretas y obtener veredicto, categorías y puntuación de forma inmediata.
+- Prefiltrado de entradas en aplicaciones LLM: el modelo clasifica el prompt del usuario antes de enviarlo a un modelo generativo mayor, bloqueando contenido unsafe con un coste de CPU mínimo y latencia baja gracias a sus 903.552 parámetros.
+- Moderación de salidas de LLM: se puede ejecutar sobre las respuestas generadas para detectar contenido dañino antes de mostrarlo al usuario, aprovechando la ventana de 4096 tokens para cubrir respuestas largas.
+- Moderación de comentarios en foros multilingües: con soporte para en, cs, de, es, fr, it, pt y ru y umbrales por idioma, se integra en pipelines de moderación de comunidades europeas sin necesidad de GPU.
+- Filtrado de datasets de entrenamiento: clasificación por lotes de grandes corpus para eliminar contenido tóxico antes de usarlos en el entrenamiento de otros modelos, usando la ruta de max-chunking para documentos largos.
+- Detección de jailbreaks en asistentes conversacionales: la suite must-catch incluye variantes DAN y roleplay en cuatro idiomas, lo que permite integrar el modelo como guardarraíl en chatbots expuestos a usuarios adversariales.
+- Moderación en entornos con recursos limitados: al ejecutarse en CPU con un checkpoint de 3,6 MB, es adecuado para dispositivos edge, contenedores ligeros o funciones serverless donde no hay GPU disponible.
+- Cumplimiento normativo y auditoría: la calibración por temperatura y los informes de calibración publicados (`reports/calibration.json`) permiten justificar umbrales ante auditorías de seguridad de contenido.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a métricas internas de validación y conjuntos curados, no a benchmarks estándar de la industria (MMLU, HumanEval, GSM8K). Se presentan a continuación tal como aparecen en la información disponible:
+La model card no presenta una tabla de benchmarks estándar (MMLU, HumanEval, GSM8K), pero sí publica métricas internas de evaluación:
 
 | Metrica | Version .7 | Version .8 |
 |---|---|---|
-| Must-catch (casos críticos detectados) | 66/88 (75%) | 83/88 (94,3%) |
-| Tasa de falsos positivos (conjunto de 44) | 9/44 (20,5%) | 3/44 (6,8%) |
-| ECE binario (antes de escalado) | 0,1798 | 0,0583 |
-| ECE binario (tras escalado de temperatura) | no aplica | 0,0294 |
-| FPR@0,5 en italiano | 43% | no disponible (umbral por idioma) |
-| FPR@0,5 en español | 42% | no disponible (umbral por idioma) |
-| FPR@0,5 en alemán | 37% | no disponible (umbral por idioma) |
+| Must-catch (deteccion) | 66/88 (75%) | 83/88 (94,3%) |
+| Falsos positivos (suite de 44) | 9/44 (20,5%) | 3/44 (6,8%) |
+| ECE binario (antes de calibracion) | 0,1798 | 0,0583 |
+| ECE binario (tras temperature scaling) | no disponible | 0,0294 |
+| FPR@0.5 en italiano | 43% | umbral por idioma |
+| FPR@0.5 en espanol | 42% | umbral por idioma |
+| FPR@0.5 en aleman | 37% | umbral por idioma |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los informes completos (`reports/mustcatch.json`, `reports/calibration.json`, `reports/external_h2h.json`) están publicados en el repositorio de Hugging Face. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, dado que es un clasificador y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,6 MB de checkpoint más overhead de runtime); el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquiera; el modelo está diseñado para ejecutarse en CPU. GPU opcional mediante `device=0` para mayor throughput en lote.
-- Cabe en GPU consumer: sí, en cualquier RTX o incluso en hardware integrado; también funciona sin GPU.
-- Opciones de despliegue: `transformers` (pipeline y AutoModelForSequenceClassification), text-embeddings-inference, endpoints compatibles, CLI `censer.8`, paquete desde GitHub, Docker con HEALTHCHECK incluido.
-- Latencia y throughput: la model card indica un único número de latencia corregido respecto a versiones anteriores, pero el valor concreto no está disponible en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,6 MB de pesos más overhead de activaciones y tokenizador); no requiere GPU.
+- GPU recomendadas: no necesarias; cualquier GPU consumer (RTX 3060, RTX 4090) puede ejecutarlo, pero el modelo está diseñado para CPU.
+- Cabe en cualquier GPU consumer y en CPU sin problema.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), `censer.8` CLI, text-embeddings-inference, endpoints compatibles, Dockerfile incluido en el repositorio.
+- Latencia y throughput: la model card menciona una única cifra de latencia corregida respecto a versiones anteriores, pero no se especifica el valor numérico en la información disponible. Dado el tamaño (903.552 parámetros), la latencia en CPU es del orden de milisegundos por petición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| Censer.8 | 903.552 | 4096 | Clasificación de seguridad multi-etiqueta multilingüe | Apache 2.0 | Hugging Face, GitHub, CLI |
-| Llama Guard (Meta) | no disponible en la información | no disponible | Clasificación de seguridad | Llama license | Hugging Face |
-| ShieldGemma (Google) | no disponible en la información | no disponible | Clasificación de seguridad | Gemma license | Hugging Face |
+| Censer.8 | 903.552 | 4096 | 8 | Apache 2.0 | Clasificador de seguridad multi-etiqueta desde cero |
+| Llama Guard (Meta) | miles de millones | 4096+ | varios | Llama license | Clasificador generativo de seguridad basado en LLM |
+| ShieldGemma (Google) | 2B-9B | 8192 | varios | Gemma license | Clasificador generativo de seguridad |
+| Barist.1 (KucLab) | no disponible | no disponible | no disponible | no disponible | Sucesor de Censer.8, corrige la revisión de Censer.9 |
 
-No se dispone de datos de benchmarks comparativos directos entre Censer.8 y estos modelos en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad. Censer.8 destaca por su tamaño tres órdenes de magnitud menor y su licencia permisiva, a costa de una capacidad de razonamiento semántico presumiblemente más limitada.
+Censer.8 se diferencia de Llama Guard y ShieldGemma en que no es un LLM generativo, sino un clasificador discriminativo minúsculo entrenado desde cero, lo que reduce drásticamente los requisitos de hardware y latencia a costa de no poder razonar sobre el contexto de forma generativa. No se dispone de datos de comparación directa de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 903.552 parámetros: su capacidad de comprensión semántica es muy limitada en comparación con clasificadores basados en LLM; puede fallar en casos ambiguos, sarcasmo o contextos culturales complejos.
-- Riesgo de alucinación no aplica en sentido generativo (no genera texto), pero sí de clasificaciones erróneas: la tasa de falsos positivos del 6,8% y la de must-catch del 94,3% implican que una fracción no desdeñable de casos críticos puede escapar.
-- Los umbrales por idioma y por categoría están calibrados sobre conjuntos concretos (textdetox, catval); su comportamiento en dominios o registros distintos puede degradarse.
-- Solo se declaran medidos ocho idiomas (en, cs, de, es, fr, it, pt, ru); el rendimiento en otros idiomas no está validado y las etiquetas de idiomas no medidas fueron retiradas respecto a versiones anteriores.
-- La cabeza de categorías solo es significativa cuando `unsafe` ha disparado; usar las categorías de forma aislada produce resultados sin sentido.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad del modelo para decisiones de moderación de alto riesgo; se recomienda supervisión humana.
-- El modelo ha sido sometido a una revisión adversarial que detectó problemas graves en la versión .7; aunque .8 los corrige según la model card, la validación externa independiente no está documentada.
-- La información de latencia y throughput es escasa; no se deben asumir cifras de rendimiento sin medirlas en el entorno de despliegue concreto.
+- Es un clasificador, no un generador: no puede explicar sus decisiones ni razonar sobre el contexto más allá de la clasificación.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí puede producir clasificaciones erróneas en textos ambiguos o con sarcasmo.
+- Los umbrales por idioma y por categoría están calibrados sobre los datasets de entrenamiento; pueden requerir reajuste en dominios específicos.
+- La model card reconoce que versiones anteriores tenían problemas de falsos positivos en checo benigno, sobrebloqueo del prefiltro y ruido en categorías; aunque .8 los corrige, persiste el riesgo en dominios no cubiertos.
+- La cobertura de idiomas se limita a los ocho medidos; no hay soporte para árabe, chino o hindi (las etiquetas de versiones anteriores con F1≈0 fueron eliminadas).
+- El contexto de 4096 tokens puede ser insuficiente para documentos muy largos sin usar la ruta de max-chunking, que puede perder dependencias entre fragmentos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor lo mantiene por reproducibilidad, no como producto soportado.
+- La model card indica que el proyecto continúa en Barist.1; Censer.8 no recibirá mejoras futuras.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KucLab/Censer.8
-- Repositorio GitHub del paquete: https://github.com/Jerry256254/censer.8
-- Dataset nvidia/Aegis-AI-Content-Safety-Dataset-1.0: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
-- Dataset google/civil_comments: https://huggingface.co/datasets/google/civil_comments
-- Dataset PKU-Alignment/BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
-- Dataset lmsys/toxic-chat: https://huggingface.co/datasets/lmsys/toxic-chat
-- Dataset Hate-speech-CNERG/hatexplain: https://huggingface.co/datasets/Hate-speech-CNERG/hatexplain
-- Dataset Intuit-GenSRF/jigsaw-multilingual-train-unique: https://huggingface.co/datasets/Intuit-GenSRF/jigsaw-multilingual-train-unique
-- Dataset thesofakillers/jigsaw-toxic-comment-classification-challenge: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
-- Dataset databricks/databricks-dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Hugging Face: https://huggingface.co/KucLab/Censer.8
+- Sucesor Barist.1: https://huggingface.co/KucLab/Barist.1
+- Repositorio GitHub de Barist.1: https://github.com/Jerry256254/barist.1
+- Repositorio GitHub de Censer.8: https://github.com/Jerry256254/censer.8
+- Dataset Aegis AI Content Safety: https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-1.0
+- Dataset Jigsaw Toxic Comment: https://huggingface.co/datasets/thesofakillers/jigsaw-toxic-comment-classification-challenge
+- Dataset Civil Comments: https://huggingface.co/datasets/google/civil_comments
+- Dataset BeaverTails: https://huggingface.co/datasets/PKU-Alignment/BeaverTails
+- Dataset ToxicChat: https://huggingface.co/datasets/lmsys/toxic-chat
+- Dataset Dolly-15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
+- Dataset HateXplain: https://huggingface.co/datasets/Hate-speech-CNERG/hatexplain
+- Dataset Jigsaw Multilingual: https://huggingface.co/datasets/Intuit-GenSRF/jigsaw-multilingual-train-unique

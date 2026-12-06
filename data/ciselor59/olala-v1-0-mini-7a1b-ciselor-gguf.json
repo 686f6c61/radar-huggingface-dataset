@@ -5,7 +5,7 @@
   "author": "ciselor59",
   "url": "https://huggingface.co/ciselor59/Olala-v1.0-mini-7A1B-Ciselor-GGUF",
   "created_at": "2026-11-23T18:02:33.000Z",
-  "updated_at": "2026-12-04T22:12:31.000Z",
+  "updated_at": "2026-12-05T07:59:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3123,
+  "downloads_30d": 3127,
   "trending_score": 0,
   "parameters": 6775272608,
   "parameters_human": "6.78B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "ciselor59/Olala-v1.0-mini-7A1B-3.7GB-LM-Studio-GGUF",
-  "renamed_at": "2026-12-05T07:05:27.540Z",
+  "renamed_to": "ciselor59/Olala-v1.0-mini-7A1B-3.7GB-LM-Studio-Ollama.GGUF",
+  "renamed_at": "2026-12-06T06:59:48.173Z",
   "benchmarks": [],
   "sources": []
 }

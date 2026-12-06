@@ -2,118 +2,109 @@
 
 ## Resumen
 
-decima-pii v0.2 (preview) es un modelo de clasificación de tokens (token classification) especializado en detección y redacción de información personal identificable (PII) en texto multilingüe. Lo desarrolla el autor independiente amyrmahdy y se construye mediante fine-tuning sobre el modelo base jhu-clsp/mmBERT-small, una arquitectura ModernBERT de 140,6 millones de parámetros. Resuelve un problema concreto: las herramientas habituales de redacción (Presidio, filtros de privacidad de proveedores) rinden de forma notablemente inferior en árabe, persa, urdu y turco que en inglés, especialmente con dígitos árabe-índicos y persas.
+decima-pii es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en texto. Lo desarrolla amyrmahdy y se construye sobre el modelo base jhu-clsp/mmBERT-small, un encoder de arquitectura ModernBERT multilingüe. Con 140,6 millones de parámetros, resuelve el problema de la redacción automática de datos personales en árabe, persa, urdu, turco e inglés, incluyendo variantes como finglish y arabizi, y números escritos en dígitos árabe-índicos o persas.
 
-El modelo detecta nombres, teléfonos, correos electrónicos, documentos nacionales de identidad, IBAN, números de tarjeta, pasaportes, direcciones, fechas de nacimiento y direcciones IP en árabe, persa, urdu, turco e inglés, además de variantes romanizadas como finglish y arabizi. Su propuesta diferencial es la eficiencia: unos 13 ms por mensaje con 6 hilos en CPU, 148 MB en cuantización int8 y ejecución completamente local, sin que el texto escaneado abandone la máquina.
+El modelo es relevante porque las herramientas existentes tratan estos idiomas como un caso secundario. Según las pruebas del autor, las configuraciones por defecto de Presidio fallan cerca de la mitad de los valores escritos en dígitos persas o árabe-índicos, y el filtro de privacidad de OpenAI obtiene resultados muy inferiores a su nivel en inglés en árabe, persa y turco. decima-pii es pequeño (148 MB en int8), funciona sin conexión y procesa un mensaje en unos 13 ms con seis hilos de CPU, lo que permite desplegarlo localmente sin enviar datos a terceros.
 
-Es relevante ahora porque la mayoría de soluciones de PII asumen inglés o dependen de servicios en la nube, mientras que este modelo cubre idiomas y sistemas de numeración habitualmente postergados, con licencia Apache-2.0 y formatos ONNX y safetensors listos para despliegue en navegador o entornos sin GPU.
+La versión actual es la 0.2.1 (preview), con la misma arquitectura y velocidad que la 0.1 pero mejoras en la mayoría de pruebas externas. Está pensado para integrarse en pipelines de redacción en local, navegador o servidor, y su licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), fine-tuning sobre jhu-clsp/mmBERT-small |
+| Arquitectura | ModernBERT (encoder transformer), basado en jhu-clsp/mmBERT-small |
 | Parametros totales | 140.649.621 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (148 MB); pesos safetensors y ONNX |
-| Idiomas soportados | ar, fa, ur, tr, en, multilingual (incluye variantes finglish y arabizi) |
-| Licencia | Apache-2.0 |
+| Idiomas soportados | ar, fa, ur, tr, en, multilingual (incluye finglish y arabizi) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo ModernBERT, concretamente un fine-tuning de jhu-clsp/mmBERT-small para la tarea de token classification (etiquetado BIO de entidades PII). No es un modelo generativo ni un MoE: es un clasificador secuencial que asigna una etiqueta a cada token, lo que explica su baja latencia y su idoneidad para ejecución en CPU y en navegador mediante ONNX.
+decima-pii es un modelo de clasificación de tokens construido sobre jhu-clsp/mmBERT-small, un encoder de la familia ModernBERT optimizado para multilingüismo. La tarea es etiquetado de secuencias (token classification) para identificar spans de PII: nombres, teléfonos, correos electrónicos, identificadores nacionales, IBAN, números de tarjeta, pasaportes, direcciones, fechas de nacimiento y direcciones IP. El modelo se distribuye también en formato ONNX e int8 para inferencia en CPU y en navegador.
 
-Los detalles exactos del dataset de entrenamiento (número de tokens, composición, uso de RLHF o DPO) no están disponibles en la información proporcionada. La model card sí documenta una metodología de evaluación inusualmente rigurosa: el autor separa conjuntos de test que el modelo no ha visto (MultiGraSCCo, Sitr, arabic-pii-eval, persian-pii-masking-openpii, turkish-privacy-pii-ner, REDACT) y reconoce explícitamente cuándo un conjunto ya se había inspeccionado durante el desarrollo, matizando la interpretación de las métricas. También documenta que la versión 0.2 se entrenó con tres semillas y una regla de selección predefinida antes de ejecutar la evaluación final sobre Sitr.
+El autor no detalla en la model card el volumen de tokens de entrenamiento ni la composición exacta del dataset, aunque sí menciona que añadió texto de entrenamiento con estilo de cartas clínicas tras analizar los errores de una versión anterior (pii1) en el conjunto MultiGraSCCo. No se documenta el uso de RLHF ni DPO; se trata de un modelo supervisado de etiquetado. La innovación destacable es la regla de decodificación `v2.1` (por defecto): un número que sigue a una palabra de teléfono (جوالي, موبايل, شماره موبایلم, cep) y que tiene forma de número real se marca como teléfono cuando el modelo no lo detecta. Según el autor, esta regla elevó el recall en teléfonos de dialecto del Golfo de 0,83 a 0,96 en su propia prueba.
 
 ## Capacidades
 
-- Detección de entidades PII: nombres, teléfonos, correos electrónicos, documentos nacionales de identidad, IBAN, números de tarjeta, pasaportes, direcciones, fechas de nacimiento y direcciones IP.
-- Reconocimiento de dígitos árabe-índicos (٠٥٥…) y persas (۰۹۱۲…), un punto donde las alternativas fallan con frecuencia.
-- Cobertura multilingüe en árabe, persa, urdu, turco e inglés, con soporte de texto romanizado (finglish, arabizi).
-- Redacción y enmascaramiento de datos personales en pipelines de texto.
-- Ejecución local y offline, sin envío de datos a servicios externos.
-- Inferencia en CPU con latencia baja (unos 13 ms por mensaje con 6 hilos).
-- No soporta tool calling, function calling, agentes ni generación de texto: es exclusivamente un clasificador de tokens.
+- Detección de PII en texto: nombres, teléfonos, correos, identificadores nacionales, IBAN, tarjetas, pasaportes, direcciones, fechas de nacimiento e IP.
+- Soporte de dígitos árabe-índicos (٠٥٥…) y persas (۰۹۱۲…) además de dígitos latinos.
+- Cobertura multilingüe: árabe, persa, urdu, turco e inglés, con variantes finglish y arabizi.
+- Etiquetado a nivel de token con spans tipados, adecuado para redacción selectiva.
+- Inferencia en CPU (unos 13 ms por mensaje con 6 hilos) y en navegador mediante ONNX int8.
+- Funcionamiento local-first: no requiere enviar datos a servicios externos.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es un modelo exclusivamente de clasificación.
 
 ## Casos de uso
 
-- Redacción de historiales clínicos: el modelo detecta nombres, teléfonos y fechas de nacimiento en cartas clínicas multilingües, como demuestra su evaluación sobre MultiGraSCCo, lo que permite anonimizar documentación médica antes de compartirla con investigadores.
-- Cumplimiento de protección de datos en atención al cliente: se puede integrar como paso previo al envío de transcripciones de chat a sistemas externos, enmascarando identificadores en árabe, persa o turco que las herramientas basadas en inglés no detectan.
-- Procesamiento local en navegador: gracias a los pesos ONNX int8 (148 MB), puede ejecutarse en el cliente para redactar formularios o mensajes antes de que salgan del dispositivo, un caso de uso de privacidad por diseño.
-- Anonimización de datasets para investigación: filtrado de corpus árabes o persas antes de su publicación, con detección de documentos nacionales de identidad y números de tarjeta que las reglas basadas en formato no cubren.
-- Preprocesado en pipelines de datos para entrenamiento de modelos: eliminación de PII de corpus multilingües antes de usarlos en fine-tuning, reduciendo riesgo legal y de memorización.
-- Enmascaramiento en registros de logs y sistemas de observabilidad: redacción en tiempo real de correos, IP y teléfonos en logs de aplicaciones que operan en mercados de Oriente Medio y Asia Central.
-- Detección de PII en comunicaciones financieras: identificación de IBAN y números de tarjeta en mensajes de soporte o correos, con soporte de dígitos no latinos.
+- Redacción de datos en atención al cliente: el modelo detecta y enmascara teléfonos, correos e identificadores en conversaciones multi-turno en árabe, persa, urdu o turco antes de almacenarlas o enviarlas a un sistema externo, gracias a su inferencia local y rápida.
+- Cumplimiento de privacidad en pipelines de datos: integrado como paso previo al entrenamiento o al análisis, elimina PII de corpus multilingües para cumplir con normativas como el RGPD.
+- Procesamiento de documentos clínicos: redacta nombres, direcciones y fechas de nacimiento en cartas clínicas traducidas, un escenario evaluado en MultiGraSCCo con F1 relajado de 0,910 en las cuatro lenguas.
+- Filtrado en navegador: al distribuirse en ONNX int8 (148 MB), puede ejecutarse en el cliente para redactar formularios o mensajes antes de que salgan del dispositivo.
+- Moderación y anonimización de foros: detecta identificadores nacionales y números de tarjeta en publicaciones de usuarios en árabe y turco para evitar su exposición pública.
+- Preprocesado para sistemas RAG: limpia de PII los documentos indexados antes de construir un índice vectorial, reduciendo el riesgo de filtración en las respuestas.
+- Anonimización de registros de soporte: procesa tickets y correos en lote en CPU, sin GPU, lo que abarata el despliegue en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre conjuntos externos. La puntuación de decima-pii es zero-shot (sin entrenamiento sobre esos conjuntos); la columna "in-domain" corresponde al mejor sistema entrenado específicamente sobre cada conjunto.
+Resultados en MultiGraSCCo (conjunto externo, F1 tipado relajado y permisivo; 1.814 spans de cinco tipos):
 
-| Conjunto | Idioma | decima-pii v0.2 | decima-pii v0.1 | Mejor in-domain |
-|---|---|---:|---:|---|
-| MultiGraSCCo (relaxed typed F1, lenient) | todos | 0.910 | 0.870 | no disponible |
-| MultiGraSCCo | en | 0.957 | 0.957 | no disponible |
-| MultiGraSCCo | ar | 0.913 | 0.843 | no disponible |
-| MultiGraSCCo | fa | 0.849 | 0.805 | no disponible |
-| MultiGraSCCo | tr | 0.928 | 0.889 | no disponible |
-| MultiGraSCCo (recall) | todos | 0.98 | 0.96 | no disponible |
-| Sitr (relaxed typed F1, lenient) | ar | 0.875 | 0.856 | no disponible |
-| Sitr (exact span and type) | ar | 0.767 | 0.763 | no disponible |
-| arabic-pii-eval (exact typed F1) | ar | 0.980 | 0.953 | 0.98–1.00 (reglas), 0.874 (nombres) |
-| persian-pii-masking-openpii (relaxed typed F1) | fa | 0.875 | 0.881 | 0.974 |
-| turkish-privacy-pii-ner (relaxed typed F1) | tr | 0.900 | 0.886 | 0.998 |
-| REDACT (partial micro-F1) | ar / tr / en | 0.53 / 0.51 / 0.50 | 0.51 / no disponible | no disponible |
-
-Comparativa con herramientas alternativas sobre MultiGraSCCo (relaxed typed F1, lenient):
-
-| Sistema | Todos | en | ar | fa | tr | Recall |
+| Modelo | Todos (4) | Inglés | Árabe | Persa | Turco | Recall |
 |---|---:|---:|---:|---:|---:|---:|
-| decima-pii v0.2 | 0.910 | 0.957 | 0.913 | 0.849 | 0.928 | 0.98 |
-| openai/privacy-filter | 0.647 | 0.901 | 0.581 | 0.508 | 0.626 | 0.66 |
-| Presidio (defaults en inglés) | 0.117 | 0.357 | 0.048 | 0.060 | 0.110 | 0.47 |
+| decima-pii v0.2 | 0,910 | 0,957 | 0,913 | 0,849 | 0,928 | 0,98 |
+| decima-pii v0.1 | 0,870 | 0,957 | 0,843 | 0,805 | 0,889 | 0,96 |
+| openai/privacy-filter | 0,647 | 0,901 | 0,581 | 0,508 | 0,626 | 0,66 |
+| Presidio (defaults en inglés) | 0,117 | 0,357 | 0,048 | 0,060 | 0,110 | 0,47 |
 
-En Sitr, de 380 mensajes sin datos personales, 4 fueron marcados erróneamente (frente a 9 en v0.1).
+Con puntuación estricta: v0.2 0,871; v0.1 0,814; privacy filter 0,415; Presidio 0,099.
+
+Resultados en Sitr (conjunto árabe externo, 1.793 mensajes, 8 tipos sin nombres):
+
+| Métrica | v0.2 | v0.1 |
+|---|---:|---:|
+| F1 tipado relajado, permisivo (pre-registrado) | 0,875 | 0,856 |
+| F1 tipado relajado, estricto | 0,796 | 0,782 |
+| Span y tipo exactos | 0,767 | 0,763 |
+| Mensajes sin PII marcados erróneamente | 4 de 380 | 9 de 380 |
+
+Las ganancias en Sitr provienen de identificadores nacionales (0,780 → 0,815), teléfonos (0,892 → 0,922) y tarjetas (0,948 → 0,966); direcciones (0,607 → 0,576) y pasaportes (0,956 → 0,932) empeoraron ligeramente. La model card menciona además resultados en Bayanat Labs arabic-pii-eval, pero el texto proporcionado está truncado y no permite reproducir la cifra completa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; con 148 MB en int8 cabe en CPU y en memoria de navegador.
-- GPU recomendadas: no necesarias. Cualquier GPU consumer (RTX 4090, RTX 3060) acelera la inferencia, pero el diseño apunta a CPU.
-- Cabe en cualquier GPU consumer y en entornos sin GPU; también en dispositivos móviles vía ONNX.
-- Opciones de despliegue: transformers (PyTorch/safetensors), ONNX Runtime (incluido navegador), pipeline token-classification de Hugging Face. Compatible con endpoints de Hugging Face.
-- Latencia: unos 13 ms por mensaje con 6 hilos en CPU. Throughput no disponible en la información proporcionada.
+- VRAM estimada: no requiere GPU para inferencia en int8; el modelo ocupa 148 MB en esa cuantización.
+- GPU recomendadas: no necesarias; cualquier GPU moderna (RTX 4090, A100, H100) puede acelerar el procesado por lotes, pero el diseño está orientado a CPU.
+- Cabe en cualquier equipo de consumo: CPU de portátil, navegador o dispositivos de gama baja.
+- Opciones de despliegue: transformers, ONNX Runtime, ejecución en navegador mediante ONNX int8; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (son herramientas para modelos generativos, no para este encoder).
+- Latencia: aproximadamente 13 ms por mensaje con 6 hilos de CPU. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Enfoque | Licencia |
-|---|---|---|---|---|
-| decima-pii v0.2 | 140,6 M | ar, fa, ur, tr, en | Token classification PII, local-first | Apache-2.0 |
-| openai/privacy-filter | no disponible | multilingüe | Filtro de privacidad | no disponible |
-| Presidio (Microsoft) | basado en reglas + NER | principalmente en | Redacción de PII | MIT |
-| Modelos in-domain por conjunto (Sayar mBERT, Toktay, Bayanat Labs) | variable | fa, tr, ar | NER PII especializado | variable |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| decima-pii v0.2.1 | 140,6 M | no disponible | Token classification multilingüe (ar, fa, ur, tr, en) | Apache 2.0 | Hugging Face, ONNX, int8 |
+| openai/privacy-filter | no disponible | no disponible | Filtro de privacidad, mejor rendimiento en inglés | no disponible | Servicio/API de OpenAI |
+| Presidio (defaults) | no disponible | no disponible | Reglas y NER, configuración por defecto en inglés | MIT (herramienta) | Open source |
 
-decima-pii destaca por cubrir varios idiomas con un único modelo pequeño y ejecutable en local; los sistemas in-domain superan su F1 en sus propios conjuntos, pero no son multilingües ni tan ligeros.
+En MultiGraSCCo, decima-pii supera a openai/privacy-filter en árabe (0,913 frente a 0,581), persa (0,849 frente a 0,508) y turco (0,928 frente a 0,626), y a Presidio en todas las lenguas. Los modelos propios del conjunto MultiGraSCCo obtienen puntuaciones superiores, pero fueron entrenados con ese conjunto y evaluados en todos sus tipos, por lo que no son comparables directamente.
 
 ## Limitaciones y advertencias
 
-- Es una versión preview (v0.2); el autor advierte de que algunas métricas empeoraron respecto a v0.1 (direcciones 0.607 → 0.576, pasaportes 0.956 → 0.932 en Sitr).
-- Las evaluaciones sobre MultiGraSCCo y otros conjuntos se hicieron "después de varias miradas": el propio autor matiza que 0.910 no equivale a una medición totalmente ciega.
-- En conjuntos con sistemas entrenados in-domain, decima-pii queda por debajo (por ejemplo, 0.875 frente a 0.974 en persa, 0.900 frente a 0.998 en turco).
-- En REDACT, con 51 tipos de entidad de los que 41 no cubre, el F1 parcial baja a 0.50–0.53.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí de falsos positivos (4 de 380 mensajes limpios marcados en Sitr).
-- Longitud de contexto no disponible; textos muy largos requerirán troceado.
-- Licencia Apache-2.0 permite uso comercial, pero al ser preview conviene validar sobre datos propios antes de producción.
+- Sesgos conocidos: no documentados explícitamente; el rendimiento varía por lengua y dialecto (peor en persa que en inglés o turco en MultiGraSCCo).
+- Riesgo de falsos positivos: números que parecen teléfonos pero no lo son (números de pedido, series, códigos junto a una palabra de teléfono) siguen siendo un punto débil del modelo.
+- Cobertura desigual: direcciones (0,576 en Sitr) y pasaportes (0,932) empeoraron en v0.2; el conjunto Sitr no incluye nombres, por lo que no dice nada sobre su detección.
+- Evaluación no completamente ciega: el autor ha examinado MultiGraSCCo en varias ocasiones; la versión totalmente ciega (pii1) obtuvo 0,652, muy por debajo del 0,910 actual.
+- Limitaciones de contexto e idioma: no se especifica la longitud máxima de contexto; la cobertura se limita a los idiomas indicados y no se documentan otros.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre exactitud en producción.
+- Es un modelo de etiquetado, no generativo: no debe esperarse razonamiento, generación ni tool calling.
+- La regla de decodificación v2.1 se diseñó tras observar los resultados de las pruebas, por lo que debe tratarse como una corrección y no como una validación limpia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/amyrmahdy/decima-pii
 - Playground en navegador: https://amyrmahdy-decima-playground.static.hf.space/pii.html
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- MultiGraSCCo: https://zenodo.org/records/18847836
-- Sitr (dataset): https://huggingface.co/datasets/mabahboh/sitr-arabic-pii
-- Bayanat Labs arabic-pii-eval: https://huggingface.co/datasets/Bayanat-Labs/arabic-pii-eval
-- Reza Sayar persian-pii-masking-openpii: https://huggingface.co/datasets/Reza2kn/persian-pii-masking-openpii-690k-clean
-- Boran Toktay turkish-privacy-pii-ner: https://huggingface.co/datasets/BTX24/turkish-privacy-pii-ner
-- REDACT benchmark: https://github.com/guneeshvats/REDACT-PII-Benchmark
+- Conjunto MultiGraSCCo: https://zenodo.org/records/18847836
+- Conjunto Sitr: https://huggingface.co/datasets/mabahboh/sitr-arabic-pii
+- Conjunto Bayanat Labs arabic-pii-eval: https://huggingface.co/datasets/Bayanat-Labs/arabic-pii-eval

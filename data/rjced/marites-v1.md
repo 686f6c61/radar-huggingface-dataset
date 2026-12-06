@@ -2,49 +2,49 @@
 
 ## Resumen
 
-MARITES-v1 es un ajuste fino (fine-tuning) del modelo Qwen3-14B, desarrollado por el usuario RJCed y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generación de texto derivado de la versión cuantizada en 4 bits de Qwen3-14B preparada por Unsloth (`unsloth/Qwen3-14B-unsloth-bnb-4bit`), entrenado con las librerías Unsloth y TRL de Hugging Face. La model card es mínima y no documenta el dataset de ajuste, el propósito específico ni los hiperparámetros empleados.
+MARITES-v1 es un adaptador LoRA de ajuste fino (fine-tuning) sobre Qwen3-14B, desarrollado por RJCed, cuyo objetivo es convertir el modelo base en un asistente conversacional con personalidad de "amigo filipino de la Generacion Z": sarcastico, humoristico y expresivo, que alterna tagalo e ingles de forma natural (taglish). No es un modelo independiente: el repositorio contiene unicamente los pesos del adaptador (0,5 GB) y requiere cargarse sobre `unsloth/Qwen3-14B-unsloth-bnb-4bit`, una version del modelo Qwen3-14B cuantizada a 4 bits en formato bitsandbytes NF4.
 
-El modelo hereda la arquitectura y las capacidades del Qwen3-14B original, un transformer denso de 14 mil millones de parámetros con soporte de contexto largo y modo de razonamiento, aunque la información publicada por el autor no confirma qué características del modelo base se preservan tras el ajuste. El repositorio ocupa 0,5 GB, lo que sugiere que los pesos publicados podrían estar en un formato compacto o cuantizado, si bien este dato no se detalla en la documentación.
+El modelo resuelve un nicho muy concreto: la generacion de texto conversacional en taglish con un tono informal y marcadamente filipino, algo que los modelos generalistas no reproducen de forma espontanea. Por su naturaleza de adaptador sobre un modelo de 14 mil millones de parametros, hereda la arquitectura transformer densa y la ventana de contexto de Qwen3-14B, aunque la model card no documenta explicitamente estos datos.
 
-Su relevancia es limitada en el momento de la publicación: no registra descargas ni interacciones, carece de resultados de benchmarks y no incluye documentación sobre el proceso de entrenamiento. Resulta útil como ejemplo de flujo de trabajo de ajuste fino con Unsloth y TRL sobre Qwen3, pero no constituye una opción recomendable para producción sin una evaluación previa por parte del usuario.
+Su relevancia actual es limitada pero ilustrativa: es un ejemplo de personalizacion ligera (QLoRA con r=32 y alpha=32) sobre un modelo abierto con licencia Apache-2.0, publicado con una demo Gradio funcional. Para desarrolladores interesados en adaptar modelos abiertos a registros linguisticos o culturales especificos, el caso muestra el flujo completo: cuantizacion del base, entrenamiento de adaptador, publicacion en Hugging Face y despliegue en un Space.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-14B) |
-| Parametros totales | 14 000 millones (heredados del modelo base; no confirmado en la model card) |
+| Arquitectura | Transformer denso (heredada de Qwen3-14B); adaptador LoRA sobre base cuantizado a 4 bits |
+| Parametros totales | 14 mil millones (modelo base); el adaptador LoRA ocupa 0,5 GB |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (no documentada en la model card; el modelo base Qwen3-14B soporta contexto largo, pero el valor exacto no se especifica) |
-| Tipos de cuantizacion | No disponible (el modelo base de partida está en 4 bits bnb; los pesos publicados no se detallan) |
-| Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (tag de la librería transformers) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-14B) |
+| Tipos de cuantizacion | Base en 4 bits NF4 con doble cuantizacion (bitsandbytes); el adaptador se aplica en bfloat16 |
+| Idiomas soportados | Ingles y filipino/tagalo (taglish); otros idiomas no garantizados |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen3-14B, un transformer denso de 14 mil millones de parámetros desarrollado por Alibaba Qwen. El ajuste fino se realizó sobre la variante `unsloth/Qwen3-14B-unsloth-bnb-4bit`, una versión del modelo base cuantizada en 4 bits con bitsandbytes y optimizada para entrenamiento eficiente con Unsloth. Según la model card, el entrenamiento se ejecutó con Unsloth y la librería TRL de Hugging Face, lo que permitió, según el autor, un entrenamiento "2x más rápido".
+El modelo es un adaptador LoRA de rango 32 y alpha 32 entrenado sobre `unsloth/Qwen3-14B-unsloth-bnb-4bit`, es decir, un Qwen3-14B cuantizado a 4 bits mediante bitsandbytes en formato NF4 con doble cuantizacion. El entrenamiento sigue el esquema QLoRA: los pesos del base permanecen congelados en 4 bits y solo se actualizan las matrices de bajo rango del adaptador. La tarea declarada es generacion de texto causal (`CAUSAL_LM`) y la libreria de publicacion es PEFT.
 
-No se documenta el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni hiperparámetros como la tasa de aprendizaje, el número de épocas o la estrategia de enmascaramiento. Tampoco se especifica si se aplicaron técnicas como LoRA, QLoRA o ajuste completo, aunque el uso de Unsloth y de un modelo base cuantizado en 4 bits apunta a un enfoque de ajuste eficiente en parámetros. No se declara ninguna innovación técnica adicional más allá de la aceleración del entrenamiento proporcionada por las herramientas empleadas.
+La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco documenta innovaciones tecnicas adicionales mas alla del propio ajuste de personalidad. El comportamiento final depende en gran medida del prompt de sistema: la propia model card remite a la variable `SYSTEM_PROMPT` del archivo `app.py` del Space de demostracion para reproducir la persona completa.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada del modelo base Qwen3-14B.
-- Razonamiento y resolución de problemas de complejidad media, sujeto a la preservación de estas capacidades tras el ajuste (no verificado).
-- Generación de código y matemáticas, capacidades propias de la familia Qwen3 (no evaluadas en esta versión).
-- Soporte de tool calling y function calling: no documentado en la model card; se desconoce si se preserva tras el ajuste.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: la model card declara únicamente inglés, aunque el modelo base Qwen3 es multilingüe; el ajuste podría haber reducido el soporte a otros idiomas.
-- Modo de razonamiento (thinking mode): no documentado en esta versión.
+- Generacion de texto conversacional multi-turno en taglish (mezcla natural de filipino e ingles).
+- Reproduccion de un registro informal con sarcasmo, humor y jerga de internet filipina, incluyendo emojis.
+- Respuesta a preguntas academicas, tecnicas y cotidianas manteniendo el tono humoristico.
+- Soporte de plantilla de chat mediante `apply_chat_template` con roles system/user/assistant.
+- Capacidades heredadas del base Qwen3-14B (razonamiento, codigo, matematicas) sujetas a la degradacion que introduce la cuantizacion a 4 bits y el ajuste de personalidad.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentación con ajuste fino: el modelo sirve como referencia para reproducir un pipeline de entrenamiento con Unsloth y TRL sobre Qwen3-14B, útil para desarrolladores que quieran validar su flujo de trabajo antes de aplicarlo a dominios propios.
-- Generación de texto en inglés para prototipos: puede emplearse en entornos de prueba para generar respuestas conversacionales en inglés, siempre que se valide la calidad frente al modelo base.
-- Evaluación comparativa de ajustes: útil como punto de partida para medir el impacto de un fine-tuning sobre Qwen3-14B en tareas concretas, comparando sus salidas con las del modelo original.
-- Investigación sobre degradación de capacidades: permite estudiar cómo un ajuste fino con dataset no documentado afecta a las capacidades originales del modelo base (código, matemáticas, multilingüismo).
-- Base para nuevos ajustes: al estar bajo licencia Apache 2.0, puede servir como punto de partida para ajustes posteriores en dominios específicos, con la cautela de partir de un modelo ya ajustado y cuantizado.
-- Docencia y formación: adecuado como ejemplo práctico en cursos sobre fine-tuning eficiente de modelos de lenguaje con herramientas open source.
+- Chatbot de entretenimiento para audiencia filipina: el adaptador mantiene conversaciones multi-turno en taglish con un tono reconocible para usuarios de Filipinas, adecuado para apps de ocio o comunidades online.
+- Demo interactiva en Hugging Face Spaces: el autor ya publica un Space Gradio que carga el adaptador automaticamente, lo que permite validar el comportamiento sin infraestructura propia.
+- Prototipado de personajes conversacionales: sirve como referencia de como definir una persona mediante prompt de sistema y ajuste LoRA, reutilizable como plantilla para otros registros linguisticos.
+- Investigacion sobre code-switching: util para estudiar como un modelo de 14B maneja la alternancia tagalo-ingles en contextos informales, con un corpus de salida facilmente inspeccionable.
+- Moderacion y analisis de jerga filipina: al generar y reconocer expresiones de internet filipinas, puede apoyar tareas de anotacion o generacion de ejemplos sinteticos para clasificadores de contenido.
+- Educacion informal: responde dudas academicas o tecnicas con un tono cercano, util en entornos de tutoria donde el registro formal reduce la engagement del estudiante.
+- Pruebas de evaluacion de adaptadores PEFT: su tamano reducido (0,5 GB) y su base cuantizada lo hacen comodo para experimentar con pipelines de carga LoRA + bitsandbytes en una sola GPU.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación. Como referencia orientativa del modelo base Qwen3-14B, la inferencia en FP16 requiere aproximadamente 28 GB de VRAM, en 8 bits unos 14-16 GB y en 4 bits unos 8-10 GB; estas cifras corresponden al modelo base y no han sido verificadas para MARITES-v1.
-- GPU recomendadas: no documentadas por el autor. Para el modelo base de 14B se suelen emplear A100, H100 o RTX 4090; no hay confirmación de que MARITES-v1 funcione con estos requisitos.
-- Compatibilidad con GPU de consumo: no confirmada. Si los pesos publicados mantienen la cuantización de 4 bits del modelo base, podría caber en GPU con 12-16 GB de VRAM, pero este extremo no está documentado.
-- Opciones de despliegue: la model card incluye el tag `text-generation-inference` y la librería `transformers`, lo que sugiere compatibilidad con TGI y con el ecosistema de Hugging Face. No se documenta soporte para vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el base de 14B en 4 bits NF4 ocupa aproximadamente 8-9 GB de pesos; sumando el adaptador, el tokenizer y el contexto de activaciones, se recomienda al menos 12 GB de VRAM para secuencias cortas y 16-24 GB para contextos largos.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue con concurrencia; RTX 4090 (24 GB) y RTX 3090 (24 GB) para uso individual comodo; RTX 4080 (16 GB) puede funcionar con cuidado en la longitud de contexto.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas, siempre que se mantenga la carga en 4 bits tal como indica la model card.
+- Opciones de despliegue: transformers + peft + bitsandbytes (flujo documentado por el autor), text-generation-inference (etiqueta declarada en el repo), y potencialmente vLLM con soporte de adaptadores LoRA; llama.cpp y Ollama requeririan conversion del adaptador a GGUF, no documentada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MARITES-v1 | 14B (heredados) | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Ajuste fino sin documentación de dataset ni benchmarks |
-| Qwen3-14B (modelo base) | 14B | No disponible en esta ficha | Apache 2.0 | Hugging Face, ampliamente utilizado | Modelo original con documentación completa y benchmarks publicados por el desarrollador |
-| unsloth/Qwen3-14B-unsloth-bnb-4bit | 14B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Variante cuantizada en 4 bits para entrenamiento eficiente, base de MARITES-v1 |
-| Alternativas de 14B open source (p. ej. Mistral o Llama de tamaño similar) | ~13-14B | Variable según modelo | Variable (Apache 2.0 o licencias comunitarias) | Hugging Face | No se dispone de datos comparativos de rendimiento para MARITES-v1 |
+| MARITES-v1 | 14B (base) + adaptador LoRA | No disponible | Chat taglish con personalidad Gen Z filipina | Apache-2.0 | Hugging Face + Space |
+| Qwen3-14B (base) | 14B | No disponible en esta ficha | Modelo generalista multilingue | Apache-2.0 | Hugging Face |
+| Adaptadores conversacionales de nicho (genericos) | Variable | Variable | Personalidad o idioma especifico | Variable | Hugging Face |
 
-No se dispone de datos de rendimiento de MARITES-v1 que permitan una comparación cuantitativa con alternativas; la comparativa se limita a parámetros, licencia y disponibilidad.
+La comparacion cuantitativa con alternativas no es posible: no hay benchmarks publicados para MARITES-v1 ni datos de rendimiento en la informacion proporcionada. Frente al Qwen3-14B original, MARITES-v1 sacrifica generalidad y precision potencial a cambio de un registro linguistico muy especifico.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre el dataset de entrenamiento, lo que impide evaluar sesgos, calidad y adecuación a dominios concretos.
-- Riesgo elevado de alucinación y de degradación de capacidades respecto al modelo base, al no haberse publicado evaluaciones.
-- El ajuste se realizó sobre una versión cuantizada en 4 bits, lo que puede introducir pérdida de precisión adicional respecto al modelo original en FP16.
-- Idiomas: la model card declara únicamente inglés; el uso en castellano u otros idiomas no está garantizado y podría producir resultados deficientes.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe asumir la responsabilidad de validar el modelo, ya que el autor no ofrece garantías ni documentación técnica.
-- Sin descargas ni interacciones en Hugging Face: no hay evidencia de uso en producción ni de validación por parte de la comunidad.
-- No se documenta soporte de tool calling, agentes ni modo de razonamiento; no debe asumirse que estas capacidades del modelo base se conservan.
-- El repositorio ocupa 0,5 GB, un tamaño inferior al esperado para pesos completos de un modelo de 14B; conviene verificar el contenido real del repositorio antes de su uso.
+- Riesgo de alucinacion: la propia model card advierte de que el modelo puede ser inexacto o inventar datos; no debe usarse como fuente de verdad.
+- Sesgos: el ajuste esta orientado a una persona concreta (Gen Z filipina, humor sarcastico), lo que puede producir respuestas inapropiadas en contextos formales o profesionales.
+- Limitacion idiomatica: funciona bien en taglish e ingles; en otros idiomas puede degradarse o salir del personaje.
+- No es un modelo independiente: requiere obligatoriamente el base `unsloth/Qwen3-14B-unsloth-bnb-4bit`; cargarlo de otra forma puede dar resultados incorrectos.
+- Dependencia del prompt de sistema: la persona completa solo se reproduce con el `SYSTEM_PROMPT` del Space de demostracion; sin el, el comportamiento cambia.
+- No apto para consejo medico, legal o financiero, segun la propia model card.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el autor no ofrece garantias ni soporte; el modelo tiene 90 descargas y 1 like, lo que indica una validacion comunitaria minima.
+- La cuantizacion a 4 bits del base puede reducir la calidad respecto al Qwen3-14B en precision completa, especialmente en tareas de razonamiento y codigo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RJCed/MARITES-v1
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3-14B-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Librería TRL de Hugging Face: https://github.com/huggingface/trl
+- Repositorio del adaptador: https://huggingface.co/RJCed/MARITES-v1
+- Demo Gradio: https://huggingface.co/spaces/RJCed/MARITES-v1-chat
+- Modelo base: https://huggingface.co/unsloth/Qwen3-14B-unsloth-bnb-4bit
+- Perfil del autor: https://huggingface.co/RJCed

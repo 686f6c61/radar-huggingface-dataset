@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`gpt2-manim-codegen` es un ajuste fino (fine-tuning) del modelo GPT-2 de OpenAI, publicado por el usuario Rachitvig en Hugging Face. El modelo tiene 124.439.808 parametros (la configuracion estandar de GPT-2, tambien conocida como GPT-2 124M o "small"), por lo que se trata de un transformer decoder-only de pequeno tamano orientado a la generacion de codigo, presumiblemente para la libreria de animacion matematica Manim, a juzgar por su nombre.
+gpt2-manim-codegen es un ajuste fino experimental del modelo GPT-2 de 124 millones de parámetros, desarrollado por el usuario Rachitvig, orientado a la generación de código Python para animaciones con Manim Community Edition. El modelo parte de la arquitectura transformer decoder-only clásica de GPT-2 y se ha entrenado sobre un conjunto de datos derivado de Edoh/manim_python, con tan solo 539 ejemplos de entrenamiento, 60 de validación y 51 de test.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT, sin descripcion, sin datos de entrenamiento, sin ejemplos de uso ni resultados de evaluacion. Esto limita enormemente la informacion verificable sobre el modelo. Los metadatos de Hugging Face confirman el formato safetensors, la licencia MIT y la region de disponibilidad (US), pero no indican pipeline, idiomas soportados ni conjunto de datos de entrenamiento.
+El problema que aborda es muy específico: asistir en la escritura de escenas Manim básicas, una tarea de nicho dentro de la generación de código donde los modelos generalistas suelen producir APIs incorrectas o mezclar versiones de Manim. Al estar ajustado sobre ejemplos reales de Manim, el modelo aprende patrones sintácticos concretos de esta librería, aunque su tamaño reducido y el escaso volumen de datos limitan seriamente su fiabilidad.
 
-Su relevancia actual es limitada: se trata de un experimento de fine-tuning de un modelo base de 2019 sobre un dominio muy especifico (generacion de codigo Manim), con cero descargas y cero likes en el momento de la consulta. Resulta util unicamente como referencia para quien quiera reproducir o evaluar un ajuste fino pequeno sobre GPT-2 para dominios de codigo especializado, no como modelo de produccion general.
+Es relevante únicamente como experimento docente o como punto de partida para futuros ajustes, no como herramienta de producción. El autor lo etiqueta explícitamente como "Experimental Version 1" y advierte de que los resultados no están listos para producción. El repositorio ocupa 20,9 GB, un tamaño desproporcionado para los 124 millones de parámetros del modelo, lo que sugiere la presencia de checkpoints de entrenamiento u otros artefactos además de los pesos finales.
 
 ## Especificaciones tecnicas
 
@@ -14,73 +14,79 @@ Su relevancia actual es limitada: se trata de un experimento de fine-tuning de u
 |---|---|
 | Arquitectura | Transformer decoder-only (GPT-2) |
 | Parametros totales | 124.439.808 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (GPT-2 estandar: 1024 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (GPT-2 base: 1024 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, cuantificable a FP16, INT8, GGUF) |
+| Idiomas soportados | no disponible (presumiblemente ingles, sin confirmar) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a GPT-2 en su variante de 124 millones de parametros: un transformer decoder-only con atencion causal, 12 capas, 12 cabezas de atencion y dimension de embedding de 768 (configuracion estandar de GPT-2, no verificada de forma explicita en la model card). El modelo se distribuye en formato safetensors con un tamano de repositorio de 3,0 GB, lo que sugiere pesos en precision completa o mixta junto con posibles checkpoints del optimizador.
+El modelo es un ajuste fino completo (no LoRA ni adaptadores) de GPT-2 de 124M, un transformer decoder-only con atención causal multi-cabeza, 12 capas, dimensión oculta de 768 y 12 cabezas de atención. No incorpora innovaciones arquitectónicas: es la arquitectura GPT-2 original de 2019. El contexto máximo heredado es de 1024 tokens, aunque la model card no lo confirma explícitamente.
 
-No se dispone de informacion sobre el proceso de entrenamiento: ni el numero de tokens, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. El nombre del modelo indica que el ajuste fino se realizo sobre codigo de Manim, la libreria de Python para generar animaciones matematicas programaticamente, pero no hay documentacion que lo confirme ni que detalle el corpus utilizado.
+El entrenamiento se realizó durante 6 épocas sobre 539 ejemplos del dataset Edoh/manim_python, con 60 ejemplos de validación y 51 de test. Las pérdidas reportadas son 0,0998 en entrenamiento, 0,2111 en validación y 0,2111 en test. La brecha entre pérdida de entrenamiento y validación (aproximadamente el doble) indica un sobreajuste moderado, esperable con un corpus tan pequeño. No se menciona uso de RLHF, DPO ni ninguna fase de alineación; tampoco se detalla la composición exacta del dataset ni el número de tokens vistos. No hay información sobre tokenizador específico, aunque al derivar de GPT-2 se asume el tokenizador BPE original.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, heredada del modelo base GPT-2.
-- Generacion de codigo Python presumiblemente orientado a Manim (por el nombre del modelo), aunque no hay ejemplos ni validacion publicada.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de capacidades de agente ni razonamiento multi-paso.
-- Capacidades multilingues no documentadas; GPT-2 base esta entrenado principalmente en ingles.
-- No dispone de modo thinking, vision, audio ni capacidades multimodales.
+- Generación de código Python para escenas Manim: formas geométricas básicas (círculos, cuadrados, líneas, polígonos).
+- Definición de colores y propiedades de objetos (relleno, trazo, opacidad).
+- Animaciones simples y movimiento de objetos (traslaciones, transformaciones básicas).
+- Generación de escenas Manim completas de complejidad baja (clase Scene con método construct).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no confirmadas; probablemente limitado a inglés por el corpus de entrenamiento.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- **Prototipado de animaciones Manim**: generar esqueletos de escenas Manim a partir de una descripcion textual, utiles como punto de partida que el desarrollador revisa y corrige manualmente. Adecuado por su especializacion declarada en el dominio, aunque sin garantia de correccion.
-- **Investigacion sobre ajuste fino de modelos pequenos**: servir como caso de estudio de fine-tuning de GPT-2 sobre un dominio de codigo concreto, comparando con el modelo base en tareas de generacion de codigo.
-- **Generacion de codigo asistida en entornos educativos**: ayudar a estudiantes a aprender Manim sugiriendo fragmentos de codigo, siempre con supervision docente dada la alta probabilidad de errores.
-- **Autocompletado en editores para scripts Manim**: integrarse en un plugin de editor para sugerir lineas o bloques de animacion, con contexto limitado a la ventana de GPT-2.
-- **Generacion de ejemplos sinteticos de codigo**: producir variaciones de scripts Manim para ampliar datasets de entrenamiento o pruebas de herramientas de analisis estatico.
-- **Evaluacion de tecnicas de cuantizacion y despliegue**: al ser un modelo pequeno, permite probar pipelines de inferencia (llama.cpp, transformers) en hardware modesto antes de escalar a modelos mayores.
+- Prototipado rápido de escenas Manim en entornos docentes: el modelo puede generar un esqueleto de escena con una figura geométrica y una animación simple, que el estudiante revisa y corrige, reduciendo el tiempo de arranque con la API de Manim.
+- Generación de ejemplos didácticos en tutoriales de programación gráfica: útil para producir fragmentos de código de muestra que luego se validan manualmente antes de publicarlos.
+- Asistente de autocompletado en editores para usuarios noveles de Manim: integrado como modelo local pequeño (124M), puede sugerir líneas de código mientras se escribe una escena, con revisión humana obligatoria.
+- Pruebas de concepto de ajuste fino en dominios específicos: sirve como caso de estudio reproducible para investigadores que quieran evaluar el efecto de un corpus pequeño (539 ejemplos) sobre un modelo base GPT-2.
+- Generación de variaciones de animaciones básicas: a partir de una escena existente, el modelo puede proponer cambios de color, posición o tipo de figura, siempre con validación sintáctica posterior.
+- Material de evaluación para pipelines de verificación de código: al producir código potencialmente inválido, es útil como generador de casos de prueba para herramientas de análisis estático o de ejecución sandbox de Manim.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdidas de entrenamiento, validación y test (0,0998, 0,2111 y 0,2111 respectivamente), que no son comparables con métricas estándar como MMLU, HumanEval o GSM8K. Tampoco se ha evaluado la corrección sintáctica del código generado ni su tasa de renderizado exitoso en Manim, tareas que el autor lista como trabajo futuro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,5 GB solo para pesos; en fp16, unos 0,25 GB.
-- Cabe holgadamente en cualquier GPU consumer, incluida una GTX 1050 Ti o una RTX 3050 con 4 GB de VRAM.
-- Tambien puede ejecutarse en CPU con latencia aceptable para generacion de texto corto.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Opciones de despliegue: transformers (Hugging Face), llama.cpp (previa conversion a GGUF), Ollama (previa conversion), vLLM (compatible aunque poco eficiente para este tamano).
-- Latencia y throughput estimados: no disponibles; en una GPU consumer se espera generacion de decenas de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 (124M parámetros × 4 bytes), unos 0,25 GB en FP16 y menos de 0,15 GB en cuantización INT8.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; una RTX 3060, RTX 4060 o incluso una GTX 1650 son suficientes. Para lotes grandes, una A100 o H100 resultan sobredimensionadas para este modelo.
+- Cabe holgadamente en GPU consumer, incluidas GPUs integradas con suficiente memoria compartida; también puede ejecutarse en CPU con latencia aceptable.
+- Opciones de despliegue: transformers con PyTorch, llama.cpp (previa conversión a GGUF), Ollama (previa conversión), Text Generation Inference (TGI) y vLLM son viables, aunque para 124M el despliegue más sencillo es transformers en local.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera una latencia de milisegundos por token en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gpt2-manim-codegen | 124,4 M | no disponible (GPT-2: 1024) | MIT | Hugging Face | Fine-tuning sobre Manim, sin documentacion |
-| GPT-2 (OpenAI) | 124 M | 1024 | MIT | Hugging Face, OpenAI | Modelo base generalista, sin especializacion en codigo |
-| CodeGPT-small (Microsoft) | 124 M | 1024 | MIT | Hugging Face | Fine-tuning de GPT-2 sobre code en Python/Java |
-| StarCoder2-3B | 3 B | 16 384 | BigCode OpenRAIL-M | Hugging Face | Modelo de codigo mucho mayor, mejor rendimiento general |
+| gpt2-manim-codegen | 124M | no disponible (base: 1024) | Código Manim | MIT | Hugging Face |
+| GPT-2 base (OpenAI) | 124M | 1024 | Texto general | MIT | Hugging Face |
+| CodeGPT-small (Microsoft) | 124M | 1024 | Código Python | MIT | Hugging Face |
+| StarCoder2-3B | 3B | 16 384 | Código multilingüe | BigCode OpenRAIL-M | Hugging Face |
 
-La comparativa se basa en caracteristicas publicas de los modelos citados; no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+Frente a GPT-2 base, este modelo sacrifica generalidad a cambio de una ligera especialización en Manim, aunque sin evaluaciones que cuantifiquen la mejora. Frente a CodeGPT-small, carece de un corpus amplio de Python y de evaluaciones en HumanEval. Frente a StarCoder2-3B, es dos órdenes de magnitud menor y no soporta contexto largo ni tool calling, pero su licencia MIT es más permisiva y su huella de hardware es mínima.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, evaluacion ni uso previsto, lo que impide validar su calidad.
-- Riesgo elevado de alucinacion y de generar codigo Manim sintacticamente valido pero semanticamente incorrecto.
-- Ventana de contexto presumiblemente limitada a 1024 tokens (caracteristica de GPT-2), insuficiente para archivos de codigo extensos.
-- Sesgos heredados del corpus de entrenamiento de GPT-2, no documentados ni mitigados.
-- Idiomas no documentados; probablemente sesgado hacia ingles.
-- Licencia MIT permite uso comercial, pero la ausencia de documentacion sobre el dataset de entrenamiento impide descartar problemas de procedencia de datos.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso real ni de validacion por la comunidad.
-- No apto para produccion sin una evaluacion exhaustiva previa.
+- Sobreajuste probable: la pérdida de validación duplica la de entrenamiento, con solo 539 ejemplos y 6 épocas.
+- Puede omitir transformaciones solicitadas por el usuario, según reconoce el autor.
+- Puede generar sintaxis Python inválida; el código debe revisarse y probarse antes de ejecutarse.
+- Las animaciones complejas y las escenas con múltiples objetos son poco fiables.
+- El autor declara explícitamente que los resultados no están listos para producción.
+- No se han evaluado sesgos; al derivar de GPT-2, puede heredar sesgos presentes en su corpus original, aunque el ajuste fino sobre código probablemente los diluya.
+- Riesgo de alucinación de APIs de Manim: puede inventar métodos o parámetros que no existen en Manim Community Edition.
+- Idiomas soportados no confirmados; el corpus de entrenamiento parece estar en inglés.
+- Licencia MIT: permite uso comercial, pero al derivar de GPT-2 conviene verificar la compatibilidad de licencias en la cadena de derivación.
+- El tamaño del repositorio (20,9 GB) es desproporcionado para el modelo; probablemente incluye checkpoints intermedios, lo que complica su descarga y almacenamiento.
 
 ## Enlaces
 
-- [Hugging Face: Rachitvig/gpt2-manim-codegen](https://huggingface.co/Rachitvig/gpt2-manim-codegen)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/Rachitvig/gpt2-manim-codegen
+- Dataset de entrenamiento: https://huggingface.co/datasets/Edoh/manim_python
+- Manim Community Edition: https://www.manim.community/
+- Repositorio de Manim: https://github.com/ManimCommunity/manim
+- GPT-2 original (OpenAI): https://huggingface.co/openai-community/gpt2

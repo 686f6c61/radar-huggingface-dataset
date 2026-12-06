@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eBay Germany | eBay Community",
-      "url": "https://community.ebay.de/",
-      "snippet": "Willkommen in der eBay Community. Wir freuen uns, dass du hier bist. Antworten, Gespräche und eBay-Mentoren warten auf dich!"
-    },
-    {
-      "title": "Explore AI Images & Videos · KiKori",
-      "url": "https://kikori.ai/",
-      "snippet": "Explore a live gallery of AI-generated images and videos from the KiKori community. Get inspired, then recreate any creation with a single click."
-    },
-    {
-      "title": "Podcast | eBay Germany",
-      "url": "https://community.ebay.de/forum/podcast-43/",
-      "snippet": "May 6, 2026 · The eBay podcast with tips, trends, and exciting stories from retail."
-    },
-    {
-      "title": "Search AI Creations · KiKori",
-      "url": "https://kikori.ai/search",
-      "snippet": "Turn a prompt into studio-quality images, videos, voiceovers, and avatars — powered by the latest AI models."
-    },
-    {
-      "title": "Community Help & Dialogue | eBay Germany",
-      "url": "https://community.ebay.de/forum/community-hilfe-dialog-8/",
-      "snippet": "May 6, 2026 · The eBay Community gives eBay sellers and their buyers the opportunity to connect with one another. eBay …"
-    }
-  ]
+  "sources": []
 }

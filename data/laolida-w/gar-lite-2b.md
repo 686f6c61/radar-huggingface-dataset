@@ -2,89 +2,99 @@
 
 ## Resumen
 
-GAR-Lite-2B es un modelo multimodal de tipo image-text-to-text desarrollado por el autor `laolida-w` (vinculado al proyecto *Grasp Any Region v2* del MSALab de la Universidad de Pekín, segun la project page enlazada en la model card). Se trata de un checkpoint derivado de Qwen3.5-2B, sin modificaciones en la arquitectura nativa (`Qwen3_5ForConditionalGeneration`), especializado en comprensión de regiones concretas de una imagen ("grasp any region"): dada una imagen y una o varias cajas delimitadoras (bounding boxes), el modelo genera descripciones o respuestas centradas en esa región.
+GAR-Lite-2B es un modelo multimodal de tipo image-text-to-text especializado en comprensión de regiones ("grasp any region"), desarrollado por el autor laolida-w en el marco del trabajo *Grasp Any Region v2: Generalist Multimodal Region Experts at Scale*, con página de proyecto alojada en msalab-pku.github.io. Se trata de un destilado del modelo mayor GAR-v2 mediante destilación on-policy de dos etapas con doble profesor (dual-teacher OPD), lo que permite trasladar capacidades de razonamiento regional a un modelo compacto.
 
-El modelo resuelve el problema de la comprensión granular de imágenes: en lugar de describir la escena completa, permite apuntar a una región específica y obtener una descripción detallada o una respuesta conversacional sobre ella. Su interés actual radica en que ofrece esta capacidad con solo 2.721.801.024 parámetros (unos 2,7 mil millones), lo que lo hace apto para despliegue en hardware modesto, y en que se distribuye con licencia Apache 2.0 y funciona con Transformers y vLLM estándar sin código personalizado.
+Arquitectura y tamano: el checkpoint es un Qwen3.5-2B nativo sin modificar (`Qwen3_5ForConditionalGeneration`), con 2.721.801.024 parámetros totales según los pesos en safetensors y un repositorio de 5,5 GB. Al mantener la arquitectura original de Qwen3.5, el modelo se carga con Transformers estándar sin código personalizado y es compatible con vLLM sin plugins adicionales.
 
-La model card indica que se obtuvo mediante destilación on-policy de dos etapas con doble profesor (dual-teacher OPD) a partir de GAR-v2, lo que sugiere que hereda capacidades de un modelo mayor de la misma familia. No se especifican en la información disponible la longitud de contexto, los idiomas soportados ni resultados de benchmarks.
+Su relevancia actual radica en que ofrece comprensión de regiones (VQA regional, captioning regional, detección de cambios y evaluación de alucinaciones localizadas) en un tamano de 2B, con licencia Apache 2.0, lo que facilita su despliegue en entornos con recursos limitados frente a alternativas de mayor tamano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal nativo Qwen3.5-2B (`Qwen3_5ForConditionalGeneration`) |
-| Parámetros totales | 2.721.801.024 (~2,7 B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal nativo Qwen3.5-2B (`Qwen3_5ForConditionalGeneration`), destilado de GAR-v2 |
+| Parametros totales | 2.721.801.024 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; se asume bfloat16 por el ejemplo de la model card) |
+| Tipos de cuantizacion | no disponible (el ejemplo oficial usa bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura nativa de Qwen3.5-2B (`Qwen3_5ForConditionalGeneration`), un transformer multimodal sin modificaciones estructurales, según indica la model card. La innovación no reside en la arquitectura sino en el proceso de entrenamiento: destilación on-policy (OPD) en dos etapas con dos profesores, a partir del modelo GAR-v2 del proyecto *Grasp Any Region v2*. Este esquema busca transferir a un modelo pequeño de 2,7 B las capacidades de comprensión de regiones de un modelo mayor.
+El modelo parte de la arquitectura nativa Qwen3.5-2B sin modificaciones, es decir, un transformer multimodal con torre visual y modelo de lenguaje integrados bajo la clase `Qwen3_5ForConditionalGeneration`. Sobre esta base, el entrenamiento consiste en una destilacion on-policy de dos etapas con dos profesores (dual-teacher OPD) a partir del modelo GAR-v2, cuyo objetivo es transferir las capacidades de comprension regional del profesor a un alumno compacto.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se especifican innovaciones de decodificación (decodificación especulativa, atención lineal, etc.). Lo que sí se indica es que el checkpoint es compatible con Transformers estándar (`AutoModelForImageTextToText`, `AutoProcessor`) y con vLLM sin plugin personalizado, usando `enable_thinking=False`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. La innovacion tecnica destacable es el esquema de destilacion on-policy con doble profesor aplicado a tareas de region understanding, que permite que un modelo de 2B conserve gran parte del rendimiento del profesor en benchmarks regionales, con una perdida limitada en capacidades generales (segun la model card, -1,7 puntos en el promedio de 11 benchmarks generales).
 
 ## Capacidades
 
-- Comprensión de regiones de imagen: acepta una imagen y una o varias bounding boxes y genera contenido centrado en esa región (modo `detailed_caption` en el CLI de ejemplo).
-- Generación de texto conversacional multimodal (pipeline `image-text-to-text`).
-- Descripción detallada de regiones ("grasp any region"), que es la capacidad central del proyecto GAR-v2.
-- Integración con tooling estándar: Transformers y vLLM nativos, sin código personalizado.
-- Modo thinking desactivable (`enable_thinking=False` en vLLM), lo que sugiere soporte de un modo de razonamiento heredado de Qwen3.5.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto e image-text-to-text conversacional.
+- Comprension de regiones a partir de coordenadas de bounding box: VQA regional (GAR-VQA) y captioning regional detallado (GAR-Cap).
+- Deteccion de cambios localizados (DLC-Bench) y evaluacion de alucinaciones localizadas (ParaDLC).
+- Razonamiento regional en tareas tipo Ferret-Bench y MDVP.
+- Soporte de modo thinking desactivable (`enable_thinking=False`), compatible con vLLM nativo.
+- Integracion con Transformers estandar y con la CLI de inferencia incluida (`inference/lite_inference.py`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Descripción detallada de regiones en imágenes: dado un bounding box (por ejemplo, `[[738,669,814,712]]` como en el ejemplo de la model card), el modelo genera una caption detallada de ese objeto o zona, útil en anotación automática de datasets.
-- Etiquetado y enriquecimiento de datasets de visión: generación de descripciones por región para construir corpus de image-text-to-text con granularidad fina, aprovechando el modo `detailed_caption`.
-- Asistentes de accesibilidad: descripción de zonas concretas de una imagen que el usuario señale, en lugar de una descripción global de la escena.
-- Inspección visual en control de calidad industrial: apuntar a una región de una foto de producto o pieza y obtener una descripción textual de su estado, con despliegue en GPU de consumo por su tamaño de 2,7 B.
-- Análisis documental: seleccionar una región de un escaneo (firma, sello, campo de formulario) y obtener una descripción de su contenido.
-- Prototipado e investigación en comprensión regional: servir como modelo pequeño de referencia para comparar con modelos mayores de la familia GAR-v2 en experimentos académicos, con licencia Apache 2.0.
-- Despliegue en entornos con recursos limitados: al ser compatible con vLLM estándar y Transformers, puede servirse como endpoint de inferencia multimodal sin infraestructura especializada.
+- Anotacion asistida de datasets visuales: dado un bounding box, el modelo genera descripciones detalladas de la region (modo `detailed_caption`), lo que permite preetiquetar imagenes para entrenamiento de detectores y modelos de vision.
+- Auditoria de accesibilidad en interfaces: analizar regiones concretas de capturas de pantalla (botones, etiquetas, iconos) y responder preguntas sobre su contenido para validar el cumplimiento de guias de accesibilidad.
+- Control de calidad en documentos escaneados: consultar regiones especificas (sellos, firmas, tablas) y verificar su contenido sin procesar la imagen completa, reduciendo el coste computacional.
+- Monitorizacion de cambios en imagenes satelitales o industriales: usar DLC-Bench como referencia para detectar cambios localizados entre dos capturas de la misma region.
+- Deteccion de alucinaciones en pipelines multimodales: emplear las capacidades evaluadas en ParaDLC para comprobar si las afirmaciones del modelo sobre una region concreta estan respaldadas por la imagen.
+- Asistencia en inspeccion visual de producto: preguntas regionales sobre defectos o etiquetas en fotografias de fabricacion, con despliegue en vLLM para atender peticiones concurrentes.
+- Prototipado rapido en entornos con GPU de consumo: al ser un modelo de 2B en bfloat16, cabe en GPUs de gama alta de consumo y permite iterar sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card:
+
+| Benchmark | GAR-Lite-2B |
+|---|---|
+| GAR-VQA | 67,7 |
+| GAR-Cap | 70,6 |
+| DLC-Bench | 61,7 |
+| ParaDLC | 58,5 |
+| Ferret-Bench | 42,5 |
+| MDVP Macro | 110,1 |
+| 11-General Avg. (Δ Base) | 73,0 (−1,7) |
+
+No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 5,5 GB solo para pesos (tamaño del repo: 5,5 GB para 2,72 B de parámetros), más overhead de activaciones y caché KV; en la práctica, alrededor de 6-8 GB en bf16 según longitud de contexto y lote.
-- Cuantización: no se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ) en la información disponible.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM en bf16; tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 son suficientes. Cabe en GPU de consumo.
-- Opciones de despliegue: Transformers (`AutoModelForImageTextToText` + `AutoProcessor`), vLLM nativo (sin plugin, con `enable_thinking=False`) y el CLI incluido `inference/lite_inference.py`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 5,5 GB solo para pesos, mas memoria para activaciones y cache KV; en la practica se recomienda reservar entre 8 y 12 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegues concurrentes; RTX 4090 y RTX 3090 para inferencia individual en bfloat16.
+- GPU de consumo: cabe en GPUs con 12 GB o mas de VRAM en bfloat16; en cuantizaciones de 8 o 4 bits (no documentadas oficialmente) cabria en GPUs de 8 GB.
+- Opciones de despliegue: Transformers estandar (`AutoModelForImageTextToText`), vLLM nativo sin plugin (`enable_thinking=False`) y la CLI incluida `inference/lite_inference.py`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas (contexto, idiomas) de este modelo ni de alternativas comparables en la información proporcionada, por lo que la comparación cuantitativa no está disponible. Como referencia cualitativa, se puede situar frente a:
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo comparte arquitectura con Qwen3.5-2B, del que es un destilado especializado; la model card no incluye comparaciones con alternativas de la misma categoria.
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| GAR-Lite-2B | ~2,7 B | no disponible | Apache 2.0 | Comprensión de regiones (destilado de GAR-v2) |
-| Qwen3.5-2B (base) | ~2 B (no confirmado) | no disponible | no disponible | Multimodal generalista |
-| GAR-v2 (profesor) | no disponible | no disponible | no disponible | Comprensión de regiones a mayor escala |
-
-Los datos de la fila de Qwen3.5-2B y GAR-v2 no están confirmados en la información disponible y deben verificarse en sus respectivas model cards.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GAR-Lite-2B | 2.721.801.024 | no disponible | Region understanding multimodal | Apache 2.0 | Hugging Face |
+| Qwen3.5-2B (base) | no disponible | no disponible | Multimodal generalista | no disponible | no disponible |
+| GAR-v2 (profesor) | no disponible | no disponible | Region understanding multimodal | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo con 0 descargas y 0 likes en Hugging Face en el momento de la consulta: sin validación comunitaria ni evidencia de uso en producción.
-- No se han publicado benchmarks; el rendimiento real en comprensión regional es desconocido.
-- No se especifican idiomas soportados; no se puede asumir un buen rendimiento en castellano sin evaluación previa.
-- No se documenta la longitud de contexto, lo que impide planificar casos de uso con imágenes múltiples o conversaciones largas.
-- Al ser un modelo destilado, puede heredar sesgos y errores del profesor (GAR-v2) y del modelo base (Qwen3.5-2B); riesgo de alucinación en descripciones de regiones poco definidas o de baja resolución.
-- Dependencia de la calidad de las bounding boxes de entrada: cajas mal ajustadas producirán descripciones inexactas.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones de los modelos base y del profesor de los que deriva.
-- El modo thinking debe desactivarse (`enable_thinking=False`) en vLLM según la model card; no se detalla el comportamiento si se deja activo.
+- El modelo es un destilado de 2B: la model card reporta una perdida de 1,7 puntos en el promedio de 11 benchmarks generales respecto a la base, por lo que las capacidades generales pueden degradarse ligeramente.
+- Riesgo de alucinacion en descripciones regionales: el propio benchmark ParaDLC evalua este fenomeno, lo que indica que el modelo puede generar afirmaciones no respaldadas por la imagen.
+- No se documentan sesgos conocidos, cobertura idiomatica ni longitud de contexto; conviene validar el comportamiento en el dominio de produccion antes de desplegarlo.
+- La licencia Apache 2.0 permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento ni sobre el modelo profesor.
+- No se documentan cuantizaciones oficiales; el uso de GGUF o formatos de 4 bits requeriria conversion y validacion propias.
+- La fecha de creacion del repositorio (2026) y el identificador arXiv deben verificarse en la fuente original antes de citarlos en publicaciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/laolida-w/GAR-Lite-2B
-- Project page (Grasp Any Region v2): https://msalab-pku.github.io/projects/Grasp-Any-Region-v2/
-- Colección en Hugging Face: https://huggingface.co/collections/laolida-w/grasp-any-region-v2-6b002a71be1352a0fb2ccbd4
+- Pagina del proyecto: https://msalab-pku.github.io/projects/Grasp-Any-Region-v2/
+- Paper: https://arxiv.org/abs/2612.03255
+- Coleccion: https://huggingface.co/collections/laolida-w/grasp-any-region-v2-6b002a71be1352a0fb2ccbd4

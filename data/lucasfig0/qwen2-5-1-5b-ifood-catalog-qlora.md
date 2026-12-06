@@ -2,104 +2,103 @@
 
 ## Resumen
 
-El modelo `LucasFig0/qwen2.5-1.5b-ifood-catalog-qlora` es un adaptador QLoRA de tipo PEFT publicado por el usuario LucasFig0 sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`. Su propósito es la extracción y normalización estructurada de información de catálogos de productos de delivery y comercio minorista brasileño (contexto iFood), transformando descripciones libres de SKUs en JSON con campos normalizados como categoría, proteína/base principal, tamaño de porción, etiquetas dietéticas, componentes y sinónimos de búsqueda.
+El modelo `LucasFig0/qwen2.5-1.5b-ifood-catalog-qlora` es un adaptador QLoRA publicado por el desarrollador LucasFig0 sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`. Su proposito es transformar descripciones libres de productos de alimentacion y delivery del mercado brasileno en campos estructurados de catalogo: categoria, proteina o base principal, tamano de racion, etiquetas dieteticas, componentes y sinonimos de busqueda. El adaptador se entrena sobre un conjunto de 1.150 SKUs reales del dataset `LucasFig0/brazilian-delivery-catalog-sft`.
 
-El adaptador se entrenó con 1.150 SKUs reales del dataset `LucasFig0/brazilian-delivery-catalog-sft`, empleando cuantización 4-bit NF4 con rango LoRA r=16 y alpha=32. El resultado reportado por el autor muestra mejoras sustanciales frente al modelo base en zero-shot: la tasa de cumplimiento del esquema JSON pasa del 18,5 % al 75,0 %, el exact match medio por campo del 9,6 % al 69,7 % y la precisión de categoría del 5,5 % al 75,0 %, además de eliminar las 11 violaciones de seguridad alimentaria detectadas en el modelo base.
+La relevancia de este adaptador es practica: demuestra que un modelo de solo 1.500 millones de parametros, ajustado con QLoRA y un dataset relativamente pequeno, puede pasar de una tasa de cumplimiento de esquema JSON del 18,5 % en zero-shot a un 72,0 % tras el ajuste, y de un 0 % de JSON estrictamente limpio a un 60,5 %. Ademas elimina por completo las violaciones de seguridad alimentaria detectadas en el modelo base (de 11 a 0) en el conjunto de evaluacion.
 
-Es relevante porque demuestra que un modelo de 1.500 millones de parámetros, ajustado con QLoRA sobre un dataset vertical pequeño, puede alcanzar una fiabilidad de salida estructurada suficiente para integrarse en pipelines de catalogación, con un coste de inferencia muy bajo y un repositorio de solo 0,1 GB (solo los pesos del adaptador).
+El adaptador esta pensado para el idioma portugues y para un dominio muy concreto (catalogos de delivery brasileno), por lo que no debe considerarse un modelo de proposito general. Su licencia MIT y su tamano reducido lo hacen desplegable en infraestructura modesta, aunque con una penalizacion de latencia respecto al modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct) con adaptador LoRA/QLoRA (PEFT) |
-| Parámetros totales | 1.500 millones en el modelo base; el adaptador LoRA se distribuye como pesos PEFT (tamaño de repo 0,1 GB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantización | Entrenamiento en 4-bit NF4; el adaptador se publica en safetensors (los pesos del adaptador se aplican sobre el base, que puede cuantizarse a 4/8 bits en inferencia) |
-| Idiomas soportados | Portugués (`pt`) |
+| Arquitectura | Adaptador PEFT (QLoRA) sobre transformer decoder-only Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.500 millones (modelo base); adaptador LoRA con r=16, alpha=32 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | Entrenamiento en 4-bit NF4; el adaptador se distribuye en safetensors (se puede fusionar con el base y recuantizar) |
+| Idiomas soportados | Portugues (pt) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT; requiere cargar el modelo base `Qwen/Qwen2.5-1.5B-Instruct`) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.500 millones de parámetros. Sobre él se aplica un ajuste QLoRA con cuantización 4-bit NF4 del modelo base, rango LoRA r=16 y alpha=32, según la model card. No se especifican en la información disponible los módulos objetivo del adaptador, la tasa de aprendizaje, el número de épocas ni la composición detallada del dataset más allá de los 1.150 SKUs reales de retail y delivery brasileño.
+El adaptador se entrena con QLoRA en precision 4-bit NF4, con rango LoRA r=16 y alpha=32, sobre el modelo base Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros. El conjunto de entrenamiento son 1.150 SKUs reales del varejo y delivery brasileno, recogidos en el dataset `LucasFig0/brazilian-delivery-catalog-sft`. La tarea es de extraccion estructurada: dado un texto libre de producto, generar un objeto JSON con campos como categoria, proteina o base principal, tamano de racion, etiquetas dieteticas, componentes y sinonimos de busqueda.
 
-El dataset de entrenamiento es `LucasFig0/brazilian-delivery-catalog-sft`, orientado a supervised fine-tuning para catalogación. La innovación principal no es arquitectónica sino de dominio: el ajuste convierte una tarea de generación libre en una tarea de extracción estructurada con esquema JSON fijo, incluyendo campos de seguridad alimentaria (violaciones reducidas de 11 a 0 en el holdout). No se documentan en la información proporcionada el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El autor no detalla en la model card el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal no esta en la arquitectura, sino en el enfoque de ajuste: un adaptador pequeno y de bajo rango que corrige el comportamiento de formato y dominio del modelo base sin necesidad de reentrenar el modelo completo.
 
 ## Capacidades
 
-- Generación de JSON estructurado conforme a un esquema predefinido para fichas de producto (compliance del 75,0 % en holdout, frente al 18,5 % del base).
-- Extracción de campos normalizados: categoría, proteína/base principal, tamaño de porción, etiquetas dietéticas, componentes y sinónimos de búsqueda.
-- Clasificación de productos de delivery y retail brasileño en categorías predefinidas (75,0 % de precisión en holdout).
-- Detección de etiquetas dietéticas (micro-F1 de 31,84 % en holdout).
-- Generación de sinónimos de búsqueda para mejorar la recuperación en catálogos (token F1 de 63,97 %).
-- Control de seguridad alimentaria: eliminación de violaciones detectadas en el modelo base (de 11 a 0 en holdout).
-- Capacidad multilingüe limitada al portugués según la model card.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información proporcionada.
+- Extraccion estructurada de campos de catalogo a partir de descripciones libres de productos de alimentacion y delivery.
+- Generacion de JSON conforme a un esquema predefinido (campo categoria, proteina o base, racion, etiquetas dieteticas, componentes y sinonimos).
+- Clasificacion de categoria de producto y de proteina o base principal.
+- Deteccion de etiquetas dieteticas (por ejemplo, vegetariano, vegano, sin gluten, sin lactosa) con F1 micro de 30,58 en el conjunto de evaluacion.
+- Generacion de sinonimos de busqueda para mejorar la recuperacion en motores de busqueda de catalogo.
+- Generacion de listas de componentes e ingredientes con F1 de tokens de 65,35.
+- Capacidad de razonamiento y generacion de texto general heredada del modelo base Qwen2.5-1.5B-Instruct, aunque no es el objetivo del adaptador.
+- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Normalización de catálogos de delivery: el adaptador recibe la descripción libre de un SKU y devuelve un JSON con campos normalizados, lo que permite alimentar bases de datos de producto con estructura consistente; es adecuado por su compliance del 75 % y su exact match medio del 69,7 %.
-- Enriquecimiento de fichas de producto en marketplaces: generación automática de sinónimos de búsqueda (token F1 de 63,97 %) para mejorar la recuperación y el matching entre catálogos de distintos proveedores.
-- Etiquetado dietético automatizado: clasificación de productos según restricciones alimentarias (vegano, sin gluten, etc.) con micro-F1 de 31,84 %, útil como primer filtro en flujos de revisión humana.
-- Extracción de porciones y componentes: identificación de tamaño de porción (64,5 % de precisión) y descomposición en componentes (token F1 de 67,79 %) para sistemas de información nutricional.
-- Control de calidad y seguridad alimentaria en catálogos: el adaptador elimina las violaciones de seguridad detectadas en el base (de 11 a 0), por lo que puede usarse como validador previo a la publicación de fichas.
-- Clasificación automática de categorías de producto: con 75,0 % de precisión en holdout, sirve para triage y enrutado de SKUs en taxonomías de retail antes de revisión manual.
-- Procesamiento por lotes de catálogos a bajo coste: al ser un adaptador sobre un modelo de 1,5 B, puede desplegarse en GPU de consumo y procesar grandes volúmenes de SKUs con latencia P50 de 1.934,95 ms por SKU.
+- Normalizacion de catalogos de delivery: el adaptador convierte descripciones libres de restaurantes en campos estructurados (categoria, proteina, racion) que alimentan la base de datos de un marketplace, reduciendo la revision manual.
+- Enriquecimiento de fichas de producto: a partir del nombre y la descripcion de un plato, genera componentes, etiquetas dieteticas y sinonimos de busqueda para mejorar la indexacion.
+- Clasificacion automatica de SKUs: asigna categoria y proteina o base principal a productos nuevos con una precision del 72 % y 60,5 % respectivamente en el holdout, util para pipelines de ingestion masiva.
+- Deteccion de alérgenos y seguridad alimentaria: el adaptador elimina las violaciones de seguridad alimentaria observadas en el modelo base (de 11 a 0 en el conjunto de evaluacion), por lo que puede usarse como filtro previo en la publicacion de fichas de producto.
+- Generacion de sinonimos para busqueda interna: produce variantes lexicas de cada producto (F1 de tokens de 61,44) que se indexan en el buscador del marketplace para mejorar la recuperacion.
+- Etiquetado dietetico asistido: genera etiquetas como vegetariano o sin gluten (F1 micro de 30,58) que se revisan posteriormente por un humano antes de publicarse.
+- Prototipado rapido en dominio de delivery brasileno: al ser un adaptador de 0,2 GB sobre un modelo de 1,5B, permite iterar en local con GPUs de consumo antes de escalar a produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en el holdout set de 200 SKUs reales inéditos:
+Resultados del autor en el holdout set de 200 SKUs reales ineditos:
 
-| Métrica | Base zero-shot | Fine-tuned QLoRA | Delta |
+| Metrica | Base zero-shot | Fine-tuned QLoRA | Delta |
 |---|---|---|---|
-| JSON schema compliance rate (%) | 18,5 | 75,0 | +56,5 |
-| Strict clean JSON sin reparación (%) | 0,0 | 60,5 | +60,5 |
-| Mean field exact match (%) | 9,6 | 69,7 | +60,1 |
-| Category accuracy (%) | 5,5 | 75,0 | +69,5 |
-| Main protein/base accuracy (%) | 3,0 | 61,5 | +58,5 |
-| Portion size accuracy (%) | 5,5 | 64,5 | +59,0 |
-| Dietary tags micro-F1 (%) | 10,22 | 31,84 | +21,62 |
-| Components token F1 (%) | 12,57 | 67,79 | +55,22 |
-| Search synonyms token F1 (%) | 4,38 | 63,97 | +59,59 |
+| JSON schema compliance rate (%) | 18,5 | 72,0 | +53,5 |
+| Strict clean JSON sin reparacion (%) | 0,0 | 60,5 | +60,5 |
+| Mean field exact match (%) | 9,6 | 67,0 | +57,4 |
+| Category accuracy (%) | 5,5 | 72,0 | +66,5 |
+| Main protein/base accuracy (%) | 3,0 | 60,5 | +57,5 |
+| Portion size accuracy (%) | 5,5 | 61,5 | +56,0 |
+| Dietary tags micro-F1 (%) | 10,22 | 30,58 | +20,36 |
+| Components token F1 (%) | 12,57 | 65,35 | +52,78 |
+| Search synonyms token F1 (%) | 4,38 | 61,44 | +57,06 |
 | Food safety violations (count) | 11,0 | 0,0 | -11,0 |
-| Latency P50 (ms/SKU) | 1.123,61 | 1.934,95 | +811,34 |
+| Latency P50 (ms/SKU) | 1027,63 | 1813,27 | +785,64 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1,5 B en precisión FP16 requiere aproximadamente 3 GB de VRAM; en cuantización 4-bit, alrededor de 1-1,5 GB. El adaptador añade un consumo despreciable (repo de 0,1 GB).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16, como RTX 3060, RTX 4060, RTX 4090, A100 o H100. Para lotes grandes o mayor throughput, se recomiendan A100/H100.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060/4090 y GPUs integradas con suficiente memoria unificada.
-- Opciones de despliegue: PEFT con Transformers (carga del adaptador sobre el base), vLLM y TGI para servir el modelo fusionado, llama.cpp/Ollama si se convierte a GGUF. La librería declarada en el repo es `peft`.
-- Latencia y throughput: latencia P50 reportada de 1.934,95 ms por SKU en el entorno de evaluación del autor; no se especifican hardware ni throughput (SKUs/s) en la información disponible.
+- VRAM estimada para inferencia: el modelo base en 4-bit ocupa aproximadamente 1 GB de pesos; el adaptador anade unos 0,2 GB. Con overhead de contexto y KV cache, se puede ejecutar en GPUs con 4-6 GB de VRAM.
+- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100 o H100 para mayor throughput. Cabe en GPUs de consumo con al menos 6 GB de VRAM.
+- Despliegue: compatible con vLLM, llama.cpp (tras fusionar y convertir a GGUF), Ollama, TGI y transformers + PEFT. Al ser un adaptador PEFT, requiere cargar el modelo base y aplicar el adaptador, o fusionarlo previamente.
+- Latencia: el autor reporta una latencia P50 de 1813,27 ms por SKU con el adaptador, frente a 1027,63 ms del modelo base en el mismo entorno de evaluacion (no se especifica el hardware).
+- Throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `LucasFig0/qwen2.5-1.5b-ifood-catalog-qlora` | 1,5 B (adaptador LoRA) | No disponible | Extracción de catálogo en portugués | MIT | Hugging Face (adaptador PEFT) |
-| `Qwen/Qwen2.5-1.5B-Instruct` | 1,5 B | No disponible en esta ficha | Instrucción general | No disponible en esta ficha | Hugging Face |
-| Alternativas de extracción estructurada de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `LucasFig0/qwen2.5-1.5b-ifood-catalog-qlora` | 1,5B (base) + adaptador LoRA | no disponible | Extraccion estructurada de catalogo en portugues | MIT | Hugging Face |
+| `Qwen/Qwen2.5-1.5B-Instruct` | 1,5B | no disponible | Modelo generalista instruct | Apache 2.0 | Hugging Face |
+| Adaptadores QLoRA de dominio publico similares | variable | variable | Ajuste de dominio sobre modelos pequenos | variable | Hugging Face |
 
-No se dispone de datos comparativos de benchmarks frente a otros adaptadores o modelos de la misma categoría en la información proporcionada.
+No se dispone de comparaciones directas con otros adaptadores de extraccion de catalogo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado exclusivamente en portugués (`pt`); su rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- El dominio es específico de catálogos de delivery y retail brasileño; fuera de ese ámbito (otros sectores, otras taxonomías) la precisión puede degradarse.
-- La precisión de etiquetas dietéticas es la métrica más débil (micro-F1 de 31,84 %), por lo que no debe usarse como único criterio en decisiones de seguridad alimentaria sin revisión humana.
-- La compliance estricta de JSON sin reparación es del 60,5 %, lo que implica que en torno al 40 % de las salidas pueden requerir reparación o post-procesado.
-- La latencia medida (1.934,95 ms por SKU) es superior a la del base (1.123,61 ms); en pipelines de alto volumen debe evaluarse el throughput real en el hardware objetivo.
-- Riesgo de alucinación inherente a los modelos generativos: campos ausentes en la descripción original pueden rellenarse con valores inventados; se recomienda validación contra el esquema y contra la fuente.
-- Sesgos: no se documentan análisis de sesgo en la información proporcionada; el dataset de 1.150 SKUs puede no representar toda la diversidad del catálogo brasileño.
-- Licencia MIT: permite uso comercial, pero debe verificarse la licencia del modelo base `Qwen/Qwen2.5-1.5B-Instruct`, que no se detalla en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación independiente de los resultados reportados por el autor.
+- El adaptador esta entrenado exclusivamente en portugues y en el dominio de catalogo de delivery brasileno; su rendimiento fuera de ese dominio o idioma no esta garantizado.
+- La tasa de cumplimiento de JSON estricto es del 60,5 %, lo que implica que en torno al 40 % de las salidas requieren reparacion o validacion posterior antes de consumirse en produccion.
+- La precision en etiquetas dieteticas es baja (F1 micro de 30,58), por lo que no debe usarse como unico mecanismo para decisiones de seguridad alimentaria sin revision humana.
+- La latencia P50 aumenta un 76 % respecto al modelo base (1813 ms frente a 1027 ms por SKU), lo que puede ser relevante en pipelines de alto volumen.
+- Riesgo de alucinacion inherente a los modelos de 1,5B, especialmente en campos con vocabulario abierto como componentes y sinonimos.
+- No se documentan sesgos especificos, pero al entrenarse sobre SKUs reales de un mercado concreto puede heredar sesgos de ese catalogo.
+- La licencia MIT permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia (Apache 2.0) que debe respetarse al redistribuir o fusionar.
+- No se especifica la longitud de contexto efectiva del adaptador ni si el entrenamiento trunco secuencias largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LucasFig0/qwen2.5-1.5b-ifood-catalog-qlora
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Hugging Face: https://huggingface.co/LucasFig0/qwen2.5-1.5b-ifood-catalog-qlora
 - Dataset de entrenamiento: https://huggingface.co/datasets/LucasFig0/brazilian-delivery-catalog-sft
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

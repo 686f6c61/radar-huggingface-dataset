@@ -2,84 +2,80 @@
 
 ## Resumen
 
-`nachij/pet-breed-classifier` es un modelo de clasificación de imágenes publicado en Hugging Face por el usuario nachij, orientado a la identificación de razas de animales de compañía. Se distribuye en formato `safetensors` con la librería `transformers` y expone el pipeline `image-classification`, lo que permite integrarlo en flujos estándar de Hugging Face sin conversiones adicionales.
+El modelo `nachij/pet-breed-classifier` es un clasificador de imagenes basado en la arquitectura Vision Transformer (ViT), publicado en Hugging Face por el usuario nachij. Su proposito, segun el identificador del repositorio, es la clasificacion de razas de mascotas a partir de imagenes, una tarea tipica de vision por computador dentro de la categoria de image-classification. El modelo cuenta con 85.827.109 parametros totales y un tamano de repositorio de 0,4 GB, lo que lo situa en la gama de ViT de tamano base.
 
-El modelo emplea una arquitectura de tipo Vision Transformer (ViT), tal como indican los tags del repositorio (`vit`, `image-classification`). Cuenta con 85.827.109 parámetros totales según los pesos reales del archivo `safetensors`, lo que sitúa el checkpoint en el rango de los ViT-base y ViT-large pequeños, con un tamaño de repositorio de 0,3 GB. No se dispone de información sobre el número de clases de salida, el dataset de entrenamiento ni el procedimiento de ajuste.
+La relevancia de este modelo es limitada en el panorama actual: se trata de un checkpoint con 84 descargas y ningun "like", publicado sin model card sustantiva (la tarjeta es la plantilla autogenerada de Hugging Face con todos los campos marcados como "[More Information Needed]"). No se documentan datos de entrenamiento, procedimiento, metricas ni limitaciones. Aun asi, su interes practico radica en que es un modelo pequeno y ligero, exportado tambien a ONNX, lo que facilita su despliegue en entornos de inferencia de baja latencia o en el borde (edge).
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el modelo tiene cero descargas y cero likes en el momento de la consulta, la model card es la plantilla automática de Hugging Face sin contenido sustantivo y no se declaran licencia ni idiomas. Cualquier evaluación seria de este checkpoint requiere inspección directa del repositorio y de su configuración (`config.json`, `preprocessor_config.json`) para determinar la taxonomía de razas, la resolución de entrada y las métricas reales.
+El modelo se distribuye en formato safetensors y ONNX, es compatible con la libreria transformers y con endpoints de inferencia, y esta etiquetado con el paper de referencia de ViT (arXiv:1910.09700). No obstante, la ausencia de licencia explicita y de informacion sobre el conjunto de datos de entrenamiento son factores que limitan seriamente su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT), según tags del repositorio |
+| Arquitectura | Vision Transformer (ViT) |
 | Parametros totales | 85.827.109 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF, ONNX ni cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos safetensors y ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (clasificacion de imagenes; las etiquetas de salida estarian en el idioma del dataset de entrenamiento, no documentado) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer (ViT), según los tags `vit` e `image-classification` del repositorio. El ViT divide la imagen en parches, los proyecta linealmente, añade codificación posicional y procesa la secuencia resultante con bloques de autoatención y MLP, emitiendo una clasificación a partir del token `[CLS]`. El número exacto de capas, dimensión oculta, número de cabezas y resolución de entrada no está documentado en la información disponible y debe consultarse en el `config.json` del repositorio.
+La arquitectura es un Vision Transformer (ViT), segun la etiqueta `vit` del repositorio y la referencia al paper arXiv:1910.09700 ("An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale"). El ViT divide la imagen en parches de 16x16 pixeles, los proyecta linealmente y los procesa con un transformer estandar con atencion global. El numero de parametros (85,8 millones) es consistente con un ViT-Base (ViT-B/16), que ronda los 86 millones de parametros.
 
-No se dispone de información sobre el dataset de entrenamiento (número de imágenes, composición por razas, procedencia), el régimen de entrenamiento (fine-tuning desde un checkpoint preentrenado tipo ImageNet o entrenamiento desde cero), las hiperparámetros utilizados ni si hubo aumento de datos o regularización específica. Tampoco consta el uso de técnicas de ajuste fino supervisado, RLHF o DPO, que en un modelo de clasificación de imágenes no serían aplicables en su forma habitual. La model card es la plantilla automática de Hugging Face y no aporta detalles técnicos.
+No se dispone de informacion sobre el conjunto de datos de entrenamiento, el numero de imagenes, el numero de epocas, el regimen de precision (fp32, fp16, bf16), ni si hubo aumento de datos o tecnicas de regularizacion. Tampoco se documenta si el modelo se inicializo desde un checkpoint preentrenado (por ejemplo, `google/vit-base-patch16-224`) y se ajusto fino para la tarea de razas de mascotas, o si se entreno desde cero. La model card no aporta ningun detalle tecnico adicional.
 
 ## Capacidades
 
-- Clasificación de imágenes de animales de compañía en categorías de raza, según el pipeline declarado `image-classification`.
-- Integración directa con la librería `transformers` mediante `AutoModelForImageClassification` y `AutoImageProcessor`.
-- Compatibilidad con los endpoints de Hugging Face (`endpoints_compatible` en los tags), lo que permite desplegarlo como Inference Endpoint sin infraestructura propia.
-- Inferencia por lotes de imágenes, sujeta a la resolución de entrada definida en el preprocesador.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión general más allá de la clasificación, audio ni modos de pensamiento.
+- Clasificacion de imagenes: el modelo produce una distribucion de probabilidad sobre un conjunto de clases (presumiblemente razas de perros y/o gatos), aunque el numero exacto de clases y sus etiquetas no estan documentados.
+- Inferencia en formato ONNX: el repositorio incluye pesos ONNX, lo que permite ejecutar el modelo con ONNX Runtime sin dependencia de PyTorch.
+- Integracion con transformers: se puede cargar con `AutoModelForImageClassification` y `AutoImageProcessor`.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision multimodal, audio ni modo de razonamiento. Es un clasificador puro de vision.
+- Capacidades multilingues: no aplica; las etiquetas de clase dependen del dataset de entrenamiento, no documentado.
 
 ## Casos de uso
 
-- Identificación de raza en aplicaciones de adopción: dado un conjunto de fotografías de un animal en un refugio, el modelo devuelve la distribución de probabilidad sobre razas, que el personal puede revisar para completar fichas de adopción. Requiere validar previamente la taxonomía de clases del checkpoint.
-- Etiquetado asistido de catálogos fotográficos: en plataformas de fotografía de mascotas, el modelo puede preetiquetar imágenes para su posterior revisión humana, reduciendo el coste de anotación manual.
-- Filtrado y organización de galerías en apps de mascotas: clasificación automática de fotos subidas por usuarios para agruparlas por raza y mejorar la búsqueda y las recomendaciones.
-- Módulo de verificación en seguros o registros de animales: apoyo a la validación de la raza declarada en pólizas o registros, siempre como señal auxiliar y nunca como decisión automatizada única.
-- Investigación en visión por computador: punto de partida para fine-tuning sobre taxonomías propias o para comparativas de ViT en dominios de grano fino como razas de perros y gatos.
-- Prototipado rápido de demos: al ser un checkpoint pequeño (0,3 GB) y compatible con `transformers`, sirve para validar pipelines de clasificación de imágenes en entornos de desarrollo sin grandes requisitos de infraestructura.
+- Clasificacion de razas en aplicaciones de adopcion: el modelo puede etiquetar fotos subidas por refugios para categorizar animales por raza y facilitar filtros de busqueda, dado su tamano reducido y su capacidad de ejecutarse en CPU o GPU de gama baja.
+- Preprocesamiento en pipelines de datos de imagenes: util como paso de etiquetado automatico para enriquecer catalogos de fotos de mascotas antes de un etiquetado humano, gracias a su formato ONNX y su bajo coste de inferencia.
+- Moderacion de contenido en marketplaces: clasificar imagenes de anuncios de venta de animales para verificar que la categoria declarada coincide con la raza detectada, reduciendo fraude.
+- Aplicaciones moviles o de borde: al ser un ViT-Base de 85,8 M de parametros y 0,4 GB, puede desplegarse en dispositivos con recursos limitados mediante ONNX Runtime, por ejemplo en una app de identificacion de razas.
+- Investigacion y docencia: sirve como ejemplo de ajuste fino de un ViT para una tarea concreta de clasificacion, aunque la falta de documentacion limita su valor como referencia reproducible.
+- Generacion de metadatos para busqueda visual: indexar una fototeca personal o de una organizacion con etiquetas de raza para busquedas posteriores, siempre que se valide la calidad del modelo en el dominio concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye seccion de evaluacion con datos, ni metricas de exactitud, precision, recall o F1 sobre ningun conjunto de validacion o test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,34 GB solo para pesos (85,8 M de parámetros × 4 bytes), más activaciones y buffers; en la práctica, menos de 1 GB para lotes pequeños.
-- VRAM estimada en FP16/BF16: aproximadamente 0,17 GB para pesos, más activaciones; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema, aunque las GPU de gama alta estarán infrautilizadas.
-- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e incluso en iGPU con suficiente memoria compartida para lotes pequeños.
-- Opciones de despliegue: `transformers` con PyTorch, Hugging Face Inference Endpoints (tag `endpoints_compatible`), y servidores de inferencia compatibles con el pipeline de clasificación de imágenes. No se documentan variantes GGUF ni soporte para llama.cpp u Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles; dependerán de la GPU, el tamaño de lote y la resolución de entrada, que no está documentada.
+- VRAM estimada para inferencia: en fp32, aproximadamente 0,34 GB solo para los pesos (85,8 M x 4 bytes), mas activaciones; en fp16, unos 0,17 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo esta sobredimensionado para estas GPU de gama alta.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 1050 en adelante), y tambien en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (recomendado por la presencia de pesos ONNX), y potencialmente servidores de inferencia compatibles con ONNX como Triton. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles. Al ser un ViT-Base, en una GPU moderna se espera una latencia de decenas de milisegundos por imagen, pero no hay datos publicados que lo confirmen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nachij/pet-breed-classifier | 85,8 M | no aplica | Clasificación de razas de mascotas | no disponible | Hugging Face, 0 descargas |
-| google/vit-base-patch16-224 | 86 M (aprox.) | no aplica | Clasificación de imágenes general (ImageNet) | Apache 2.0 | Hugging Face, ampliamente usado |
-| openai/clip-vit-base-patch32 | 151 M (aprox.) | 77 tokens de texto | Clasificación zero-shot imagen-texto | MIT | Hugging Face, ampliamente usado |
+| nachij/pet-breed-classifier | 85,8 M | no aplica | no disponible | no disponible | Hugging Face (84 descargas) |
+| google/vit-base-patch16-224 | 86,6 M | no aplica | ImageNet top-1 ~81,6 % (referencia del backbone) | Apache 2.0 | Hugging Face, ampliamente usado |
+| google/vit-base-patch16-224-in21k | 86,6 M | no aplica | ImageNet-21k preentrenado, ajustable | Apache 2.0 | Hugging Face |
 
-La comparación con `google/vit-base-patch16-224` es la más directa por tamaño y arquitectura, pero este último está entrenado en ImageNet y no en razas de mascotas; la ventaja del checkpoint de nachij, si la taxonomía es adecuada, sería la especialización en el dominio, algo que no puede confirmarse sin métricas. `openai/clip-vit-base-patch32` ofrece clasificación zero-shot mediante prompts de texto, lo que aporta flexibilidad que un clasificador cerrado no tiene. No se dispone de datos de rendimiento del modelo evaluado para establecer una comparación cuantitativa.
+La comparacion con los ViT-Base de Google es la mas directa por arquitectura y tamano. La diferencia principal es que los modelos de Google tienen licencia Apache 2.0, documentacion completa y estan preentrenados sobre ImageNet-21k, mientras que este checkpoint no documenta su procedencia ni su licencia. No se dispone de datos de rendimiento del modelo de nachij para comparar metricas.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face y no documenta el modelo: no hay información sobre dataset, procedimiento de entrenamiento, taxonomía de clases ni métricas.
-- No se declara licencia, lo que impide determinar si el uso comercial está permitido; en ausencia de licencia explícita, debe asumirse que no hay autorización clara para producción.
-- No se declaran idiomas soportados; al ser un clasificador de imágenes, la relevancia es limitada, pero afecta a la documentación de etiquetas si estas están en un idioma concreto.
-- Riesgo de alucinación en sentido estricto no aplica, pero sí riesgo de clasificación errónea en razas visualmente similares, en animales mestizos o en imágenes con oclusión, iluminación deficiente o ángulos no canónicos; sin métricas publicadas no puede acotarse.
-- Sesgos potenciales desconocidos: la distribución del dataset de entrenamiento (razas sobrerrepresentadas, sesgo geográfico o de fotografía de estudio) no está documentada.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- El repositorio se creó y actualizó el mismo día (2026-11-11), con tres minutos de diferencia entre creación y actualización, lo que sugiere una publicación sin iteración posterior.
-- No debe usarse como decisión automatizada única en contextos con consecuencias legales o económicas (seguros, registros oficiales) sin revisión humana y validación previa.
+- Sesgos conocidos: no documentados. Al no conocerse el dataset de entrenamiento, no se puede evaluar el sesgo por raza, especie, iluminacion o composicion de la imagen.
+- Riesgo de alucinacion: en clasificacion, el equivalente es la asignacion de una clase con alta confianza a imagenes fuera de distribucion (por ejemplo, una foto de un objeto que no es una mascota). Sin datos de validacion no se puede cuantificar.
+- Limitaciones de contexto o idioma: no aplica contexto de texto; las etiquetas de clase y su idioma no estan documentados.
+- Restricciones de licencia para uso comercial: la licencia es "no disponible", lo que en la practica impide asumir derechos de uso comercial. Es imprescindible contactar con el autor antes de cualquier despliegue en produccion.
+- Caveat importante para produccion: la model card es la plantilla autogenerada sin informacion sustantiva; no hay datos de entrenamiento, evaluacion ni limitaciones. Ademas, el numero de descargas (84) y la ausencia de likes sugieren que el modelo no ha sido validado por la comunidad. Se recomienda evaluarlo sobre un conjunto propio antes de usarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nachij/pet-breed-classifier
-- Paper de referencia del cálculo de emisiones citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de ML citada en la model card: https://mlco2.github.io/impact#compute
+- Paper de referencia de ViT: https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de carbono (Lacoste et al., 2019): https://mlco2.github.io/impact#compute

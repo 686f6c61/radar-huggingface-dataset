@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Open-OmniAgent-7B es un modelo multimodal de tipo "omni" (texto, imagen, audio y vídeo) desarrollado por Open-OmniCoach, un grupo de investigación vinculado a Weisong Liu, Xiangtai Li, Haochen Wang, Haiquan Wen y Zhaoxiang Zhang. Se construye mediante fine-tuning del modelo base Qwen2.5-Omni-7B y está orientado a la comprensión de vídeo con "percepción activa", es decir, agentes capaces de razonar sobre secuencias audiovisuales largas y seleccionar evidencia relevante dentro del vídeo. El modelo se presenta como un agente compacto de 7B que puede desplegarse en una sola GPU de 24-48 GB mediante vLLM o SGLang.
+Open-OmniAgent-7B es un agente de video omni-modal de percepcion activa desarrollado por Open-OmniCoach, un grupo de investigacion academica vinculado a la publicacion arXiv 2611.31891 ("Open-OmniCoach: Evidence-Enhanced Trajectory Learning for Omni Video Agents"). Se construye mediante fine-tuning del modelo base Qwen/Qwen2.5-Omni-7B y esta disenado especificamente para tareas de comprension de video que combinan senales visuales y auditivas, con capacidad de razonamiento multi-paso sobre la evidencia extraida.
 
-El modelo se entrena con el framework Open-OmniCoach, que combina el dataset OmniCoach-240K (trayectorias multi-span y de reflexión) con una etapa de post-entrenamiento denominada SEPO. Según la model card, esta aproximación aporta mejoras de +6,3 puntos porcentuales en la media de cinco benchmarks de vídeo omni-modal, con incrementos de +11,1 pp en OmniVideoBench, +8,1 pp en Daily-Omni y +5,8 pp en LVOmniBench respecto al modelo base.
+El modelo se entrena con el framework Open-OmniCoach, que emplea el dataset OmniCoach-240K (trayectorias multi-span con reflexion) y una etapa de post-entrenamiento denominada SEPO (step-level credit RL). Su propuesta diferencial es el paradigma de "percepcion activa": el agente decide que fragmentos del video muestrear y como encadenar la evidencia audiovisual antes de responder, en lugar de procesar el video completo de forma pasiva.
 
-Es relevante porque aborda el problema de la comprensión de vídeo de larga duración con audio, un escenario donde los modelos multimodales convencionales suelen degradarse. Sin embargo, en el momento de redactar esta ficha el repositorio está inicializado pero los pesos del checkpoint aún no se han publicado, por lo que no es posible su uso práctico todavía.
+Con 10.732 millones de parametros totales (heredados de la arquitectura Qwen2.5-Omni-7B) y un repositorio de 22,4 GB en safetensors, es relevante ahora porque demuestra que un modelo compacto de 7B puede superar a su base en benchmarks omni-video, manteniendo un despliegue viable en una unica GPU de 24-48 GB. La licencia Apache 2.0 facilita su adopcion comercial e investigadora.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal omni-modal (hereda la de Qwen2.5-Omni-7B); detalles internos no disponibles |
-| Parametros totales | 10.732.225.440 (~10,7B, según safetensors) |
+| Arquitectura | Transformer multimodal (Qwen2.5-Omni); agente de percepcion activa con razonamiento multi-paso |
+| Parametros totales | 10.732.225.440 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se menciona despliegue via vLLM / SGLang) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 22,4 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Omni-7B, un modelo omni-modal que procesa texto, imagen, audio y vídeo. Sobre esa base, Open-OmniCoach aplica un fine-tuning orientado a agentes de vídeo con percepción activa. El framework introduce el dataset OmniCoach-240K, compuesto por trayectorias multi-span (selección de múltiples fragmentos de evidencia dentro del vídeo) y trayectorias de reflexión, y una etapa de post-entrenamiento llamada SEPO. La model card no detalla la composición exacta del dataset ni el número de tokens de entrenamiento, ni especifica si se emplearon técnicas de RLHF o DPO más allá de SEPO.
+Open-OmniAgent-7B parte de Qwen2.5-Omni-7B, un modelo multimodal que procesa texto, imagen, audio y video. Sobre esa base, Open-OmniCoach introduce un paradigma de agente de video con percepcion activa: el modelo genera trayectorias de razonamiento que seleccionan multiples spans (fragmentos) del video, extraen evidencia audiovisual y reflexionan sobre ella antes de emitir una respuesta. El entrenamiento combina datos del dataset OmniCoach-240K, compuesto por trayectorias multi-span con reflexion, y una etapa de post-entrenamiento llamada SEPO (step-level credit reinforcement learning), que asigna credito a nivel de paso para optimizar las decisiones de muestreo y razonamiento del agente.
 
-La innovación principal es el enfoque de "percepción activa": el agente no consume pasivamente el vídeo completo, sino que aprende a localizar y razonar sobre fragmentos relevantes, lo que resulta especialmente útil en vídeos largos con audio. No se dispone de información sobre innovaciones de decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
+La model card indica que el pipeline completo de SFT y RL, asi como la receta detallada de SEPO y 17,4K trayectorias de recuperacion por reflexion, se publicaran proximamente en el repositorio GitHub. En el momento de redactar esta ficha, solo los pesos del checkpoint y la plantilla de chat del agente estan publicamente disponibles; los scripts de servicio y las configuraciones de evaluacion residen en el repositorio Open-OmniCoach/omnicoach. No se especifican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplico RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Comprensión de vídeo omni-modal: procesa simultáneamente flujos visuales y de audio para responder preguntas sobre el contenido.
-- Razonamiento multi-paso sobre vídeo: las trayectorias de reflexión del entrenamiento sugieren capacidad de descomponer consultas complejas en pasos intermedios.
-- Percepción activa: selección de evidencia multi-span dentro de secuencias de vídeo largas.
-- Comprensión de vídeo de larga duración: mejoras reportadas en LongVideoBench y LVBench.
-- Procesamiento de imagen y audio: heredado del modelo base Qwen2.5-Omni-7B.
-- Generación de texto a partir de entrada vídeo-texto (pipeline `video-text-to-text`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo "thinking" explícito: no disponible.
+- Comprension de video omni-modal: procesa simultaneamente pistas visuales y auditivas para responder preguntas sobre contenido de video.
+- Percepcion activa: selecciona y muestrea fragmentos (spans) relevantes del video en lugar de procesar el flujo completo de forma pasiva.
+- Razonamiento multi-paso con reflexion: encadena evidencia extraida de varios fragmentos y reflexiona sobre ella antes de responder.
+- Generacion de texto y respuesta a preguntas (VQA) sobre video y audio.
+- Procesamiento de audio y habla integrado (heredado de Qwen2.5-Omni).
+- Capacidad de agente conversacional multi-turno con plantilla de chat especifica para el agente.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking explicito: no disponible; la model card menciona trayectorias con reflexion, pero no detalla etiquetas think.
 
 ## Casos de uso
 
-- Análisis de reuniones y videoconferencias: el modelo puede procesar audio y vídeo conjuntamente para resumir intervenciones, identificar acuerdos y extraer acciones, aprovechando su entrenamiento en trayectorias de evidencia multi-span.
-- Moderación de contenido audiovisual: dado su enfoque en percepción activa, puede localizar fragmentos concretos dentro de vídeos largos para revisar infracciones, reduciendo el coste frente al análisis completo.
-- Asistentes para personas con discapacidad visual: descripción y respuesta a preguntas sobre vídeo en tiempo real o diferido, combinando pistas visuales y sonoras.
-- Búsqueda semántica en archivos de vídeo: indexación y recuperación de momentos relevantes en grandes catálogos mediante la selección de spans de evidencia.
-- Supervisión de clases o formación: análisis de grabaciones docentes para identificar momentos clave, preguntas de alumnos o ejemplos, con razonamiento multi-paso.
-- Investigación en robótica y agentes encarnados: como componente de percepción y razonamiento sobre flujos audiovisuales en entornos simulados o grabados.
-- Evaluación de calidad de vídeo y audio: detección de anomalías audiovisuales mediante consultas en lenguaje natural sobre el contenido.
-- Despliegue en producción con vLLM o SGLang en una GPU de 24-48 GB, según indica la model card, para servicios de análisis de vídeo bajo demanda.
+- Analisis de videos largos de vigilancia o monitorizacion: el agente muestrea spans relevantes y razona sobre evidencia audiovisual para detectar eventos concretos, aprovechando su capacidad de percepcion activa en lugar de procesar el video completo.
+- Asistencia a personas con discapacidad visual: descripcion y respuesta a preguntas sobre contenido audiovisual en tiempo real, combinando pistas de audio y video.
+- Moderacion de contenido audiovisual: identificacion de escenas o fragmentos problematicos mediante muestreo dirigido y razonamiento multi-paso sobre la evidencia.
+- Analisis de reuniones y clases grabadas: extraccion de conclusiones, resumenes y respuestas a preguntas combinando la pista de audio (habla) y la visual (presentaciones, pizarra).
+- Investigacion en agentes de video: banco de pruebas reproducible para estudiar percepcion activa, ya que el repositorio incluye recetas de SFT/RL y un Evaluation Kit (Video Agent EvalKit).
+- Evaluacion comparativa de modelos omni-video: uso del checkpoint como referencia en benchmarks como Video-MME, LongVideoBench, LVBench, OmniVideoBench, Daily-Omni y LVOmniBench.
+- Despliegue en produccion con recursos limitados: servicio en una unica GPU de 24-48 GB mediante vLLM o SGLang para tareas de comprension de video en tiempo casi real.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Open-OmniAgent-7B | Qwen2.5-Omni-7B (delta) |
+Resultados publicados en la model card (comparacion con el modelo base Qwen2.5-Omni-7B):
+
+| Benchmark | Open-OmniAgent-7B | Mejora vs. Qwen2.5-Omni-7B |
 |---|---|---|
-| Media 5 benchmarks omni-vídeo | 51,3% | +6,3 pp |
+| Media Omni-Video 5 benchmarks | 51,3 % | +6,3 pp |
 | OmniVideoBench | no disponible (valor absoluto) | +11,1 pp |
 | Daily-Omni | no disponible (valor absoluto) | +8,1 pp |
 | LVOmniBench | no disponible (valor absoluto) | +5,8 pp |
-| Video-MME | 67,9% | +3,6 pp |
-| LongVideoBench | 57,1% | +3,3 pp |
-| LVBench | 51,7% | +8,7 pp |
+| Video-MME | 67,9 % | +3,6 pp |
+| LongVideoBench | 57,1 % | +3,3 pp |
+| LVBench | 51,7 % | +8,7 pp |
 
-Los valores absolutos de OmniVideoBench, Daily-Omni y LVOmniBench no se publican en la model card; solo se indican las diferencias respecto al modelo base. No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado en la informacion disponible los valores absolutos de OmniVideoBench, Daily-Omni ni LVOmniBench, solo las diferencias respecto al modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la model card indica que el modelo funciona en una sola GPU de 24-48 GB. Con pesos en safetensors de ~10,7B parámetros, en bf16 se requieren aproximadamente 21,5 GB solo para pesos, más memoria para el procesador multimodal y el KV cache; en cuantización de 8 bits bajaría a ~11 GB y en 4 bits a ~6 GB (estimaciones, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB, H100, L40S, RTX 6000 Ada; en consumer, RTX 4090 (24 GB) sería el mínimo práctico en bf16 según la indicación del autor.
-- Cabe en consumer GPU: sí, en RTX 4090 (24 GB) con margen ajustado en bf16, o en GPUs de 16 GB con cuantización.
-- Opciones de despliegue: vLLM y SGLang, según la model card; no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: la model card indica que el modelo funciona comodamente en una unica GPU de 24-48 GB; los pesos en safetensors ocupan 22,4 GB, por lo que en BF16 se requiere al menos ~24 GB de VRAM.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S, RTX 4090 (24 GB) y RTX A6000 (48 GB).
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) en BF16 ajustado o con cuantizacion; no se detallan recetas de cuantizacion especificas.
+- Opciones de despliegue: vLLM y SGLang (segun la model card); no se confirma soporte de llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Open-OmniAgent-7B | ~10,7B | no disponible | texto, imagen, audio, vídeo | Apache 2.0 | pesos no publicados aún |
-| Qwen2.5-Omni-7B | ~7B (según nombre) | no disponible | texto, imagen, audio, vídeo | Apache 2.0 (según modelo base) | público en Hugging Face |
-| Alternativas de vídeo-agente de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Open-OmniAgent-7B | 10,73 B | no disponible | Media Omni-Video 5: 51,3 %; Video-MME 67,9 %; LVBench 51,7 % | Apache 2.0 | Pesos en HF; recetas en GitHub |
+| Qwen2.5-Omni-7B (base) | ~7 B (nominal) | no disponible | Media Omni-Video 5: 45,0 % (inferido de +6,3 pp); Video-MME 64,3 % (inferido); LVBench 43,0 % (inferido) | Apache 2.0 | Pesos en HF |
+| Otros agentes omni-video de 7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base, ya que la información proporcionada no identifica otras alternativas directamente comparables. Open-OmniAgent-7B reporta mejoras consistentes sobre Qwen2.5-Omni-7B en todos los benchmarks de vídeo citados, pero su indisponibilidad actual de pesos impide una comparación práctica.
+Los valores del modelo base se infieren de las diferencias porcentuales publicadas en la model card; no se han verificado de forma independiente.
 
 ## Limitaciones y advertencias
 
-- Pesos no publicados: el repositorio está inicializado pero el checkpoint no está disponible, por lo que el modelo no puede utilizarse todavía.
-- Sesgos conocidos: no disponibles; al heredar Qwen2.5-Omni-7B, es probable que arrastre sesgos del modelo base y de los datos de entrenamiento, pero no se documentan.
-- Riesgo de alucinación: no cuantificado en la información disponible; los modelos de vídeo con razonamiento multi-paso pueden generar descripciones plausibles pero incorrectas de eventos no presentes.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados.
+- Sesgos conocidos: no se documentan en la informacion disponible; al heredar de Qwen2.5-Omni-7B, puede arrastrar sesgos del corpus de entrenamiento original.
+- Riesgo de alucinacion: inherente a los modelos generativos; el paradigma de percepcion activa mitiga parcialmente el riesgo al fundamentar la respuesta en evidencia muestreada, pero no lo elimina.
+- Limitaciones de contexto o idioma: no se especifican la longitud de contexto ni los idiomas soportados; la model card no los detalla.
 - Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-Omni-7B y de los datasets empleados.
-- Caveat de producción: las mejoras reportadas son relativas al modelo base en benchmarks concretos; no hay datos de latencia, throughput ni robustez en dominios fuera de distribución.
-- El tamaño real de parámetros (~10,7B) supera el "7B" del nombre, lo que afecta a los requisitos de memoria frente a lo que sugiere la denominación.
+- Madurez del ecosistema: en el momento de la publicacion solo estan disponibles los pesos y la plantilla de chat; los scripts de servicio, la receta SEPO completa y las 17,4K trayectorias de reflexion estan marcados como "proximamente".
+- Dependencia de infraestructura: el despliegue recomendado requiere vLLM o SGLang; no se confirma soporte para otros runners.
+- Adopcion limitada: 83 descargas y 0 likes en el momento de la consulta, lo que implica poca validacion comunitaria independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Open-OmniCoach/Open-OmniAgent-7B
+- Paper (arXiv): https://arxiv.org/abs/2611.31891
 - Repositorio GitHub: https://github.com/Open-OmniCoach/omnicoach
-- Página del proyecto: https://open-omnicoach.github.io
+- Issues / soporte: https://github.com/Open-OmniCoach/omnicoach/issues
+- Pagina del proyecto: https://open-omnicoach.github.io
 - Dataset OmniCoach-240K: https://huggingface.co/datasets/Open-OmniCoach/OmniCoach-240K
-- Kit de evaluación: https://github.com/Open-OmniCoach/video-agent-evalkit
+- Evaluation Kit (Video Agent EvalKit): https://github.com/Open-OmniCoach/video-agent-evalkit
+- Coleccion HF: https://huggingface.co/collections/Open-OmniCoach/open-omnicoach-6b02b581ecac90284c6009d9
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Omni-7B

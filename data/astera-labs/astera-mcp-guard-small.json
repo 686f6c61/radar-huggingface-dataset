@@ -1,0 +1,101 @@
+{
+  "schema": 2,
+  "id": "Astera-Labs/astera-mcp-guard-small",
+  "slug": "astera-labs-astera-mcp-guard-small",
+  "author": "Astera-Labs",
+  "url": "https://huggingface.co/Astera-Labs/astera-mcp-guard-small",
+  "created_at": "2026-12-06T10:41:07.000Z",
+  "updated_at": "2026-12-06T10:41:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "zh",
+    "ja",
+    "ko",
+    "ar",
+    "ru",
+    "pt",
+    "it",
+    "nl"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "mcp-security",
+    "agent-security",
+    "owasp-asi01",
+    "guardrails",
+    "quantized",
+    "cpu-inference",
+    "astera-lab",
+    "text-classification",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "zh",
+    "ja",
+    "ko",
+    "ar",
+    "ru",
+    "pt",
+    "it",
+    "nl",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 35931900,
+  "storage_human": "36 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil - Astera",
+      "url": "https://astera.coop/",
+      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …Read more"
+    },
+    {
+      "title": "Astera - AI-Powered Data Platform",
+      "url": "https://www.astera.com/",
+      "snippet": "Astera unifies ETL, data warehousing, and document automation in one no-code platform, so your team ships reliable data and AI …Read more"
+    },
+    {
+      "title": "La lumière pour films et shows by Astera",
+      "url": "https://astera-led.com/fr/",
+      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …Read more"
+    },
+    {
+      "title": "Astera - AGORA - Identification",
+      "url": "https://agora.cerp.fr/",
+      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles …Read more"
+    },
+    {
+      "title": "Astera",
+      "url": "https://monespacerh.astera.coop/",
+      "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
+    }
+  ]
+}

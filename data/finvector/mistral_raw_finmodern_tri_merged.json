@@ -58,7 +58,7 @@
       "task": "Triplet",
       "dataset": "triplet eval",
       "metric": "Cosine Accuracy",
-      "value": 0.9912175536155701
+      "value": 0.9952095746994019
     }
   ],
   "sources": []

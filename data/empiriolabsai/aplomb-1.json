@@ -84,7 +84,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 83,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 5295891968,
   "parameters_human": "5.30B",
@@ -104,31 +104,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Aplomb 1 Omni API: Pricing, Playground & Docs | EmpirioLabs AI",
-      "url": "https://empiriolabs.ai/models/aplomb-1-omni",
-      "snippet": "Call the Aplomb 1 Omni API on EmpirioLabs AI: live pricing, quickstart code, parameters, and a browser playground. Decision model that listens as well as sees: answers..."
-    },
-    {
-      "title": "Aplomb 1 Omni - EmpirioLabs AI Docs",
-      "url": "https://docs.empiriolabs.ai/models/aplomb-1-omni",
-      "snippet": "Decision model that listens as well as sees: answers yes or no, choice, score, and tool questions about calls, voice notes, sounds, and music, plus text, images, and video."
-    },
-    {
-      "title": "Aplomb 1 Omni API, Playground & Pricing | EmpirioLabs AI",
-      "url": "https://platform.empiriolabs.ai/dashboard/playground?model=aplomb-1-omni",
-      "snippet": "Aplomb 1 Omni API, playground, docs, and pricing on EmpirioLabs. Decision model that listens as well as sees: answers yes or no, choice, score, and tool..."
-    },
-    {
-      "title": "EmpirioLabs AI",
-      "url": "https://empiriolabs.ai/",
-      "snippet": "Specialized AI model hosting for open, proprietary, and custom stacks: hosted open models, optimized proprietary endpoints, and turnkey deployment to real users."
-    },
-    {
-      "title": "empiriolabsai (EmpirioLabs AI) - Hugging Face",
-      "url": "https://huggingface.co/empiriolabsai/models",
-      "snippet": "Org profile for EmpirioLabs AI on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

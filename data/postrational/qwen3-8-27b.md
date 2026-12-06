@@ -2,96 +2,90 @@
 
 ## Resumen
 
-postrational/Qwen3.8-27B es un ajuste fino (finetune) del modelo unsloth/Qwen3.8-27B, que a su vez deriva del Qwen3.8-27B publicado por el equipo Qwen de Alibaba. El repositorio lo publica el usuario postrational bajo licencia Apache 2.0 y con pipeline declarado de image-text-to-text, lo que indica que conserva la capacidad multimodal nativa (entrada de imagen y texto) del modelo base. Cuenta con 27.781.427.952 parametros reales (unos 27,8B) en formato safetensors, con un tamano de repositorio de 55,6 GB, coherente con pesos en precision de 16 bits.
+Satyrn Qwen3.8-27B es un ajuste fino (fine-tune) del modelo `unsloth/Qwen3.8-27B`, desarrollado por el equipo de Satyrn y publicado bajo el identificador `postrational/Qwen3.8-27B`. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto, construido sobre la arquitectura Qwen3.5 (etiqueta `qwen3_5` en el repositorio). Con 27.781.427.952 parámetros totales (aproximadamente 27,8 mil millones), se posiciona en la gama de modelos de tamaño medio-grande orientados a despliegues con requisitos de hardware significativos pero no extremos.
 
-El modelo base es un LLM denso (no MoE) multimodal nativo, orientado a codigo, flujos agenticos y automatizacion de oficina, con una ventana de contexto de 262.144 tokens segun las fuentes publicas del modelo original. Este finetune concreto se ha entrenado con Unsloth y TRL, segun la propia model card, con el reclamo de un entrenamiento "2x mas rapido", pero sin detallar hiperparametros, dataset ni metodologia.
+El modelo se ha entrenado mediante el pipeline de Satyrn Models sobre Unsloth, con la configuración `experiment/py3.15-qwen3.8-27b-agentic`, lo que sugiere un enfoque en capacidades agénticas (uso de herramientas, razonamiento multi-paso). Para esta release se desactivó la etapa de dataset de RL (`datasets.rl=null`), por lo que el ajuste se basa únicamente en las etapas supervisadas del pipeline. La licencia Apache 2.0 y el formato safetensors lo hacen directamente utilizable en producción con Transformers.
 
-Su relevancia practica es limitada por el momento: el repositorio registra 0 descargas y 0 likes, la model card es una plantilla autogenerada y no se han publicado benchmarks ni detalles del ajuste. Es, por tanto, un artefacto de peso 27,8B con capacidades potencialmente identicas a las del modelo base, pero sin validacion publica que lo respalde.
+Es relevante ahora porque combina un modelo base reciente de la familia Qwen con un ajuste orientado a agentes, publicado con trazabilidad completa del entrenamiento (run de MLflow, configuración Hydra, commit de Git). El repositorio ocupa 55,6 GB, coherente con pesos en precisión completa o bf16 para 27,8B parámetros. El idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal nativo (image-text-to-text), segun las fuentes del modelo base Qwen3.8-27B; la model card del finetune no la detalla |
-| Parametros totales | 27.781.427.952 (27,8B) |
-| Parametros activos | No aplica: el modelo base es denso, no MoE |
-| Longitud de contexto | 262.144 tokens segun las fuentes publicas del modelo base Qwen3.8-27B; no confirmado en la ficha del finetune |
-| Tipos de cuantizacion | No disponible. El repositorio solo publica pesos safetensors; no se listan GGUF, AWQ, GPTQ ni FP8 |
-| Idiomas soportados | Ingles (tag `en`); el modelo base podria soportar mas idiomas, pero no se declara en este repositorio |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5 (etiqueta `qwen3_5`) |
+| Parametros totales | 27.781.427.952 (aproximadamente 27,8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible sobre la arquitectura del finetune es minima: la model card es una plantilla generada automaticamente por Unsloth y solo indica que se trata de un modelo "qwen3_5" afinado desde unsloth/Qwen3.8-27B con las librerias Unsloth y TRL de Hugging Face. El pipeline declarado es image-text-to-text, lo que implica que el modelo conserva el codificador visual y es capaz de procesar imagenes ademas de texto. Las fuentes del modelo base lo describen como un LLM denso multimodal nativo de 27B parametros con 262.144 tokens de contexto, optimizado para codigo, flujos agenticos y automatizacion de oficina.
+El modelo se basa en la arquitectura Qwen3.5, un transformer multimodal que procesa entradas de imagen y texto (pipeline `image-text-to-text`) y genera texto. El repositorio declara la etiqueta `qwen3_5` y el modelo base `unsloth/Qwen3.8-27B`, del que hereda la arquitectura y los pesos preentrenados. No se detalla en la información disponible el número de capas, dimensión oculta, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa.
 
-No hay informacion sobre el numero de tokens de entrenamiento del ajuste, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO u otras, ni sobre hiperparametros como tasa de aprendizaje, numero de epocas o rango LoRA. Unsloth no implica necesariamente LoRA: puede emplearse para ajuste completo, pero la model card no lo especifica. Tampoco se documenta ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, destilacion) en este repositorio concreto.
+El entrenamiento se realizó con el pipeline de Satyrn Models sobre Unsloth, usando la configuración `experiment/py3.15-qwen3.8-27b-agentic` y la rama `main` en el commit `f4e8f25fbc77754aa54be5d6e06ffaea0076d152`. Se aplicaron los overrides `pre_model_eval=true` y `push_to_hub=true`. La etapa de RL fue desactivada explícitamente (`datasets.rl=null`), de modo que el ajuste se limita a las etapas supervisadas del pipeline. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en esta release. El nombre de la configuración (`agentic`) y la fecha de creación (2026-11-30) indican un ajuste orientado a tareas de agente.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada del modelo base.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), lo que permite describir imagenes, responder preguntas sobre ellas y extraer informacion visual.
-- Capacidad declarada para codigo y flujos agenticos en el modelo base; no verificada en este finetune.
-- El tag `text-generation-inference` sugiere compatibilidad con el motor TGI de Hugging Face.
-- El tag `endpoints_compatible` indica que el repositorio esta preparado para despliegue en Inference Endpoints.
-- No se documentan de forma explicita tool calling, function calling, modo thinking, audio ni razonamiento multi-paso en la informacion disponible.
-- Multilinguismo: solo se declara ingles; el soporte de otros idiomas es no disponible.
+- Generación de texto conversacional con plantilla de chat (`apply_chat_template`), tal como muestra el ejemplo de uso de la model card.
+- Procesamiento de entradas image-text-to-text: el pipeline declarado es `image-text-to-text`, lo que implica capacidad de recibir imágenes junto con texto.
+- Generación de código: el ejemplo oficial pide una función Python que fusione dos listas ordenadas, lo que sugiere soporte para tareas de programación.
+- Orientación agéntica: la configuración de entrenamiento se denomina `agentic`, lo que apunta a capacidades de razonamiento multi-paso y uso de herramientas, aunque no se detalla el soporte explícito de tool calling o function calling en la información disponible.
+- Capacidades multilingües: limitadas al inglés según el campo `language` del repositorio.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue experimental de un VLM local: al ser un modelo de 27,8B en safetensors con licencia Apache 2.0, puede servir para probar pipelines de vision-lenguaje en infraestructura propia sin coste de licencia.
-- Ajuste adicional sobre dominio propio: al derivar de una cadena de finetunes con licencia permisiva, es un punto de partida para continuar el entrenamiento con Unsloth o TRL sobre datos especificos.
-- Analisis de documentos con imagenes: el pipeline image-text-to-text permite procesar capturas, diagramas o formularios escaneados y generar resumenes en ingles, si el contexto de 262k tokens se confirma.
-- Prototipado de asistentes conversacionales en ingles: la ventana de contexto teorica del modelo base admitiria conversaciones multi-turno muy largas, aunque no hay validacion publica en este finetune.
-- Evaluacion comparativa de finetunes: util como caso de estudio de hasta que punto un ajuste superficial degrada o mantiene las capacidades del modelo original.
-- Base para experimentos de cuantizacion: con 55,6 GB en safetensors, es un candidato razonable para generar versiones GGUF o AWQ y medir la degradacion.
-- Servicio interno de baja criticidad: dado que no hay benchmarks ni trayectoria de uso, su uso en produccion con clientes finales no esta justificado sin una evaluacion previa propia.
+- Asistencia en programación: el modelo puede generar funciones y fragmentos de código Python a partir de instrucciones en lenguaje natural, como demuestra el ejemplo oficial de fusión de listas ordenadas; es adecuado para integrarse en asistentes de IDE o pipelines de revisión de código.
+- Automatización de tareas agénticas: al haber sido ajustado con una configuración orientada a agentes, puede emplearse en flujos de razonamiento multi-paso donde el modelo descompone una tarea y ejecuta subtareas secuenciales.
+- Procesamiento de documentos con imágenes: gracias a su pipeline image-text-to-text, puede extraer y razonar sobre información contenida en capturas, diagramas o documentos escaneados combinados con instrucciones textuales.
+- Generación de respuestas conversacionales: con la plantilla de chat y `max_new_tokens` configurable (el ejemplo usa 4096), sirve para construir asistentes conversacionales de dominio general en inglés.
+- Prototipado de investigación: al publicarse con trazabilidad completa (MLflow, Hydra, commit), es útil como punto de partida reproducible para experimentos de ajuste fino sobre la familia Qwen3.5.
+- Evaluación comparativa de fine-tunes: al derivar de `unsloth/Qwen3.8-27B`, permite comparar el efecto del ajuste de Satyrn frente al modelo base en tareas de código y agentes.
+- Despliegue con Transformers y TGI: las etiquetas `text-generation-inference` y `transformers` indican compatibilidad con esos runners para servir el modelo en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye MMLU, HumanEval, GSM8K, MMMU ni ninguna otra metrica, y las fuentes web consultadas solo describen de forma cualitativa el modelo base Qwen3.8-27B ("rendimiento de primer nivel para hardware local", "excelente en codigo, flujos agenticos y automatizacion de oficina"), sin cifras verificables asociadas a este finetune.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en bf16/fp16: el repositorio ocupa 55,6 GB de safetensors, por lo que la inferencia en precision completa requiere del orden de 60-70 GB de VRAM contando cache KV y activaciones.
-- GPU recomendadas en precision completa: A100 80 GB, H100 80 GB, o varias GPU de 48 GB (L40S, RTX 6000 Ada) con paralelismo tensorial.
-- Cuantizacion FP8 (aproximadamente 28 GB): cabe en una RTX 6000 Ada 48 GB, L40S 48 GB o A100 40 GB con margen ajustado.
-- Cuantizacion INT4 (aproximadamente 15-16 GB): cabe en RTX 4090 24 GB, RTX 4080 16 GB (al limite) y en equipos Apple Silicon con 24-32 GB de memoria unificada.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizacion de 4 bits; no en precision completa.
-- Nota sobre multimodalidad: el codificador visual anade consumo de memoria adicional no cuantificado en la informacion disponible.
-- Opciones de despliegue: transformers (libreria declarada), TGI (tag `text-generation-inference`), vLLM, SGLang, Hugging Face Inference Endpoints (tag `endpoints_compatible`). El blog de AMD menciona soporte Day 0 del modelo base en Ryzen AI Max y Radeon con LM Studio y Lemonade; no esta confirmado para este finetune.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 27,8B parámetros, en bf16 se requieren aproximadamente 55,6 GB solo para los pesos (coincide con el tamaño del repositorio), más overhead de activaciones y caché KV; en cuantización de 8 bits, alrededor de 28 GB; en 4 bits, alrededor de 14-16 GB (estimaciones, no confirmadas por el autor).
+- GPU recomendadas: para bf16, GPUs con 80 GB como A100 o H100; para cuantizaciones de 8 bits, A100 40 GB o dos RTX 4090; para 4 bits, una RTX 4090 (24 GB) o RTX 3090 podrían ser suficientes para los pesos, con margen limitado para contexto largo.
+- Cabe en GPU de consumo: probablemente en RTX 4090/3090 con cuantización de 4 bits, aunque no se han publicado cuantizaciones GGUF oficiales en la información disponible.
+- Opciones de despliegue: Transformers (`AutoModelForCausalLM` con `device_map="auto"`), text-generation-inference (etiqueta `text-generation-inference`), y potencialmente llama.cpp/Ollama si se generan cuantizaciones GGUF (no confirmado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Modalidad | Disponibilidad |
-|---|---|---|---|---|---|
-| postrational/Qwen3.8-27B | 27,8B | no confirmado en el finetune (262.144 tokens en el base) | apache-2.0 | imagen-texto | Repositorio HF, 0 descargas, 0 likes |
-| unsloth/Qwen3.8-27B | 27,8B (heredado) | no disponible | apache-2.0 (heredada) | imagen-texto | Repositorio HF (modelo base directo) |
-| Qwen/Qwen3.8-27B | 27B | 262.144 tokens | apache-2.0 | multimodal nativo | Repositorio HF oficial, GitHub, Microsoft Foundry, soporte AMD Day 0 |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Satyrn Qwen3.8-27B (este) | 27,8B | no disponible | Apache 2.0 | Fine-tune agéntico multimodal de Qwen3.8-27B |
+| unsloth/Qwen3.8-27B (base) | no disponible | no disponible | no disponible | Modelo base del que deriva este fine-tune |
+| Alternativas de ~27B de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada; la comparacion se limita a parametros, contexto, licencia y disponibilidad.
+No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la información proporcionada para establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de validacion: 0 descargas, 0 likes y ninguna evaluacion publicada; no hay evidencia de que el ajuste mejore al modelo base.
-- Model card generica: la ficha es una plantilla de Unsloth sin informacion sobre dataset, hiperparametros, epocas ni metodo (LoRA, QLoRA o ajuste completo).
-- Riesgo de olvido catastrofico: un finetune sin documentar puede degradar capacidades del modelo base (codigo, agentes, vision) de forma no detectada.
-- Idiomas: solo se declara ingles; no hay soporte multilingue confirmado, a pesar de que la familia Qwen suele ser multilingue.
-- Alucinacion: el riesgo es el habitual en modelos de 27B y no esta cuantificado para este repositorio.
-- Contexto: los 262.144 tokens corresponden al modelo base; no se ha verificado que el finetune conserve esa ventana ni su calidad en el extremo largo.
-- Licencia: Apache 2.0 permite uso comercial, pero se desconoce si el dataset de ajuste introduce restricciones adicionales no declaradas.
-- Cadena de dependencias: al derivar de un finetune de Unsloth sobre el modelo de Qwen, cualquier cambio de licencia o retirada en eslabones intermedios afecta a la trazabilidad.
-- Fechas del repositorio (creado en septiembre de 2026) y de las fuentes consultadas: conviene verificar la vigencia de los enlaces antes de citarlos.
-- Produccion: no recomendado como modelo principal sin una bateria de evaluacion propia sobre el dominio objetivo.
+- Idioma: el modelo declara únicamente inglés (`en`); su rendimiento en castellano u otros idiomas no está garantizado y probablemente sea inferior.
+- Contexto: no se especifica la longitud máxima de contexto, por lo que debe validarse empíricamente antes de usarlo con documentos largos.
+- Etapa de RL desactivada: al haberse desactivado `datasets.rl=null`, el modelo no ha pasado por la etapa de refuerzo del pipeline, lo que puede afectar a la calidad del razonamiento agéntico frente a la configuración completa.
+- Riesgo de alucinación: como todo modelo generativo, puede producir información falsa o inventada, especialmente en tareas de código o datos factuales; requiere validación en producción.
+- Sesgos: no se documentan sesgos conocidos en la información disponible; al derivar de un modelo base preentrenado con datos web, es previsible que herede sesgos de esos datos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `unsloth/Qwen3.8-27B` y de la familia Qwen subyacente.
+- Multimodalidad: aunque el pipeline es image-text-to-text, no se detalla el procesador ni las capacidades exactas de visión; debe probarse antes de asumir un rendimiento concreto en imágenes.
+- Madurez: el repositorio tiene 245 descargas y 0 likes en el momento de la consulta, lo que indica una adopción aún muy limitada y poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/postrational/Qwen3.8-27B
-- Modelo base en Hugging Face: https://huggingface.co/unsloth/Qwen3.8-27B
-- Modelo original en Hugging Face: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio GitHub oficial: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Blog de AMD sobre soporte Day 0: https://www.amd.com/en/blogs/2026/run-qwen-3-8-27b-on-amd-ryzen-ai-max-and-radeon-graphics-cards-day-0.html
-- Ficha en Microsoft Foundry: https://ai.azure.com/catalog/models/qwen--qwen3.8-27b
-- Ficha de seguimiento de lanzamiento: https://aireleasetracker.com/model/qwen/qwen3.8-27b
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/postrational/Qwen3.8-27B
+- Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B
+- Web de Satyrn: https://satyrn.ai/
+- Repositorio de Satyrn Models: https://github.com/satyrn-ai/satyrn-models
+- Configuración de entrenamiento: https://github.com/satyrn-ai/satyrn-models/blob/f4e8f25fbc77754aa54be5d6e06ffaea0076d152/trainer/unsloth/configs/experiment/py3.15-qwen3.8-27b-agentic.yaml
+- Run de MLflow: https://mlflow.satyrn.ai/#/experiments/11/runs/c09305aa3974477e9bcb14d31e917c5c
+- Equipo de Satyrn: https://satyrn-ai.github.io/team-compass/team/
+- Unsloth: https://github.com/unslothai/unsloth

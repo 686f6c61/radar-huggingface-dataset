@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Darwin-180B-RSI-R3-Sushi-4bpw-Sharp es una cuantización de 4 bits (denominada K4) del modelo Darwin-180B-RSI-R3, publicada por el usuario Cianidos en Hugging Face. El modelo base lo desarrolla FINAL-Bench y, según las etiquetas del repositorio, se trata de un transformer de tipo mezcla de expertos (MoE) con capacidades de razonamiento, visión-lenguaje y contexto largo. Esta variante concreta no es un nuevo fine-tune ni una recuantización: reutiliza los mismos pesos que el pack `Darwin-180B-RSI-R3-Sushi-4bpw` y únicamente sustituye la plantilla de chat por la Qwen Sharp Chat Template, orientada a respuestas concisas y a la gestión del historial de razonamiento y de las llamadas a herramientas.
+Darwin-180B-RSI-R3-Sushi-4bpw-Sharp es un checkpoint cuantizado en formato Sushi (no GGUF ni ExLlamaV3 nativo) del modelo Darwin-180B-RSI-R3, desarrollado por el colectivo FINAL-Bench y empaquetado por Cianidos para su uso en Apple Silicon mediante la librería MLX. Se trata de una variante de pesos a 4 bits por peso (K4) que incorpora la plantilla de chat Qwen Sharp, un cambio exclusivamente de prompt-template que no altera los pesos ni el conocimiento del modelo base. El resultado es un pack de aproximadamente 100,48 GB (93,58 GiB) pensado para ejecutarse localmente en Macs de gama alta con memoria unificada.
 
-El interés del modelo radica en su formato de despliegue: está empaquetado para MLX y el runtime Sushi, pensado para Apple Silicon, e incluye una tabla n-gram, un tronco denso y una cabeza MTP (multi-token prediction). El autor reporta un contexto nativo de 262.144 tokens, ampliable a 1.048.576 mediante escalado RoPE tipo YaRN con factor 4, y cuantización de KV a 8 bits. El repositorio ocupa unos 100,5 GB y declara 36.556.177.299 parámetros reales en los safetensors, un dato que entra en contradicción con el nombre comercial "180B" del modelo base.
+El modelo subyacente es un transformer MoE con capacidades de razonamiento, visión-lenguaje y contexto largo, con 36.556.177.299 parámetros reales según los safetensors publicados pese a la denominación comercial "180B" del nombre del repositorio. Soporta etiquetas think, tool calling en formato XML y un vocabulario de esfuerzo de razonamiento (off, low, medium, xhigh). La ventana nativa es de 262.144 tokens, ampliable a 1.048.576 mediante escalado RoPE tipo YaRN con factor 4.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de empaquetado específico para hardware de Apple con un runtime no estándar; por otro, advierte de que la información pública disponible es escasa y en gran parte autoinformada por el autor de la cuantización, sin benchmarks independientes ni métricas de rendimiento publicadas.
+La relevancia actual del pack radica en que permite ejecutar un modelo de razonamiento multimodal de gran tamaño en hardware de consumo Apple (M5 Max con 128 GiB), algo que otros formatos de cuantización no cubren con la misma comodidad. La plantilla Sharp añade instrucciones de respuesta concisa, preserva el historial de razonamiento y ajusta las instrucciones de herramientas según el modo thinking activo o desactivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según etiquetas del repo); incluye tronco denso y cabeza MTP |
-| Parametros totales | 36.556.177.299 (dato real de safetensors); el nombre comercial indica "180B" |
+| Arquitectura | Transformer MoE con cabeza MTP (multi-token prediction), trunk denso y tabla n-gram; vision-language |
+| Parametros totales | 36.556.177.299 (según safetensors) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; 1.048.576 con YaRN factor 4 |
-| Tipos de cuantizacion | 4 bits (K4) en pesos; KV cache a 8 bits |
+| Longitud de contexto | 262.144 nativa; hasta 1.048.576 con YaRN factor 4 |
+| Tipos de cuantizacion | 4 bpw (K4) en formato Sushi; KV cache a 8 bits |
 | Idiomas soportados | en, ko, zh, ja, multilingual |
-| Licencia | Pesos: Qwen Community License 1.0; plantilla Sharp: Apache-2.0 |
-| Formato de pesos | Safetensors en formato Sushi (MLX); no es GGUF ni ExLlamaV3 nativo |
+| Licencia | Qwen Community License 1.0 (pesos); plantilla Sharp bajo Apache-2.0 |
+| Formato de pesos | safetensors en pack Sushi (52 shards), librería MLX |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de las etiquetas del repositorio: se identifica como MoE con componentes adicionales de decodificación especulativa (cabeza MTP) y una tabla n-gram para decodificación asistida. El pack incluye 52 shards de pesos, el tronco denso, la tabla n-gram y la cabeza MTP, todos byte-idénticos al pack K4 original. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La arquitectura del modelo base es un transformer con mezcla de expertos (MoE) que incorpora un trunk denso, una cabeza de predicción multi-token (MTP) y una tabla n-gram auxiliar, además de un codificador visual para tareas image-text-to-text. El pack cuantizado conserva byte a byte los 52 shards de pesos, la tabla n-gram, el trunk denso, la cabeza MTP y el config.json respecto al pack K4 original. La cuantización a 4 bpw se realiza en formato Sushi, específico del ecosistema MLX y del runtime Sushi 1.7.3, con KV cache cuantizada a 8 bits.
 
-La innovación técnica destacable de esta variante es la plantilla Sharp (`qwen3.8-froggeric-v22.5.0`, fijada en la revisión `6a78b888557f8c9987f51bca98d02d8f69682044`), que añade instrucciones de respuesta concisa tras el system prompt del usuario, preserva el historial de razonamiento por defecto, ajusta las instrucciones de herramientas según el modo de pensamiento activado o desactivado y añade guía tras errores de herramienta detectados. El autor indica explícitamente que la plantilla no altera lo que los pesos saben y que no se reclama ninguna ventaja medida de inteligencia o velocidad frente a la plantilla original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en la información proporcionada. La plantilla Sharp, que sí se documenta, añade instrucciones de respuesta concisa tras el system prompt del usuario, preserva por defecto el historial de razonamiento, ajusta las instrucciones de herramientas según el modo thinking y añade guía tras errores detectados en llamadas a herramientas. El autor no reclama ninguna ventaja medida de inteligencia o velocidad frente a la plantilla Darwin original; la preferencia es de uso, no de comparación controlada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con preservación del historial de razonamiento.
-- Razonamiento con niveles de esfuerzo configurables: `off`, `low`, `medium`, `xhigh`.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con soporte de visión activable en el runtime.
-- Llamadas a herramientas con formato XML por defecto, compatible con las marcas de pensamiento y medios de Qwen.
-- Contexto largo de hasta 262.144 tokens nativos y 1.048.576 con escalado YaRN.
-- Soporte multilingüe declarado en inglés, coreano, chino, japonés y multilingüe en general.
+- Generación de texto y razonamiento con modos de esfuerzo configurables: off, low, medium y xhigh, seleccionables por API o en el navegador.
+- Razonamiento multi-paso con preservación del historial de pensamiento y etiquetas think reconocidas en línea.
+- Tool calling y function calling en formato XML por defecto, con instrucciones adaptadas al estado del modo thinking.
+- Capacidades de visión-lenguaje: pipeline image-text-to-text, con marcadores de media compatibles con el pack original.
+- Contexto largo de hasta 1M tokens mediante escalado YaRN, útil para documentos extensos y conversaciones prolongadas.
+- Soporte multilingüe en inglés, coreano, chino, japonés y otros idiomas.
+- Predicción multi-token (MTP) para acelerar la decodificación.
 - Compatibilidad con APIs OpenAI Chat Completions y Anthropic Messages a través del servidor Sushi.
-- Decodificación especulativa mediante cabeza MTP y tabla n-gram.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos dentro de la ventana de 262.144 tokens, adecuado para análisis de contratos, informes o bases de código completas.
-- Análisis de documentos con imágenes: al soportar entrada imagen-texto, permite extraer información de capturas, diagramas o páginas escaneadas combinadas con texto.
-- Agente de codificación local: con tool calling XML y niveles de esfuerzo ajustables, se puede integrar en flujos tipo Claude Code o similares a través de la API Anthropic Messages que expone Sushi.
-- Razonamiento profundo con control de coste: el parámetro `reasoning_effort` permite usar `low` para tareas rutinarias y `xhigh` para problemas complejos, ajustando el consumo de tokens.
-- Despliegue en estación de trabajo Apple Silicon: pensado para equipos con 128 GiB de memoria unificada, permite ejecutar un modelo de gran tamaño en local sin GPU dedicada.
-- Procesamiento multilingüe en asiático y inglés: útil para equipos que trabajan con contenido en chino, japonés o coreano junto a inglés.
-- Prototipado de pipelines RAG: la ventana larga y la caché de prefijos permiten indexar grandes corpus y reutilizar contexto entre consultas.
+- Asistente de razonamiento local en Mac: el modelo se ejecuta con el servidor Sushi y expone una API compatible con OpenAI en http://127.0.0.1:12345/v1, lo que permite integrarlo en herramientas existentes sin depender de la nube y con modos de esfuerzo ajustables según la tarea.
+- Análisis de documentos largos: con 262.144 tokens nativos y hasta 1M con YaRN, puede procesar informes, contratos o bases de código completas en una sola pasada, manteniendo el contexto mediante prefix caching.
+- Automatización de agentes con herramientas: el soporte de tool calling en XML y el ajuste de instrucciones tras errores de herramienta lo hacen adecuado para pipelines de agentes multi-paso que necesitan recuperarse de fallos sin reiniciar la conversación.
+- Asistencia de código en local: la combinación de razonamiento con esfuerzo configurable y tool calling permite usarlo como backend de asistentes de programación que invocan linters, tests o comandos de shell, manteniendo los datos en la máquina.
+- Procesamiento multimodal de imágenes y texto: al ser image-text-to-text, puede describir capturas, extraer información de diagramas o responder preguntas sobre imágenes en flujos de documentación técnica.
+- Atención al cliente multilingüe: el soporte de inglés, coreano, chino y japonés, junto con la ventana de contexto larga, permite gestionar conversaciones multi-turno con historial extenso en mercados asiáticos.
+- Investigación en interpretabilidad y evaluación: al ser un pack reproducible byte a byte respecto al K4 original, sirve para comparar el efecto de plantillas de chat sobre el comportamiento sin variaciones de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-El autor únicamente reporta métricas de despliegue en su equipo de pruebas (Apple M5 Max, 128 GiB, macOS 27.2, Sushi 1.7.3, MLX 0.32.3): 68,46 GB de bytes de pesos indexados y una huella de proceso de 66-68 GB con caché de prefijos de contexto largo activada. No se aportan cifras de latencia, throughput ni calidad en tareas estandarizadas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: el autor reporta una huella de proceso de 66-68 GB con el modelo cargado y caché de prefijos activa; el repositorio completo ocupa 100,48 GB (93,58 GiB).
-- Hardware de referencia: Apple M5 Max con 128 GiB de memoria unificada, con ajuste del límite de memoria cableada del GPU mediante `sysctl iogpu.wired_limit_mb=124000`.
-- Equipos de 48-64 GiB: el autor indica que no cabe y remite al pack hermano de 2,5 bits (`Darwin-180B-RSI-R3-Sushi-2.5bpw-Sharp`).
-- No se puede mantener un segundo pack Darwin residente al mismo tiempo; el servidor rechaza la carga en lugar de hacer swapping.
-- Despliegue exclusivo mediante el runtime Sushi (instalable con `brew install beamivalice/tap/sushi`), no compatible con vLLM, llama.cpp, Ollama ni TGI.
-- No se dispone de datos de latencia o throughput medidos más allá de las pruebas de humo mencionadas.
+- VRAM o memoria unificada estimada: el pack ocupa 100,48 GB en disco y 68,46 GB de bytes de pesos indexados; el proceso en ejecución consume 66-68 GB con prefix caching de contexto largo activo.
+- Hardware probado: Apple M5 Max con 128 GiB de memoria unificada, macOS 27.2, MLX 0.32.3 y Sushi 1.7.3.
+- En Macs de 128 GiB es necesario elevar el límite de memoria cableada del GPU con sysctl iogpu.wired_limit_mb=124000 y los límites de wire de usuario correspondientes; estos ajustes se reinician al apagar.
+- En Macs de 48-64 GiB no cabe este pack; el autor remite al hermano K2.5 (Darwin-180B-RSI-R3-Sushi-2.5bpw-Sharp), medido para caber en esa franja.
+- Solo puede residir un pack Darwin a la vez: el servidor rechaza la carga de un segundo pack en lugar de hacer swapping.
+- Despliegue mediante el runtime Sushi (instalable con brew install beamivalice/tap/sushi), con descarga vía hf download; no es compatible con GGUF, llama.cpp, vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-180B-RSI-R3-Sushi-4bpw-Sharp | 36.556.177.299 (según safetensors) | 262.144 nativo / 1.048.576 YaRN | Sushi (MLX) | Qwen Community 1.0 | Hugging Face |
-| Darwin-180B-RSI-R3-Sushi-4bpw | mismos pesos | mismo | Sushi (MLX) | Qwen Community 1.0 | Hugging Face |
-| Darwin-180B-RSI-R3-Sushi-2.5bpw-Sharp | no disponible | no disponible | Sushi (MLX) | Qwen Community 1.0 | Hugging Face |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría, ni de datos de rendimiento que permitan una comparación cuantitativa. Las diferencias entre los packs Sushi son de cuantización y plantilla, no de arquitectura.
+| Darwin-180B-RSI-R3-Sushi-4bpw-Sharp (este) | 36.556.177.299 | 262.144 nativo; 1.048.576 con YaRN | Sushi (MLX) | Qwen Community 1.0 | Hugging Face, 84 descargas |
+| Darwin-180B-RSI-R3-Sushi-4bpw | 36.556.177.299 | 262.144 nativo | Sushi (MLX) | Qwen Community 1.0 | Hugging Face; pesos idénticos, plantilla Darwin original |
+| Darwin-180B-RSI-R3-Sushi-2.5bpw-Sharp | no disponible | 262.144 nativo | Sushi (MLX) | Qwen Community 1.0 | Hugging Face; medido para caber en Macs de 48-64 GiB |
+| Darwin-180B-RSI-R3 (base) | 36.556.177.299 | 262.144 nativo | safetensors | Qwen Community 1.0 | Hugging Face; sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- La información pública es escasa y procede casi exclusivamente del autor de la cuantización; no hay validación independiente.
-- Existe una discrepancia entre el nombre comercial "180B" y los 36.556.177.299 parámetros reales declarados en los safetensors; conviene verificar antes de planificar recursos.
-- La plantilla Sharp no altera los conocimientos del modelo, pero el autor advierte de que el enrutamiento exacto de expertos no garantiza respuestas byte-idénticas tras cambiar la plantilla.
-- Las comprobaciones de la plantilla se realizaron sobre el pack K2.5 con Sushi 1.4.0; en este pack con Sushi 1.7.3 no se repitió la matriz de renderizado, solo pruebas de humo.
-- El modelo está atado al runtime Sushi y a Apple Silicon; no es portable a ecosistemas CUDA ni a formatos GGUF.
-- La licencia de los pesos es Qwen Community License 1.0, con posibles restricciones para uso comercial que deben revisarse en el fichero LICENSE.
-- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación de seguridad.
-- El contexto de 1M tokens requiere escalado YaRN y ajustes de memoria del sistema; sin ellos el contexto efectivo es de 262.144 tokens.
+- El nombre del repositorio indica "180B" pero los safetensors declaran 36.556.177.299 parámetros; conviene verificar el dato real antes de dimensionar hardware.
+- El cambio de plantilla de chat no altera los pesos, pero el autor advierte que el enrutamiento exacto de expertos no implica respuestas idénticas byte a byte tras cambiar el prompt-template.
+- No se reclama ninguna ventaja medida de inteligencia o velocidad frente a la plantilla Darwin original; la preferencia por Sharp es de uso, no de comparación controlada.
+- La validación de la plantilla se apoya en 194 comprobaciones de render Jinja realizadas sobre el pack K2.5 con Sushi 1.4.0; este pack corre Sushi 1.7.3 y no se repitió la matriz de render.
+- Requiere hardware Apple Silicon de gama alta con al menos 128 GiB para este pack K4; en configuraciones menores hay que recurrir al pack K2.5.
+- El formato Sushi no es portable a ecosistemas CUDA ni a runtimes estándar como vLLM, llama.cpp o TGI, lo que limita el despliegue en servidores convencionales.
+- El contexto de 1M tokens depende de escalado YaRN y de ajustes de memoria del sistema que se pierden al reiniciar; en producción conviene automatizar su aplicación.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones específicas en la información disponible.
+- La licencia de los pesos es Qwen Community License 1.0, con posibles restricciones para uso comercial; la plantilla Sharp es Apache-2.0 pero no cubre los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-4bpw-Sharp
-- Pack base K4: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-4bpw
-- Pack hermano de 2,5 bits: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-2.5bpw-Sharp
+- Hugging Face: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-4bpw-Sharp
+- Pack K4 original: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-4bpw
+- Pack K2.5 Sharp: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-2.5bpw-Sharp
+- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
 - Plantilla Qwen Sharp: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates
 - Revisión fijada de la plantilla: https://huggingface.co/peculiar-ragdoll/Qwen-Sharp-Chat-Templates/tree/6a78b888557f8c9987f51bca98d02d8f69682044
 - Plantillas base de froggeric: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
-- Papers citados en las etiquetas: arxiv:2605.14386 y arxiv:2609.20269 (no verificados en la información disponible)
+- Paper citado (arXiv 2605.14386): https://arxiv.org/abs/2605.14386
+- Paper citado (arXiv 2609.20269): https://arxiv.org/abs/2609.20269

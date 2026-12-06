@@ -2,112 +2,107 @@
 
 ## Resumen
 
-MiniMax-H3-INT4 es una versión cuantizada a 4 bits de los pesos del modelo de difusión (DiT) MiniMax-H3, desarrollada por Sfumato para su runtime de inferencia `tela`. El modelo base, MiniMax-H3, es un sistema multimodal de generación de vídeo con audio, vídeo a partir de imagen (image-to-video) y texto a imagen, publicado por MiniMaxAI. Esta variante INT4 reduce los pesos del DiT de aproximadamente 21 GB en INT8 a 11,8 GB, manteniendo las activaciones en 8 bits (esquema W4A8), lo que permite ejecutar el modelo en GPUs de consumo de las series RTX 30 y 40.
+MiniMax-H3-INT4 es una versión cuantizada a 4 bits de los pesos del modelo de difusión (DiT) MiniMax-H3, desarrollado originalmente por MiniMaxAI y cuantizado por sfumato-ai para su motor de inferencia `tela`. El repositorio empaqueta tres checkpoints del DiT —`Ref2VA` (referencia a vídeo con audio), `FL2VA` (primer/último fotograma a vídeo con audio) y `MiniMax-H3-Image`— en formato `dit=w4a8`, reduciendo el peso del DiT a aproximadamente 11,8 GB. El objetivo es hacer viable la inferencia de un modelo de generación de vídeo y audio de gran tamano en GPUs de consumo, desde la serie RTX 30 (`sm_86`) hasta Blackwell (`sm_120`/`sm_121`).
 
-La relevancia de esta ficha radica en que demuestra que la generación de vídeo con audio de alta fidelidad puede desplegarse en hardware asequible sin sacrificar demasiada calidad perceptiva. Según la model card, la cuantización W4A8 alcanza valores de PSNR de 21,13 dB frente al oráculo INT8 en tareas Ref2VA, con un pico de VRAM de 15,3 a 17,1 GiB en una RTX 4090. El repositorio ocupa 35,3 GB e incluye los pesos calibrados y utilidades de evaluación.
+La cuantización no es un redondeo ingenuo: se calibra con estadísticas reales de activación, con Hessians separados para vídeo y audio, migración de canales SmoothQuant, una rama BF16 de bajo rango (rango 32) inspirada en SVDQuant/HSVDQuant y GPTQ con rotación Hadamard sobre el residuo. El resultado es un modelo que mantiene una fidelidad perceptiva cercana al oráculo INT8 de 21 GB, con un PSNR de 21,13 dB y SSIM de 0,7214 en tareas de intercambio de personajes sobre RTX 4090.
 
-El modelo está pensado para flujos de trabajo de generación de vídeo a partir de una imagen de referencia o de un par imagen inicial/final, así como para generación de imágenes fijas de alta resolución (hasta 16,82 MP). Su licencia es `minimax-h3-license`, distinta de las licencias open source habituales, lo que condiciona su uso comercial.
+Es relevante ahora porque demuestra que la generación de vídeo con audio de alta resolución (hasta 16,82 MP en imagen fija) cabe en VRAM de consumo con una pérdida de calidad acotada y medible, algo que hasta hace poco exigía hardware de centro de datos. La licencia es la propia del modelo base (`minimax-h3-license`), no una licencia de código abierto estándar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) del modelo MiniMax-H3, cuantizado |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | DiT (diffusion transformer) con cuantizacion W4A8; pesos INT4 con activaciones INT8 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | INT4 con activaciones INT8 (W4A8), calibración SVDQuant/HSVDSQuant y GPTQ; también existe variante NVFP4 (W4A4-FP) y NVFP4A8 (W4A8-FP) en otro repositorio |
+| Tipos de cuantizacion | INT4 `dit=w4a8` (repositorio); NVFP4 `W4A4-FP` y `W4A8-FP` en el repo hermano `MiniMax-H3-NVFP4`; INT8 como oraculo de referencia |
 | Idiomas soportados | no disponible |
-| Licencia | `minimax-h3-license` (licencia propia, no open source estándar) |
-| Formato de pesos | safetensors (repositorio de 35,3 GB; checkpoint DiT de 11,8 GB en W4A8) |
+| Licencia | `minimax-h3-license` (licencia propia, no open source estandar) |
+| Formato de pesos | safetensors (`dit/minimax-h3-ref2va-int4.safetensors`, `dit/minimax-h3-fl2va-int4.safetensors`, `dit/minimax-h3-image-int4.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-MiniMax-H3 es un modelo de difusión basado en transformer (DiT) que genera vídeo con audio sincronizado y también imágenes fijas. Esta variante INT4 no reentrena el modelo, sino que aplica cuantización post-entrenamiento sobre los pesos del DiT del modelo base MiniMaxAI/MiniMax-H3. La model card menciona técnicas de calibración SVDQuant y HSVDSQuant, junto con GPTQ, para preservar la calidad bajo cuantización de 4 bits. Las activaciones se mantienen en 8 bits (W4A8), lo que reduce el error respecto a un esquema W4A4 puro.
+El modelo base MiniMax-H3 es un transformer de difusión (DiT) que genera vídeo y audio de forma conjunta. La cuantización actúa sobre las 200 capas lineales del DiT: primero se capturan Hessians separados para vídeo (`H_v`) y audio (`H_a`) durante ejecuciones reales de denoising, y se combinan con `H_bal = H_v / tr(H_v) + 0.15 * H_a / tr(H_a)`. Esta separación es relevante porque los tokens de audio representan aproximadamente el 1 % de la secuencia conjunta, y una calibración solo de vídeo pierde picos de SwiGLU de entre 25 y 52 veces en `blocks.41..49.mlp.fc2`, degradando el habla. El balanceo reduce el error de Hessian de audio en FL2VA un 68,7 %.
 
-La innovación principal es la compresión del DiT a 11,8 GB, lo que permite ejecutarlo en GPUs con 16-24 GB de VRAM. La model card también documenta una variante NVFP4 para Blackwell que aprovecha el formato FP4 nativo y logra velocidades de 1,12× a 1,18× frente al INT8 en `sm_120`. No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO, ya que esta ficha se centra en la versión cuantizada.
+Sobre esa base se aplica SmoothQuant (migración de picos de activación por canal hacia los pesos), una rama BF16 de bajo rango de rango 32 que captura las 32 direcciones singulares dominantes ponderadas por Hessian (SVDQuant/HSVDQuant), y GPTQ con rotación Walsh-Hadamard de 256 y búsqueda de clip de 10 puntos sobre el residuo, con `group_size=256` y escalas FP16. Todo el proceso de calibración corre en C++ dentro de `tela`, sin dependencias de Python. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen de referencia (Ref2VA), incluyendo sustitución de personajes y control de movimiento.
-- Generación de vídeo a partir de par imagen inicial e imagen final (FL2VA).
-- Generación de vídeo con audio sincronizado.
-- Generación de imágenes fijas de alta resolución (hasta 16,82 MP) mediante MiniMax-H3-Image.
-- Control de movimiento mediante guías de movimiento (motion guides) y seeds reproducibles.
-- Ejecución en GPUs CUDA desde `sm_86` (RTX 30) hasta `sm_120`/`sm_121` (Blackwell).
-- Compatibilidad con el runtime `tela` de Sfumato para inferencia cuantizada.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingüe de texto, ya que es un modelo generativo visual.
+- Generación de vídeo a partir de una imagen de referencia (`Ref2VA`), incluyendo intercambio de personajes conservando audio.
+- Generación de vídeo a partir de primer y último fotograma (`FL2VA`) con pista de audio.
+- Generación de imagen fija de alta resolución (hasta 16,82 MP) mediante `MiniMax-H3-Image`.
+- Generación conjunta de vídeo y audio, con soporte de audio forzado (`--audio forced`).
+- Control por prompt textual con referencias multimodales (`<Picture 1>`, `<Video 1>`).
+- Compatibilidad con LoRAs (por ejemplo `pika_h3_flex_ref2va_v1_bf16.safetensors`) aplicadas por rama.
+- Cuantización adicional de la decodificación de vídeo VAE a INT8 (`vae-video-dec=int8`).
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- **Sustitución de personajes en vídeo (Ref2VA):** el modelo permite reemplazar un personaje en un vídeo guía manteniendo coherencia temporal, gracias a la generación condicionada por imagen de referencia y guía de movimiento. Es adecuado para prototipado rápido en publicidad y cine.
-- **Generación de vídeo con audio para redes sociales:** a partir de una imagen y una guía, el modelo produce clips cortos con audio sincronizado, lo que reduce el coste frente a pipelines que separan vídeo y audio.
-- **Interpolación imagen inicial/final (FL2VA):** útil para crear transiciones animadas entre dos fotogramas clave, por ejemplo en presentaciones de producto o animaciones explicativas.
-- **Generación de imágenes de alta resolución:** con MiniMax-H3-Image, el modelo puede producir imágenes de hasta 16,82 MP en una RTX 4090 con 13,3 GiB de VRAM, adecuado para impresión o fondos de alta densidad.
-- **Prototipado en hardware de consumo:** al caber en 16-17 GiB de VRAM en una RTX 4090, permite a estudios pequeños iterar sin acceso a clústeres de GPUs de datacenter.
-- **Evaluación de calidad de cuantización:** el repositorio incluye scripts de evaluación (`eval_quant_quality.py`) y métricas publicadas, útil para investigadores que comparan esquemas de cuantización en modelos de difusión.
-- **Despliegue en Blackwell con NVFP4:** para usuarios con GPUs Blackwell, la variante NVFP4 ofrece un 7,9 GiB menos de VRAM y mayor velocidad, adecuada para servir múltiples instancias en un mismo nodo.
+- Intercambio de personajes en vídeo existente: usar `Ref2VA` con una imagen de referencia y un vídeo guía para sustituir al sujeto manteniendo la pista de audio, gracias a la calibración específica de audio que preserva la calidad del habla.
+- Producción de vídeo con audio sincronizado: `FL2VA` permite definir primer y último fotograma y generar la transición con audio, útil para clips publicitarios o contenido para redes.
+- Retrato fotorrealista de alta resolución: `H3-Image` genera imágenes de hasta 16,82 MP (por ejemplo 3552x4736) con 13,3 GiB de VRAM pico en RTX 4090, adecuado para impresión o material gráfico.
+- Previsualización rápida en estación de trabajo: al caber en GPUs RTX 30/40, permite iterar prompts y semillas localmente antes de escalar a un render final en hardware mayor.
+- Prototipado de efectos para postproducción: la combinación de referencias de imagen y vídeo con LoRAs permite experimentar con estilos y swaps sin infraestructura de centro de datos.
+- Investigación en cuantización de modelos generativos: el repositorio documenta la metodología completa (Hessians separados, SVDQuant, GPTQ con Hadamard) y ofrece scripts para reproducir la calibración o cuantizar checkpoints y LoRAs propios.
+- Automatización de pipelines de contenido: la CLI `tela` permite integrar la generación en scripts batch con semillas y parámetros fijos para producir variantes de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card comparan la variante W4A8 con el oráculo INT8 (21 GB) en la misma GPU. No se proporcionan benchmarks estándar como MMLU o HumanEval porque el modelo es generativo visual.
+Las métricas comparan cada ejecución cuantizada contra el oráculo INT8 de 21 GB en la misma GPU, con prompts, semillas, entradas y audio idénticos. PSNR mide cercanía de píxel (por encima de 20 dB se considera una coincidencia visual estrecha en vídeo de difusión) y SSIM mide similitud estructural y facial (1,0 es idéntico).
 
-| Tarea y formato | Hardware | PSNR ↑ | SSIM ↑ | LPIPS-Alex ↓ | LPIPS-VGG ↓ | DISTS ↓ | VRAM pico |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Ref2VA Swaps · W4A8 (media n=4) | RTX 4090 (`sm_89`) | 21,13 dB | 0,7214 | 0,1759 | 0,2970 | 0,2652 | 15,3–17,1 GiB |
-| Ref2VA `crush` · W4A8 | RTX PRO 6000 (`sm_120`) | 19,86 dB | 0,8253 | 0,1547 | 0,2743 | 0,2721 | 17,3 GiB |
-| Ref2VA Swaps · NVFP4 (W4A4-FP) | RTX PRO 6000 (`sm_120`) | 19,08 dB | 0,6580 | 0,2349 | 0,3550 | 0,3148 | 16,1 GiB |
-| Ref2VA Swaps · NVFP4A8 (W4A8-FP) | RTX PRO 6000 (`sm_120`) | 20,14 dB | 0,7013 | 0,2035 | 0,3276 | 0,2972 | 16,1 GiB |
-| H3-Image 16,82 MP · W4A8 (media n=5) | RTX 4090 (`sm_89`) | 16,62 dB | 0,8116 | 0,2752 | 0,2688 | 0,2959 | 13,3 GiB |
-| H3-Image 16,82 MP · NVFP4 (W4A4-FP) | RTX PRO 6000 (`sm_120`) | 15,00 dB | 0,7621 | 0,3297 | 0,3345 | 0,3564 | 14,0 GiB |
-| H3-Image 16,82 MP · NVFP4A8 (W4A8-FP) | RTX PRO 6000 (`sm_120`) | 15,39 dB | 0,7709 | 0,3390 | 0,3314 | 0,3469 | 14,0 GiB |
+| Tarea y formato | Hardware | PSNR | SSIM | VRAM pico |
+|---|---|---:|---:|---:|
+| `Ref2VA` swaps, W4A8 (n=4, INT4) | RTX 4090 (`sm_89`) | 21,13 dB | 0,7214 | 15,3–17,1 GiB |
+| `Ref2VA` swaps, NVFP4 W4A4-FP (n=4) | RTX PRO 6000 (`sm_120`) | 24,67 dB | 0,8152 | 16,2–16,4 GiB |
+| `Ref2VA` swaps, NVFP4A8 W4A8-FP (n=4) | RTX PRO 6000 (`sm_120`) | 25,43 dB | 0,8387 | 16,2–16,4 GiB |
+| `H3-Image` 16,82 MP, W4A8 (n=5, INT4) | RTX 4090 (`sm_89`) | 16,62 dB | no disponible en el extracto | 13,3 GiB |
 
-En velocidad, la model card indica que en Blackwell `sm_120` el formato NVFP4 es 1,12×–1,18× más rápido que INT8: 16,8–17,6 s frente a 19,3–20,0 s de DiT en Ref2VA de 3 s, y 7,0–7,8 s frente a 8,2–9,2 s en imágenes de 16,82 MP, con 1.265,5 TOPS. En RTX 4090, el DiT tarda 73,8 s en W4A8 frente a 55,9 s en INT8 para un clip de 5,17 s.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) por tratarse de un modelo generativo de vídeo e imagen.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** 15,3–17,1 GiB en RTX 4090 para Ref2VA; 17,3 GiB en RTX PRO 6000; 13,3 GiB para imágenes de 16,82 MP en RTX 4090. La variante NVFP4 reduce 7,9 GiB en Blackwell.
-- **GPUs recomendadas:** RTX 4090 (24 GB) para W4A8; RTX PRO 6000 para NVFP4 y NVFP4A8; GPUs Blackwell `sm_120`/`sm_121` para FP4 nativo.
-- **Cabe en GPU de consumo:** sí, en RTX 30-series (`sm_86`) y RTX 40-series (`sm_89`) con al menos 16 GB de VRAM; en RTX 4090 con margen.
-- **Opciones de despliegue:** runtime `tela` de Sfumato; no se documentan vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de difusión y no un LLM.
-- **Latencia y throughput:** en RTX 4090, DiT de 73,8 s para un clip de 5,17 s en W4A8; en RTX PRO 6000, 16,8–17,6 s para Ref2VA de 3 s en NVFP4 y 7,0–7,8 s para imágenes de 16,82 MP.
+- VRAM estimada: 13,3 GiB pico para imagen de 16,82 MP en RTX 4090; 15,3–17,1 GiB para swaps `Ref2VA` en RTX 4090; 16,2–16,4 GiB para variantes NVFP4 en RTX PRO 6000.
+- GPUs compatibles: todas las CUDA desde RTX 30 (`sm_86`) y RTX 40 (`sm_89`) hasta Blackwell (`sm_120`/`sm_121`). Para FP4 nativo en Blackwell existe el repo `sfumato-ai/MiniMax-H3-NVFP4`.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 y equivalentes con 24 GB; el pico documentado no supera los 17,1 GiB en los casos medidos.
+- Despliegue: mediante la CLI `tela` (motor propio en C++); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles de forma explícita; se documenta un tiempo de exportación de cuantización de aproximadamente 30 s (export rápido) y 60 s de cómputo / 98 s de tiempo real (export con Hessians completos) en RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax-H3-INT4 (esta ficha) | no disponible (DiT 11,8 GB W4A8) | no disponible | PSNR 21,13 dB vs INT8 en Ref2VA; 16,62 dB en imagen 16,82 MP | `minimax-h3-license` | Hugging Face, runtime `tela` |
-| MiniMax-H3 (base) | no disponible | no disponible | Oráculo INT8 de 21 GB; referencia de calidad | `minimax-h3-license` | Hugging Face (MiniMaxAI) |
-| MiniMax-H3-NVFP4 | no disponible (12,5 GB) | no disponible | PSNR 19,08–20,14 dB; 1,12×–1,18× más rápido en Blackwell | `minimax-h3-license` | Hugging Face (sfumato-ai) |
-| MiniMax-H3-Image | no disponible | no disponible | Hasta 16,82 MP; PSNR 16,62 dB en W4A8 | `minimax-h3-license` | Hugging Face (Comfy-Org) |
+| Modelo | Formato | VRAM pico (swap `Ref2VA`) | PSNR vs INT8 | Hardware | Licencia |
+|---|---|---:|---:|---|---|
+| MiniMax-H3-INT4 (este) | W4A8 INT4 | 15,3–17,1 GiB | 21,13 dB | RTX 30/40, Blackwell | `minimax-h3-license` |
+| MiniMax-H3-NVFP4 | W4A4-FP | 16,2–16,4 GiB | 24,67 dB | Blackwell (`sm_120`) | `minimax-h3-license` |
+| MiniMax-H3-NVFP4A8 | W4A8-FP | 16,2–16,4 GiB | 25,43 dB | Blackwell (`sm_120`) | `minimax-h3-license` |
+| MiniMax-H3 INT8 (oraculo) | INT8 | no disponible | referencia (21 GB de pesos) | no disponible | `minimax-h3-license` |
 
-No se dispone de datos de otros modelos de vídeo comparables en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+Las alternativas comparables son variantes de cuantización del mismo modelo base; no se dispone de información sobre otros modelos de vídeo con audio de la misma categoría en la documentación aportada.
 
 ## Limitaciones y advertencias
 
-- **Licencia restrictiva:** la licencia `minimax-h3-license` no es open source estándar; es imprescindible revisar sus términos antes de cualquier uso comercial.
-- **Pérdida de calidad por cuantización:** el PSNR frente al oráculo INT8 es de 21,13 dB en Ref2VA y 16,62 dB en imágenes de 16,82 MP, lo que implica diferencias perceptibles en texturas finas y detalles faciales.
-- **Riesgo de alucinación visual:** como modelo generativo, puede producir artefactos, movimiento incoherente o desincronización de audio, especialmente en clips largos o con guías de movimiento complejas.
-- **Sesgos:** no se documentan sesgos específicos, pero al ser un modelo entrenado con datos visuales, puede reflejar sesgos de representación de personas y escenas.
-- **Idiomas:** no se dispone de información sobre soporte multilingüe; el modelo no procesa texto de forma conversacional.
-- **Hardware limitado:** no funciona en GPUs sin soporte CUDA `sm_86` o superior; las GPUs con menos de 16 GB de VRAM pueden requerir la variante de 6 GB (stream) o NVFP4.
-- **Dependencia del runtime `tela`:** el despliegue está ligado a este runtime de Sfumato; no hay soporte documentado para otros motores de inferencia.
-- **Fecha de creación:** el repositorio se creó el 2026-11-29, por lo que la información sobre mantenimiento y actualizaciones es limitada.
+- Licencia `minimax-h3-license`: es una licencia propia del modelo base, no una licencia open source estándar; es imprescindible revisar sus términos antes de cualquier uso comercial.
+- La cuantización introduce pérdida medible: PSNR de 21,13 dB y SSIM de 0,7214 frente al oráculo INT8 en swaps `Ref2VA`, y 16,62 dB en imagen de 16,82 MP; puede haber diferencias visibles en rostros y detalles finos.
+- Las variantes NVFP4 solo funcionan en Blackwell (`sm_120`/`sm_121`); en RTX 30/40 hay que usar la variante INT4.
+- La calibración de audio es sensible: la propia model card advierte que una calibración solo de vídeo degrada el habla, por lo que checkpoints recalibrados incorrectamente pueden perder calidad de audio.
+- Riesgo de alucinación visual y de artefactos en escenas complejas inherente a los modelos de difusión; no se documentan sesgos específicos.
+- Idiomas soportados y cobertura multilingüe: no disponibles.
+- Dependencia del motor `tela` y de su CLI; no se documentan integraciones con frameworks de inferencia convencionales.
+- El tamaño del repositorio es de 35,3 GB, lo que exige espacio en disco considerable además de la VRAM.
 
 ## Enlaces
 
-- [Hugging Face: sfumato-ai/MiniMax-H3-INT4](https://huggingface.co/sfumato-ai/MiniMax-H3-INT4)
-- [Modelo base: MiniMaxAI/MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3)
-- [Variante NVFP4: sfumato-ai/MiniMax-H3-NVFP4](https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4)
-- [MiniMax-H3-Image (Comfy-Org)](https://huggingface.co/Comfy-Org/MiniMax-H3-Image)
-- [Runtime tela (GitHub)](https://github.com/sfumato-ai/tela)
-- [Dataset de showcase y métricas](https://huggingface.co/datasets/sfumato-ai/tela-showcase)
-- [Script de evaluación](https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/eval/eval_quant_quality.py)
-- [Métricas de cuantización](https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/metrics/quant_eval_summary.json)
-- [Métricas en RTX PRO 6000](https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/metrics/metrics_rtx_pro_6000.json)
-- [LPIPS (arXiv:1801.03924)](https://arxiv.org/abs/1801.03924)
-- [DISTS (arXiv:2004.07728)](https://arxiv.org/abs/2004.07728)
-- [SVDQuant (arXiv:2411.05007)](https://arxiv.org/abs/2411.05007)
-- [GPTQ (arXiv:2210.17323)](https://arxiv.org/abs/2210.17323)
-- [SmoothQuant (arXiv:2211.10438)](https://arxiv.org/abs/2211.10438)
-- [AWQ (arXiv:2306.00978)](https://arxiv.org/abs/2306.00978)
+- Modelo en Hugging Face: https://huggingface.co/sfumato-ai/MiniMax-H3-INT4
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Variante NVFP4: https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4
+- Modelo de imagen: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- Repositorio del motor `tela`: https://github.com/sfumato-ai/tela
+- Metodología de calibración: https://github.com/sfumato-ai/tela/blob/main/docs/calibration.md
+- Prompts de calibración: https://github.com/sfumato-ai/tela/tree/main/docs/calibration
+- Métricas de evaluación: https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/metrics/quant_eval_summary.json
+- Métricas NVFP4: https://huggingface.co/datasets/sfumato-ai/tela-showcase/blob/main/metrics/metrics_r18_nvfp4_v2.json
+- Paper SVDQuant: https://arxiv.org/abs/2411.05007
+- Paper HSVDQuant: https://arxiv.org/abs/2610.11315
+- Paper GPTQ: https://arxiv.org/abs/2210.17323

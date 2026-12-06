@@ -2,79 +2,99 @@
 
 ## Resumen
 
-El modelo `AlphaAvatar/persona-speaker-vector-onnx` es un extractor de embeddings de locutor (speaker embedding) desarrollado por AlphaAvatar como parte de su plugin de persona. Se basa en la arquitectura ERes2NetV2, una evolución de Res2Net optimizada para verificación de locutor, y está exportado a formato ONNX para su despliegue ligero. El modelo transforma una secuencia de filtros Kaldi de 80 bins (log-mel filterbank) en un vector de 192 dimensiones que representa la identidad vocal del hablante.
+AlphaAvatar Persona - Speaker Vector es un modelo de extraccion de embeddings de hablante (speaker verification) exportado a ONNX por el proyecto AlphaAvatar. Convierte una secuencia de filterbank Kaldi de 80 bins en un vector de 192 dimensiones que representa la identidad vocal del hablante. No genera texto ni audio: es un componente de infraestructura para pipelines de reconocimiento biométrico de voz.
 
-Este artefacto es una copia byte-idéntica del modelo `eres2netv2.onnx` alojado en el repositorio `AlphaAvatar/plugins-persona`, con la única diferencia del nombre del archivo. La proveniencia está verificada: proviene del checkpoint `pretrained_eres2netv2.ckpt` de ModelScope (`iic/speech_eres2netv2_sv_zh-cn_16k-common`), con licencia Apache-2.0. El modelo está pensado para integrarse en pipelines de autenticación biométrica, diarización de locutores o sistemas de verificación de identidad por voz, ofreciendo una solución compacta (68 MiB) y ejecutable en CPU.
+El modelo deriva del checkpoint CAM++ `iic/speech_campplus_sv_zh_en_16k-common_advanced` publicado en ModelScope, de 6.907.680 parametros (27,6 MiB en ONNX, opset 13). Soporta chino e ingles a 16 kHz y esta pensado para integrarse en el plugin `alphaavatar.persona.speaker.vector` del ecosistema AlphaAvatar.
 
-La relevancia actual radica en su formato ONNX, que facilita la interoperabilidad con múltiples frameworks de inferencia (ONNX Runtime, TensorRT, etc.) y su tamaño reducido, lo que lo hace adecuado para entornos con recursos limitados. Sin embargo, carece de documentación sobre el proceso de entrenamiento y no incluye umbrales de decisión propios, por lo que el usuario debe implementar la lógica de comparación.
+Su relevancia tecnica esta en la correccion del pooling: el export estandar de CAM++ (incluido el de sherpa-onnx) usa `AveragePool(ceil_mode=1, count_include_pad=1)`, que diverge del checkpoint PyTorch cuando la longitud agrupada no es multiplo de 100 (coseno minimo 0,845). AlphaAvatar sustituye `seg_pooling` por un pooling exacto y logra coseno minimo 0,99999999998 en todos los casos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ERes2NetV2 (basada en Res2Net, convolucional) |
-| Parametros totales | 17.838.280 (post-fold, tras fusionar BatchNorm) |
+| Arquitectura | CAM++ (speaker embedding, CNN con segment pooling) |
+| Parametros totales | 6.907.680 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio, ventana de 3.0 s con hop de 1.0 s) |
-| Tipos de cuantizacion | no disponible (solo se proporciona el ONNX original, sin cuantizar) |
-| Idiomas soportados | no disponible (el upstream es chino mandarín, pero no se especifica en la ficha) |
+| Longitud de contexto | no aplica; acepta cualquier numero de frames T (entrada `[N, T, 80]`) |
+| Tipos de cuantizacion | no disponible (solo se distribuye FP32 en ONNX) |
+| Idiomas soportados | chino e ingles (16 kHz) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (IR 6, opset 11) |
+| Formato de pesos | ONNX (IR 7, opset 13), 27,6 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura ERes2NetV2, una variante de la familia Res2Net diseñada específicamente para tareas de verificación de locutor. Res2Net introduce conexiones residuales jerárquicas dentro de cada bloque convolucional, lo que permite capturar características multi-escala de forma eficiente. ERes2NetV2 añade mejoras sobre la versión original, aunque los detalles concretos de las modificaciones no se documentan en la ficha del modelo.
+CAM++ es una red convolucional para verificacion de hablante que procesa features acusticas y aplica segment pooling sobre la dimension temporal para producir un embedding fijo de 192 dimensiones. La entrada es un filterbank log-mel estilo Kaldi de 80 bins a 16 kHz, con normalizacion de media por dimension a lo largo del tiempo. El grafo acepta longitudes variables de frames sin padding fijo.
 
-El entrenamiento se realizó en el marco del proyecto ModelScope `iic/speech_eres2netv2_sv_zh-cn_16k-common`, orientado a verificación de locutor en chino mandarín a 16 kHz. No se proporcionan datos sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO (no aplicables a este tipo de modelo). El checkpoint original tiene 17.896.745 parámetros; tras la fusión de capas Conv+BatchNorm durante la exportación a ONNX, el modelo final cuenta con 17.838.280 parámetros (diferencia de 58.465 correspondiente a los buffers de BatchNorm).
-
-La exportación a ONNX se realizó con PyTorch 2.4.1, y se verificó la integridad de tres tensores inicializadores que sobreviven sin renombrado, confirmando que son bit-idénticos a los del checkpoint original. No se ha documentado el script de exportación ni los metadatos del modelo.
+El checkpoint upstream (`campplus_cn_en_common.pt`) fue entrenado por el equipo de ModelScope sobre corpus chino-ingles; no se detalla en la informacion disponible el volumen de datos, la composicion del dataset ni si hubo tecnicas de aumento o discriminacion angular. La innovacion del artefacto de AlphaAvatar es de exportacion: reemplaza `CAMLayer.seg_pooling` por `exact_seg_pooling`, que calcula la media de cada segmento dividiendo por los frames reales en lugar de por 100. La verificacion cubre 66 conteos de frames (20 a 2001) con diferencia absoluta maxima de 1,5e-05, y 24 clips reales ASCEND (0,50-11,85 s) con diferencia maxima de 2,0e-05. El script de exportacion reproduce el `model.onnx` byte a byte con las versiones fijadas en `export/requirements.txt`.
 
 ## Capacidades
 
-- Extracción de embeddings de locutor de 192 dimensiones a partir de audio de 16 kHz.
-- Verificación de locutor mediante comparación de similitud coseno (requiere normalización L2 manual del embedding de salida).
-- Soporte de procesamiento por lotes (batch) en la entrada, verificado con batch 1 y 2.
-- Ejecución determinista en CPU con ONNX Runtime (verificado con la versión 1.29.0).
-- Preprocesamiento integrado: Kaldi-style log-mel filterbank de 80 bins, con dither 0.0 y normalización media por dimensión temporal.
-- No incluye capacidades de generación de texto, tool calling, agentes, visión ni audio generativo.
+- Extraccion de embeddings de hablante de 192 dimensiones a partir de audio de 16 kHz.
+- Verificacion de hablante (1:1) mediante similitud coseno tras normalizacion L2.
+- Identificacion de hablante (1:N) por comparacion contra un conjunto de embeddings de referencia.
+- Procesamiento de audio de duracion variable sin longitud de entrada fija.
+- Soporte bilingue chino-ingles.
+- Integracion en el plugin `alphaavatar.persona.speaker.vector`.
+- No realiza generacion de texto, codigo, vision ni tool calling.
+- No dispone de modo de razonamiento ni capacidades de agente.
 
 ## Casos de uso
 
-- Autenticación biométrica por voz: el modelo puede integrarse en sistemas de acceso seguro donde se compara el embedding de una voz de referencia con el de una nueva grabación. Gracias a su tamaño reducido (68 MiB) y ejecución en CPU, es viable en dispositivos embebidos o servidores de baja capacidad.
-- Diarización de locutores: en reuniones o grabaciones multi-hablante, se pueden extraer embeddings por ventanas deslizantes (3.0 s con hop de 1.0 s) y agruparlos mediante clustering para identificar cuántos hablantes intervienen y cuándo.
-- Verificación de identidad en centros de llamadas: el modelo puede validar la identidad de un cliente comparando su voz con una plantilla almacenada, reduciendo el fraude en servicios telefónicos.
-- Indexación y búsqueda de audio: los embeddings permiten crear índices de voz para buscar clips por similitud de locutor, útil en archivos de medios o bases de datos forenses.
-- Control de acceso en asistentes de voz: se puede usar para personalizar respuestas según el usuario detectado, siempre que se combine con un umbral de decisión adecuado.
-- Investigación académica: como modelo de referencia para comparar técnicas de verificación de locutor, dado que su licencia Apache-2.0 permite su uso y modificación sin restricciones comerciales.
+- Verificacion biometrica en autenticacion por voz: se extrae el embedding de una locucion y se compara por coseno contra el vector de referencia del usuario; el umbral upstream de 0,33 sirve como punto de partida.
+- Diarizacion de reuniones: segmentar el audio por turnos y agrupar los embeddings resultantes para asignar hablantes en transcripciones multilingues chino-ingles.
+- Control de acceso en asistentes personales: el plugin AlphaAvatar Persona puede validar que quien habla coincide con el perfil registrado antes de ejecutar acciones sensibles.
+- Deteccion de suplantacion en call centers: comparar el embedding de la llamada con el del cliente registrado para marcar discrepancias y derivar a verificacion adicional.
+- Indexacion y busqueda por voz en archivos de audio: almacenar embeddings normalizados y recuperar fragmentos de un mismo hablante en grandes archivos mediante busqueda vectorial.
+- Personalizacion de experiencias conversacionales: identificar al interlocutor para cargar su perfil y preferencias en un asistente de voz sin requerir login explicito.
+- Filtrado de calidad en pipelines de grabacion: descartar o etiquetar clips cuyo embedding se aleja del hablante esperado por ruido o cambio de microfono.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como EER (Equal Error Rate), accuracy en conjuntos como VoxCeleb o AISHELL, ni comparaciones con otros modelos de speaker embedding. El único dato de rendimiento verificado es la ejecución determinista en CPU con ONNX Runtime, pero sin mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks estandar (como EER sobre VoxCeleb) en la informacion disponible. Los unicos datos de evaluacion son de fidelidad del export y de la prueba de respuesta conocida:
+
+| Prueba | Resultado |
+|---|---|
+| Fidelidad export vs. PyTorch (66 conteos de frames) | diferencia absoluta max. 1,5e-05; coseno min. 0,99999999999 |
+| Fidelidad en audio real (24 clips ASCEND) | diferencia absoluta max. 2,0e-05; coseno min. 0,99999988 |
+| Pooling estandar, longitudes no multiplo de 100 | coseno min. 0,845 (37 entradas) |
+| Pooling exacto, longitudes no multiplo de 100 | coseno min. 0,99999999998 (37 entradas) |
+| Respuesta conocida: mismo hablante | 0,667 |
+| Respuesta conocida: hablantes distintos | 0,067 y 0,057 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para CPU; en GPU, el modelo es muy ligero (68 MiB) y cabría en cualquier GPU con al menos 1 GB de VRAM, aunque no se ha probado en GPU.
-- GPU recomendadas: no se requiere GPU; el modelo se verificó en CPU con ONNX Runtime. Si se desea aceleración, cualquier GPU moderna (RTX 2060 o superior) sería suficiente.
-- Compatibilidad con consumer GPU: sí, cabe en cualquier GPU de consumo, incluso en las más básicas.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), TensorRT, OpenVINO, o cualquier framework que soporte ONNX. También se puede convertir a otros formatos (por ejemplo, TensorFlow Lite) si se requiere.
-- Latencia y throughput: no disponibles. Dado el tamaño del modelo y la entrada de 80 features por frame, se espera una latencia baja en CPU moderna, pero no hay mediciones publicadas.
+- VRAM estimada: inferior a 200 MB en FP32; el modelo pesa 27,6 MiB y opera sobre tensores de tamaño proporcional a la duracion del audio.
+- Inferencia en CPU viable con onnxruntime para cargas moderadas; GPU solo aporta ventaja en procesamiento por lotes.
+- Cabe en cualquier GPU consumer (GTX 1050 en adelante) e incluso en dispositivos embebidos.
+- Despliegue via onnxruntime (Python, C++, C#), con soporte de ejecucion en CPU, CUDA o DirectML.
+- Latencia y throughput no publicados; por el tamaño del grafo, la latencia por locucion de pocos segundos es del orden de milisegundos en CPU moderna.
+- Requiere preprocesado externo (torchaudio `kaldi.fbank`) y normalizacion L2 posterior, que no estan incluidas en el grafo ONNX.
 
 ## Comparativa con modelos similares
 
-No se dispone de información comparativa en la ficha del modelo. No se mencionan modelos alternativos como ECAPA-TDNN, x-vector o otros sistemas de speaker embedding. La única referencia es el modelo original de ModelScope, del cual este es una copia. Por tanto, no se puede ofrecer una comparativa objetiva sin datos adicionales.
+| Modelo | Parametros | Embedding | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| AlphaAvatar persona-speaker-vector-onnx | 6,9 M | 192 | zh, en | Apache-2.0 | Pooling exacto; fidelidad alta a PyTorch |
+| sherpa-onnx `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx` | ~6,9 M | 192 | zh, en | Apache-2.0 | Mismo checkpoint, pooling estandar; diverge en longitudes no multiplo de 100 |
+| ERes2NetV2 (revisiones anteriores del mismo repo) | no disponible | no disponible | zh, en | Apache-2.0 | Version previa del repo; vectores no comparables con CAM++ |
+| WeSpeaker ResNet34 (referencia de la categoria) | ~6,3 M | 256 | multi | Apache-2.0 | No evaluado en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- El embedding de salida no está L2 normalizado; es necesario normalizarlo manualmente antes de calcular similitud coseno, tal como se indica en la documentación.
-- El umbral de decisión para verificación (same/different) no está incluido en el artefacto. El upstream usa 0.360, pero AlphaAvatar aplica su propio umbral (`SPEAKER_MATCH_THRESHOLD`) que no se documenta aquí.
-- No se ha verificado el comportamiento acústico del modelo; los ejemplos proporcionados usan ruido sintético, no voz real, por lo que no sirven para evaluar calidad de embeddings en condiciones reales.
-- El modelo está entrenado principalmente para chino mandarín (según el upstream), aunque no se especifica en la ficha. Su rendimiento en otros idiomas puede ser inferior.
-- No se documentan sesgos potenciales, pero al ser un modelo de voz, puede presentar sesgos según el género, edad o acento de los hablantes, algo común en este tipo de sistemas.
-- La licencia Apache-2.0 permite uso comercial, pero se debe mantener el aviso de copyright y la atribución correspondiente.
-- El proceso de exportación a ONNX no está documentado (quién lo hizo, con qué script), lo que dificulta la reproducibilidad completa.
+- Solo soporta chino e ingles; el rendimiento en otras lenguas no esta documentado.
+- El grafo no incluye preprocesado ni normalizacion L2; olvidar la normalizacion invalida la similitud coseno.
+- Los embeddings no son comparables con los de ERes2NetV2 ni con los de otros modelos CAM++ exportados con pooling estandar.
+- El umbral de 0,33 es el del upstream; AlphaAvatar usa su propio `SPEAKER_MATCH_THRESHOLD`, que no forma parte del artefacto.
+- Riesgo de confusion entre hablantes con voces similares o en audio con ruido, reverberacion o canales telefonicos; no se han publicado tasas de EER.
+- Posibles sesgos por idioma, acento, edad y genero heredados del corpus de entrenamiento upstream, no documentados.
+- Uso biometrico: requiere consentimiento, base legal y cumplimiento de RGPD; un embedding de voz es un dato personal.
+- El modelo no verifica vivacidad (anti-spoofing); debe combinarse con deteccion de reproduccion o sintesis para evitar ataques.
+- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del checkpoint upstream de ModelScope.
 
 ## Enlaces
 
-- [Hugging Face - AlphaAvatar/persona-speaker-vector-onnx](https://huggingface.co/AlphaAvatar/persona-speaker-vector-onnx)
-- [ModelScope - iic/speech_eres2netv2_sv_zh-cn_16k-common](https://modelscope.cn/models/iic/speech_eres2netv2_sv_zh-cn_16k-common) (no verificado directamente, pero referenciado en la model card)
-- [AlphaAvatar/plugins-persona (repositorio legacy)](https://huggingface.co/AlphaAvatar/plugins-persona)
+- Hugging Face: https://huggingface.co/AlphaAvatar/persona-speaker-vector-onnx
+- Modelo upstream en ModelScope: `iic/speech_campplus_sv_zh_en_16k-common_advanced` (tag v1.0.0)
+- Repositorio AlphaAvatar (plugin `alphaavatar.persona.speaker.vector`): no disponible en la informacion proporcionada
+- Export de sherpa-onnx comparado: `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx`
+- Paper de CAM++: no disponible en la informacion proporcionada

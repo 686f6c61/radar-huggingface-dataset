@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-2.5bit es una cuantizacion de 2,5 bits del modelo harness-hub/Qwen3.8-27B-think-pi-adapted, una adaptacion de Qwen3.8-27B (arquitectura qwen3_5) orientada al agente de programacion "pi" con el modo de razonamiento (thinking) activado. La publica netprojects (Paris Michalas), un tercero no afiliado al editor del modelo base, y esta pensada especificamente para Apple Silicon mediante la libreria MLX. El resultado es un paquete de 11,5 GB en disco que cabe en Macs de 16 GB de memoria unificada, manteniendo la torre de vision en bf16 y una cabeza de prediccion multi-token (MTP) a 4 bits para acelerar la decodificacion.
+Qwen3.8-27B-think-pi-adapted LayerFit MLX 2.5-bit es una cuantizacion de precision mixta del modelo harness-hub/Qwen3.8-27B-think-pi-adapted, una adaptacion del Qwen3.8-27B de Alibaba para el agente de programacion "pi" con el modo de razonamiento activado. La publica netprojects (Paris Michalas), un tercero no afiliado al editor original, y esta empaquetada en formato MLX para ejecutarse en Apple Silicon. El modelo base tiene 27.781.427.952 parametros (unos 27,8 mil millones) y es multimodal de entrada imagen-texto.
 
-El modelo resuelve un problema concreto: ejecutar un modelo de unos 27.800 millones de parametros con capacidades multimodales (image-text-to-text) en hardware de consumo Apple, donde una cuantizacion uniforme a 2,5 bits degrada notablemente la calidad. Para ello aplica LayerFit, una busqueda por capa que asigna mas bits a las partes del modelo mas sensibles (bloques MLP, atencion, atencion lineal, embeddings y cabeza de salida) dentro de un mismo presupuesto de tamano. Segun la model card, esto eleva la coincidencia top-1 con bf16 del 76,1 % al 83,2 % y reduce el error KL un 52 % (de 0,3859 a 0,1854) frente a una cuantizacion estandar del mismo tamano.
+La innovacion principal no esta en el modelo en si, sino en el metodo de cuantizacion: LayerFit, una busqueda por capa que asigna mas bits a las partes del modelo que mas sufren con baja precision (bloques MLP, atencion, atencion lineal, embeddings y cabeza de salida) y menos a las que la toleran. El resultado ocupa 11,5 GB en disco, lo que permite cargarlo en Macs de 16 GB de memoria unificada, un umbral historicamente fuera del alcance de un modelo de casi 28B.
 
-Es relevante ahora porque demuestra que las tecnicas de cuantizacion no uniforme permiten llevar modelos multimodales de gran tamano a equipos consumer sin renunciar por completo a calidad, y porque se distribuye en formato MLX estandar, cargable por mlx-lm, mlx-vlm y LM Studio. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante porque demuestra que una cuantizacion de 2,5 bits bien distribuida puede acercarse bastante al modelo en bf16, y porque mantiene la torre de vision en bf16 y la cabeza de prediccion multi-token (MTP) en 4 bits para acelerar la decodificacion. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer qwen3_5 (multimodal image-text-to-text, con atencion lineal y cabeza MTP); pesos en MLX |
-| Parametros totales | 27.781.427.952 (27,78 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (familia Qwen3.5, tag qwen3_5) con atencion lineal y cabeza de prediccion multi-token (MTP) |
+| Parametros totales | 27.781.427.952 (unos 27,8B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2,5 bits con receta LayerFit por capa; torre de vision en bf16; cabeza MTP a 4 bits |
-| Idiomas soportados | no disponible (la model card menciona pruebas en ingles, otros idiomas, codigo, tool calls y matematicas) |
+| Tipos de cuantizacion | 2,5 bits de precision mixta (LayerFit); torre de vision en bf16; cabeza MTP en 4 bits; existen builds de 2, 3, 4, 6 y 8 bits |
+| Idiomas soportados | no disponible (la model card menciona pasajes en ingles y otros idiomas en el harness de evaluacion, pero no declara lista de idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX; tamano del repo 11,5 GB |
+| Formato de pesos | safetensors en formato MLX (repo de 11,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-27B adaptado por harness-hub para el agente de codigo "pi" con thinking activado. La arquitectura es de tipo qwen3_5, un transformer multimodal que procesa imagen y texto (pipeline image-text-to-text) e incorpora atencion lineal ademas de atencion estandar. Incluye una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa para acelerar la generacion. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion proporcionada.
+El modelo base es un transformer de la familia Qwen3.5 con componentes de atencion lineal ademas de atencion estandar, y una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa usando el propio modelo como borrador. La adaptacion "pi" del modelo base lo ajusta para el agente de programacion pi con el modo de pensamiento activado; no se dispone de detalles sobre el dataset de ese ajuste ni sobre si hubo RLHF o DPO.
 
-La innovacion de esta publicacion no esta en el entrenamiento sino en la cuantizacion. LayerFit mide la sensibilidad de cada componente (MLP, atencion y atencion lineal de cada capa, embeddings y cabeza de salida) a bits bajos y distribuye el presupuesto de tamano donde mas ayuda, en lugar de aplicar el mismo numero de bits a todas las capas. La receta de bits se calculo sobre la base Qwen3.8-27B y se revalido sobre este modelo; el detalle exacto esta en el fichero `layerfit-recipe.json` del repositorio. El harness de evaluacion usa solo los pesos del modelo de lenguaje, comparando contra una build bf16 del modelo base con pasajes en ingles, otros idiomas, codigo, tool calls y matematicas.
+La innovacion tecnica de esta ficha es LayerFit: en lugar de aplicar el mismo numero de bits a todas las capas, se mide cuanto degrada cada bloque (MLP, atencion, atencion lineal, embeddings y cabeza de salida) al bajar a baja precision y se reparte un presupuesto de bits fijo donde mas ayuda. Segun el autor, con el mismo tamano, la receta LayerFit alcanza un 83,2% de acuerdo top-1 con bf16 frente al 76,1% de una cuantizacion estandar de 2,5 bits, y reduce el error KL un 52% (0,1854 frente a 0,3859). La receta exacta esta en `layerfit-recipe.json` del repositorio. El harness de evaluacion cubre solo pesos de lenguaje, comparado contra un build bf16 del mismo modelo base, con pasajes en ingles, otros idiomas, codigo, llamadas a herramientas y matematicas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking (el modelo base esta adaptado con thinking activado).
-- Procesamiento de imagen y texto (image-text-to-text); la torre de vision se conserva en bf16 y, segun la model card, es la misma que la build de 4 bits.
-- Generacion de codigo y resolucion de problemas matematicos (se reportan pruebas de GSM8K y de codigo).
-- Soporte de tool calling / function calling (se reporta una prueba de tool call superada).
-- Decodificacion acelerada mediante prediccion multi-token (MTP) con modelo borrador integrado.
-- Capacidades multilingues segun la model card (pruebas en ingles y otros idiomas), aunque no se detallan los idiomas soportados.
-- Compatibilidad con mlx-lm, mlx-vlm y LM Studio.
+- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) activado por defecto en la adaptacion pi.
+- Entrada de imagen: pipeline image-text-to-text con torre de vision conservada en bf16.
+- Generacion de codigo, incluida la resolucion de tareas de programacion y llamadas a herramientas (tool call verificado como correcto en el build).
+- Razonamiento matematico basico: 46/50 en GSM8K-50 con el pensamiento desactivado.
+- Decodificacion especulativa mediante la cabeza MTP incluida a 4 bits, que acelera la generacion.
+- Soporte de function calling y uso como agente de codificacion multi-paso (adaptacion pi).
+- Capacidades multilingues: la model card menciona evaluacion con pasajes en otros idiomas, pero no se declara una lista cerrada de idiomas.
 
 ## Casos de uso
 
-- Asistencia de programacion en local en un Mac de 16 GB: el modelo esta adaptado al agente "pi" y soporta tool calling, por lo que puede integrarse en flujos de edicion de codigo y ejecucion de herramientas sin conexion a la nube.
-- Razonamiento con thinking en portatiles Apple: permite resolver tareas de varios pasos con el modo de razonamiento activado dentro de un presupuesto de memoria de 16 GB, algo inviable con el modelo completo en bf16.
-- Analisis de imagenes y documentos: al conservar la torre de vision en bf16, puede describir imagenes o responder preguntas sobre capturas y fotografias mediante mlx-vlm.
-- Prototipado de agentes multimodales en estaciones de trabajo Mac: util para validar pipelines de agente (tool calls, razonamiento multi-paso) antes de desplegar en infraestructura mayor.
-- Evaluacion de tecnicas de cuantizacion: la receta LayerFit y los datos de coincidencia top-1 y KL sirven como referencia para investigar cuantizacion no uniforme en modelos multimodales.
-- Uso educativo y de investigacion: licencia Apache-2.0 y ejecucion en hardware de consumo facilitan experimentos reproducibles sin GPUs dedicadas.
-- Procesamiento de codigo y matematicas en local: las pruebas reportadas de GSM8K y codigo indican utilidad para tareas acotadas de resolucion de problemas y generacion de funciones.
+- Asistente de codificacion en local para desarrolladores con Mac: el modelo se carga con mlx-lm o LM Studio y sirve para autocompletar, explicar y refactorizar codigo sin enviar datos a la nube, gracias a su tamano de 11,5 GB que cabe en 16 GB.
+- Agente de programacion pi en portatil: la adaptacion pi y el soporte de tool calling permiten encadenar pasos de edicion, ejecucion de tests y correccion en un flujo agentico sobre Apple Silicon.
+- Analisis de capturas y diagramas tecnicos: la torre de vision en bf16 permite describir imagenes, leer diagramas de arquitectura o interpretar errores en capturas de pantalla, usando `mlx_vlm.generate` con `--image`.
+- Prototipado de razonamiento matematico: con GSM8K-50 en 46/50 y modo de pensamiento, sirve para resolver problemas de varios pasos en cuadernos y scripts locales.
+- Generacion asistida con decodificacion especulativa: activando `--draft-kind mtp` se acelera la generacion en tareas de codigo y texto largo, util para iterar rapido en un IDE.
+- Evaluacion de cuantizaciones en investigacion: el repositorio incluye la receta LayerFit y un harness reproducible, lo que permite comparar tecnicas de cuantizacion de precision mixta sobre un modelo de 27B en hardware de consumo.
+- Despliegue de demos offline en ferias o entornos sin conectividad: al ser MLX y ejecutarse en local, permite montar demos multimodales en un Mac sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del cuantizador y comparan la cuantizacion LayerFit con una cuantizacion estandar del mismo tamano, no con otros modelos.
-
-| Metrica | Estandar 2,5 bits | LayerFit 2,5 bits |
-|---|---|---|
-| Coincidencia top-1 con bf16 | 76,1 % | 83,2 % |
-| Error KL | 0,3859 | 0,1854 (52 % menor) |
-
-Pruebas de esta build concreta:
+Los unicos datos publicados en la informacion disponible son los del harness propio del autor y las pruebas del build:
 
 | Prueba | Resultado |
 |---|---|
-| GSM8K-50, thinking off | 46/50 |
-| Coding 3/3 | pass |
+| Acuerdo top-1 con bf16 (LayerFit 2,5 bits) | 83,2% |
+| Acuerdo top-1 con bf16 (2,5 bits estandar) | 76,1% |
+| Error KL (LayerFit 2,5 bits) | 0,1854 |
+| Error KL (2,5 bits estandar) | 0,3859 |
+| GSM8K-50, pensamiento desactivado | 46/50 |
+| Coding, 3 tareas | 3/3 (pass) |
 | Tool call | pass |
-| Thinking 2/2 | pass |
-| Entrada de imagen | misma torre de vision que la build de 4 bits (verificada alli) |
+| Thinking, 2 pruebas | 2/2 (pass) |
+| Entrada de imagen | misma torre de vision que el build de 4 bits (verificado alli) |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos (MMLU, HumanEval u otros) para esta build.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible para este build; el autor remite a la model card del modelo base para los resultados del editor.
 
 ## Requisitos de hardware
 
-- Memoria: 11,5 GB en disco; pensado para Macs con 16 GB de memoria unificada, dejando margen para macOS y prompts largos (la descarga es como maximo ~60 % de la memoria).
-- Modo "stretch" en 16 GB: cerrar otras aplicaciones, limitar prompts a unos pocos miles de tokens y ampliar el limite de memoria de la GPU con `sudo sysctl iogpu.wired_limit_mb=12800` (persiste hasta reiniciar).
-- Otras builds del mismo modelo para distintos Macs: 2 bits (9,3 GB, solo texto) para 16 GB, 3 bits (13,1 GB) para 24 GB, 4 bits (16,5 GB) para 32 GB, y 6/8 bits para 48 GB o mas.
-- GPUs dedicadas (A100, H100, RTX 4090): no aplica; el formato es MLX para Apple Silicon. No se documenta soporte en CUDA en la informacion disponible.
-- Despliegue: mlx-vlm (imagen y texto), mlx-lm (texto) y LM Studio. No se menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la cabeza MTP a 4 bits se incluye para acelerar la decodificacion, pero no se publican cifras.
+- VRAM/memoria unificada: 11,5 GB de pesos; el autor recomienda que la descarga no supere aproximadamente el 60% de la memoria del equipo, por lo que el objetivo son Macs de 16 GB.
+- En Macs de 16 GB es un build "stretch": conviene cerrar otras aplicaciones, limitar los prompts a unos miles de tokens y, opcionalmente, ampliar el limite de memoria de la GPU con `sudo sysctl iogpu.wired_limit_mb=12800` (se revierte al reiniciar).
+- GPU: exclusivamente Apple Silicon (MLX). No esta pensado para CUDA ni para GPUs NVIDIA (A100, H100, RTX 4090); para esos entornos habria que buscar los pesos originales del modelo base.
+- Opciones de despliegue: mlx-vlm (multimodal), mlx-lm (texto) y LM Studio, todos con formato MLX estandar.
+- Aceleracion: decodificacion especulativa con la cabeza MTP a 4 bits mediante `--draft-kind mtp`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (LayerFit MLX 2,5 bits) | 27,78 mil millones | no disponible | 2,5 bits LayerFit | Apache-2.0 | Hugging Face, formato MLX |
-| Build MLX 4 bits del mismo modelo | 27,78 mil millones | no disponible | 4 bits | Apache-2.0 | Hugging Face, 16,5 GB, para 32 GB |
-| Cuantizacion estandar 2,5 bits (referencia de la model card) | 27,78 mil millones | no disponible | 2,5 bits uniforme | no disponible | referencia interna de evaluacion |
+| Este build (LayerFit MLX 2,5 bits) | 27,8B | no disponible | 2,5 bits mixta, 11,5 GB | Apache-2.0 | Hugging Face, MLX |
+| Build LayerFit MLX 4 bits (mismo autor) | 27,8B | no disponible | 4 bits, 16,5 GB | Apache-2.0 | Hugging Face, MLX |
+| Build LayerFit MLX 2 bits (mismo autor) | 27,8B | no disponible | 2 bits, 9,3 GB, solo texto | Apache-2.0 | Hugging Face, MLX |
+| harness-hub/Qwen3.8-27B-think-pi-adapted (base) | 27,8B | no disponible | bf16 (referencia) | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks frente a modelos de otros autores en la informacion proporcionada.
+No se dispone de datos de rendimiento de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,5 bits implica perdida de calidad respecto a bf16: la coincidencia top-1 reportada es del 83,2 %, no del 100 %.
-- La build esta pensada para 16 GB en modo "stretch"; con prompts largos o memoria insuficiente puede fallar o ralentizarse.
-- No se detallan los idiomas soportados; las capacidades multilingues solo se mencionan de forma generica.
-- No se dispone de la longitud de contexto, lo que impide planificar cargas con ventanas largas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de sesgo.
-- Solo es compatible con el ecosistema MLX (Apple Silicon); no se documenta soporte en CUDA ni en otros runtimes.
-- Es una publicacion de un tercero no afiliado al editor del modelo base; la calidad y el mantenimiento dependen de netprojects.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar LICENSE y NOTICE del repositorio; LayerFit es una marca registrada de NetProjects.
-- El modelo base esta adaptado al agente "pi" con thinking activado, lo que puede condicionar su comportamiento fuera de ese contexto.
+- Cuantizacion agresiva: con 2,5 bits el acuerdo top-1 con bf16 es del 83,2%, lo que implica una degradacion medible frente al modelo original; no es adecuado para tareas que exijan maxima fidelidad.
+- El build esta pensado como "stretch" para 16 GB: prompts largos o concurrencia pueden provocar presion de memoria y swap.
+- Solo Apple Silicon: no hay soporte para CUDA, ROCm ni GPUs de servidor en este formato.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al heredar el modelo base, arrastra los sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion: no cuantificado en la model card; como en cualquier LLM, presente especialmente en modo de pensamiento y en tareas factuales.
+- Idiomas: no se declara una lista oficial de idiomas soportados, lo que dificulta garantizar calidad fuera del ingles.
+- Licencia: Apache-2.0 permite uso comercial, pero el autor no esta afiliado al editor del modelo base; conviene revisar LICENSE y NOTICE del repositorio.
+- "LayerFit" es una marca registrada de NetProjects; el uso del nombre en derivados puede estar restringido aunque la licencia del modelo sea permisiva.
+- No se dispone de informacion sobre la longitud de contexto real ni sobre el dataset de la adaptacion pi.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-2.5bit
 - Modelo base: https://huggingface.co/harness-hub/Qwen3.8-27B-think-pi-adapted
-- Build 2 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-2bit
-- Build 3 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-3bit
-- Build 4 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-4bit
-- Build 6 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-MLX-6bit
-- Build 8 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-MLX-8bit
-- Otros modelos del autor: https://huggingface.co/netprojects
+- Build de 2 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-2bit
+- Build de 3 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-3bit
+- Build de 4 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-LayerFit-MLX-4bit
+- Build de 6 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-MLX-6bit
+- Build de 8 bits: https://huggingface.co/netprojects/Qwen3.8-27B-think-pi-adapted-MLX-8bit
+- Coleccion de builds LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Perfil del autor: https://huggingface.co/netprojects
 - Sitio del autor: https://netprojects.com

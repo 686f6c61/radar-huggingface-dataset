@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Forma3D Tiny 2 es un modelo de investigacion de tipo image-to-3D desarrollado por Lucasgitguy-co. Se trata de un prototipo de muy reducido tamano (306.321 parametros) que convierte una imagen de entrada en una representacion de nube de Gaussianas 3D, materializada como fichero PLY. Es un fine-tune continuado del modelo previo Forma3D Tiny, entrenado con un optimizador reiniciado desde cero y sobre una rejilla de 16 al cubo con anchura 64.
+Forma3D Tiny 2 es un modelo de investigación de imagen a 3D desarrollado por Lucasgitguy-co, concebido como un ajuste fino (finetune) de Forma3D Tiny. Con tan solo 306.321 parámetros, es un prototipo de investigación orientado a la reconstrucción de nubes de Gaussianas 3D (gaussian splatting) a partir de renders ortográficos de objetos centrados sobre fondo negro. El modelo emplea una rejilla de 16 al cubo con anchura 64 y no incorpora condicionamiento por texto ni decodificador de malla nuevo.
 
-El modelo no es un generador de mallas ni un sistema de reconstruccion 3D de proposito general: su objetivo es aprender una correspondencia entre renders ortograficos de objetos centrados sobre fondo negro y muestras de superficie comprimidas a una Gaussiana por celda de rejilla ocupada. No emplea profesor 3D preentrenado ni renderizado diferenciable, y el autor lo etiqueta explicitamente como prototipo de investigacion.
+La relevancia de este modelo es fundamentalmente metodológica: documenta un flujo de entrenamiento con supervisión mediante malla proxy (mesh-proxy-supervision) y publica métricas de validación reproducibles. El checkpoint seleccionado corresponde al paso 7800 de 8000 pasos completados, y la evaluación se realizó sobre datos proxy retenidos, con una mejora del error de test medio de 0,616513 a 0,570490 y del IoU de ocupación de vistas de 0,286327 a 0,327870.
 
-Su relevancia es acotada pero clara para quien trabaja en pipelines ligeros de image-to-3D: documenta de forma transparente el proceso de continuacion de entrenamiento, los criterios de seleccion de checkpoint y las puertas de evaluacion, con artefactos de auditoria (training.json, metrics.jsonl, evaluation.json, data-audit.json). El checkpoint publicado corresponde al paso 7800 de 8000.
+Se trata de un modelo de escala experimental, no de un sistema de reconstrucción 3D de propósito general. Su utilidad principal reside en servir como base reproducible para investigación en representaciones gaussianas y en la validación de pipelines de supervisión geométrica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de red neuronal para image-to-Gaussian; rejilla 16^3, anchura 64) |
+| Arquitectura | Red neuronal de imagen a Gaussianas 3D; rejilla de 16 al cubo, anchura 64 (no se especifica el tipo exacto de capas) |
 | Parametros totales | 306.321 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (entrada visual, no textual) |
+| Idiomas soportados | no disponible (modelo de imagen a 3D, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (model.pt); salida en PLY de Gaussianas |
+| Formato de pesos | model.pt (PyTorch); salida en Gaussian PLY |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene la misma arquitectura que Forma3D Tiny, sin condicionamiento por prompt de texto ni decodificador de malla nuevo. Trabaja sobre una rejilla volumetrica de 16 al cubo con anchura de canales 64, y produce una Gaussiana por celda de rejilla ocupada como representacion de la superficie. La entrada son renders ortograficos de nubes de Gaussianas proxy derivadas de mallas, centradas sobre fondo negro; la salida es una nube de Gaussianas en formato PLY.
+Forma3D Tiny 2 es un finetune de Lucasgitguy-co/forma3d-tiny (revisión e80b8d895cc2e405894473abe4ce40b3472eaca7), con el optimizador reiniciado desde cero. La arquitectura se mantiene idéntica a la del modelo base: rejilla de 16 al cubo con anchura 64, sin condicionamiento por prompt de texto ni decodificador de malla adicional. La entrada son renders ortográficos de nubes de Gaussianas proxy derivadas de mallas, centradas y sobre fondo negro; el objetivo son muestras de superficie isotrópicas comprimidas a una Gaussiana por celda de rejilla ocupada.
 
-El entrenamiento parte del checkpoint de Forma3D Tiny en la revision e80b8d895cc2e405894473abe4ce40b3472eaca7, con optimizador reiniciado. Se completaron 8000 pasos y se selecciono el paso 7800. Los datos provienen de allenai/objaverse y scenario-labs/3d-collection, con exclusion de los identificadores de assets, grupos de origen conocidos y hashes de malla exactos de los 96 assets conocidos de la v1; el autor advierte que pueden permanecer duplicados cercanos. La particion de test es del 15 por ciento por grupos de objetos y no participa en la seleccion de checkpoint; el 20 por ciento de los grupos de desarrollo se reserva para validacion. No se ejecuto ningun profesor 3D preentrenado ni se realizo entrenamiento con fotografias naturales o renderizado diferenciable.
+El entrenamiento se realizó sin profesor 3D preentrenado y sin renderizado diferenciable, y no se reclama entrenamiento con fotografías naturales. Se excluyeron los identificadores de assets, los grupos de origen conocidos y los hashes de malla exactos de los 96 assets conocidos de la versión 1, aunque pueden persistir duplicados cercanos. El split de test del 15 por ciento por grupos de objetos no interviene en la selección del checkpoint; el 20 por ciento de los grupos de desarrollo aporta validación. Los conjuntos de datos empleados son allenai/objaverse (CC0) y scenario-labs/3d-collection (CC BY Scenario), con sus propios registros de atribución y licencia.
 
 ## Capacidades
 
-- Conversion image-to-3D: genera una nube de Gaussianas 3D (PLY) a partir de una imagen de entrada.
-- Funcionamiento especifico sobre renders ortograficos de objetos centrados sobre fondo negro.
-- Representacion de salida basada en gaussian splatting, con una Gaussiana por celda de rejilla ocupada.
-- Supervision mediante mesh proxy: los objetivos de entrenamiento derivan de muestras de superficie de mallas.
-- Inferencia en dispositivo configurable (el ejemplo de la model card usa `--device mps`).
-- Utilidad de previsualizacion incluida (`image3d preview`) para renderizar el PLY resultante.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No soporta condicionamiento por texto ni decodificacion de malla.
+- Generación de nubes de Gaussianas 3D en formato Gaussian PLY a partir de una imagen de entrada.
+- Reconstrucción de ocupación de vistas mediante predicción de Gaussianas por celda de rejilla.
+- Procesamiento de renders ortográficos de objetos centrados sobre fondo negro.
+- Supervisión mediante malla proxy (mesh-proxy-supervision) para el entrenamiento.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Sin capacidades multilingües (no procesa texto).
+- Sin modo thinking, visión natural, audio ni condicionamiento por prompt.
 
 ## Casos de uso
 
-- Prototipado rapido de pipelines image-to-3D: sirve como componente minimo (306.321 parametros) para validar una cadena completa de captura de imagen, inferencia y exportacion a PLY antes de invertir en modelos mayores.
-- Investigacion sobre gaussian splatting con supervision proxy: util para experimentos controlados donde se necesita un modelo pequeno, reproducible y con artefactos de auditoria completos.
-- Generacion de assets 3D de baja fidelidad para pruebas de herramientas: los PLY resultantes pueden alimentar visores, conversores o validadores de formato sin requerir calidad de produccion.
-- Benchmarking de infraestructura de inferencia: su tamano reducido permite medir latencia y consumo en dispositivos variados (CPU, MPS, GPU) con un coste minimo.
-- Docencia y divulgacion: ejemplo didactico de entrenamiento por continuacion, seleccion de checkpoint y evaluacion con particiones por grupos de objetos.
-- Validacion de procesos de curaduria de datos 3D: el modelo documenta exclusion de assets, auditoria de duplicados y particiones, lo que lo hace util como referencia metodologica en proyectos de datasets 3D.
-- Previsualizacion de objetos centrados en flujos de catalogacion: dado un render ortografico de un objeto aislado sobre negro, generar una representacion volumetrica aproximada para inspeccion rapida.
+- Investigación en gaussian splatting: el modelo sirve como referencia reproducible para estudiar la compresión de muestras de superficie a una Gaussiana por celda de rejilla, con métricas de validación publicadas en evaluation.json.
+- Validación de pipelines de supervisión geométrica: permite comparar el efecto de la supervisión mediante malla proxy frente a otras estrategias, dado que no se empleó profesor 3D ni renderizado diferenciable.
+- Prototipado de reconstrucción de objetos centrados: útil para generar representaciones gaussianas aproximadas de objetos aislados renderizados ortográficamente, como paso previo a sistemas de mayor escala.
+- Benchmark de referencia para modelos de imagen a 3D de tamaño reducido: sus 306.321 parámetros y sus métricas de IoU de ocupación (0,327870) permiten establecer una línea base en experimentos académicos.
+- Docencia y experimentación: el flujo de instalación con Python 3.11 y `uv pip install ".[data]"`, junto con los comandos `image3d generate` y `image3d preview`, facilita su uso en entornos de aprendizaje con dispositivos MPS.
+- Estudio de exclusión de datos y fuga de información: el modelo documenta explícitamente la exclusión de assets conocidos y la posible persistencia de duplicados cercanos, lo que lo convierte en un caso de estudio sobre auditoría de datasets (data-audit.json, preparation.json).
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados comparan el checkpoint inicial (Forma3D Tiny) con el seleccionado (Forma3D Tiny 2) sobre los mismos datos proxy reservados:
+Evaluación sobre datos proxy retenidos nuevos, con 36 grupos de test y 156 vistas. Ambos checkpoints se evaluaron sobre los mismos datos.
 
 | Metrica | Forma3D Tiny (inicio) | Forma3D Tiny 2 (seleccionado) |
 |---|---:|---:|
-| Perdida media de test | 0.616513 | 0.570490 |
-| IoU medio de ocupacion de vista (umbral 0.5) | 0.286327 | 0.327870 |
+| Perdida media de test | 0,616513 | 0,570490 |
+| IoU medio de ocupacion de vistas (umbral 0,5) | 0,286327 | 0,327870 |
 
-Grupos de test: 36; vistas: 156. Las metricas son promediadas por vista sobre renders proxy. El autor indica explicitamente que no establecen fotorrealismo, calidad de imagenes en vistas novedosas, calidad de malla, fidelidad de textura, jugabilidad ni reconstruccion 3D de proposito general. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y no serian aplicables a este tipo de modelo.
+Las métricas son promediadas por vista sobre renders proxy y no establecen fotorrealismo, calidad de imágenes de vistas noveles, calidad de malla, fidelidad de texturas, jugabilidad ni reconstrucción 3D de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 306.321 parametros el modelo es extremadamente ligero y cabe con holgura en cualquier GPU consumer.
-- GPU recomendadas: no disponibles en la informacion; el ejemplo oficial usa `--device mps`, lo que indica soporte para Apple Silicon. Por tamano, cualquier GPU con unos pocos cientos de MB libres deberia ser suficiente.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: el paquete propio `image3d` (comandos `generate` y `preview`), instalado con Python 3.11 y `uv pip install ".[data]"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; con 306.321 parámetros el modelo es extremadamente pequeño y cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el ejemplo de uso emplea el dispositivo MPS (Apple Silicon).
+- Cabe en GPU consumer: sí, por el reducido número de parámetros.
+- Opciones de despliegue: ejecución directa con el paquete `image3d` (Python 3.11, `uv pip install ".[data]"`), con comandos `image3d generate` y `image3d preview`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo de salida | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Forma3D Tiny 2 | 306.321 | Gaussianas PLY | Imagen ortografica de objeto centrado sobre negro | Apache 2.0 | Hugging Face (repo de 0.0 GB) |
-| Forma3D Tiny (base) | no disponible | Gaussianas PLY | Igual que Tiny 2 | Apache 2.0 | Hugging Face |
-| Otros modelos image-to-3D de proposito general | no disponible | Malla/textura/Gaussianas | Imagen o texto | variable | variable |
+No se han publicado comparativas con otros modelos en la información disponible. El único punto de comparación documentado es su modelo base, Forma3D Tiny:
 
-No se dispone de datos de benchmarks comparables con otros modelos image-to-3D en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa con alternativas de la misma categoria.
+| Modelo | Parametros | Perdida media de test | IoU de ocupacion (0,5) | Licencia |
+|---|---:|---:|---:|---|
+| Forma3D Tiny | no disponible | 0,616513 | 0,286327 | Apache 2.0 |
+| Forma3D Tiny 2 | 306.321 | 0,570490 | 0,327870 | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: el propio autor lo etiqueta como prototipo; no esta pensado para produccion.
-- Entrada restringida: espera renders ortograficos de objetos centrados sobre fondo negro; no se ha entrenado con fotografias naturales.
-- Sin garantia de calidad 3D: las metricas publicadas no establecen fotorrealismo, calidad de vistas novedosas, calidad de malla ni fidelidad de textura.
-- Sin decodificador de malla: la salida es una nube de Gaussianas, no una malla texturizada.
-- Sin condicionamiento por texto: no acepta prompts textuales.
-- Riesgo de duplicados en datos: el autor advierte que pueden permanecer duplicados cercanos pese a la exclusion de assets conocidos de la v1.
-- Sesgos: no documentados; al entrenarse sobre Objaverse y 3d-collection, hereda la distribucion de esos datasets (no disponible el detalle de composicion).
-- Licencia Apache 2.0 para codigo y pesos, con obligacion de conservar NOTICE, THIRD_PARTY.md y ATTRIBUTIONS.json; los assets de Scenario (CC BY) y Objaverse (CC0) mantienen sus propios registros de atribucion y licencia en DATASETS.md.
-- Sin datos de cuantizacion ni de despliegue en servidores de inferencia estandar; el uso previsto es mediante el paquete `image3d`.
-- Idiomas: no aplica, pero conviene senalar que no procesa texto en ninguna lengua.
+- Modelo de investigación (research-prototype) con 306.321 parámetros; no es un sistema de reconstrucción 3D de propósito general.
+- Las métricas no establecen fotorrealismo, calidad de vistas noveles, calidad de malla, fidelidad de texturas ni jugabilidad.
+- Entrenado exclusivamente con renders ortográficos de objetos centrados sobre fondo negro; las entradas deben coincidir con ese formato.
+- Sin condicionamiento por prompt de texto ni decodificador de malla; la salida es únicamente Gaussian PLY.
+- No se empleó profesor 3D preentrenado ni renderizado diferenciable, lo que limita la fidelidad geométrica alcanzable.
+- Pueden persistir duplicados cercanos en los datos pese a la exclusión de assets conocidos.
+- Riesgo de sesgos derivado de la composición de los datasets Objaverse y Scenario; no se documentan análisis de sesgo.
+- Riesgo de alucinación geométrica no evaluado; las métricas se limitan a pérdida proxy e IoU de ocupación de vistas.
+- Uso comercial permitido bajo Apache 2.0, con obligación de conservar NOTICE, THIRD_PARTY.md y ATTRIBUTIONS.json; los assets CC BY Scenario y CC0 Objaverse mantienen sus propios registros de atribución y licencia en DATASETS.md.
+- El repositorio tiene un tamaño de 0,0 GB, por lo que la disponibilidad efectiva de los pesos debe verificarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/forma3d-tiny-2
 - Modelo base: https://huggingface.co/Lucasgitguy-co/forma3d-tiny
-- Dataset Objaverse: https://huggingface.co/datasets/allenai/objaverse
-- Dataset 3D Collection: https://huggingface.co/datasets/scenario-labs/3d-collection
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.
+- Colección de modelos 3D: https://huggingface.co/collections/Lucasgitguy-co/3d-models-6aec32e4523500e7a7a8cabd
+- Herramienta de calibración lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- Dataset allenai/objaverse: https://huggingface.co/datasets/allenai/objaverse
+- Dataset scenario-labs/3d-collection: https://huggingface.co/datasets/scenario-labs/3d-collection
+- Informe técnico (paper.md): docs/paper.md (ruta relativa dentro del repositorio)
+- PDF del informe: docs/paper.pdf (ruta relativa dentro del repositorio)
+- BibTeX: docs/citation.bib (ruta relativa dentro del repositorio)
+- Índice de modelos: docs/MODEL_INDEX.md (ruta relativa dentro del repositorio)

@@ -57,16 +57,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "balticml (Baltic ML) – Models - Hugging Face",
-      "url": "https://huggingface.co/balticml/models",
-      "snippet": "AI & ML interests Fine-tuned small models, multilingual NLP, efficient inference, forecasting"
-    },
-    {
-      "title": "balticml (Baltic ML) - Hugging Face",
-      "url": "https://huggingface.co/balticml",
-      "snippet": "AI & ML interests Fine-tuned small models, multilingual NLP, efficient inference, forecasting"
-    }
-  ]
+  "sources": []
 }

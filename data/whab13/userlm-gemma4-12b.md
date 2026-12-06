@@ -2,97 +2,94 @@
 
 ## Resumen
 
-UserLM-Gemma4-12B es un ajuste fino completo del modelo base Gemma 4 12B de Google, desarrollado por el usuario whab13, especializado en la simulación de usuarios humanos en conversaciones con asistentes de IA. A diferencia de los modelos conversacionales convencionales, este modelo no responde como asistente: adopta el papel del usuario, leyendo un breve privado que describe a una persona (sus objetivos, identidad, recursos, temperamento y estilo de escritura) y generando el lado humano del diálogo, incluyendo el mensaje inicial, las respuestas a cada réplica del asistente y la decisión de abandonar la conversación.
+UserLM-Gemma4-12B es un modelo de lenguaje de 11.907.350.320 parametros (aproximadamente 12B) desarrollado por el usuario whab13 como un fine-tune completo del modelo base google/gemma-4-12B. Su proposito no es actuar como asistente, sino como simulado de usuario: interpreta un brief privado que describe a una persona (objetivos, identidad, recursos disponibles, temperamento y estilo de escritura) y genera el lado humano de una conversacion multi-turno con un asistente de IA, incluyendo el mensaje inicial, las respuestas a cada replica del asistente y la decision de abandonar la conversacion.
 
-El modelo resuelve un problema concreto en el ciclo de desarrollo de asistentes: la falta de usuarios realistas y reproducibles para pruebas y entrenamiento. Al simular usuarios con objetivos persistentes y reacciones coherentes ante respuestas correctas, parciales o erróneas, permite evaluar asistentes multi-turno a escala y generar datos conversacionales sintéticos. El entrenamiento combina supervisión sobre el lado del usuario en chats reales humano-asistente con 365 pasos de aprendizaje por refuerzo contra modelos asistente abiertos de entre 1.7B y 12B parámetros.
+El modelo resuelve un problema concreto en el ciclo de desarrollo de asistentes: la falta de usuarios sinteticos realistas para pruebas, evaluacion y generacion de datos de entrenamiento conversacional. A diferencia de un simple generador de prompts, UserLM reacciona al contenido efectivo de cada respuesta del asistente, insiste cuando recibe respuestas vagas o parciales y escribe con el registro que define el brief. Esto lo hace util tanto para testing automatizado de asistentes como para la sintesis de datos multi-turno.
 
-Con 11.907.350.320 parámetros en bf16 y un repositorio de 23.8 GB, el modelo se distribuye bajo licencia Apache 2.0 (con la salvedad de un conjunto de datos supervisado no comercial) y está pensado para ejecutarse con vLLM 0.33.0 o transformers 5.20.2. Su relevancia actual radica en la creciente necesidad de evaluación automatizada y realista de asistentes conversacionales, un área donde los simuladores de usuario entrenados específicamente escasean.
+La relevancia actual del modelo radica en su enfoque de entrenamiento: un fine-tune supervisado sobre conversaciones humano-asistente reales, seguido de 365 pasos de aprendizaje por refuerzo contra modelos asistente abiertos de entre 1.7B y 12B parametros. La licencia es Apache 2.0, aunque el autor advierte que uno de los datasets supervisados empleados tiene caracter no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 4), clase `Gemma4UnifiedForCausalLM` en transformers; `Gemma4ForCausalLM` en vLLM |
-| Parametros totales | 11.907.350.320 (12B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens en entrenamiento (el entrenador leía los primeros 32.000 tokens); `--max-model-len 32768` en el ejemplo de vLLM |
+| Arquitectura | Transformer (Gemma 4), clase `Gemma4UnifiedForCausalLM` en transformers; cargable en vLLM como `Gemma4ForCausalLM` |
+| Parametros totales | 11.907.350.320 (aproximadamente 12B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens en entrenamiento (el trainer leia los primeros 32.000 tokens); `--max-model-len 32768` en vLLM |
 | Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 (un conjunto de datos supervisado es no comercial) |
-| Formato de pesos | safetensors |
-| Revision | `main` (mismos pesos que `rl21-step70`) |
-| Tamano del repositorio | 23.8 GB |
-| Version de vLLM probada | 0.33.0 |
-| Version de transformers probada | 5.20.2 con PyTorch 2.14 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 (con la salvedad de un dataset supervisado no comercial) |
+| Formato de pesos | safetensors (bf16, 23.8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino completo (full fine-tune) del Gemma 4 12B base preentrenado de Google, una arquitectura transformer decoder-only. El checkpoint declara la clase `Gemma4UnifiedForCausalLM` en su `config.json`, que vLLM 0.33 no registra; por ello la model card recomienda cargarlo mediante un override a `Gemma4ForCausalLM`, la implementación con la que se muestrearon todas las conversaciones de entrenamiento.
+El modelo es un fine-tune completo (full fine-tune) del modelo preentrenado Gemma 4 12B base, con arquitectura transformer densa. El entrenamiento se desarrollo en dos fases: primero un ajuste supervisado sobre el lado del usuario en conversaciones reales humano-asistente, y despues 365 pasos de aprendizaje por refuerzo contra modelos asistente abiertos de entre 1.7B y 12B parametros. La recompensa del RL premiaba tres comportamientos: perseguir los objetivos definidos en el brief, reaccionar al contenido real de cada respuesta (rebatir una respuesta incorrecta o incompleta en lugar de agradecerla) y escribir con el estilo propio de un usuario real.
 
-El entrenamiento se desarrolló en dos fases. Primero, un ajuste supervisado sobre el lado del usuario de conversaciones reales humano-asistente. Después, 365 pasos de aprendizaje por refuerzo contra modelos asistente abiertos de entre 1.7B y 12B parámetros. La recompensa del RL premiaba tres comportamientos: perseguir los objetivos del brief, reaccionar al contenido real de cada réplica (rebatiendo respuestas erróneas o parciales en lugar de agradecerlas) y escribir con el estilo de un usuario real. Las conversaciones de entrenamiento alcanzaban hasta 30 mensajes del usuario, y el entrenador procesaba los primeros 32.000 tokens de cada una. No se detalla en la información disponible la composición exacta del dataset ni el número total de tokens de entrenamiento.
+El entrenamiento cubre conversaciones de hasta 30 mensajes del usuario, con una ventana de lectura de 32.000 tokens. El checkpoint principal (`main`) contiene los mismos pesos que la revision `rl21-step70`. El modelo se probo con vLLM 0.33.0 y con transformers 5.20.2 sobre PyTorch 2.14. Un detalle tecnico relevante: el `config.json` del checkpoint declara la clase `Gemma4UnifiedForCausalLM`, que vLLM 0.33 no registra, por lo que el autor proporciona un override (`--hf-overrides '{"architectures": ["Gemma4ForCausalLM"]}'`) para cargar los mismos pesos mediante la implementacion `Gemma4ForCausalLM`.
 
 ## Capacidades
 
-- Simulación de usuario multi-turno: genera el mensaje inicial, una respuesta por cada réplica del asistente y la decisión de terminar la conversación.
-- Adopción de persona a partir de un brief: interpreta objetivos, identidad, recursos disponibles, temperamento y estilo de escritura descritos en lenguaje natural.
-- Persistencia orientada a objetivos: insiste y repregunta cuando las respuestas del asistente son vagas, parciales o incorrectas.
-- Reacción al contenido real: evalúa lo que dice cada réplica y responde en consecuencia en lugar de agradecer de forma genérica.
-- Estilo de escritura personalizado: reproduce registros como comandos cortos, minúsculas o tono abrupto según el brief.
-- Decisión de abandono: termina la conversación de forma silenciosa o con un último mensaje sin réplica.
-- Generación de datos conversacionales sintéticos multi-turno.
-- Capacidad conversacional en inglés; no se declaran capacidades multilingües.
-- No se declaran capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Simulacion de usuario multi-turno: genera el mensaje inicial, una respuesta a cada replica del asistente y la decision de abandonar la conversacion.
+- Interpretacion de briefs de personaje: objetivos, identidad, recursos disponibles, temperamento y estilo de escritura.
+- Reaccion al contenido efectivo: detecta respuestas vagas, parciales o incorrectas y presiona para obtener concrecion.
+- Decision de salida: puede terminar la conversacion de forma silenciosa o con un ultimo mensaje que no recibe respuesta.
+- Generacion de datos conversacionales: produce conversaciones multi-turno realistas para entrenamiento de asistentes.
+- Conversaciones de hasta 30 mensajes del usuario por episodio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad propia; el modelo opera dentro de un bucle conversacional gestionado por el harness.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: no dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Evaluación automatizada de asistentes: el modelo encarna usuarios con objetivos definidos y presiona hasta obtener respuestas concretas, lo que permite medir la calidad de un asistente ante usuarios exigentes de forma reproducible y a escala.
-- Generación de datos de entrenamiento multi-turno: produce conversaciones sintéticas del lado del usuario que pueden usarse para ajustar o alinear asistentes, con hasta 30 mensajes por conversación y contexto de 32.000 tokens.
-- Pruebas de regresión en CI/CD de asistentes conversacionales: ejecutando muchas conversaciones concurrentes desde un pool de hilos contra el asistente bajo prueba, se detectan degradaciones en la calidad de las respuestas tras cambios de prompt o de modelo.
-- Simulación de perfiles de usuario diversos: a partir de briefs distintos (por ejemplo, un pastor buscando puntos para una entrevista de trabajo) se generan usuarios con temperamentos, recursos y estilos de escritura diferentes para cubrir casos límite.
-- Investigación en interacción humano-IA: estudio de dinámicas de persistencia, abandono y reformulación de peticiones en diálogos multi-turno.
-- Benchmarking comparativo de asistentes: al servir el simulador en un GPU y el asistente en otro, se pueden enfrentar varios modelos asistente al mismo conjunto de briefs y comparar su comportamiento (la model card reporta 12 conversaciones concurrentes en 59 s con el simulador en una H200 y el asistente en otra GPU).
-- Validación de políticas y tono: comprobar si un asistente mantiene el tono formal requerido (por ejemplo, el de una oficina diocesana) frente a un usuario que escribe de forma abrupta.
+- Testing automatizado de asistentes conversacionales: el modelo actua como usuario sintetico que sigue un brief y evalua implicitamente la calidad de las respuestas del asistente, permitiendo ejecutar suites de pruebas multi-turno reproducibles contra cualquier modelo o sistema envuelto en la funcion `assistant`.
+- Generacion de datos de entrenamiento multi-turno: se pueden producir conversaciones realistas a escala para ajustar o evaluar asistentes, aprovechando que el modelo reacciona al contenido de cada respuesta en lugar de limitarse a seguir un guion.
+- Evaluacion de robustez ante usuarios dificiles: el brief permite definir temperamentos persistentes o exigentes, lo que sirve para medir como responde un asistente cuando el usuario rebate respuestas vagas o incompletas.
+- Pruebas de abandono y retencion: el modelo decide cuando dejar la conversacion, lo que permite medir tasas de exito de un asistente en funcion de si el usuario simulado alcanza sus objetivos antes de marcharse.
+- Simulacion de perfiles concretos para estudios de producto: un brief puede describir a un profesional con documentos a mano y un tono formal, lo que permite generar conversaciones representativas de segmentos de usuario especificos.
+- Generacion de dialogos para investigacion en interaccion humano-IA: el harness devuelve las conversaciones como mensajes estilo OpenAI, lo que facilita su volcado a datasets y su analisis posterior.
+- Pruebas de carga y concurrencia de asistentes: con el modelo servido en vLLM y el asistente en otra GPU, se pueden lanzar muchas conversaciones concurrentes desde un pool de hilos; el autor reporta 12 conversaciones concurrentes completadas en 59 segundos con el modelo en una H200 y el asistente en otra GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento aportados por el autor son de latencia: con el backend de transformers, una conversacion de seis mensajes del usuario tardo 52 segundos en una H200 (incluyendo las respuestas del asistente); con vLLM, 12 conversaciones concurrentes finalizaron en 59 segundos repartiendo el modelo y el asistente entre dos GPUs.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: 23.8 GB solo para los pesos; el resto de la memoria reservada con `--gpu-memory-utilization` se destina a la caché KV.
-- GPU recomendadas: H200 (usada en las pruebas de la model card); se requiere al menos una GPU con más de 24 GB de VRAM para bf16, por lo que una RTX 4090 de 24 GB queda al límite y no deja espacio para caché KV con contexto largo.
-- No se documentan cuantizaciones (GGUF, AWQ, GPTQ) en la información disponible, por lo que el despliegue en GPU de consumo no está validado por el autor.
-- Despliegue recomendado: vLLM 0.33.0 con el override `--hf-overrides '{"architectures": ["Gemma4ForCausalLM"]}'` y `--max-model-len 32768`; alternativa con transformers 5.20.2 y PyTorch 2.14 en bf16.
-- Latencia y throughput: con vLLM, 12 conversaciones concurrentes finalizaron en 59 s con el simulador en una H200 y el asistente en otra GPU. Con el backend de transformers (sin batching), una conversación de seis mensajes del usuario tardó 52 s en una H200, incluidas las réplicas del asistente.
-- El backend de servidor del `harness.py` solo requiere la biblioteca estándar de Python.
+- VRAM para inferencia: los pesos en bf16 ocupan 23.8 GB de memoria de GPU; el resto de `--gpu-memory-utilization` en vLLM se destina a la cache KV.
+- GPU recomendadas: H200 para el modelo simulado (el autor la usa en sus pruebas); se requiere una GPU con al menos 24 GB de VRAM para los pesos en bf16, mas el espacio adicional para la cache KV del contexto de 32.768 tokens.
+- Cabe en GPU de consumo: no disponible de forma confirmada; los 23.8 GB de pesos en bf16 dejan poco margen en tarjetas de 24 GB una vez reservada la cache KV, por lo que no se garantiza su viabilidad en ese rango.
+- Opciones de despliegue: vLLM 0.33.0 (recomendado, con el override de arquitectura) y transformers 5.20.2 con PyTorch 2.14 (backend local sin batching). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: con transformers, 52 segundos por conversacion de seis mensajes del usuario en una H200; con vLLM, 12 conversaciones concurrentes en 59 segundos con modelo y asistente en GPUs separadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| UserLM-Gemma4-12B (whab13) | 12B | 32.768 tokens en entrenamiento | Simulador de usuario | Apache 2.0 (un dataset supervisado no comercial) | Hugging Face, 22 descargas |
-| Gemma 4 12B (Google, base) | 12B | no disponible en la información proporcionada | Modelo base de propósito general | no disponible en la información proporcionada | Hugging Face |
-| Gemma-4-12B-it (Google) | 12B | no disponible en la información proporcionada | Asistente conversacional | no disponible en la información proporcionada | Usado como asistente en el ejemplo de la model card |
+No se dispone de informacion sobre modelos comparables de simulacion de usuario en la documentacion proporcionada. Como referencia del modelo base, se incluye la siguiente tabla:
 
-No se dispone de información sobre otros simuladores de usuario comparables en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Proposito | Licencia |
+|---|---|---|---|---|
+| UserLM-Gemma4-12B | aproximadamente 12B | 32.768 tokens | Simulacion de usuario | Apache 2.0 |
+| google/gemma-4-12B (base) | aproximadamente 12B | no disponible | Modelo base de proposito general | no disponible |
+| Gemma-4-12B-it (usado como asistente en el ejemplo) | aproximadamente 12B | no disponible | Asistente conversacional | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y declarado para inglés; no se garantiza comportamiento correcto en otros idiomas.
-- Está diseñado exclusivamente para el papel de usuario; no debe emplearse como asistente conversacional de propósito general.
-- Riesgo de alucinación: al generar texto libre en el papel de usuario, puede inventar detalles no presentes en el brief o en la conversación.
-- Sesgos: al entrenarse sobre conversaciones reales humano-asistente, puede heredar sesgos de estilo, registro y contenido de esos datos; la model card no documenta evaluaciones de sesgo.
-- La licencia es Apache 2.0, pero un conjunto de datos supervisado utilizado en el entrenamiento es no comercial, lo que puede afectar a usos comerciales del modelo derivado; conviene revisar la sección de licencia de la model card.
-- El límite de 30 mensajes del usuario por conversación refleja la distribución de entrenamiento; conversaciones más largas pueden degradar la coherencia.
-- El contexto de entrenamiento se limita a los primeros 32.000 tokens, por lo que briefs o historiales muy largos pueden truncarse.
-- La clase `Gemma4UnifiedForCausalLM` no está registrada en vLLM 0.33.0; es necesario aplicar el override de arquitectura documentado por el autor.
-- El backend de transformers no aplica batching y es muy lento para más de unas pocas conversaciones; en producción conviene usar vLLM.
-- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
+- El modelo esta entrenado exclusivamente en ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- No es un asistente: su funcion es generar el lado del usuario, por lo que no debe desplegarse como chatbot de atencion al cliente ni como generador de respuestas.
+- Riesgo de alucinacion: al simular a una persona, puede inventar detalles coherentes con el brief que no estan en el, especialmente en conversaciones largas.
+- La ventana de entrenamiento cubre hasta 30 mensajes del usuario y 32.000 tokens; las conversaciones mas largas quedan fuera del regimen entrenado.
+- La licencia es Apache 2.0, pero el autor advierte que uno de los datasets supervisados utilizados es no comercial; conviene revisar esa restriccion antes de un uso comercial del modelo.
+- El checkpoint declara una clase de transformers (`Gemma4UnifiedForCausalLM`) que vLLM 0.33 no registra; sin el override de arquitectura, el despliegue en vLLM falla.
+- El backend de transformers no aplica batching y es lento (52 segundos por conversacion de seis mensajes en una H200); para mas de unas pocas conversaciones es necesario vLLM.
+- No se han publicado benchmarks estandar, por lo que no hay evidencia cuantitativa de calidad frente a alternativas.
+- El autor no documenta sesgos especificos del modelo; al derivar de Gemma 4 y entrenarse sobre conversaciones humanas, puede heredar sesgos presentes en esos datos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/whab13/userlm-gemma4-12b
 - Modelo base: https://huggingface.co/google/gemma-4-12B
-- Paper referenciado (arXiv:2510.06552): https://arxiv.org/abs/2510.06552
-- Paper referenciado (arXiv:2402.03300): https://arxiv.org/abs/2402.03300
-- Script de conversaciones (`harness.py`): incluido en el repositorio del modelo en Hugging Face
+- Paper referenciado (arxiv:2510.06552): https://arxiv.org/abs/2510.06552
+- Paper referenciado (arxiv:2402.03300): https://arxiv.org/abs/2402.03300
+- Harness de conversaciones: disponible en el repositorio del modelo (`harness.py`), descargable con `hf download whab13/userlm-gemma4-12b harness.py --local-dir .`

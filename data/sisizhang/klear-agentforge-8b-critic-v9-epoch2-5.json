@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 82,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 7568409601,
   "parameters_human": "7.57B",
@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Kwai-Klear/Klear-AgentForge · GitHub",
-      "url": "https://github.com/Kwai-Klear/Klear-AgentForge",
-      "snippet": "Our research project Klear-AgentForge focuses on developing agentic AI capabilities through systematic post-training scaling. We will progressively update and opensource our models, data and training recipes. We present the Klear-AgentForge models, a series of agentic variants based on Qwen3 ..."
-    },
-    {
-      "title": "[2511.05951] Klear-AgentForge: Forging Agentic Intelligence through ...",
-      "url": "https://arxiv.org/abs/2511.05951",
-      "snippet": "Despite the proliferation of powerful agentic models, the lack of critical post-training details hinders the development of strong counterparts in the open-source community. In this study, we present a comprehensive and fully open-source pipeline for training a high-performance agentic model for interacting with external tools and environments, named Klear-Qwen3-AgentForge, starting from the ..."
-    }
-  ]
+  "sources": []
 }

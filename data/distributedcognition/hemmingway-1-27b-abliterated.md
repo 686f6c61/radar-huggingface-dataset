@@ -2,111 +2,90 @@
 
 ## Resumen
 
-Hemmingway-1-27B-abliterated es un modelo de lenguaje de ~26.900 millones de parámetros publicado por el usuario distributedcognition en Hugging Face. Se distribuye con la etiqueta de arquitectura qwen3_5_text y con pesos en safetensors y GGUF, además de estar marcado como compatible con endpoints. El sufijo "abliterated" indica que se ha aplicado una técnica de abliteración sobre un modelo base, es decir, la supresión de las direcciones de rechazo en los pesos para eliminar el comportamiento de negativa ante determinadas peticiones.
+Hemmingway-1-27B-abliterated es una variante «abliterated» (con los mecanismos de rechazo atenuados o eliminados mediante intervención sobre las direcciones de activación) del modelo Hemmingway-1, publicado por el usuario distributedcognition en Hugging Face. El modelo base, Hemmingway-1, deriva a su vez de Qwen/Qwen3.8-27B, según los metadatos de la model card, y se distribuye con licencia Apache 2.0. El repositorio contiene pesos en formato GGUF y safetensors, con un total de 26.895.998.464 parámetros (aproximadamente 26,9 mil millones), lo que lo sitúa en la categoría de modelos densos de tamaño medio-grande.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: el repositorio no incluye model card con información sustantiva. No se publican licencia, idiomas soportados, longitud de contexto, composición del dataset de entrenamiento ni resultados de benchmarks, y la ficha de Hugging Face no declara pipeline de inferencia. El contador de descargas (10) y de likes (0) sitúa el modelo en un estado de adopción muy incipiente.
+La relevancia de esta ficha es doble: por un lado, documenta un modelo conversacional orientado a generación de texto con etiquetas think (modo de razonamiento explícito), y por otro, ilustra el fenómeno de las variantes abliterated, que modifican el comportamiento de seguridad del modelo original. El acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-Por tanto, esta ficha recoge únicamente los datos verificables disponibles (recuento real de parámetros, formatos de pesos, etiquetas y fechas) y marca explícitamente como "no disponible" todo aquello que no se ha publicado. Cualquier evaluación de idoneidad para producción debería hacerse mediante pruebas propias, dado que no existe documentación del autor.
+La información pública disponible es escasa: no se detallan idiomas soportados, composición del dataset de entrenamiento ni resultados de benchmarks. Esta ficha refleja únicamente los datos verificables en los metadatos y advierte explícitamente de las lagunas de información.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta del repositorio indica qwen3_5_text; no se especifica si es transformer denso, MoE o hibrida) |
-| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Arquitectura | Transformer (familia Qwen3.8, según metadatos; detalles no disponibles) |
+| Parametros totales | 26.895.998.464 (≈26,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la ficha; el repositorio contiene pesos en GGUF, por lo que se presupone disponibilidad de cuantizaciones GGUF habituales, sin detalle publicado |
+| Tipos de cuantizacion | GGUF (el repo incluye ficheros GGUF; niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors y GGUF |
-| Tamano del repositorio | 83,9 GB |
-| Fecha de creacion | 22 de septiembre de 2026 |
-| Fecha de ultima actualizacion | 23 de septiembre de 2026 |
-| Descargas / likes | 10 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo. La única referencia disponible es la etiqueta qwen3_5_text del repositorio, que apunta a una familia de arquitecturas de texto de tipo Qwen 3.5, pero no se detalla el número de capas, la dimensión del modelo, el mecanismo de atención, el vocabulario ni la ventana de contexto efectiva. Tampoco se indica si se trata de un transformer denso convencional o de una variante con mezcla de expertos, ni si incorpora técnicas como atención lineal, decodificación especulativa o estados recurrentes.
+Los metadatos identifican el modelo como perteneciente a la familia `qwen3_5_text` y lo vinculan a Qwen/Qwen3.8-27B como modelo base, además de a HemmingwayAI/Hemmingway-1. Se trata, por tanto, de un transformer denso de aproximadamente 26,9 mil millones de parámetros, sin indicios de arquitectura MoE en la información disponible. La etiqueta `abliteration` indica que se ha aplicado una técnica de edición de pesos o de direcciones de activación para reducir la tendencia del modelo a rechazar peticiones; no se especifica la metodología exacta (por ejemplo, si se usó proyección ortogonal sobre la dirección de rechazo, ajuste fino selectivo o ambas).
 
-Respecto al entrenamiento, no hay información sobre el volumen de tokens, la composición del dataset, el uso de ajuste supervisado, RLHF, DPO u otras técnicas de alineamiento. El término "abliterated" describe una intervención de posentrenamiento orientada a eliminar las direcciones latentes responsables del rechazo en el espacio de pesos, habitualmente mediante proyección ortogonal o modificación selectiva de matrices, pero el autor no publica el método concreto aplicado, el modelo base exacto sobre el que se ha intervenido ni los datos utilizados en el proceso. El tamaño del repositorio (83,9 GB) es coherente con la coexistencia de pesos en precisión completa o media precisión (el equivalente en bf16 de 26,9 mil millones de parámetros ronda los 53,8 GB) junto con varios archivos GGUF cuantizados.
+No hay información pública sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La etiqueta `conversational` sugiere un ajuste orientado a diálogo, y la presencia de etiquetas think en la model card apunta a un modo de razonamiento explícito heredado del linaje Qwen. Cualquier afirmación adicional sobre el entrenamiento sería especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta conversational del repositorio confirma que el modelo está orientado a diálogo multi-turno.
-- Procesamiento de texto como única modalidad declarada: la etiqueta qwen3_5_text apunta a una arquitectura exclusivamente de texto; no hay indicios de capacidades de visión, audio u otras modalidades.
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere que el modelo puede desplegarse en infraestructura de inferencia compatible con el ecosistema de Hugging Face.
-- Cuantización para despliegue local: la presencia de archivos GGUF permite, en principio, ejecución en CPU y GPU de gama de consumo mediante llama.cpp y herramientas derivadas.
-- Razonamiento, generación de código, matemáticas y uso de herramientas: no disponible. No se ha publicado ninguna evaluación ni declaración al respecto.
-- Capacidades multilingües: no disponible. No se declara ningún conjunto de idiomas.
-- Modo de razonamiento explícito, pensamiento extendido o tool calling: no disponible.
+- Generación de texto conversacional multi-turno, según la etiqueta `conversational` y la pipeline `text-generation`.
+- Razonamiento explícito mediante etiquetas think, si se confirma la herencia del linaje Qwen3.8 (la model card las menciona).
+- Generación de código y matemáticas: capacidad esperable por el tamaño y linaje, pero no verificada con benchmarks en la información disponible.
+- Soporte de tool calling / function calling: no confirmado en los metadatos.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no disponibles; no se declara lista de idiomas.
+- Modo «uncensored»: la abliteración reduce los rechazos, lo que cambia el perfil de comportamiento en temas sensibles.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede desplegarse en infraestructura de inferencia compatible con la API de Hugging Face.
 
 ## Casos de uso
 
-Los siguientes escenarios son propuestas de aplicación derivadas de las capacidades confirmadas (generación de texto conversacional y distribución en safetensors y GGUF). No están respaldados por evaluaciones publicadas del modelo y requieren validación propia antes de cualquier uso en producción.
-
-- Asistente conversacional autoalojado: el modelo puede desplegarse en infraestructura propia mediante vLLM o llama.cpp para mantener diálogos multi-turno sin depender de APIs de terceros. Es adecuado si el requisito principal es control de datos y no se necesita una ventana de contexto grande, cuyo tamaño se desconoce.
-- Prototipado de aplicaciones sobre GPU de consumo: con cuantizaciones GGUF de 4 bits, el modelo puede ejecutarse en una GPU de 24 GB, lo que permite iterar en un entorno de desarrollo local sin acceso a clúster.
-- Generación de texto en dominios creativos o de estilo: el nombre del modelo y su carácter conversacional lo hacen plausible para tareas de redacción, reescritura y generación de contenido editorial, siempre que se valide la calidad con muestras propias.
-- Investigación sobre alineamiento y seguridad: al tratarse de una variante abliterada, resulta de interés para estudiar cómo la eliminación de direcciones de rechazo afecta al comportamiento del modelo, a la coherencia de sus respuestas y a su tasa de cumplimiento de peticiones problemáticas en entornos controlados de laboratorio.
-- Base para ajuste fino específico de dominio: partiendo de los pesos en safetensors, un equipo puede aplicar LoRA o ajuste completo para adaptar el modelo a un vertical concreto (legal, sanitario, atención al cliente) sin partir de un modelo preentrenado desde cero.
-- Evaluación comparativa interna: puede incorporarse como línea base en un banco de pruebas propio junto a otros modelos de ~27B, midiendo latencia, throughput y calidad subjetiva en las tareas reales del equipo.
-- Procesamiento por lotes de texto no interactivo: si el rendimiento resulta aceptable en pruebas propias, el modelo puede usarse para tareas de resumen, clasificación o extracción sobre corpus de documentos, ejecutadas en cola y sin requisitos de baja latencia.
+- Generación de texto creativo y narrativa: el modelo, con casi 27 B de parámetros y ajuste conversacional, puede producir textos largos y coherentes; la abliteración amplía el rango temático aceptado, lo que resulta útil en ficción y guiones.
+- Asistencia conversacional en dominios sensibles (salud, legal, seguridad): al reducir los rechazos automáticos, puede mantener conversaciones técnicas que un modelo alineado estándar bloquearía; requiere revisión humana obligatoria.
+- Investigación sobre alineación y seguridad: sirve como contrapunto experimental para estudiar cómo la abliteración afecta a la calidad, la coherencia y la tasa de alucinación frente al modelo base.
+- Despliegue local con GGUF: los ficheros GGUF permiten ejecución en llama.cpp u Ollama en estaciones de trabajo con GPU de consumo, útil para prototipado sin conexión.
+- Generación de código en pipelines internos: si se confirma la capacidad de código del linaje Qwen, podría integrarse en asistentes de programación autoalojados; conviene validar con HumanEval antes de producción.
+- Evaluación comparativa de cuantizaciones: el repositorio con múltiples formatos facilita medir la degradación de calidad entre safetensors y distintos niveles GGUF.
+- Fine-tuning posterior: al ser Apache 2.0 y estar en safetensors, puede servir como base para ajuste supervisado en dominios especializados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No existen datos de MMLU, HumanEval, GSM8K, MT-Bench, Arena-Hard ni de ninguna otra evaluación en la información proporcionada, ni comparaciones con modelos de referencia. Tampoco se publican métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni de comparaciones numéricas con el modelo base o con Qwen3.8-27B.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que se indican a continuación son estimaciones calculadas a partir del recuento real de parámetros (26.895.998.464) y de las reglas habituales de tamaño por peso; no proceden de mediciones publicadas del modelo. Hay que añadir a cada cifra el espacio para la caché KV, que depende de una longitud de contexto que no se ha publicado, y el overhead del runtime.
-
-- Precisión completa en bf16/fp16: aproximadamente 54 GB solo para los pesos. Requiere una H100 de 80 GB, una A100 de 80 GB o dos GPU de 40-48 GB. No cabe en GPU de consumo.
-- Cuantización de 8 bits: aproximadamente 27 GB. Requiere una A100 de 40 GB, una RTX 6000 Ada de 48 GB o dos RTX 4090. Ajustado en una única GPU de 24 GB.
-- Cuantización de 5 bits (Q5_K_M): aproximadamente 19 GB. Cabe en una RTX 4090 o RTX 3090 de 24 GB con contexto moderado.
-- Cuantización de 4 bits (Q4_K_M): aproximadamente 16-17 GB. Cabe en una RTX 4090, RTX 3090, RTX 4080 de 16 GB (muy ajustado) o en una RTX 5090.
-- Cuantización de 3 bits (Q3_K_M): aproximadamente 13 GB. Cabe en GPU de 16 GB e, incluso, en configuraciones de memoria unificada de 16-24 GB.
-- Cuantización de 2 bits (Q2_K): aproximadamente 10 GB. Cabe en GPU de 12 GB con pérdida de calidad apreciable.
-
-Opciones de despliegue:
-
-- vLLM o SGLang para servir safetensors con alto throughput en GPU de centro de datos.
-- llama.cpp y sus derivados para ejecutar los archivos GGUF en CPU, GPU o configuraciones híbridas.
-- Ollama como envoltorio simplificado sobre GGUF para uso local.
-- Text Generation Inference (TGI) si se despliega en Hugging Face Inference Endpoints, dado que el repositorio está etiquetado como endpoints_compatible.
-
-Latencia y throughput: no disponible. No se han publicado mediciones.
+- VRAM estimada en FP16/BF16: aproximadamente 54 GB solo para pesos (26,9 B × 2 bytes), más overhead de KV cache; requiere GPU de 80 GB (A100, H100) o multi-GPU.
+- Cuantización GGUF Q8: ~27-29 GB; cabe en una RTX 4090 de 24 GB solo con cuantizaciones más agresivas o con offload parcial a CPU.
+- Cuantización Q4_K_M: ~16-17 GB; viable en RTX 4090 (24 GB), RTX 3090 (24 GB) y GPUs de 16 GB con contexto reducido.
+- Cuantización Q3/Q2: ~10-13 GB; cabe en GPUs de consumo de 12-16 GB, con pérdida de calidad apreciable.
+- Despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors en servidor; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
+- Latencia y throughput: no disponibles; dependerán de la GPU, la cuantización y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo analizado, por lo que no es posible una comparación funcional rigurosa. La tabla siguiente contrasta únicamente los atributos publicados del modelo con los de alternativas de tamaño comparable; los datos de las alternativas provienen de su documentación pública y los campos del modelo analizado se marcan como no disponibles cuando el repositorio no los declara.
-
-| Modelo | Parametros | Contexto | Licencia | Formatos | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Hemmingway-1-27B-abliterated | ~26,9 mil millones | no disponible | no disponible | safetensors, GGUF | no disponible |
-| Qwen2.5-32B-Instruct | ~32,5 mil millones | 128K (según documentación pública del modelo) | Apache 2.0 (según documentación pública) | safetensors, GGUF | Sí, publicado por el autor original |
-| Gemma 3 27B | ~27 mil millones | 128K (según documentación pública del modelo) | Términos de uso de Gemma (según documentación pública) | safetensors, GGUF | Sí, publicado por el autor original |
-| Mistral Small 3.1 24B | ~24 mil millones | 128K (según documentación pública del modelo) | Apache 2.0 (según documentación pública) | safetensors, GGUF | Sí, publicado por el autor original |
+| Hemmingway-1-27B-abliterated | ≈26,9 B | no disponible | Apache 2.0 | Gated en HF | Variante abliterated, GGUF y safetensors |
+| Hemmingway-1 (base) | no disponible | no disponible | no disponible | HF | Modelo original sin abliterar |
+| Qwen3.8-27B | ≈27 B (por linaje) | no disponible | no disponible | HF | Modelo de referencia del linaje |
+| Modelos densos de ~27 B con abliteración (familia Qwen) | ~27 B | variable | Apache 2.0 en muchos casos | HF | Alternativas habituales para experimentación sin rechazos |
 
-Nota: el modelo analizado podría derivar de una de estas familias u otra, pero el repositorio no declara el modelo base, por lo que no puede establecerse una correspondencia verificada.
+La comparación cuantitativa de rendimiento no es posible con la información disponible; la tabla recoge solo parámetros, licencia y disponibilidad verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre licencia, contexto, idiomas, datos de entrenamiento ni evaluación. Esto impide cualquier análisis de riesgo formal previo al despliegue.
-- Licencia no disponible: al no declararse licencia, no puede asumirse permiso de uso comercial. En ausencia de licencia explícita, el uso queda sujeto a las condiciones por defecto del repositorio y al derecho de autor aplicable, lo que en la práctica desaconseja su uso en productos comerciales sin aclaración previa del autor.
-- Modelo abliterado: la eliminación de las direcciones de rechazo implica que el modelo puede cumplir peticiones para las que otros modelos alineados devolverían una negativa. Esto incrementa el riesgo de generar contenido dañino, ilegal o inseguro si se despliega sin filtros externos. Es imprescindible interponer capas de moderación propias en cualquier uso orientado al público.
-- Riesgo de degradación por la abliteración: la intervención sobre los pesos puede afectar a la coherencia, a la utilidad general y a la tasa de alucinación del modelo respecto a su base original. No se ha publicado ninguna evaluación que cuantifique ese posible deterioro.
-- Alucinación: no hay datos sobre la tasa de alucinación del modelo. Al desconocerse el modelo base y el proceso de ajuste, no puede estimarse su fiabilidad factual.
-- Contexto e idiomas desconocidos: se desconoce la ventana de contexto real y si el modelo rinde de forma adecuada en castellano. La etiqueta qwen3_5_text no especifica cobertura lingüística. Cualquier uso multilingüe requiere pruebas propias.
-- Adopción muy baja: con 10 descargas y 0 likes, no existe una comunidad que haya validado el modelo ni reportado problemas. El soporte y el mantenimiento futuros son inciertos.
-- Fechas de publicación: el repositorio está fechado en septiembre de 2026, lo que conviene tener en cuenta al evaluar su vigencia relativa frente a otras versiones.
-- Repositorio de gran tamaño: 83,9 GB dificultan la descarga y el almacenamiento en entornos con recursos limitados, aunque los archivos GGUF individuales pueden descargarse por separado.
-- Trazabilidad del proceso: al no publicarse el modelo base ni el método de abliteración, no es posible reproducir el resultado ni auditar qué comportamiento se ha modificado exactamente.
+- La abliteración elimina o atenúa los rechazos de seguridad: el modelo puede generar contenido dañino, ilegal o sexualmente explícito sin filtros; no es adecuado para aplicaciones orientadas al público sin moderación externa.
+- Riesgo elevado de alucinación en dominios factuales, sin datos de benchmarks que lo cuantifiquen.
+- No se declaran idiomas soportados; el rendimiento en castellano es incierto y debe evaluarse empíricamente.
+- Longitud de contexto desconocida; no planificar aplicaciones con contexto largo sin verificar la configuración del modelo base.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas en CI/CD.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el desplegador; conviene revisar las condiciones de acceso del modelo base.
+- El tamaño del repositorio (143,7 GB) implica costes de almacenamiento y ancho de banda considerables.
+- No hay información sobre sesgos específicos; por el linaje Qwen, es esperable un sesgo hacia datos en inglés y chino.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/distributedcognition/Hemmingway-1-27B-abliterated
-
-No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/distributedcognition/Hemmingway-1-27B-abliterated
+- Modelo base Hemmingway-1: https://huggingface.co/HemmingwayAI/Hemmingway-1
+- Modelo de referencia Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

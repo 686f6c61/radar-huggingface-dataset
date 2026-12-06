@@ -2,89 +2,95 @@
 
 ## Resumen
 
-LibreUniMatchl-flow es un checkpoint de estimación de flujo óptico empaquetado para la librería LibreYOLO. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una red convolucional especializada en calcular el movimiento denso entre dos fotogramas consecutivos. Concretamente, envuelve el modelo UniMatch en su variante GMFlow+ con escala 2 y 6 pasos de refinamiento por regresión local, entrenado sobre el dataset mixto que el proyecto original recomienda para datos del mundo real.
+LibreUniMatchl-flow es un modelo de estimacion de flujo optico (optical flow) empaquetado para la libreria LibreYOLO. No se trata de un modelo de lenguaje ni de un transformer generativo, sino de una red convolucional especializada en calcular el movimiento denso entre dos imagenes consecutivas, devolviendo un campo de vectores (dx, dy) por pixel. El modelo subyacente es GMFlow+ con refinamiento por regresion local (scale2, 6 pasos de refrefine), desarrollado originalmente por el grupo autonomousvision en el marco del proyecto UniMatch.
 
-El modelo procede del repositorio autonomousvision/unimatch (commit `943a990`), en concreto del checkpoint `gmflow-scale2-regrefine6-mixdata-train320x576-4e7b215d.pth` publicado en el MODEL_ZOO del proyecto. La modificación introducida por LibreYOLO es exclusivamente de metadatos: los tensores originales se almacenan sin cambios dentro del esquema de checkpoint de LibreYOLO bajo la tarea `flow`. Los parámetros aprendidos no se han alterado.
+La relevancia de esta publicacion es practica: el autor (LibreYOLO) ha tomado el checkpoint oficial de UniMatch recomendado para datos del mundo real y lo ha reempaquetado en el esquema de checkpoints de LibreYOLO bajo la tarea `flow`. Los tensores aprendidos no se modifican; solo cambia el envoltorio de metadatos. Esto permite invocar el modelo con una API unificada de dos lineas y obtener directamente un objeto de flujo con conversion a representacion de color Middlebury.
 
-Es relevante para desarrolladores que trabajan con visión por computador y necesitan estimación de flujo óptico integrada en un pipeline unificado de modelos (detección, segmentación y flujo bajo la misma API). El modelo se apoya en el paper "Unifying Flow, Stereo and Depth Estimation" (Xu et al., IEEE TPAMI 2023). El repositorio en Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño declarado de 0.0 GB.
+Con 83 descargas y un tamano de repositorio practicamente nulo en la metadata de Hugging Face (0.0 GB reportados, probablemente por pesos alojados de forma externa o comprimida), se trata de un artefacto de nicho orientado a pipelines de vision por computador: video, odometria visual, interpolacion de frames y estereoscopia. No dispone de informacion sobre idiomas ni de benchmarks publicados en la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GMFlow+ (UniMatch), escala 2 con 6 pasos de refinamiento por regresión local |
+| Arquitectura | GMFlow+ (UniMatch) con scale2 y 6 pasos de regresion local (regrefine6) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada de dos imágenes) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; tarea de visión) |
-| Licencia | MIT (interpretación declarada por LibreYOLO, no confirmada por el publicador original) |
-| Formato de pesos | checkpoint `.pt` de LibreYOLO (tensores originales sin modificar) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | MIT (interpretacion divulgada por LibreYOLO; ver advertencias) |
+| Formato de pesos | checkpoint `.pt` en esquema LibreYOLO (tarea `flow`) |
+| Entrada | par de imagenes (frame1, frame2) |
+| Salida | tensor (H, W, 2) float32 con (dx, dy) en pixeles sobre el lienzo original |
+| Resolucion de entrenamiento | 320x576 (segun nombre del checkpoint upstream) |
+| Libreria | libreyolo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es GMFlow+ en la formulación de UniMatch, una red de estimación de flujo óptico denso que combina correspondencia global con refinamiento iterativo local. La variante empaquetada usa escala 2 y 6 pasos de refinamiento por regresión local (`regrefine6`), lo que permite refinar progresivamente el campo de flujo a partir de una estimación inicial. El entrenamiento se realizó sobre el dataset mixto del proyecto original, con resolución de entrenamiento 320x576, que es el checkpoint que los autores de UniMatch recomiendan para datos del mundo real.
+El modelo se basa en GMFlow, una arquitectura que reformula la estimacion de flujo optico como un problema de matching global entre caracteristicas densas extraidas de ambas imagenes. La variante GMFlow+ anade un modulo de refinamiento por regresion local iterativa; en este checkpoint concreto se aplican 6 pasos de refrefine sobre una piramide de dos escalas (scale2). Esto permite capturar tanto movimientos grandes (via matching global) como detalles finos (via refinamiento local).
 
-No se dispone de información sobre el número de tokens, composición exacta del dataset ni sobre si se aplicaron técnicas de ajuste posteriores (RLHF/DPO no aplican a este tipo de modelo). La innovación técnica destacable es la unificación de flujo óptico, estéreo y profundidad en un mismo marco de correspondencia, tal como describe el paper de TPAMI 2023. El empaquetado por parte de LibreYOLO no introduce cambios en los pesos: solo añade metadatos para integrar el modelo en la tarea `flow` de su API.
+El checkpoint upstream (`gmflow-scale2-regrefine6-mixdata-train320x576-4e7b215d.pth`) fue entrenado sobre el dataset mixto que el propio proyecto UniMatch recomienda para datos del mundo real, a una resolucion de 320x576. No se dispone de informacion detallada sobre el numero de tokens, composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en este dominio). La innovacion tecnica destacable es la unificacion de flujo, estereo y profundidad en un mismo marco (paper TPAMI 2023), aunque este checkpoint concreto se usa solo para flujo. El reempaquetado por parte de LibreYOLO es puramente de metadatos: los tensores se almacenan sin cambios.
 
 ## Capacidades
 
-- Estimación de flujo óptico denso entre dos fotogramas, devolviendo un tensor `(H, W, 2)` en float32 con desplazamientos `(dx, dy)` en píxeles sobre el lienzo original.
-- Conversión del campo de flujo a representación visual mediante rueda de color Middlebury (`to_rgb()`).
-- Integración en la API unificada de LibreYOLO mediante `LibreYOLO("LibreUniMatchl-flow.pt")`.
-- Procesamiento de pares de imágenes pasadas como lista de rutas o frames.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo de visión.
-- No dispone de capacidades multilingües, de generación de texto ni de modo "thinking".
-- No se documentan capacidades de estéreo o profundidad en este empaquetado concreto, aunque la arquitectura original las unifica.
+- Estimacion de flujo optico denso entre pares de imagenes, con salida por pixel en pixeles sobre el lienzo original.
+- Conversion integrada a representacion de color Middlebury mediante `r.flow.to_rgb()`.
+- Manejo de movimientos grandes gracias al matching global de GMFlow.
+- Refinamiento fino en 6 pasos de regresion local para bordes y detalles.
+- Entrenado sobre datos mixtos, lo que favorece su uso en escenarios del mundo real frente a datasets sinteticos.
+- Integracion con la API de LibreYOLO: carga con `LibreYOLO("LibreUniMatchl-flow.pt")` y paso de lista de frames.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades multimodales mas alla del par de imagenes de entrada.
 
 ## Casos de uso
 
-- Estimación de movimiento en vídeo: el modelo calcula el flujo denso entre fotogramas consecutivos, adecuado para tareas de seguimiento, estabilización o análisis de movimiento en secuencias.
-- Integración en pipelines de LibreYOLO: al compartir la API con modelos de detección y segmentación, permite construir sistemas que combinen detección de objetos con análisis de movimiento sin cambiar de framework.
-- Preprocesado para odometría visual: el campo de flujo `(dx, dy)` por píxel sirve como entrada para algoritmos de estimación de movimiento de cámara en robótica y vehículos autónomos.
-- Interpolación de fotogramas: el flujo bidireccional entre dos imágenes permite generar fotogramas intermedios en postproducción o en pipelines de vídeo.
-- Análisis de escenas reales: al usar el checkpoint entrenado en dataset mixto (recomendado para datos del mundo real), es adecuado para vídeo no sintético, a diferencia de variantes entrenadas solo en sintético.
-- Investigación en visión por computador: sirve como línea base reproducible para comparar métodos de flujo óptico dentro del ecosistema UniMatch y para experimentos de unificación flujo-estéreo-profundidad.
-- Visualización y depuración: la conversión a rueda de color Middlebury facilita inspeccionar cualitativamente la calidad del flujo en herramientas de anotación o validación.
+- Interpolacion de frames en video: dado un par de frames consecutivos, el campo de flujo permite generar frames intermedios para aumentar la tasa de fotogramas en postproduccion o slow-motion.
+- Odometria visual y SLAM: el flujo denso entre imagenes consecutivas alimenta estimadores de movimiento de camara en robots y vehiculos autonomos.
+- Estabilizacion de video: el campo de flujo permite estimar y compensar el movimiento global de la camara frame a frame.
+- Deteccion de movimiento y seguimiento: el flujo por pixel sirve para segmentar objetos en movimiento en escenas de vigilancia o analisis deportivo.
+- Estereoscopia y profundidad: aunque este checkpoint se usa para flujo, la misma familia UniMatch cubre estereo; el flujo puede combinarse con disparidad para pipelines 3D.
+- Compresion de video: los vectores de movimiento estimados pueden reutilizarse como predictores en codificadores de video.
+- Analisis de deformacion en imagenes medicas o industriales: el flujo denso cuantifica desplazamientos entre dos capturas del mismo sujeto.
+- Preprocesado para modelos de accion: el flujo optico es una entrada clasica en reconocimiento de acciones en video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas (como EPE o porcentajes de outliers en Sintel o KITTI) para este checkpoint empaquetado, y no se deben inferir cifras del paper original sin verificación directa.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño de los fotogramas de entrada y de la implementación.
-- GPU recomendadas: no disponible. Al ser un modelo convolucional de visión, es probable que funcione en GPU de consumo, pero no se confirma en la documentación.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; el tamaño del repositorio (0.0 GB) sugiere un checkpoint ligero, pero no se aportan requisitos.
-- Opciones de despliegue: la única vía documentada es la librería LibreYOLO (`from libreyolo import LibreYOLO`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de una red convolucional de vision con piramide de dos escalas y 6 pasos de refinamiento, es esperable que quepa en GPUs de consumo, pero no se aportan cifras concretas.
+- GPU recomendadas: no disponible. Por la naturaleza del modelo (vision densa a resolucion 320x576), una RTX 4090 o superior ofrece margen amplio; GPUs de gama media podrian ser suficientes, pero no hay datos confirmados.
+- Cabe en GPU de consumo: probablemente si, sin cifras oficiales.
+- Opciones de despliegue: libreria `libreyolo` (API principal). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Escala / refinamiento | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LibreUniMatchl-flow | GMFlow+ (UniMatch) | escala 2, 6 pasos regrefine | dataset mixto, 320x576 | MIT (interpretación LibreYOLO) | Hugging Face (LibreYOLO) |
-| UniMatch original (gmflow-scale2-regrefine6-mixdata) | GMFlow+ (UniMatch) | escala 2, 6 pasos regrefine | dataset mixto, 320x576 | sin licencia de pesos separada | Repositorio autonomousvision |
-| RAFT | Flujo óptico recurrente | iterativo | sintético + real | BSD-3 (código) | Repositorio oficial |
-| FlowFormer | Transformer de flujo | coste volumétrico | sintético + real | no disponible | Repositorio oficial |
+| LibreUniMatchl-flow | GMFlow+ (UniMatch) | no disponible | no aplica | MIT (interpretacion) | Hugging Face (LibreYOLO) |
+| RAFT | Flujo optico (convolucional recurrente) | no disponible | no aplica | BSD-3 (upstream) | GitHub oficial |
+| FlowFormer | Flujo optico (transformer) | no disponible | no aplica | no disponible | GitHub oficial |
+| GMFlow original | Flujo optico (matching global) | no disponible | no aplica | MIT | GitHub autonomousvision |
 
-La comparativa con RAFT y FlowFormer se ofrece como referencia de categoría; no se dispone de métricas comparativas verificadas en la información proporcionada, por lo que no se pueden establecer diferencias de rendimiento cuantitativas.
+No se dispone de datos numericos de rendimiento para establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia ambigua: el proyecto original publica los checkpoints sin una licencia de pesos separada. La licencia MIT es una interpretación declarada por LibreYOLO, no confirmada por el publicador original, lo que introduce riesgo legal para uso comercial.
-- Es un modelo de visión, no de lenguaje: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de flujo erróneo en regiones oclusivas, texturas repetitivas o movimientos grandes fuera del rango entrenado.
-- Resolución de entrenamiento limitada a 320x576; el rendimiento en resoluciones muy distintas puede degradarse.
-- No se documentan sesgos específicos ni dominios de exclusión del dataset mixto.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (2026-11-03), lo que indica un empaquetado reciente y sin validación comunitaria.
-- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues en producción.
-- El tamaño del repositorio se declara como 0.0 GB, un dato que conviene verificar antes de la descarga.
+- La licencia MIT es una interpretacion divulgada por LibreYOLO, no confirmada por el publicador original (autonomousvision). El propio autor lo advierte en la model card; para uso comercial conviene verificar con el proyecto upstream.
+- El modelo solo estima flujo optico; no genera texto, no razona y no soporta instrucciones.
+- Al ser un reempaquetado de metadatos, cualquier limitacion del checkpoint upstream (resolucion de entrenamiento 320x576, sensibilidad a oclusiones, dependencia de textura) se hereda sin cambios.
+- Riesgo de errores en regiones sin textura, oclusiones o movimientos muy grandes fuera del rango de entrenamiento.
+- No hay informacion sobre sesgos, idiomas ni cuantizaciones soportadas.
+- El tamano del repositorio reportado (0.0 GB) sugiere que los pesos pueden no estar incluidos directamente en el repo de Hugging Face; conviene verificar la descarga antes de integrarlo en produccion.
+- No se han publicado benchmarks ni metricas de latencia; cualquier estimacion de rendimiento en produccion debe validarse empiricamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LibreYOLO/LibreUniMatchl-flow
 - Repositorio LibreYOLO: https://github.com/LibreYOLO/libreyolo
-- Repositorio UniMatch: https://github.com/autonomousvision/unimatch
+- Script de conversion: `weights/convert_unimatch_weights.py` en el repositorio LibreYOLO
+- Upstream UniMatch: https://github.com/autonomousvision/unimatch
 - Checkpoint original: https://s3.eu-central-1.amazonaws.com/avg-projects/unimatch/pretrained/gmflow-scale2-regrefine6-mixdata-train320x576-4e7b215d.pth
-- Paper: Xu, Zhang, Cai, Rezatofighi, Yu, Tao y Geiger. "Unifying Flow, Stereo and Depth Estimation." IEEE TPAMI 2023.
+- Paper: Xu, Zhang, Cai, Rezatofighi, Yu, Tao y Geiger, "Unifying Flow, Stereo and Depth Estimation", IEEE TPAMI 2023.

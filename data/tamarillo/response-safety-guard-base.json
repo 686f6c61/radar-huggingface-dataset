@@ -77,7 +77,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 85,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": 307532547,
   "parameters_human": "307.5M",
@@ -97,12 +97,42 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Zero-Shot OOD Response Safety (PKU-SafeRLHF)",
+      "dataset": "PKU-Alignment/PKU-SafeRLHF (test, zero-shot OOD)",
+      "metric": "Response-Unsafe ROC-AUC",
+      "value": 0.9382
+    },
+    {
+      "task": "Zero-Shot OOD Response Safety (PKU-SafeRLHF)",
+      "dataset": "PKU-Alignment/PKU-SafeRLHF (test, zero-shot OOD)",
+      "metric": "Response-Unsafe F1",
+      "value": 0.8618
+    },
+    {
+      "task": "Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini)",
+      "dataset": "Tamarillo/agent-response-safety-2026 (phi4_ood_test)",
+      "metric": "3-Head Macro F1",
+      "value": 0.9404
+    },
+    {
+      "task": "Cross-Generator OOD 2026 Agent Response Safety (Phi-4-mini)",
+      "dataset": "Tamarillo/agent-response-safety-2026 (phi4_ood_test)",
+      "metric": "Exact 3-Head State Accuracy",
+      "value": 0.8894
+    }
+  ],
   "sources": [
+    {
+      "title": "Tamarillo — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
+    },
     {
       "title": "Tamarillo : conseils de culture et entretien",
       "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Caractéristiques et origines du tamarillo Pour bien cultiver le tamarillo, il est essentiel de comprendre sa nature et son …Read more"
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
     },
     {
       "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
@@ -112,17 +142,12 @@
     {
       "title": "Tamarillo - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, …Read more"
     },
     {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
-    },
-    {
-      "title": "Protocol for monitoring the growth of Solanum betaceum non ...",
-      "url": "https://www.cell.com/star-protocols/fulltext/S2666-1667(25)00506-4",
-      "snippet": "19.12.2025 ... We describe the steps to obtain in vitro tamarillo clones from seeds and from these non-embryogenic calluses. ... response to external stimuli."
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
     }
   ]
 }

@@ -2,88 +2,83 @@
 
 ## Resumen
 
-Yeti2 es un adaptador LoRA de ajuste supervisado (SFT) publicado por el usuario patrol114 en Hugging Face, construido sobre el modelo base DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored. Se distribuye como repositorio PEFT de 4,3 GB en formato safetensors y esta etiquetado para generacion de texto y uso conversacional. No es un modelo completo, sino un delta de pesos que requiere cargar el modelo base para funcionar.
+Yeti2 es un adaptador LoRA (PEFT) publicado por el usuario patrol114 sobre el modelo base DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored, una variante de la familia Qwen con aproximadamente 39.070 millones de parámetros. El adaptador se distribuye con pesos en safetensors y también en formato GGUF, e incorpora las etiquetas peft, lora, sft, distillation, uncensored, polish y agentic, lo que sugiere un ajuste fino supervisado orientado a conversación sin censura, destilación y uso en flujos agénticos, con atención especial al idioma polaco y al inglés.
 
-El modelo llega sin model card descriptiva: el README generado automaticamente por TRL solo indica que se entreno con SFT y recoge las versiones del framework (PEFT 0.22.0, TRL 0.24.0, Transformers 5.5.0, PyTorch 2.11.0, Datasets 4.3.0, Tokenizers 0.22.2). No se documentan datos de entrenamiento, hiperparametros, composicion del dataset ni evaluaciones. El nombre interno del entrenamiento (20261127T171639Z-633492957) sugiere un pipeline automatizado sin curacion posterior.
+El modelo resuelve el problema de adaptar un modelo base grande y sin restricciones de contenido a tareas conversacionales y agénticas mediante un adaptador de bajo rango, lo que reduce el coste de almacenamiento y permite reutilizar el modelo base. Es relevante ahora porque combina un tamaño de 39B con licencia Apache 2.0, lo que facilita su uso comercial, aunque el acceso está restringido en Hugging Face y requiere aceptar condiciones.
 
-Su relevancia es limitada y fundamentalmente experimental: cero descargas y cero likes en el momento de la consulta, licencia no declarada y un modelo base marcado como "uncensored" y "heretic", lo que anticipa riesgos de contenido y de cumplimiento. Resulta util como ejemplo de adaptador LoRA sobre un Qwen de gran tamano, pero no como componente listo para produccion.
+La información disponible es limitada: no se detallan la longitud de contexto, los idiomas soportados ni los resultados de benchmarks. La ficha se completa con los datos verificables del repositorio y se indica explícitamente cuando un dato no está disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only; arquitectura del base no documentada en la informacion disponible |
-| Parametros totales | no disponible (el adaptador ocupa 4,3 GB en safetensors; el base se infiere de ~40B por su nombre, sin confirmacion) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (familia Qwen), adaptador LoRA sobre modelo base |
+| Parametros totales | 39.072.596.736 (39,07B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para el adaptador; el base admitiria las habituales de transformers/llama.cpp, sin datos publicados |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye el campo "licence: license" sin contenido) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | GGUF (incluido en el repo); niveles concretos no disponibles |
+| Idiomas soportados | no disponible (etiquetas pl y en sugieren polaco e inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con SFT mediante TRL 0.24.0 y PEFT 0.22.0, con Unsloth entre las etiquetas del repositorio, lo que apunta a un entrenamiento optimizado en memoria sobre GPU de consumo. No se especifican rango, alpha, modulos objetivo ni numero de pasos. El modelo base, DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored, es a su vez un derivado de la familia Qwen con ajustes orientados a eliminar filtros de seguridad; la informacion disponible no detalla su arquitectura interna, su ventana de contexto ni su volumen de entrenamiento.
+El modelo se basa en un transformer de la familia Qwen con 39,07B parámetros, sobre el que se aplica un adaptador LoRA (PEFT) entrenado mediante SFT (supervised fine-tuning). Las etiquetas del repositorio indican también destilación (distillation) y un enfoque uncensored, además de un sesgo hacia capacidades agénticas y hacia el polaco. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-No hay datos sobre el dataset de SFT: ni numero de tokens, ni composicion, ni si hubo etapas de preferencia (DPO/RLHF) posteriores. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato verificable del entrenamiento es la pila de software utilizada.
+No se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. El repositorio incluye pesos GGUF, lo que facilita la inferencia en CPU y GPU de consumo, pero no se detallan los niveles de cuantización disponibles ni el proceso de conversión.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational" y el ejemplo de pipeline de la model card.
-- Ajuste SFT sobre un base de gran tamano, lo que en principio preserva las capacidades del modelo original (razonamiento, codigo, matematicas), aunque sin evaluacion que lo confirme.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Alineacion de seguridad reducida por herencia del base "uncensored/heretic": el adaptador no incorpora salvaguardas documentadas.
+- Generación de texto conversacional multi-turno, con orientación a respuestas sin censura según las etiquetas del repositorio.
+- Razonamiento y matemáticas: no se documentan capacidades específicas ni benchmarks.
+- Generación de código: no se documenta explícitamente, aunque el modelo base Qwen suele incluir capacidades de código.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: la etiqueta agentic sugiere orientación a flujos agénticos, sin detalles concretos.
+- Capacidades multilingües: las etiquetas pl y en indican soporte para polaco e inglés; no se confirma el resto de idiomas.
+- Capacidades especiales: no se documentan modos de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Experimentacion con PEFT: cargar el adaptador sobre el base con `PeftModel.from_pretrained` para estudiar como un SFT ligero modifica el comportamiento de un modelo de ~40B sin reentrenar todos los pesos.
-- Investigacion sobre desalineacion y contenido: analizar en entorno controlado que tipo de respuestas produce un adaptador entrenado sobre un base sin filtros, con fines de auditoria de seguridad.
-- Prototipado de asistentes conversacionales: usar el pipeline de generacion de la model card como base para un chatbot de demostracion, asumiendo que requiere GPU de gama alta.
-- Evaluacion comparativa de adaptadores: medir la deriva de calidad entre el base y el LoRA en tareas de razonamiento y codigo mediante un harness propio (lm-evaluation-harness), ya que el autor no publica metricas.
-- Fine-tuning incremental: emplear el adaptador como punto de partida para merges o entrenamientos adicionales con TRL, dado que el repositorio incluye toda la metadata de versiones del framework.
-- Docencia y formacion: ilustrar el ciclo completo de SFT con Unsloth/TRL sobre modelos grandes, incluidos los riesgos de publicar artefactos sin model card ni licencia.
+- Asistente conversacional en polaco e inglés: el adaptador está etiquetado para ambos idiomas y puede gestionar diálogos multi-turno, aunque la longitud de contexto no está documentada.
+- Generación de contenido sin restricciones de censura: útil para investigación sobre modelos sin filtros, con las advertencias de seguridad correspondientes.
+- Prototipado de agentes: la etiqueta agentic permite experimentar con flujos de razonamiento multi-paso, siempre que se valide el comportamiento real del modelo.
+- Ajuste fino adicional: al ser un adaptador LoRA, se puede combinar con el modelo base para tareas específicas sin reentrenar los 39B parámetros.
+- Despliegue en entornos con recursos limitados: la disponibilidad de GGUF permite ejecutar versiones cuantizadas en hardware de consumo.
+- Investigación sobre destilación: la etiqueta distillation sugiere que el adaptador se entrenó con técnicas de destilación, útil para estudiar su efecto en modelos grandes.
+- Evaluación comparativa de adaptadores: sirve como caso de estudio de LoRA sobre modelos base uncensored de la familia Qwen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 4,3 GB en disco; en memoria, el delta LoRA es pequeno, pero debe convivir con el modelo base completo.
-- VRAM para el base: no disponible con precision; un modelo de ~40B en bf16 requeriria del orden de 80 GB, y en cuantizacion de 4 bits, alrededor de 20-25 GB, siempre que el base sea compatible con dicha cuantizacion.
-- GPU recomendadas: A100 80 GB o H100 para bf16; para cuantizacion 4 bits, RTX 4090 (24 GB) o A6000 (48 GB) como minimo.
-- Cabe en GPU de consumo: previsiblemente si, solo con el base cuantizado y en GPUs de 24 GB o mas; no confirmado por el autor.
-- Despliegue: transformers + PEFT para cargar el adaptador; vLLM y TGI requeririan fusionar (merge) el LoRA en el base antes de servir; llama.cpp/Ollama solo si se exporta a GGUF tras el merge.
+- VRAM estimada para inferencia: no disponible con precisión; para un modelo de 39B en FP16 se necesitan aproximadamente 78 GB, y en cuantizaciones de 4 bits alrededor de 20-24 GB, aunque no se confirman los niveles GGUF incluidos.
+- GPU recomendadas: A100 80GB o H100 para FP16; RTX 4090 (24 GB) podría ejecutar cuantizaciones de 4 bits, sujeto a verificación.
+- Cabe en GPU de consumo: probablemente en RTX 4090 o similares con cuantización agresiva, no confirmado.
+- Opciones de despliegue: llama.cpp u Ollama para GGUF; vLLM o TGI para safetensors, aunque la naturaleza LoRA requiere cargar el adaptador junto al modelo base.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| patrol114/Yeti2 | LoRA SFT sobre Qwen ~40B | no disponible (base ~40B por nombre) | no disponible | no disponible | 0 descargas, 0 likes |
-| DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored | Modelo base completo | ~40B (segun nombre) | no disponible | no disponible | Repositorio publico en HF |
-| Adaptadores LoRA genericos de TRL | LoRA SFT | variable | depende del base | variable | Amplia en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Yeti2 (patrol114) | 39,07B | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Modelo base DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored | ~40B | no disponible | no disponible | no disponible |
+| Qwen2.5-32B | 32B | 128K (según documentación pública de Qwen) | Apache 2.0 | Pública |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativos para Yeti2. La comparativa con Qwen2.5-32B se ofrece como referencia de categoría, no como equivalencia verificada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: sin dataset, hiperparametros ni evaluaciones, lo que impide reproducir el entrenamiento.
-- Licencia no declarada: no hay autorizacion explicita de uso comercial; el uso en produccion es juridicamente arriesgado.
-- Base "uncensored/heretic": alta probabilidad de generar contenido toxico, ilegal o inseguro; no apto para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo elevado de alucinacion y de deriva respecto al base, sin metricas que lo cuantifiquen.
-- Idiomas y contexto no declarados: no se puede garantizar soporte multilingue ni ventanas largas.
-- Cero traccion en la comunidad (0 descargas, 0 likes): sin validacion externa ni issues reportados.
-- Fecha de creacion futura en los metadatos (2026-11-27): posible artefacto del pipeline de publicacion; conviene verificar la integridad del repositorio.
-- Requiere cargar el base completo: el coste real de inferencia es el del modelo de ~40B, no el del adaptador.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face.
+- Sesgos conocidos: no documentados; el carácter uncensored del modelo base implica riesgo de contenido inapropiado.
+- Riesgo de alucinación: no evaluado; al ser un adaptador SFT sin benchmarks publicados, no hay garantías de fiabilidad.
+- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y los idiomas confirmados se limitan a polaco e inglés según las etiquetas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base, que no está disponible en la información proporcionada.
+- Caveat para producción: la ausencia de benchmarks y de documentación técnica detallada desaconseja su uso en producción sin una evaluación previa.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/patrol114/Yeti2
+- Hugging Face: https://huggingface.co/patrol114/Yeti2
 - Modelo base: https://huggingface.co/DavidAU/Qwen3.8-40B-Ultimate-Heretic-Uncensored
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- PEFT: https://github.com/huggingface/peft
-- Unsloth: https://github.com/unslothai/unsloth

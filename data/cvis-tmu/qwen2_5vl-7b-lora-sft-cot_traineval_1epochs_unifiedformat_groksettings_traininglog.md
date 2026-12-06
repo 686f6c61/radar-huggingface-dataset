@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA entrenado mediante PEFT (v0.18.1) sobre el modelo base Qwen/Qwen2.5-VL-7B-Instruct, un transformer multimodal de ~7.000 millones de parámetros desarrollado por Alibaba Qwen. El adaptador ha sido publicado por el usuario cvis-tmu y su nombre interno indica que se trata de un ajuste supervisado (SFT) con formato de cadena de pensamiento (CoT), una única época de entrenamiento, un formato unificado de datos y unos ajustes de decodificación o prompting etiquetados como "groksettings", con registro de entrenamiento adjunto. No es, por tanto, un modelo independiente, sino un delta de pesos que requiere cargar el modelo base para funcionar.
+El modelo `cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_1epochs_unifiedformat_groksettings_traininglog` es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario cvis-tmu sobre el modelo base Qwen/Qwen2.5-VL-7B-Instruct. No se trata de un modelo completo, sino de un conjunto de pesos de adaptación en formato PEFT que deben cargarse junto al modelo base para funcionar. El repositorio ocupa 4,5 GB, lo que es coherente con un checkpoint de adaptador de rango relativamente alto o con pesos guardados en precisión alta.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un adaptador de muy reciente publicación (creado el 4 de octubre de 2026) con cero descargas y cero valoraciones, lo que lo sitúa en la fase de artefacto de experimentación más que de componente listo para producción. La model card es la plantilla por defecto de Hugging Face sin rellenar, de modo que no hay documentación sobre datos de entrenamiento, hiperparámetros, licencia ni idiomas. Toda la información sustantiva debe inferirse del identificador del modelo, del nombre del modelo base y de los repositorios hermanos publicados por el mismo autor.
+El nombre del repositorio revela parte del proceso de entrenamiento: SFT (supervised fine-tuning), CoT (chain-of-thought), un formato unificado de datos, ajustes de estilo "grok" y una única época de entrenamiento. Se ha entrenado con Llama-Factory, según las etiquetas del repositorio. El propósito declarado en la model card es genérico y no aporta detalles sobre la tarea concreta, el dataset ni los hiperparámetros utilizados.
 
-El interés técnico principal reside en el modelo base: Qwen2.5-VL-7B-Instruct es un modelo visión-lenguaje capaz de procesar imágenes y texto, con soporte de contexto nativo de 32K tokens según las fichas de despliegue de las variantes fusionadas del mismo autor. El adaptador explota esa base para, presumiblemente, reforzar el razonamiento en cadena antes de responder, aunque no se aporta ninguna evidencia cuantitativa de mejora.
+La relevancia de esta ficha es limitada pero concreta: sirve como ejemplo de adaptador LoRA sobre un modelo visión-lenguaje de 7B con razonamiento encadenado, útil para quienes quieran reproducir el pipeline o evaluar si merece la pena adoptar el adaptador. La model card está prácticamente vacía (plantilla sin rellenar), por lo que la mayoría de los datos técnicos deben inferirse del modelo base y de las etiquetas del repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen2.5-VL-7B-Instruct; el modelo base es un transformer decoder-only multimodal con codificador visual |
-| Parámetros totales | No disponible para el adaptador (el repositorio ocupa 2,2 GB); el modelo base tiene ~7.000 millones de parámetros |
-| Longitud de contexto | No disponible en la model card; las variantes fusionadas del mismo autor se despliegan con 32K tokens de contexto |
-| Tipos de cuantización | No disponible (no se publican pesos GGUF ni cuantizados; el adaptador está en safetensors) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Librería | peft (PEFT 0.18.1), compatible con transformers y llama-factory |
-| Pipeline declarado | text-generation |
-| Modalidad de entrada | No documentada explícitamente, pero heredada del modelo base, que acepta texto e imágenes |
+| Arquitectura | Adaptador LoRA sobre transformer denso (Qwen2.5-VL-7B-Instruct) |
+| Parametros totales | 7B en el modelo base; el adaptador no declara su número de parámetros entrenables |
+| Parametros activos | no aplicable (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en el adaptador; el modelo base Qwen2.5-VL-7B-Instruct soporta hasta 128K tokens (dato del modelo base, no confirmado en este repo) |
+| Tipos de cuantizacion | no disponible en el adaptador; el modelo base admite cuantizaciones estándar (GGUF, AWQ, GPTQ) según ecosistema Qwen |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (PEFT) |
+| Libreria | peft 0.18.1, transformers |
+| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
+| Framework de entrenamiento | Llama-Factory |
+| Tamano del repositorio | 4,5 GB |
+| Descargas | 91 |
+| Fecha de creacion | 2026-10-04 |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del adaptador más allá de que se trata de un LoRA gestionado con PEFT y, según las etiquetas del repositorio, entrenado con LLaMA-Factory. El modelo base Qwen2.5-VL-7B-Instruct es un transformer decoder-only con codificador visual, lo que implica que el adaptador modifica las capas del modelo lingüístico (y posiblemente las de proyección multimodal) sin alterar los pesos originales del checkpoint base.
+El adaptador se aplica sobre Qwen2.5-VL-7B-Instruct, un transformer denso de 7B parámetros con capacidades de visión y lenguaje desarrollado por Alibaba Qwen. La arquitectura del modelo base combina un encoder visual con un decoder de lenguaje autorregresivo, e incorpora atención con RoPE y ventana de contexto extendida. El adaptador LoRA congela los pesos del modelo base e inyecta matrices de bajo rango en determinadas capas, lo que reduce drásticamente el número de parámetros entrenables.
 
-El identificador del repositorio permite inferir algunos detalles del procedimiento, que deben tomarse como indicios y no como hechos documentados: "sft" indica ajuste supervisado, "CoT" sugiere que los datos de entrenamiento incluyen cadenas de razonamiento explicativas antes de la respuesta final, "unifiedformat" apunta a una normalización del formato de las muestras y "1epochs" fija el número de épocas en una sola pasada sobre el conjunto de datos. El sufijo "traininglog" indica que el repositorio incluye el registro del entrenamiento. No se especifica el número de tokens de entrenamiento, la composición del dataset, la tasa de aprendizaje, el rango de LoRA ni si se aplicaron fases posteriores de RLHF o DPO. Tampoco se documenta ninguna innovación técnica adicional como decodificación especulativa o atención lineal.
+Según el nombre del repositorio, el entrenamiento consistió en un SFT con datos en formato unificado, con énfasis en chain-of-thought (CoT) y ajustes de estilo "grok", durante una sola época. No se especifican el número de tokens de entrenamiento, la composición del dataset, el rango del LoRA, el alpha, el dropout ni la tasa de aprendizaje. Tampoco se indica si hubo RLHF o DPO. La model card no documenta ninguna innovación técnica adicional más allá del uso de Llama-Factory y PEFT.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base instruct.
-- Procesamiento de imágenes junto con texto (visión-lenguaje), ya que el modelo base es multimodal; el adaptador no documenta si preserva o degrada esta capacidad.
-- Razonamiento en cadena de pensamiento, presumiblemente reforzado por el entrenamiento con datos CoT según el nombre del modelo, aunque no se aportan evidencias.
-- Soporte de tool calling y function calling: no documentado para el adaptador; el modelo base lo soporta, pero no hay confirmación de que el ajuste lo preserve.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no disponibles; el modelo base cubre múltiples idiomas, pero el adaptador no declara ninguno.
-- Modo "thinking" explícito, audio u otras capacidades especiales: no documentadas.
+- Generación de texto y razonamiento encadenado (CoT), presumiblemente reforzado por el entrenamiento SFT con datos CoT.
+- Capacidades de visión heredadas del modelo base Qwen2.5-VL-7B-Instruct: descripción de imágenes, respuesta a preguntas visuales, OCR y comprensión de documentos.
+- Generación de código y matemáticas, capacidades presentes en el modelo base y potencialmente ajustadas por el SFT.
+- Soporte de conversación multi-turno, dado el pipeline `text-generation` y la naturaleza instruct del modelo base.
+- Tool calling y function calling: no confirmado en el adaptador, aunque el modelo base Qwen2.5-VL-7B-Instruct lo soporta.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente, pero plausibles por el entrenamiento CoT.
+- Capacidades multilingües: no disponibles en la información del adaptador; el modelo base soporta varios idiomas.
+- Modo thinking: no se menciona explícitamente; el nombre "CoT" sugiere entrenamiento con cadenas de razonamiento, pero no se confirma el uso de etiquetas think.
 
 ## Casos de uso
 
-- Experimentación académica con ajuste fino eficiente: el adaptador sirve como caso de estudio reproducible de SFT con LoRA sobre un modelo visión-lenguaje de 7B, útil para grupos de investigación que quieran replicar la receta con sus propios datos.
-- Investigación sobre razonamiento en cadena: al haberse entrenado con datos CoT según su identificador, puede emplearse para analizar si el formato de razonamiento explícito mejora tareas de razonamiento lógico cuando se compara con el modelo base sin adaptador.
-- Evaluación comparativa de épocas de entrenamiento: el mismo autor publica variantes de 1, 3 y 4 épocas, de modo que este adaptador permite estudiar el efecto del sobreajuste en función del número de pasadas sobre los datos.
-- Punto de partida para ajustes posteriores: al ser un adaptador ligero de 2,2 GB, se puede fusionar con el modelo base y continuar el entrenamiento con datos propios en dominios específicos sin partir de cero.
-- Despliegue interno en tareas de visión-lenguaje de baja criticidad: si se fusiona con el base y se despliega en una infraestructura propia, puede emplearse para describir imágenes o responder preguntas sobre capturas en flujos internos, asumiendo que no hay validación publicada.
-- Reproducción de pipelines con LLaMA-Factory: dado que el repositorio está etiquetado con esa herramienta, resulta útil como referencia práctica para configurar recetas de entrenamiento y evaluación en ese ecosistema.
-- Análisis de trazas de entrenamiento: el sufijo "traininglog" sugiere que el repositorio contiene registros que pueden aprovecharse para estudiar la dinámica de convergencia de un LoRA a lo largo de una época.
+- Evaluación de adaptadores LoRA sobre modelos visión-lenguaje: el repositorio permite cargar el adaptador junto al modelo base para comparar su comportamiento frente al modelo original en tareas de razonamiento visual, gracias a su formato PEFT estándar.
+- Reproducción de pipelines de fine-tuning con Llama-Factory: sirve como referencia práctica para equipos que quieran replicar un SFT con datos CoT en formato unificado y una sola época.
+- Prototipado de asistentes con razonamiento visual: se puede integrar en un chatbot que reciba imágenes y texto, aprovechando las capacidades del modelo base y el ajuste CoT para tareas de análisis de documentos o capturas.
+- Investigación en chain-of-thought: útil para estudiar cómo un SFT breve con datos CoT afecta a la calidad del razonamiento en un modelo de 7B, comparando respuestas con y sin el adaptador.
+- Generación de código asistida con contexto visual: en escenarios donde el usuario muestra una captura de pantalla de un error o un diagrama, el modelo puede razonar sobre la imagen y proponer código, gracias a la combinación de visión y CoT.
+- Fine-tuning posterior sobre dominios específicos: al ser un adaptador LoRA, se puede fusionar con el modelo base o servir como punto de partida para un segundo ajuste en un dominio concreto (legal, médico, técnico) sin reentrenar los 7B completos.
+- Despliegue en entornos con recursos limitados: al requerir solo el adaptador (4,5 GB) más el modelo base, permite experimentar con cuantizaciones del base y cargar el adaptador encima, reduciendo el coste frente a un fine-tuning completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye sección de evaluación cumplimentada y no se han encontrado cifras de MMLU, HumanEval, GSM8K, MMBench ni de ningún otro conjunto de evaluación asociadas a este adaptador.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador por sí solo no es ejecutable: requiere cargar Qwen2.5-VL-7B-Instruct, de ~7.000 millones de parámetros. En precisión bf16, el modelo base ocupa aproximadamente 15-16 GB de VRAM solo en pesos, más el coste del codificador visual y de la caché KV de las imágenes.
-- El repositorio del adaptador ocupa 2,2 GB, un tamaño inusualmente grande para un LoRA convencional, lo que sugiere un rango elevado o la inclusión de módulos adicionales; conviene verificar el contenido antes de asumir un patrón de memoria típico de adaptadores pequeños.
-- GPU recomendadas para inferencia en bf16: A100 40 GB, H100 80 GB, L40S 48 GB o RTX 6000 Ada 48 GB. En GPUs de 24 GB (RTX 4090, RTX 3090) es probable que sea necesario cuantizar el modelo base a 8 bits o 4 bits para dejar margen a la caché KV y a las activaciones visuales.
-- En GPUs de consumo con 16 GB o menos (RTX 4080, RTX 4070 Ti Super) solo sería viable con cuantización agresiva del modelo base y resolución de imagen reducida; no hay datos publicados que confirmen un funcionamiento estable en ese escenario.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador sobre el base; vLLM o TGI si se fusiona previamente el adaptador con el modelo base; llama.cpp u Ollama únicamente si se generan pesos GGUF, algo que no se ha publicado para este repositorio.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia: el modelo base de 7B en fp16 requiere aproximadamente 14-16 GB de VRAM; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. El adaptador LoRA añade una sobrecarga mínima (menos de 1 GB adicional en la mayoría de configuraciones).
+- GPU recomendadas: A100 40GB o H100 para fp16 sin cuantizar con contexto largo; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090 (24 GB) similar; RTX 4080 (16 GB) para cuantización 8 bits; RTX 3060 (12 GB) para cuantización 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 y 3060 con cuantización adecuada; el adaptador en sí es ligero, pero el modelo base condiciona los requisitos.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador), vLLM (soporte de LoRA), llama.cpp/Ollama (si se fusiona el adaptador con el base y se convierte a GGUF), TGI (soporte de adaptadores LoRA en algunas versiones).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware, la cuantización y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_1epochs_unifiedformat_groksettings_traininglog | Adaptador sobre base de ~7B | No disponible | safetensors (LoRA) | No disponible | Cero descargas y cero valoraciones; card sin rellenar |
-| Qwen/Qwen2.5-VL-7B-Instruct (modelo base) | ~7B | 32K nativo, ampliable según documentación de Qwen | safetensors | No disponible en la información recogida | Modelo oficial de referencia, multimodal, con soporte de tool calling |
-| cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_4epochs | Adaptador sobre base de ~7B | No disponible | safetensors (LoRA) | No disponible | Variante del mismo autor con cuatro épocas |
-| cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_3epochs_merged | ~7B (fusionado) | 32K según la ficha de Featherless | Pesos fusionados | No disponible | Variante fusionada, desplegable vía API compatible con OpenAI |
-| cvis-tmu/qwen2_5vl-7b-lora-sft-scene30k_traineval_426steps | Adaptador sobre base de ~7B | 30,72K según directorio de terceros | safetensors (LoRA) | No disponible | Ajuste sobre un conjunto aparentemente distinto (scene30k) |
+| Este adaptador (sobre Qwen2.5-VL-7B-Instruct) | 7B base + LoRA | no disponible (base: 128K) | Sí | no disponible | PEFT safetensors |
+| Qwen/Qwen2.5-VL-7B-Instruct | 7B | 128K | Sí | Apache 2.0 (según el modelo base) | safetensors, GGUF |
+| LLaVA-1.6-7B | 7B | 4K-32K según variante | Sí | Apache 2.0 / Llama | safetensors, GGUF |
+| InternVL2-8B | 8B | 8K-32K según variante | Sí | MIT (según variante) | safetensors |
+
+La comparativa es aproximada: el adaptador no es un modelo autónomo y su rendimiento depende del modelo base. No se dispone de benchmarks del adaptador para comparar de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla vacía de Hugging Face: no documenta datos de entrenamiento, hiperparámetros, evaluación ni uso previsto, lo que impide auditar el modelo.
-- No se declara licencia. Sin licencia explícita, no puede asumirse permiso para uso comercial; además, la licencia del modelo base Qwen2.5-VL-7B-Instruct impone sus propias condiciones que el adaptador no puede relajar.
-- No se declaran idiomas soportados, por lo que se desconoce si el ajuste ha degradado el multilingüismo del modelo base.
-- Riesgo de alucinación no cuantificado: al no haber benchmarks ni evaluación humana publicada, no existe ninguna medida de fiabilidad factual.
-- Riesgo de sesgos no evaluado: no se documenta la composición del dataset de SFT, de modo que no puede descartarse la amplificación de sesgos presentes en los datos.
-- Posible sobreajuste o catástrofe de olvido: el entrenamiento se limita a una época sobre un formato unificado, lo que puede reducir la generalidad del modelo base en tareas fuera de la distribución de entrenamiento.
-- Capacidades potencialmente degradadas: al ser un ajuste sobre un modelo visión-lenguaje, existe riesgo de que el adaptador deteriore la comprensión de imágenes si los datos de SFT eran predominantemente textuales; no hay evaluación multimodal publicada.
-- Ausencia total de tracción: cero descargas y cero valoraciones en el momento de redactar esta ficha, lo que implica que no ha sido validado por terceros.
-- Advertencia de producción: no debe desplegarse en entornos con usuarios reales sin una evaluación propia previa en el dominio objetivo, dado que no existe ninguna garantía de calidad documentada.
-- El tamaño del repositorio (2,2 GB) es atípico para un LoRA y sugiere revisar la configuración de rango y módulos objetivo antes de integrarlo.
+- La model card está vacía (plantilla sin rellenar), por lo que no hay información sobre sesgos, datos de entrenamiento ni evaluación.
+- Riesgo de alucinación heredado del modelo base, potencialmente amplificado o modificado por el SFT con CoT; sin evaluación no se puede cuantificar.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. El modelo base Qwen2.5-VL-7B-Instruct tiene licencia Apache 2.0, pero el adaptador no declara la suya.
+- Idiomas soportados no documentados; el comportamiento multilingüe puede diferir del modelo base.
+- El adaptador requiere cargar el modelo base completo, lo que implica los mismos requisitos de hardware y las mismas limitaciones de contexto que Qwen2.5-VL-7B-Instruct.
+- Entrenado durante una sola época con un dataset no documentado: riesgo de sobreajuste o de sesgos específicos del dataset, sin forma de verificarlo.
+- El nombre del repositorio sugiere ajustes de estilo "grok" y formato unificado, pero no se especifica qué implica exactamente; puede afectar al tono y al formato de las respuestas.
+- No hay resultados de benchmarks ni evaluación publicada: no se puede afirmar que el adaptador mejore al modelo base en ninguna tarea concreta.
+- Uso en producción no recomendado sin una evaluación previa propia, dado el vacío documental.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_1epochs_unifiedformat_groksettings_traininglog
+- Repositorio Hugging Face: https://huggingface.co/cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_1epochs_unifiedformat_groksettings_traininglog
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Variante de 1 época (sin el sufijo de formato unificado): https://huggingface.co/cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_1epochs_traininglog
-- Variante de 4 épocas: https://huggingface.co/cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_4epochs
-- Variante de 3 épocas fusionada: https://featherless.ai/models/cvis-tmu/qwen2_5vl-7b-lora-sft-CoT_traineval_3epochs_merged
-- Variante sobre scene30k: https://free2aitools.com/model/cvis-tmu/qwen2_5vl-7b-lora-sft-scene30k_traineval_426steps
-- Ficha de directorio de terceros para la variante de 1 época: https://essamamdani.com/ai-models/hf-cvis-tmu-qwen2-5vl-7b-lora-sft-cot-traineval-1epochs
-- Paper citado en las etiquetas del repositorio (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental referenciada en la model card: https://mlco2.github.io/impact#compute
+- Llama-Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
+- PEFT (librería de adaptadores): https://github.com/huggingface/peft
+- Paper de PEFT / LoRA referenciado en las etiquetas: https://arxiv.org/abs/1910.09700 (nota: el arXiv 1910.09700 corresponde a Lacoste et al. sobre impacto ambiental, citado en la plantilla; el paper de LoRA es arXiv:2106.09685)

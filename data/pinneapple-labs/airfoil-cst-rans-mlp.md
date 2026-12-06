@@ -2,116 +2,104 @@
 
 ## Resumen
 
-`airfoil_cst_rans_mlp` es un modelo surrogate de PINNeAPPle-Labs para aerodinámica 2D. No es un modelo de lenguaje: es un ensemble de cinco MLP que asigna a seis pesos CST de un perfil alar y al ángulo de ataque los coeficientes de sustentación, resistencia y momento de cabeceo (Cl, Cd, Cm) de una solución RANS estacionaria, incompresible y completamente turbulenta a Re = 4e6.
+`airfoil_cst_rans_mlp` es un modelo surrogate de aerodinámica desarrollado por PINNeAPPle-Labs, un proyecto de código abierto centrado en modelos físicos (physics-informed) y surrogates de simulación. El modelo mapea una geometría de perfil alar parametrizada mediante pesos CST (segundo orden de Bernstein) junto con el ángulo de ataque, a los coeficientes aerodinámicos de sustentación (Cl), resistencia (Cd) y momento de cabeceo en el cuarto de cuerda (Cm) de una solución RANS 2-D estacionaria, incompresible y completamente turbulenta a Reynolds 4·10⁶.
 
-El modelo sustituye una campaña CFD de alto coste por una regresión tabular de 7 entradas documentadas y 3 salidas, con 98.895 parámetros en total. Su interés está en el prediseño y la optimización de formas: permite evaluar miles de geometrías dentro de un rango acotado con un coste muy inferior al de OpenFOAM, y devuelve una banda de incertidumbre a partir de la dispersión del ensemble.
+Técnicamente no es un modelo de lenguaje ni un transformer: es un ensemble de 5 perceptrones multicapa (MLP) de 98.895 parámetros totales, con arquitectura 8 → 96 → 96 → 96 → 3, activación SiLU y entrenamiento tipo bootstrap. La dispersión entre los 5 miembros del ensemble se emplea como estimación de incertidumbre. Su relevancia radica en que sustituye una simulación CFD de OpenFOAM (k-omega SST, simpleFoam v1912) por una inferencia de milisegundos, lo que permite exploración de diseño y optimización de perfiles alares en bucles que requerirían miles de horas de CFD.
 
-Está publicado con licencia Apache-2.0, incluye pesos en safetensors y ONNX, y se acompaña de una demo en Hugging Face Spaces. Su validez es estricta: geometrías CST de segundo orden, alpha entre -2 y 14 grados, flujo incompresible, Re = 4e6 y régimen desde adherido hasta separación leve; no cubre pérdida profunda.
+El modelo se distribuye en formato safetensors y ONNX, con licencia Apache 2.0, y está integrado en el zoo de PINNeAPPle con validación física documentada. Su ámbito de validez está estrictamente acotado: perfiles CST de segundo orden, Reynolds fijo de 4·10⁶, flujo incompresible y régimen desde adherido hasta ligeramente desprendido, excluyendo pérdida profunda.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MLPEnsemble: 5 MLP de 8 -> 96 -> 96 -> 96 -> 3, activación SiLU, bootstrap |
-| Parámetros totales | 98.895 (19.779 por MLP) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (regresión tabular; sin contexto secuencial) |
-| Tipos de cuantización | no disponible; no se documentan cuantizaciones; se distribuyen safetensors y ONNX |
-| Idiomas soportados | no aplica (modelo numérico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX |
-| Tarea | regresión tabular (7 entradas documentadas -> 3 salidas) |
-| Entradas | T0, T1, T2, M0, M1, M2, alpha_deg; la arquitectura declara `in_dim=8` sin documentar la octava entrada |
-| Salidas | Cl, Cd, Cm |
-| Régimen de referencia | RANS 2D estacionario, incompresible, k-omega SST, Re = 4e6 |
-| Pipeline declarado | tabular-regression |
+| Arquitectura | Ensemble de 5 MLP (8 → 96 → 96 → 96 → 3), activación SiLU, bootstrap |
+| Parámetros totales | 98.895 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular, entrada de 8 dimensiones) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo numérico, no lingüístico) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
+| Entradas | T0, T1, T2 (pesos CST de espesor), M0, M1, M2 (pesos CST de curvatura), alpha_deg |
+| Salidas | Cl, Cd (modelado como log Cd), Cm |
+| Reynolds de entrenamiento | 4·10⁶ |
+| Régimen | RANS 2-D estacionario, incompresible, k-omega SST, totalmente turbulento |
+| Librería | pinneapple |
+| Pipeline | tabular-regression |
 
 ## Arquitectura y entrenamiento
 
-La topología es un ensemble de cinco perceptrones multicapa con capas de 8 -> 96 -> 96 -> 96 -> 3, activación SiLU y entrenamiento bootstrap. Cada MLP tiene 19.779 parámetros; el conjunto suma 98.895. Las salidas se entrenan como Cl, log Cd y Cm, y la dispersión entre los cinco miembros se utiliza como estimación de incertidumbre. No hay atención, SSM, decodificación especulativa ni componentes generativos: es una regresión tabular de baja dimensión.
+El modelo es un ensemble de 5 MLP independientes, cada uno con una capa de entrada de 8 dimensiones (6 pesos CST más el ángulo de ataque), tres capas ocultas de 96 neuronas con activación SiLU y una capa de salida de 3 dimensiones (Cl, log Cd, Cm). El entrenamiento emplea bootstrap: cada miembro se entrena sobre una remuestra del conjunto de datos, y la dispersión de las predicciones entre los 5 miembros se expone como banda de incertidumbre. La predicción de Cd se realiza en escala logarítmica, lo que estabiliza el ajuste dado el rango dinámico de este coeficiente.
 
-Los datos provienen de una campaña RANS 2D estacionaria e incompresible con OpenFOAM v1912 simpleFoam y k-omega SST, Re = 4e6. La geometría se parametriza con CST de Bernstein de segundo orden, con `upper = M + T`, `lower = M - T` y un espesor de borde de salida del 0,25 % de la cuerda. La campaña citada comprende 436 ejecuciones; el split se hizo por forma (seed 3, 15 % de formas LHS reservadas). No se documenta el número exacto de muestras de entrenamiento ni el recuento de tokens (no aplica). No hay RLHF ni DPO; el ajuste es supervisado contra el solver.
-
-La model card declara `in_dim: 8`, pero la tabla de entradas solo enumera siete variables. No se explica cuál es la octava entrada, por lo que conviene verificar el preprocesado exacto antes de integrar el modelo en producción.
+Los datos de entrenamiento provienen de una campaña CFD de 436 ejecuciones con OpenFOAM v1912 (simpleFoam, k-omega SST) sobre geometrías generadas por muestreo Latin Hypercube, con un split por forma (15 % de las formas LHS reservadas para test, semilla 3). La familia geométrica es CST de segundo orden de Bernstein con upper = M + T, lower = M − T y espesor de borde de salida del 0,25 % de la cuerda. Se excluyeron del entrenamiento los casos de pérdida profunda (oscilación de Cl superior a 0,1 en las últimas 500 iteraciones). El solver fue verificado con un estudio de tres mallas sobre NACA 2412 a 4° (GCI de Cd del 1,9 %, orden observado 2,4; Cl dentro del 0,02 %), comparación con XFOIL 6.99 tripped (Cl −2,3 %, Cd +4,5 %), pendiente de sustentación de 0,110/° frente a 0,110/° de teoría de ala delgada y comparación con NASA TMR NACA 0012 SST (Cd 0,00812 frente a 0,0081).
 
 ## Capacidades
 
-- Predicción de Cl, Cd y Cm para perfiles CST dentro de los rangos de validez declarados.
-- Cuantificación de incertidumbre mediante la dispersión de los cinco MLP del ensemble.
-- Evaluación por lotes de barridos paramétricos y estudios de sensibilidad sobre formas CST.
-- Exportación a ONNX y uso desde PyTorch o la librería PINNeAPPle.
-- Integración en pipelines CAE como filtro rápido antes de lanzar simulaciones RANS de alta fidelidad.
-- No genera texto, no hace tool calling, no soporta agentes, no tiene modo thinking, visión, audio ni capacidades multilingües.
-- No sustituye a un solver RANS ni a XFOIL fuera de su dominio: no modela flujo compresible, 3D, transitorio ni pérdida profunda.
-- La demo del zoo muestra las predicciones con su banda de incertidumbre y avisos de física; no es una capa de validación adicional del modelo.
+- Predicción de coeficientes aerodinámicos Cl, Cd y Cm para perfiles alares CST de segundo orden en un rango de ángulo de ataque de −2° a 14°.
+- Estimación de incertidumbre mediante dispersión del ensemble de 5 miembros.
+- Evaluación en tiempo de inferencia de milisegundos, sustituyendo simulaciones RANS de horas.
+- Exportación a ONNX para despliegue en producción sin dependencia de PyTorch.
+- Integración en el ecosistema PINNeAPPle con validación física automatizada (`pp.validate`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un regresor tabular numérico.
+- Demo interactiva en el zoo de Hugging Face Spaces con evaluación de entradas propias en el navegador y avisos de validez física.
 
 ## Casos de uso
 
-- Prediseño de perfiles aerodinámicos: permite barrer miles de combinaciones de pesos CST y ángulos de ataque para obtener Cl, Cd y Cm y preseleccionar candidatos antes de ejecutar CFD. Es adecuado por su bajo coste computacional y sus tres salidas directas, siempre dentro de los rangos de validez.
-- Optimización de forma asistida por surrogate: se puede usar como función objetivo rápida en un bucle de optimización con restricciones sobre T0-T2, M0-M2 y alpha. La banda del ensemble permite descartar soluciones con alta dispersión o fuera de dominio.
-- Análisis de sensibilidad: evaluación sistemática de la respuesta de Cl, Cd y Cm al variar los pesos de espesor, los pesos de curvatura y el ángulo de ataque, útil para identificar regiones de diseño y tendencias.
-- Control de calidad en pipelines CAE: marcar entradas fuera de rango, alta dispersión del ensemble o regímenes no válidos antes de lanzar OpenFOAM; el modelo es barato y puede actuar como filtro previo.
-- Comparación rápida de formas NACA y CST: estimación de coeficientes para documentación interna, comparación de familias de perfiles y generación de tablas preliminares, sin valor de certificación.
-- Docencia y demos interactivas: la demo de Hugging Face permite probar entradas en el navegador, visualizar la banda de incertidumbre y entender la relación entre geometría CST y coeficientes aerodinámicos.
-- Exploración de espacios de diseño en MDO de secciones 2D: integración como modelo de orden reducido para estudios exploratorios de una sección alar, no para el diseño completo de un ala 3D.
+- Optimización de formas de perfil alar: el modelo evalúa Cl, Cd y Cm en milisegundos, lo que permite bucles de optimización evolutiva o basada en gradientes con miles de evaluaciones que serían inviables con CFD directo. Adecuado porque su coste de inferencia es de órdenes de magnitud inferior al de una simulación RANS.
+- Exploración de espacio de diseño preliminar: barrido sistemático de los 6 pesos CST y del ángulo de ataque dentro de los límites de validez para identificar regiones prometedoras antes de lanzar CFD de alta fidelidad.
+- Filtrado en pipelines de diseño aerodinámico: descarte rápido de geometrías con Cd elevado o Cl insuficiente antes de la validación con solver, reduciendo el número de simulaciones costosas.
+- Generación de tablas aerodinámicas para herramientas de análisis de misión: producción de curvas Cl-alpha, curvas polares de arrastre y curvas de momento para perfiles CST dentro del rango validado, con bandas de incertidumbre del ensemble.
+- Validación cruzada de resultados CFD: comparación de salidas de OpenFOAM con la predicción del surrogate para detectar configuraciones anómalas o mal convergidas, dado que el modelo se entrenó sobre la misma configuración de solver y malla.
+- Docencia e investigación en aerodinámica computacional: experimentación con surrogates de bajo coste y estudio de propagación de incertidumbre mediante la dispersión del ensemble, sin necesidad de infraestructura HPC.
+- Preentrenamiento o inicialización de modelos surrogate mayores: dado su reducido tamaño (98.895 parámetros), puede servir como baseline o componente en arquitecturas physics-informed más complejas.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card son validación aerodinámica, no benchmarks de IA general. MMLU, HumanEval y GSM8K no aplican. Menor es mejor. Valores redondeados a partir de la model card.
+Resultados de validación publicados en la model card. El conjunto de test son 60 ejecuciones RANS de OpenFOAM sobre 15 formas no vistas en entrenamiento; el conjunto de referencia NACA son 36 ejecuciones de NACA 0012/2412/4412/4415 excluidas del entrenamiento; el conjunto XFOIL son 9 ejecuciones de NACA 2412 comparadas con XFOIL 6.99 tripped.
 
-| Métrica | test (n=60) | naca_reference (n=36) | xfoil_naca2412 (n=9) |
-|---|---:|---:|---:|
-| Cl MAE | 0,002847664 | 0,003231396 | 0,010092481 |
-| Cl max abs | 0,019326576 | 0,028683418 | 0,020171094 |
-| Cd MAE | 0,0000911598 | 0,0001351138 | 0,0002812856 |
-| Cd max abs | 0,001110440 | 0,001372908 | 0,000906135 |
-| Cd MAPE (%) | 0,544746 | 0,615632 | 2,812721 |
-| Cd P90 (%) | 1,035362 | 1,137301 | 6,872440 |
-| Cm MAE | 0,000453944 | 0,000222427 | 0,000980024 |
-| Cm max abs | 0,002545108 | 0,001969652 | 0,001237098 |
-| n | 60 | 36 | 9 |
+| Métrica | Test (n=60) | Referencia NACA (n=36) | XFOIL NACA 2412 (n=9) |
+|---|---|---|---|
+| Cl MAE | 0,002848 | 0,003231 | 0,010092 |
+| Cl error absoluto máximo | 0,019327 | 0,028683 | 0,020171 |
+| Cd MAE | 9,116·10⁻⁵ | 1,351·10⁻⁴ | 2,813·10⁻⁴ |
+| Cd error absoluto máximo | 1,110·10⁻³ | 1,373·10⁻³ | 9,061·10⁻⁴ |
+| Cd MAPE (%) | 0,545 | 0,616 | 2,813 |
+| Cd percentil 90 (%) | 1,035 | 1,137 | 6,872 |
+| Cm MAE | 4,539·10⁻⁴ | 2,224·10⁻⁴ | 9,800·10⁻⁴ |
+| Cm error absoluto máximo | 2,545·10⁻³ | 1,970·10⁻³ | 1,237·10⁻³ |
 
-La validación de referencia usa 60 ejecuciones OpenFOAM en 15 formas no vistas y 36 ejecuciones NACA 0012/2412/4412/4415 excluidas del entrenamiento. El solver está verificado con un estudio de tres mallas en NACA 2412 a alpha 4°: GCI de Cd del 1,9 %, orden observado 2,4 y Cl dentro del 0,02 %. Frente a XFOIL 6.99 tripped, las diferencias son Cl -2,3 % y Cd +4,5 %. La pendiente de sustentación es 0,110/° frente a 0,110/° de teoría de ala delgada. En el caso NASA TMR NACA 0012 SST, Cd es 0,00812 frente a 0,0081.
-
-El estado de confianza declarado es APPROVED, con score 1.00 y cobertura del 100 %. La validación física se marca como `warn: data finite (missing values documented)`: 19 de 20 comprobaciones aplicables pasan, con nivel `standard`. Los factores `code_verification`, `robustness` y `applicability` quedan en 0; `input_pedigree` y `uncertainty` quedan en 2.
+No se han publicado comparaciones con otros surrogates de aerodinámica en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no hay requisitos oficiales. Con 98.895 parámetros, los pesos ocupan aproximadamente 0,40 MB en fp32 y 0,20 MB en fp16; el runtime añade una sobrecarga no cuantificada.
-- GPU recomendadas: no se especifican. Cualquier GPU consumer con soporte para PyTorch u ONNX Runtime es suficiente; para inferencia por lotes, una CPU también es válida.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna; el modelo es varios órdenes de magnitud menor que un modelo de lenguaje.
-- Opciones de despliegue: PyTorch, ONNX Runtime y la librería PINNeAPPle. No aplican vLLM, llama.cpp, Ollama ni TGI para este modelo tabular.
-- Latencia y throughput: no se publican cifras medidas. Para un MLP de este tamaño, el coste dominante será el preprocesado, la validación de rangos y la orquestación, no el producto matricial.
+- VRAM estimada para inferencia: inferior a 10 MB para los pesos en safetensors (98.895 parámetros en float32 ≈ 0,4 MB, más overhead de runtime); el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: innecesarias para inferencia individual; cualquier GPU integrada o CPU moderna es suficiente. Para evaluación por lotes de miles de geometrías, una RTX 3060 o superior acelera el throughput, pero la CPU es viable.
+- Cabe en GPU consumer: sí, en cualquier GPU con más de 1 GB de VRAM, incluida GTX 1050, RTX 3050 o inferiores.
+- Opciones de despliegue: ONNX Runtime (formato ONNX incluido), PyTorch nativo, librería `pinneapple`. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles de forma explícita en la información proporcionada; por el tamaño del modelo (5 MLP de 3 capas ocultas de 96 neuronas) se espera inferencia en el orden de microsegundos a milisegundos por muestra en CPU, pero este dato no está publicado.
 
 ## Comparativa con modelos similares
 
-No se conocen otros surrogates MLP comparables en la información proporcionada. Se comparan alternativas de simulación del mismo dominio.
+No se dispone de información sobre surrogates comparables de aerodinámica en la documentación proporcionada. Se indica "no disponible".
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|---|
-| `airfoil_cst_rans_mlp` | Surrogate MLP ensemble | 98.895 | no aplica | Cl MAE 0,00285; Cd MAE 9,12e-5; Cm MAE 4,54e-4 en test | Apache-2.0 | Hugging Face y demo |
-| XFOIL 6.99 | Solver de panel con corrección viscosa | no aplica | no aplica | En NACA 2412: Cl -2,3 % y Cd +4,5 % frente al solver RANS de referencia | no disponible en la información | Herramienta externa |
-| OpenFOAM v1912 simpleFoam, k-omega SST | CFD RANS 2D | no aplica | no aplica | Referencia de alta fidelidad; GCI de Cd 1,9 % en el estudio de mallas | no disponible en la información | Código abierto, requiere instalación |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| airfoil_cst_rans_mlp | 98.895 | no aplica | Cl MAE 0,0028 (test) | Apache 2.0 | Hugging Face, ONNX |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio de validez estrecho: T0 en [0,1; 0,24], T1 en [0,08; 0,22], T2 en [0,08; 0,22], M0 en [-0,03; 0,08], M1 en [-0,02; 0,14], M2 en [-0,04; 0,12] y alpha en [-2; 14] grados.
-- Solo es válido para Re = 4e6, flujo incompresible, 2D, estacionario y la familia geométrica CST declarada. No cubre otros números de Reynolds, flujo compresible, 3D, transitorio ni otras parametrizaciones.
-- La pérdida profunda queda excluida del entrenamiento: el régimen cubre desde flujo adherido hasta separación leve.
-- La resistencia a alta sustentación se lee aproximadamente un 14 % alta en la malla de campaña de 20k celdas frente a mallas más finas o XFOIL. El surrogate hereda el sesgo del solver; no lo corrige.
-- La precisión declarada es frente al mismo solver y la misma malla que generaron los datos. El error del solver frente a datos experimentales es el término dominante y no se corrige con este modelo.
-- La arquitectura declara `in_dim=8`, pero solo se documentan siete entradas. Es una inconsistencia que debe verificarse antes de producción.
-- La validación física tiene avisos: 19 de 20 comprobaciones aplicables; `code_verification`, `robustness` y `applicability` no tienen evidencia; `input_pedigree` y `uncertainty` pasan con avisos.
-- No es un modelo de lenguaje: no genera texto, no razona de forma simbólica, no tiene tool calling, agentes, capacidades multilingües, visión ni audio.
-- Puede producir predicciones plausibles fuera de rango sin detectar la extrapolación de forma fiable; la dispersión del ensemble es una señal útil, no una garantía.
-- La licencia Apache-2.0 permite uso comercial con las obligaciones de la licencia, pero no ofrece garantías. No debe usarse para certificación aerodinámica sin validación propia contra el solver o datos experimentales.
-- La model card marca `inference: false`; no está pensada para la Inference API estándar de Hugging Face y requiere un runtime propio.
-- No se documenta el número exacto de muestras de entrenamiento ni la composición completa del dataset.
+- Sesgos conocidos: el Cd a alta sustentación se lee aproximadamente un 14 % alto en la malla de la campaña (20k celdas) en comparación con mallas más finas o XFOIL; el surrogate hereda el sesgo del solver y no lo corrige.
+- Riesgo de alucinación: no aplica en sentido lingüístico, pero el modelo puede producir predicciones fuera de rango con aparente confianza si se le alimentan entradas fuera de los límites de validez. La incertidumbre del ensemble no detecta necesariamente extrapolación geométrica.
+- Limitaciones de contexto: válido solo para Reynolds 4·10⁶, flujo incompresible, perfiles CST de segundo orden de Bernstein con espesor de borde de salida del 0,25 % de cuerda, ángulo de ataque entre −2° y 14°, y pesos CST dentro de los rangos documentados (T0 [0,1, 0,24], T1 [0,08, 0,22], T2 [0,08, 0,22], M0 [−0,03, 0,08], M1 [−0,02, 0,14], M2 [−0,04, 0,12]).
+- No válido en pérdida profunda, otros números de Reynolds, flujo compresible ni fuera de los límites CST.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales documentadas.
+- Caveat para producción: la precisión reportada es frente al mismo solver y malla que generaron los datos (error de interpolación); el error del propio solver frente a experimento es el término dominante. La validación física reporta estado "warn: data finite" con 19 de 20 comprobaciones superadas y factores de credibilidad con evidencia nula en robustez, aplicabilidad y verificación de código.
+- El modelo no incluye capacidades de lenguaje, visión ni audio; cualquier uso fuera de la predicción de coeficientes aerodinámicos es inadecuado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PINNeAPPle-Labs/airfoil-cst-rans-mlp
 - Dataset de entrenamiento: https://huggingface.co/datasets/PINNeAPPle-Labs/airfoil-rans-cst-re4e6
 - Repositorio PINNeAPPle: https://github.com/PINNeAPPle-Labs/PINNeAPPle
-- Demo del zoo: https://huggingface.co/spaces/PINNeAPPle-Labs/zoo-demo
-- Paper: no disponible en la información proporcionada.
+- Demo del zoo (Hugging Face Spaces): https://huggingface.co/spaces/PINNeAPPle-Labs/zoo-demo

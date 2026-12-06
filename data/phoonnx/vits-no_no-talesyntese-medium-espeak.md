@@ -2,55 +2,55 @@
 
 ## Resumen
 
-`vits-no_no-talesyntese-medium-espeak` es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria de inferencia ONNX. El modelo original procede del proyecto Rhasspy, concretamente de la coleccion `piper-voices`, y corresponde a la voz noruega `no_NO-talesyntese-medium`. Phoonnx se limita a reempaquetar los pesos en formato ONNX y a integrarlos en su ecosistema de inferencia (Python y OVOS), por lo que el desarrollo del modelo subyacente corresponde a Rhasspy.
+vits-no_no-talesyntese-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo convierte texto en noruego (no-NO) a audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Se distribuye como un artefacto ONNX de aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues ligeros en CPU o entornos embebidos.
 
-El modelo resuelve la sintesis de voz en noruego bokmal (`no-NO`) a partir de texto convertido a fonemas mediante espeak-ng en alfabeto IPA. Al ser un modelo VITS de tamano "medium", esta pensado para inferencia ligera y local, no para produccion de audio de alta fidelidad. Su relevancia es acotada: se trata de una voz concreta dentro de un ecosistema de voces Piper, con cero descargas y cero likes en el momento de la ficha, y sin datos publicados de calidad o benchmarks.
+El modelo procede de la voz talesyntese en su variante medium del repositorio rhasspy/piper-voices, y su relevancia practica es limitada: el propio autor indica que esta version ha sido reemplazada por vits-no_no-talesyntese-medium-espeak-v2, un reentrenamiento sobre los modelos base de Piper 1.5. Por tanto, esta ficha describe un modelo historico o de referencia, no la version recomendada para nuevos desarrollos.
 
-La ficha se elabora exclusivamente a partir de la informacion disponible en la model card y los metadatos de Hugging Face; cualquier dato no presente en esas fuentes se marca como "no disponible".
+No se trata de un modelo de lenguaje ni de un transformer generativo de texto: es un sistema TTS condicionado por fonemas, sin capacidades de razonamiento, codigo ni tool calling. Su interes reside en la integracion con el ecosistema phoonnx/OVOS y en su licencia MIT, que facilita su uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference text-to-speech) |
+| Arquitectura | VITS (variational inference text-to-speech, extremo a extremo) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | noruego (`no-NO`) |
+| Longitud de contexto | no aplica (entrada en fonemas IPA, no en tokens de contexto) |
+| Tipos de cuantizacion | no disponible (se distribuye en formato ONNX) |
+| Idiomas soportados | noruego (no-NO) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Autor del modelo original | Rhasspy |
-| Empaquetador | Phoonnx |
-| Tamano del repositorio | 0.1 GB |
-| Libreria de inferencia | phoonnx |
+| Entrada de texto | fonemas espeak, alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de ejecucion | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un modelo generativo de sintesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional, un decoder basado en flujos normalizadores y un discriminador adversarial en entrenamiento (GAN condicional). VITS produce audio de forma directa a partir de fonemas sin necesidad de un vocoder separado en inferencia. La model card no detalla la configuracion interna (numero de capas, dimensiones ocultas, tasa de muestreo del audio) ni el numero de parametros; esa informacion no esta disponible.
+VITS es una arquitectura de sintesis de voz extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial entrenado de forma conjunta, con alineamiento monotono aprendido. El resultado es un modelo que genera formas de onda directamente a partir de fonemas sin necesidad de vocoder externo. En este caso concreto, la entrada no es texto crudo sino fonemas IPA producidos por espeak-ng, lo que traslada la normalizacion linguistica al front-end (scriptconv).
 
-Respecto al entrenamiento, la model card no aporta datos sobre el corpus utilizado, el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de ajuste adicionales. El modelo original procede del repositorio `rhasspy/piper-voices`, en la ruta `no/no_NO/talesyntese/medium`, y Phoonnx lo reempaqueta en ONNX para su libreria. La unica innovacion tecnica documentada es el uso de espeak-ng como front-end de fonemizacion (via `scriptconv`), con la advertencia de que el port `espyak` puede diferir de espeak-ng en algunos fonemas y provocar errores de pronunciacion.
+El modelo original fue entrenado por Rhasspy como parte de las voces Piper para noruego, en la variante medium de la voz talesyntese. No se dispone de informacion sobre el numero de horas de audio, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino especifico, ya que la model card no los detalla. La model card si menciona que el autor upstream reentreno esta voz sobre los modelos base de Piper 1.5, dando lugar a la version v2 que sustituye a este repositorio.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en noruego (`no-NO`), con salida en fichero WAV.
-- Fonemizacion mediante espeak-ng en alfabeto IPA, gestionada por la libreria `scriptconv`.
-- Inferencia sobre pesos ONNX, lo que permite ejecucion en CPU y en entornos sin GPU dedicada.
-- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Ejecucion en navegador a traves de `phoonnx.js` (demo en tigregotico.pt/demo).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
-- Capacidad multilingue limitada al noruego; no se documentan otras lenguas.
+- Sintesis de voz a partir de texto en noruego (no-NO), con salida en fichero WAV.
+- Conversion texto a fonemas mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`).
+- Generacion de audio de un solo hablante (voz talesyntese).
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador a traves de phoonnx.js con entrada espeak o unicode.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision, audio de entrada ni capacidades multimodales.
+- Capacidad multilingue limitada exclusivamente al noruego.
 
 ## Casos de uso
 
-- Asistentes de voz locales en noruego: el modelo permite sintetizar respuestas habladas dentro de OVOS seleccionando la voz `piper/no_NO-talesyntese-medium` en `mycroft.conf`, sin depender de servicios en la nube.
-- Lectura de notificaciones y avisos en aplicaciones de escritorio o domotica: al ser un modelo ONNX ligero (repositorio de 0.1 GB), puede ejecutarse en CPU en dispositivos de bajas prestaciones para leer mensajes cortos en noruego.
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla o herramientas de lectura de texto que requieran una voz noruega embebida y sin conexion.
-- Prototipado rapido de interfaces de voz: la API de `phoonnx` (`voice.synthesize_wav`) permite generar audio de prueba en pocas lineas de Python para validar flujos conversacionales antes de invertir en voces de mayor calidad.
-- Generacion de audio para contenidos educativos o demostraciones en noruego: util para producir narraciones de baja latencia en entornos de desarrollo o pruebas internas.
-- Despliegue en navegador: mediante `phoonnx.js` se puede ofrecer sintesis de voz noruega en una aplicacion web sin backend, usando la demo publica como referencia de integracion.
+- Asistentes de voz en noruego sobre OVOS: el modelo se selecciona en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx` con la voz `piper/no_NO-talesyntese-medium`, permitiendo respuestas habladas en un asistente domestico sin depender de servicios en la nube.
+- Lectura de notificaciones y avisos en aplicaciones de escritorio o moviles: al ocupar 0,1 GB en ONNX, puede empaquetarse dentro de la propia aplicacion y sintetizar mensajes cortos en local.
+- Accesibilidad para personas con discapacidad visual: conversion de texto de interfaz o documentos a voz noruega en tiempo real en equipos de bajos recursos.
+- Sistemas de megafonia o anuncios automatizados en entornos cerrados (transporte, comercio) donde se requiera una voz noruega consistente y sin conexion.
+- Pruebas de integracion y desarrollo de pipelines TTS: sirve como voz de referencia para validar el front-end de scriptconv y el flujo de fonemizacion con espeak-ng antes de migrar a la version v2.
+- Generacion de audiolibros o contenido educativo en noruego por lotes: la sintesis por frases con salida WAV permite procesar textos largos de forma secuencial sin GPU.
+- Demos web de TTS en navegador: mediante phoonnx.js se puede ofrecer sintesis noruega en el cliente sin backend, usando la demo publica de TigreGotico como referencia.
 
 ## Benchmarks y rendimiento
 
@@ -58,39 +58,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo ONNX de 0.1 GB de repositorio, es previsible que quepa en memoria de CPU, pero no se documentan cifras oficiales.
-- GPU recomendadas: no disponible; no se especifican requisitos de GPU.
-- Compatibilidad con GPU de consumo: no disponible; el modelo esta disenado para inferencia ONNX, tipicamente en CPU.
-- Opciones de despliegue: libreria `phoonnx` (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS y `phoonnx.js` para navegador. No se documenta soporte para vLLM, llama.cpp ni TGI (no aplicables a un modelo TTS VITS).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no aplica en la mayoria de despliegues; el modelo ONNX de 0,1 GB puede ejecutarse en CPU.
+- GPU recomendadas: no se especifican; al ser un modelo VITS medium, cualquier GPU consumer moderna (por ejemplo RTX 3060 o superior) es mas que suficiente si se desea aceleracion.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con soporte ONNX Runtime, e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js en navegador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Contexto | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Phoonnx/vits-no_no-talesyntese-medium-espeak` | VITS (ONNX) | noruego (`no-NO`) | no aplica | MIT | Hugging Face, via phoonnx |
-| Otras voces de `rhasspy/piper-voices` (misma familia) | VITS | multiples idiomas | no aplica | MIT (segun model card upstream) | Hugging Face, via Piper o phoonnx |
-| Modelos TTS neuronales de mayor tamano (p. ej. familia XTTS) | no disponible en esta fuente | multilingue | no aplica | no disponible | no disponible |
+| vits-no_no-talesyntese-medium-espeak (este) | VITS | no-NO | fonemas IPA | MIT | Hugging Face (Phoonnx) |
+| vits-no_no-talesyntese-medium-espeak-v2 | VITS | no-NO | fonemas IPA | MIT (upstream) | Hugging Face (Phoonnx), reemplaza a este |
+| Voces Piper originales (rhasspy/piper-voices) | VITS | multiples | fonemas | MIT (upstream) | Hugging Face (rhasspy) |
 
-No se dispone de datos de rendimiento ni de parametros de los modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a aspectos de licencia y disponibilidad.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a un unico idioma (`no-NO`); no se documentan otras lenguas.
-- La fonemizacion depende de espeak-ng; si se usa el port `espyak`, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, tal como advierte la model card.
-- Riesgo de errores de pronunciacion en palabras fuera del dominio de entrenamiento; no se documenta el corpus, por lo que se desconoce su cobertura lexica.
-- No hay datos publicados de calidad (MOS, WER, inteligibilidad), sesgos ni tasas de alucinacion; al ser un modelo TTS, el riesgo principal es la mala pronunciacion o la prosodia incorrecta, no la generacion de contenido falso.
-- La licencia MIT se hereda de la declaracion del modelo upstream en `rhasspy/piper-voices`; conviene verificar esa declaracion antes de un uso comercial.
-- Modelo con cero descargas y cero likes en Hugging Face; no hay evidencia de uso en produccion ni de validacion por la comunidad.
-- El repositorio tiene un tamano de 0.1 GB y la fecha de creacion indicada es 2026-11-16, posterior a la elaboracion habitual de fichas; conviene comprobar la vigencia de los metadatos.
-- No apto para tareas de razonamiento, codigo, vision ni agentes; es exclusivamente un sintetizador de voz.
+- Modelo reemplazado: el autor indica explicitamente que la version v2 sustituye a este repositorio; no se recomienda para nuevos proyectos.
+- Dependencia de espeak-ng: sin el binario instalado, la fonemizacion puede fallar; el port espyak incluido puede pronunciar mal algunas palabras por diferencias en los fonemas.
+- Cobertura linguistica unica: solo noruego (no-NO); no admite otros idiomas ni cambio de hablante.
+- Sin datos de sesgo: la model card no documenta sesgos de genero, dialecto ni prosodia; la calidad puede variar segun el texto.
+- Riesgo de pronunciacion incorrecta en palabras extranjeras, siglas o numeros mal normalizados por el front-end.
+- No apto para tareas de razonamiento, codigo o agentes; es exclusivamente un sintetizador de voz.
+- Licencia MIT declarada por el upstream, lo que permite uso comercial, pero conviene verificar la cadena de licencias de las voces Piper originales en despliegues productivos.
+- Sin garantias de latencia ni throughput publicadas; requiere validacion propia antes de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-no_no-talesyntese-medium-espeak
-- Modelo upstream (Rhasspy Piper voices): https://huggingface.co/rhasspy/piper-voices/tree/main/no/no_NO/talesyntese/medium
+- Version que reemplaza a este modelo: https://huggingface.co/Phoonnx/vits-no_no-talesyntese-medium-espeak-v2
+- Upstream Piper voices (no_NO/talesyntese/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/no/no_NO/talesyntese/medium
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
 - Libreria phoonnx: https://github.com/TigreGotico/phoonnx
 - Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

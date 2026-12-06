@@ -2,116 +2,101 @@
 
 ## Resumen
 
-EduGraph-Classifier-Qwen3.8-27B-GGUF es un ajuste fino de tipo adaptador de lenguaje sobre el modelo multimodal Qwen/Qwen3.8-27B (revision 1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0), fusionado en los pesos BF16 del modelo base y convertido a formato GGUF. Lo desarrolla el usuario christian-bick y su funcion es acotada y muy especifica: dada una unica imagen de una tarea educativa, devuelve un JSON con identificadores explicitos de la ontologia EduGraph en los campos `areas`, `scopes` y `abilities`. No es un asistente conversacional general, sino un clasificador visual con salida restringida por esquema.
+EduGraph-Classifier-Qwen3.8-27B-GGUF es un ajuste fino del modelo multimodal Qwen/Qwen3.8-27B, desarrollado por el usuario christian-bick, especializado en la clasificación de imagenes de tareas educativas mediante identificadores explicitos de la ontologia EduGraph, devueltos en los campos `areas`, `scopes` y `abilities`. No es un modelo conversacional de proposito general: se trata de un adaptador de lenguaje entrenado para emitir etiquetas estructuradas en JSON a partir de una unica imagen de ejercicio y un prompt fijo.
 
-El modelo conserva la torre de vision del base, que permanece en BF16, mientras que el modelo de lenguaje se cuantiza a Q4_K_M. Los pesos publicados suman 26.895.998.464 parametros y el repositorio completo ocupa 17,5 GB, repartidos en dos ficheros GGUF que deben usarse como pareja: `model-Q4_K_M.gguf` y `mmproj-BF16.gguf`. La licencia es Apache 2.0, con el aviso de copyright de Alibaba Cloud heredado del checkpoint original.
+El modelo parte del checkpoint Qwen3.8-27B en BF16, sobre el que se entrena un adaptador de lenguaje que posteriormente se fusiona con los pesos base y se convierte a formato GGUF con cuantizacion Q4_K_M. El proyector de vision se mantiene en BF16, por lo que el repositorio distribuye dos ficheros GGUF complementarios que deben usarse conjuntamente. El corpus de entrenamiento cubre los estandares Common Core State Standards for Mathematics desde Kindergarten hasta sexto grado (K-6), con dataset v0.31.0-01 y ontologia v0.31.0.
 
-Su relevancia es la de un candidato de investigacion reproducible: la model card documenta revisiones fijadas, sumas SHA-256 de cada fichero, el commit exacto de llama.cpp y una cohorte de validacion congelada. El propio autor lo etiqueta como research candidate y advierte de que no debe emplearse en decisiones que afecten a estudiantes sin una revision previa del contexto educativo de uso.
+La relevancia del modelo reside en su caracter de herramienta de investigacion acotada: permite etiquetar tareas educativas con un vocabulario controlado y verificable, con resultados medidos de 43/64 coincidencias exactas de conjunto sobre un cohorte diagnostico de 64 imagenes. Con 26.895.998.464 parametros reales y licencia Apache 2.0, esta pensado para integrarse en pipelines de anotacion y auditoria curricular, no como asistente general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal base Qwen/Qwen3.8-27B con torre de vision en BF16; la model card no detalla la arquitectura interna) |
-| Parametros totales | 26.895.998.464 (dato real de safetensors del modelo base) |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | 2.048 tokens en la configuracion medida; la model card no declara el maximo soportado |
-| Tipos de cuantizacion | Q4_K_M para el modelo de lenguaje; BF16 para el proyector de vision (`mmproj-BF16.gguf`) |
+| Arquitectura | Transformer multimodal (base Qwen3.8-27B) con adaptador de lenguaje fusionado; proyector de vision BF16 |
+| Parametros totales | 26.895.998.464 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.096 tokens en la ruta de inferencia medida |
+| Tipos de cuantizacion | Q4_K_M para el modelo de lenguaje; BF16 para el proyector de vision |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (texto de licencia del checkpoint upstream, SHA-256 `bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a`, con copyright de Alibaba Cloud) |
-| Formato de pesos | GGUF (llama.cpp), dos ficheros emparejados: `model-Q4_K_M.gguf` y `mmproj-BF16.gguf` |
+| Licencia | Apache 2.0 (incluye aviso de copyright de Alibaba Cloud del checkpoint upstream) |
+| Formato de pesos | GGUF (llama.cpp); dos ficheros: `model-Q4_K_M.gguf` y `mmproj-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El procedimiento declarado es el siguiente: se entreno un adaptador de lenguaje sobre Qwen/Qwen3.8-27B, se fusiono en los pesos BF16 del modelo base, se convirtio el resultado a GGUF y se cuantizo unicamente el modelo de lenguaje a Q4_K_M. El proyector de vision no se toca y permanece en BF16. La ejecucion de entrenamiento seleccionada fue `edugraph-20261002-qwen38-27b-runpod-full-a40-v1`, y la validacion del GGUF se hizo en la ejecucion `edugraph-20261004-qwen38-27b-gguf-benchmark-v4`. El conversor y el runtime de llama.cpp estan fijados al commit `0faee5004297c3bcfa40b7bf11750127b8c1fd7d`.
+El modelo es un ajuste fino de Qwen/Qwen3.8-27B, un transformer multimodal con torre de vision y proyector hacia el espacio del modelo de lenguaje. EduGraph entrena un adaptador de lenguaje sobre el checkpoint base en BF16 (revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`), lo fusiona con los pesos base y convierte el resultado a GGUF, cuantizando unicamente el modelo de lenguaje a Q4_K_M mientras el proyector de vision permanece en BF16. El adaptador seleccionado se entreno sobre 2.330 imagenes del dataset `christian-bick/edugraph-exercises` (release v0.31.0-01, revision `00ae2441669a42d1357c70d6f194bc71286eb464`), con ontologia 0.31.0.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El dataset de entrenamiento es christian-bick/edugraph-exercises, release `v0.30.0-03`, revision `9b509867e898490615be3f59bc2f31fac429389c`, con ontologia `0.30.0`, y se describe como compuesto por imagenes sinteticas de tareas educativas.
-
-La innovacion tecnica del despliegue no esta en el modelo sino en el contrato de inferencia: se sirve con `chat_template.jinja`, que inyecta un system prompt de clasificador fijo y desactiva el modo thinking, y con `closed_schema.json` para forzar salida JSON valida. Un detalle critico documentado es el orden de las propiedades del esquema en tiempo de peticion: debe reconstruirse en el orden `areas`, `scopes`, `abilities`, ya que el esquema serializado en disco puede tener otro orden y la reproduccion del resultado medido depende de esa reordenacion.
+La innovacion tecnica principal no esta en la arquitectura sino en el contrato de inferencia: el repositorio incluye `chat_template.jinja`, `prompt.json` y `closed_schema.json` que deben usarse conjuntamente. La plantilla inyecta un system prompt fijo de clasificador y desactiva el modo de razonamiento mediante la etiqueta think deshabilitada. La ruta medida emplea contexto de 4.096 tokens, microbatch de 4.096, offload completo a GPU, generacion greedy, techo de salida de 512 tokens y una imagen JPEG RGB codificada a calidad 75. Es critico que el esquema JSON enviado en tiempo de peticion ordene las propiedades como `areas`, `scopes`, `abilities`; el esquema guardado puede estar serializado en otro orden y este reordenamiento es esencial para reproducir el resultado medido. No se documentan detalles sobre volumen total de tokens de entrenamiento, composicion completa del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de una unica imagen de tarea educativa con etiquetas explicitas de la ontologia EduGraph en `areas`, `scopes` y `abilities`.
-- Salida JSON restringida por esquema (`response_format` con `type: json_object` y `schema`), con 0/64 salidas invalidas en la ejecucion medida.
-- Entrada imagen-texto: acepta una imagen (JPEG RGB, calidad 75 en la ruta medida) junto a un mensaje de usuario con el prompt de `prompt.json`.
-- Razonamiento visual sobre el contenido del ejercicio, heredado del modelo base multimodal.
-- Generacion con modo thinking desactivado de forma explicita mediante `chat_template_kwargs: {"enable_thinking": false}`.
-- Decodificacion greedy reproducible con `temperature: 0` y techo de 512 tokens de salida.
-- Multilingue: no disponible. La model card no declara idiomas soportados.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible. El diseno es de una sola peticion por imagen.
-- Otras capacidades especiales (audio, thinking mode activable): no disponible.
+- Clasificacion de imagenes de tareas educativas con etiquetas explicitas de la ontologia EduGraph en los campos `areas`, `scopes` y `abilities`.
+- Salida estructurada en JSON validada contra un esquema cerrado (`closed_schema.json`), con 0/64 salidas invalidas en la medicion publicada.
+- Procesamiento de imagen y texto conjuntamente (pipeline image-text-to-text) mediante el proyector de vision en BF16.
+- Generacion determinista con temperatura 0 y generacion greedy, adecuada para tareas de etiquetado reproducible.
+- Modo de razonamiento desactivado por diseno en la plantilla de chat; no se plantea como capacidad de razonamiento multi-paso.
+- No se documenta soporte de tool calling, function calling, agentes ni capacidades multilingues especificas.
+- Cobertura curricular limitada a los estandares Common Core de matematicas K-6 incluidos en la ontologia 0.31.0.
 
 ## Casos de uso
 
-- Etiquetado automatico de ejercicios en una plataforma educativa: el modelo recibe la foto o el escaneo de un enunciado y devuelve las areas, scopes y abilities de la ontologia, lo que permite indexar el catalogo sin intervencion manual.
-- Construccion de un grafo de conocimiento curricular: las etiquetas explicitas sirven como nodos de un grafo EduGraph. Hay que verificar las etiquetas contra la version fijada de la ontologia antes de usarlas, y no tratar las relaciones `integrates` ni los ancestros derivados como predicciones del modelo.
-- Recomendacion y enrutado de contenido: a partir de las abilities detectadas en un ejercicio resuelto, un sistema de tutoria puede sugerir el siguiente ejercicio del mismo scope o de un scope relacionado.
-- Auditoria de catalogos existentes: clasificacion por lotes sobre material ya etiquetado para detectar discrepancias entre la etiqueta historica y la predicha por el modelo.
-- Ingesta de material escaneado en un LMS: pipeline que convierte imagen en etiqueta estructurada directamente, sin OCR intermedio, apoyandose en la ruta multimodal del modelo.
-- Anotacion asistida para investigacion educativa: uso del modelo como preanotador en un corpus de ejercicios, con revision humana posterior, aprovechando que la cohorte de validacion y la version de ontologia estan fijadas y son trazables.
-- Control de calidad previo a la publicacion de contenido: validar que un ejercicio nuevo encaja en la ontologia vigente antes de incorporarlo al repositorio.
-- Prueba de concepto de clasificacion visual restringida por esquema: el patron (chat template con prompt fijo, esquema cerrado y thinking desactivado) es reutilizable en otros dominios de etiquetado con vocabulario controlado.
+- Anotacion automatizada de bancos de ejercicios: el modelo recibe una imagen de tarea y devuelve el conjunto de etiquetas `areas`, `scopes` y `abilities`, lo que permite poblar un catalogo curricular con un vocabulario controlado y auditable contra la ontologia fijada.
+- Auditoria de cobertura curricular: al clasificar lotes de ejercicios con la ontologia 0.31.0, un equipo docente puede contrastar que estandares K-6 estan representados y cuales quedan fuera, usando el Coverage Explorer como referencia de alcance.
+- Preetiquetado en pipelines de anotacion humana: las etiquetas del modelo sirven como primera pasada que un revisor humano valida, reduciendo el coste de clasificacion manual de imagenes de ejercicios.
+- Control de calidad de contenido editorial: integrado en un flujo de publicacion, el modelo puede marcar ejercicios cuyas etiquetas declaradas no coinciden con las predichas, detectando desalineaciones entre metadatos y contenido.
+- Investigacion en clasificacion multimodal con vocabularios cerrados: el contrato de inferencia reproducible (plantilla, prompt, esquema y versiones fijadas) permite replicar experimentos y medir el efecto de la cuantizacion Q4_K_M frente al adaptador en NF4.
+- Despliegue local en servidor llama.cpp: gracias al formato GGUF y al par de ficheros incluido, el modelo puede servirse en una maquina con GPU mediante `llama-server` con offload completo, sin depender de infraestructura en la nube.
+- Generacion de datos de evaluacion: las predicciones etiquetadas pueden usarse para construir cohortes de diagnostico y comparar configuraciones de precision y serving, como ya se hizo con el cohorte de 64 imagenes.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados proceden de la misma cohorte diagnostica de 64 imagenes originales con etiquetas gold, usada para seleccionar checkpoint; no es un conjunto ciego nuevo. La metrica principal es exact-set match, que compara el conjunto completo de etiquetas explicitas.
+Los datos disponibles son mediciones diagnosticas del propio autor sobre el mismo cohorte de 64 imagenes originales y etiquetas gold, usado para seleccion de checkpoint y no como test ciego nuevo.
 
-| Configuracion | Exact-set match |
+| Configuracion | Coincidencia exacta de conjunto |
 |---|---:|
-| Base NF4 mas adaptador (runtime de entrenamiento) | 43/64 |
-| BF16 fusionado (runtime Transformers) | 40/64 |
-| Este Q4_K_M GGUF (llama.cpp, orden de propiedades corregido) | 37/64 |
+| Base NF4 mas adaptador (runtime de entrenamiento) | 47/64 |
+| Este GGUF Q4_K_M (llama.cpp, esquema ordenado) | 43/64 |
 
-Datos adicionales de la ejecucion GGUF: 93,69 % de micro F1 sobre etiquetas y 0/64 salidas invalidas. El archivo inmutable del informe tiene SHA-256 `41bdd7535b410fc3f23a4095975ba9bfcbe6af692290a275455cf597ffe0b0d1`.
-
-El autor advierte de que el resultado separado de 181/250 pertenece exclusivamente a la configuracion NF4 mas adaptador, y que esta exportacion GGUF no se ha evaluado sobre esa cohorte final. Tambien senala que las diferencias entre BF16 y GGUF incluyen conversion, serving y mecanica de restriccion JSON, por lo que no aislan la perdida por cuantizacion. No hay resultados de MMLU, HumanEval, GSM8K ni de ningun benchmark estandar en la informacion disponible.
+El run GGUF midio 95,38% de micro F1 por etiqueta y 0/64 salidas invalidas. El resultado separado de 306/414 en la evaluacion final pertenece unicamente a la configuracion NF4 mas adaptador; esta exportacion GGUF no ha sido puntuada sobre ese cohorte final. Las diferencias entre configuraciones incluyen precision, conversion, serving y mecanica de restriccion JSON, por lo que no aislan la perdida por cuantizacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 17,5 GB (modelo Q4_K_M mas proyector de vision BF16), cantidad que hay que sumar al cache KV para 2.048 tokens de contexto. No se publican cifras exactas de VRAM en uso.
-- GPU empleada en la validacion GGUF: una L40S. El entrenamiento se ejecuto en un A40 en RunPod.
-- GPU de 24 GB: el autor indica explicitamente que el ajuste, el comportamiento de carga y el arranque en frio en una L4 de GCP de 24 GB no estan establecidos. No hay ninguna medida publicada para GPUs de consumo.
-- GPU recomendadas: no disponible mas alla de la L40S y la A40 mencionadas.
-- Despliegue: llama.cpp mediante `llama-server`, con los dos ficheros GGUF, `--jinja`, plantilla de chat externa, `--ctx-size 2048`, `--ubatch-size 1024`, `--parallel 1`, offload completo a GPU y `--fit off`. Se expone endpoint compatible con `/v1/chat/completions`.
-- Latencia y throughput: no disponible. Solo se documenta la configuracion de la ruta medida (peticion unica, greedy, techo de 512 tokens de salida).
-- Runtime alternativo: el modelo esta pensado para llama.cpp; no se mencionan vLLM, TGI ni Ollama.
+- VRAM estimada para inferencia: el repo pesa 34,0 GB en total; el modelo de lenguaje en Q4_K_M mas el proyector de vision en BF16 requieren espacio suficiente para ambos ficheros, con offload completo a GPU en la configuracion medida.
+- GPU recomendadas: la ruta medida usa offload completo de capas a GPU, lo que en la practica exige GPUs de datacenter o workstation con memoria suficiente para alojar el par de ficheros; no se especifican modelos concretos en la documentacion.
+- Ajuste en GPU de consumo: no confirmado; el tamano del repo y el requisito de mantener el proyector en BF16 hacen inviable un ajuste comodo en GPUs de consumo de gama media, y no se documenta una variante mas agresiva de cuantizacion.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--jinja`, `--chat-template-file`, `--ctx-size 4096`, `--batch-size 4096`, `--ubatch-size 4096`, `--parallel 1`, `--n-gpu-layers all` y `--fit off`. El repositorio esta etiquetado como compatible con endpoints.
+- Latencia y throughput: no disponibles; la documentacion solo describe la configuracion de la ruta de peticion unica medida (contexto 4.096, microbatch 4.096, greedy, salida maxima 512 tokens).
 
 ## Comparativa con modelos similares
 
-No se han publicado datos de benchmarks comparativos con modelos externos en la informacion disponible. La unica comparacion documentada es interna, entre las tres configuraciones de este mismo ajuste sobre Qwen3.8-27B:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EduGraph-Classifier-Qwen3.8-27B-GGUF | 26.895.998.464 | 4.096 tokens (ruta medida) | Clasificacion multimodal con ontologia cerrada | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.8-27B (base) | no disponible en la informacion | no disponible | Modelo multimodal generalista | Apache 2.0 (checkpoint upstream) | Hugging Face |
+| Adaptador NF4 mas base (configuracion de entrenamiento) | mismo base | no disponible | Misma tarea, mayor precision | Apache 2.0 | No distribuido como GGUF en este repo |
 
-| Configuracion | Formato | Exact-set match (64 imagenes) | Evaluada en la cohorte 181/250 |
-|---|---|---:|---|
-| Base NF4 mas adaptador | NF4 (runtime de entrenamiento) | 43/64 | Si |
-| BF16 fusionado | safetensors BF16 | 40/64 | no disponible |
-| Q4_K_M GGUF (esta publicacion) | GGUF Q4_K_M | 37/64 | No |
-
-Comparativa con alternativas de la misma categoria (clasificadores visuales de contenido educativo, u otros ajustes sobre Qwen3.8-27B): no disponible.
+La comparacion con alternativas de la misma categoria (clasificadores multimodales con vocabulario cerrado) no esta disponible en la informacion proporcionada. El unico contraste documentado es frente al checkpoint base y frente a la configuracion NF4 del propio adaptador.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: el propio autor lo califica como research candidate y pide revisarlo para el contexto educativo previsto antes de usarlo en decisiones que afecten a estudiantes.
-- Entrenamiento y evaluacion con imagenes sinteticas de tareas educativas y ontologia `0.30.0`. El rendimiento en aulas reales y con combinaciones de etiquetas poco frecuentes no esta medido.
-- La cohorte de 64 imagenes es un conjunto diagnostico usado para seleccion de checkpoint, no una prueba ciega nueva.
-- Esta exportacion GGUF no se ha puntuado sobre la cohorte final de 250 casos; el 181/250 no es aplicable a estos pesos.
-- Las diferencias entre BF16 y GGUF mezclan conversion, serving y mecanica de restriccion JSON, de modo que no permiten atribuir la caida de exact-set match unicamente a la cuantizacion.
-- El modelo devuelve solo etiquetas explicitas. No deben interpretarse las relaciones `integrates` de la ontologia ni los ancestros derivados como predicciones. Hay que verificar las etiquetas contra la version fijada de la ontologia antes de cualquier uso aguas abajo.
-- Riesgo de alucinacion en la seleccion de etiquetas: el vocabulario esta cerrado por esquema, pero la asignacion de etiquetas incorrectas a un ejercicio no esta acotada por la validacion de formato.
-- La reproducibilidad depende de detalles fragiles: el orden de propiedades del esquema en tiempo de peticion debe ser `areas`, `scopes`, `abilities`, y el chat template debe desactivar el thinking.
-- Disenado para una imagen por peticion; no hay soporte documentado para conversaciones multi-turno ni para lotes de imagenes.
-- Idiomas soportados: no declarados, lo que impide garantizar el comportamiento en ejercicios en castellano u otras lenguas.
-- Licencia Apache 2.0 en los pesos ajustados y convertidos, pero el dataset y la ontologia tienen titularidad y terminos propios, distintos de los del modelo.
-- Restricciones de uso comercial: la licencia Apache 2.0 no impone restriccion comercial sobre los pesos, pero el aviso del autor y las condiciones del dataset deben revisarse antes de un despliegue en produccion.
-- Comportamiento en hardware de 24 GB y arranque en frio no verificados.
+- El cohorte de evaluacion de 64 imagenes es diagnostico y se uso para seleccion de checkpoint, no es un test ciego nuevo; el resultado de 306/414 corresponde solo a la configuracion NF4 y no a este GGUF.
+- El GGUF obtiene 43/64 frente a 47/64 del NF4, cuatro casos menos (6,25 puntos porcentuales); no se ejecuto un diagnostico BF16 independiente comparable, por lo que no se aisla la perdida por cuantizacion.
+- 147 de 403 etiquetas de entrenamiento estan ausentes de la validacion oficial, y 224 imagenes de validacion oficial reutilizan bytes de una evaluacion inspeccionada previamente; este solapamiento cubre seleccion y validacion final.
+- El modelo devuelve solo etiquetas explicitas: no deben tratarse las relaciones `integrates` de la ontologia ni los ancestros derivados como predicciones del modelo. Verificar las etiquetas contra la version fijada de la ontologia antes de usarlas aguas abajo.
+- El orden de las propiedades `areas`, `scopes`, `abilities` en el esquema JSON enviado en tiempo de peticion es esencial para reproducir el resultado medido; un orden distinto puede alterar la salida.
+- Ambito curricular limitado a Common Core State Standards for Mathematics K-6 segun la ontologia 0.31.0; no cubre otros niveles, asignaturas ni sistemas curriculares.
+- Entrenamiento y evaluacion con imagenes sinteticas de tareas educativas; el comportamiento sobre imagenes reales de aula o escaneos de baja calidad no esta documentado.
+- Riesgo de alucinacion de etiquetas no evaluado explicitamente; la validacion se limita a la coincidencia de conjunto y a la ausencia de salidas invalidas frente al esquema cerrado.
+- Sesgos conocidos no documentados en la informacion disponible.
+- Licencia Apache 2.0 en los pesos ajustados y convertidos, con el texto de licencia exacto del checkpoint upstream e incluyendo el aviso de copyright de Alibaba Cloud; el dataset y la ontologia tienen titularidad y terminos propios separados.
+- El repositorio distribuye dos ficheros GGUF que forman un par y deben usarse juntos; usar solo el modelo de lenguaje sin el proyector de vision invalida el caso de uso multimodal.
+- La plantilla de chat desactiva el modo de razonamiento; no es adecuado como asistente conversacional general ni para tareas de razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/christian-bick/EduGraph-Classifier-Qwen3.8-27B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Checkpoint del base fijado: https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/LICENSE
+- Modelo base Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Checkpoint upstream fijado: https://huggingface.co/Qwen/Qwen3.8-27B/blob/1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0/LICENSE
 - Dataset de entrenamiento: https://huggingface.co/datasets/christian-bick/edugraph-exercises
-- Repositorio de codigo: https://github.com/christian-bick/edugraph-classify
-- Registro inmutable del benchmark: https://github.com/christian-bick/edugraph-classify/blob/60e2e2b710b262cc527137ffc75aa61fe868d679/docs/RUNPOD-GGUF-BENCHMARK-20261004.md
-- Constructor exacto de la peticion: https://github.com/christian-bick/edugraph-classify/blob/0a6cc246889ea1087df88126d26d5642e9b285a2/src/edugraph_classify/inference_benchmark.py
-- Busqueda web: no se han encontrado enlaces relevantes; los resultados devueltos corresponden a paginas sobre el nombre propio Christian y a una pasteleria, sin relacion con el modelo.
+- Coverage Explorer: https://coverage.edugraph.io
+- Registro inmutable de benchmark: https://github.com/christian-bick/edugraph-classify/blob/7d942c7fc09a020704c9ffeae436e654cd1f4ea6/docs/RUNPOD-GGUF-K6-20261025.md
+- Codigo del constructor de peticiones: https://github.com/christian-bick/edugraph-classify/blob/7c9db04e3bc3cf9b018bf8912bac82ddc680c29e/src/edugraph_classify/inference_benchmark.py

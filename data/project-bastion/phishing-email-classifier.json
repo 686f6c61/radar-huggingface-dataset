@@ -61,19 +61,19 @@
       "task": "Phishing email detection",
       "dataset": "CEAS_08 test split (3392 emails)",
       "metric": "AUROC",
-      "value": 0.9998
+      "value": 0.9999
     },
     {
       "task": "Phishing email detection",
       "dataset": "TREC_07 test split (5235 emails)",
       "metric": "AUROC",
-      "value": 0.9997
+      "value": 0.9996
     },
     {
       "task": "Phishing email detection",
       "dataset": "LLMGen-Phishing-Email-Dataset test split (676 emails)",
       "metric": "AUROC",
-      "value": 0.9984
+      "value": 0.9968
     }
   ],
   "sources": []

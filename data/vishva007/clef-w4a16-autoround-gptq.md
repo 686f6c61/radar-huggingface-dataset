@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Clef-W4A16-AutoRound-GPTQ es una versión cuantizada a 4 bits de pesos (W4A16) del modelo Cloudflare/Clef, un modelo multimodal de decisión de aproximadamente 9B parámetros post-entrenado a partir de Qwen3.5. A diferencia de un LLM generativo convencional, Clef evalúa esquemas estructurados (texto, JSON, imagen y vídeo) y devuelve distribuciones de probabilidad calibradas sobre preguntas tipadas en un único forward pass, sin generación autorregresiva de tokens. La cuantización la firma el usuario Vishva007 mediante Intel AutoRound con GPTQ y el formato compressed-tensors.
+Clef-W4A16-AutoRound-GPTQ es una cuantización de 4 bits del modelo Cloudflare/clef, un modelo multimodal de decisión de aproximadamente 9B parámetros (3.030 millones según los pesos safetensors publicados) post-entrenado a partir de Qwen3.5. A diferencia de un LLM generativo convencional, Clef evalúa esquemas estructurados (texto, JSON, imagen o vídeo) y devuelve distribuciones de probabilidad calibradas sobre preguntas tipadas en un único paso forward, sin generación autorregresiva de tokens. La versión que nos ocupa aplica Intel AutoRound en formato W4A16 (pesos de 4 bits, activaciones de 16 bits) con group_size=64 y simetría, preservando en BF16 la torre de visión, la cabeza de esquema conjunta y las convoluciones lineales de las capas de atención lineal de Qwen3.5.
 
-El interés de esta release es práctico: reduce el peso del checkpoint base a 4 bits manteniendo en BF16 nativo la torre de visión, la cabeza de esquema conjunto (`joint_head.safetensors`) y las convoluciones lineales de las capas de atención lineal de Qwen3.5, lo que según el autor evita degradación en OCR, en la calibración de las decisiones y en las capas de atención. El resultado es un modelo apto para servir con vLLM (build nightly, > v0.31.0) y consumir mediante el SDK `typesafe_sdk` o la API `systemone`, orientado a clasificación y enrutamiento estructurado más que a chat libre.
+El interés de esta ficha radica en que reduce el peso del checkpoint a aproximadamente 19,5 GB en el repositorio, manteniendo según el autor cero pérdida de precisión frente al checkpoint base en pruebas de texto, estado JSON y multimodal. Está pensada para despliegues en producción donde se necesita clasificación y enrutamiento tipado con confianza calibrada, no generación libre de texto. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text.
 
-La relevancia actual radica en su enfoque: sustituye la generación de texto por una cabeza de clasificación tipada con confidencias, lo que encaja en pipelines de decisión (triage de incidencias, verificación documental, enrutamiento) donde se necesita salida determinista y acotada en lugar de texto libre. La licencia Apache 2.0 facilita su uso comercial, aunque el modelo depende de código personalizado (`trust-remote-code`) y de un ecosistema de serving muy específico.
+Es relevante ahora porque propone un patrón distinto al de los LLM de chat: salida estructurada y tipada en un solo forward, con confidencias explícitas, lo que encaja con sistemas de decisión (triage de incidentes, verificación documental, enrutamiento) donde la latencia y la calibración importan más que la fluidez del texto generado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Qwen3.5 (atención lineal + atención estándar), con cabeza de esquema conjunto para clasificación tipada |
-| Parámetros totales | 3.029.765.360 (según safetensors del repo cuantizado); el modelo base se describe como 9B |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32k tokens (configuración de serving indicada: `--max-model-len 32k`) |
-| Tipos de cuantización | W4A16 (4 bits pesos, 16 bits activaciones), group_size=64, simétrico; visión, joint head y convoluciones lineales en BF16 |
+| Arquitectura | Transformer multimodal derivado de Qwen3.5 con atención lineal, torre de visión y cabeza de esquema conjunta (joint schema head); salida tipada sin generación autorregresiva |
+| Parametros totales | 3.029.765.360 (según safetensors); la model card describe el modelo base como de 9B |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
+| Longitud de contexto | 32k tokens (configuración de servicio recomendada con --max-model-len 32k) |
+| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), Intel AutoRound, sym=True, group_size=64; vision tower, joint head y convoluciones lineales en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors (AutoRound/GPTQ); código personalizado incluido en el repo |
+| Formato de pesos | safetensors, compressed-tensors, GPTQ/AutoRound; requiere custom code (joint_schema_model) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/Clef es un modelo multimodal de decisión post-entrenado desde Qwen3.5, con una torre de visión para procesar imágenes (y, según la model card, también vídeo) y una cabeza de esquema conjunto que produce distribuciones de probabilidad sobre preguntas tipadas (`choice`, `score`, `noul`). La inferencia no es autorregresiva: el modelo evalúa el estado y el esquema en un solo forward pass y devuelve respuestas con confianza calibrada. La arquitectura subyacente de Qwen3.5 incluye capas de atención lineal, que el autor de la cuantización preserva explícitamente en BF16 para evitar deriva numérica.
+El modelo base Cloudflare/clef se presenta como un modelo multimodal de decisión post-entrenado desde Qwen3.5. La arquitectura combina una torre de visión (mantenida en BF16 en esta cuantización para evitar degradación OCR), capas de atención lineal propias de Qwen3.5 (cuyas convoluciones lineales también se preservan en BF16 para evitar deriva numérica) y una cabeza de esquema conjunta (joint_head.safetensors) que produce distribuciones de probabilidad sobre preguntas tipadas. La inferencia no es autorregresiva: el modelo evalúa el estado y las preguntas en un único paso forward y devuelve elecciones, puntuaciones y respuestas booleanas con confianza.
 
-Esta release concreta no aporta entrenamiento nuevo: es una compresión del checkpoint base. La cuantización usa Intel AutoRound en modo W4A16 con `sym=True` y `group_size=64`, y mantiene en BF16 la torre de visión (para no degradar OCR), la cabeza de esquema conjunto y las convoluciones lineales. El autor afirma cero pérdida de precisión en las suites de texto, estado JSON y multimodal frente al checkpoint base, aunque no se aportan métricas detalladas ni metodología de evaluación. No hay información sobre el volumen de tokens de entrenamiento, la composición del dataset ni sobre etapas de RLHF o DPO del modelo original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La cuantización se realizó con Intel AutoRound en modo W4A16 simétrico con group_size=64, y el autor declara cero pérdida de precisión frente al checkpoint base en las suites de texto, JSON y multimodal evaluadas.
 
 ## Capacidades
 
-- Evaluación de esquemas estructurados: recibe un estado (texto o JSON) y un conjunto de preguntas tipadas, y devuelve la opción elegida con su confianza.
-- Tipos de pregunta soportados en los ejemplos: `choice` (selección entre criterios), `score` (puntuación ordinal sobre una lista de criterios) y `noul` (booleano sí/no).
-- Procesamiento multimodal de imágenes: evaluación de documentos, recibos y capturas con preguntas tipadas sobre su contenido.
-- Procesamiento de vídeo mencionado en la descripción del modelo base (sin ejemplos de uso en la model card).
-- Salida calibrada en un único forward pass, sin generación autorregresiva de tokens, lo que reduce latencia frente a enfoques generativos.
-- Integración con tooling de producción: serving con vLLM y SDK `typesafe_sdk` con endpoint `/v1/systemone`.
-- Soporte de esquemas anidados y múltiples preguntas por petición, con respuesta por pregunta y confianza asociada.
-- No se documentan capacidades de tool calling genérico, agentes multi-paso ni modo thinking; el modelo está orientado a decisión, no a diálogo abierto.
+- Evaluación de esquemas estructurados: recibe un estado (texto o JSON) y un conjunto de preguntas tipadas (choice, score, noul/booleana) y devuelve respuestas con confianza calibrada.
+- Salida tipada en un solo paso forward, sin generación autorregresiva de tokens.
+- Procesamiento multimodal de imagen: evaluación de documentos, recibos y capturas con preguntas booleanas o de elección.
+- Procesamiento de vídeo según la descripción del modelo base (texto, JSON, imagen y vídeo).
+- Clasificación y enrutamiento: asignación a categorías definidas por criterios con distribución de probabilidad.
+- Soporte de preguntas de puntuación (score) sobre escalas definidas por el usuario.
+- Integración con vLLM mediante endpoint compatible con OpenAI en /v1/systemone y con el SDK typesafe_sdk.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling y razonamiento multi-paso: no disponibles como capacidades declaradas; el paradigma es de decisión en un solo paso.
 
 ## Casos de uso
 
-- Triage de incidencias en producción: dado un estado con métricas y errores (por ejemplo, latencia de base de datos a 4.000 ms y errores 504), el modelo devuelve severidad, urgencia y decisión de rollback con confianza, tal como muestra el ejemplo de la model card.
-- Enrutamiento de tickets a equipos: con preguntas `choice` sobre criterios como SRE, facturación o pagos, se obtiene el equipo destino y una confianza que permite derivar a revisión humana cuando es baja.
-- Verificación documental con visión: evaluación de recibos y facturas con preguntas booleanas (legibilidad, importe superior a un umbral) aprovechando la torre de visión preservada en BF16.
-- Moderación y clasificación de contenido: asignación de categorías tipadas sobre texto o imágenes con distribución de probabilidad, útil para umbrales de escalado.
-- Automatización de decisiones en soporte al cliente: clasificación de la intención y la criticidad de una conversación o captura enviada por el usuario antes de derivarla a un agente.
-- Control de calidad en pipelines de datos: validación de estados JSON contra esquemas y preguntas de consistencia, con salida estructurada lista para consumo programático.
-- Serving de alta concurrencia: la configuración de vLLM indicada (hasta 128 secuencias en batch, KV cache en fp8, prefix caching y chunked prefill) está pensada para despliegues con muchas peticiones cortas de clasificación.
+- Triage de incidentes en producción: el modelo recibe el estado del incidente (latencia, errores 504) y devuelve severidad, equipo responsable y decisión de rollback con confianza, tal como muestra el ejemplo de la model card; encaja por su salida tipada y calibrada en un solo forward.
+- Enrutamiento de tickets de soporte: clasificación de cada ticket en categorías predefinidas (SRE, facturación, pagos) con puntuación de confianza para priorizar la revisión humana cuando la confianza sea baja.
+- Verificación documental con imagen: evaluación de recibos o facturas con preguntas booleanas (legibilidad, importe superior a un umbral) usando la torre de visión preservada en BF16.
+- Moderación y cumplimiento: preguntas booleanas y de elección sobre contenido para decidir si requiere revisión, con distribución de probabilidad en lugar de texto libre.
+- Automatización de aprobaciones: evaluación de solicitudes estructuradas en JSON contra criterios definidos, devolviendo decisión y confianza para integrarse en flujos de aprobación.
+- Enrutamiento de agentes: selección de la siguiente acción o herramienta entre un conjunto de opciones tipadas, usando la confianza para escalar a un humano o a un modelo generativo cuando sea ambigua.
+- Extracción de señales en pipelines de datos: clasificación por lotes de estados JSON con preguntas tipadas, aprovechando el modo de servicio con prefix caching y chunked prefill de vLLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente afirma "cero pérdida" frente al checkpoint base en suites de texto, estado JSON y multimodal, sin cifras, sin tamaño de las suites y sin comparación con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara cero pérdida de precisión frente al checkpoint base en las suites de texto, JSON y multimodal, pero no se aportan cifras concretas (MMLU, HumanEval, GSM8K u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con pesos W4A16 sobre un checkpoint de ~19,5 GB en el repo y 3.029 millones de parámetros reportados en safetensors, el peso en VRAM dependerá de la configuración exacta y de los componentes preservados en BF16 (visión, joint head, convoluciones lineales).
-- GPU recomendadas: no especificadas por el autor; la configuración de vLLM asume GPU con suficiente memoria para `--gpu-memory-utilization 0.90` y KV cache en fp8. Para el modelo base de 9B en BF16 serían necesarias GPUs de 24 GB o más (RTX 4090, L40S, A100, H100), pero esta cifra no está confirmada para la variante cuantizada.
-- ¿Cabe en GPU de consumo? No confirmado en la información disponible.
-- Opciones de despliegue: vLLM (requiere versión > v0.31.0 o imagen `vllm/vllm-openai:nightly`), con `--trust-remote-code --dtype bfloat16`. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La arquitectura de decisión en un solo forward pass sugiere menor latencia que la generación autorregresiva, pero no se aportan medidas.
+- VRAM estimada para inferencia: el repositorio ocupa 19,5 GB; con pesos W4A16 y vision tower, joint head y convoluciones lineales en BF16, se recomienda al menos 24 GB de VRAM para el checkpoint y la caché KV.
+- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) es el mínimo razonable para el checkpoint completo con contexto moderado.
+- Cabe en GPU consumer: sí, en RTX 4090 y GPUs con 24 GB o más, con contexto reducido; para 32k de contexto conviene una GPU profesional.
+- Opciones de despliegue: vLLM (versión > 0.31.0 o imagen nightly vllm/vllm-openai:nightly) con --trust-remote-code, --kv-cache-dtype fp8, --enable-prefix-caching y --enable-chunked-prefill; también carga directa con transformers y el módulo joint_schema_model. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; la arquitectura de un solo forward sugiere menor latencia que la generación autorregresiva, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Clef-W4A16-AutoRound-GPTQ (esta ficha) | 3.029 M reportados en safetensors; base descrito como 9B | 32k | Decisión multimodal tipada, sin generación | Apache 2.0 | Hugging Face, serving vía vLLM nightly |
-| Cloudflare/Clef (base) | 9B | no disponible | Decisión multimodal tipada | Apache 2.0 | Hugging Face |
-| Vishva007/clef-W4A16-AutoRound | no disponible | no disponible | Variante cuantizada equivalente | Apache 2.0 | Hugging Face |
+| Clef-W4A16-AutoRound-GPTQ (este) | 3.030 M según safetensors; base descrito como 9B | 32k | Decisión multimodal tipada en un forward | Apache 2.0 | Hugging Face, vLLM |
+| Cloudflare/clef (base) | Descrito como 9B | no disponible | Decisión multimodal tipada en un forward | Apache 2.0 | Hugging Face |
+| LLM generativos multimodales de ~7-9B (p. ej. Qwen2.5-VL, Llama 3.2 Vision) | ~7-11B | 32k-128k | Generación autorregresiva y chat | Licencias variables | Hugging Face, vLLM, Ollama |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas de la misma categoría (modelos de decisión tipada) en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+La comparación directa con alternativas de la misma categoría (modelos de decisión tipada) no está disponible en la información proporcionada. Frente a LLM generativos del mismo rango, la diferencia clave es la salida tipada con confianza calibrada y la ausencia de generación autorregresiva.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni de generación de texto libre: solo responde a esquemas de preguntas tipadas predefinidas.
-- Requiere código personalizado (`joint_schema_model.py`) y `--trust-remote-code` en vLLM; esto implica revisar el código antes de desplegarlo en producción.
-- Dependencia de una versión muy concreta de vLLM (> v0.31.0 o build nightly), lo que complica la reproducibilidad y el mantenimiento.
-- La afirmación de "cero pérdida" tras la cuantización no está respaldada con métricas públicas ni con la metodología de evaluación.
-- Discrepancia entre el tamaño reportado en safetensors (3.029 millones de parámetros) y la descripción del modelo base como 9B; conviene verificar qué componentes están incluidos en el recuento antes de dimensionar el hardware.
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento adecuado en castellano sin evaluación propia.
-- Riesgo de calibración deficiente en dominios alejados de los datos de post-entrenamiento: las confidencias devueltas deben validarse con datos propios antes de usarlas como umbral automático.
-- Sesgos del modelo base no documentados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el código personalizado deben auditarse por separado.
-- El modelo tiene muy poca tracción (149 descargas, 1 like) y no procede del desarrollador original, sino de un tercero; no hay garantía de mantenimiento.
+- El modelo no es un LLM de chat: no genera texto libre ni mantiene conversaciones multi-turno; su uso previsto es la evaluación de esquemas tipados.
+- Requiere código personalizado (joint_schema_model) y --trust-remote-code en vLLM; no es un checkpoint estándar de transformers.
+- La cuantización W4A16 puede introducir deriva en capas no preservadas; el autor solo declara cero pérdida en las suites evaluadas, sin cifras públicas.
+- Idiomas soportados no declarados; el rendimiento multilingüe es incierto.
+- Riesgo de alucinación en las confidencias: no se documenta calibración fuera de los conjuntos de prueba del autor.
+- La discrepancia entre los 3.030 M de safetensors y los 9B descritos en la model card debe verificarse antes de dimensionar el despliegue.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Cloudflare/clef y de Qwen3.5.
+- El repositorio tiene 97 descargas y 2 likes, con poca validación comunitaria; no se han publicado benchmarks independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Vishva007/clef-W4A16-AutoRound-GPTQ
-- Variante AutoRound sin sufijo GPTQ: https://huggingface.co/Vishva007/clef-W4A16-AutoRound
-- Modelo base: https://huggingface.co/Cloudflare/Clef
-- Resultados de búsqueda web: https://huggingface.co/Vishva007/clef-W4A16-AutoRound y https://huggingface.co/Vishva007/clef-W4A16-AutoRound-GPTQ
+- Hugging Face: https://huggingface.co/Vishva007/clef-W4A16-AutoRound-GPTQ
+- Modelo base: https://huggingface.co/Cloudflare/clef
+- Repositorio alternativo citado en la model card: https://huggingface.co/OpenTensorLab/clef-W4A16-AutoRound
+- SDK de cliente: https://pypi.org/project/typesafe_sdk/
+- vLLM: https://github.com/vllm-project/vllm
+- Intel AutoRound: https://github.com/intel/auto-round

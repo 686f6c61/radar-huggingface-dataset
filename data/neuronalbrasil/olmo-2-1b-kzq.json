@@ -37,16 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Olmo | Ai2 platform documentation",
-      "url": "https://docs.allenai.org/models/olmo/index.html",
-      "snippet": "Learn about Olmo — Ai2’s fully open language model framework with open weights, training data, and code for reproducible research."
-    },
-    {
-      "title": "Olmo from Ai2 - AllenAI",
-      "url": "https://allenai.org/olmo",
-      "snippet": "A complete model flow To truly advance open AI development and research, the entire model flow – not just its endpoint – should be accessible and customizable. The model flow is the full lifecycle of an LM, starting with the data. Olmo 3 Model Flow Pretraining Midtraining Long context Olmo 3 Base Instruct SFT Instruct DPO Instruct RL Olmo 3 Instruct Thinking SFT Thinking DPO Thinking RL ..."
-    }
-  ]
+  "sources": []
 }

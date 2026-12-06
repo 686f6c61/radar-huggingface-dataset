@@ -2,102 +2,94 @@
 
 ## Resumen
 
-c41n3/open_llama_3b_v2-Q8_0-GGUF es una conversion al formato GGUF del modelo base openlm-research/open_llama_3b_v2, generada con llama.cpp a traves del espacio gguf-my-repo de ggml.ai. No se trata de un entrenamiento nuevo ni de un ajuste fino: es el mismo checkpoint de 3.426.473.600 parametros (3,43 B), cuantizado a 8 bits con el esquema Q8_0 y empaquetado en un unico fichero de 3,6 GB.
+Este repositorio contiene una cuantizacion en formato GGUF, concreta­mente en Q8_0, del modelo OpenLLaMA 3B v2 desarrollado originalmente por OpenLM Research. Se trata de una conversion automatica realizada con la herramienta GGUF-my-repo de ggml.ai y publicada por el usuario c41n3, cuyo unico proposito es facilitar la ejecucion del modelo original mediante llama.cpp y otras herramientas compatibles con GGUF, sin necesidad de convertir los pesos manualmente.
 
-El modelo original, OpenLLaMA 3B v2, lo desarrolla openlm-research como reproduccion abierta y con licencia permisiva de la arquitectura LLaMA de Meta AI. Es un transformer autoregresivo decoder-only entrenado sobre 1 billon de tokens con una mezcla de datos abiertos (Falcon refined-web, StarCoder data y RedPajama-Data-1T), con la misma arquitectura, longitud de contexto y esquema de optimizacion descritos en el paper de LLaMA.
+OpenLLaMA 3B v2 es un transformer decoder-only de 3.426.473.600 parametros, entrenado sobre una mezcla de RefinedWeb, Starcoderdata y RedPajama-Data-1T, y publicado bajo licencia Apache 2.0. La version v2 corrige problemas de la primera iteracion y emplea un tokenizador compatible con Llama. El contexto nativo del modelo original es de 2048 tokens, tal y como refleja el ejemplo de uso del servidor incluido en la model card.
 
-Su relevancia actual es practica: al estar bajo licencia Apache 2.0 y ocupar poco mas de 3,6 GB, es un candidato util para inferencia local en hardware modesto, para docencia, para experimentacion con tecnicas de cuantizacion y como punto de partida para ajustes finos. Conviene tener presente que es un modelo de mediados de 2023, sin alineacion por instrucciones y con un contexto de solo 2048 tokens, por lo que no compite con los modelos de 3B actuales en tareas de razonamiento o conversacion.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 3B en hardware modesto con cuantizacion de 8 bits, manteniendo una calidad cercana al modelo en precision completa. No obstante, conviene tener presente que se trata de un modelo base de 2023, sin ajuste por instrucciones ni alineamiento, por lo que su utilidad practica en produccion es limitada frente a alternativas mas recientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only autoregresivo, variante LLaMA (RMSNorm, SwiGLU, embeddings rotatorios) |
-| Parametros totales | 3.426.473.600 (3,43 B) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | Q8_0 en este repositorio; el modelo base admite el resto de esquemas de llama.cpp (Q4_K_M, Q5_K_M, etc.) |
-| Idiomas soportados | no disponibles (no declarados por el autor); el corpus de entrenamiento es mayoritariamente en ingles |
+| Arquitectura | Transformer decoder-only (estilo Llama) |
+| Parametros totales | 3.426.473.600 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens (segun ejemplo de la model card) |
+| Tipos de cuantizacion | Q8_0 (unica incluida en este repo) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico open_llama_3b_v2-q8_0.gguf); el modelo base se publica en PyTorch y JAX |
-| Modelo base | openlm-research/open_llama_3b_v2 |
-| Tamano del repositorio | 3,6 GB |
-| Autor de la conversion | c41n3 |
-| Fecha de creacion | 2026-10-04 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de LLaMA: transformer decoder-only con normalizacion RMSNorm previa a cada subcapa, activacion SwiGLU en la red feed-forward, embeddings posicionales rotatorios (RoPE) y ausencia de sesgos en las capas lineales. El tokenizador es de tipo SentencePiece, heredado de LLaMA, con un vocabulario de unas 32.000 entradas. El modelo es denso (no MoE) y no incorpora atencion lineal, decodificacion especulativa ni ninguna innovacion posterior a LLaMA 1.
+El modelo base OpenLLaMA 3B v2 es un transformer decoder-only con la arquitectura clasica de Llama, con atencion causal completa y sin mecanismos de atencion lineal ni capas SSM. Fue entrenado por OpenLM Research sobre una mezcla de tres datasets publicos: RefinedWeb (tiiuae), Starcoderdata (bigcode) y RedPajama-Data-1T (togethercomputer), tal y como declara la model card. No se especifica en la informacion disponible el numero exacto de tokens de entrenamiento ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones; el modelo es un modelo base, no un modelo instruct.
 
-El entrenamiento se realizo sobre 1 billon de tokens con una mezcla de tres corpus abiertos: tiiuae/falcon-refinedweb, bigcode/starcoderdata y togethercomputer/RedPajama-Data-1T, siguiendo los mismos pasos de entrenamiento, calendario de learning rate y optimizador que el paper original de LLaMA. Es un modelo preentrenado puro: no hay RLHF, DPO ni ajuste por instrucciones de ningun tipo, lo que condiciona por completo su comportamiento en produccion. Esta ficha concreta documenta unicamente un paso de conversion y cuantizacion con llama.cpp: los pesos se transformaron a GGUF y se cuantizaron a 8 bits con Q8_0, un esquema que en la practica resulta casi indistinguible del modelo en precision completa por su baja perdida de perplejidad.
+La innovacion tecnica de este repositorio concreto no reside en el modelo en si, sino en el proceso de cuantizacion: la conversion a GGUF Q8_0 realizada mediante el espacio GGUF-my-repo de ggml.ai, que produce un fichero de aproximadamente 3,6 GB (coherente con 8 bits por parametro mas metadatos). La cuantizacion Q8_0 mantiene los pesos en enteros de 8 bits con escala por bloque, lo que reduce el uso de memoria frente a FP16 (que requeriria unos 6,8 GB) con una perdida de calidad muy pequena.
 
 ## Capacidades
 
-- Generacion de texto por continuacion: el modelo completa secuencias a partir de un prompt, sin plantilla de chat ni turnos definidos.
-- Aprendizaje en contexto (few-shot): puede resolver tareas sencillas de clasificacion, extraccion o reformulacion si se le dan ejemplos en el propio prompt.
-- Generacion de codigo: parte del entrenamiento proviene de StarCoder data, por lo que maneja sintaxis y patrones comunes de lenguajes de programacion, con calidad limitada por el tamano del modelo.
-- Capacidades matematicas y de razonamiento: muy limitadas; no hay entrenamiento especifico ni modo de razonamiento extendido.
-- Multilinguismo: no declarado. El corpus es predominantemente ingles, por lo que el rendimiento en castellano es bajo y propenso a errores gramaticales.
+- Generacion de texto autoregresiva en modo completado, sin soporte nativo de instrucciones.
+- Razonamiento basico y respuesta a preguntas en formato few-shot, gracias a su entrenamiento sobre RefinedWeb y RedPajama.
+- Generacion de codigo, favorecida por la inclusion de Starcoderdata en el corpus de entrenamiento.
+- Capacidades matematicas limitadas, propias de un modelo base de 3B sin ajuste especifico.
+- Soporte multilingue: no disponible (la model card no declara idiomas; el corpus es mayoritariamente ingles).
 - Tool calling / function calling: no soportado de forma nativa.
-- Uso como agente o razonamiento multi-paso: no soportado; no hay alineacion ni formato estructurado de herramientas.
-- Vision, audio y otras modalidades: no soportadas (modelo exclusivamente de texto).
-- Modo thinking o cadena de pensamiento explicita: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no soportado de forma nativa.
+- Modo thinking: no disponible.
+- Vision y audio: no soportados.
 
 ## Casos de uso
 
-- Inferencia local sin conexion: el fichero GGUF de 3,6 GB se ejecuta con llama.cpp o llama-server en un portatil o en un equipo sin GPU dedicada, lo que lo hace util para entornos air-gapped donde no se puede llamar a una API externa.
-- Base para ajuste fino ligero: con licencia Apache 2.0 y 3,4 B de parametros, es un punto de partida barato para LoRA o QLoRA en una unica GPU consumer, por ejemplo para adaptar el modelo a un dominio tecnico concreto.
-- Prototipado de pipelines de generacion de texto: permite validar plantillas de prompt, estrategias de muestreo y flujos de postproceso antes de migrar a un modelo mayor, a un coste de computo minimo.
-- Autocompletado y asistencia de escritura offline: integrado en un editor mediante llama-server, puede sugerir continuaciones de texto o de codigo en local, con las limitaciones propias de un modelo sin instrucciones.
-- Docencia y experimentacion con cuantizacion: sirve para comparar en la practica el impacto de Q8_0 frente a otras cuantizaciones de llama.cpp, midiendo perplejidad y consumo de memoria en el mismo hardware.
-- Clasificacion y extraccion mediante few-shot: con prompts bien construidos en ingles, puede etiquetar textos cortos o extraer campos de documentos simples, siempre con verificacion posterior por su tendencia a la alucinacion.
-- Evaluacion de hardware y despliegue: util como carga de trabajo de referencia para medir throughput y latencia en CPU, GPUs de gama de entrada o aceleradores modestos.
-- Investigacion sobre reproducciones abiertas de LLaMA: permite reproducir experimentos de la familia OpenLLaMA sin depender de pesos con licencias restrictivas.
+- Prototipado local de pipelines de generacion de texto: permite validar integraciones con llama.cpp en un portatil o en una GPU de gama media antes de migrar a modelos mayores, gracias a su tamano de 3,6 GB en Q8_0.
+- Completado de codigo en entornos con recursos limitados: su entrenamiento con Starcoderdata le permite sugerir fragmentos de codigo en editores o scripts, siempre con supervision humana.
+- Experimentacion academica y docencia: util para ilustrar el comportamiento de un modelo base frente a uno ajustado por instrucciones, con una huella de memoria asequible.
+- Generacion de texto sintetico para pruebas: sirve para poblar entornos de test con texto plausible sin depender de APIs externas.
+- Evaluacion de herramientas GGUF y llama.cpp: al ser un fichero Q8_0 estable, resulta adecuado para medir throughput y latencia de distintas configuraciones de hardware.
+- Filtrado y clasificacion de texto mediante prompting few-shot: se puede emplear para etiquetar documentos en lotes pequenos cuando no se dispone de infraestructura para modelos mayores.
+- Base para fine-tuning ligero: al estar bajo Apache 2.0 y tener 3B parametros, es candidato para ajustes con LoRA en tareas de dominio especifico antes de cuantizar de nuevo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio del autor no incluye tabla de evaluaciones, y el repositorio original de OpenLLaMA menciona la publicacion de resultados de evaluacion y comparaciones con LLaMA, pero sin cifras concretas en la informacion recopilada. No se deben asumir valores de MMLU, HumanEval o GSM8K para este checkpoint.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 3,6 GB; sumando el cache KV a 2048 tokens de contexto y el overhead del runtime, la huella total se mantiene por debajo de unos 5 GB en FP16.
-- GPU consumer: cabe con holgura en tarjetas de 6 GB o mas (RTX 2060, RTX 3060, RTX 4060); en tarjetas de 4 GB puede requerir offload parcial de capas a CPU.
-- GPU de gama alta: A100, H100, RTX 4090 o L4 lo ejecutan sin ninguna restriccion de memoria, aunque el modelo es demasiado pequeno para aprovechar su capacidad de computo.
-- Inferencia en CPU: viable con llama.cpp, con un consumo de RAM en torno a los 4 GB; la velocidad de decodificacion dependera por completo del procesador y del numero de hilos.
-- Opciones de despliegue: llama.cpp (llama-cli y llama-server, tal como documenta el autor), Ollama importando el GGUF mediante un Modelfile, LM Studio, koboldcpp y text-generation-webui con backend de llama.cpp. vLLM y TGI tienen soporte de GGUF limitado o experimental y no son la via recomendada para este fichero.
-- Latencia y throughput: no disponible; el autor no publica mediciones. Al tratarse de un modelo de 3,4 B en Q8_0, es apto para inferencia interactiva en GPU consumer, pero no hay cifras verificables.
+- VRAM estimada para inferencia en Q8_0: aproximadamente 3,6-4,5 GB, incluyendo pesos y cache KV para contexto de 2048 tokens.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100; cualquier GPU con al menos 6 GB de VRAM puede ejecutarlo con holgura.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 6 GB o mas (GTX 1660 Super 6 GB, RTX 3050 8 GB, etc.). Tambien puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
+- Opciones de despliegue: llama.cpp (CLI y servidor), Ollama (mediante importacion del GGUF), y cualquier runtime compatible con GGUF (koboldcpp, llama-cpp-python). No es compatible directamente con vLLM ni TGI en su forma GGUF sin conversion previa a safetensors.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; dependera del hardware y de la longitud de contexto utilizada.
 
 ## Comparativa con modelos similares
 
-Los datos de los modelos alternativos corresponden a sus respectivas fichas publicas y se incluyen como referencia de categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Formato principal | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OpenLLaMA 3B v2 (este checkpoint en Q8_0) | 3,43 B | 2048 tokens | Apache 2.0 | GGUF | Modelo base sin alineacion; benchmarks no disponibles en esta ficha |
-| Llama 3.2 3B | 3,21 B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Generacion posterior, entrenado con muchos mas datos y alineado por instrucciones |
-| Qwen2.5 3B | 3,09 B | 32.768 tokens nativos | Apache 2.0 | safetensors, GGUF | Multilingue y alineado; licencia igual de permisiva |
-| Phi-2 | 2,7 B | 2048 tokens | MIT | safetensors, GGUF | Modelo base de Microsoft, sin ajuste por instrucciones |
+| OpenLLaMA 3B v2 (este repo, Q8_0) | 3,43B | 2048 | Apache 2.0 | GGUF | Modelo base, sin instrucciones |
+| OpenLLaMA 3B v2 (original) | 3,43B | 2048 | Apache 2.0 | Safetensors | Pesos en precision completa |
+| Llama 2 7B | 6,74B | 4096 | Llama 2 Community License | Safetensors, GGUF | Mayor tamano y contexto; licencia mas restrictiva |
+| TinyLlama 1.1B | 1,1B | 2048 | Apache 2.0 | Safetensors, GGUF | Menor y mas reciente, con version chat |
 
-No se incluyen cifras de rendimiento comparadas porque no hay datos de benchmarks disponibles en la informacion recopilada para este checkpoint.
+La comparativa se limita a datos estructurales; no se dispone de resultados de benchmarks comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineacion: no sigue instrucciones de forma fiable y no tiene plantilla de chat; usarlo como asistente conversacional produce resultados pobres.
-- Riesgo elevado de alucinacion: al no haber pasado por RLHF ni DPO, tiende a continuar el texto de forma plausible aunque sea factualmente incorrecto.
-- Contexto muy corto: 2048 tokens limitan las conversaciones multi-turno, el analisis de documentos largos y cualquier tarea de recuperacion aumentada extensa.
-- Idioma: no declara idiomas soportados y su corpus es mayoritariamente ingles; el rendimiento en castellano es bajo, con problemas de fluidez y terminologia.
-- Sesgos: entrenado sobre rastreos web (Falcon refined-web, RedPajama), hereda los sesgos sociales, culturales y de representacion presentes en esos datos.
-- Licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion sin restricciones adicionales; sin embargo, el autor de la conversion no ofrece ninguna garantia sobre el fichero GGUF.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni idiomas declarados; conviene verificar la integridad del fichero antes de usarlo en produccion.
-- Capacidades ausentes: sin tool calling, sin agentes, sin multimodalidad y sin modo de razonamiento extendido.
-- Idoneidad: para cualquier tarea de produccion actual es preferible un modelo de 3B mas reciente y alineado; este checkpoint encaja mejor en experimentacion, docencia y entornos con restricciones de red.
+- Es un modelo base sin ajuste por instrucciones: no sigue ordenes de forma fiable y puede requerir prompting few-shot para tareas concretas.
+- Riesgo elevado de alucinacion, especialmente en preguntas factuales, al no haber pasado por RLHF ni por tecnicas de mitigacion.
+- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Idiomas no declarados; el corpus de entrenamiento es mayoritariamente ingles, por lo que el rendimiento en castellano sera previsiblemente bajo.
+- Sesgos conocidos: no documentados en la model card, pero heredados de RefinedWeb, RedPajama y Starcoderdata, que contienen sesgos de genero, raza y dominio.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el usuario asume la responsabilidad sobre el contenido generado.
+- La cuantizacion Q8_0 introduce una degradacion minima pero no nula respecto a los pesos originales; para tareas sensibles conviene validar contra el modelo base.
+- Repositorio de terceros: la conversion la ha realizado el usuario c41n3, no OpenLM Research; la trazabilidad depende de la herramienta GGUF-my-repo.
+- No apto para produccion en tareas criticas sin evaluacion previa y sin capa de moderacion.
 
 ## Enlaces
 
-- Repositorio del checkpoint cuantizado: https://huggingface.co/c41n3/open_llama_3b_v2-Q8_0-GGUF
+- Repositorio Hugging Face: https://huggingface.co/c41n3/open_llama_3b_v2-Q8_0-GGUF
 - Modelo base: https://huggingface.co/openlm-research/open_llama_3b_v2
-- Repositorio oficial de OpenLLaMA: https://github.com/openlm-research/open_llama
-- Espacio gguf-my-repo utilizado para la conversion: https://huggingface.co/spaces/ggml-org/gguf-my-repo
-- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
-- Conversion alternativa a GGUF del mismo modelo base: https://huggingface.co/brayniac/OpenLlama-3B-v2-GGUF
-- Ficha descriptiva de open_llama_3b_v2 en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/openllama3bv2-openlm-research
-- Repositorio de referencia de la familia Llama (Meta): https://github.com/meta-llama/llama-models
+- Herramienta GGUF-my-repo: https://huggingface.co/spaces/ggml-org/gguf-my-repo
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Dataset RefinedWeb: https://huggingface.co/datasets/tiiuae/falcon-refinedweb
+- Dataset Starcoderdata: https://huggingface.co/datasets/bigcode/starcoderdata
+- Dataset RedPajama-Data-1T: https://huggingface.co/datasets/togethercomputer/RedPajama-Data-1T

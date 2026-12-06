@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 65,
+  "downloads_30d": 78,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Structuralism - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Structuralism",
-      "snippet": "Literary structuralism often follows the lead of Vladimir Propp, Algirdas Julien Greimas, and Claude Lévi-Strauss in seeking out basic …"
-    },
-    {
-      "title": "Structuralism - Literary Theory and Criticism",
-      "url": "https://literariness.org/2016/03/20/structuralism/",
-      "snippet": "Mar 20, 2016 · Structuralism which emerged as a trend in the 1950s challenged New Criticism and rejected Sartre ‘s existentialism …"
-    },
-    {
-      "title": "Structuralism in Literature: A Beginner’s Guide",
-      "url": "https://a2zliterature.com/structuralism-in-literature-a-beginners-guide/",
-      "snippet": "Jul 1, 2025 · Discover the fundamentals of structuralism in literature with this comprehensive beginner’s guide and how it shapes …"
-    },
-    {
-      "title": "Structuralism | The Poetry Foundation",
-      "url": "https://www.poetryfoundation.org/education/glossary/structuralism",
-      "snippet": "In literary theory, structuralism challenged the belief that a work of literature reflected a given reality; instead, a text was constituted of …"
-    },
-    {
-      "title": "Structuralism in Literature and the Science of Stories",
-      "url": "https://theliteraryscholar.com/structuralism-in-literature/",
-      "snippet": "Thus began the era of Structuralism in Literature, a movement that treated literature not as personal expression or historical artifact, …"
-    }
-  ]
+  "sources": []
 }

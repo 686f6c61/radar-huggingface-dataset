@@ -2,79 +2,84 @@
 
 ## Resumen
 
-`chatpig/cantonese-v1.1-dev` es un modelo publicado en Hugging Face por el usuario chatpig bajo licencia Apache 2.0. La etiqueta `qwen3_tts` indica que se trata de un modelo de texto a voz (TTS) derivado o construido sobre la familia Qwen3, orientado presumiblemente a la sintesis de voz en cantonés, como sugiere el nombre del repositorio. Es, por tanto, un modelo especializado en una tarea concreta (conversion de texto a audio) y no un modelo de lenguaje generativo de proposito general.
+cantonese-v1.1-dev es un modelo de síntesis de voz (text-to-speech) especializado en cantonés, publicado por el usuario chatpig en Hugging Face bajo licencia Apache 2.0. El modelo resuelve la generación de audio hablado en cantonés a partir de texto, un idioma con escasa representación en los sistemas TTS comerciales y abiertos, que suelen centrarse en mandarín o en inglés. Su relevancia radica en que incorpora dos mecanismos de control de la voz: instrucciones en lenguaje natural mediante el parámetro `--instruction` y clonación de voz, lo que permite adaptar el timbre y el estilo sin necesidad de altavoces predefinidos.
 
-La informacion publica disponible es extremadamente limitada: el repositorio no incluye pipeline declarado, no especifica idiomas soportados en los metadatos, no detalla arquitectura, tamano de parametros ni longitud de contexto, y la model card se reduce practicamente a la declaracion de licencia. El modelo registra cero descargas y cero likes en el momento de la consulta, y las fechas de creacion y actualizacion son ambas del 2 de noviembre de 2026, lo que sugiere una publicacion reciente y sin validacion comunitaria.
+La versión v1.1-dev sustituye el esquema anterior de hablantes codificados (`--speaker`) por un diseño de voz basado en instrucciones, además de añadir la funcionalidad de clonación. El repositorio ocupa 3,9 GB y los pesos en safetensors suman 1.928.677.440 parámetros (aproximadamente 1,93 mil millones), un tamaño coherente con arquitecturas TTS neuronales de tipo difusión o autoregresivas con decodificador vocacional.
 
-Por su naturaleza (TTS) y su enfoque en una variante linguistica minoritaria como el cantonés, resulta relevante para desarrolladores que necesiten sintesis de voz en esa lengua dentro de aplicaciones de accesibilidad, asistentes conversacionales o doblaje, pero debe tratarse con cautela dado que no hay documentacion tecnica, benchmarks ni ejemplos de uso publicados.
+La información pública disponible es muy limitada: la model card es prácticamente un titular y no detalla arquitectura, datos de entrenamiento ni evaluación. Esta ficha recoge lo verificable y marca explícitamente como no disponible todo lo que el autor no ha publicado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (la etiqueta `qwen3_tts` sugiere una base Qwen3 adaptada a texto a voz) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de text-to-speech; no se especifica la familia) |
+| Parámetros totales | 1.928.677.440 (≈1,93 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en metadatos; por el nombre del repositorio, cabe esperar cantonés |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | cantonés (según el nombre y los tags del repositorio); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. La etiqueta `qwen3_tts` apunta a que el modelo parte de la familia Qwen3 y anade o adapta un cabezal de sintesis de voz, pero no se detalla si se trata de un modelo autoregresivo de audio, de un modelo de difusion para generacion de mel-espectrogramas, de un vocoder acoplado o de una arquitectura hibrida.
+No se ha publicado información sobre la arquitectura interna del modelo. El pipeline declarado es text-to-speech y los pesos están en safetensors con 1.928.677.440 parámetros, pero la model card no especifica si se trata de un transformer autoregresivo, un modelo de difusión, un modelo híbrido con vocoder acoplado o una variante de flow matching. Tampoco se detalla la composición del dataset, el número de horas de audio en cantonés empleadas, ni si hubo etapas de ajuste fino con preferencias humanas (RLHF/DPO).
 
-Tampoco hay datos sobre el corpus de entrenamiento: numero de horas de audio, composicion del dataset, hablantes incluidos, calidad de las grabaciones ni si se aplicaron tecnicas de alineamiento, RLHF o ajuste fino supervisado. La ausencia de esta informacion impide evaluar la calidad, la cobertura de tonos del cantonés o la robustez frente a code-switching con mandarin o ingles.
+La única información técnica funcional que aporta la model card es la relativa al control de la voz: la versión 1.1-dev abandona el esquema de hablantes fijos (`--speaker`) y pasa a un diseño de voz guiado por instrucciones (`--instruction`), al que se suma una función de clonación de voz. Estos dos mecanismos sugieren un condicionamiento adicional sobre el modelo (probablemente mediante embeddings de estilo o de referencia de audio), pero el autor no documenta cómo se implementan ni qué datos se usaron para entrenarlos.
 
 ## Capacidades
 
-- Sintesis de texto a voz: la etiqueta de pipeline `qwen3_tts` y el nombre del repositorio indican que el modelo convierte texto en audio, presumiblemente en cantonés.
-- Cobertura linguistica: no confirmada documentalmente; el nombre sugiere cantonés, pero no se especifica si soporta otros idiomas o variantes del chino.
-- Generacion de texto, razonamiento, codigo o matematicas: no disponible ni esperable en un modelo TTS.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Vision o audio de entrada: no disponible.
-- Modo thinking: no disponible.
-- Control de prosodia, emocion o hablante: no documentado.
+- Síntesis de voz en cantonés a partir de texto (pipeline text-to-speech).
+- Diseño de voz mediante instrucciones en lenguaje natural con el parámetro `--instruction`, en lugar de seleccionar hablantes predefinidos.
+- Clonación de voz: permite generar habla imitando el timbre de una muestra de referencia.
+- Control de estilo y características de la voz a través de las instrucciones, según la descripción del autor.
+- No se documenta soporte de tool calling, razonamiento multi-paso, visión, audio de entrada distinto de la clonación ni capacidades multilingües más allá del cantonés.
+- No se documenta modo de razonamiento (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Accesibilidad para lectores de pantalla en cantonés: el modelo podria integrarse en aplicaciones que lean contenido web o documentos en voz alta para usuarios cantoneses, siempre que se valide previamente la inteligibilidad y la correccion tonal con hablantes nativos.
-- Asistentes de voz para atención al cliente: en un centro de contacto dirigido a Hong Kong o Guangdong, el modelo podria generar respuestas habladas a partir de texto dinamico, aunque la falta de datos sobre latencia y calidad hace necesario un piloto controlado.
-- Doblaje y locucion automatizada: para productoras que necesiten generar pistas de voz en cantonés a partir de guiones, el modelo podria emplearse como primer paso de un pipeline de postproduccion, con revision humana posterior.
-- Audiolibros y contenido educativo: conversion de material didactico escrito en cantonés a audio para plataformas de aprendizaje de idiomas o para estudiantes con dificultades de lectura.
-- Sistemas de navegacion y avisos hablados: generacion de instrucciones de voz en cantonés para aplicaciones de transporte o domotica, previa verificacion de la pronunciacion de toponimos y numeros.
-- Prototipado de interfaces conversacionales: investigadores que trabajen en dialectologia o en tecnologias del habla para variedades del chino podrian usar el modelo como base para experimentos de sintesis, dado que la licencia Apache 2.0 permite modificacion y redistribucion.
-- Generacion de contenido para redes sociales o podcasting: creacion de voces en off en cantonés para videos cortos, asumiendo la necesidad de revisar la naturalidad y la entonacion.
+- Doblaje y localización de contenido al cantonés: el modelo puede generar pistas de voz para vídeos, cursos o audiolibros dirigidos a audiencias de Hong Kong y Guangdong, un mercado poco cubierto por los TTS convencionales centrados en mandarín.
+- Asistentes de voz para atención al cliente en cantonés: integrado en un pipeline de ASR + LLM + TTS, permite responder por voz a usuarios que hablan cantonés, con la clonación de voz para mantener una identidad de marca consistente.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de textos en cantonés con una voz ajustable mediante instrucciones (tono, velocidad percibida, estilo), adaptándose a preferencias individuales.
+- Generación de voces para personajes en videojuegos y animación: el diseño de voz por instrucciones permite crear variantes de timbre y estilo sin entrenar un modelo por personaje, y la clonación facilita replicar una voz actoral concreta.
+- Prototipado rápido de interfaces de voz: desarrolladores que necesitan validar un producto conversacional en cantonés pueden usar el modelo para generar muestras de audio sin contratar locutores.
+- Investigación en TTS de lenguas de bajos recursos: el modelo sirve como base para experimentos de ajuste fino, evaluación de naturalidad o comparación de técnicas de clonación en cantonés, gracias a su licencia Apache 2.0 y a sus pesos abiertos en safetensors.
+- Contenido educativo y divulgativo: generación de material audio en cantonés para escuelas o plataformas de aprendizaje de la lengua, con voces clonadas de profesores autorizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de naturalidad (MOS), inteligibilidad (WER/CER), similitud de hablante en clonación ni comparaciones objetivas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; sin datos de tamano no puede confirmarse si cabe en tarjetas como RTX 3060, RTX 4090 o similares.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni frameworks TTS especificos (por ejemplo, Coqui, ESPnet o similares).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 1,93 mil millones de parámetros, en precisión completa (fp32) los pesos ocuparían unos 7,7 GB; en fp16/bf16, unos 3,9 GB; en int8, unos 1,9 GB. Estas cifras son estimaciones a partir del recuento de parámetros, no datos publicados por el autor.
+- GPU recomendadas: no disponible. Por tamaño, una GPU con 8-16 GB de VRAM debería ser suficiente para inferencia en fp16, pero el autor no especifica requisitos ni GPU validadas.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 en adelante) en fp16, aunque no está confirmado por el autor.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con frameworks TTS concretos. El uso de los parámetros `--instruction` y `--speaker` sugiere una interfaz de línea de comandos propia, pero no se detalla.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de sintesis de voz en cantonés con los que establecer una comparacion de parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Parámetros | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| chatpig/cantonese-v1.1-dev | TTS | ≈1,93 mil M | Cantonés | Apache 2.0 | Hugging Face |
+| Modelos TTS multilingües abiertos (p. ej. familia XTTS) | TTS | no disponible en esta ficha | Multilingüe | varía según modelo | Hugging Face |
+| Modelos TTS comerciales en la nube | TTS | no disponible | Cantonés limitado o ausente | propietaria | API de pago |
+
+No se dispone de datos de rendimiento del modelo ni de comparaciones publicadas por el autor, por lo que la comparativa se limita a parámetros, licencia y disponibilidad. No se han identificado en la información proporcionada alternativas abiertas específicas para cantonés con las que contrastar métricas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay model card descriptiva, ni ficha de arquitectura, ni ejemplos de inferencia, lo que impide reproducir el modelo con garantias.
-- Estado de validacion nulo: cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso comunitario ni de revision por terceros.
-- Riesgo de calidad desconocida: sin benchmarks ni muestras de audio publicadas, no puede evaluarse la inteligibilidad, la naturalidad ni la correccion de los tonos del cantonés.
-- Sesgos potenciales: al desconocerse el corpus de entrenamiento, no puede descartarse un sesgo de hablante, de genero, de edad o de variante dialectal dentro del propio cantonés.
-- Riesgo de alucinacion acustica: en modelos TTS, la falta de datos de entrenamiento representativos puede producir pronunciaciones erroneas, omisiones o artefactos en palabras poco frecuentes.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad sobre el uso del modelo; conviene verificar que los datos de entrenamiento no impongan restricciones adicionales no declaradas.
-- Caveat para produccion: no se recomienda su despliegue en entornos productivos sin una evaluacion previa con hablantes nativos y sin auditoria del origen de los datos de entrenamiento.
-- Idiomas: no se confirma oficialmente el soporte de cantonés ni de otras lenguas; el nombre del repositorio es la unica indicacion.
+- Información técnica muy escasa: la model card no documenta arquitectura, datos de entrenamiento, evaluación ni requisitos, lo que dificulta valorar su calidad antes de desplegarlo.
+- Riesgo de alucinación acústica: como todo modelo generativo de audio, puede producir pronunciaciones incorrectas, artefactos o entonaciones inconsistentes, especialmente con texto fuera de dominio o con caracteres poco frecuentes.
+- Sesgos desconocidos: al no publicarse la composición del dataset, no se puede evaluar el sesgo de género, edad, acento o registro de las voces generadas.
+- Limitación idiomática: el modelo está orientado al cantonés; no se documenta soporte de mandarín, inglés ni otras lenguas, y mezclar idiomas en la entrada puede degradar la salida.
+- Clonación de voz: la funcionalidad de clonación conlleva riesgos de suplantación y uso indebido; es responsabilidad del usuario obtener consentimiento y cumplir la normativa aplicable (por ejemplo, el Reglamento de IA de la UE en materia de transparencia).
+- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar los avisos de copyright y licencia; el autor no impone restricciones adicionales conocidas.
+- Estado "dev": la etiqueta v1.1-dev indica una versión en desarrollo, con posible inestabilidad de la API (`--instruction`) y cambios entre versiones.
+- Adopción muy baja: 84 descargas y 2 likes en el momento de la consulta, lo que reduce la probabilidad de encontrar soporte comunitario o casos de uso validados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/chatpig/cantonese-v1.1-dev
+- Modelo en Hugging Face: https://huggingface.co/chatpig/cantonese-v1.1-dev
+- DOI asociado: https://doi.org/10.57967/hf/11365

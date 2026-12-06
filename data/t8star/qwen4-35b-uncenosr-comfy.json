@@ -5,7 +5,7 @@
   "author": "t8star",
   "url": "https://huggingface.co/t8star/Qwen4-35B-Uncenosr-Comfy",
   "created_at": "2026-12-05T12:39:13.000Z",
-  "updated_at": "2026-12-05T12:43:37.000Z",
+  "updated_at": "2026-12-05T14:10:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 738,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "t8star/Qwen4-35B-Uncensor-Comfy",
+  "renamed_at": "2026-12-06T12:00:09.335Z",
   "benchmarks": [],
   "sources": []
 }

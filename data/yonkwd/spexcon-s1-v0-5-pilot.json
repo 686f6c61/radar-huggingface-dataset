@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "menacing-aura/Spexcon-S1-v0.5-Pilot",
+  "renamed_at": "2026-12-06T05:54:31.113Z",
   "benchmarks": [],
   "sources": [
     {

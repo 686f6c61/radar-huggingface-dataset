@@ -2,64 +2,69 @@
 
 ## Resumen
 
-El modelo `quorumbio/biomedical-ner-gene-chemical-disease-species` es un sistema de reconocimiento de entidades nombradas (NER) biomédicas desarrollado por quorumbio. Se trata de un fine-tuning de `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` (arquitectura BERT-base) que etiqueta seis tipos de entidad en una sola pasada: gen/proteína, compuesto químico, enfermedad (incluyendo rasgos fenotípicos según BioRED), especie, variante de secuencia y línea celular. Con 108,9 millones de parámetros, es un modelo encoder-only pensado para extracción de información sobre literatura científica en inglés.
+El modelo `quorumbio/biomedical-ner-gene-chemical-disease-species` es un sistema de reconocimiento de entidades nombradas (NER) biomédicas desarrollado por quorumbio. Se trata de un fine-tuning del checkpoint `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` (108,9 millones de parámetros) que etiqueta en una sola pasada seis tipos de entidad en texto biomédico en inglés: gen (genes y productos génicos), químico, enfermedad (incluyendo rasgos fenotípicos según BioRED), especie, variante (variantes de secuencia) y línea celular.
 
-Su relevancia radica en la unificación de seis tipos de entidad que normalmente requieren modelos separados por corpus. El autor aborda el problema de las anotaciones parciales (cada corpus etiqueta solo un subconjunto de tipos) mediante una función de pérdida de etiqueta parcial (partial-label loss), en lugar de tratar cada `O` como "no entidad" absoluto. El resultado es un tagger estándar de token-classification compatible con la pipeline de `transformers`, con pesos en safetensors y exportaciones ONNX (fp32 e int8) que permiten inferencia en navegador vía transformers.js.
+El modelo resuelve un problema clásico en la extracción de información biomédica: los corpus públicos anotan subconjuntos distintos de tipos de entidad, de modo que un etiquetador convencional aprende sesgos espurios (por ejemplo, que un gen en una frase de BC5CDR "no es entidad" porque ese corpus no anota genes). Para evitarlo, el autor entrena con una función de pérdida de etiqueta parcial que trata las etiquetas O de cada corpus como "ninguno de los tipos de este corpus", agregando la probabilidad de O y de las etiquetas de tipos no anotados.
 
-La licencia Apache-2.0 y el reducido tamaño del modelo lo hacen adecuado para despliegues en CPU y entornos con recursos limitados, así como para integrarse en pipelines de minería de literatura biomédica a escala.
+Es relevante porque unifica seis tipos de entidad en un único modelo Apache-2.0 de tamaño contenido (109 MB en int8), con exportación ONNX y ejecución en navegador mediante transformers.js, lo que facilita su integración en pipelines de minería de literatura científica y en aplicaciones web sin backend GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT-base (encoder-only, transformer bidireccional) |
+| Arquitectura | Transformer encoder BERT (BiomedBERT-base) para token classification |
 | Parametros totales | 108.901.645 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (BERT-base, típicamente 512 tokens; no confirmado en la información) |
-| Tipos de cuantizacion | ONNX fp32 y ONNX dynamic int8 (int8 ejecutable en navegador con transformers.js) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (derivada del backbone BiomedBERT-base; el autor no la declara explícitamente) |
+| Tipos de cuantizacion | fp32 (safetensors y ONNX), int8 dinámica (ONNX) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors, ONNX (fp32 435,9 MB; int8 109,7 MB) |
+| Etiquetas de salida | 13 (O y B-/I- para cada uno de los 6 tipos) |
+| Modelo base | microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext |
+| Tamano del repo | 1,0 GB |
+| Pipeline | token-classification |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BiomedBERT-base-uncased-abstract-fulltext, un BERT-base preentrenado sobre abstracts y texto completo de PubMed. Sobre esa base se realiza un fine-tuning de token-classification con 13 etiquetas: `O` más `B-`/`I-` para cada uno de los seis tipos (Gene, Chemical, Disease, Species, Variant, CellLine). La innovación técnica destacable es el uso de una pérdida de etiqueta parcial: en los corpus que no anotan un tipo concreto, una palabra etiquetada como `O` se interpreta como "ninguna de las entidades de este corpus", sumando la probabilidad de `O` y de todas las etiquetas de los tipos no anotados por ese corpus. Las palabras con etiqueta real deben recibir exactamente esa etiqueta.
+La arquitectura es un encoder BERT base (BiomedBERT, preentrenado sobre abstracts y texto completo de PubMed) con una cabeza de clasificación de tokens que emite 13 etiquetas: O más B-/I- para gen, químico, enfermedad, especie, variante y línea celular. El fine-tuning se realizó sobre cuatro corpus públicos: BC5CDR (químico y enfermedad), NCBI-disease (enfermedad), NLM-Gene (gen) y BioRED (los seis tipos). El checkpoint liberado corresponde a la época 5, seleccionada por validación.
 
-El entrenamiento combina cuatro corpus públicos: BC5CDR (Chemical, Disease), NCBI-disease (Disease), NLM-Gene (Gene) y BioRED (los seis tipos). El autor compara esta pérdida parcial con el objetivo plano (todo `O` es `O`) con los mismos datos y ajustes: la selección se hizo sobre validación (F1 medio de entidad: 0,894 con pérdida parcial frente a 0,869 con objetivo plano). La diferencia principal aparece en BioRED, el único corpus con los seis tipos, donde el objetivo plano pierde sobre todo recall. El checkpoint liberado corresponde a la época 5.
+La innovación técnica destacable es la función de pérdida de etiqueta parcial: una palabra etiquetada como O en un corpus solo significa "ninguno de los tipos de ese corpus", por lo que la pérdida suma la probabilidad de O y de todas las etiquetas de tipos que ese corpus no anota, mientras que las palabras con etiqueta real deben recibir exactamente esa etiqueta. El autor compara este objetivo con el objetivo plano (todo O es O) con los mismos datos y ajustes: la selección en validación dio F1 medio de 0,894 (etiqueta parcial) frente a 0,869 (plano). En test, el objetivo plano perdió sobre todo recall en BioRED (F1 0,799 frente a 0,898) y fue algo mejor en NCBI-disease (0,883 frente a 0,867), dato que el autor reporta explícitamente.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas biomédicas en una sola pasada para seis tipos: Gene (genes y productos génicos), Chemical, Disease (incluye rasgos fenotípicos), Species, Variant (variantes de secuencia) y CellLine.
-- Etiquetado a nivel de token con esquema BIO y agregación de entidades mediante `aggregation_strategy="simple"` en la pipeline de `transformers`.
-- Procesamiento de texto biomédico en inglés (abstracts y literatura científica).
-- Inferencia en navegador mediante transformers.js con el modelo ONNX int8.
-- Exportación ONNX con entradas `input_ids`, `attention_mask`, `token_type_ids` y salida `logits`.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo discriminativo de clasificación de tokens.
+- Reconocimiento de entidades biomédicas de seis tipos en una sola pasada: gen/producto génico, químico, enfermedad (incluye rasgos fenotípicos), especie, variante de secuencia y línea celular.
+- Etiquetado a nivel de token con agregación de spans (estrategia simple del pipeline de transformers).
+- Ejecución en navegador con transformers.js mediante el modelo ONNX int8.
+- Inferencia en CPU viable gracias al tamaño contenido y a la cuantización int8.
+- Procesamiento de abstracts y frases biomédicas en inglés con tokenización por palabras y división en frases.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un modelo discriminativo de etiquetado, no generativo.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Minería de literatura biomédica a escala: procesar abstracts de PubMed para extraer genes, enfermedades, fármacos y especies en una sola pasada, alimentando bases de datos de conocimiento o índices de búsqueda semántica. El tamaño reducido del modelo (109 M parámetros, ONNX int8 de 109,7 MB) permite procesar grandes volúmenes en CPU.
-- Construcción de grafos de conocimiento biomédicos: extraer menciones de entidades y sus tipos para posteriormente resolver relaciones (gen-enfermedad, fármaco-diana) en pipelines de extracción de información.
-- Anotación asistida de corpus: preetiquetar textos biomédicos para que anotadores humanos revisen y corrijan, reduciendo el coste de creación de datasets NER con seis tipos de entidad.
-- Vigilancia farmacovigilante: detectar menciones de fármacos (Chemical) y eventos adversos o enfermedades (Disease) en informes y literatura para sistemas de señalización temprana.
-- Enriquecimiento de bases de datos de variantes: identificar Variant, Gene y CellLine en publicaciones para vincular variantes de secuencia con genes y líneas celulares en repositorios como ClinVar o COSMIC.
-- Búsqueda biomédica en navegador: desplegar el modelo ONNX int8 con transformers.js en una aplicación web para resaltar entidades en tiempo real mientras el usuario lee un artículo, sin backend ni GPU.
-- Normalización de entidades en pipelines clínicos: como primer paso de un sistema que detecta menciones de enfermedades y especies (por ejemplo, modelos animales en estudios preclínicos) antes de mapearlas a ontologías como MeSH o MONDO.
+- Minería de literatura científica: procesar abstracts de PubMed para extraer genes, químicos, enfermedades, especies, variantes y líneas celulares, y construir índices de entidades para búsqueda semántica o grafos de conocimiento.
+- Curaduría de bases de datos biomédicas: preetiquetar menciones de entidades en textos para que revisores humanos validen, reduciendo el coste de anotación manual en pipelines de biocuración.
+- Extracción de relaciones aguas abajo: usar los spans de entidad como entrada para modelos de relación (por ejemplo, gen-enfermedad o químico-enfermedad) en tareas de farmacogenómica y descubrimiento de dianas.
+- Procesamiento en el navegador: integrar el modelo ONNX int8 con transformers.js en una aplicación web de anotación de textos biomédicos sin enviar datos a un servidor, útil por privacidad y por coste cero de GPU.
+- Enriquecimiento de historiales clínicos o notas de laboratorio en inglés: detectar enfermedades, químicos y variantes en texto libre para poblar sistemas de codificación o alertas.
+- Filtrado y clasificación de documentos: etiquetar grandes volúmenes de artículos para priorizar los que mencionan variantes o líneas celulares concretas antes de un análisis más costoso.
+- Preprocesamiento en pipelines de NLP biomédico: normalización y enlace de entidades (entity linking) a ontologías como MeSH, NCBI Gene o HGNC usando los spans detectados como paso previo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados), F1 de entidad con seqeval, tokenización propia por palabras y solo los tipos anotados por cada corpus; el propio autor advierte que no son comparables con cifras publicadas.
+Resultados declarados por el autor en el model-index y en la model card. La métrica es F1 de entidad (seqeval, span y tipo exactos) sobre palabras de un tokenizador regex simple, entrada dividida en frases, a través del pipeline de transformers con `aggregation_strategy="simple"`. Cada conjunto de test se puntúa solo con los tipos que anota su corpus y se evaluó una vez tras elegir el checkpoint en validación. Los valores no son comparables con cifras publicadas de otros trabajos según el propio autor.
 
-| Test set | Tipos evaluados | Precisión | Recall | F1 | Intervalo F1 95 % |
-|---|---|---|---|---|---|
-| BC5CDR (500 abstracts) | Chemical, Disease | 0,872 | 0,905 | 0,888 | 0,879–0,898 |
-| NCBI-disease (100 abstracts) | Disease | 0,846 | 0,884 | 0,865 | 0,840–0,888 |
-| NLM-Gene (100 abstracts) | Gene | 0,930 | 0,935 | 0,933 | 0,920–0,944 |
-| BioRED | Chemical, Disease, Gene, Species, Variant, CellLine | 0,892 | 0,905 | 0,898 | no disponible |
+| Conjunto de test | Tipos evaluados | P / R / F1 | Intervalo F1 95% |
+|---|---|---|---|
+| BC5CDR (500 abstracts) | Chemical, Disease | 0,872 / 0,905 / 0,888 | 0,879 a 0,898 |
+| NCBI-disease | Disease | 0,846 / 0,884 / 0,865 | no disponible |
+| NLM-Gene | Gene | 0,930 / 0,935 / 0,933 | no disponible |
+| BioRED | Chemical, Disease, Gene, Species, Variant, CellLine | 0,892 / 0,905 / 0,898 | no disponible |
 
-Comparación interna con el objetivo plano (mismos datos y ajustes), F1 en test:
+Comparación del objetivo de etiqueta parcial (liberado) frente al objetivo plano, en F1 de test:
 
-| Test set | Pérdida parcial (liberado) | Objetivo plano |
+| Conjunto de test | Etiqueta parcial (liberado) | Objetivo plano |
 |---|---|---|
 | BC5CDR | 0,889 | 0,883 |
 | NCBI-disease | 0,867 | 0,883 |
@@ -68,37 +73,40 @@ Comparación interna con el objetivo plano (mismos datos y ajustes), F1 en test:
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 (modelo de 109 M parámetros, ~436 MB de pesos ONNX fp32) y en torno a 150–250 MB en int8, más memoria para activaciones y batch.
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para lotes pequeños.
-- GPU recomendadas: no requiere GPU dedicada; para alto throughput se puede usar cualquier GPU moderna (A100, H100, RTX 4090) con batching.
-- Despliegue: `transformers` (pipeline de token-classification), ONNX Runtime, transformers.js en navegador. No se mencionan integraciones específicas con vLLM, TGI o llama.cpp (no aplicables a un encoder-only de este tamaño).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (modelo de 108,9 M de parámetros, unos 436 MB de pesos) y en torno a 150-250 MB en int8, más el overhead de activaciones y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona bien en T4, L4, RTX 3060 y superiores. Para lotes grandes, A100 o H100 no aportan ventaja significativa por el tamaño reducido del modelo.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 20xx en adelante) e incluso en CPU.
+- Opciones de despliegue: pipeline de transformers (PyTorch), ONNX Runtime (fp32 o int8), transformers.js en navegador, y servidores de inferencia compatibles con modelos de token classification (por ejemplo, TGI o vLLM si soportan BERT para token classification; verificar compatibilidad).
+- Latencia y throughput: el autor indica que la variante small (6 capas, 66,8 MB int8) es aproximadamente 2 veces más rápida en CPU que este modelo; no se publican cifras absolutas de latencia ni throughput para el modelo completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipos de entidad | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Tipos de entidad | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| quorumbio/biomedical-ner-gene-chemical-disease-species | 108,9 M | 6 (Gene, Chemical, Disease, Species, Variant, CellLine) | no disponible | Apache-2.0 | Hugging Face, ONNX, transformers.js |
-| quorumbio/biomedical-ner-chemical-disease | no disponible | 2 (Chemical, Disease) | no disponible | no disponible | Hugging Face |
-| BiomedBERT-base (modelo base) | ~110 M | no aplica (preentrenado, sin NER) | no disponible | no disponible | Hugging Face |
+| quorumbio/biomedical-ner-gene-chemical-disease-species | 108,9 M | 6 (gen, químico, enfermedad, especie, variante, línea celular) | no disponible | apache-2.0 | Hugging Face, ONNX, transformers.js |
+| quorumbio/biomedical-ner-gene-chemical-disease-species-small | no disponible (destilado de 6 capas, 66,8 MB int8) | 6 | no disponible | no disponible | Hugging Face |
+| quorumbio/biomedical-ner-chemical-disease | no disponible | 2 (químico, enfermedad) | no disponible | no disponible | Hugging Face |
+| microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext | 108,9 M (base) | ninguno (modelo de lenguaje) | no disponible | no disponible | Hugging Face |
 
-El autor indica que, en la misma pipeline, este modelo obtiene resultados similares en BC5CDR y algo inferiores en NCBI-disease respecto a su compañero `biomedical-ner-chemical-disease`, a cambio de añadir cuatro tipos de entidad. No se dispone de comparaciones con otros modelos NER biomédicos en la información proporcionada.
+Según el autor, en el mismo pipeline el modelo de dos tipos (chemical-disease) obtiene un resultado similar en BC5CDR, algo inferior en NCBI-disease, y no cubre los otros cuatro tipos. La variante small pierde entre 0,01 y 0,02 de F1 y es aproximadamente el doble de rápida en CPU. No se dispone de comparación con otros modelos NER biomédicos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se ha validado para otros idiomas.
-- Modelo discriminativo: no genera texto ni razona; únicamente etiqueta tokens.
-- Los resultados de benchmarks son declarados por el autor, no verificados, y usan tokenización propia por palabras y evaluación restringida a los tipos de cada corpus, por lo que no son comparables con cifras publicadas de la literatura.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos positivos y negativos en la detección de entidades; el rendimiento depende del dominio y del estilo del texto (abstracts frente a texto completo, notas clínicas, etc.).
-- La pérdida de etiqueta parcial puede introducir confusión entre tipos solapados (por ejemplo, Disease y rasgos fenotípicos) en corpus con anotaciones heterogéneas.
-- El modelo se seleccionó en la época 5 sobre validación; no se documentan análisis de robustez ante dominios fuera de distribución.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda validar el modelo sobre datos propios antes de producción.
-- No se especifica la longitud máxima de contexto efectiva en la información disponible; BERT-base suele limitarse a 512 tokens, lo que obliga a dividir documentos largos en frases o fragmentos.
+- Solo soporta inglés; no se han validado otros idiomas.
+- Es un modelo discriminativo de etiquetado de tokens: no genera texto, no razona y no soporta tool calling ni agentes.
+- Los resultados de benchmark no son comparables con cifras publicadas de otros trabajos, según advierte el propio autor, por diferencias de tokenización y de evaluación por subconjunto de tipos.
+- Riesgo de falsos positivos y negativos en fronteras de span y en tipos poco representados; el rendimiento en NCBI-disease (F1 0,865) es inferior al de los otros conjuntos.
+- El modelo se entrenó con etiquetas parciales; aunque mitiga el sesgo de los corpus incompletos, puede seguir mostrando desequilibrios entre tipos según la distribución de los datos de entrenamiento.
+- No se han publicado análisis de sesgos demográficos, geográficos o de otro tipo en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento (BC5CDR, NCBI-disease, NLM-Gene, BioRED) si se redistribuyen datos derivados.
+- El repositorio ocupa 1,0 GB, aunque los pesos útiles son mucho menores; conviene descargar solo los archivos necesarios (safetensors u ONNX).
+- Para producción en dominios clínicos, validar con datos propios y considerar revisión humana dado el riesgo de errores de extracción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/quorumbio/biomedical-ner-gene-chemical-disease-species
-- Modelo compañero (Chemical y Disease): https://huggingface.co/quorumbio/biomedical-ner-chemical-disease
+- Variante small: https://huggingface.co/quorumbio/biomedical-ner-gene-chemical-disease-species-small
+- Modelo complementario de dos tipos: https://huggingface.co/quorumbio/biomedical-ner-chemical-disease
 - Modelo base: https://huggingface.co/microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext
 - Dataset BC5CDR: https://huggingface.co/datasets/bigbio/bc5cdr
 - Dataset NCBI-disease: https://huggingface.co/datasets/ncbi/ncbi_disease

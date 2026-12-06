@@ -2,95 +2,94 @@
 
 ## Resumen
 
-RSN + RTMPose-X es un modelo de estimación de pose 2D multi-persona con enfoque top-down, desarrollado por CaiYuanhao. Combina la arquitectura RTMPose-X con los refinadores de paso residual (residual-step refiners) del RSN original, atención espacial y confianza condicionada por propuesta. El modelo predice las 17 articulaciones del conjunto COCO a partir de cada recorte de persona detectada previamente.
+RSN-RTMPose-X es un modelo de estimación de pose 2D multi-persona con enfoque top-down, desarrollado por Yuanhao Cai (CaiYuanhao) y publicado en Hugging Face bajo licencia Apache 2.0. Combina la arquitectura RTMPose-X con los refinadores de paso residual (residual-step refiners) propios de RSN, atención espacial y confianza condicionada por la propuesta de persona. El modelo predice las 17 articulaciones del conjunto COCO a partir del recorte de cada persona detectada previamente.
 
-El RSN original se presentó en ECCV 2020 y ganó el COCO Keypoint Challenge de 2019. Esta variante lo integra en el pipeline de RTMPose-X con el objetivo de mejorar la precisión de localización de keypoints manteniendo una latencia baja. El checkpoint publicado es una calibración de confianza de la época seis, con un AP de 79,124422 en COCO val2017.
+La relevancia del modelo radica en que integra dos líneas de trabajo consolidadas: RSN, presentado en ECCV 2020 y ganador del COCO Keypoint Challenge 2019, y RTMPose-X, un modelo de pose de alto rendimiento. El resultado es una mejora medible sobre RTMPose-X oficial (79,12 AP frente a 78,82 AP en COCO val2017) a costa de un incremento de latencia por persona (5,401 ms frente a 3,338 ms en una RTX A5000).
 
-Es relevante para pipelines de análisis de vídeo e imagen que requieran estimación de pose precisa en escenarios con múltiples personas, especialmente cuando se dispone de un detector de personas separado (el pipeline de demostración usa YOLOX-S). El repositorio pesa 0,2 GB y la licencia es Apache 2.0.
+El checkpoint ocupa 0,2 GB y se distribuye como fichero `.pth` de PyTorch cargable con `torch.load(..., weights_only=True)`. No es un modelo de lenguaje: es un modelo de visión por computador especializado en keypoint detection, por lo que las métricas, requisitos y casos de uso difieren sustancialmente de los de un LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Top-down multi-persona: RTMPose-X con refinadores residuales RSN, atención espacial y confianza condicionada por propuesta |
+| Arquitectura | RSN + RTMPose-X (top-down, CNN con refinadores de paso residual y atención espacial) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada por persona de 384 × 288 píxeles) |
-| Tipos de cuantizacion | no disponible (checkpoint en FP32/FP16 para inferencia CUDA) |
-| Idiomas soportados | en (etiqueta del repositorio; el modelo no procesa texto) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 384 × 288 por persona) |
+| Tipos de cuantizacion | no disponible (checkpoint en FP32/FP16 para inferencia) |
+| Idiomas soportados | en (etiqueta de la model card; el modelo no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | .pth (PyTorch, cargable con `torch.load(..., weights_only=True)`) |
+| Formato de pesos | `.pth` (PyTorch), cargable con `torch.load(..., weights_only=True)` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema top-down: un detector de personas (YOLOX-S en el pipeline de demostración) localiza a cada individuo y el modelo estima los 17 keypoints COCO sobre cada recorte de 384 × 288 píxeles. Sobre la base de RTMPose-X se añaden refinadores de paso residual inspirados en RSN, atención espacial y un mecanismo de confianza condicionada por propuesta que ajusta la predicción según la calidad de la propuesta de persona.
+El modelo sigue un paradigma top-down: un detector de personas (YOLOX-S en el pipeline por defecto) localiza a cada individuo y el modelo de pose estima los 17 keypoints COCO sobre el recorte de 384 × 288 píxeles de cada persona. Sobre la base RTMPose-X se añaden los residual-step refiners de RSN, mecanismos de atención espacial y una predicción de confianza condicionada por la propuesta de persona, lo que permite refinar localizaciones articulares ambiguas.
 
-El entrenamiento se realiza en tres etapas secuenciales (refinamiento espacial, atención y confianza) según la receta publicada en `projects/rsn_rtmpose/train.py`, usando las anotaciones originales de COCO train2017 y MPII. El checkpoint liberado corresponde a la época seis, orientada a la calibración de confianza. La model card no detalla el número total de tokens ni la composición exacta del dataset más allá de COCO y MPII, ni menciona uso de RLHF/DPO (no aplica a este tipo de modelo).
+El entrenamiento se realiza sobre COCO y MPII mediante el script `RTMPose-X/train.py` incluido en el repositorio oficial. La model card no detalla el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo). La evaluación reportada emplea las 5.000 imágenes de COCO val2017, 56 propuestas de persona (H56), inferencia con flip y OKS NMS.
 
 ## Capacidades
 
-- Estimación de pose 2D multi-persona con 17 keypoints del esquema COCO.
-- Detección de keypoints sobre recortes individuales de persona en imágenes y vídeo.
-- Integración con detector de personas externo (YOLOX-S por defecto) para pipelines end-to-end.
-- Procesamiento de vídeo (MP4) e imagen (JPG/PNG) con salida anotada.
-- Inferencia con flip test y OKS NMS en la evaluación publicada.
-- Soporte de FP16 y CUDA Graph en inferencia (usado en la medición de latencia).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües de texto: es un modelo puramente visual.
+- Estimación de pose 2D multi-persona con 17 keypoints del esqueleto COCO.
+- Detección top-down: requiere un detector de personas previo (YOLOX-S en el pipeline de referencia).
+- Refinamiento de keypoints mediante residual-step refiners y atención espacial.
+- Predicción de confianza por keypoint condicionada por la propuesta de persona.
+- Procesamiento de vídeo (MP4) e imágenes (JPG, PNG) con salida anotada.
+- Inferencia en FP16 con CUDA Graphs y fusión Conv/BN para reducir latencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Análisis deportivo: estimación de posturas de jugadores en vídeo para calcular ángulos articulares y trayectorias, aprovechando la precisión de keypoints (AP 79,12 en COCO val2017) y la capacidad multi-persona.
-- Biomecánica y rehabilitación: seguimiento de movimientos de pacientes en grabaciones clínicas, con detección por persona para separar sujetos en escenas con varios individuos.
-- Vigilancia y seguridad: detección de caídas o posturas anómalas en flujos de vídeo, usando el pipeline con YOLOX-S para localizar personas y el modelo para estimar la pose.
-- Animación y motion capture: extracción de esqueletos 2D desde vídeo para retargeting en herramientas de animación, con latencia de 5,401 ms por persona en RTX A5000.
-- Análisis de interacción social: estudio de proximidad y orientación corporal entre personas en entornos controlados, apoyándose en la detección multi-persona.
-- Robótica e interacción humano-máquina: percepción de postura de operarios en entornos industriales para seguridad, con despliegue en GPU de gama media-alta.
-- Deporte de competición y arbitraje asistido: verificación de posiciones reglamentarias mediante keypoints, con evaluación reproducible sobre COCO.
+- Análisis deportivo automatizado: el modelo permite extraer el esqueleto de varios atletas por fotograma en vídeo, lo que facilita el cálculo de ángulos articulares y la corrección técnica de gestos en entrenamientos.
+- Vigilancia de seguridad y ergonomía en entornos industriales: con un detector de personas previo, se puede monitorizar la postura de operarios y detectar posturas de riesgo o caídas en tiempo real.
+- Animación y captura de movimiento sin marcadores: a partir de vídeo monocular se obtienen keypoints 2D que alimentan pipelines de rigging o retargeting hacia personajes 3D.
+- Análisis de interacción social y aforo: la combinación con YOLOX-S permite contar personas y analizar su disposición espacial en escenas concurridas, útil en estudios de flujo de personas.
+- Rehabilitación y fisioterapia: el modelo puede evaluar la corrección de ejercicios comparando los keypoints estimados con patrones de referencia, gracias a la confianza por articulación.
+- Investigación en visión por computador: sirve como baseline reproducible para experimentos de pose estimation, con un checkpoint verificado por SHA-256 y un pipeline de demo listo para ejecutar.
+- Prototipado rápido en aplicaciones de realidad aumentada: la estimación por persona a 384 × 288 permite integrar el modelo en demos interactivas desplegadas en Hugging Face Spaces.
 
 ## Benchmarks y rendimiento
 
 | Modelo | COCO val2017 AP | Latencia de pose por persona |
-|---|---:|---:|
+|---|---|---|
 | RTMPose-X oficial | 78,818237 | 3,338 ms |
 | RSN + RTMPose-X | 79,124422 | 5,401 ms |
 
-Condiciones de evaluación: 5.000 imágenes de COCO val2017, 56 propuestas de persona (H56), flip inference y OKS NMS. Latencia medida en RTX A5000 con FP16, CUDA Graph, batch 1, Conv/BN fusionados y un forward de 384 × 288 por persona. El pipeline interactivo añade YOLOX-S, por lo que el tiempo end-to-end depende del fotograma y del número de personas.
+Las métricas se obtuvieron sobre las 5.000 imágenes de COCO val2017 con 56 propuestas de persona (H56), inferencia con flip y OKS NMS. La latencia se midió en una RTX A5000 con ejecuciones emparejadas en FP16 con CUDA Graphs, batch 1, Conv/BN fusionadas y un forward de 384 × 288 por persona. El pipeline interactivo completo depende del detector YOLOX-S y del número de personas en cada fotograma, por lo que su tiempo extremo a extremo no es directamente comparable con estas cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por el tamaño del checkpoint (0,2 GB) y la entrada de 384 × 288 por persona, la huella es reducida y cabe en GPUs consumer.
-- GPU recomendadas: RTX A5000 (usada en las mediciones), A100, H100 para alto throughput; RTX 4090 y RTX 3090 para uso en producción; GPUs consumer de gama media con FP16.
-- Cabe en GPU consumer: sí, por el tamaño del modelo y la resolución de entrada.
-- Opciones de despliegue: PyTorch nativo (script `pipeline.py` del repositorio), con soporte de FP16 y CUDA Graph; no se documentan exportaciones a ONNX, TensorRT ni integraciones con vLLM/Ollama/TGI (no aplica a este tipo de modelo).
-- Latencia: 5,401 ms por persona en RTX A5000 (FP16, CUDA Graph, batch 1); el tiempo end-to-end depende del detector de personas y del número de individuos por fotograma.
+- VRAM estimada: no disponible de forma explícita; el checkpoint de 0,2 GB sugiere un consumo moderado, adecuado para GPUs de gama media.
+- GPU recomendadas: RTX A5000 (usada en la medición oficial), así como A100, H100 o RTX 4090 para mayor throughput.
+- GPU de consumo: previsiblemente cabe en tarjetas consumer con suficiente VRAM (RTX 3060 en adelante), aunque no se publican cifras oficiales de memoria.
+- Opciones de despliegue: PyTorch nativo con CUDA Graphs y FP16; el pipeline de referencia usa YOLOX-S para detección de personas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
+- Latencia: 5,401 ms por persona en RTX A5000 con FP16 y CUDA Graphs; el throughput agregado depende del número de personas por fotograma y del detector previo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | AP COCO val2017 | Latencia por persona | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| RSN + RTMPose-X | Top-down | 79,124422 | 5,401 ms | Apache 2.0 | Hugging Face + GitHub |
-| RTMPose-X oficial | Top-down | 78,818237 | 3,338 ms | no disponible en la información | Repositorio RTMPose |
-| Otros modelos de pose (ViTPose, HRNet) | Top-down | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | COCO val2017 AP | Latencia por persona | Licencia |
+|---|---|---|---|---|
+| RSN + RTMPose-X | Top-down CNN | 79,12 | 5,401 ms | Apache 2.0 |
+| RTMPose-X oficial | Top-down CNN | 78,82 | 3,338 ms | Apache 2.0 |
+| RSN (ECCV 2020) | Top-down CNN | no disponible en la información | no disponible | Apache 2.0 (repositorio original) |
 
-La comparación directa disponible se limita a RTMPose-X oficial: RSN + RTMPose-X gana 0,306 puntos de AP a costa de 2,063 ms adicionales de latencia por persona en las mismas condiciones de hardware.
+La comparativa se limita a las variantes documentadas en la model card. No se dispone de datos de otros modelos de pose (por ejemplo, ViTPose o HRNet) en la información proporcionada, por lo que no se incluyen cifras que no estén respaldadas por la fuente.
 
 ## Limitaciones y advertencias
 
-- Depende de un detector de personas externo (YOLOX-S en el pipeline por defecto): errores del detector degradan la estimación de pose.
-- Solo predice 17 keypoints del esquema COCO; no cubre otros esquemas (p. ej. manos o rostro detallados).
-- Modelo puramente visual: no procesa texto ni soporta instrucciones en lenguaje natural.
-- La model card no documenta sesgos demográficos, de género ni de complexión; el rendimiento puede degradarse en posturas atípicas, oclusiones severas o personas de pequeño tamaño en la imagen.
-- El checkpoint liberado es una calibración de confianza de la época seis, no necesariamente el mejor checkpoint de entrenamiento.
-- La receta de entrenamiento se describe como reproducible solo parcialmente (se indican límites en la guía de entrenamiento).
-- Licencia Apache 2.0: permite uso comercial con atribución, pero conviene verificar las licencias de dependencias (YOLOX-S, RTMPose) antes de producción.
-- No se han publicado datos de rendimiento fuera de COCO val2017 (MPII u otros dominios) en la información disponible.
+- Modelo exclusivamente de visión: no procesa texto ni mantiene conversaciones; las etiquetas de idioma (`en`) de la model card no implican capacidades lingüísticas.
+- Dependencia del detector de personas: la calidad de la pose está condicionada por las propuestas de YOLOX-S; oclusiones o detecciones erróneas degradan el resultado.
+- Rendimiento medido únicamente en COCO val2017 y MPII; el comportamiento en dominios distintos (escenas nocturnas, cámaras cenitales, deportes extremos) no está documentado.
+- Mayor latencia que RTMPose-X oficial (5,401 ms frente a 3,338 ms), lo que puede ser relevante en aplicaciones de tiempo real con muchos individuos por fotograma.
+- Riesgo de sesgos heredados de los datasets de entrenamiento (COCO y MPII), con posible menor precisión en determinados grupos demográficos, posturas o condiciones de iluminación.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datasets subyacentes y del detector YOLOX-S si se redistribuye el pipeline completo.
+- El checkpoint se distribuye como `.pth`; debe cargarse con `weights_only=True` y verificarse el SHA-256 (`942d0be0bf9779c2bbef88d2a91cccb6ba6e122ec5bd7c12b81ff26ce958de04`) para garantizar integridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CaiYuanhao/RSN-RTMPose-X
-- Demo interactiva: https://huggingface.co/spaces/CaiYuanhao/RSN-RTMPose-X
-- Repositorio GitHub: https://github.com/caiyuanhao1998/RSN
+- Modelo en Hugging Face: https://huggingface.co/CaiYuanhao/RSN-RTMPose-X
+- Checkpoint y configuración: https://huggingface.co/CaiYuanhao/RSN
+- Repositorio de código: https://github.com/caiyuanhao1998/RSN
 - Página del proyecto: https://caiyuanhao1998.github.io/RSN-Project/
-- Paper (arXiv): https://arxiv.org/abs/2003.04030
-- Guía de entrenamiento: https://github.com/caiyuanhao1998/RSN/tree/master/projects/rsn_rtmpose
-- Checkpoint: https://huggingface.co/CaiYuanhao/RSN-RTMPose-X/resolve/main/rsn-rtmpose-x.pth
+- Demo interactiva: https://huggingface.co/spaces/CaiYuanhao/RSN
+- Paper (arXiv 2003.04030): https://arxiv.org/abs/2003.04030
+- Instrucciones de entrenamiento: https://github.com/caiyuanhao1998/RSN/blob/master/RTMPose-X/TRAINING.md

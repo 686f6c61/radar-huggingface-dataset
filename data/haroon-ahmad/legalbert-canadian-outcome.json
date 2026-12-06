@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": 109483778,
   "parameters_human": "109.5M",
@@ -55,11 +55,5 @@
   "renamed_to": "haroon-ahmad/a2aj-legalbert-appeal-outcome-classifier",
   "renamed_at": "2026-11-11T05:31:27.235Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "jhu-clsp/LegalBert · Hugging Face",
-      "url": "https://huggingface.co/jhu-clsp/LegalBert",
-      "snippet": "Machine learning model, built with Transformers. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }

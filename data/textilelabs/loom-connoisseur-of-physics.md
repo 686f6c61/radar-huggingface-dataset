@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Loom Connoisseur of Physics es un adaptador de recuperación aumentada (RAG) construido sobre el modelo base Loom Crucible 4.5, un transformer de 130M de parámetros entrenado desde cero por Textile Labs. No se trata de un modelo entrenado adicionalmente: el autor indica explícitamente que no hay entrenamiento, sino que el modelo base (sin modificar) se acompaña de un fichero de notas (`physics.loompack`) que contiene 17.363 notas cortas extraídas de 433 artículos de la Wikipedia en inglés sobre física (1,49 millones de palabras, 3,1 MB). El sistema localiza las notas más relevantes para cada pregunta y cita las frases que responden, indicando su fuente; cuando no encuentra la respuesta, responde «That isn't in my notes on physics».
+Loom Connoisseur of Physics es un sistema de recuperación aumentada (RAG) empaquetado como si fuera un modelo, desarrollado por Textile Labs. No entrena nada nuevo: reutiliza el modelo base Loom Crucible 4.5 (130M parámetros, entrenado desde cero por Textile Labs) sin modificarlo y le añade un fichero de notas llamado `physics.loompack`, compuesto por 17.363 notas cortas extraídas de 433 artículos de la Wikipedia en inglés sobre física (1,49 millones de palabras, 3,1 MB). El resultado es un "connoisseur": un asistente que busca las notas más relevantes para cada pregunta y cita las frases que responden, indicando su fuente.
 
-El modelo resuelve un problema concreto: ofrecer un experto de dominio pequeño, ejecutable en CPU y sin conexión, que responda a partir de un corpus cerrado y verificable, mostrando procedencia y admitiendo ignorancia. Es relevante por su enfoque de «connoisseur»: un modelo pequeño con notas curadas supera a modelos mucho mayores que responden de memoria, según las mediciones del propio autor. El contexto no está especificado en la información disponible; el tamaño del paquete de notas es de 3,1 MB y el repo ocupa 0,0 GB.
+Su relevancia radica en la propuesta de ejecución local y offline: corre en CPU, sin GPU, en aproximadamente 5 segundos por pregunta en un portátil de 2019, y expone una API local compatible con los formatos de Ollama (`/api/chat`) y OpenAI (`/v1/chat/completions`) en `http://127.0.0.1:11435`. Es un experimento deliberadamente honesto sobre los límites de los modelos pequeños: el propio autor publica resultados en los que acierta 3 de 8 preguntas de hechos, muy por debajo de modelos mucho mayores.
 
-La ficha se basa exclusivamente en la model card y los metadatos de Hugging Face; no se han publicado detalles de arquitectura interna, tokenizador ni ventana de contexto.
+La arquitectura subyacente es un transformer de 130M parámetros, pero el valor diferencial no está en los pesos sino en el pipeline de recuperación sobre las notas. El sistema requiere el runtime propietario Loom (o la aplicación Loom Connoisseur Maker) para funcionar: Ollama, llama.cpp y LM Studio estándar no pueden ejecutar un connoisseur porque no implementan la búsqueda sobre las notas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Loom Crucible 4.5); sistema RAG con recuperación sobre notas y citación de fuentes |
-| Parametros totales | 130M (modelo base, sin modificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | CC BY-SA 4.0 (notas y adaptador); modelo base y Connoisseur Maker bajo MIT |
-| Formato de pesos | No disponible (repo de 0,0 GB; el paquete de notas es `physics.loompack`, 3,1 MB) |
+| Arquitectura | Transformer decoder-only (modelo base Loom Crucible 4.5), con pipeline de recuperación sobre notas externas |
+| Parametros totales | 130M (modelo base, sin cambios) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | cc-by-sa-4.0 (notas derivadas de Wikipedia); modelo base Loom Crucible 4.5 bajo MIT |
+| Formato de pesos | no disponible (el artefacto distribuible es `physics.loompack`, 3,1 MB; el runtime se distribuye como wheel de Python) |
 
 ## Arquitectura y entrenamiento
 
-El componente generativo es Loom Crucible 4.5, un transformer de 130M de parámetros entrenado desde cero por Textile Labs, que se utiliza sin cambios. La capa específica del «connoisseur» no es un ajuste fino ni un adaptador de pesos en el sentido habitual: es un fichero de notas (`physics.loompack`) generado a partir de 433 artículos de la Wikipedia inglesa, reorganizados en 17.363 notas cortas con las secciones conservadas y eliminando guías de pronunciación, fórmulas y listas de referencias. El sistema combina búsqueda sobre esas notas con extracción de las frases que responden a la consulta, mostrando la fuente.
+El modelo base Loom Crucible 4.5 es un transformer de 130M parámetros entrenado desde cero por Textile Labs. En este connoisseur los pesos no se han modificado ni afinado: la relación con el modelo base es de tipo `adapter` en el sentido de que se le acopla un paquete de conocimiento externo. No hay, por tanto, entrenamiento adicional, RLHF ni DPO asociados a esta ficha.
 
-No hay información disponible sobre el número de tokens de entrenamiento del modelo base, la composición del dataset, ni si se aplicaron RLHF o DPO. Tampoco se detallan innovaciones de decodificación (especulativa, atención lineal, etc.). El autor subraya que la arquitectura del connoisseur es deliberadamente simple: recuperación + citación, sin generación libre de conocimiento.
+La innovación técnica está en el pipeline de inferencia: ante una consulta, el sistema recupera las notas más relevantes del `physics.loompack` y el modelo extrae y cita las frases que responden, mostrando la fuente. Si la respuesta no está en las notas, el sistema responde explícitamente "That isn't in my notes on physics." Las notas provienen de 433 artículos de la Wikipedia inglesa (consultados en noviembre de 2026), reorganizadas por secciones y con eliminación de guías de pronunciación, fórmulas y listas de referencias. El runtime Loom es necesario para ejecutar la búsqueda; no es compatible con motores de inferencia estándar.
 
 ## Capacidades
 
-- Respuesta a preguntas de consulta directa (look-up) cuya respuesta aparece literalmente en una frase de las notas.
-- Citación de la fuente de cada respuesta (artículo de Wikipedia de origen).
-- Declaración explícita de ignorancia cuando la respuesta no está en las notas («That isn't in my notes on physics»).
-- Ejecución en CPU y sin conexión, con independencia de servicios externos.
-- Exposición como endpoint compatible con Ollama en `http://127.0.0.1:11435` (nombre de modelo `loom-connoisseur-of-physics`) mientras el Connoisseur Maker está abierto.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (no documentado).
-- Capacidad multilingüe limitada al inglés.
-- No resume, no compara documentos, no hace matemáticas, no redacta y no emite opiniones (según el autor).
+- Respuesta a preguntas de consulta directa (look-up) cuya respuesta está escrita en una frase de las notas.
+- Citación de fuentes: cada respuesta incluye la frase y el artículo de Wikipedia del que procede.
+- Abstención explícita: indica cuando la respuesta no está en sus notas.
+- Ejecución local y offline en CPU, sin GPU.
+- Exposición de API local compatible con Ollama (`/api/chat`) y OpenAI (`/v1/chat/completions`) bajo el identificador `loom-connoisseur-of-physics`.
+- Cobertura temática limitada a física: mecánica clásica, astrofísica, física atómica y molecular, termodinámica, biofísica, climatología, entre otras áreas presentes en los 433 artículos.
+- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- No resume, no compara documentos, no hace matemáticas, no redacta texto propio ni emite opiniones.
 
 ## Casos de uso
 
-- Consulta de referencia en física para estudiantes: el modelo localiza la nota relevante y cita la frase y el artículo de Wikipedia, lo que permite verificar la respuesta sin salir del portátil.
-- Asistente de repaso con trazabilidad: al mostrar siempre la fuente, el usuario puede contrastar la cita con el artículo original antes de fiarse de ella.
-- Despliegue en entornos sin red: al ejecutarse en CPU y offline, encaja en aulas, laboratorios o equipos aislados donde no se permite acceso a la nube.
-- Prototipado de sistemas RAG de dominio cerrado: el Connoisseur Maker permite crear paquetes de notas propios (apuntes, manuales, temas de Wikipedia) en minutos, sirviendo como banco de pruebas de recuperación y citación.
-- Integración ligera vía API local: al exponerse como endpoint compatible con Ollama, puede conectarse a scripts o aplicaciones existentes sin reescribir el cliente.
-- Filtro de «no sé» en flujos documentales: la detección explícita de respuestas ausentes resulta útil para marcar consultas que requieren escalado a un humano o a otra fuente.
-- Demostración educativa de las diferencias entre responder de memoria y responder con notas: las métricas del autor (3/8 frente a 8/8 de Gemma 4 de memoria y 5/8 con las mismas notas) sirven para ilustrar el valor de la recuperación.
+- Consulta rápida de conceptos de física en un portátil sin conexión: el sistema responde en unos 5 segundos por pregunta en CPU, útil para estudiantes o docentes que trabajan en entornos sin red.
+- Asistente de repaso con trazabilidad: al citar la frase y el artículo de origen, permite verificar la respuesta contra la Wikipedia, lo que reduce el riesgo de aceptar una alucinación.
+- Integración en herramientas locales mediante API compatible con OpenAI: un script o una interfaz existente puede apuntar a `http://127.0.0.1:11435` y consumir el connoisseur sin cambiar de cliente.
+- Demostración educativa de RAG frente a memoria paramétrica: el propio autor compara el rendimiento del connoisseur con el de Gemma 4, lo que lo convierte en un caso de estudio para explicar por qué un modelo pequeño con buenas notas puede superar a uno grande respondiendo de memoria en tareas de consulta.
+- Base para construir connoisseurs de otros dominios: la Loom Connoisseur Maker permite generar paquetes de notas propios (apuntes de curso, manuales, temas de afición) y ejecutarlos con el mismo runtime.
+- Filtro de abstención en flujos documentales: como el sistema declara cuándo no encuentra la respuesta, puede usarse como primera capa en un pipeline que derive las preguntas no cubiertas a un modelo mayor o a un humano.
+- Prototipado de asistentes de dominio acotado: para un conjunto cerrado de documentación técnica, el patrón de notas más citación evita que el modelo invente fuera del corpus.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones del 27 de noviembre de 2026 sobre preguntas con redacción cotidiana de manual (estilo OpenStax University Physics), con cada respuesta verificada manualmente como presente en las notas. La puntuación se calcula por coincidencia de palabras clave sobre el texto mostrado, nunca sobre la línea de fuente.
+Resultados publicados por el autor (medidos el 2026-11-27) sobre preguntas con el enunciado habitual de libros de texto (redacción de OpenStax University Physics), con cada respuesta verificada manualmente como presente en las notas de Wikipedia. La puntuación se calcula sobre el texto mostrado al usuario, por coincidencia de palabras clave contra respuestas redactadas antes de la prueba.
 
 | Prueba | Resultado |
 |---|---|
 | Hechos respondidos correctamente | 3 / 8 |
-| Explicaciones (60 % de los puntos clave) | 0 / 1 |
-| «No está en mis notas» cuando la respuesta realmente falta | 1 / 2 (6 pruebas descartadas porque sus respuestas aparecieron en las notas ampliadas) |
+| Explicaciones (60% de los puntos clave) | 0 / 1 |
+| Abstención correcta cuando la respuesta no está | 1 / 2 (6 casos descartados porque sus respuestas aparecieron en las notas ampliadas) |
 
-Comparativa publicada por el autor (mismas preguntas; la comparación con Gemma 4 se hizo con la versión anterior, más pequeña, de las notas):
+Comparativa con Gemma 4 (e4b, unos 4B parámetros efectivos, aproximadamente 30 veces mayor), sobre las mismas preguntas y con la versión anterior y más pequeña de las notas:
 
-| Sistema | Hechos correctos | Respuestas ausentes detectadas |
+| Modelo | Hechos correctos | Abstenciones correctas |
 |---|---|---|
 | Loom Connoisseur of Physics | 3 / 8 | 1 / 2 |
-| Gemma 4 (e4b, ~4B parámetros efectivos, de memoria) | 8 / 8 | — |
-| Gemma 4 con las mismas notas | 5 / 8 | — |
-| Connoisseurs (agregado de seis campos) | 58 / 84 | 16 / 20 |
-| Gemma 4 solo (agregado) | 42 / 84 | 0 / 20 |
-| Gemma 4 con las mismas notas (agregado) | 69 / 84 | 20 / 20 |
+| Gemma 4 (e4b) desde memoria | 8 / 8 | no aplica |
+| Gemma 4 (e4b) con las mismas notas | 5 / 8 | no aplica |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Agregado sobre los seis campos evaluados por el autor: los connoisseurs obtuvieron 58/84 hechos y detectaron 16/20 respuestas ausentes; Gemma 4 solo, 42/84 y 0/20; Gemma 4 con las mismas notas, 69/84 y 20/20. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo base de 130M de parámetros es apto para CPU y, por tamaño, cabría en GPUs de consumo, pero no se documentan requisitos de VRAM ni cuantizaciones.
-- GPU recomendadas: no disponibles; el autor indica ejecución en CPU.
-- Cabe en GPU de consumo: previsiblemente sí por el tamaño del modelo base (130M), aunque no se confirma en la información disponible.
-- Despliegue: requiere el Loom Connoisseur Maker (que descarga Loom Crucible 4.5 una vez) y el fichero `physics.loompack`; Ollama o LM Studio por sí solos no pueden ejecutarlo, porque un connoisseur necesita la búsqueda del Maker sobre sus notas. Mientras el Maker está abierto, expone una API compatible con Ollama en `http://127.0.0.1:11435`.
-- Latencia: aproximadamente 5 segundos por pregunta en un portátil de 2019 (dato del autor). Throughput no disponible.
+- VRAM: no requiere GPU; el modelo base de 130M parámetros y las notas de 3,1 MB están pensados para ejecución en CPU.
+- GPU recomendadas: no aplica; el autor no documenta soporte GPU para este connoisseur.
+- Cabe en cualquier ordenador de consumo: el autor cita un portátil de 2019 como referencia, con aproximadamente 5 segundos por pregunta.
+- Almacenamiento: el repositorio ocupa 0,5 GB; el paquete de notas `physics.loompack` son 3,1 MB y el modelo base se descarga una sola vez.
+- Opciones de despliegue: runtime Loom (`pip install` del wheel `loom_runtime-1.0.0-py3-none-any.whl` y `loom run physics`) o la aplicación Loom Connoisseur Maker. No es compatible con Ollama, llama.cpp ni LM Studio estándar, porque requiere la búsqueda sobre las notas.
+- API local: servidor en `http://127.0.0.1:11435` con endpoints estilo Ollama y OpenAI mientras el runtime está en ejecución.
+- Latencia y throughput: aproximadamente 5 segundos por pregunta en CPU según el autor; no se documenta throughput para peticiones concurrentes.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Loom Connoisseur of Physics | 130M (base) + notas de 3,1 MB | No disponible | RAG con citación y abstención | CC BY-SA 4.0 (notas); MIT (base y Maker) | Hugging Face; requiere Connoisseur Maker |
-| Gemma 4 (e4b) | ~4B efectivos | No disponible | Generación de memoria | No disponible en la información | No disponible en la información |
-| Loom Crucible 4.5 | 130M | No disponible | Modelo base sin notas | MIT | Hugging Face |
+| Loom Connoisseur of Physics | 130M (base sin cambios) | no disponible | RAG sobre 433 artículos de Wikipedia, con citación y abstención | cc-by-sa-4.0 (notas); base MIT | Hugging Face, runtime Loom |
+| Loom Crucible 4.5 | 130M | no disponible | Modelo base generativo, sin notas | MIT | Hugging Face |
+| Gemma 4 (e4b) | ~4B efectivos | no disponible | Modelo generativo de memoria, sin recuperación | no disponible en la información | Uso general |
+| Gemma 4 (e4b) con las mismas notas | ~4B efectivos | no disponible | RAG con el mismo corpus, sin runtime específico | no disponible en la información | Uso general |
 
-La comparación con Gemma 4 procede de las mediciones del propio autor; no se dispone de datos independientes ni de otros modelos comparables en la información proporcionada.
+La comparación relevante es de comportamiento, no de escala: el connoisseur acierta 3/8 hechos frente a 8/8 de Gemma 4 desde memoria y 5/8 de Gemma 4 con las mismas notas, pero detecta correctamente 16/20 respuestas ausentes frente a 0/20 de Gemma 4 sin notas. Un modelo mayor leyendo las mismas notas sigue rindiendo mejor en precisión, según los datos del autor.
 
 ## Limitaciones y advertencias
 
-- Solo responde bien a preguntas de consulta cuya respuesta esté escrita literalmente en una frase de sus notas; es más débil con redacción cotidiana que con redacción de manual.
-- Las explicaciones son frases citadas, no elaboración propia; no resume, no compara documentos, no hace matemáticas, no redacta y no da opiniones.
-- Su conocimiento se limita a 433 artículos de Wikipedia sobre física recuperados en noviembre de 2026; no cubre otros dominios ni actualizaciones posteriores.
-- Riesgo de alucinación bajo por diseño (cita fuentes y declara ausencia), pero la recuperación puede seleccionar notas poco relevantes y la coincidencia por palabras clave no garantiza corrección semántica.
-- Idioma limitado al inglés; no se documenta soporte multilingüe.
-- Licencia CC BY-SA 4.0 para las notas: obliga a atribuir a los contribuyentes de Wikipedia y a compartir bajo la misma licencia las obras derivadas; el uso comercial debe respetar esas condiciones. El modelo base y el Maker son MIT.
-- No es ejecutable con Ollama o LM Studio por sí solos: depende del Connoisseur Maker para la búsqueda sobre las notas.
-- Los benchmarks publicados son internos, con muestras pequeñas (8 y 84 preguntas) y puntuación por coincidencia de palabras clave; deben interpretarse con cautela.
-- No se dispone de información sobre sesgos, contexto máximo ni cuantizaciones, lo que limita la evaluación para producción.
+- Rendimiento bajo en la prueba publicada: 3/8 hechos correctos y 0/1 explicaciones; no es adecuado para usos que exijan precisión alta.
+- Rinde peor con lenguaje coloquial que con el enunciado de libros de texto; las explicaciones son frases citadas, no redacción propia.
+- No resume, no compara documentos, no hace matemáticas, no redacta ni opina.
+- Su conocimiento se limita a los 433 artículos de Wikipedia sobre física consultados en noviembre de 2026; cualquier tema fuera de ese corpus queda sin cubrir.
+- Sesgos heredados del corpus de Wikipedia en inglés, con cobertura desigual entre subdisciplinas y sesgo de selección editorial.
+- Riesgo de alucinación atenuado por la citación, pero no eliminado: la puntuación se hace sobre coincidencia de palabras clave, no sobre corrección semántica.
+- Solo inglés; no hay soporte multilingüe.
+- Restricción de licencia: las notas derivan de Wikipedia bajo CC BY-SA 4.0, lo que obliga a atribuir a los contribuyentes de Wikipedia y a compartir igual; el modelo base es MIT, pero el paquete de notas arrastra la obligación de share-alike.
+- Dependencia de un runtime propietario (Loom) o de la aplicación Maker; no funciona en motores de inferencia estándar, lo que limita la portabilidad y la integración en producción.
+- El repositorio tiene 83 descargas y 0 likes en el momento de la consulta; es un proyecto de nicho sin validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Physics
 - Modelo base Loom Crucible 4.5: https://huggingface.co/textilelabs/Loom-Crucible-4.5
 - Loom Connoisseur Maker: https://huggingface.co/textilelabs/Loom-Connoisseur-Maker
+- Descarga del Maker (zip): https://huggingface.co/textilelabs/Loom-Connoisseur-Maker/resolve/main/loom-connoisseur-maker.zip?download=true
+- Paquete de notas `physics.loompack`: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Physics/resolve/main/physics.loompack?download=true
+- Runtime Loom (wheel): https://huggingface.co/textilelabs/Loom-Runtime/resolve/main/loom_runtime-1.0.0-py3-none-any.whl
 - Vídeo de presentación: https://huggingface.co/textilelabs/Loom-Connoisseur-of-Physics/resolve/main/loom-connoisseurs-film.mp4
-- Wikipedia (fuente de las notas, CC BY-SA 4.0): https://en.wikipedia.org

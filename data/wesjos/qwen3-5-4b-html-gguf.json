@@ -5,7 +5,7 @@
   "author": "wesjos",
   "url": "https://huggingface.co/wesjos/Qwen3.5-4B-HTML-GGUF",
   "created_at": "2026-10-13T02:19:15.000Z",
-  "updated_at": "2026-12-01T17:55:51.000Z",
+  "updated_at": "2026-12-05T16:04:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 988,
+  "downloads_30d": 1360,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",

@@ -5,7 +5,7 @@
   "author": "veripazari",
   "url": "https://huggingface.co/veripazari/Mursit-Base",
   "created_at": "2026-12-04T20:07:47.000Z",
-  "updated_at": "2026-12-04T20:07:49.000Z",
+  "updated_at": "2026-12-06T10:05:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 156299392,
   "parameters_human": "156.3M",

@@ -2,95 +2,105 @@
 
 ## Resumen
 
-Darwin-180B-RSI-R3-Sushi-4bpw es un empaquetado cuantizado del modelo Darwin-180B-RSI-R3, publicado por el usuario Cianidos en Hugging Face. El modelo base lo desarrolla FINAL-Bench y emplea una arquitectura MoE de tipo `qwen4_exp` con 48 capas de expertos enrutados, 512 expertos por capa y enrutamiento top-10, con una ventana de contexto nativa de 262.144 tokens y capacidad de vision-language (pipeline `image-text-to-text`). El nombre comercial indica 180B, pero los pesos reales en safetensors suman 36.556.177.299 parametros, es decir, unos 36,6 mil millones.
+Darwin-180B-RSI-R3-Sushi-4bpw es un empaquetado cuantizado del modelo Darwin-180B-RSI-R3 (desarrollado por FINAL-Bench) realizado por Cianidos, pensado para inferencia local en Apple Silicon mediante el runtime Sushi. A pesar del nombre comercial "180B", el checkpoint safetensors real contiene 36.556.177.299 parámetros totales, lo que sitúa al modelo en la categoría de ~36B. Se trata de un modelo de mezcla de expertos (MoE) con capacidades de razonamiento, visión-lenguaje y contexto largo, derivado de la familia Qwen (etiqueta qwen4_exp y licencia qwen-community-1.0).
 
-La particularidad de este repositorio es el formato: no es un checkpoint Transformers, ni GGUF, ni ExLlamaV3 nativo, sino un pack propietario del runtime Sushi (version 1.7.3), orientado a inferencia local en Apple Silicon mediante streaming de expertos desde SSD. Los expertos enrutados se cuantizan a EXL3 K4 con codebook MCG, ventana 15 y escalas `svh`, mientras que el tronco denso se guarda en MLX affine 8-bit con grupo 64, y se incluye ademas una tabla de n-gramas en 4-bit (grupo 32) que ocupa 32 GB en disco.
+El pack no es un checkpoint nativo de ExLlamaV3, GGUF ni Transformers: es un formato Sushi que incluye la tabla n-gram, los pesos de visión y la cabeza MTP nativa. Está diseñado para máquinas con suficiente memoria unificada (probado en un Apple M5 Max con 128 GiB) y emplea streaming de expertos desde SSD. El repositorio ocupa aproximadamente 100,5 GB, de los cuales 32 GB corresponden a la tabla n-gram en disco.
 
-El pack esta pensado para maquinas con 128 GiB de memoria unificada (probado en un Apple M5 Max), y el autor advierte que no cabe junto a otro pack Darwin bajo el presupuesto de modelos residentes del servidor. Su relevancia practica es acotada: demuestra un flujo de cuantizacion y despliegue para modelos MoE de razonamiento y vision en hardware de consumo Apple, pero depende de un runtime de nicho y de una licencia comunitaria (qwen-community-1.0) que condiciona el uso comercial.
+Su relevancia radica en permitir ejecutar localmente un modelo MoE multimodal de contexto nativo 262.144 tokens en hardware de consumo Apple, con cuantización selectiva: expertos enrutados en EXL3 K4 y tronco denso en MLX affine 8 bits. Es una opción de nicho pero técnicamente interesante para investigadores que trabajan en ecosistema Apple y necesitan privacidad y contexto largo sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo `qwen4_exp` (transformer con mezcla de expertos), 48 capas de expertos enrutados, 512 expertos por capa, top-10 routing |
-| Parametros totales | 36.556.177.299 (segun safetensors); el nombre comercial indica 180B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; extension a 1.048.576 tokens mediante `yarn_factor 4` en tiempo de servicio |
-| Tipos de cuantizacion | Expertos enrutados EXL3 K4 (MCG, ventana 15, `out_scales: svh`, `ldlq-rotated`); tronco denso MLX affine 8-bit grupo 64; tabla n-gramas affine 4-bit grupo 32 |
+| Arquitectura | Mezcla de expertos (MoE) transformer, multimodal (visión-lenguaje), con cabeza MTP nativa |
+| Parametros totales | 36.556.177.299 (según safetensors; el nombre comercial indica "180B") |
+| Parametros activos | no disponible (top-10 routing, 512 expertos por capa en 48 capas enrutadas) |
+| Longitud de contexto | 262.144 tokens nativos; extensible a 1.048.576 con yarn_factor 4 en tiempo de servicio |
+| Tipos de cuantizacion | Expertos enrutados EXL3 K4 (MCG, window 15, out_scales svh, ldlq-rotated); tronco denso MLX affine 8-bit (group size 64); tabla n-gram affine 4-bit (group size 32) |
 | Idiomas soportados | en, ko, zh, ja, multilingual |
-| Licencia | qwen-community-1.0 (`license: other` en metadatos) |
-| Formato de pesos | Pack Sushi (safetensors indexados + `ngram_table.bin`); no es GGUF ni ExLlamaV3 nativo |
+| Licencia | qwen-community-1.0 (etiquetada como "other") |
+| Formato de pesos | Sushi pack (safetensors indexados + ngram_table.bin); no GGUF, no checkpoint Transformers estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos: 48 capas con bancos de 512 expertos enrutados por capa y seleccion top-10, lo que permite una capacidad total elevada con un coste de computo por token mucho menor que un modelo denso del mismo tamano. El pack preserva todos los expertos (no hay poda) y mantiene intacto el enrutamiento original, con la opcion `--expert-pick-tolerance 0` que garantiza que no se sustituye un experto seleccionado por otro en cache. Incluye ademas una cabeza MTP (multi-token prediction) nativa y pesos de vision, lo que confirma el caracter vision-language del modelo.
+El modelo base Darwin-180B-RSI-R3 es un transformer de mezcla de expertos con 48 capas de expertos enrutados, 512 expertos por capa y routing top-10. Incorpora una cabeza MTP (multi-token prediction) nativa y un codificador de visión, lo que lo convierte en un modelo image-text-to-text. La variante aquí descrita no reentrena ni ajusta el modelo: es una conversión de pesos BF16 a un formato cuantizado para Apple Silicon.
 
-La cuantizacion se realizo directamente desde los pesos BF16 originales de Darwin R3 (revision `31e434388ffcb0dcb7897fed33b3bc70302384e1`) con Sushi 1.7.3, MLX 0.32.3 y mlx-c `56b2d39fc831` con NAX activado. La calibracion uso el corpus por defecto de Sushi de 65.536 tokens (mezcla de prosa y codigo), 16 expertos por lote y factorizacion de Hessiana en float64, con SHA-256 `7f2a5b1413545d9daf73ef13f06769914c68693121cd86f1e2611bf8d5c419c3`, identico al del pack hermano de 2,5 bpw. El RoPE nativo se conserva sin extension horneada; el escalado a 1M de contexto es una opcion de servicio. La conversion tardo aproximadamente 2 h 21 min (unos 168 s por capa de expertos). No se dispone de informacion sobre el dataset de preentrenamiento, el numero de tokens vistos ni las fases de RLHF o DPO del modelo base.
+La cuantización se realizó con Sushi 1.7.3 sobre MLX 0.32.3 con NAX habilitado. Los expertos enrutados se cuantizaron a EXL3 K4 con calibración sobre una mezcla de prosa y código de 65.536 tokens, 16 expertos por lote y factorización de Hessiana en float64. Se retuvieron los 512 expertos por capa sin poda. El tronco denso se convirtió a MLX affine 8 bits con group size 64. La tabla n-gram se cuantizó a 4 bits con group size 32. El tiempo de conversión fue de aproximadamente 2 h 21 min. No se aplicó fine-tuning adicional ni RLHF en esta conversión; las capacidades de razonamiento provienen del modelo base original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo de pensamiento implicito en el modelo base (tag `reasoning`).
-- Razonamiento visual y comprension de imagenes: pipeline `image-text-to-text` con pesos de vision incluidos en el pack.
-- Contexto largo: ventana nativa de 262.144 tokens, ampliable a 1.048.576 tokens con `yarn_factor 4` en el servidor Sushi.
-- Multilinguismo limitado a ingles, coreano, chino, japones y etiqueta generica `multilingual`; el castellano no figura entre los idiomas declarados.
-- Prediccion multi-token (MTP) para acelerar la decodificacion, con cabeza MTP y KV de la cabeza cuantizada a 8 bits.
-- Tabla de n-gramas de 4 bits para decodificacion especulativa sin drafter separado (`--no-drafter`).
-- Servicio con API compatible con OpenAI (`/v1`) y con Anthropic, ademas de interfaz web de chat y panel de metricas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de audio: no disponible.
+- Generación de texto y razonamiento multi-paso, incluyendo modo de razonamiento (reasoning) heredado del modelo base.
+- Comprensión de imagen y texto (pipeline image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y conversación multimodal.
+- Contexto largo nativo de 262.144 tokens, ampliable a 1.048.576 mediante yarn_factor 4 en el servidor Sushi.
+- Capacidades multilingües en inglés, coreano, chino, japonés y otros idiomas (multilingual).
+- Predicción multi-token (MTP) nativa para acelerar la decodificación.
+- Soporte de API compatible con OpenAI (`/v1`) y con Anthropic a través del servidor Sushi.
+- Tabla n-gram incluida para decodificación especulativa basada en n-gramas.
+- Soporte de tool calling y function calling: no disponible explícitamente en la información proporcionada.
+- Soporte de agentes y multi-step reasoning: no documentado en la información proporcionada, aunque el modo reasoning del modelo base lo hace plausible.
 
 ## Casos de uso
 
-- Asistente de razonamiento visual en local: analisis de capturas, diagramas o documentos escaneados en un Mac de 128 GiB, usando los pesos de vision y el contexto largo para adjuntar varias imagenes y texto en una misma conversacion.
-- Procesamiento de repositorios completos: con 262.144 tokens nativos (y hasta 1M con YaRN), el modelo puede recibir arboles de codigo, ficheros de configuracion y trazas de error en una sola ventana para tareas de revision o refactorizacion asistida.
-- Analisis de documentacion tecnica extensa: ingestion de manuales, normativas o papers de cientos de paginas con cache de prefijo de contexto largo, manteniendo coherencia entre secciones.
-- Prototipado de agentes con API compatible OpenAI: integracion en frameworks existentes apuntando a `http://127.0.0.1:12345/v1`, con MTP para reducir latencia en cadenas de varios pasos.
-- Investigacion sobre cuantizacion MoE: el pack sirve como referencia reproducible para estudiar el impacto de EXL3 K4 en expertos enrutados frente al pack hermano de 2,5 bpw, con calibracion y hash documentados.
-- Despliegue offline en entornos con requisitos de privacidad: al ejecutarse integramente en un Apple Silicon con streaming desde SSD, permite trabajar con datos sensibles sin salida a la nube.
-- Generacion de codigo multilingue en ingles, chino, japones o coreano: util en equipos con documentacion en esos idiomas, no recomendado para castellano por la cobertura limitada declarada.
+- Análisis de documentos extensos con imágenes: el modelo puede procesar contratos, informes o papers de cientos de páginas junto con figuras, gracias a su contexto nativo de 262.144 tokens y su capacidad visión-lenguaje, todo ello en local sobre un Mac de 128 GiB.
+- Asistencia de investigación en privado: investigadores que manejan datos sensibles pueden ejecutar razonamiento y análisis multimodal sin enviar información a servicios en la nube, usando el servidor Sushi con API compatible con OpenAI.
+- Procesamiento de corpus multilingües (inglés, coreano, chino, japonés): útil para traducción asistida, resumen y extracción de información en entornos donde no se dispone de conectividad o se requiere confidencialidad.
+- Prototipado de agentes con contexto largo: la ventana de 1M tokens (con yarn_factor 4) permite mantener historiales de conversación y estados de herramientas muy extensos en un solo contexto, adecuado para experimentos de agentes multi-paso.
+- Generación asistida de código en local: aunque no se documenta tool calling, el modelo puede usarse para autocompletado y explicación de código en un flujo de trabajo de desarrollo sobre Apple Silicon, con la ventaja de privacidad total.
+- Evaluación comparativa de cuantizaciones: el pack incluye métricas KLD y throughput medidos, lo que lo convierte en una referencia útil para estudiar el impacto de la cuantización EXL3 K4 frente a la variante K2.5 en el mismo modelo base.
+- Demostraciones y docencia: el servidor Sushi ofrece una interfaz web de chat y dashboard, lo que facilita mostrar un modelo multimodal de contexto largo en talleres o clases sin infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del pack solo documenta validacion estructural (3.069 tensores indexados, 52 shards, presencia de las 48 capas de expertos y de la cabeza MTP) y metricas de despliegue: 68,46 GB de pesos indexados, huella del proceso de 66-68 GB con un modelo cargado y cache de prefijo de contexto largo, y tiempo de conversion de unas 2 h 21 min. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones medidas de calidad frente al modelo BF16.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una pantalla KLD (`sushi kld compare`) y mediciones de throughput realizadas en un M5 Max con 128 GiB, pero los valores concretos no se incluyen en el extracto proporcionado.
+
+| Benchmark | Resultado | Comparativa |
+|---|---|---|
+| MMLU | no disponible | no disponible |
+| HumanEval | no disponible | no disponible |
+| GSM8K | no disponible | no disponible |
+| KLD (frente a BF16) | no disponible (medido, valor no incluido) | no disponible |
+| Throughput | no disponible (medido, valor no incluido) | no disponible |
 
 ## Requisitos de hardware
 
-- Memoria: el pack esta disenado para Apple Silicon con 128 GiB de memoria unificada; el proceso en ejecucion ocupa 66-68 GB con un modelo cargado. Para maquinas de 48 GiB el autor remite al pack hermano de 2,5 bpw.
-- GPU: exclusivamente Apple Silicon (probado en M5 Max). No hay soporte documentado para A100, H100 ni RTX 4090, ya que el runtime es MLX y el formato es Sushi.
-- Almacenamiento: descarga completa de aproximadamente 100,48 GB decimales (93,58 GiB), de los cuales 32 GB corresponden a `ngram_table.bin`; se recomienda SSD externo por Thunderbolt o USB.
-- Sistema operativo: macOS 26.2 o superior para esta version de Sushi.
-- Despliegue: runtime Sushi 1.7.3 (`brew install beamivalice/tap/sushi`) con `sushi serve`; no compatible con vLLM, llama.cpp, Ollama ni TGI. La descarga debe hacerse con `hf download`, ya que `sushi pull` solo acepta el namespace `beamster`.
-- Parametros de servicio relevantes: `--ctx-size 262144`, `--prefill-chunk 1024`, `--kv-quant 8`, `--mtp`, `--mtp-head-kv-quant`, `--vision`, `--no-drafter`, `--expert-pick-tolerance 0`, `--metrics`.
-- Latencia y throughput: no disponibles; la model card no publica tokens por segundo.
+- VRAM/memoria unificada estimada: el pack reporta 68,46 GB de bytes de pesos indexados; el proceso en ejecución ocupó 66–68 GB de huella con un modelo cargado y caché de prefijo de contexto largo. Se necesita memoria adicional para KV, estado recurrente, computación temporal y caché de ficheros del sistema operativo.
+- Hardware probado: Apple M5 Max con 128 GiB de memoria unificada, macOS 27.2 (se requiere macOS 26.2 o superior para esta versión de Sushi), SSD externo por USB/Thunderbolt y alimentación de red.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en Macs de 48 GiB: para esos equipos el autor remite a la variante K2.5 (`Darwin-180B-RSI-R3-Sushi-2.5bpw`), medida para 48 GiB.
+- No es compatible con CUDA ni con GPUs NVIDIA: el runtime es MLX/Sushi para Apple Silicon.
+- Opciones de despliegue: Sushi 1.7.3 (servidor con API compatible OpenAI y Anthropic, interfaz web y dashboard). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Streaming de expertos desde SSD: el pack está diseñado para mantener la mayor parte de la caché de expertos residente; `--ssd-budget-gb` es un objetivo de residencia en RAM, no un límite duro de memoria total.
+- Latencia y throughput: medidos por el autor en el M5 Max, pero los valores no se incluyen en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y runtime | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| Darwin-180B-RSI-R3-Sushi-4bpw | 36,6B (MoE, 512 expertos/capa, top-10) | 262.144 nativo; 1.048.576 con YaRN | Sushi, Apple Silicon | qwen-community-1.0 | Objeto de esta ficha; 4 bpw en expertos |
-| Darwin-180B-RSI-R3-Sushi-2.5bpw | mismo modelo base | mismo contexto | Sushi, Apple Silicon | qwen-community-1.0 | Pack hermano del mismo autor, medido para 48 GiB de memoria |
-| FINAL-Bench/Darwin-180B-RSI-R3 | mismo modelo base | mismo contexto | BF16, Transformers | qwen-community-1.0 | Checkpoint original sin cuantizar; requiere mucha mas memoria |
-| Modelos MoE densos comparables de ~30-40B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de alternativas en la informacion proporcionada |
+| Darwin-180B-RSI-R3-Sushi-4bpw (este) | 36,56B totales (MoE) | 262.144 nativo; 1.048.576 con yarn | qwen-community-1.0 | Sushi / MLX, Apple Silicon | Cuantización EXL3 K4 + affine 8-bit |
+| Darwin-180B-RSI-R3-Sushi-2.5bpw | no disponible | no disponible | qwen-community-1.0 | Sushi / MLX, Apple Silicon | Variante hermana del mismo autor, medida para 48 GiB |
+| Darwin-180B-RSI-R3 (BF16 original) | 36,56B totales (MoE) | 262.144 nativo | qwen-community-1.0 | Transformers / BF16 | Modelo base sin cuantizar, de FINAL-Bench |
+| Otros MoE multimodales de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El nombre "180B" no coincide con los parametros reales en safetensors (36,6B); conviene no usar la cifra comercial para estimaciones de memoria o coste.
-- Dependencia total del runtime Sushi 1.7.3 y de macOS 26.2 o superior en Apple Silicon: no es portable a CUDA, ROCm ni a servidores x86 convencionales.
-- La licencia qwen-community-1.0 impone condiciones adicionales al uso comercial; es necesario revisar el fichero LICENSE antes de desplegar en produccion.
-- El castellano no figura entre los idiomas declarados (en, ko, zh, ja, multilingual), por lo que la calidad en espanol no esta garantizada.
-- El pack no incluye la extension de 1M de contexto de forma nativa: el ajuste `yarn_factor 4` es una opcion de servicio que puede degradar la calidad en contextos muy largos.
-- No hay benchmarks publicados de este pack; la model card advierte explicitamente que los resultados del modelo base no miden la calidad de esta cuantizacion.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero inherentes a un modelo de este tipo; requiere evaluacion propia antes de produccion.
-- La cache de expertos en RAM es un objetivo de residencia (`--ssd-budget-gb`), no un limite duro de memoria; el estado KV, el computo temporal y la cache de ficheros del sistema necesitan memoria adicional.
-- No se pueden cargar dos packs Darwin simultaneamente bajo el presupuesto de modelos residentes del servidor; Sushi rechaza la operacion en lugar de hacer swapping.
-- El proceso de conversion no midio la huella fisica maxima, por lo que no hay datos fiables para planificar hardware de cuantizacion.
+- El nombre "180B" del repositorio no coincide con el recuento real de parámetros (36,56B): conviene no asumir el tamaño por el identificador.
+- Formato propietario: solo funciona con Sushi 1.7.3 (otras versiones no han sido probadas) y exclusivamente en Apple Silicon con macOS 26.2 o superior. No es portable a CUDA, ROCm ni a otros runtimes.
+- Requiere descargar todos los shards y el fichero `ngram_table.bin`; omitir la tabla n-gram rompe el pack aunque no sea un safetensors.
+- La cuantización introduce pérdida de calidad respecto al BF16 original; el autor publica una pantalla KLD pero no se incluyen los valores en la información disponible.
+- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información proporcionada.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de la familia Qwen, pueden heredarse sesgos del modelo base.
+- Idiomas soportados limitados a en, ko, zh, ja y multilingüe; el castellano no figura explícitamente, por lo que el rendimiento en español no está garantizado.
+- Licencia qwen-community-1.0: es necesario revisar el fichero LICENSE del repositorio antes de cualquier uso comercial, ya que la licencia se etiqueta como "other" y puede imponer restricciones adicionales.
+- El contexto de 1.048.576 tokens depende de yarn_factor 4 aplicado en tiempo de servicio, no está incluido en el pack; la calidad con esa extensión no está validada en la información disponible.
+- En máquinas de 128 GiB no se puede cargar un segundo pack Darwin junto a este: el servidor rechaza la operación en lugar de hacer swapping.
+- `--expert-pick-tolerance 0` preserva el routing exacto de expertos; relajar este valor puede degradar la calidad.
+- El calibrado de la cuantización usó un corpus de 65.536 tokens de prosa y código; dominios muy distintos (por ejemplo, matemáticas puras o lenguajes de programación exóticos) pueden sufrir mayor degradación.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-4bpw
 - Modelo base: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3
-- Revision del modelo base usada en la conversion: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3/tree/31e434388ffcb0dcb7897fed33b3bc70302384e1
-- Pack hermano de 2,5 bpw: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-2.5bpw
+- Revisión del modelo base usada en la conversión: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI-R3/tree/31e434388ffcb0dcb7897fed33b3bc70302384e1
+- Variante hermana K2.5: https://huggingface.co/Cianidos/Darwin-180B-RSI-R3-Sushi-2.5bpw
 - Runtime Sushi: https://github.com/beamivalice/sushi
-- Paper de referencia 1: https://arxiv.org/abs/2605.14386
-- Paper de referencia 2: https://arxiv.org/abs/2609.20269
+- Paper referenciado (arXiv:2605.14386): https://arxiv.org/abs/2605.14386
+- Paper referenciado (arXiv:2609.20269): https://arxiv.org/abs/2609.20269

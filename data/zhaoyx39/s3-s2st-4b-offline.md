@@ -2,86 +2,87 @@
 
 ## Resumen
 
-S3-S2ST 4B — Offline es un modelo de traduccion directa de voz a voz (speech-to-speech translation, S2ST) desarrollado por el autor zhaoyx39 y asociado al articulo arXiv 2610.36777 (S3-S2ST). Su proposito es convertir audio hablado en un idioma de origen en audio hablado en otro idioma, preservando la informacion paralinguistica, sin pasar por una representacion intermedia de texto. La variante "Offline" corresponde al checkpoint descrito en el paper, es decir, procesa la entrada completa en lugar de operar en streaming.
+S3-S2ST 4B Offline es un modelo de traducción de voz a voz (speech-to-speech translation, S2ST) desarrollado por el autor zhaoyx39, que corresponde al checkpoint publicado en el artículo arXiv 2610.36777 del proyecto S3-S2ST. Resuelve el problema de traducir audio de un idioma a otro preservando la señal de voz, sin pasar por una representación intermedia de texto explícita en la salida: recibe un audio en inglés o chino y genera audio traducido en el idioma contrario.
 
-El modelo tiene 4.205.751.296 parametros (aproximadamente 4,2 mil millones) y se distribuye en un repositorio de 30,4 GB con pesos en safetensors y una exportacion ONNX. Soporta las direcciones de traduccion ingles-chino y chino-ingles. Es relevante porque aborda la traduccion simultanea de voz con un pipeline completo que incluye backbone de traduccion, codificador de audio, adaptador, modulo Talker, fusion de capas, flow matching y vocoder, todo empaquetado para inferencia offline reproducible.
+El modelo tiene 4.205.751.296 parámetros (aproximadamente 4B) y se distribuye en formato safetensors y ONNX, con un repositorio de 30,4 GB. La variante "Offline" se corresponde con el checkpoint del artículo, frente a posibles variantes en streaming. Su licencia es MIT, lo que facilita el uso comercial, aunque el repositorio remite a avisos de terceros que conviene revisar por las dependencias incluidas (vocoder, codificador de audio, frontend).
 
-La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card; los datos no presentes se marcan como no disponibles.
+Es relevante para desarrolladores e investigadores que necesiten pipelines de traducción simultánea o diferida de voz entre inglés y chino, con un modelo de tamaño medio que puede desplegarse en infraestructura de una sola GPU y que incluye todos los componentes del sistema (backbone, encoder, adaptador, Talker, flow matching y vocoder) en un único repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline S2ST multi-componente: backbone de traduccion, codificador de audio, adaptador, Talker, fusion de capas, flow matching y vocoder (detalle interno no disponible) |
+| Arquitectura | Sistema speech-to-speech con backbone de traducción, codificador de audio, adaptador, Talker, fusión de capas, flow matching y vocoder (detalle de capas no disponible) |
 | Parametros totales | 4.205.751.296 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en, zh (ingles y chino, en ambas direcciones) |
-| Licencia | no disponible (remite a THIRD_PARTY_NOTICES.md y THIRD_PARTY_LICENSES.txt) |
-| Formato de pesos | safetensors, ONNX |
-| Pipeline | audio-to-audio |
-| Tamano del repositorio | 30,4 GB |
+| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | en, zh (ambas direcciones: en→zh y zh→en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un sistema compuesto por varias piezas: un backbone de traduccion, un codificador de audio, un adaptador que conecta ambos, un modulo denominado Talker, una etapa de fusion de capas, un modulo de flow matching y un vocoder, ademas de los recursos de frontend. Esta organizacion es coherente con los sistemas S2ST modernos que generan unidades discretas de audio o representaciones acusticas intermedias y las sintetizan despues con un vocoder generativo; el uso de flow matching apunta a una sintesis de alta calidad. No se detalla en la informacion disponible la naturaleza exacta del backbone (transformer, MoE u otra), ni el numero de tokens de entrenamiento, ni la composicion del dataset.
+La información disponible describe un sistema compuesto por varias piezas: un backbone de traducción, un codificador de audio, un adaptador que conecta ambos, un módulo denominado Talker, fusión de capas, flow matching y un vocoder, además de assets de frontend. El pipeline declarado es audio-to-audio, y el repositorio incluye todos estos componentes, de modo que la inferencia se ejecuta de extremo a extremo dentro del código del proyecto. No se detalla en la model card el tipo exacto de backbone (transformer denso, MoE u otra variante), el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-Tampoco se documentan en la model card el uso de RLHF, DPO u otras tecnicas de alineacion, ni innovaciones concretas como decodificacion especulativa o atencion lineal. La distincion "Offline" frente a otras variantes de la coleccion indica que el modelo consume la locucion completa antes de generar la traduccion, lo que suele permitir mayor calidad a costa de latencia. El repositorio incluye un instalador que verifica checksums y coloca los ficheros en el directorio `models/` del repositorio de codigo.
+Tampoco se especifican innovaciones técnicas concretas más allá de la propia arquitectura S2ST y el uso de flow matching para la generación de la señal de audio. El artículo referenciado (arXiv 2610.36777) es la fuente indicada para obtener detalles de entrenamiento y evaluación, pero su contenido no está incluido en la información proporcionada. La variante Offline se presenta como el checkpoint que coincide con el del artículo, lo que sugiere que existe una contraparte orientada a streaming no descrita aquí.
 
 ## Capacidades
 
-- Traduccion directa de voz a voz entre ingles y chino en ambas direcciones (en→zh, zh→en).
-- Generacion de audio de salida mediante vocoder y flow matching, sin etapa intermedia de texto expuesta al usuario.
-- Procesamiento offline de locuciones completas, adecuado para ficheros de audio ya grabados.
-- Incluye codificador de audio y adaptador, por lo que acepta audio como entrada de forma nativa.
-- Exportacion ONNX ademas de safetensors, lo que facilita el despliegue en runtimes alternativos.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues mas alla de en/zh: no disponibles.
-- Modo thinking, vision o audio de entrada adicional: no disponible.
+- Traducción de voz a voz entre inglés y chino en ambas direcciones (en→zh y zh→en).
+- Entrada y salida en audio (pipeline audio-to-audio), sin requerir transcripción textual intermedia en la interfaz.
+- Generación de audio traducido mediante vocoder integrado en el repositorio.
+- Ejecución offline: el script de descarga y el flujo de inferencia están pensados para funcionar sin conexión una vez instalados los pesos.
+- Soporte de inferencia por lotes mediante ficheros JSONL de entrada (`make_input.py` genera la entrada y `infer.sh` ejecuta el lote).
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada distinto del de traducción.
+- No se documenta un modo de razonamiento explícito (thinking mode) ni etiquetas think.
 
 ## Casos de uso
 
-- Doblaje de contenido audiovisual: el modelo traduce la pista de voz completa de un video en ingles al chino (o viceversa) generando audio en el idioma destino, util para localizacion de cursos, entrevistas o material formativo donde no se requiere tiempo real.
-- Subtitulado y audiodescripcion para accesibilidad: convertir una grabacion hablada en otra lengua manteniendo la locucion natural, para publicar versiones dobladas de podcasts o webinars.
-- Traduccion de reuniones grabadas: procesar el audio de una reunion en ingles y obtener la version en chino para revision posterior por equipos distribuidos entre ambos idiomas.
-- Preservacion de archivos orales: traducir entrevistas o testimonios historicos grabados, donde el procesamiento offline permite usar la locucion completa y maximizar la calidad de la sintesis.
-- Generacion de datasets de voz traducida: producir pares de audio en en y zh para entrenar o evaluar otros sistemas de reconocimiento o sintesis, aprovechando la salida de audio del modelo.
-- Prototipado de asistentes de voz bilingues: integrar el modelo en un servicio que reciba un fichero de audio y devuelva la traduccion hablada, con la salida ONNX para desplegar en infraestructura propia.
-- Investigacion en S2ST: servir como checkpoint de referencia del paper S3-S2ST para reproducir resultados y comparar con otros sistemas de traduccion de voz.
+- Traducción de reuniones bilingües inglés-chino: el modelo puede procesar grabaciones de audio completas y generar la versión traducida en el otro idioma, adecuado para actas o resúmenes posteriores en entornos donde no se requiere tiempo real.
+- Doblaje de contenido audiovisual: integrado en un pipeline que extrae pistas de audio, traduce la voz y las reinserta en el vídeo, gracias a que el sistema incluye vocoder y genera audio directamente.
+- Atención al cliente multilingüe diferida: traducción de mensajes de voz de clientes entre inglés y chino para su revisión por agentes humanos, usando el modo offline por lotes sobre los ficheros de audio recibidos.
+- Localización de pódcast y cursos: traducción de episodios o lecciones de un idioma al otro preservando la locución original como audio, con procesamiento por lotes sobre el directorio de episodios.
+- Investigación en traducción de voz: reproducción de los resultados del artículo S3-S2ST usando el checkpoint oficial, útil para comparativas académicas y para experimentar con las distintas etapas (encoder, adaptador, Talker, flow matching, vocoder).
+- Evaluación de sistemas S2ST en producción: despliegue en una GPU para medir latencia y calidad en un dominio concreto antes de adoptar una solución comercial, dado que el modelo es MIT y el repositorio incluye todo el stack.
+- Generación de subtítulos o transcripciones traducidas en flujos de accesibilidad: a partir del audio original, producir la versión en el otro idioma para audiencias que no dominan el idioma de origen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al artículo arXiv 2610.36777 para la evaluación, pero sus cifras no están incluidas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 4,2 mil millones de parametros, la carga en precision de 16 bits requeriria del orden de 8-9 GB solo para los pesos, a lo que hay que sumar el codificador de audio, el vocoder y los buffers de flow matching; el repositorio de 30,4 GB sugiere que se distribuyen varios componentes y posibles precisiones.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, una GPU con 16-24 GB de VRAM (por ejemplo, RTX 4090, A10, L4) seria un punto de partida razonable, pero no esta confirmado por el autor.
-- Cabe en GPU de consumo: probablemente en tarjetas de 16 GB o mas, aunque no hay confirmacion oficial.
-- Opciones de despliegue: el autor documenta un flujo propio basado en el repositorio de codigo (`tools/download_model.py`, `tools/make_input.py`, `scripts/infer.sh`) con un entorno virtual `envs/inference`. No se mencionan vLLM, llama.cpp, Ollama ni TGI. La presencia de ONNX abre la puerta a ONNX Runtime.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 4.205.751.296 parámetros en safetensors, los pesos en precisión completa ocuparían del orden de 16,8 GB (fp32) u 8,4 GB (fp16/bf16), a lo que hay que sumar el codificador de audio, el vocoder y el resto de componentes del sistema.
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, una GPU con 16-24 GB de VRAM (RTX 4090, A10, L4) sería el mínimo razonable para pesos en media precisión; A100 o H100 para mayor margen y procesamiento por lotes.
+- Cabe en GPU de consumo: probablemente sí en modelos con 24 GB o más (RTX 3090, RTX 4090) si los pesos se cargan en fp16/bf16, aunque no está confirmado por el autor.
+- Opciones de despliegue: el repositorio de código proporciona su propio entorno (`envs/inference`) y scripts (`tools/download_model.py`, `tools/make_input.py`, `scripts/infer.sh`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con alternativas de traduccion voz a voz.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia cualitativa, el modelo se sitúa en la categoría de traducción de voz a voz con un backbone de aproximadamente 4B parámetros y soporte únicamente para inglés y chino.
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| S3-S2ST 4B Offline | 4.205.751.296 | no disponible | en, zh | MIT | Hugging Face (safetensors, ONNX) |
+| Alternativas S2ST | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo cubre las direcciones ingles-chino y chino-ingles; no hay soporte documentado de otros idiomas.
-- Al ser una variante offline, no esta pensada para traduccion simultanea en tiempo real; la latencia dependera de la duracion del audio de entrada.
-- La licencia no esta declarada de forma directa: la model card remite a THIRD_PARTY_NOTICES.md y THIRD_PARTY_LICENSES.txt, por lo que el uso comercial requiere revisar esos ficheros antes de desplegar.
-- Riesgo de alucinacion y de errores de traduccion en audio con ruido, acentos marcados, solapamiento de hablantes o terminologia especializada; no se documentan evaluaciones al respecto.
-- No se publican sesgos conocidos ni evaluaciones de robustez; deben asumirse los sesgos propios de los datos de entrenamiento, que tampoco se detallan.
-- El modelo tiene 1 like y 0 descargas en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion por parte de la comunidad.
-- El despliegue depende de un repositorio de codigo externo y de un instalador con verificacion de checksums; conviene fijar versiones para reproducibilidad.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta el dimensionamiento en produccion.
+- Solo cubre inglés y chino; no se documentan otros pares de idiomas.
+- La variante es offline, por lo que no está pensada para traducción en tiempo real ni streaming; para ese caso existiría presumiblemente otra variante no descrita aquí.
+- No se detallan sesgos conocidos, tasas de alucinación ni evaluación de calidad en la información disponible; conviene validar la salida de audio en el dominio de uso antes de producción.
+- El repositorio incluye componentes de terceros (vocoder, codificador de audio, frontend) sujetos a sus propios avisos (`THIRD_PARTY_NOTICES.md` y `THIRD_PARTY_LICENSES.txt`); aunque la licencia del modelo es MIT, es necesario revisar esas licencias para uso comercial.
+- El número de descargas (88) y de likes (1) es bajo, lo que sugiere poca validación comunitaria hasta la fecha.
+- El tamaño del repositorio (30,4 GB) implica requisitos de almacenamiento y tiempos de descarga considerables.
+- No se documentan cuantizaciones oficiales, lo que limita las opciones para reducir huella de memoria.
+- La fecha de creación del repositorio (2026-11-23) y la referencia al arXiv 2610.36777 deben verificarse contra las fuentes originales antes de citarlas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zhaoyx39/S3-S2ST-4B-Offline
-- Paper: https://arxiv.org/abs/2610.36777
-- Codigo: https://github.com/QwenAudio/S3-S2ST
-- Coleccion: https://huggingface.co/collections/zhaoyx39/s3-s2st-6b03d6c2620ccacbd3727d28
+- Artículo: https://arxiv.org/abs/2610.36777
+- Código: https://github.com/zhaoyx239/S3-S2ST
+- Colección: https://huggingface.co/collections/zhaoyx39/s3-s2st-6b03d6c2620ccacbd3727d28
 - Demo interactiva: https://translate.sjtuxlance.com/compare

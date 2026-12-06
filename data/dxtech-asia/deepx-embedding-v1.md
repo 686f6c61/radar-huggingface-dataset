@@ -2,100 +2,117 @@
 
 ## Resumen
 
-DeepX Embedding v1.0 es un modelo de embeddings de 772 millones de parámetros desarrollado por DX Tech Asia, diseñado específicamente para la recuperación de documentos legales en vietnamita. Combina una arquitectura de atención lineal Gated DeltaNet-2 con complejidad O(n) y el esquema de compartición de pesos Hyperloop, lo que le permite procesar secuencias largas (hasta 8.192 tokens validados, con soporte declarado de 128.000 mediante YaRN RoPE) manteniendo un consumo de memoria constante. El modelo está optimizado para búsqueda semántica y recuperación de información en el dominio legal vietnamita, superando el estado del arte anterior en el benchmark Zalo Legal Text Retrieval con un nDCG@10 de 0,8162 frente a 0,7813 del modelo previo.
+DeepX Embedding v1.0 es un modelo de embeddings de 772 millones de parámetros desarrollado por DX Tech Asia, especializado en recuperación de documentos legales en vietnamita. El modelo resuelve el problema de la búsqueda semántica en corpus jurídicos vietnamitas, un dominio donde los modelos multilingües genéricos rinden notablemente peor. Su relevancia radica en que alcanza un nDCG@10 de 0,8162 en el benchmark Zalo Legal Text Retrieval, superando en un 4,5 % al estado del arte anterior (0,7813).
 
-La relevancia de este modelo radica en su enfoque en un dominio específico (legal vietnamita) con una eficiencia computacional notable: gracias a la atención lineal, procesa 8.000 tokens con el mismo uso de VRAM que 512 tokens en un transformer cuadrático. Además, incorpora embeddings Matryoshka que permiten reducir la dimensionalidad (256 a 1536) con una pérdida de calidad mínima, y una salida dual estilo ColBERT para reranking mediante MaxSim. Está disponible bajo licencia Apache 2.0, lo que facilita su uso comercial y académico.
+La arquitectura combina atención lineal Gated DeltaNet-2 con complejidad O(n), lo que permite procesar secuencias de 8K tokens con el mismo consumo de VRAM que 512 tokens, junto con una arquitectura Hyperloop que reutiliza pesos: 35 pasadas de cómputo a partir de solo 9 conjuntos únicos de parámetros de capa. Incorpora embeddings Matryoshka (calidad degradable de 256d a 1536d) y salida dual estilo ColBERT para búsqueda ANN y reranking MaxSim.
 
-## Especificaciones tecnicas
+El modelo se entrenó con aproximadamente 600 horas de GPU sobre 2× RTX 5070 Ti de 16 GB en BF16, usando pérdida InfoNCE con temperatura 0,07 y objetivos Matryoshka multinivel. Está publicado bajo licencia Apache 2.0 y soporta vietnamita e inglés.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Gated DeltaNet-2 (atención lineal) con Hyperloop (35 pases de computación, 9 conjuntos de capas únicos) |
-| Parametros totales | 772M (286M embedding congelado + 486M backbone entrenable) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens validados; 128.000 tokens soportados (YaRN RoPE) |
-| Tipos de cuantizacion | BF16 (entrenamiento), FP16 (inferencia) |
+| Arquitectura | Híbrida con atención lineal Gated DeltaNet-2 (O(n)) y arquitectura Hyperloop con reutilización de pesos |
+| Parámetros totales | 772M (286M embedding congelado + 486M backbone entrenable) |
+| Parámetros activos | No es MoE; 35 pasadas de cómputo sobre 9 conjuntos únicos de parámetros |
+| Longitud de contexto | 8K tokens validados; 128K soportados mediante YaRN RoPE |
+| Tipos de cuantización | No disponible (la model card solo menciona inferencia en FP16/BF16) |
 | Idiomas soportados | Vietnamita (vi), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el ejemplo de uso carga un checkpoint .pt con `torch.load`; no se especifica safetensors) |
+| Formato de pesos | Pesos propios (`deepx_v1.0.pt`) con `id_remap.pt` para el tokenizer; no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en Gated DeltaNet-2 (GDN-2), una atención lineal pura con complejidad O(n) que mantiene un estado recurrente actualizado mediante puertas de decaimiento, borrado y escritura. No utiliza KV cache ni sufre el cuello de botella cuadrático de la atención estándar. El modelo emplea el esquema Hyperloop: solo 9 conjuntos de capas únicos se reutilizan en 35 pases de computación, diferenciados por LoRA y RoDE (Rotary Depth Embedding) en cada iteración. La estructura comprende un bloque inicial con 4 capas NarrowA, dos fases de bucle (Phase1 ×2 y Phase2 ×4) y un bloque final, seguido de RMSNorm y atención con pooling para producir un vector de 1536 dimensiones.
+El modelo emplea atención lineal pura Gated DeltaNet-2, en la que cada capa mantiene un estado recurrente actualizado mediante compuertas aprendidas de decaimiento, borrado y escritura. Esto elimina la caché KV y la ralentización cuadrática, usando kernels Triton de flash-linear-attention (FLA) para entrenamiento en paralelo por chunks. La arquitectura Hyperloop organiza el cómputo en un bloque inicial de 4 capas NarrowA, una fase 1 con 2 iteraciones de [WideA + NarrowA×4] (10 pasadas), una fase 2 con 4 iteraciones de [NarrowB×4 + WideB] (20 pasadas) y un bloque final WideB. Cada iteración se diferencia mediante LoRA por bucle y RoDE (Rotary Depth Embedding). La salida pasa por RMSNorm y attention pooling hasta un vector de 1536 dimensiones L2-normalizado.
 
-El tokenizer es personalizado, con un vocabulario de 186.046 tokens optimizado para vietnamita e inglés. El embedding de tokens está congelado (286M parámetros) mientras que el backbone es entrenable (486M). El entrenamiento se realizó con precisión BF16 en 2 GPU RTX 5070 Ti de 16 GB mediante pipeline parallel, con secuencias de hasta 8.192 tokens, pérdida InfoNCE (τ=0,07) y pérdida Matryoshka en dimensiones 256, 512, 768, 1024 y 1536. El pipeline de entrenamiento incluye fases de entrenamiento conservador, exposición a secuencias largas (4K-8K), hard negative mining y un refuerzo específico del dominio legal. Se emplearon los datasets mmarco, miracl y zalo-ai-legal-text-retrieval-vn, aunque no se especifica el número total de tokens de entrenamiento.
+El entrenamiento se realizó en BF16 con AdamW de 8 bits, longitud de secuencia máxima de 8192 tokens y pérdida InfoNCE (τ=0,07) combinada con objetivos Matryoshka en 256, 512, 768, 1024 y 1536 dimensiones. El pipeline incluyó entrenamiento conservador, exposición a secuencias largas (4K-8K), minería de negativos duros y refuerzo de dominio. Los datos de entrenamiento provienen de los datasets mmarco, MIRACL y Zalo Legal Text Retrieval. El vocabulario personalizado de 186.046 tokens está optimizado para vietnamita e inglés.
 
 ## Capacidades
 
-- Recuperación de documentos legales vietnamitas: optimizado para búsqueda semántica en corpus jurídicos, con resultados superiores a modelos generalistas multilingües.
-- Embeddings Matryoshka: permite obtener representaciones de 256, 512, 768, 1024 o 1536 dimensiones desde un mismo modelo, ajustando el equilibrio entre calidad y coste computacional.
-- Salida dual estilo ColBERT: además del vector único de 1536 dimensiones, genera vectores por token de 128 dimensiones para reranking mediante MaxSim, mejorando la precisión en recuperación.
-- Procesamiento de secuencias largas: gracias a la atención lineal, mantiene un throughput constante independientemente de la longitud de la secuencia, con soporte validado de 8.192 tokens.
-- Multilingüe vietnamita-inglés: aunque está especializado en vietnamita, también procesa texto en inglés, lo que facilita la búsqueda cruzada.
-- Búsqueda por similitud de frases: adecuado para tareas de similitud semántica, agrupación de textos y deduplicación.
-- No es un modelo generativo: no genera texto, solo produce representaciones vectoriales para tareas de recuperación y similitud.
+- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
+- Recuperación de documentos legales en vietnamita con alta precisión (nDCG@10 de 0,8162).
+- Embeddings Matryoshka: vectores truncables de 256, 512, 768, 1024 y 1536 dimensiones con degradación controlada (96 %-100 % de calidad).
+- Salida dual estilo ColBERT: vector único de 1536d para búsqueda ANN y vectores por token de 128d para reranking MaxSim.
+- Procesamiento de secuencias largas (hasta 8K tokens validados, 128K teóricos con YaRN) con coste de memoria constante.
+- Capacidades bilingües vietnamita-inglés.
+- No soporta tool calling, function calling, agentes ni generación de texto: es un modelo exclusivamente de extracción de características (feature-extraction).
 
 ## Casos de uso
 
-- Búsqueda legal en bases de jurisprudencia vietnamita: el modelo puede indexar sentencias, leyes y reglamentos en un corpus vectorial, permitiendo consultas en lenguaje natural como "Mức phạt khi vượt đèn đỏ là bao nhiêu?" y recuperar los documentos más relevantes con alta precisión.
-- Asistente legal para despachos de abogados: integrado en un sistema de preguntas y respuestas, permite a los profesionales localizar rápidamente precedentes y normativas aplicables a un caso concreto, reduciendo el tiempo de investigación.
-- Reranking de resultados de búsqueda: usando la salida ColBERT dual, se puede implementar una segunda fase de reranking con MaxSim sobre los resultados obtenidos por ANN, mejorando el nDCG en entornos de producción.
-- Análisis de contratos y comparación de cláusulas: el modelo puede comparar fragmentos de contratos para detectar similitudes o discrepancias, ayudando en la revisión de documentos legales.
-- Chatbots con base de conocimiento jurídico: al integrarse en un pipeline de retrieval-augmented generation (RAG), el modelo proporciona los pasajes legales relevantes que un modelo generativo utiliza para responder consultas de ciudadanos sobre normativa vietnamita.
-- Indexación de documentos legales multilingües: aunque está especializado en vietnamita, su capacidad en inglés permite procesar documentos legales bilingües o buscar en corpus mixtos vi-en, útil para organizaciones internacionales.
+- Búsqueda jurídica en vietnamita: indexar corpus de leyes, decretos y circulares y recuperar los artículos relevantes ante consultas en lenguaje natural, aprovechando el nDCG@10 de 0,8162 en el dominio legal.
+- Asistentes de consulta legal: servir como capa de recuperación en un pipeline RAG que alimente a un LLM generativo con fragmentos normativos correctos y citables.
+- Reranking de resultados: usar los vectores por token de 128d con MaxSim para reordenar candidatos recuperados por un índice ANN, mejorando la precisión final.
+- Búsqueda con presupuesto de almacenamiento reducido: emplear los embeddings Matryoshka de 256d (96 % de la calidad) para índices vectoriales de bajo coste en producción.
+- Procesamiento de documentos extensos: indexar contratos o expedientes de hasta 8K tokens en una sola pasada sin fragmentación agresiva, gracias a la atención lineal de memoria constante.
+- Sistemas de preguntas frecuentes administrativas: emparejar consultas ciudadanas con respuestas oficiales en vietnamita usando similitud semántica.
+- Filtrado y deduplicación de corpus legales: detectar documentos o cláusulas duplicadas o casi idénticas en grandes volúmenes mediante similitud de embeddings.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son declarados por el autor en la model card y no han sido verificados de forma independiente. Se refieren al dataset Zalo Legal Text Retrieval (GreenNode/zalo-ai-legal-text-retrieval-vn).
+Resultados declarados por el autor (no verificados de forma independiente):
 
 | Modelo | Parámetros | nDCG@10 |
 |---|---|---|
 | intfloat/multilingual-e5-large | 560M | 0,6660 |
 | mainguyen9/vietlegal-e5 | 560M | 0,7310 |
-| mainguyen9/vietlegal-harrier-0.6b (SOTA previo) | 600M | 0,7813 |
-| **DeepX Embedding v1.0** | **772M** | **0,8162** |
+| mainguyen9/vietlegal-harrier-0.6b (SOTA anterior) | 600M | 0,7813 |
+| DeepX Embedding v1.0 | 772M | 0,8162 |
 
-Además, el autor reporta métricas adicionales en el mismo dataset: MRR@10 = 0,7672 y Recall@10 = 0,9537. La tabla de dimensiones Matryoshka muestra el rendimiento relativo:
+Métricas adicionales en Zalo Legal Text Retrieval: MRR@10 de 0,7672 y Recall@10 de 0,9537.
+
+Calidad por dimensión de embedding (Matryoshka):
 
 | Dimensión | nDCG@10 | Calidad vs. completa |
 |---|---|---|
-| 256 | 0,78 | ~96% |
-| 512 | 0,79 | ~97% |
-| 768 | 0,80 | ~98% |
-| 1024 | 0,81 | ~99% |
-| 1536 (completa) | 0,8162 | 100% |
+| 256 | 0,78 | ~96 % |
+| 512 | 0,79 | ~97 % |
+| 768 | 0,80 | ~98 % |
+| 1024 | 0,81 | ~99 % |
+| 1536 (completa) | 0,8162 | 100 % |
+
+Latencia de inferencia en RTX 5070 Ti con FP16 (un documento):
+
+| Longitud de secuencia | Latencia |
+|---|---|
+| 512 tokens | ~0,1 s |
+| 2048 tokens | ~0,2 s |
+| 8192 tokens | ~0,8 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 772M parámetros en FP16, el modelo ocupa aproximadamente 1,5 GB de VRAM, más la memoria para el estado de atención lineal y el tokenizer. En la práctica, cabe en GPUs con 4 GB o más, aunque se recomienda al menos 8 GB para secuencias largas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 5070 Ti) es suficiente para inferencia. El entrenamiento se realizó con 2× RTX 5070 Ti de 16 GB en pipeline parallel.
-- Compatibilidad con GPU consumer: sí, el modelo es ligero y no requiere GPUs de centro de datos. Un RTX 4090 o similar puede procesar lotes grandes sin problema.
-- Opciones de despliegue: el ejemplo oficial usa un pipeline personalizado (`DeepXPipeline`) con PyTorch. No se menciona soporte para vLLM, llama.cpp u Ollama, dado que es un modelo de embeddings y no un LLM generativo. Se puede servir mediante Hugging Face Inference Endpoints o un servidor Python con FastAPI.
-- Latencia y throughput: según el autor, en RTX 5070 Ti con FP16, la latencia para un documento es de ~0,1 s (512 tokens), ~0,2 s (2048 tokens) y ~0,8 s (8192 tokens). El throughput es constante independientemente de la longitud de secuencia gracias a la atención lineal.
+- VRAM estimada: el modelo tiene 772M parámetros; en FP16 requiere aproximadamente 1,6 GB de pesos, más overhead de activaciones y estado recurrente. La atención lineal mantiene la memoria constante independientemente de la longitud de secuencia.
+- GPU recomendadas: RTX 5070 Ti (usada por el autor), RTX 4090, A100, H100. Cualquier GPU con al menos 4-6 GB de VRAM debería poder ejecutar la inferencia en FP16.
+- Cabe en GPU de consumo: sí, el entrenamiento se realizó en 2× RTX 5070 Ti de 16 GB, y la inferencia cabe holgadamente en una sola GPU de consumo.
+- Opciones de despliegue: la model card solo documenta carga mediante `transformers` con `DeepXPipeline` y pesos `.pt` personalizados. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; al no publicarse formato GGUF ni safetensors estándar, la integración con estos frameworks requeriría conversión manual.
+- Latencia: ~0,1 s para 512 tokens y ~0,8 s para 8192 tokens por documento en RTX 5070 Ti (FP16). El throughput es constante respecto a la longitud de secuencia gracias a la atención lineal.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | nDCG@10 (Zalo Legal) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
+| DeepX Embedding v1.0 | 772M | 8K (128K con YaRN) | 0,8162 | Apache 2.0 | Hugging Face |
+| mainguyen9/vietlegal-harrier-0.6b | 600M | No disponible | 0,7813 | No disponible | Hugging Face |
+| mainguyen9/vietlegal-e5 | 560M | No disponible | 0,7310 | No disponible | Hugging Face |
 | intfloat/multilingual-e5-large | 560M | 512 tokens | 0,6660 | MIT | Hugging Face |
-| mainguyen9/vietlegal-e5 | 560M | 512 tokens | 0,7310 | MIT | Hugging Face |
-| mainguyen9/vietlegal-harrier-0.6b | 600M | No especificado | 0,7813 | MIT | Hugging Face |
-| **DeepX Embedding v1.0** | **772M** | **8K validado, 128K soportado** | **0,8162** | **Apache 2.0** | **Hugging Face** |
 
-DeepX Embedding v1.0 supera a los modelos comparados en el benchmark legal vietnamita, con una ventaja de +4,5% sobre el SOTA anterior. Su principal diferencia es la atención lineal y el soporte de secuencias largas, que no está disponible en los modelos e5 o harrier. La licencia Apache 2.0 es permisiva para uso comercial, similar a MIT.
+DeepX Embedding v1.0 lidera la comparativa en calidad de recuperación legal vietnamita con un margen de +3,5 puntos sobre el SOTA anterior, a costa de un mayor número de parámetros (772M frente a 600M) y de un contexto significativamente más largo (8K validados frente a los 512 tokens de e5-large).
 
 ## Limitaciones y advertencias
 
-- Especialización de dominio: el modelo está optimizado para texto legal vietnamita; su rendimiento en otros dominios (médico, técnico, conversacional) puede ser inferior al de modelos generalistas.
-- Sesgos potenciales: al entrenarse con datos legales, puede reflejar sesgos presentes en la jurisprudencia o normativa vietnamita, como desigualdades de género o socioeconómicas en las sentencias.
-- Riesgo de alucinación en tareas aguas abajo: aunque el modelo no genera texto, si se usa en un pipeline RAG, las representaciones pueden recuperar pasajes irrelevantes si la consulta es ambigua, lo que podría inducir a errores en el modelo generativo.
-- Limitaciones de contexto: aunque se declara soporte de 128K tokens con YaRN, solo se ha validado hasta 8.192 tokens; el uso más allá de ese límite puede degradar la calidad de las representaciones.
-- Formato de pesos no estándar: el ejemplo de uso carga un checkpoint .pt con `torch.load` y un mapeo de ids (`id_remap.pt`), lo que sugiere que no se puede usar directamente con la API estándar de sentence-transformers o Transformers sin adaptaciones.
-- Sin soporte de cuantización explícito: no se documentan versiones GGUF o INT8/INT4, lo que limita su despliegue en entornos con restricciones de memoria muy estrictas.
-- Resultados de benchmark no verificados: los valores de nDCG@10 y demás métricas son declarados por el autor y no han sido confirmados por terceros.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- El modelo está optimizado para vietnamita e inglés; su rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
+- Es un modelo exclusivamente de embeddings: no genera texto, no soporta tool calling ni razonamiento multi-paso.
+- El formato de pesos es propietario (`.pt` con `id_remap.pt`), lo que complica su uso con frameworks estándar de despliegue y requiere el código del repositorio (`modeling.pipeline`, `config`).
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a texto adversarial o consultas ambiguas.
+- La ventana de 128K tokens está soportada teóricamente mediante YaRN RoPE, pero solo se ha validado hasta 8K; el rendimiento más allá de esa longitud no está medido.
+- No se especifican opciones de cuantización; el despliegue en entornos con VRAM muy limitada requeriría trabajo adicional de conversión.
+- El modelo tiene solo 92 descargas y 27 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es aún escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dxtech-asia/deepx-embedding-v1
-- Blog técnico: https://dxtech.jp/deepx-embedding-v1-0-setting-a-new-sota-in-vietnamese-legal-retrieval/
-- Repositorio GitHub: https://github.com/dx-tech-ai/deepx-embed
+- Hugging Face: https://huggingface.co/dxtech-asia/deepx-embedding-v1
+- Blog post: https://dxtech.asia/deepx-embedding-v1-0-setting-a-new-sota-in-vietnamese-legal-retrieval/
+- GitHub: https://github.com/dx-tech-ai/deepx-embed
+- Dataset de evaluación: https://huggingface.co/datasets/GreenNode/zalo-ai-legal-text-retrieval-vn
+- Dataset de entrenamiento mmarco: https://huggingface.co/datasets/unicamp-dl/mmarco
+- Dataset de entrenamiento MIRACL: https://huggingface.co/datasets/miracl/miracl

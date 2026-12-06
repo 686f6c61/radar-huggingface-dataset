@@ -2,82 +2,81 @@
 
 ## Resumen
 
-`Lerone1980/orange_green_policy` es una política de imitación para robótica entrenada con el método Action Chunking with Transformers (ACT), implementada y publicada mediante la librería LeRobot de Hugging Face. No es un modelo de lenguaje: es un controlador visomotor que recibe el estado articular de un robot y dos flujos de imagen (cámara superior y cámara de muñeca) y emite comandos de acción de 6 dimensiones. El modelo resuelve una tarea concreta de manipulación: la clasificación de bloques naranjas y verdes sobre un robot de tipo `so_follower`.
+`Lerone1980/orange_green_policy` es una política de control robótico entrenada con el método Action Chunking with Transformers (ACT), una técnica de aprendizaje por imitación que predice secuencias cortas de acciones (chunks) en lugar de pasos individuales. El modelo lo publica el usuario Lerone1980 en Hugging Face y se ha entrenado y exportado con la librería LeRobot de Hugging Face. No es un modelo de lenguaje: es una política visomotora específica para una tarea de manipulación.
 
-El modelo tiene 51.668.614 parámetros (dato real de los pesos en safetensors) y un tamaño de repositorio de 0,2 GB, lo que lo sitúa en el rango de políticas ligeras que pueden ejecutarse en tiempo real a 30 FPS en hardware de consumo. Se entrenó durante 50.000 pasos con un batch size de 8 sobre un dataset propio de 75 episodios y 56.249 fotogramas teleoperados, con licencia Apache 2.0.
+La tarea concreta es la clasificación de bloques naranjas y verdes ("Orange and green block sorting") sobre un robot tipo `so_follower` (el seguidor del brazo SO-100/SO-101 de LeRobot). La política consume el estado articular de 6 dimensiones y dos flujos de imagen RGB de 480x640 (cámara superior y cámara de muñeca), y produce un vector de acción de 6 dimensiones.
 
-Su relevancia es la de un ejemplo canónico del flujo de trabajo LeRobot: un modelo entrenado de extremo a extremo por un usuario individual, reproducible con los comandos `lerobot-train` y `lerobot-rollout`, y útil como referencia para quien quiera replicar el pipeline ACT en un robot SO-100/SO-101. No dispone de resultados de evaluación publicados ni de descargas, por lo que debe tratarse como una política experimental y no como un componente listo para producción.
+Con 51,7 millones de parámetros y un repositorio de 0,4 GB en safetensors, es un modelo ligero pensado para inferencia en tiempo real a 30 FPS sobre hardware modesto. Su relevancia es práctica: sirve como ejemplo reproducible de un pipeline completo de imitación (grabación de datos, entrenamiento ACT, despliegue con `lerobot-rollout`) para quien quiera replicar el flujo con su propio robot.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador visual y decodificador de acciones |
-| Parámetros totales | 51.668.614 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de imitación; ventana de observación definida por la configuración de entrenamiento, no documentada) |
-| Tipos de cuantización | no disponible (pesos en safetensors en precisión de entrenamiento; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (modelo no lingüístico; la tarea se especifica con la cadena "Orange and green block sorting") |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio LeRobot, 0,2 GB) |
+| Arquitectura | ACT (Action Chunking with Transformers) |
+| Parametros totales | 51.668.614 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política visomotora; ventana de observación definida por el entrenamiento, no disponible) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF u otras) |
+| Idiomas soportados | no disponible (no procesa lenguaje natural; recibe una etiqueta de tarea en texto, pero no es un modelo multilingüe) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un método de aprendizaje por imitación que predice trozos de acción (*action chunks*) en lugar de pasos individuales, lo que reduce el error de acumulación y suaviza el control. La arquitectura combina un codificador visual (procesa las dos cámaras de 3×480×640), un codificador del estado articular de 6 dimensiones y un transformer que genera secuencias de acciones de 6 dimensiones. El modelo está configurado para el robot `so_follower` con cámaras `top` y `wrist`.
+ACT es un transformer encoder-decoder con un backbone visual (típicamente ResNet) que procesa las imágenes de las cámaras y un codificador de estado que fusiona la observación proprioceptiva. La innovación central del método es la predicción de chunks de acción: en lugar de emitir una acción por paso, el modelo genera una secuencia de acciones futuras y las ejecuta de forma agrupada, lo que reduce el error de compounding y mitiga el problema de las pausas en datos teleoperados. El paper de referencia es arXiv:2304.13705 (Zhao et al., 2023).
 
-El entrenamiento se realizó con LeRobot 0.6.1 sobre el dataset `Lerone1980/orange_green_20261031_134820`: 75 episodios, 56.249 fotogramas a 30 FPS, tarea "Orange and green block sorting". La configuración fue de 50.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000. No se documenta composición del dataset más allá de la tarea, ni uso de RLHF/DPO (no aplica en imitación supervisada), ni innovaciones adicionales más allá del propio esquema de chunking de ACT.
+El entrenamiento se realizó sobre el dataset `Lerone1980/orange_green_20261031_134820`: 75 episodios, 56.249 frames a 30 FPS, con dos cámaras (`top` y `wrist`). La configuración documentada es de 100.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05, semilla 1000 y LeRobot 0.6.1. No se documenta uso de RLHF, DPO ni aumento de datos; es aprendizaje por imitación supervisado puro sobre demostraciones teleoperadas.
 
 ## Capacidades
 
-- Control visomotor de manipulación: genera acciones de 6 grados de libertad a partir de estado articular e imágenes.
-- Clasificación y ordenación de bloques naranjas y verdes (tarea única de entrenamiento).
-- Fusión de dos vistas de cámara (superior y de muñeca) para localización de objetos.
-- Ejecución en bucle cerrado a 30 FPS con el robot `so_follower`.
-- Aprendizaje por imitación a partir de demostraciones teleoperadas; no requiere recompensa ni entorno simulado.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No dispone de modo *thinking*, visión general, audio ni otras capacidades fuera del dominio robótico entrenado.
+- Control visomotor de un brazo robótico `so_follower` con 6 grados de libertad de acción.
+- Percepción multimodal: estado articular de 6 dimensiones más dos imágenes RGB de 480x640 (vista superior y vista de muñeca).
+- Ejecución de una tarea de clasificación de bloques naranjas y verdes.
+- Predicción de chunks de acción para movimientos más suaves y con menos pausas que un control paso a paso.
+- Despliegue en tiempo real a 30 FPS mediante `lerobot-rollout`.
+- No soporta tool calling, function calling, razonamiento multi-paso simbólico, generación de texto ni capacidades multilingües.
 
 ## Casos de uso
 
-- Clasificación de bloques por color en un banco de pruebas: el modelo ejecuta la tarea "Orange and green block sorting" sobre un SO-100/SO-101 con cámara superior y de muñeca, sirviendo como referencia de manipulación pick-and-place.
-- Replicación del pipeline LeRobot: usar este repositorio como plantilla para entrenar políticas ACT propias con `lerobot-train` y validar la configuración (50.000 pasos, batch 8, lr 1e-05) en un robot equivalente.
-- Docencia y formación en aprendizaje por imitación: el modelo y su dataset asociado permiten demostrar el ciclo completo grabación-teleoperación-entrenamiento-despliegue con 75 episodios y 56.249 fotogramas.
-- Evaluación de infraestructura de inferencia robótica: al tener 51,7 M de parámetros y 0,2 GB, permite medir latencia y throughput de `lerobot-rollout` en GPUs de consumo sin cuello de botella de memoria.
-- Base para *fine-tuning* en tareas de ordenación similares: al ser Apache 2.0 y estar en formato LeRobot, se puede reentrenar con un dataset propio de otra tarea de clasificación de objetos.
-- Pruebas de robustez visomotora: comparar el comportamiento del modelo ante cambios de iluminación, posición de objetos o distracciones, ya que la model card invita explícitamente a documentar estas condiciones en la evaluación.
+- Clasificación de bloques por color en un banco de pruebas: la política ejecuta directamente la tarea "Orange and green block sorting" sobre el robot `so_follower` con las cámaras `top` y `wrist`, tal como se entrenó.
+- Base para un pipeline de imitación reproducible: sirve de referencia para grabar un dataset propio con LeRobot, entrenar con `lerobot-train --policy.type=act` y desplegar con `lerobot-rollout`, ajustando la tarea y el dataset.
+- Benchmark interno de manipulación: al ser ligero (51,7 M de parámetros) y con licencia Apache 2.0, se puede usar como línea base para comparar nuevas políticas sobre la misma tarea y el mismo robot.
+- Prototipado de pick-and-place con dos cámaras: la combinación de vista cenital y de muñeca es útil para tareas donde la oclusión parcial exige información desde dos ángulos.
+- Docencia y divulgación en robótica de imitación: el modelo y su dataset permiten mostrar el ciclo completo teleoperación-entrenamiento-despliegue con hardware de bajo coste.
+- Evaluación de robustez ante cambios de iluminación o posición de objetos: al estar entrenado solo con 75 episodios, es un caso útil para medir degradación fuera de distribución (aunque el autor no publica esas métricas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica literalmente que no se han proporcionado resultados de evaluación para esta política (*"No evaluation results have been provided for this policy yet"*), por lo que no existen tasas de éxito, métricas de error de acción ni comparaciones numéricas verificables.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay resultados de evaluación en robot real: el apartado de evaluación está vacío y el autor no reporta tasas de éxito, número de ensayos ni condiciones de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión de entrenamiento para los 51,7 M de parámetros; el cuello de botella real son las dos cámaras a 640×480 y 30 FPS, no el modelo.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA capaz de ejecutar el codificador visual en tiempo real; una RTX 3060 o superior es suficiente. No se documentan requisitos oficiales.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño de 0,2 GB del repositorio.
-- Opciones de despliegue: `lerobot-rollout` (CLI oficial de LeRobot) con `--policy.path=Lerone1980/orange_green_policy`; el entrenamiento se realiza con `lerobot-train` y `--policy.device=cuda`.
-- Latencia y throughput estimados: no disponibles; el sistema debe operar a 30 FPS para coincidir con la frecuencia de captura del dataset, pero no se publican mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 51,7 M de parámetros en fp32 los pesos ocupan aproximadamente 0,2 GB, y el consumo real vendrá dominado por el backbone visual y los dos flujos de imagen a 480x640.
+- GPU recomendadas: no especificadas por el autor. Cualquier GPU con soporte CUDA moderna (por ejemplo, RTX 3060 en adelante) debería bastar para inferencia en tiempo real; no se documentan requisitos mínimos.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros; no hay requisitos oficiales publicados.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--strategy.type=base`), con soporte de `--policy.device=cuda`. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput estimados: no disponibles. El entrenamiento se hizo a 30 FPS, pero el autor no publica latencias de inferencia ni throughput medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / entradas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Lerone1980/orange_green_policy` (ACT) | 51,7 M | Ordenación de bloques naranjas y verdes | Estado 6D + 2 cámaras 480×640 | Apache 2.0 | Hugging Face, 0 descargas |
-| ACT genérico (paper 2304.13705) | no disponible | Imitación robótica general | Depende de configuración | no disponible | Paper y código de referencia |
-| Políticas LeRobot de la comunidad | variable | Tareas diversas | variable | variable | Hugging Face Hub |
+| orange_green_policy (este) | 51,7 M | Estado 6D + 2 imagenes 480x640 | Clasificacion de bloques naranjas y verdes | apache-2.0 | Hugging Face |
+| ACT (metodo base, Zhao et al.) | no disponible | Configurable | Imitacion general | paper abierto; implementacion en LeRobot | Repositorio y paper |
+| Difusion policies (Diffusion Policy) | no disponible | Configurable | Imitacion general | no disponible en esta busqueda | Implementacion en LeRobot |
 
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada; la comparación se limita a parámetros, entradas y licencia.
+No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada; la comparativa se limita a categoria de metodo, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sin evaluación publicada: no hay tasas de éxito ni validación en robot real, por lo que su fiabilidad es desconocida.
-- Tarea única: entrenado exclusivamente para "Orange and green block sorting"; no generaliza a otras tareas sin reentrenamiento.
-- Dataset pequeño: 75 episodios y 56.249 fotogramas son insuficientes para cubrir variaciones amplias de iluminación, posiciones o distractores.
-- Dependencia de hardware específico: requiere robot `so_follower` y cámaras con nombres `top` y `wrist`; un cambio de configuración invalida las observaciones.
-- Riesgo de sobreajuste al entorno de grabación: colores, fondo y disposición de los bloques del dataset condicionan el comportamiento.
-- Sin capacidades lingüísticas ni de razonamiento: no debe emplearse fuera del dominio de control robótico.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de reproducibilidad independiente.
+- Política específica de una tarea y un robot: solo se ha entrenado para "Orange and green block sorting" sobre `so_follower` con las cámaras `top` y `wrist`; no generaliza a otras tareas ni a otras configuraciones sin reentrenar.
+- Sin evaluación publicada: el autor no reporta tasas de éxito, por lo que no hay evidencia cuantitativa de robustez.
+- Dataset pequeño: 75 episodios y 56.249 frames; es probable que el rendimiento se degrade ante cambios de iluminación, posición de objetos, distractores o un robot distinto del mismo tipo.
+- Riesgo de sobreajuste al entorno de grabación: la política puede fallar fuera de la distribución de las demostraciones.
+- No es un modelo de lenguaje: no procesa texto libre ni mantiene conversaciones; la etiqueta de tarea es una cadena fija asociada al entrenamiento.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las dependencias de LeRobot y del método ACT, así como los términos del dataset asociado.
+- Para producción: requiere calibración del robot y de las cámaras, y que los nombres e índices de cámara coincidan con las claves de observación del entrenamiento; de lo contrario, la inferencia falla o produce acciones incorrectas.
+- No se documentan sesgos sociales ni de idioma porque el modelo no opera sobre texto ni sobre personas.
 
 ## Enlaces
 
@@ -85,11 +84,11 @@ No se dispone de datos de rendimiento comparables entre estas alternativas en la
 - Dataset de entrenamiento: https://huggingface.co/datasets/Lerone1980/orange_green_20261031_134820
 - Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=Lerone1980/orange_green_20261031_134820
 - Paper de ACT: https://huggingface.co/papers/2304.13705
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
 - Guía de ACT en LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de instalación: https://huggingface.co/docs/lerobot/main/en/installation
+- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Guía de instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Grabación de datos y entrenamiento de políticas: https://huggingface.co/docs/lerobot/en/il_robots
+- Referencia rápida de comandos: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference

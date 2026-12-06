@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 75,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 40944002,
   "parameters_human": "40.9M",
@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "sagui-nlp/debertinha-ptbr-xsmall · Hugging Face",
-      "url": "https://huggingface.co/sagui-nlp/debertinha-ptbr-xsmall",
-      "snippet": "DeBERTinha XSmall (aka \"debertinha-ptbr-xsmall\") NOTE We have received feedback of people getting poor results on unbalanced datasets. A more robust training script, like scaling the loss and adding weight decay (1e-3 to 1e-5) seems to fix it. Please refer to this notebook to check how performance on unbalanced datasets can be improved. If you have any problems using the model, please contact ..."
-    },
-    {
-      "title": "GitHub - sagui-nlp/DeBERTinha",
-      "url": "https://github.com/sagui-nlp/DeBERTinha",
-      "snippet": "The model is fine-tuned using the replaced token detection task in the same format of DebertaV3 training. The adapted model, called DeBERTinha, demonstrates effectiveness on downstream tasks like named entity recognition, sentiment analysis, and determining sentence relatedness, outperforming BERTimbau-Large in two tasks despite having only 40M ..."
-    }
-  ]
+  "sources": []
 }

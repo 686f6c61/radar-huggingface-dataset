@@ -2,95 +2,103 @@
 
 ## Resumen
 
-`vit-base-breast-cancer-phi-lattice-v2` es un Vision Transformer (ViT) de 85,8 millones de parámetros para clasificación de imágenes de cáncer de mama, derivado por fine-tuning del modelo `Falah/vit-base-breast-cancer` y posteriormente cuantizado con un esquema propietario denominado `phi-lattice-v2`. Lo publica el usuario de Hugging Face `ununununununununununununununununununun` bajo licencia Apache 2.0. El modelo se distribuye en dos formatos: pesos estándar en safetensors para cargar directamente con `transformers`, y un archivo empaquetado en 4 bits (`uint8`) de 45,7 MB que reduce el tamaño del repositorio en un factor de 7,16x respecto a FP32.
+vit-base-breast-cancer-phi-lattice-v2 es una version cuantizada a 4 bits del modelo Falah/vit-base-breast-cancer, un Vision Transformer de 85,8 millones de parametros especializado en clasificacion de imagenes histopatologicas de cancer de mama. El modelo lo publica el usuario ununununununununununununununununununun y aplica una tecnica propia de cuantizacion denominada phi-lattice v2, que sustituye los pesos originales en FP32 por indices empaquetados de 4 bits con un codebook compartido y escalas por grupo.
 
-La relevancia del proyecto es fundamentalmente metodológica: la model card documenta una comparación a cuatro bandas entre FP32, cuantización uniforme estándar, `phi-lattice v1` y `phi-lattice v2`, midiendo SQNR de pesos y MSE de logits a 4 y 3 bits. Según esos datos, la variante v2 mejora la cuantización uniforme en SQNR (19,51 dB frente a 18,87 dB a 4 bits) y reduce el error de logits a 3 bits en un factor de 4,5x, manteniendo un 100 % de acuerdo Top-1 con FP32.
+La relevancia del modelo reside en su eficiencia: reduce la huella de memoria de 327,3 MiB (FP32) a 46,3 MiB, un ahorro de 7,06x, manteniendo un 100 % de coincidencia Top-1 con el modelo original en las pruebas reportadas. Ademas incluye un kernel Triton fusionado de LUT-GEMM para las 72 capas lineales del transformer, lo que permite inferencia en GPU con bajo consumo de VRAM.
 
-No obstante, conviene ser prudente: el modelo no tiene descargas ni interacciones, la model card no documenta el dataset de entrenamiento, el procedimiento de fine-tuning ni métricas clínicas (sensibilidad, especificidad, AUC) sobre conjuntos de validación independientes. Es un artefacto de investigación sobre compresión de modelos, no un dispositivo médico validado.
+El repositorio incluye el archivo empaquetado de 4 bits, un loader independiente con tres modos de carga (low_vram_4bit, triton_4bit y unrolled_fp32), el kernel Triton y un fallback en safetensors en FP32 para uso con AutoModel estandar. La licencia es Apache 2.0 y el modelo base es un fine-tune de un ViT-base para clasificacion binaria o multiclase de tejido mamario.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Base) |
-| Parámetros totales | 85.800.194 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada no disponible) |
-| Tipos de cuantización | FP32 (referencia), 4 bits empaquetado en `uint8`, 3 bits (evaluado, no empaquetado) |
-| Idiomas soportados | no disponible (modelo de clasificación de imágenes, sin componente textual) |
+| Arquitectura | Vision Transformer (ViT-base), 12 capas, 72 capas lineales |
+| Parametros totales | 85.800.194 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen) |
+| Tipos de cuantizacion | 4 bits (phi-lattice v2), 3 bits (phi-lattice v2), FP32 (fallback unrolled) |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (FP32) y `vit_phi_v2_packed_4bit.pt` (4 bits empaquetado, 45,7 MB) |
+| Formato de pesos | safetensors (fallback FP32), .pt empaquetado 4 bits (vit_phi_v2_packed_4bit.pt) |
+| Tamano del repositorio | 0,4 GB |
+| Tamano del checkpoint 4 bits | 44,8 MiB (46,9 MB) |
+| Huella en RAM/VRAM (4 bits) | 46,33 MiB |
+| Huella en RAM/VRAM (FP32) | 327,30 MiB |
+| Modelo base | Falah/vit-base-breast-cancer |
+| Pipeline | image-classification |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Vision Transformer de tamaño Base (ViT-Base), con 85,8 millones de parámetros, adaptado a clasificación binaria o multiclase de imágenes médicas de mama mediante fine-tuning sobre el checkpoint `Falah/vit-base-breast-cancer`. El pipeline declarado en Hugging Face es `image-classification`. No se especifica en la información disponible la resolución de entrada, el número de parches, la dimensión de embedding ni el número de capas y cabezas de atención, aunque por el recuento de parámetros corresponde a la configuración estándar de ViT-Base.
+El modelo es un Vision Transformer de tipo ViT-base con 85,8 millones de parametros, derivado mediante fine-tune del checkpoint Falah/vit-base-breast-cancer. La arquitectura sigue el esquema estandar de ViT: parcheo de la imagen, proyeccion lineal, bloques de atencion multi-cabeza y capas feed-forward, con 72 capas lineales en total. El modelo base fue entrenado para clasificacion de imagenes histopatologicas de cancer de mama; no se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El entrenamiento original (dataset, número de imágenes, composición, aumento de datos, número de épocas, función de pérdida) no está documentado en la model card. Tampoco se indica si hubo validación clínica, partición por paciente para evitar fuga de datos ni calibración de umbrales. La innovación técnica destacable no está en el entrenamiento sino en la compresión: el pase `phi-lattice-v2` es un esquema de cuantización multidimensional que asigna los pesos a una retícula no uniforme, optimizada para minimizar simultáneamente el error de cuantización de pesos (SQNR) y el error de logits. La model card reporta que a 4 bits se alcanza 19,51 dB de SQNR y 0,00028 de MSE de logits, y a 3 bits 12,77 dB y 0,00134 respectivamente, con acuerdo Top-1 del 100 % frente a FP32 en los cuatro métodos comparados.
+La innovacion tecnica principal es la cuantizacion phi-lattice v2, una variante de cuantizacion por codebook con escalas por grupo que empaqueta los pesos en indices de 4 bits. Los pesos se almacenan en un archivo .pt que contiene un codebook compartido, tensores protegidos (no cuantizados) y capas con indices empaquetados, escalas y sesgos. El repositorio incluye un kernel Triton fusionado de LUT-GEMM que acelera las 72 capas lineales cuyos canales de entrada cumplen K % 64 == 0. La decodificacion de los indices se realiza mediante operaciones de mascara de bits (nibble bajo y alto) y multiplicacion por escalas, con reconstruccion exacta del tensor original.
 
 ## Capacidades
 
-- Clasificación de imágenes médicas de mama (pipeline `image-classification`).
-- Inferencia en precisión completa (FP32) mediante `AutoModelForImageClassification.from_pretrained`.
-- Inferencia con pesos empaquetados en 4 bits (45,7 MB), pensada para despliegues con memoria limitada.
-- Cuantización adicional a 3 bits evaluada en la model card, aunque no se distribuye un archivo empaquetado a 3 bits.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la clasificación visual.
-- No dispone de modo thinking, visión general, audio ni procesamiento de lenguaje natural.
-- Capacidades multilingües: no aplica.
+- Clasificacion de imagenes histopatologicas de cancer de mama: el modelo esta especializado en la tarea de image-classification sobre tejido mamario.
+- Inferencia en 4 bits con bajo consumo de memoria: 46,33 MiB de RAM/VRAM frente a 327,30 MiB en FP32.
+- Tres modos de carga: low_vram_4bit (CPU/GPU con bajo consumo), triton_4bit (kernel GPU fusionado) y unrolled_fp32 (fallback estandar con AutoModel).
+- Compatibilidad con transformers: el fallback en safetensors permite cargar el modelo con AutoModelForImageClassification y AutoImageProcessor.
+- Kernel Triton LUT-GEMM: aceleracion de las capas lineales en GPU.
+- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo de vision puro.
+- No dispone de modo thinking, vision generativa, audio ni generacion de texto.
 
 ## Casos de uso
 
-- **Triaje preliminar en pipelines de investigación oncológica**: el modelo puede incorporarse como clasificador de primera etapa en un flujo de análisis de imágenes histológicas o mamográficas, etiquetando estudios para revisión prioritaria por un especialista. Su tamaño (85,8 M de parámetros) permite ejecutarlo en CPU o GPU de gama baja dentro de un servidor de laboratorio.
-- **Prototipado rápido en entornos con poca VRAM**: gracias al archivo empaquetado de 45,7 MB, se puede desplegar en dispositivos edge, Raspberry Pi o GPUs de 4 GB para experimentos de validación de concepto sin necesidad de infraestructura dedicada.
-- **Evaluación de técnicas de cuantización**: el repositorio sirve como caso de estudio reproducible para comparar `phi-lattice-v2` frente a cuantización uniforme, midiendo SQNR, MSE de logits y acuerdo Top-1 con FP32 sobre un modelo de visión real.
-- **Generación de datasets etiquetados a escala**: en un entorno de investigación, el modelo puede preetiquetar grandes volúmenes de imágenes para su posterior revisión humana, reduciendo el coste de anotación manual en estudios retrospectivos.
-- **Integración en notebooks docentes o tutoriales de ML médico**: por su licencia Apache 2.0 y su reducido tamaño, es adecuado para material formativo sobre fine-tuning de ViT y compresión de modelos.
-- **Benchmark de robustez de clasificadores médicos comprimidos**: permite estudiar cómo afecta la cuantización agresiva (3 y 4 bits) a las predicciones en clases minoritarias o casos límite, un aspecto crítico antes de considerar cualquier despliegue clínico.
+- Analisis de biopsias digitalizadas: el modelo clasifica imagenes histopatologicas de tejido mamario en entornos de patologia digital, donde el bajo consumo de memoria permite desplegarlo en estaciones de trabajo con GPU modesta.
+- Despliegue en entornos con VRAM limitada: con 46,33 MiB de huella, el checkpoint 4 bits cabe en GPUs de gama baja o incluso en CPU, lo que facilita su uso en laboratorios sin infraestructura de alto rendimiento.
+- Precribado en pipelines de investigacion: integrado en flujos de analisis por lotes de laminas histologicas, el modelo puede actuar como primer filtro para priorizar casos que requieran revision por un patologo.
+- Prototipado rapido en investigacion oncologica: el loader independiente y el fallback en safetensors permiten a investigadores cargar el modelo en pocas lineas y evaluar su comportamiento sobre sus propios datasets.
+- Educacion y docencia en IA medica: el repositorio incluye un descompresor minimo de 15 lineas que ilustra el funcionamiento de la cuantizacion por codebook, util para cursos sobre eficiencia de modelos.
+- Evaluacion comparativa de tecnicas de cuantizacion: el modelo sirve como referencia para comparar phi-lattice v2 frente a cuantizacion uniforme y phi-lattice v1 en terminos de SQNR y MSE de logits.
+- Integracion en sistemas de apoyo a la decision: con la licencia Apache 2.0, puede incorporarse en herramientas de software medico como componente de clasificacion, siempre con validacion clinica independiente.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparación de cuantización, no de rendimiento clínico. Los datos reportados son:
+Los datos de la model card comparan el modelo base FP32 con tres variantes de cuantizacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) al tratarse de un modelo de vision.
 
-| Método | Tamaño empaquetado | SQNR pesos 4 bits | MSE logits 4 bits | SQNR pesos 3 bits | MSE logits 3 bits | Acuerdo Top-1 vs FP32 |
-|---|---|---|---|---|---|---|
-| Baseline FP32 | 327,3 MB | Referencia | 0,00000 | Referencia | 0,00000 | 100,0 % |
-| Cuantización uniforme | 45,7 MB | 18,87 dB | 0,00033 | 11,80 dB | 0,00603 | 100,0 % |
-| `phi-lattice v1` | 45,7 MB | 18,60 dB | 0,00047 | 12,52 dB | 0,00143 | 100,0 % |
-| `phi-lattice v2` (este repo) | 45,7 MB (7,16x menor) | 19,51 dB | 0,00028 | 12,77 dB | 0,00134 | 100,0 % |
+| Metodo | Huella | SQNR pesos 4 bits | MSE logits 4 bits | SQNR pesos 3 bits | MSE logits 3 bits | Coincidencia Top-1 vs FP32 |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline FP32 | 327,3 MiB | Referencia | 0,00000 | Referencia | 0,00000 | 100,0 % |
+| Uniforme estandar | 46,3 MiB | 18,87 dB | 0,00033 | 11,80 dB | 0,00603 | 100,0 % |
+| phi-lattice v1 | 46,3 MiB | 18,60 dB | 0,00047 | 12,52 dB | 0,00143 | 100,0 % |
+| phi-lattice v2 (este repo) | 46,3 MiB | 19,51 dB | 0,00028 | 12,77 dB | 0,00134 | 100,0 % |
 
-No se han publicado resultados de benchmarks clínicos (exactitud, sensibilidad, especificidad, AUC, F1) ni comparaciones con otros modelos de clasificación de cáncer de mama en la información disponible.
+El modelo phi-lattice v2 obtiene un SQNR de pesos de 19,51 dB en 4 bits y 12,77 dB en 3 bits, con un MSE de logits de 0,00028 en 4 bits y 0,00134 en 3 bits. En 3 bits, el error de logits es 4,5 veces menor que con cuantizacion uniforme.
 
 ## Requisitos de hardware
 
-- **VRAM en FP32**: aproximadamente 343 MB para los pesos (85,8 M × 4 bytes), más activaciones y overhead del runtime; en la práctica, menos de 1 GB para inferencia por lotes pequeños.
-- **VRAM en 4 bits empaquetado**: los pesos ocupan 45,7 MB, aunque requieren descompresión en memoria o un kernel de inferencia específico; el consumo efectivo dependerá de la implementación.
-- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM es suficiente para FP32 en lotes pequeños; RTX 3060, RTX 4090, A100 y H100 funcionan sin problema. El modelo también puede ejecutarse en CPU.
-- **GPU de consumo**: sí, cabe holgadamente en cualquier GPU de consumo moderna (GTX 1650 en adelante) e incluso en iGPU con memoria compartida suficiente.
-- **Opciones de despliegue**: `transformers` con `AutoModelForImageClassification`; el archivo `vit_phi_v2_packed_4bit.pt` requiere código de descompresión propio no incluido en el repositorio. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM, no a ViT).
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: 46,33 MiB en modo 4 bits (low_vram_4bit o triton_4bit); 327,30 MiB en modo FP32.
+- GPU recomendadas: cualquier GPU compatible con Triton para el modo triton_4bit; el modo low_vram_4bit funciona en CPU y en GPU de gama baja.
+- Cabe en GPU consumer: si, practicamente cualquier GPU consumer moderna, dado el reducido tamano del checkpoint de 4 bits.
+- Opciones de despliegue: phi_loader.py con modos low_vram_4bit, triton_4bit y unrolled_fp32; AutoModelForImageClassification con el fallback safetensors; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `vit-base-breast-cancer-phi-lattice-v2` (este) | 85,8 M | no disponible | FP32 + 4 bits empaquetado | Apache 2.0 | Hugging Face, 0 descargas |
-| `Falah/vit-base-breast-cancer` (base) | 85,8 M (aprox.) | no disponible | FP32 | no disponible en la información | Hugging Face |
-| ViT-Base estándar (Google) | 86 M | 224×224 px típicamente | FP32, INT8 | Apache 2.0 | Amplia, múltiples repositorios |
-| ResNet-50 (clasificación de imagen médica) | 25,6 M | 224×224 px típicamente | FP32, INT8 | BSD-3 / Apache 2.0 según implementación | Muy amplia |
+| Modelo | Parametros | Contexto | Huella | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| vit-base-breast-cancer-phi-lattice-v2 | 85,8 M | no aplica | 46,3 MiB (4 bits) | Apache 2.0 | Hugging Face |
+| Falah/vit-base-breast-cancer (base FP32) | 85,8 M | no aplica | 327,3 MiB | no disponible | Hugging Face |
+| Cuantizacion uniforme 4 bits del mismo ViT | 85,8 M | no aplica | 46,3 MiB | no disponible | no disponible como repo independiente |
+| phi-lattice v1 del mismo ViT | 85,8 M | no aplica | 46,3 MiB | no disponible | no disponible como repo independiente |
 
-La comparación con alternativas específicas de clasificación de cáncer de mama no está disponible en la información proporcionada. El modelo base `Falah/vit-base-breast-cancer` es el referente directo, pero no se han podido verificar sus métricas ni su licencia a partir de los datos facilitados.
+No se dispone de informacion sobre otros modelos comparables de clasificacion de cancer de mama con los que contrastar rendimiento, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- **No es un dispositivo médico**: no hay validación clínica, certificación regulatoria (CE, FDA) ni métricas de sensibilidad y especificidad sobre cohortes independientes. No debe usarse para diagnóstico ni para decisiones terapéuticas.
-- **Riesgo de sesgo**: al no documentarse el dataset de entrenamiento, se desconoce la distribución demográfica, el tipo de imagen (mamografía, histopatología, ecografía) y la representación de subgrupos poblacionales. Esto impide evaluar sesgos por edad, etnia o tipo de tejido.
-- **Riesgo de alucinación / falsos positivos y negativos**: en clasificación médica, los errores tienen consecuencias directas; la cuantización a 3 bits, aunque reporta bajo MSE de logits, no garantiza calibración de probabilidades.
-- **Falta de documentación**: no se especifican la resolución de entrada, el preprocesado, el número de clases ni el significado de las etiquetas de salida, lo que dificulta la reproducibilidad.
-- **Licencia Apache 2.0**: permite uso comercial y modificación, pero el autor no ofrece garantías ni asume responsabilidad sobre el uso clínico.
-- **Madurez del repositorio**: 0 descargas, 0 likes, creado y actualizado el mismo día (2026-11-04), sin historial de mantenimiento ni issues.
-- **Formato empaquetado**: el archivo `vit_phi_v2_packed_4bit.pt` no es directamente cargable con `transformers`; requiere código de descompresión no incluido, lo que limita su uso inmediato.
+- Modelo especializado exclusivamente en clasificacion de imagenes histopatologicas de cancer de mama; no es un modelo de proposito general ni genera texto.
+- No se dispone de informacion sobre sesgos del dataset de entrenamiento ni sobre su composicion demografica o clinica.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion, con implicaciones clinicas graves.
+- No debe usarse como herramienta diagnostica autonoma sin validacion clinica independiente y supervision medica.
+- La cuantizacion a 4 bits introduce un error de reconstruccion (SQNR 19,51 dB, MSE de logits 0,00028) que, aunque no altera la coincidencia Top-1 en las pruebas reportadas, puede afectar a casos limite no evaluados.
+- El modo triton_4bit requiere GPU compatible con Triton; el modo low_vram_4bit puede ser mas lento en CPU.
+- La licencia Apache 2.0 permite uso comercial, pero el uso medico puede estar sujeto a regulaciones adicionales (por ejemplo, marcado CE o aprobacion de la FDA) no cubiertas por la licencia.
+- No se dispone de informacion sobre idiomas ni sobre el preprocesamiento exacto de las imagenes mas alla del preprocessor_config.json incluido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ununununununununununununununununununun/vit-base-breast-cancer-phi-lattice-v2
 - Modelo base: https://huggingface.co/Falah/vit-base-breast-cancer
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

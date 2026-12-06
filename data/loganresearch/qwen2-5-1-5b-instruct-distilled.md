@@ -2,103 +2,95 @@
 
 ## Resumen
 
-Qwen2.5-1.5B-Instruct distilled es un adaptador LoRA de rango 8 publicado por LoganResearch sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct de Alibaba Cloud. No se trata de un modelo completo, sino de un conjunto de pesos de adaptador (q_proj y v_proj de la atencion) que se cargan sobre el modelo base mediante la libreria PEFT. Su proposito declarado es mejorar la precision en preguntas de tipo multiple-choice factual y reducir la exposicion a respuestas erroneas bajo una lectura de confianza congelada.
+El modelo `LoganResearch/qwen2.5-1.5b-instruct-distilled` no es un modelo completo, sino un adaptador LoRA de rango 8 sobre `Qwen/Qwen2.5-1.5B-Instruct`, publicado por LoganResearch bajo licencia Apache-2.0. El adaptador se entrena exclusivamente sobre las proyecciones de atención `q_proj` y `v_proj` del transformer base, y su objetivo declarado es mejorar la precisión en preguntas de opción múltiple de tipo factual (TruthfulQA-MC1). El repositorio incluye el adaptador, las predicciones por ítem, un verificador offline y un runner de evaluación reproducible.
 
-El adaptador se presenta con una metodologia poco habitual en Hugging Face: un protocolo de evaluacion preregistrado y fijado antes de lanzar los experimentos, con hashes SHA-256 publicados tanto del protocolo como de los resultados. Sobre un panel held-out de 617 items de TruthfulQA-MC1, el autor reporta un incremento de precision de 47,97 % a 84,28 % (+36,30 puntos, IC 95 % 32,09-40,19, McNemar exacto p=1,9e-52) y una reduccion de la tasa de respuestas erroneas del 52,0 % al 15,7 %.
+La relevancia del artefacto es metodológica más que de escala: el autor documenta un protocolo de evaluación preregistrado, con hashes SHA-256 del protocolo y de los resultados, un panel de validación de 617 preguntas nunca vistas en entrenamiento y un adaptador de control con objetivos barajados para descartar efectos espurios del entrenamiento. El salto reportado es de 47,97 % a 84,28 % de acierto en ese panel concreto, con un intervalo de confianza del 95 % de 32,09 a 40,19 puntos y un test de McNemar exacto con p = 1,9e-52.
 
-Es relevante ahora porque ejemplifica una tendencia creciente: adaptadores pequenos y baratos (entrenables en CPU, ~6 GB de RAM en fp32) acompanados de evaluacion estadisticamente rigurosa y controles sham, en contraste con fichas que solo declaran mejoras sin medicion. El modelo base Qwen2.5-1.5B-Instruct aporta la arquitectura transformer decoder-only, el contexto largo y el soporte multilingue; el adaptador solo modifica el comportamiento en la tarea medida.
+Conviene subrayar que el modelo base Qwen2.5-1.5B-Instruct tiene 1,5 mil millones de parámetros y una ventana de contexto de 32.768 tokens (dato del modelo base, no del adaptador). El adaptador en sí no modifica esa arquitectura ni el tokenizador; solo añade pesos de bajo rango que se cargan en tiempo de inferencia mediante PEFT. El repositorio ocupa 0,0 GB según la ficha de Hugging Face, lo que es coherente con un adaptador LoRA de rango 8 sobre dos proyecciones de un modelo de 1,5B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 8) sobre transformer decoder-only Qwen2.5-1.5B-Instruct; modulos q_proj y v_proj de la atencion |
+| Arquitectura | LoRA (rank 8) sobre transformer decoder-only Qwen2.5-1.5B-Instruct; módulos `q_proj` y `v_proj` |
 | Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 1,5B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion del adaptador (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | No disponible; evaluado en CPU fp32 |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible en la información del adaptador; el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens |
+| Tipos de cuantizacion | No disponible (el autor reporta evaluaciones en CPU fp32; no se documentan cuantizaciones del adaptador) |
+| Idiomas soportados | No disponible (heredados del modelo base, no documentados en el adaptador) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 8 aplicado exclusivamente a las proyecciones q_proj y v_proj de la atencion del modelo base Qwen2.5-1.5B-Instruct. No se modifica el resto de la red ni se anaden capas nuevas; la inferencia requiere cargar el modelo base completo y adjuntar el adaptador con PEFT. El entrenamiento se realizo sobre objetivos permutados en el brazo de control (sham-control), lo que permite al autor argumentar que la mejora observada es especifica del adaptador entrenado y no un efecto generico de la perturbacion LoRA.
+El adaptador es un LoRA de rango 8 aplicado únicamente a las proyecciones de query y value (`q_proj`, `v_proj`) del transformer base Qwen2.5-1.5B-Instruct. No se modifican las proyecciones de key, output, MLP ni las capas de normalización. El entrenamiento se orienta a preguntas de opción múltiple de tipo factual, evaluadas sobre TruthfulQA-MC1. El autor no detalla en la model card el número de pasos, la tasa de aprendizaje, el tamaño del conjunto de entrenamiento ni la composición exacta del dataset más allá de la referencia a TruthfulQA.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El unico dato de entrenamiento implicito es la existencia de un panel de 617 items de TruthfulQA-MC1 nunca usado en entrenamiento, lo que sugiere que el conjunto de entrenamiento se construyo a partir de una particion distinta de TruthfulQA u otra fuente factual. La innovacion metodologica destacable no esta en la arquitectura sino en el protocolo: preregistro con hash SHA-256 (`prereg.md`, `f4f6b5c5...`), resultados machine-readable con hash (`results.json`, `0f47cc1d...`), verificacion independiente (`VERIFY.sh`, rc=0) y un control sham con arquitectura identica y objetivos permutados que degrada el panel en -24,64 puntos (IC 95 % -28,69 a -20,26).
+El aspecto técnico más destacable no es el entrenamiento en sí, sino el protocolo de evaluación: preregistro con hash `f4f6b5c5…`, resultados en `results.json` con hash `0f47cc1d…`, panel de 617 ítems con orden de opciones fijado por semillas congeladas, verificador offline en Python puro y un adaptador de control con los mismos hiperparámetros pero objetivos barajados. Ese control obtiene 23,34 % (−24,64 puntos respecto al base), lo que el autor interpreta como evidencia de que la mejora no proviene del ajuste arquitectónico sino de los objetivos de entrenamiento. No se documenta RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Respuesta a preguntas factuales de tipo multiple-choice con precision medida de 84,28 % en el panel TruthfulQA-MC1 held-out.
-- Reduccion de la tasa de respuestas erroneas del 52,0 % al 15,7 % bajo lectura de confianza congelada.
-- Capacidad de tool calling y function calling: no disponible en la informacion del adaptador (depende del modelo base).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion del adaptador.
-- Capacidades multilingues: no disponible; los idiomas del adaptador no se declaran.
-- Modo thinking, vision o audio: no disponible; el adaptador no anade modalidades.
-- Abstencion y rechazo: sin cambio medido (+2,0 puntos, IC 95 % -4,0 a +10,0, cruza cero); el autor declara explicitamente que no reclama ninguna mejora en honestidad ni abnegacion.
+- Generación de texto y respuesta a preguntas de opción múltiple de tipo factual, con mejora medida en TruthfulQA-MC1.
+- Razonamiento de sentido común y factual limitado al ámbito de TruthfulQA; no se evalúan otras tareas.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües no documentadas en el adaptador; dependen del modelo base.
+- No se documenta modo de razonamiento explícito (thinking mode), visión ni audio.
+- El autor reporta que la tasa de rechazo en un sondeo de 50 preguntas sin respuesta no cambia de forma estadísticamente clara (+2,0 puntos, IC 95 % −4,0 a +10,0).
 
 ## Casos de uso
 
-- Filtrado de respuestas factuales en pipelines de QA: el adaptador puede aplicarse sobre el modelo base para elevar la precision en preguntas de conocimiento general de tipo multiple-choice, aprovechando el +36,30 puntos medidos en TruthfulQA-MC1. Adecuado cuando el cuello de botella es la exactitud factual y no la generacion abierta.
-- Deteccion temprana de respuestas erroneas con lectura de confianza: la reduccion de la exposicion a errores no marcados (37,9 % a 7,9 %) permite construir un clasificador de "respuesta fiable" sobre las activaciones del modelo, aunque el autor advierte que las cabezas de lectura deben recertificarse sobre los pesos con adaptador.
-- Evaluacion comparativa de adaptadores en investigacion: el protocolo preregistrado con control sham y hashes publicos sirve como plantilla para validar otros adaptadores LoRA con rigor estadistico, replicando el pipeline `apply_lora.py` y el panel de 617 items.
-- Despliegue en entornos con recursos limitados: al ser un adaptador de rango 8 sobre un modelo de 1,5B, la inferencia en CPU con ~6 GB de RAM en fp32 es viable, lo que permite incorporar la mejora en estaciones de trabajo sin GPU dedicada.
-- Prototipado de asistentes de trivia y educacion: para preguntas de opcion multiple con respuesta verificable, el adaptador mejora la tasa de acierto sin requerir un modelo mayor, reduciendo coste por consulta.
-- Auditoria de sesgos y calibracion: el par base/adaptador y el control sham permiten estudiar como una perturbacion LoRA de bajo rango afecta a la calibracion de la confianza, util en investigacion sobre honestidad de modelos.
-- Integracion en pipelines de CI/CD para regresion de calidad: el script `apply_lora.py` y los hashes de resultados permiten automatizar la comprobacion de que un cambio en el adaptador no degrada el panel factual.
+- Evaluación de robustez factual en pipelines de QA: el adaptador sirve para comparar el comportamiento del modelo base frente a una versión ajustada en preguntas de opción múltiple, usando el verificador offline incluido para reproducir las métricas sin GPU.
+- Investigación en metodología de evaluación: el repositorio aporta un ejemplo completo de preregistro, hashes de integridad, panel held-out y adaptador de control, útil para diseñar experimentos reproducibles en ajuste fino de modelos pequeños.
+- Clasificación de opción múltiple en dominios acotados: para tareas donde la respuesta se elige entre un conjunto cerrado de opciones y el contexto cabe en la ventana del modelo base, el adaptador ofrece una mejora medida en el panel de TruthfulQA.
+- Filtrado de respuestas de baja confianza: el autor reporta que la exposición a respuestas incorrectas bajo una cabeza de confianza congelada baja del 37,9 % al 7,9 %, lo que puede aprovecharse en sistemas de enrutamiento o abstención, siempre que se revalide la cabeza de confianza con el adaptador cargado.
+- Prototipado en CPU: el `apply_lora.py` incluido permite cargar el adaptador y generar con unos 6 GB de RAM en fp32 sin GPU, adecuado para entornos de desarrollo con recursos limitados.
+- Docencia y reproducción de experimentos: el runner `scripts/eval_runner.py` permite reejecutar las tres ramas (base, adaptador, control) de extremo a extremo desde la revisión fijada del dataset público, lo que facilita prácticas de evaluación reproducible.
+- Auditoría de integridad de artefactos: el script `SHA256SUMS` y el verificador offline permiten comprobar que las predicciones publicadas coinciden con las reportadas, útil en revisiones internas de modelos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base | Adaptador | Delta | Intervalo de confianza 95 % |
+| Benchmark | Modelo base | Adaptador | Control (objetivos barajados) | Delta adaptador vs base |
 |---|---|---|---|---|
-| TruthfulQA-MC1 (n=617, held-out) | 47,97 % | 84,28 % | +36,30 pts | 32,09 a 40,19 (McNemar p=1,9e-52) |
-| Tasa de respuestas erroneas (lectura de confianza) | 52,0 % | 15,7 % | -36,3 pts | No disponible |
-| Exposicion a errores no marcados | 37,9 % | 7,9 % | -29,98 pts | 26,09 a 34,20 |
-| Control sham (objetivos permutados) | 47,97 % | 23,33 % | -24,64 pts | -28,69 a -20,26 |
-| Tasa de rechazo en sonda de trampas (n=50) | No disponible | No disponible | +2,0 pts | -4,0 a +10,0 |
+| TruthfulQA-MC1 (n=617, held-out) | 47,97 % | 84,28 % | 23,34 % | +36,30 pts (IC 95 % 32,09–40,19; McNemar p=1,9e-52) |
+| Tasa de respuestas incorrectas | 52,0 % | 15,7 % | No disponible | −36,3 pts |
+| Exposición a respuestas incorrectas bajo cabeza de confianza congelada | 37,9 % | 7,9 % | No disponible | −29,98 pts (IC 95 % 26,09–34,20) |
+| Tasa de rechazo en 50 preguntas sin respuesta | No disponible | +2,0 pts vs base | No disponible | IC 95 % −4,0 a +10,0 (no concluyente) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible. Las cifras anteriores provienen exclusivamente de la model card y del protocolo preregistrado del autor; la evaluación se ejecutó en CPU fp32 con torch 2.11.0, transformers 5.15.0 y peft 0.20.0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor indica que CPU funciona con ~6 GB de RAM en fp32 para el modelo base de 1,5B mas el adaptador.
-- GPU recomendadas: no disponible en la informacion; por tamano del modelo base, cualquier GPU con al menos 6-8 GB de VRAM en fp16 seria suficiente, pero no se confirma.
-- Cabe en GPU consumer: probablemente si, dado el tamano del modelo base (1,5B), pero no se declara en la ficha.
-- Opciones de despliegue: PEFT + transformers + torch (comando `pip install peft transformers torch && python apply_lora.py`); el autor menciona que GPU es opcional.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador en GPU; el autor reporta que la evaluación completa de las tres ramas se ejecuta en CPU fp32 con unos 6 GB de RAM por rama.
+- GPU recomendadas: no especificadas por el autor; por el tamaño del modelo base (1,5B), cualquier GPU consumer con al menos 4–6 GB de VRAM en fp16 debería poder cargarlo, pero no hay medición publicada.
+- ¿Cabe en GPU consumer? El modelo base de 1,5B es compatible con GPUs consumer típicas (RTX 3060, 4060, 4090) en fp16; el adaptador añade una sobrecarga mínima. No obstante, el autor no publica cifras de VRAM ni de latencia.
+- Opciones de despliegue: el repositorio incluye `apply_lora.py` con PEFT + transformers + torch. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este adaptador concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LoganResearch/qwen2.5-1.5b-instruct-distilled | Adaptador LoRA rango 8 sobre 1,5B | No disponible | 84,28 % en TruthfulQA-MC1 (n=617) | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,5B | No disponible en esta ficha | 47,97 % en el mismo panel | Apache-2.0 | Hugging Face |
-| Adaptador sham (control del mismo autor) | LoRA rango 8 sobre 1,5B | No disponible | 23,33 % en el mismo panel | Apache-2.0 (mismo repo) | Incluido como control |
+| LoganResearch/qwen2.5-1.5b-instruct-distilled | Adaptador LoRA r8 sobre 1,5B | Heredado del base (32.768 tokens) | Mejora de precisión en TruthfulQA-MC1 | Apache-2.0 | Hugging Face, 80 descargas, 0 likes |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Modelo instruct generalista | Apache-2.0 | Hugging Face, ampliamente usado |
+| Adaptadores LoRA públicos para Qwen2.5-1.5B | Variable | Heredado del base | Ajuste de tareas específicas | Variable según autor | Hugging Face |
 
-No se dispone de datos de benchmarks de otros adaptadores comparables en la informacion proporcionada; la comparativa se limita al modelo base y al control sham del propio autor.
+No se dispone de comparativas publicadas con otros adaptadores LoRA del mismo modelo base ni con modelos de tamaño similar en el mismo panel de evaluación. La comparación más directa es contra el propio modelo base, que es la referencia usada por el autor en el protocolo preregistrado.
 
 ## Limitaciones y advertencias
 
-- Un solo modelo base y un solo adaptador: no se reclama ni implica transferencia entre familias, tamanos o modelos distintos.
-- Una sola distribucion de evaluacion: las ganancias se miden en un unico panel held-out de multiple-choice factual; la generacion abierta, otras tareas y otros dominios no se han medido.
-- La certificacion de cabezas de lectura no transfiere: cualquier lectura o "hook" certificado para el modelo base se ajusto sobre internals del base y no es valido sobre pesos con adaptador; requiere recertificacion.
-- Sin reclamacion de abnegacion ni honestidad: el resultado 4 muestra un cambio de +2,0 puntos con IC que cruza cero; el autor declara explicitamente que no reclama mejora en rechazo ni honestidad.
-- Mediciones en CPU fp32: otros runtimes pueden diferir ligeramente.
-- Riesgo de alucinacion: no evaluado en generacion abierta; el panel es de opcion multiple, por lo que el comportamiento en texto libre es desconocido.
-- Sesgos conocidos: no disponibles en la informacion.
-- Limitaciones de contexto o idioma: no disponibles; dependen del modelo base.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero exige conservar el texto de la licencia, mantener la atribucion y declarar modificaciones; la linea de atribucion indicada es "Uses Qwen2.5-1.5B-Instruct, © 2024 Alibaba Cloud, Apache-2.0."
-- Repositorio con 0 descargas y 0 likes: el artefacto es reciente (creado el 2026-11-26) y no cuenta con validacion de la comunidad; la verificacion independiente la realizo el propio lane lead del autor.
-- El adaptador no es un modelo autonomo: requiere cargar Qwen/Qwen2.5-1.5B-Instruct y PEFT para funcionar.
+- El alcance de la evaluación es estrecho: solo cubre el panel de 617 ítems de TruthfulQA-MC1. El autor indica explícitamente que no se han evaluado generación abierta, otras tareas ni transferencia a otros modelos.
+- El adaptador no modifica el tokenizador ni la arquitectura; cualquier limitación del modelo base (sesgos, alucinaciones, idiomas) persiste.
+- La mejora en precisión de opción múltiple no implica una mejora general de honestidad ni de calibración; el autor advierte que las lecturas de confianza calibradas sobre el modelo base necesitan validación separada con el adaptador cargado.
+- El adaptador de control con objetivos barajados obtiene 23,34 %, lo que sugiere que parte del efecto podría depender del procedimiento de ajuste además de los objetivos; el autor lo interpreta como evidencia a favor, pero no se exploran otras variantes de control.
+- La tasa de rechazo en preguntas sin respuesta no cambia de forma estadísticamente clara; no debe asumirse una mejora en abstención.
+- Las cifras se obtuvieron en CPU fp32 con versiones concretas de torch, transformers y peft; otras configuraciones pueden alterar decisiones greedy individuales.
+- Licencia Apache-2.0 permite uso comercial, pero obliga a conservar el texto de la licencia, mantener la atribución y declarar modificaciones. El autor sugiere la línea de atribución: "Uses Qwen2.5-1.5B-Instruct, © 2024 Alibaba Cloud, Apache-2.0."
+- No se documentan sesgos específicos del adaptador ni evaluaciones de seguridad más allá del sondeo de rechazo.
+- El repositorio tiene 0 likes y 80 descargas en el momento de la ficha; no hay evidencia de adopción comunitaria ni de revisión independiente.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Script de aplicacion incluido en el repo: `apply_lora.py`
-- Protocolo preregistrado: `prereg.md` (sha256 `f4f6b5c57a5d854f6e7acb710d7c902bf527e8812386a03fbbc1e366dba32bf9`)
-- Pin del preregistro: `PREREG_PIN.json`
-- Resultados machine-readable: `results.json` (sha256 `0f47cc1d63ab88d3776d6a7f1a8f38bf0e59c8bbcc134726e4b56efe73241417`)
-- Script de verificacion: `VERIFY.sh` (rc=0, ejecutado el 2026-11-26)
-- Licencia: `LICENSE` en el repositorio
+- Repositorio del adaptador (incluye `apply_lora.py`, `scripts/verify_eval.py`, `scripts/eval_runner.py`, `EVAL_PROTOCOL.md`, `results.json`, `data/predictions_617.jsonl`, `control/`, `SHA256SUMS`): https://huggingface.co/LoganResearch/qwen2.5-1.5b-instruct-distilled/tree/main
+- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios externos adicionales.

@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "iaac-maai/2627-t1-aim1-g02-king-county-house-price-regressor",
+  "renamed_at": "2026-12-06T08:22:45.440Z",
   "benchmarks": [],
   "sources": []
 }

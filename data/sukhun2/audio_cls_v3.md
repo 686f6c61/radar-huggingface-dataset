@@ -2,115 +2,113 @@
 
 ## Resumen
 
-audio_cls_v3 es un modelo de clasificación de audio publicado en Hugging Face por el usuario sukhun2 bajo el identificador `sukhun2/audio_cls_v3`. Está construido sobre la arquitectura wav2vec2 y se distribuye en formato safetensors a través de la librería transformers, con un total de 94.572.174 parámetros. El modelo se ha generado automáticamente mediante el `Trainer` de Hugging Face, lo que indica que se trata de un ajuste fino (fine-tuning) sobre un checkpoint base de wav2vec2, aunque la model card no especifica cuál.
+audio_cls_v3 es un modelo de clasificacion de audio basado en la arquitectura wav2vec2, publicado en Hugging Face por el usuario sukhun2. Se trata de un ajuste fino (fine-tuning) de un checkpoint wav2vec2 sobre un conjunto de datos no especificado, orientado a tareas genericas de clasificacion de audio mediante la libreria transformers. El modelo cuenta con aproximadamente 94,6 millones de parametros y se distribuye en formato safetensors.
 
-La información disponible es muy limitada: la model card indica explícitamente "More information needed" en las secciones de descripción, usos previstos, limitaciones y datos de entrenamiento. El autor declara que el modelo fue entrenado "from scratch on an unknown dataset", lo cual es contradictorio con el hecho de que se genere a partir del Trainer y con la arquitectura wav2vec2, que habitualmente se usa como base preentrenada. El conjunto de evaluación reporta una pérdida de 0,6255 y una precisión del 86,55 % tras 10 épocas.
+El modelo resuelve el problema de asignar una etiqueta categorica a un fragmento de audio, una tarea transversal que abarca desde la deteccion de eventos sonoros hasta la clasificacion de emociones o genero musical, aunque la model card no concreta cual es el dominio exacto ni el conjunto de etiquetas. Su relevancia es limitada en terminos de documentacion: la propia model card indica explicitamente que falta informacion sobre descripcion, usos previstos, datos de entrenamiento y limitaciones, y fue generada automaticamente por la herramienta Trainer.
 
-El modelo resulta relevante únicamente como ejemplo de pipeline de fine-tuning de clasificación de audio o como punto de partida experimental, no como un modelo listo para producción. La ausencia de documentación sobre el dataset, las etiquetas, los idiomas y la licencia limita seriamente su evaluación y reutilización.
+Los unicos datos de rendimiento disponibles son los de validacion declarados por el autor: una perdida de 0,3157 y una exactitud de 0,9244 tras cinco epocas de entrenamiento. No se han publicado resultados de benchmarks estandarizados, ni se especifican idiomas, licencia o composicion del dataset, lo que condiciona seriamente su evaluacion y su uso en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | wav2vec2 (transformer convolucional + encoder) |
-| Parámetros totales | 94.572.174 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no documentada) |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización posible vía herramientas estándar, no documentada por el autor) |
+| Parametros totales | 94.572.174 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | audio-classification |
-| Librería | transformers 5.21.0 |
-| Tamaño del repositorio | 7,6 GB |
-| Descargas | 65 |
-| Likes | 0 |
+| Tarea | audio-classification |
+| Libreria | transformers |
+| Tamano del repositorio | 13,2 GB |
+| Descargas | 91 |
+| Fecha de creacion | 2026-10-19 |
+| Ultima actualizacion | 2026-12-03 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura wav2vec2, un modelo de representación de audio basado en un extractor de características convolucional seguido de un transformer que procesa las representaciones latentes. En este caso se trata de un fine-tuning para clasificación de audio, con una cabeza de clasificación añadida sobre el encoder. No se especifica el checkpoint base ni la configuración exacta del encoder (número de capas, dimensión oculta, cabezas de atención).
+El modelo se basa en wav2vec2, una arquitectura que combina un extractor de caracteristicas convolucional sobre la forma de onda cruda con un encoder transformer que procesa las representaciones latentes. Sobre esta base se ha anadido una cabeza de clasificacion para la tarea de audio-classification. El numero de parametros (94,6 millones) es coherente con la variante base de wav2vec2 con una cabeza de clasificacion.
 
-Los hiperparámetros de entrenamiento declarados son: learning rate 1e-4, batch size de entrenamiento 8 con acumulación de gradientes de 4 (batch efectivo 32), batch de evaluación 8, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-8, scheduler lineal, 10 épocas y precisión mixta nativa (AMP). El entrenamiento consta de 150 pasos totales (15 pasos por época), lo que sugiere un dataset pequeño. No se documenta el número de tokens de audio, la composición del dataset, ni si hubo etapas de RLHF o DPO (poco habituales en clasificación de audio). La evolución de la validación muestra una mejora progresiva desde una precisión del 52,10 % en la época 1 hasta el 86,55 % en las épocas 9 y 10, con una pérdida que baja de 1,9821 a 0,6255.
+Segun la model card, el modelo fue entrenado "desde cero sobre un dataset desconocido", lo que en la practica indica que el autor no documento el origen ni la composicion de los datos. Los hiperparametros declarados son: learning rate de 0,0001, batch size de entrenamiento de 8 con acumulacion de gradientes de 4 pasos (batch efectivo de 32), optimizador AdamW fused con betas (0,9, 0,999) y epsilon 1e-8, scheduler lineal con 3 pasos de warmup, 5 epocas, semilla 42 y precision mixta nativa (AMP). El entrenamiento se realizo con Transformers 5.23.0, PyTorch 2.14.1+cu130, Datasets 4.8.5 y Tokenizers 0.23.3. No se menciona el uso de RLHF, DPO ni ninguna innovacion tecnica adicional.
 
 ## Capacidades
 
-- Clasificación de audio: el modelo está diseñado para asignar una etiqueta a un clip de audio, aunque no se documentan las clases ni el dominio (voz, música, eventos sonoros, etc.).
-- Procesamiento de audio en bruto mediante wav2vec2: acepta formas de onda de audio como entrada a través del procesador correspondiente.
-- Integración con el pipeline `audio-classification` de transformers.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que permite su despliegue en Inference Endpoints de Hugging Face.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, visión, audio generativo ni modos de pensamiento.
+- Clasificacion de audio: asigna una etiqueta categorica a un fragmento de audio de entrada, con una exactitud de validacion declarada de 0,9244.
+- Procesamiento de forma de onda cruda: al derivar de wav2vec2, acepta audio sin necesidad de extraccion previa de caracteristicas espectrales.
+- Integracion con el pipeline de transformers: se puede cargar mediante `pipeline("audio-classification")` y es compatible con endpoints de Hugging Face (tag endpoints_compatible).
+- Generacion de texto: no soportada.
+- Razonamiento, codigo y matematicas: no soportados.
+- Tool calling / function calling: no soportado.
+- Soporte de agentes y razonamiento multi-paso: no soportado.
+- Capacidades multilingues: no documentadas; al ser un modelo de audio, el concepto de idioma se refiere a posibles etiquetas semanticas, que no se especifican.
+- Capacidades especiales (vision, audio generativo, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de eventos sonoros en entornos controlados: el modelo podría emplearse para etiquetar clips de audio en un dominio concreto, siempre que se conozca el conjunto de etiquetas del entrenamiento (no documentado), lo que exige validación previa.
-- Prototipado de pipelines de audio con transformers: sirve como ejemplo funcional de un flujo de fine-tuning de wav2vec2 para clasificación, útil para desarrolladores que quieran replicar la receta de entrenamiento.
-- Filtrado preliminar de audio en un dataset: con una precisión del 86,55 % en validación, podría usarse como clasificador de primera pasada para descartar muestras, asumiendo una revisión humana posterior.
-- Experimentación académica: como punto de comparación en estudios sobre fine-tuning de modelos de audio con datasets pequeños (150 pasos de entrenamiento).
-- Despliegue en Inference Endpoints: gracias a la compatibilidad con endpoints, puede servirse como API de clasificación de audio en un entorno de pruebas.
-- Base para un nuevo fine-tuning: al estar en formato safetensors y transformers, puede reutilizarse como inicialización para una tarea de clasificación de audio distinta, aunque se desconoce su calidad como base.
+- Clasificacion de eventos sonoros en entornos controlados: el modelo puede etiquetar fragmentos de audio en aplicaciones de monitorizacion (deteccion de cristales rotos, alarmas, ruidos anomalos) siempre que las clases coincidan con las del dataset de entrenamiento, que el autor no ha documentado.
+- Moderacion de contenido audiovisual: integrado en un pipeline de transformers, puede prefiltrar clips de audio y clasificarlos por categoria antes de una revision humana, aprovechando su bajo coste computacional (94,6 M de parametros).
+- Etiquetado asistido de archivos de audio: util para preanotar grandes colecciones de grabaciones y reducir el trabajo manual, aunque requiere validar previamente el conjunto de etiquetas real del modelo.
+- Prototipado rapido en investigacion: al ser un checkpoint pequeno y compatible con transformers, sirve como linea base para experimentos de clasificacion de audio antes de entrenar modelos propios.
+- Clasificacion de audio en el borde (edge): con 94,6 M de parametros, es viable su despliegue en dispositivos con recursos limitados si se cuantiza, aunque no se han publicado pesos cuantizados oficiales.
+- Filtrado previo en pipelines de ASR: puede clasificar segmentos de audio (por ejemplo, voz frente a ruido) antes de pasarlos a un sistema de reconocimiento de voz, siempre que se verifique que las clases del modelo son las adecuadas.
 
 ## Benchmarks y rendimiento
 
-La model card declara una única métrica de evaluación (accuracy) sin especificar el conjunto de evaluación ni las clases. El model-index no contiene resultados adicionales.
+La model card no incluye resultados en benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros no aplican a un modelo de audio; no se declaran resultados de tareas como AudioSet o Speech Commands). El model-index aparece vacio. Los unicos datos disponibles son los de validacion del propio entrenamiento:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Loss (evaluación, época 10) | 0,6255 |
-| Accuracy (evaluación, época 10) | 0,8655 |
+| Perdida de validacion (epoca 5) | 0,3157 |
+| Exactitud de validacion (epoca 5) | 0,9244 |
 
-| Época | Validation loss | Accuracy |
-|---|---|---|
-| 1 | 1,9821 | 0,5210 |
-| 2 | 1,3992 | 0,6891 |
-| 3 | 1,1096 | 0,7815 |
-| 4 | 1,0437 | 0,7479 |
-| 5 | 0,8813 | 0,7899 |
-| 6 | 0,8186 | 0,8067 |
-| 7 | 0,6663 | 0,8403 |
-| 8 | 0,6619 | 0,8403 |
-| 9 | 0,6346 | 0,8655 |
-| 10 | 0,6255 | 0,8655 |
+Evolucion por epocas segun la model card:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, SUPERB, etc.) en la información disponible. No se dispone de comparación con otros modelos en la model card.
+| Epoca | Perdida de entrenamiento | Perdida de validacion | Exactitud |
+|---|---|---|---|
+| 1 | 1,2760 | 0,4499 | 0,9412 |
+| 2 | 0,9832 | 0,3706 | 0,9328 |
+| 3 | 0,6835 | 0,4149 | 0,9076 |
+| 4 | 0,4275 | 0,3617 | 0,9160 |
+| 5 | 0,3294 | 0,3157 | 0,9244 |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 94,57 M de parámetros en precisión fp32, el modelo ocupa aproximadamente 378 MB de pesos; en fp16, unos 189 MB. A ello hay que sumar el overhead del runtime de PyTorch y el procesador de audio.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problemas, aunque el modelo es sobredimensionado para estas GPUs en términos de capacidad.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante), e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: pipeline `audio-classification` de transformers, Inference Endpoints (tag `endpoints_compatible`), y potencialmente ONNX Runtime o TorchScript previa conversión (no documentada por el autor).
-- Latencia y throughput: no disponibles. Dependen del tamaño de los clips de audio, del dispositivo y del batch; no se han publicado mediciones.
+- VRAM estimada para inferencia: con 94,6 M de parametros en fp32, el modelo ocupa aproximadamente 0,38 GB; en fp16, unos 0,19 GB. El repositorio de 13,2 GB sugiere que incluye checkpoints intermedios del entrenamiento ademas de los pesos finales.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo no aprovecha la capacidad de las GPU de gama alta.
+- GPU de consumo: si, cabe holgadamente en cualquier GPU de consumo moderna e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: pipeline de transformers, TGI (Text Generation Inference no aplica; para audio se usaria el servidor de inferencia de transformers), ONNX Runtime, o exportacion a otros runtimes. No se han publicado pesos GGUF ni soporte oficial en llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa, ya que se desconocen el dataset, las clases y el dominio del modelo. A modo orientativo, se comparan alternativas genéricas de clasificación de audio basadas en wav2vec2:
+| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| audio_cls_v3 | 94,6 M | audio-classification | no disponible | no disponible | Hugging Face |
+| facebook/wav2vec2-base | 95 M | representaciones de audio (fine-tuneable) | audio de forma de onda | MIT (segun el modelo original) | Hugging Face |
+| MIT/ast-finetuned-audioset-10-10-0.4593 | 87 M | audio-classification (AudioSet) | espectrogramas | BSD-3-Clause (segun el modelo original) | Hugging Face |
+| superb/wav2vec2-base-superb-er | 95 M | reconocimiento de emociones | audio de forma de onda | Apache 2.0 (segun el modelo original) | Hugging Face |
 
-| Modelo | Parámetros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sukhun2/audio_cls_v3 | 94,57 M | audio (ventana no documentada) | no disponible | Hugging Face |
-| facebook/wav2vec2-base | 95 M | audio (ventana ~10 s típica) | MIT (según checkpoint base habitual) | Hugging Face |
-| MIT/ast-finetuned-audioset-10-10-0.4593 | ~87 M | espectrograma (10 s) | BSD-3-Clause (según checkpoint) | Hugging Face |
-| superb/wav2vec2-base-superb-er | ~95 M | audio | Apache-2.0 (según checkpoint) | Hugging Face |
-
-La comparación de rendimiento no es posible porque audio_cls_v3 no reporta métricas en benchmarks estándar como SUPERB ni especifica su dataset de evaluación. Las licencias de los modelos alternativos deben verificarse en sus respectivas model cards.
+La comparacion es orientativa: los modelos alternativos citados tienen licencias y conjuntos de datos documentados, mientras que audio_cls_v3 carece de esa informacion. No se dispone de datos de rendimiento comparables entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación insuficiente: la model card indica "More information needed" en descripción, usos previstos, limitaciones y datos de entrenamiento; no se puede evaluar su idoneidad para ningún dominio concreto.
-- Dataset desconocido: se desconoce el conjunto de entrenamiento, las clases, el idioma y el dominio, lo que impide saber qué etiquetas produce el modelo.
-- Riesgo de sobreajuste: con solo 150 pasos de entrenamiento y un dataset presumiblemente pequeño, la precisión del 86,55 % en validación puede no generalizar a datos externos.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no es posible identificar sesgos demográficos, lingüísticos o de dominio.
-- Riesgo de alucinación: en clasificación de audio, el equivalente es la asignación de etiquetas incorrectas con alta confianza; no se han publicado calibraciones ni matrices de confusión.
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución; es imprescindible contactar con el autor antes de cualquier uso en producción.
-- Idiomas no especificados: no se puede asumir soporte multilingüe ni para ninguna lengua concreta.
-- Contradicción en la model card: afirma entrenamiento "from scratch" pero usa la arquitectura wav2vec2 y el Trainer, lo que sugiere un fine-tuning; conviene verificar el checkpoint base.
-- Sin métricas estándar: no hay resultados en SUPERB ni en otros benchmarks de audio, lo que impide comparar con el estado del arte.
-- Repositorio de 7,6 GB para 94,57 M de parámetros: el tamaño del repo es desproporcionado respecto a los pesos, probablemente por artefactos de entrenamiento (checkpoints intermedios, optimizer states) que conviene revisar antes de descargar.
+- Documentacion practicamente inexistente: la model card indica "More information needed" en descripcion, usos previstos, limitaciones y datos de entrenamiento.
+- Dataset desconocido: no se puede saber que clases aprende el modelo ni en que dominio funciona, lo que impide garantizar su comportamiento fuera del conjunto de evaluacion original.
+- Licencia no especificada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor antes de cualquier despliegue en produccion.
+- Riesgo de sobreajuste y evaluacion poco fiable: la exactitud de validacion oscila entre 0,9076 y 0,9412 a lo largo de las epocas sin una tendencia clara, y el conjunto de evaluacion no esta descrito.
+- Sesgos desconocidos: al no documentarse la composicion del dataset, no se pueden evaluar sesgos de idioma, acento, genero o dominio.
+- Riesgo de alucinacion: en clasificacion, el modelo siempre asignara una de sus clases aunque el audio no corresponda a ninguna, sin mecanismo de absteccion documentado.
+- Idiomas no documentados: no se especifica que idiomas o tipos de audio cubre.
+- Sin garantias de mantenimiento: 91 descargas y 0 likes indican un uso muy limitado; el autor no ha publicado actualizaciones documentadas.
+- Compatibilidad: requiere transformers 5.23.0 o superior segun el entorno de entrenamiento declarado; versiones anteriores podrian no cargar el checkpoint correctamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sukhun2/audio_cls_v3
-- Documentación de wav2vec2 en transformers: https://huggingface.co/docs/transformers/model_doc/wav2vec2
-- Pipeline de clasificación de audio: https://huggingface.co/docs/transformers/tasks/audio_classification
-- Paper original de wav2vec2 (Baevski et al., 2020): https://arxiv.org/abs/2006.11477
-- Repositorio de transformers: https://github.com/huggingface/transformers
+- Documentacion de wav2vec2 en transformers: https://huggingface.co/docs/transformers/model_doc/wav2vec2
+- Pipeline de audio-classification: https://huggingface.co/docs/transformers/main_classes/pipelines#transformers.AudioClassificationPipeline
+- Paper original de wav2vec2: https://arxiv.org/abs/2006.11477

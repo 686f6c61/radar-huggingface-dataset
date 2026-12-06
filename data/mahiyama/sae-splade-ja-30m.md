@@ -2,131 +2,110 @@
 
 ## Resumen
 
-`sae-splade-ja-30m` es un modelo de recuperación dispersa aprendida (learned sparse retrieval, tipo SPLADE) para japonés, desarrollado por el usuario mahiyama y publicado en Hugging Face. Se construye sobre el encoder `sbintuitions/modernbert-ja-30m` y proyecta el texto a un espacio disperso de 65.536 dimensiones compartido con su modelo hermano `mahiyama/sae-splade-ja-310m`. Su función no es generar texto, sino producir representaciones vectoriales dispersas para motores de búsqueda y sistemas de recuperación de información.
+sae-splade-ja-30m es un codificador disperso aprendido (learned sparse retrieval) para japones, desarrollado por el usuario mahiyama y construido sobre el modelo base sbintuitions/modernbert-ja-30m. Su funcion principal es codificar consultas (queries) en vectores dispersos de 65.536 dimensiones que comparten el mismo espacio de caracteristicas que el codificador de documentos mahiyama/sae-splade-ja-310m, con el que se disena para funcionar en modo asimetrico. La idea es que la codificacion de documentos, costosa y reutilizable, se haga una sola vez con el modelo grande, mientras que la codificacion de consultas, que ocurre en cada busqueda, se delegue a este modelo pequeno.
 
-El modelo está diseñado específicamente para una recuperación asimétrica: las consultas se codifican con este modelo de 30M (rápido, apto para CPU) y los documentos se indexan con el modelo de 310M. De este modo se reutiliza el índice ya construido con el modelo grande y solo se paga el coste de codificar la consulta en cada búsqueda, que resulta aproximadamente seis veces más rápido en CPU que con el modelo de 310M.
+El modelo emplea una arquitectura Transformer basada en ModernBERT japones, con una capa de salida de tipo SAETopKPooling que aplica una codificacion Top-K sobre un autoencoder disperso (SAE) y un max pooling sobre el texto. Con aproximadamente 36,7 millones de parametros en safetensors (la model card indica unos 54M incluyendo la capa de salida), es un modelo muy ligero pensado para despliegue en CPU: segun el autor, la codificacion de consultas en CPU tarda aproximadamente una sexta parte de lo que tarda sae-splade-ja-310m.
 
-Su relevancia actual radica en que ofrece una alternativa de recuperación dispersa de bajo coste para japonés, con una pérdida media de solo 1,87 puntos de nDCG@10 respecto al uso del modelo de 310M para consultas, y con licencia MIT que permite uso comercial sin restricciones.
+Su relevancia practica reside en la economia de computo en pipelines de recuperacion de informacion: permite reutilizar indices de documentos ya construidos con el modelo de 310M y acelerar la fase de consulta sin reindexar. La licencia MIT facilita su integracion en productos comerciales. Esta orientado exclusivamente al japones y su uso previsto es la recuperacion asimetrica, no la codificacion de documentos de alta calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (ModernBERT) + SAETopKPooling (encoder SAE Top-K y max-pooling) |
-| Parametros totales | 36.705.536 (aproximadamente 37M en el modelo base; la model card indica ~54M incluyendo la capa de salida) |
+| Arquitectura | Transformer (ModernBERT japones) + SAETopKPooling (codificacion Top-K sobre SAE y max pooling) |
+| Parametros totales | 36.705.536 (safetensors); la model card indica unos 54M incluyendo la capa de salida (base ~37M + salida ~17M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens de entrada máxima (entrenado con hasta 1.024 tokens) |
+| Longitud de contexto | 8.192 tokens maximos de entrada (entrenado con hasta 1.024 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japonés (ja) |
+| Idiomas soportados | japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | safetensors; exportación ONNX disponible en `mahiyama/sae-splade-ja-30m-onnx` |
-| Dimension de salida | 65.536 (espacio SAE compartido con sae-splade-ja-310m) |
-| Similitud | producto escalar (inner product) |
-| Framework | sentence-transformers SparseEncoder (verificado con 6.2.0) |
-| Modelo base | sbintuitions/modernbert-ja-30m |
-| Encoder de documentos previsto | mahiyama/sae-splade-ja-310m |
+| Formato de pesos | safetensors; exportacion ONNX disponible en mahiyama/sae-splade-ja-30m-onnx |
+| Dimensiones de salida | 65.536 (espacio de caracteristicas SAE compartido con sae-splade-ja-310m) |
+| Similitud | producto escalar (dot product) |
+| Framework | SparseEncoder de sentence-transformers (probado con 6.2.0) |
+| Codificador de documentos previsto | mahiyama/sae-splade-ja-310m |
+| Top-K por defecto | 40 dimensiones para consulta, 400 para documento (configurable) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder `modernbert-ja-30m`, cuya última capa oculta (256 dimensiones) se proyecta linealmente a 768 dimensiones y se pasa por el encoder de un autoencoder disperso (SAE) de 65.536 características, cuyos pesos permanecen congelados durante el entrenamiento. En los pesos publicados, la proyección lineal se ha fusionado con el encoder del SAE en una única matriz de 65.536 × 256. Sobre la salida se aplica una selección Top-K por token (se conservan las 16 características de mayor valor) seguida de max-pooling sobre toda la secuencia, de forma idéntica al modelo de 310M.
+El modelo parte de sbintuitions/modernbert-ja-30m, un Transformer ModernBERT de 256 dimensiones en la capa oculta final. Sobre esas representaciones se aplica la misma capa de salida SAE que emplea sae-splade-ja-310m: un codificador SAE de 65.536 x 768 que conserva solo las 16 caracteristicas de mayor valor por token y toma el maximo de cada caracteristica sobre todo el texto. Durante el entrenamiento se inserto una proyeccion lineal de 256 a 768 dimensiones, manteniendo congelados los pesos del codificador SAE. En los pesos publicados esa proyeccion queda plegada dentro del codificador SAE, formando una unica matriz de 65.536 x 256.
 
-El entrenamiento busca alinear la representación de consultas de este modelo pequeño con el espacio de características del SAE aprendido por `sae-splade-ja-310m`, de modo que consultas y documentos sean comparables mediante producto escalar aunque se codifiquen con modelos distintos. Los conjuntos de datos empleados incluyen `mahiyama/auto-wiki-qa`, `mqa-ja`, `mmarco-ja`, `miracl-retrieval`, `mrtydi`, `quiz-works`, `quiz-no-mori`, `amagasaki-qna`, `kosodate-faq-pairs-ja`, `anlp-meeting-retrieval`, `sbintuitions/JMTEB`, `AmazonScience/mintaka` y `wikimedia/wikipedia`. No se detalla en la información disponible el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF o DPO (no procede en un modelo de recuperación).
-
-En inferencia, por defecto se limitan las dimensiones no nulas a las 40 mayores para consultas y las 400 mayores para documentos (configurable mediante los atributos `query_top_k` y `document_top_k` de la capa `SAETopKPooling`; un valor de 0 desactiva el límite).
+El entrenamiento es de tipo asimetrico y esta disenado en combinacion con sae-splade-ja-310m: las consultas se codifican con este modelo y los documentos con el grande. Los datos de entrenamiento, segun los tags de la model card, provienen de conjuntos como auto-wiki-qa, mqa-ja, mmarco-ja, miracl-retrieval, mrtydi, quiz-works, quiz-no-mori, amagasaki-qna, kosodate-faq-pairs-ja, anlp-meeting-retrieval, JMTEB, MINTARA y Wikipedia. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO. La innovacion tecnica principal es el uso compartido del espacio de caracteristicas SAE entre un codificador de consultas ligero y un codificador de documentos pesado, lo que permite reutilizar indices ya construidos.
 
 ## Capacidades
 
-- Codificación de consultas en vectores dispersos de 65.536 dimensiones para recuperación de información en japonés.
-- Recuperación asimétrica: consultas con este modelo y documentos con `sae-splade-ja-310m`, compartiendo el mismo espacio de características.
-- Codificación de documentos con `encode_document`, aunque con una caída notable de precisión respecto al uso del modelo de 310M.
-- Búsqueda léxico-semántica dispersa: las dimensiones activas corresponden a características interpretables aprendidas por un SAE, lo que permite combinar coincidencia de términos y semántica.
-- Entrada de hasta 8.192 tokens, adecuada para documentos largos en la indexación.
-- Compatible con `text-embeddings-inference` y con endpoints compatibles según los tags del repositorio.
-- Exportación ONNX para inferencia acelerada en CPU.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un encoder de recuperación.
+- Codificacion de consultas en vectores dispersos de 65.536 dimensiones para recuperacion de informacion en japones.
+- Recuperacion asimetrica: consultas con este modelo y documentos con sae-splade-ja-310m, con puntuacion por producto escalar.
+- Compatibilidad con indices de documentos ya construidos con sae-splade-ja-310m, sin necesidad de reindexar.
+- Codificacion de documentos con encode_document, aunque con perdida notable de precision frente al modelo de 310M.
+- Control del grado de dispersion mediante top-k configurable (40 para consulta y 400 para documento por defecto; 0 elimina el limite).
+- Extraccion de caracteristicas (pipeline feature-extraction) y uso como SparseEncoder en sentence-transformers.
+- Exportacion ONNX para inferencia mas rapida en CPU.
+- Soporte de integracion con text-embeddings-inference y endpoints compatibles.
+- Capacidades multilingues: limitadas al japones.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes; es un modelo puramente de representacion.
 
 ## Casos de uso
 
-- Motor de búsqueda documental en japonés con índice preexistente: si ya se dispone de un índice construido con `sae-splade-ja-310m`, este modelo permite codificar las consultas en CPU con un coste aproximadamente seis veces menor, sin reindexar.
-- Búsqueda en atención al cliente sobre FAQ y bases de conocimiento: los conjuntos de entrenamiento incluyen FAQ municipales (`amagasaki-qna`, `kosodate-faq-pairs-ja`), por lo que el modelo está ajustado a pares pregunta-respuesta reales de servicios públicos.
-- Recuperación en pipelines RAG de bajo coste: al codificar solo la consulta en línea, se puede desplegar en servidores sin GPU y reservar los recursos de cómputo para el modelo generador.
-- Búsqueda académica y de documentación técnica: los buenos resultados en las tareas NLP Journal (títulos, abstracts e introducciones) lo hacen adecuado para recuperar artículos científicos por título o resumen.
-- Sistemas de búsqueda con latencia estricta: la codificación de consultas en CPU con ONNX permite respuestas en milisegundos en entornos sin acelerador hardware.
-- Filtrado y reordenación en dos etapas: usar este modelo como primera etapa de recuperación dispersa y un cross-encoder denso como reordenador posterior, aprovechando el bajo coste de la etapa inicial.
-- Búsqueda multilingüe limitada al japonés dentro de corpus mixtos: útil en organizaciones con documentación mayoritariamente japonesa que necesitan un componente de recuperación especializado.
+- Busqueda semantica y lexica en japones sobre grandes corpus: se indexan los documentos una vez con sae-splade-ja-310m y cada consulta se codifica con este modelo ligero, reduciendo el coste de la fase de consulta a aproximadamente una sexta parte en CPU.
+- Motores de busqueda interna en empresas japonesas: permite desplegar la codificacion de consultas en servidores sin GPU, manteniendo el indice de documentos construido con el modelo grande.
+- Preguntas y respuestas sobre documentacion (RAG): la consulta del usuario se codifica en tiempo real con este modelo y se recuperan pasajes del indice de documentos, alimentando despues un modelo generativo.
+- Atencion al cliente basada en FAQ: los pares pregunta-respuesta de conjuntos como kosodate-faq-pairs-ja o amagasaki-qna pueden indexarse con el modelo de 310M y las consultas de usuarios resolverse con este modelo de 30M.
+- Recuperacion en dominios especializados como actas de reuniones (anlp-meeting-retrieval): el modelo permite buscar en transcripciones o actas indexadas previamente sin reindexar al cambiar el codificador de consultas.
+- Despliegue en entornos con recursos limitados o en el borde: gracias a su tamano reducido y a la exportacion ONNX, puede ejecutarse en CPU para busqueda en aplicaciones moviles o de escritorio con corpus japoneses.
+- Experimentacion e investigacion en recuperacion dispersa: sirve como codificador de consultas barato para comparar estrategias de recuperacion asimetrica frente a modelos densos o sparse tradicionales.
 
 ## Benchmarks y rendimiento
 
-Resultados de nDCG@10 en las 11 tareas de recuperación de JMTEB v2 lite. Las columnas indican «encoder de consulta / encoder de documento»: 30m es este modelo y 310m es `sae-splade-ja-310m`.
+La model card incluye evaluacion en las 11 tareas de recuperacion de JMTEB v2 lite (denominado JMTEB-lite(v1) en MTEB), con nDCG@10. Los documentos se codificaron con hasta 8.192 tokens y las consultas sin truncar; se puntuaron los 1.000 mejores resultados por consulta. MultiLongDocRetrieval usa el split dev y el resto el test. La informacion proporcionada solo incluye el encabezado de la tabla y la primera fila parcial, por lo que no es posible reproducir los valores numericos completos.
 
-| Tarea | 30m / 310m | 310m / 310m | 30m / 30m |
-|---|---:|---:|---:|
-| JaqketRetrievalLite | 75,11 | 79,72 | 51,33 |
-| MrTyDiJaRetrievalLite | 52,84 | 55,66 | 26,57 |
-| JaGovFaqsRetrieval | 73,59 | 76,47 | 64,32 |
-| NLPJournalTitleAbsRetrieval.V2 | 97,45 | 97,58 | 96,79 |
-| NLPJournalTitleIntroRetrieval.V2 | 96,81 | 97,48 | 96,38 |
-| NLPJournalAbsIntroRetrieval.V2 | 99,00 | 99,25 | 99,20 |
-| NLPJournalAbsArticleRetrieval.V2 | 99,66 | 99,66 | 99,56 |
-| JaCWIRRetrievalLite | 78,63 | 82,37 | 68,50 |
-| MIRACLJaRetrievalLite | 66,98 | 68,99 | 28,80 |
-| MintakaRetrieval | 20,96 | 22,70 | 17,97 |
-| MultiLongDocRetrieval | 47,26 | 48,95 | 48,70 |
-| Media | 73,48 | 75,35 | 63,46 |
-| Dimensiones no nulas medias (consulta / documento) | 40,0 / 301,1 | 40,0 / 301,1 | 40,0 / 189,4 |
+| Configuracion (consulta / documento) | Descripcion |
+|---|---|
+| 30m / 310m | Uso previsto de este modelo (consulta con 30m, documento con 310m) |
+| 310m / 310m | Recuperacion solo con sae-splade-ja-310m |
+| 30m / 30m | Recuperacion solo con este modelo |
 
-La diferencia media frente a 310m / 310m es de −1,87 puntos (intervalo de confianza del 95 %: [−2,20, −1,53]) para 30m / 310m y de −11,88 puntos ([−12,44, −11,32]) para 30m / 30m. Las mayores caídas en el modo 30m / 30m se dan en MIRACL, Mr.TyDi y JAQKET.
-
-Comparación en las 7 tareas comunes entre JMTEB v2 lite y JMTEB v2 (medias de nDCG@10, condiciones de medición heterogéneas entre modelos):
-
-| Modelo | Método | Media 7 tareas |
-|---|---|---:|
-| cl-nagoya/ruri-v3-130m | Dense | 78,40 |
-| mahiyama/sae-splade-ja-310m | Sparse | 77,44 |
-| cl-nagoya/ruri-v3-70m | Dense | 77,01 |
-| cl-nagoya/ruri-v3-30m | Dense | 76,80 |
+Los valores numericos por tarea no estan disponibles en la informacion proporcionada. La model card indica cualitativamente que la precision de recuperacion cae significativamente cuando los documentos se codifican con este modelo (30m / 30m) frente a usar sae-splade-ja-310m como codificador de documentos.
 
 ## Requisitos de hardware
 
-- El modelo tiene aproximadamente 37M de parámetros en safetensors (36,7M) y un tamaño de repositorio de 0,2 GB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en memoria de CPU.
-- VRAM estimada: por debajo de 1 GB en fp32 para los pesos; la activación depende de la longitud de entrada (hasta 8.192 tokens). No se publican cifras oficiales de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo está pensado para ejecutarse en CPU.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en portátiles sin GPU dedicada.
-- Opciones de despliegue: sentence-transformers 6.2.0 o superior con `SparseEncoder`, `text-embeddings-inference` (según tags del repo), ONNX Runtime mediante `mahiyama/sae-splade-ja-30m-onnx`, y llama.cpp/Ollama no aplican (no es un modelo generativo).
-- Latencia y throughput: la model card indica que la codificación de consultas en CPU es aproximadamente 6 veces más rápida que con `sae-splade-ja-310m`; no se publican cifras absolutas de latencia ni de throughput.
+- VRAM estimada para inferencia: muy baja; con 36,7M de parametros en safetensors (unos 0,15 GB en fp32) cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU; cualquier GPU moderna (RTX 3060 en adelante, A100, H100) puede ejecutarlo, pero su uso previsto es CPU.
+- Cabe en GPU consumer: si, en practicamente todas, incluidas integradas.
+- Opciones de despliegue: sentence-transformers (SparseEncoder, probado con 6.2.0), exportacion ONNX (mahiyama/sae-splade-ja-30m-onnx), text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput: en CPU, la codificacion de consultas tarda aproximadamente una sexta parte de lo que tarda sae-splade-ja-310m, segun el autor. No se proporcionan cifras absolutas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Método | Media 7 tareas JMTEB | Licencia |
-|---|---|---:|---|---:|---|
-| mahiyama/sae-splade-ja-30m | ~37M (54M con capa de salida) | 8.192 | Sparse (SAE-SPLADE) | no disponible en las 7 tareas (73,48 en 11 tareas) | MIT |
-| mahiyama/sae-splade-ja-310m | no disponible | no disponible | Sparse (SAE-SPLADE) | 77,44 | MIT |
-| cl-nagoya/ruri-v3-30m | no disponible | no disponible | Dense | 76,80 | no disponible |
-| cl-nagoya/ruri-v3-70m | no disponible | no disponible | Dense | 77,01 | no disponible |
-| cl-nagoya/ruri-v3-130m | no disponible | no disponible | Dense | 78,40 | no disponible |
+| Modelo | Parametros | Contexto | Idioma | Tipo | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| sae-splade-ja-30m (este) | ~37M (safetensors) / ~54M segun model card | 8.192 tokens | japones | Sparse (SAE + Top-K) | MIT | Codificador de consultas asimetrico |
+| sae-splade-ja-310m | no disponible | no disponible | japones | Sparse (SAE + Top-K) | no disponible en la informacion | Codificador de documentos del mismo espacio de 65.536 dimensiones |
+| sbintuitions/modernbert-ja-30m | ~30M (modelo base) | no disponible | japones | Transformer denso | no disponible en la informacion | Modelo base sobre el que se construye este |
+| SPLADE tradicional | variable | variable | multilingue | Sparse lexico aprendido | variable | Referencia conceptual; no se dispone de comparativa numerica |
 
-La comparación no es estrictamente homogénea: las cifras de los modelos ruri-v3 provienen de sus propias condiciones de evaluación (prefijos de entrada, longitud máxima), mientras que las de los modelos sae-splade corresponden a la configuración descrita en la model card.
+No se dispone de resultados de benchmarks comparativos con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en japonés; no soporta otros idiomas.
-- No es un modelo generativo: no produce texto, no razona y no admite tool calling ni uso como agente.
-- El uso previsto es asimétrico: codificar documentos con este modelo reduce la precisión media en 11,88 puntos frente a usar `sae-splade-ja-310m`, con caídas especialmente graves en MIRACL, Mr.TyDi y JAQKET.
-- La pérdida media de 1,87 puntos respecto al uso del modelo de 310M para consultas debe evaluarse en el dominio concreto antes de adoptarlo en producción.
-- El límite por defecto de 40 dimensiones para consultas y 400 para documentos reduce el recall; desactivarlo aumenta el coste de cómputo y almacenamiento.
-- El rendimiento en MintakaRetrieval es bajo (20,96), lo que sugiere limitaciones en preguntas complejas o de tipo multihop.
-- Riesgo de alucinación no aplica directamente al no generar texto, pero la recuperación puede devolver documentos irrelevantes en dominios alejados de los datos de entrenamiento.
-- La licencia MIT permite uso comercial sin restricciones, pero el modelo base `sbintuitions/modernbert-ja-30m` debe verificarse por separado.
-- El modelo fue entrenado con hasta 1.024 tokens aunque acepta 8.192; el comportamiento más allá de la longitud de entrenamiento puede degradarse.
-- No se han publicado datos sobre sesgos, robustez ante consultas adversarias ni evaluación fuera de JMTEB.
+- El modelo esta disenado para codificar consultas, no documentos: usarlo como codificador de documentos reduce significativamente la precision de recuperacion.
+- Depende de sae-splade-ja-310m para construir el indice de documentos; no es autonomo para un pipeline completo de alta calidad.
+- Solo soporta japones; su rendimiento en otros idiomas no esta documentado y previsiblemente sera deficiente.
+- La longitud de contexto maxima es de 8.192 tokens, pero el entrenamiento se realizo con hasta 1.024 tokens, lo que puede afectar a la calidad en entradas muy largas.
+- El limite top-k por defecto (40 para consulta, 400 para documento) reduce el coste pero puede descartar informacion relevante; es configurable.
+- No se documentan sesgos conocidos ni tasas de alucinacion; al ser un modelo de representacion, el riesgo de alucinacion se traslada al sistema generativo que lo acompanie.
+- La licencia MIT permite uso comercial, pero se recomienda verificar las licencias de los datasets de entrenamiento y del modelo base.
+- Para produccion, conviene fijar la version de sentence-transformers (probado con 6.2.0) y usar trust_remote_code, ya que la capa de pooling requiere codigo personalizado.
+- No se han publicado cifras completas de benchmarks en la informacion disponible, lo que dificulta una evaluacion cuantitativa previa al despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mahiyama/sae-splade-ja-30m
-- Modelo de documentos asociado: https://huggingface.co/mahiyama/sae-splade-ja-310m
-- Exportación ONNX: https://huggingface.co/mahiyama/sae-splade-ja-30m-onnx
+- README en japones: https://huggingface.co/mahiyama/sae-splade-ja-30m/blob/main/README_ja.md
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-30m
-- Resultados de referencia ruri-v3-130m: https://github.com/embeddings-benchmark/results/tree/e3579e8b72e1fd443f5aa580606f7249d1d3b406/results/cl-nagoya__ruri-v3-130m
-- Resultados de referencia ruri-v3-70m: https://github.com/embeddings-benchmark/results/tree/e3579e8b72e1fd443f5aa580606f7249d1d3b406/results/cl-nagoya__ruri-v3-70m
-- Resultados de referencia ruri-v3-30m: https://github.com/embeddings-benchmark/results/tree/e3579e8b72e1fd443f5aa580606f7249d1d3b406/results/cl-nagoya__ruri-v3-30m
+- Codificador de documentos: https://huggingface.co/mahiyama/sae-splade-ja-310m
+- Exportacion ONNX: https://huggingface.co/mahiyama/sae-splade-ja-30m-onnx
 - Paper de referencia SPLADE (arXiv:2004.05665): https://arxiv.org/abs/2004.05665
+- Dataset JMTEB: https://huggingface.co/datasets/sbintuitions/JMTEB
+- Dataset MINTARA: https://huggingface.co/datasets/AmazonScience/mintaka
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

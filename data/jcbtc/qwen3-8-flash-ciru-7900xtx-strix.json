@@ -24,14 +24,14 @@
     "mtp",
     "local-inference",
     "text-generation",
-    "base_model:jcbtc/Qwen3.8-Flash-CIRU-STRIX-IU4",
-    "base_model:quantized:jcbtc/Qwen3.8-Flash-CIRU-STRIX-IU4",
+    "base_model:ciruai/Qwen3.8-Flash-CIRU-STRIX-IU4",
+    "base_model:quantized:ciruai/Qwen3.8-Flash-CIRU-STRIX-IU4",
     "license:other",
     "region:us",
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 120,
+  "downloads_30d": 115,
   "trending_score": 0,
   "parameters": 125743653760,
   "parameters_human": "125.74B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Qwen3.8-Flash-CIRU-7900XTX-Strix",
+  "renamed_at": "2026-12-06T08:37:20.765Z",
   "benchmarks": [],
   "sources": [
     {

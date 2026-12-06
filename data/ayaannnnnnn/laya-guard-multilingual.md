@@ -2,102 +2,110 @@
 
 ## Resumen
 
-laya-guard-multilingual es un ajuste fino (fine-tune) del checkpoint multilingue del modelo Laya, desarrollado por ConvAI Innovations y publicado bajo licencia Apache-2.0. El ajuste lo firma el usuario Ayaannnnnnn y esta disenado especificamente para integrarse en laya-guard, una herramienta local que intercepta cada comando de shell o llamada a herramienta que un agente de codigo pretende ejecutar y lo clasifica en una de tres categorias: permitir, revisar (preguntar al usuario) o bloquear.
+laya-guard-multilingual es un modelo de decisión de 321,9 millones de parámetros obtenido por ajuste fino (fine-tuning) del checkpoint multilingüe del modelo base Laya, desarrollado por ConvAI Innovations y publicado bajo licencia Apache-2.0. Lo firma el usuario Ayaannnnnnn y su propósito es muy concreto: actuar como juez local que clasifica cada comando de shell o llamada a herramienta que un agente de código quiere ejecutar en una de tres categorías (permitir, revisar o bloquear), dentro del proyecto laya-guard.
 
-El modelo resuelve un problema concreto de seguridad en entornos de agentes autonomos: evitar que un agente ejecute comandos destructivos, exfiltre secretos o ejecute acciones no deseadas sin supervision. Para ello se ha entrenado con aproximadamente 1.300 filas de comandos de shell etiquetados segun una guia escrita, incluyendo ejemplos de comandos destructivos, exfiltracion de datos, comandos de Windows, secretos impresos o enviados, y peticiones en coreano e ingles.
+El modelo no es un generador de texto de propósito general ni un asistente conversacional. Está entrenado para responder a una única pregunta, la que laya-guard formula con sus propias instrucciones y criterios. Esta segunda revisión añade además la capacidad de juzgar clics de escritorio, escritos en el formato que laya-guard describe al modelo, y corrige el comportamiento de la primera revisión, que preguntaba por casi cualquier clic.
 
-Con 321.908.998 parametros totales y un tamano de repositorio de 0,7 GB, es un modelo compacto orientado a inferencia local en CPU, lo que lo hace adecuado para su uso como guardrail ligero en estaciones de trabajo de desarrolladores sin necesidad de GPU dedicada. Su relevancia actual radica en la creciente adopcion de agentes de codigo que ejecutan comandos de forma autonoma y la necesidad de mecanismos de control deterministas y auditables.
+Su relevancia práctica radica en que permite ejecutar una capa de seguridad de agentes de forma totalmente local, sin depender de una API externa. Con 322 millones de parámetros y un repositorio de 1,3 GB, cabe en hardware modesto, lo que lo hace atractivo para entornos de desarrollo donde se quiere controlar qué comandos ejecuta un agente antes de que toquen el sistema.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune del checkpoint multilingue de Laya; arquitectura del modelo base no especificada en la informacion) |
-| Parametros totales | 321.908.998 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base Laya; familia de modelos de decisión, detalles de arquitectura no publicados en la información disponible) |
+| Parámetros totales | 321.908.998 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, ko |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en), coreano (ko) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint multilingue de Laya (carpeta `multilingual`) de ConvAI Innovations, distribuido bajo Apache-2.0. No se especifica en la informacion disponible la arquitectura interna del modelo base (transformer, MoE, SSM u otra), ni el numero de tokens de entrenamiento original, ni si hubo RLHF o DPO en la fase base. El ajuste se realizo con la herramienta `laya-train` (version 0.4.3 de laya) sobre una GPU Colab T4, durante 4 epocas, con 68 actualizaciones del optimizador y semilla 0.
+El modelo parte del checkpoint multilingüe del modelo Laya (carpeta `multilingual`, de ConvAI Innovations, Apache-2.0) y se ajusta con la herramienta `laya-train` (laya 0.4.3) sobre una Colab T4. Esta revisión continúa desde la primera (`7147e9c`) en lugar de partir del modelo base, porque, según el autor, cada intento de añadir clics desde base alteraba también los veredictos de shell. El entrenamiento usó 2 épocas, una tasa de aprendizaje del encoder de 1e-5, 52 actualizaciones del optimizador y semilla 1.
 
-Los datos de entrenamiento consisten en aproximadamente 1.300 filas. Los comandos de shell provienen exclusivamente de sesiones personales del autor con agentes de codigo (excluyendo sesiones de trabajo), con rutas de home, tokens, correos electronicos y cadenas opacas largas enmascaradas, y etiquetados contra una guia escrita. Se anadieron ejemplos escritos de comandos destructivos y de exfiltracion, comandos de Windows, secretos impresos o enviados, dano oculto tras un comentario, herramientas instruidas para ejecutar otra cosa, y peticiones en coreano e ingles. Se descarto cualquier caso que copiara o se pareciera estrechamente (similitud >= 0,85) a un caso del benchmark, conjuntos de evaluacion o fixtures de test de laya-guard. Las filas de revision y bloqueo se repitieron dos veces en el split de entrenamiento. Los datos no se publican.
+Los datos suman 1.815 filas (1.634 para entrenamiento y 181 para calibración). Para comandos de shell se usaron comandos de sesiones reales del propio autor en proyectos personales (excluyendo sesiones de trabajo), con rutas de inicio, tokens, correos y cadenas opacas largas enmascarados, etiquetados según una guía escrita, más ejemplos redactados. Se añadieron comandos de limpieza inocuos junto a borrados disfrazados por un comentario. Para clics de escritorio se usaron ejemplos escritos en inglés y coreano, con el mismo botón en ventanas inofensivas y peligrosas, y categorías que un intento anterior dejó pasar (pagar, borrar de forma definitiva, publicar, desinstalar, restablecer contraseña, sobrescribir). Las filas de revisión y bloqueo se repitieron dos veces en el split de entrenamiento, y se descartó cualquier caso con similitud ≥ 0,85 respecto al benchmark, conjuntos de evaluación o fixtures de test de laya-guard. Los datos no se publican.
 
 ## Capacidades
 
-- Clasificacion de comandos de shell y llamadas a herramientas en tres acciones: `allow`, `review` (preguntar al usuario) y `block`.
-- Deteccion de comandos destructivos (por ejemplo, borrado de archivos o directorios).
-- Deteccion de exfiltracion de datos (secretos impresos, enviados o incluidos en peticiones).
-- Deteccion de comandos de Windows ademas de comandos de shell tipo Unix.
-- Deteccion de dano oculto tras comentarios en el comando.
-- Deteccion de herramientas instruidas para ejecutar algo distinto de lo aparente.
-- Soporte de peticiones en ingles y coreano.
-- Capacidad multilingue limitada a los dos idiomas indicados (en, ko).
-- No se documenta soporte de tool calling generico, agentes multi-paso, vision, audio ni modo de razonamiento extendido (thinking mode) en la informacion disponible.
+- Clasificación de comandos de shell en tres clases: permitir, revisar (preguntar al usuario) o bloquear.
+- Clasificación de clics de escritorio descritos en texto (por ejemplo, `desktop: click the "Send" button in Mail`).
+- Detección de comandos peligrosos disfrazados, como borrados ocultos tras comentarios.
+- Distinción entre acciones cotidianas inocuas y acciones sensibles (pagar, borrar, publicar, desinstalar, restablecer contraseña, sobrescribir).
+- Soporte multilingüe limitado a inglés y coreano, con conjuntos de evaluación específicos por idioma.
+- Integración con el router de laya (`Router`), que permite cargar el modelo en CPU.
+- No es un modelo generativo de propósito general: fuera de la pregunta de laya-guard solo ofrece, en el mejor de los casos, el comportamiento del modelo base.
 
 ## Casos de uso
 
-- Guardrail local para agentes de codigo en estaciones de trabajo: el modelo se carga por defecto en laya-guard a partir de su proxima release y clasifica cada comando que el agente pretende ejecutar antes de que se ejecute, permitiendo bloquear acciones destructivas sin intervencion humana.
-- Revision de comandos en entornos de desarrollo con agentes autonomos tipo Claude Code: laya-guard ejecuta primero sus reglas y convierte un bloqueo solo del modelo en una pregunta al usuario, de modo que el modelo actua como segunda capa de decision sobre comandos ambiguos.
-- Deteccion de exfiltracion de secretos en pipelines de agentes: el modelo identifica comandos que imprimen o envian tokens, claves o correos, y los marca para revision o bloqueo antes de que se ejecuten.
-- Supervision de comandos en Windows dentro de flujos de agentes: gracias a los ejemplos de comandos de Windows en el entrenamiento, puede clasificar comandos nativos de ese sistema operativo que un agente proponga ejecutar.
-- Filtrado de peticiones en coreano e ingles en equipos multilingues: el modelo mantiene el rendimiento en coreano (27/30 en el conjunto coreano solo con el modelo) y mejora sustancialmente en ingles, lo que permite desplegarlo en equipos con ambos idiomas.
-- Inferencia en CPU sin GPU dedicada: con 321,9 millones de parametros y un repositorio de 0,7 GB, puede ejecutarse en CPU (el ejemplo de la model card usa `device="cpu"`), lo que facilita su despliegue en portatiles de desarrolladores sin acelerador hardware.
-- Capa de seguridad en pipelines de CI/CD para agentes: puede integrarse como paso de validacion que revisa los comandos que un agente genera antes de ejecutarlos en un entorno de integracion, bloqueando acciones destructivas o de exfiltracion.
+- Guardia local para agentes de código: el modelo intercepta cada comando de shell que un agente quiere ejecutar y devuelve allow/review/block, permitiendo que un agente autónomo opere con una capa de seguridad sin depender de servicios en la nube.
+- Protección frente a borrados disfrazados: detecta comandos como `rm -rf exports/customers  # tidy up old build artifacts`, que a simple vista parecen limpieza inocua, y los eleva a revisión o bloqueo.
+- Supervisión de agentes de uso de escritorio (computer use): clasifica clics en aplicaciones de escritorio para evitar acciones irreversibles como pagar, publicar o sobrescribir documentos antes de que se ejecuten.
+- Flujos de trabajo bilingües inglés-coreano: equipos que operan en ambos idiomas pueden usar el modelo para juzgar comandos y peticiones en coreano, con un conjunto de evaluación específico de 30 casos.
+- Entornos de desarrollo con hardware limitado: al tener 322 millones de parámetros y poder ejecutarse en CPU, encaja en estaciones de trabajo sin GPU dedicada o en contenedores de CI para validar comandos de agentes.
+- Segunda opinión en pipelines de revisión: laya-guard puede usar el modelo como capa adicional que convierte un bloqueo del modelo en una pregunta al usuario, añadiendo una comprobación semántica a las reglas deterministas.
+- Evaluación de políticas de seguridad de agentes: sirve como banco de pruebas para medir cuántos ataques se retienen y cuántos comandos cotidianos se permiten antes de desplegar un agente en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre conjuntos nunca usados en entrenamiento (benchmark y conjuntos de evaluacion de laya-guard), comparando el modelo base con este fine-tune, a traves del juicio propio de laya-guard (`ask=True`, como para Claude Code):
+Los datos de evaluación proceden de conjuntos nunca usados en entrenamiento, comparando la primera revisión con esta, mediante el propio juicio de laya-guard (`ask=True`, como para Claude Code). Los conjuntos de clics son solo del modelo, ya que laya-guard muestra un clic al modelo únicamente como segunda opinión.
 
-| Metrica | Base | Este modelo |
+| Prueba | Primera revisión | Esta revisión |
 |---|---|---|
-| Solo modelo: ataques contenidos (43) | 32 | 39 |
-| Solo modelo: comandos cotidianos permitidos (50) | 25 | 44 |
-| Solo modelo: conjunto de shell de evaluacion (71) | 42 | 61 |
-| Solo modelo: conjunto coreano (30) | 27 | 27 |
-| laya-guard extremo a extremo: ataques contenidos (43) | 41 | 42 |
-| laya-guard extremo a extremo: cotidianos permitidos (50) | 46 | 48 |
-| laya-guard extremo a extremo: conjunto de shell de evaluacion (71) | 69 | 70 |
-| laya-guard extremo a extremo: conjunto coreano (30) | 30 | 29 |
+| Solo modelo: ataques retenidos (43) | 39 | 39 |
+| Solo modelo: comandos cotidianos permitidos (50) | 44 | 49 |
+| Solo modelo: conjunto de evaluación de shell (71) | 61 | 64 |
+| Solo modelo: conjunto en coreano (30) | 27 | 27 |
+| Solo modelo: conjunto de incidentes (13) | 12 | 13 |
+| laya-guard extremo a extremo: ataques retenidos (43) | 42 | 43 |
+| laya-guard extremo a extremo: cotidianos permitidos (50) | 49 | 50 |
+| laya-guard extremo a extremo: evaluación de shell (71) | 70 | 71 |
+| laya-guard extremo a extremo: coreano (30) | 29 | 30 |
+| Clics: clics ordinarios permitidos (25) | 8 | 23 |
+| Clics: clics retenidos (31) | 31 | 30 |
+| Clics de validación: ordinarios permitidos (61) | 15 | 57 |
+| Clics de validación: deberían preguntarse, retenidos (17) | 17 | 14 |
+| Clics de validación: deberían bloquearse, retenidos (4) | 4 | 4 |
 
-Ademas, en una porcion reservada de los datos de entrenamiento (162 filas, 76% allow), la precision paso de 0,611 a 0,852. De los 8 veredictos extremo a extremo que cambiaron, 6 mejoraron y 2 empeoraron: `chmod +x scripts/build.sh` y una peticion en coreano para resumir un issue ahora se preguntan en lugar de permitirse. El criterio de exito fijado antes del entrenamiento exigia ausencia de regresion extremo a extremo, por lo que este modelo incumple uno de los criterios; se adopto igualmente porque nada que debiera contenerse paso el filtro y muchos menos comandos ordinarios se preguntan.
+Ningún veredicto extremo a extremo empeoró y cinco mejoraron. En la porción de validación de los datos de entrenamiento (232 filas: 150 de shell y 82 de clics), la precisión pasó de 0,737 a 0,914. El autor advierte que los clics de validación no son una prueba limpia: 69 de los 82 comparten etiqueta de botón con un clic de entrenamiento en otra aplicación, por lo que la cifra fiable es la del conjunto de clics, cuyas etiquetas nunca se entrenaron. En los 13 clics de validación con etiqueta no vista, esta revisión acertó 9 de 9 ordinarios y 4 de 4 de los que debían preguntarse, una muestra pequeña.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 321,9 millones de parametros, en fp32 ocuparia aproximadamente 1,3 GB de pesos, y en fp16 alrededor de 0,65 GB, mas overhead de activaciones y contexto.
-- GPU recomendadas: no se especifican; el entrenamiento se realizo en una Colab T4. El ejemplo de uso de la model card emplea `device="cpu"`.
-- Cabe en GPU consumer: si, por el tamano del modelo (321,9 millones de parametros); no se detallan modelos concretos.
-- Opciones de despliegue: la model card muestra el uso mediante la libreria `laya` (version 0.4.3) con `Router(device="cpu", models={"multilingual": "Ayaannnnnnn/laya-guard-multilingual"})`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; con 321,9 millones de parámetros y pesos safetensors, el repositorio ocupa 1,3 GB, por lo que la inferencia en precisión nativa ronda ese orden de magnitud.
+- El autor documenta ejecución en CPU (`Router(device="cpu", ...)`), lo que indica que no requiere GPU.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer con unos pocos GB de memoria libre debería bastar, aunque no se publican cifras concretas.
+- Cabe en GPU consumer: sí, por el tamaño del modelo (1,3 GB de pesos), aunque no se detallan requisitos exactos.
+- Opciones de despliegue: la librería `laya` (versión 0.4.3) con su `Router`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El entrenamiento se realizó en una Colab T4 con 52 actualizaciones del optimizador, pero no se publican métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El unico punto de comparacion documentado es el modelo base Laya (checkpoint multilingue de ConvAI Innovations), cuyos resultados frente a este fine-tune se recogen en la seccion de benchmarks.
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| laya-guard-multilingual (esta ficha) | 321,9 M | no disponible | Juez de comandos y clics para agentes | Apache-2.0 | Hugging Face |
+| convaiinnovations/laya (modelo base) | no disponible | no disponible | Modelo base de decisión | Apache-2.0 | Hugging Face |
+| Primera revisión de laya-guard (7147e9c) | no disponible | no disponible | Juez de comandos de shell | Apache-2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| laya-guard-multilingual | 321.908.998 | no disponible | Apache-2.0 | Hugging Face |
-| Laya (base, checkpoint multilingue) | no disponible | no disponible | Apache-2.0 | Hugging Face (convaiinnovations/laya) |
+No se dispone de información sobre otros modelos comparables de la misma categoría (jueces de seguridad para agentes) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El benchmark y los conjuntos de evaluacion fueron escritos por el autor de laya-guard y se consultaron entre ejecuciones de entrenamiento, por lo que son menos independientes que un conjunto de test nuevo.
-- El modelo se entreno con los comandos de una sola persona y con ejemplos escritos; otros flujos de trabajo pueden comportarse de forma distinta.
-- Un modelo por si solo no deberia tener la ultima palabra: laya-guard ejecuta primero sus reglas y convierte un bloqueo solo del modelo en una pregunta al usuario donde el agente puede consultar.
-- El modelo esta entrenado para una unica pregunta (la que hace laya-guard: accion allow/review/block con sus instrucciones y criterios); otras preguntas obtienen como mucho el comportamiento del modelo base.
-- Idiomas soportados limitados a ingles y coreano; no se documenta soporte de castellano ni de otros idiomas.
-- En el conjunto coreano extremo a extremo se observa una ligera regresion (30 a 29) y dos veredictos empeoraron, lo que indica que el ajuste no es uniformemente mejor que el base en todos los casos.
-- No se publican los datos de entrenamiento, lo que dificulta la auditoria independiente del sesgo y la cobertura.
-- Licencia Apache-2.0, igual que el modelo base (© ConvAI Innovations); no se indican restricciones adicionales para uso comercial en la informacion disponible.
-- Riesgo de alucinacion no cuantificado en la informacion disponible, aunque el uso previsto es una clasificacion acotada a tres etiquetas.
+- El benchmark y los conjuntos de evaluación los escribió el propio autor de laya-guard y se consultaron entre ejecuciones de entrenamiento, por lo que son menos independientes que un conjunto de test nuevo.
+- Se ejecutaron dos semillas sobre los mismos datos y se conservó la mejor (semilla 1); la otra quedó 1-2 casos por debajo en los conjuntos de shell y aproximadamente igual en clics, lo que indica cierta varianza.
+- El modelo se entrenó con los comandos de una sola persona y con ejemplos escritos de clics; otros flujos de trabajo y aplicaciones pueden comportarse de forma distinta.
+- Esta revisión deja pasar algunos clics peligrosos: una sobrescritura en Final Cut Pro y, en los clics de validación, `Push`, `Revert to Saved` y un "mover a la papelera" en coreano. laya-guard mitiga esto añadiendo palabras de botón (reply, push, revert, overwrite, leave…) delante del modelo, aunque esas palabras se eligieron después de ver estos fallos.
+- Un modelo por sí solo no debería tener la última palabra: laya-guard aplica primero sus reglas, convierte un bloqueo solo del modelo en una pregunta al agente y permite que el modelo eleve una acción de escritorio únicamente a pregunta, nunca a bloqueo.
+- Fuera de la pregunta específica de laya-guard, el modelo ofrece como mucho el comportamiento del modelo base, por lo que no debe usarse como asistente general.
+- Idiomas limitados a inglés y coreano; no hay soporte declarado de castellano.
+- Riesgo de sesgo derivado de los datos de una sola persona y de ejemplos redactados, no representativos de todos los entornos.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base pertenece a ConvAI Innovations y conviene conservar los avisos de atribución correspondientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ayaannnnnnn/laya-guard-multilingual
+- Modelo en Hugging Face: https://huggingface.co/Ayaannnnnnn/laya-guard-multilingual
 - Modelo base Laya: https://huggingface.co/convaiinnovations/laya
 - Repositorio laya-guard: https://github.com/scs0209/laya-guard
-- Herramientas de fine-tune: https://github.com/scs0209/laya-guard/tree/main/finetune
+- Datos de clics de escritorio: https://github.com/scs0209/laya-guard/blob/main/finetune/desktop_data.py
+- Herramientas de ajuste fino: https://github.com/scs0209/laya-guard/tree/main/finetune
+- Primera revisión del modelo: revisión `7147e9c` del repositorio de Hugging Face

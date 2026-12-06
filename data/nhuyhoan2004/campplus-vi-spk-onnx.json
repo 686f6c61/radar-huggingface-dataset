@@ -5,7 +5,7 @@
   "author": "nhuyhoan2004",
   "url": "https://huggingface.co/nhuyhoan2004/campplus-vi-spk-onnx",
   "created_at": "2026-12-05T03:54:36.000Z",
-  "updated_at": "2026-12-05T04:07:11.000Z",
+  "updated_at": "2026-12-05T05:02:41.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

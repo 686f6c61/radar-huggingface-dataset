@@ -2,110 +2,98 @@
 
 ## Resumen
 
-Este repositorio contiene una sonda lineal (linear probe) de segmentación semántica sobre el canvas de 12 × 12 de CanViT, el Canvas Vision Transformer. No es un modelo generativo ni un modelo de lenguaje: es un cabezal de segmentación de 150 clases de ADE20K entrenado sobre características congeladas del backbone `canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02`, siguiendo el protocolo de probing descrito en el artículo del proyecto (NeurIPS 2026). Lo desarrolla el equipo de CanViT (Berreby, Du, Durand y Krishna) y se publica bajo licencia MIT.
+`canvit/probe-ade20k-40k-s512-c12-in21k` es una sonda lineal (linear probe) de segmentación semántica sobre ADE20K, construida encima de las características congeladas del modelo base CanViT-B/16. CanViT (Canvas Vision Transformer) es un modelo fundacional de visión activa desarrollado por Yohaï-Eliel Berreby, Sabrina Du, Audrey Durand y B. Suresh Krishna, presentado en NeurIPS 2026. En lugar de procesar una imagen completa de una sola pasada, CanViT observa la escena mediante una secuencia de vistazos (glimpses) y acumula la información en un lienzo (canvas) de 12 × 12 posiciones.
 
-CanViT se presenta como un foundation model de visión activa: en lugar de procesar la imagen completa en una sola pasada, observa la escena mediante una secuencia de vistazos (glimpses) y va acumulando la información en un canvas de resolución espacial fija. En este caso, el canvas es de 12 × 12 celdas y la sonda devuelve logits con forma `[1, 150, 12, 12]`, es decir, un mapa de segmentación de 150 clases a resolución muy baja que después debe reescalarse a la imagen original.
+Este checkpoint no es un modelo generativo ni un clasificador general: es un artefacto de evaluación que demuestra la calidad de las representaciones aprendidas por el backbone. La sonda añade una capa de normalización, dropout, BatchNorm y una convolución 1 × 1 sobre el canvas de 12 × 12, y produce logits de 150 clases ADE20K con resolución de mapa de 12 × 12. Su relevancia es metodológica: permite verificar de forma reproducible cuánta información semántica de segmentación retiene el canvas congelado de CanViT.
 
-La relevancia de esta ficha es doble. Por un lado, permite evaluar de forma aislada la calidad de las representaciones del backbone CanViT sin reentrenarlo: si el canvas de 12 × 12 con características congeladas es suficiente para una tarea densa como ADE20K, el backbone es utilizable para tareas posteriores. Por otro lado, el artefacto publicado es minúsculo (159.894 parámetros según el safetensors del repositorio), lo que lo convierte en un componente ligero dentro de un pipeline mayor.
+El modelo base subyacente es `canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16`, un ViT-B/16 con vistazos de 128 px y escenas de 512 px, preentrenado por destilación desde DINOv3. El probe se entrenó durante 40 000 pasos con batch de 16 y se libera el checkpoint del paso 31 000, seleccionado por mIoU en validación de ADE20K.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer con visión activa (CanViT, Canvas Vision Transformer) más sonda lineal de segmentación (LayerNorm, dropout, BatchNorm, convolución 1 × 1) |
-| Parámetros totales | 159.894 en el artefacto publicado (sonda); parámetros del backbone no disponibles |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | canvas de 12 × 12 = 144 celdas; secuencias de 10 vistazos de 128 px sobre escenas de 512 px durante el entrenamiento |
-| Tipos de cuantización | no disponible (no se documentan recetas de cuantización para este repositorio) |
-| Idiomas soportados | no disponible (modelo de visión, sin entrada ni salida de texto) |
-| Licencia | MIT |
+| Arquitectura | Sonda lineal sobre Canvas Vision Transformer (ViT-B/16 con canvas 12 × 12); capa LayerNorm + dropout + BatchNorm + convolución 1 × 1 |
+| Parametros totales | 159 894 (según safetensors; corresponde a los pesos de la sonda, no al backbone) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; canvas de 12 × 12 posiciones, escenas de 512 px y vistazos de 128 px |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | MIT (backbone preentrenado por destilación de DINOv3, sujeto a la DINOv3 License) |
 | Formato de pesos | safetensors |
 | Pipeline | image-segmentation |
-| Dataset de entrenamiento | scene_parse_150 (ADE20K), 150 clases |
-| Número de clases de salida | 150 |
-| Modelo base | canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02 |
-| Librería | canvit-pytorch (se requiere >= 0.2) |
-| Tamaño del repositorio | 0,0 GB |
-| Descargas / likes | 6 / 0 (a fecha de la consulta) |
+| Dataset de entrenamiento | zhoubolei/scene_parse_150 (ADE20K) |
+| Resolución de entrada | escenas de 512 px, vistazos de 128 px |
+| Número de clases | 150 (ADE20K) |
+| Pasos de entrenamiento | 40 000 (checkpoint liberado: paso 31 000) |
+| Optimizador | AdamW, lr pico 0,0003, weight decay 0,001 |
+| Precisión | autocast bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El backbone CanViT procesa la escena como una secuencia de vistazos muestreados en puntos de vista (viewpoints) concretos, en lugar de una única pasada densa. Cada vistazo se proyecta y se integra en un canvas de tamaño fijo que mantiene el estado de la escena a lo largo de la secuencia. En esta sonda, el canvas es de 12 × 12 celdas, un espacio de representación muy comprimido: cada celda resume una región amplia de la escena de 512 px. El cabezal es deliberadamente simple (LayerNorm, dropout, BatchNorm y una convolución 1 × 1), lo que aísla la calidad de las características congeladas del backbone como variable explicativa del rendimiento.
+El backbone CanViT es un transformer de visión con un mecanismo de visión activa: recibe vistazos individuales de 128 px muestreados en viewpoints concretos y actualiza un estado persistente (el canvas) de 12 × 12 posiciones que representa la escena completa de 512 px. El preentrenamiento del backbone se realizó por destilación desde DINOv3-B/16 sobre un conjunto de datos no especificado en la información disponible (el sufijo `in21k` sugiere ImageNet-21k, aunque no se confirma explícitamente).
 
-El entrenamiento de la sonda se realizó con 40.000 pasos, tamaño de lote 16 y optimizador AdamW con tasa de aprendizaje máxima de 0,0003 y weight decay de 0,001, con calentamiento lineal de 1.500 pasos seguido de decaimiento coseno. Los rollouts de entrenamiento consisten en 10 vistazos de 128 px con viewpoints R-IID sobre escenas de 512 px. La aumentación incluye recortes aleatorios con escala entre 0,5 y 2 y volteos horizontales; el dropout es de 0,1 y se usa autocast en bfloat16. No se documentan en la información disponible fases de RLHF, DPO ni ajuste por preferencias, algo esperable en un modelo de visión.
+La sonda aquí publicada entrena únicamente los parámetros añadidos (LayerNorm, dropout 0,1, BatchNorm y convolución 1 × 1) sobre características congeladas del canvas, siguiendo el protocolo de probing del paper. El entrenamiento usa rollouts de 10 vistazos con viewpoints R-IID, aumento de datos heredado de DINOv3 (scale jitter de factor 0,5 a 2, recortes aleatorios de 512 px con rechazo por ratio de clases, flips horizontales con probabilidad 0,5 y distorsión fotométrica), calentamiento lineal de 1 500 pasos y decaimiento coseno. No se menciona RLHF ni DPO, lo cual es esperable en un modelo puramente visual.
 
 ## Capacidades
 
-- Segmentación semántica densa sobre 150 clases de ADE20K, con salida de logits `[1, 150, 12, 12]`.
-- Procesamiento de escenas de 512 px mediante vistazos de 128 px, útil cuando conviene limitar la resolución efectiva de entrada.
-- Gestión de estado mediante canvas: el modelo mantiene una representación de la escena y la actualiza con cada nuevo vistazo y viewpoint.
-- Extracción de características congeladas del backbone CanViT para tareas posteriores de evaluación (linear probing).
-- Control explícito del punto de vista mediante el objeto `Viewpoint` y la función `sample_at_viewpoint`, incluyendo `Viewpoint.full_scene`.
-- Inicialización de estado con `init_state(batch_size, canvas_grid_size=12)`.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje.
-- No soporta agentes conversacionales ni razonamiento multi-paso en el sentido de los LLM; su "multi-paso" es la secuencia de vistazos.
-- Capacidades multilingües: no aplica, el modelo no procesa texto.
-- No incorpora visión aumentada con texto, audio ni modos de razonamiento explícito.
+- Segmentación semántica de 150 clases ADE20K sobre el canvas de 12 × 12, con mapas de baja resolución (12 × 12) que requieren postprocesado para resolución completa.
+- Evaluación de representaciones: mide la calidad de las features congeladas de CanViT sin reentrenar el backbone.
+- Procesamiento de escenas de 512 px mediante agregación de vistazos de 128 px en un estado recurrente.
+- Integración con la librería `canvit-pytorch` (>= 0.2) mediante `CanViTForSemanticSegmentation.from_pretrained_with_probe`.
+- No soporta tool calling, function calling, agentes, generación de texto, código, matemáticas, visión generativa, audio ni modo thinking.
+- Capacidades multilingües: no aplica (modelo sin componente lingüístico).
 
 ## Casos de uso
 
-- Evaluación de representaciones congeladas: la sonda sirve como referencia reproducible para medir cuánta información semántica conserva el canvas de 12 × 12 de CanViT, comparando configuraciones de backbone con el mismo protocolo de probing.
-- Preanotación de datasets de segmentación: el mapa de 12 × 12 se puede reescalar y usar como propuesta inicial de etiquetas para que anotadores humanos lo refinen, reduciendo el coste en escenas de interiores y exteriores con las 150 clases de ADE20K.
-- Visión activa en robótica: el modelo permite dirigir la adquisición de información mediante viewpoints, de modo que un agente que no puede capturar toda la escena de una vez puede planificar la secuencia de vistazos y leer el estado acumulado del canvas.
-- Segmentación de bajo coste computacional en el cabezal: al ser una sonda de 159.894 parámetros sobre características congeladas, el coste adicional respecto al backbone es despreciable, lo que facilita desplegarla junto al extractor de características sin duplicar memoria de parámetros.
-- Análisis de escenas con resolución de trabajo fija: al operar sobre escenas de 512 px y vistazos de 128 px, encaja en pipelines con presupuesto de píxeles controlado, por ejemplo sistemas embarcados que reducen la resolución antes de razonar sobre la escena.
-- Investigación en arquitecturas de canvas: el repositorio permite variar el tamaño de la rejilla del canvas o el número de vistazos y observar el efecto en una tarea densa estándar, algo útil para estudiar compromisos entre compresión de estado y precisión.
-- Prototipado de demostraciones de segmentación: con `canvit-pytorch>=0.2` y unas pocas líneas se obtiene un mapa de etiquetas, adecuado para demos y cuadernos de exploración antes de invertir en cabezales densos de mayor resolución.
-- Comparación de protocolos de probing: al seguir un protocolo explícito (rollouts R-IID, 10 vistazos, aumentación definida), sirve como punto de control para validar si mejoras en el backbone se traducen en mejor segmentación con un cabezal congelado simple.
+- Evaluación de modelos fundacionales de visión: sirve como referencia reproducible para medir cuánta semántica de segmentación retiene el canvas de CanViT frente a otros backbones (DINOv3, ViT clásicos) bajo el mismo protocolo de probing.
+- Investigación en visión activa: permite analizar cómo la política de viewpoints (R-IID, 10 vistazos) afecta a la calidad de la segmentación, comparando checkpoints intermedios del entrenamiento.
+- Prototipado rápido de segmentación de bajo coste: al ser una sonda lineal sobre features congeladas, el coste de entrenamiento y de inferencia de la cabeza es mínimo, útil para validar pipelines antes de invertir en fine-tuning completo.
+- Segmentación aproximada de escenas interiores y exteriores: con 150 clases ADE20K (pared, suelo, cielo, vegetación, mobiliario, vehículos), adecuada para tareas de comprensión de escena a baja resolución.
+- Baseline en benchmarks de segmentación semántica: punto de comparación para nuevos métodos de probing o de adaptación de features congeladas.
+- Docencia y reproducción de experimentos: el código de ejemplo de la model card permite ejecutar el pipeline completo en pocas líneas, útil para cursos o tutoriales sobre evaluación de representaciones visuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe la configuración de entrenamiento y el procedimiento de uso, pero no incluye valores de mIoU, precisión por clase ni comparaciones numéricas con otras sondas o backbones. Tampoco se proporcionan métricas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el checkpoint se seleccionó por mIoU en validación de ADE20K en el paso 31 000, pero no se proporciona el valor numérico de mIoU ni comparaciones con otros métodos.
 
 ## Requisitos de hardware
 
-- La sonda en sí es mínima: 159.894 parámetros según el safetensors del repositorio, con un peso en disco prácticamente despreciable (el repositorio figura como 0,0 GB).
-- El coste real está en el backbone, que debe cargarse por separado desde el repositorio base. Los parámetros de ese backbone no se detallan en la información proporcionada; por la nomenclatura `b16` y la práctica habitual en ViT-B/16, se trata de un orden de decenas de millones de parámetros, pero este dato no está confirmado en la información disponible.
-- VRAM estimada para inferencia: no disponible como cifra publicada. Como orientación, el cuello de botella es procesar escenas de 512 px y vistazos de 128 px en bfloat16, lo que en un ViT-B/16 suele situarse en el rango de pocos GB, incluyendo pesos y activaciones; esta estimación no procede de la documentación del modelo y debe verificarse en el hardware objetivo.
-- GPU recomendadas: no disponible. Para desarrollo y pruebas, cualquier GPU con suficiente VRAM para el backbone en bfloat16 debería ser suficiente; para producción, conviene medir en el hardware concreto antes de dimensionar.
-- ¿Cabe en GPU de consumo? Con alta probabilidad sí para el backbone en bfloat16 en GPU de gama media con 8-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090), siempre que la escena se procese a 512 px como indica la model card. Esta afirmación es una estimación, no un dato publicado.
-- Opciones de despliegue: la vía documentada es PyTorch con la librería `canvit-pytorch>=0.2`, usando `CanViTForSemanticSegmentation.from_pretrained_with_probe` y modo `torch.inference_mode()`. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Compatibilidad de revisión: con `canvit-pytorch<0.2` hay que pasar `revision="canvit-pytorch-0.1"` a `from_pretrained`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. La sonda en sí es minúscula (159 894 parámetros), pero requiere cargar el backbone CanViT-B/16 (~86 M de parámetros en ViT-B/16) más el estado del canvas.
+- GPU recomendadas: cualquier GPU con al menos ~4-8 GB de VRAM debería bastar para el backbone ViT-B/16 en bfloat16 a 512 px; A100, H100 o RTX 4090 ofrecen margen holgado.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 o superiores, aunque no se confirma en la información disponible.
+- Opciones de despliegue: `canvit-pytorch` (>= 0.2) como librería principal; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numéricos comparables en la información proporcionada, por lo que la comparación se limita a aspectos estructurales y de licencia.
-
-| Modelo | Tipo | Parámetros | Entrada / contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| canvit/probe-ade20k-40k-s512-c12-in21k | Sonda lineal de segmentación sobre backbone de visión activa | 159.894 (sonda); backbone no disponible | Escenas de 512 px, vistazos de 128 px, canvas 12 × 12 | MIT | Hugging Face, requiere canvit-pytorch >= 0.2 |
-| Backbones ViT con sonda lineal para ADE20K | Sonda lineal sobre características congeladas | Variable según backbone | Imagen completa a resolución fija | Según backbone | Habitual en la literatura de representaciones visuales |
-| Modelos de segmentación densa supervisados (por ejemplo, cabezales tipo Segmenter o Mask2Former) | Segmentación entrenada de extremo a extremo | Decenas de millones en adelante | Imagen completa, salida a resolución alta | Variable según implementación | Amplia, con pesos públicos en varios casos |
-| Modelos de segmentación promptables (por ejemplo, SAM) | Segmentación guiada por indicaciones | Variable | Imagen completa más prompts | Variable según variante | Amplia |
+| probe-ade20k-40k-s512-c12-in21k (este) | Sonda lineal sobre CanViT-B/16 | 159 894 (sonda) + backbone ViT-B/16 | Canvas 12 × 12, escenas 512 px | MIT | Hugging Face |
+| DINOv3 (backbone base) | ViT auto-supervisado | ~86 M (ViT-B/16) | Imagen completa, parches | DINOv3 License | GitHub / pesos públicos |
+| Segmentadores ADE20K clásicos (p. ej. UperNet + backbone) | Segmentación densa supervisada | Variable (decenas a cientos de M) | Imagen completa | Variable | Amplia |
 
-No se han encontrado en la información disponible valores de mIoU ni comparaciones con alternativas concretas, por lo que no es posible establecer una comparación cuantitativa.
+La comparación directa con otros probes ADE20K de CanViT u otros backbones no está disponible en la información proporcionada; la model card remite a la página de checkpoints de CanViT para el resto de variantes.
 
 ## Limitaciones y advertencias
 
-- El mapa de salida es de 12 × 12 celdas para 150 clases: es una segmentación de muy baja resolución espacial, inadecuada para aplicaciones que requieran contornos precisos sin un paso posterior de refinado o sobremuestreo.
-- La sonda se entrena sobre características congeladas del backbone, de modo que su techo de calidad está acotado por el backbone base. Un backbone distinto invalida la sonda.
-- Entrenamiento limitado a un único dataset (scene_parse_150 / ADE20K). El comportamiento fuera de la distribución de ese corpus, en dominios como imagen médica, satélite o documentos, no está caracterizado.
-- No hay resultados de benchmarks publicados en la información disponible, por lo que no se puede verificar el rendimiento real frente a alternativas.
-- El modelo no procesa texto: no hay soporte de idiomas, tool calling ni agentes conversacionales. Cualquier uso de ese tipo requeriría un componente externo.
-- Riesgo de error de clasificación en clases poco representadas o ambiguas de ADE20K: no se publica precisión por clase ni matriz de confusión, por lo que no se puede cuantificar.
-- La licencia MIT permite uso comercial con atribución y sin garantías, pero se debe verificar la licencia y los términos del modelo base del que dependen las características congeladas antes de un despliegue en producción.
-- La adopción es muy baja (6 descargas y 0 likes a fecha de la consulta), lo que implica poca validación externa, escasa cobertura de incidencias y riesgo de dependencia de una única librería (`canvit-pytorch`).
-- Dependencia de versión: el código de la model card asume `canvit-pytorch>=0.2`; con versiones anteriores hay que fijar la revisión `canvit-pytorch-0.1`, lo que puede provocar errores silenciosos si no se gestiona.
-- No se documentan métodos de cuantización ni formatos alternativos de pesos, lo que limita las opciones de optimización en producción.
-- El repositorio figura con tamaño 0,0 GB, coherente con un artefacto diminuto, pero conviene verificar la integridad de la descarga y el acceso al backbone base, que no está incluido aquí.
+- La salida es un mapa de 12 × 12, muy inferior a la resolución de entrada (512 px); requiere interpolación o postprocesado para uso práctico y pierde detalle fino.
+- Es una sonda lineal sobre features congeladas: no es un modelo de segmentación de propósito general ni compite con segmentadores densos entrenados de extremo a extremo.
+- Entrenado exclusivamente con el protocolo de probing del paper (10 vistazos, viewpoints R-IID); el rendimiento puede degradarse con otras políticas de muestreo o números de vistazos.
+- Riesgo de sesgo heredado de ADE20K y de DINOv3: las 150 clases y la distribución de escenas condicionan fuertemente lo que el modelo reconoce.
+- No hay datos publicados de mIoU ni de benchmarks en la información disponible, por lo que no se puede verificar su rendimiento real.
+- Licencia MIT para la sonda, pero el backbone se preentrenó por destilación desde DINOv3, sujeto a la DINOv3 License; conviene revisar las condiciones de uso comercial del backbone antes de desplegarlo en producción.
+- No apto para tareas de texto, agentes, tool calling ni generación; cualquier uso en esos dominios es inadecuado.
+- El repositorio tiene 82 descargas y 0 likes, lo que sugiere adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-s512-c12-in21k
+- Hugging Face: https://huggingface.co/canvit/probe-ade20k-40k-s512-c12-in21k
 - Modelo base: https://huggingface.co/canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02
-- Colección de checkpoints: https://huggingface.co/canvit
-- Artículo (NeurIPS 2026): https://arxiv.org/abs/2603.22570
-- Repositorio de código: https://github.com/m2b3/CanViT
+- Paper (NeurIPS 2026, OpenReview): https://openreview.net/forum?id=cnV9GA4pKU
+- arXiv: https://arxiv.org/abs/2603.22570
+- Código: https://github.com/m2b3/CanViT
 - Página del proyecto: https://m2b3.github.io/CanViT/
-- Dataset scene_parse_150 (ADE20K): https://huggingface.co/datasets/scene_parse_150
+- Todos los checkpoints: https://huggingface.co/canvit
+- DINOv3 (repositorio y licencia): https://github.com/facebookresearch/dinov3
+- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
+- Dataset ADE20K: https://huggingface.co/datasets/zhoubolei/scene_parse_150

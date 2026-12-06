@@ -2,84 +2,102 @@
 
 ## Resumen
 
-`nxp/fastestdet-imx` es un repositorio publicado en Hugging Face por NXP Semiconductors, compañía neerlandesa de semiconductores con sede en Eindhoven especializada en soluciones para automoción, IoT e industria. El identificador del repositorio sugiere que se trata de una conversión o adaptación para los procesadores de aplicación de la familia i.MX de un modelo de detección de objetos en tiempo real denominado FastestDet, aunque la model card publicada no confirma esta interpretación ni aporta ningún detalle tecnico al respecto.
+FastestDet Person Detection (persondetect) es un detector de objetos ancorless de muy bajo coste computacional, desarrollado originalmente por xuehao.ma (dog-qiuqiu) y adaptado, cuantizado y empaquetado por NXP para su despliegue en microcontroladores de la familia i.MX RT y MCX. El modelo parte de un backbone ShuffleNetV2 y una cabeza de deteccion totalmente convolucional, y ha sido reentrenado especificamente para la clase persona sobre el conjunto de datos PASCAL-VOC. Su relevancia actual reside en que demuestra que la deteccion de personas en tiempo real es viable en hardware embebido sin acelerador grafico dedicado, usando unicamente CPU Cortex-M o las NPU Neutron integradas en los SoC de NXP.
 
-La informacion disponible es minima: la model card se limita a declarar la licencia BSD-3-Clause y no incluye descripcion, arquitectura, datos de entrenamiento, benchmarks ni instrucciones de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no tiene pipeline declarado.
+El artefacto distribuido no es un fichero de pesos convencional, sino cabeceras C con arrays de bytes que se compilan directamente en el firmware de TensorFlow Lite Micro. Esto responde a una restriccion practica de los MCU objetivo, que carecen de sistema de ficheros para cargar un `.tflite` en tiempo de ejecucion. Se ofrecen dos resoluciones de entrada, 160x128 y 220x220, con un modelo base por resolucion, y variantes compiladas para las NPU Neutron-16 (MCX-N947) y Neutron-64 (i.MX RT700), ademas de la version que corre en la CPU Cortex-M7 del i.MX RT1170.
 
-Por tanto, esta ficha se limita a documentar los pocos datos verificables (autor, licencia, identificador y fechas) y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Cualquier dato relativo a parametros, contexto, cuantizacion o rendimiento deberia confirmarse directamente con el repositorio o con la documentacion tecnica de NXP antes de considerarlo para un entorno de produccion.
+Con apenas 152,9K parametros y un peso int8 de entre 309 KB y 461 KB, el modelo ocupa un nicho muy concreto: vision por computador de bajo consumo en el borde, donde el presupuesto de memoria y energia es el factor limitante y no la precision absoluta. La licencia BSD-3-Clause facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador apunta a un detector de objetos en tiempo real, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica si se confirma que es un detector de objetos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | FastestDet: backbone ShuffleNetV2 + cabeza de deteccion totalmente convolucional, ancorless |
+| Parametros totales | 152,9K |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | int8 post-training (entrada int8, salida int8) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible |
+| Formato de pesos | cabeceras C con arrays de bytes (generadas con `xxd -i`) para TensorFlow Lite Micro; modelos base `.tflite` en `assets/quantized_tflite_model_mcu/` |
+| Resoluciones de entrada | 160x128 y 220x220 (RGB, int8) |
+| Forma de salida | tensor de rejilla (GRID_H, GRID_W, 6): score, x, y, w, h, clase. 160x128 -> (8, 10, 6); 220x220 -> (14, 14, 6) |
+| Tamano del fichero int8 | 461 KB (160x128), 309 KB (220x220) |
+| FLOPs | no disponible |
+| Hardware objetivo | i.MX RT1170 (Cortex-M7), i.MX RT700 (Neutron-64), MCX-N947 (Neutron-16) |
+| Runtime | TensorFlow Lite Micro a traves de eIQ Media Processing Pipeline (MPP) |
+| Versiones de SDK | MCUXpresso SDK 26.09.00; eIQ Neutron SDK 3.2.2 y 3.2.3 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no incluye ninguna seccion descriptiva: unicamente el campo de licencia `bsd-3-clause`. No se especifican tipo de red, numero de parametros, resolucion de entrada, clases soportadas, dataset de entrenamiento, numero de tokens o imagenes vistas, ni si hubo fases de ajuste fino, destilacion o cuantizacion posterior.
+FastestDet es un detector ancorless de una sola etapa disenado para minimizar el coste computacional. El backbone es ShuffleNetV2, una red convolucional ligera que emplea convoluciones separables en profundidad y operaciones de channel shuffle para reducir el numero de operaciones manteniendo una capacidad de representacion razonable. Sobre ese backbone se monta una cabeza de deteccion totalmente convolucional que produce un tensor de rejilla; cada celda de la rejilla codifica una puntuacion de objectness, las coordenadas del cuadro delimitador (x, y, w, h) y la puntuacion de clase. El modelo es ancorless, lo que elimina la necesidad de definir cajas de referencia y simplifica el post-procesado.
 
-El nombre del repositorio combina "fastestdet", que coincide con el de un detector de objetos ligero de tipo anchor-free publicado como proyecto abierto, e "imx", que coincide con la denominacion de las familias de procesadores de aplicacion de NXP. Se trata, sin embargo, de una inferencia basada en la nomenclatura, no de un dato confirmado por el autor en la informacion proporcionada.
+El entrenamiento original de FastestDet fue realizado por xuehao.ma; NXP lo reentreno para la deteccion exclusiva de personas sobre la clase person de PASCAL-VOC. Posteriormente se aplico cuantizacion post-training a int8, tanto en entrada como en salida, y se generaron dos modelos base, uno por resolucion de entrada. Para el despliegue en MCU, los modelos se compilaron con el compilador eIQ Neutron para los objetivos `mcxn94x` (NPU Neutron-16, solo 160x128) e `imxrt700` (NPU Neutron-64, ambas resoluciones); para el i.MX RT1170 no hay compilacion NPU y el modelo int8 se ejecuta tal cual sobre la CPU Cortex-M7. El post-procesado, que incluye la decodificacion de la rejilla y la supresion de no maximos (NMS), se realiza fuera del grafo del modelo, en el codigo de la aplicacion (ver `dperson.py`). No se dispone de informacion sobre el numero exacto de tokens o imagenes de entrenamiento, la composicion detallada del dataset ni el uso de tecnicas de refuerzo como RLHF o DPO, que no aplican a un modelo de vision de este tipo.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo, matematicas, vision o audio.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre uso en agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- Si se confirmase que se trata de un detector de objetos, la capacidad esperable seria la localizacion y clasificacion de objetos en imagenes, pero esto no esta verificado en la informacion disponible.
+- Deteccion de personas en imagenes RGB: el modelo localiza y clasifica personas en una unica pasada, devolviendo cuadros delimitadores con puntuacion de confianza.
+- Deteccion ancorless: no requiere cajas de referencia predefinidas, lo que simplifica la integracion y el post-procesado.
+- Inferencia cuantizada int8: entrada y salida en int8, optimizada para microcontroladores sin unidad de coma flotante potente.
+- Dos resoluciones de entrada: 160x128 (baja latencia, menor consumo) y 220x220 (mayor detalle espacial).
+- Aceleracion por NPU: variantes compiladas para las NPU Neutron-16 (MCX-N947) y Neutron-64 (i.MX RT700).
+- Ejecucion en CPU Cortex-M7: variante para i.MX RT1170 sin NPU.
+- Post-procesado externo: decodificacion de rejilla y NMS implementados en la aplicacion, con umbrales configurables (`PERSONDETECT_NMS_THRESHOLD`, `PERSONDETECT_SCORE_THRESHOLD`).
+- No soporta tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos de pensamiento: es exclusivamente un detector de objetos.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipoteticos y se derivan unicamente de la posible naturaleza de detector de objetos ligero para hardware i.MX que sugiere el identificador. Requieren validacion previa contra el repositorio y la documentacion de NXP antes de cualquier uso real.
-
-- Inspeccion visual en linea de fabricacion: un detector ligero desplegado sobre un procesador i.MX podria ejecutarse en la propia linea para detectar defectos superficiales, evitando enviar imagenes a la nube y reduciendo la latencia.
-- Videovigilancia en el borde: procesamiento local de flujos de camara IP en pasarelas industriales para detectar intrusiones o presencia de personas, con coste de ancho de banda minimo.
-- Robotica movil y AGV: deteccion de obstaculos y personas en tiempo real sobre la computadora de abordo de un vehiculo guiado automaticamente.
-- Analitica de comercio minorista: conteo de aforo y analisis de flujo de clientes en camaras instaladas en tienda, con procesamiento en el propio dispositivo.
-- Agricultura de precision: deteccion de plagas, frutos o malas hierbas desde camaras montadas en maquinaria agricola con conectividad limitada.
-- Automocion y ADAS: reconocimiento de senales, peatones o vehiculos como componente auxiliar en sistemas de asistencia a la conduccion sobre plataformas de NXP.
-- Control de acceso: deteccion de presencia o de objetos en puntos de entrada con procesamiento embebido y sin dependencia de servicios externos.
+- Deteccion de presencia en camaras de vigilancia de bajo consumo: el modelo puede ejecutarse en un MCU alimentado por bateria para detectar personas en el campo de vision y activar una alarma o un wake-up de un sistema mayor, gracias a su peso int8 de 309-461 KB y a su ejecucion en Cortex-M7 o NPU Neutron.
+- Conteo de personas en interiores: integrado en el ejemplo `camera_persondetect_view` de eIQ MPP, permite contar ocupantes en una sala o pasillo con una camara de bajo coste, sin necesidad de un SoC de aplicacion.
+- Automatizacion del hogar: deteccion de presencia humana para encender o apagar luces, climatizacion o sistemas de seguridad, ejecutandose localmente en el MCU del dispositivo y evitando enviar video a la nube.
+- Wearables y dispositivos portatiles: la variante de 160x128 y 309 KB es adecuada para dispositivos con memoria muy limitada que necesitan saber si hay una persona delante, como gafas inteligentes o camaras corporales.
+- Robotica de bajo coste: deteccion de personas para navegacion segura o interaccion basica en robots moviles equipados con MCU, donde el presupuesto de computo impide usar detectores basados en GPU.
+- Control de acceso y aforo: deteccion de personas en puertas o tornos para validar presencia humana antes de permitir el paso o registrar el aforo, con inferencia local y sin dependencia de conectividad.
+- Trigger de sistemas de vision mayores: usar el detector como etapa de bajo consumo que, al detectar una persona, despierte un SoC de aplicacion o una NPU de mayor capacidad para tareas mas complejas como reconocimiento facial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision (mAP, recall, precision) ni de latencia o throughput para las distintas plataformas, y no se han inventado cifras.
 
 ## Requisitos de hardware
 
-- No es posible estimar la VRAM necesaria: se desconoce el numero de parametros, la resolucion de entrada y el formato de pesos del modelo.
-- No se dispone de recomendaciones de GPU del autor.
-- Si se confirma que es un detector ligero orientado a i.MX, el destino natural seria la propia NPU o los aceleradores integrados de los procesadores i.MX, o bien ejecucion en CPU, mas que una GPU dedicada de centro de datos.
-- Opciones de despliegue plausibles segun el tipo de modelo: runtimes de inferencia embebidos de NXP (eIQ), ONNX Runtime, TensorFlow Lite o TensorRT, sujeto a confirmacion del formato real de los pesos.
-- vLLM, llama.cpp, Ollama o TGI no resultan aplicables si el modelo no es un modelo de lenguaje, y no hay informacion que indique lo contrario.
-- No hay datos de latencia ni de throughput publicados.
+- VRAM: no aplica; el modelo se ejecuta en microcontroladores sin memoria grafica dedicada. El modelo int8 ocupa 461 KB (160x128) o 309 KB (220x220) en flash, mas la memoria de trabajo para activaciones y el tensor de salida.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Hardware objetivo: i.MX RT1170 (CPU Cortex-M7, sin NPU), i.MX RT700 (NPU Neutron-64, ambas resoluciones), MCX-N947 (NPU Neutron-16, solo 160x128).
+- Compatibilidad con GPU de consumo: no aplica; el modelo esta disenado para MCU, no para GPU de escritorio.
+- Opciones de despliegue: TensorFlow Lite Micro a traves de eIQ Media Processing Pipeline (MPP) de NXP; los modelos base `.tflite` pueden ejecutarse en host x86 con el ejemplo `example.py`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Versiones de SDK requeridas: MCUXpresso SDK 26.09.00; eIQ Neutron SDK 3.2.2 y 3.2.3 para las variantes con NPU.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse arquitectura, parametros, resolucion de entrada ni resultados de evaluacion, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria. Como referencia generica del nicho de detectores ligeros para el borde se suelen citar variantes nanometricas de la familia YOLO o detectores anchor-free compactos, pero no se dispone de datos verificables de este repositorio para contrastarlos.
+| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| nxp/fastestdet-imx (este modelo) | 152,9K | 160x128, 220x220 | int8 | BSD-3-Clause | MCU i.MX RT1170, RT700, MCX-N947 |
+| FastestDet original (dog-qiuqiu) | no disponible | no disponible | no disponible (modelo base) | BSD-3-Clause | GPU/CPU de escritorio |
+| MobileNet-SSD (referencia generica) | no disponible | 300x300 tipico | no disponible | varía segun implementacion | CPU/GPU/MCU |
+| YOLOv5n (referencia generica) | no disponible | 640x640 tipico | no disponible | GPL-3.0 (variantes) | GPU/CPU |
+
+La comparativa se limita a referencias genericas de la categoria de detectores ligeros; no se dispone de datos de rendimiento comparables en la informacion proporcionada para establecer una comparacion cuantitativa rigurosa. La diferencia principal de este modelo frente a los detectores de escritorio es su orientacion a MCU, con un peso int8 inferior a 0,5 MB y ejecucion en NPU Neutron o Cortex-M7.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica, por lo que no es posible evaluar el modelo con criterios minimos de reproducibilidad.
-- Se desconoce el dataset de entrenamiento, lo que impide valorar sesgos demograficos, geograficos o de dominio.
-- No hay informacion sobre calibracion, umbrales de confianza ni tasas de falsos positivos, aspectos criticos en deteccion de objetos.
-- No se puede descartar que el repositorio sea un artefacto de publicacion incompleto o experimental: registra 0 descargas, 0 likes y una unica revision.
-- La licencia BSD-3-Clause permite uso comercial, modificacion y redistribucion siempre que se conserve el aviso de copyright y la clausula de exencion de responsabilidad, y que no se utilice el nombre del titular para promocionar derivados sin permiso.
-- La fecha de creacion registrada es posterior a la fecha habitual de consulta, lo que conviene verificar antes de citar el repositorio.
-- En ausencia de especificaciones, cualquier estimacion de coste de computo, latencia o precision seria especulativa.
+- El modelo detecta exclusivamente la clase persona; no reconoce otras categorias de objetos.
+- Entrenado sobre PASCAL-VOC, un dataset con sesgos demograficos, de iluminacion y de composicion escenica; el rendimiento puede degradarse en dominios muy distintos (vision nocturna, camaras termicas, angulos extremos).
+- Riesgo de falsos positivos y falsos negativos inherente a un detector de muy baja capacidad; los umbrales de NMS y de puntuacion deben ajustarse por aplicacion.
+- Resolucion de entrada muy baja (160x128 o 220x220), lo que limita la deteccion de personas pequenas o lejanas.
+- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingues.
+- La licencia BSD-3-Clause permite uso comercial, pero exige conservar el aviso de copyright y la clausula de exencion de responsabilidad; debe verificarse el cumplimiento al redistribuir el firmware.
+- El post-procesado (decodificacion de rejilla y NMS) no forma parte del grafo del modelo y debe implementarse correctamente en la aplicacion; errores en esta etapa degradan la precision.
+- Dependencia de las versiones concretas de SDK (MCUXpresso SDK 26.09.00, eIQ Neutron SDK 3.2.2/3.2.3) para las variantes compiladas; otras versiones pueden requerir recompilacion.
+- No se han publicado metricas de precision ni de latencia, por lo que la evaluacion en produccion debe realizarse empiricamente sobre el hardware objetivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nxp/fastestdet-imx
-- Sitio oficial de NXP Semiconductors: https://www.nxp.com/
-- Catalogo de productos de NXP: https://www.nxp.com/products:PCPRODCAT
-- NXP Semiconductors en Wikipedia (ingles): https://en.wikipedia.org/wiki/NXP_Semiconductors
-- NXP Semiconductors en Wikipedia (frances): https://fr.wikipedia.org/wiki/NXP_Semiconductors
-- Empleo en NXP: https://weare.nxp.com/wEEwkDbxyd
+- Modelo en Hugging Face: https://huggingface.co/nxp/fastestdet-imx
+- Repositorio original de FastestDet: https://github.com/dog-qiuqiu/FastestDet
+- Paper de ShuffleNetV2: https://arxiv.org/abs/1807.11164
+- Documentacion de TensorFlow Lite Micro: https://www.tensorflow.org/lite/microcontrollers
+- Guia de usuario de eIQ Media Processing Pipeline: https://mcuxpresso.nxp.com/mcuxsdk/latest/html/middleware/eiq/mpp/docs/eIQ_Media_Processing_Pipeline_Users_Guide.html
+- Ejemplo `camera_persondetect_view`: https://mcuxpresso.nxp.com/mcuxsdk/latest/html/examples/eiq_examples/mpp/camera_persondetect_view/readme.html
+- Assets para i.MX RT1170: https://huggingface.co/nxp/fastestdet-imx/tree/main/assets/rt1170

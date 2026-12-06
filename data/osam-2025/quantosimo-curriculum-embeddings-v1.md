@@ -2,97 +2,108 @@
 
 ## Resumen
 
-`quantosimo-curriculum-embeddings-v1` es un modelo de embeddings de frases desarrollado por el usuario Osam-2025 (Samuel Osagiede) para la plataforma QuantOsimo, un servicio de tutoría con IA para estudiantes británicos de Matemáticas y Ciencias desde KS2 hasta A-Level. Se trata de un fine-tuning del conocido `sentence-transformers/all-MiniLM-L6-v2`, un transformer BERT de 22,7 millones de parámetros, especializado en la recuperación semántica de contenido curricular del Reino Unido.
+QuantOsimo Curriculum Embeddings v1 es un modelo de embeddings de frases obtenido mediante fine-tuning de sentence-transformers/all-MiniLM-L6-v2, desarrollado por Osam-2025 (autor: Samuel Osagiede). Su proposito es generar representaciones vectoriales de 384 dimensiones para fragmentos de texto del curriculo educativo del Reino Unido (especificaciones de AQA, Pearson Edexcel y OCR, desde KS2 hasta KS5, en asignaturas de matematicas y ciencias). Resuelve el problema de la recuperacion semantica de contenido curricular dentro del sistema QuantOsimo.
 
-El modelo resuelve un problema muy concreto: la búsqueda semántica dentro de un corpus educativo británico generado a partir de las especificaciones oficiales de AQA, Edexcel y OCR. En lugar de un modelo de propósito general, se ha entrenado con pares y tripletas del dominio para que los vectores capturen similitudes entre fragmentos de temario, criterios de evaluación y descriptores de competencias.
+El modelo mantiene la arquitectura BERT ligera del modelo base, con 22,7 millones de parametros y una longitud maxima de secuencia de 256 tokens. Se distribuye con un export ONNX cuantizado a int8 que permite inferencia sin PyTorch mediante onnxruntime, lo que reduce el coste de servicio. La salida es un vector de 384 dimensiones con normalizacion L2 y pooling medio, directamente compatible con pgvector(384).
 
-Es relevante por su carácter de modelo de nicho: demuestra cómo un modelo pequeño y ligero (0,1 GB en el repositorio) puede adaptarse a un dominio vertical mediante un conjunto de datos reducido (1.077 ejemplos) con la pérdida `MultipleNegativesRankingLoss`. No obstante, la información pública es escasa (sin licencia declarada, sin idiomas especificados y con un único resultado de evaluación no verificado), lo que limita su uso en producción fuera del contexto para el que fue creado.
+Es relevante como ejemplo de fine-tuning de bajo coste sobre un corpus muy especifico y de tamano reducido (1.077 tripletas), pero conviene subrayar que el propio autor advierte que el modelo no mejora de forma clara la recuperacion frente a una linea base de hashing. Su interes es mas metodologico y de despliegue que de rendimiento bruto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (base: `sentence-transformers/all-MiniLM-L6-v2`) |
-| Parámetros totales | 22.713.216 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de MiniLM-L6; el autor no la declara) |
-| Tipos de cuantización | no disponible (pesos en safetensors; compatible con text-embeddings-inference) |
-| Idiomas soportados | no disponible (el corpus de entrenamiento es contenido curricular británico en inglés) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (librería `sentence-transformers`) |
+| Arquitectura | Transformer tipo BERT (base: all-MiniLM-L6-v2) |
+| Parametros totales | 22.713.216 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | int8 dinamica (QInt8, per-channel, opset 17) en el export ONNX |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX (onnx/model_int8_a.onnx), tokenizer.json |
+| Dimension del embedding | 384 |
+| Pooling | Media sobre attention_mask, normalizacion L2 |
+| Libreria | sentence-transformers |
+| Tamano del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `sentence-transformers/all-MiniLM-L6-v2`, un encoder BERT de seis capas y 22,7 millones de parámetros diseñado originalmente para generar embeddings de frases de 384 dimensiones. La arquitectura subyacente es un transformer estándar de tipo encoder; el autor no documenta modificaciones estructurales, por lo que se asume que conserva la configuración de MiniLM-L6.
+El modelo parte de all-MiniLM-L6-v2, un encoder transformer de 6 capas y 384 dimensiones de salida, y se afina con la perdida MultipleNegativesRankingLoss sobre 1.077 tripletas (ancla, positivo, negativo) construidas a partir de 1.714 fragmentos de especificaciones curriculares. La particion es de 970 tripletas de entrenamiento y 107 de evaluacion (mezcladas, semilla 42). Se entrenaron 3 epocas con tamano de lote 4 y tasa de aprendizaje 5e-5.
 
-El entrenamiento se realizó con `MultipleNegativesRankingLoss`, una función de pérdida típica en recuperación densa que utiliza los ejemplos negativos del propio lote para contrastar positivos y negativos. El conjunto de datos declarado contiene 1.077 ejemplos, presumiblemente tripletas o pares de fragmentos curriculares. La model card incluye un ejemplo de widget con texto de especificaciones de A-Level Biology (OCR), lo que confirma que el corpus de entrenamiento procede de documentos oficiales de examen. No se documentan detalles sobre número de tokens, composición exacta del dataset, ni si hubo etapas de RLHF o DPO (no aplicables en un modelo de embeddings).
+No se menciona uso de RLHF ni DPO. La innovacion practica es el export ONNX cuantizado a int8 con cuantizacion dinamica de onnxruntime, que mantiene una similitud coseno media de 0,992 (minima de 0,980) respecto a los embeddings del modelo PyTorch original. El grafo ONNX emite last_hidden_state y el pooling y la normalizacion deben aplicarse segun embedding_config.json. Los resultados int8 pueden variar ligeramente segun la composicion del lote.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y recuperación densa.
-- Extracción de características (`feature-extraction`) para pipelines de búsqueda vectorial.
-- Recuperación semántica de contenido curricular británico (AQA, Edexcel, OCR) en Matemáticas y Ciencias.
-- Compatibilidad con `sentence-transformers` y con `text-embeddings-inference` (tag `endpoints_compatible`), lo que permite desplegarlo como endpoint de embeddings.
-- Soporte de búsqueda por similitud coseno entre consultas de estudiantes y fragmentos de temario.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales: es un encoder de embeddings, no un modelo generativo.
-- Capacidades multilingües: no documentadas; el entrenamiento se orienta a inglés británico curricular.
+- Generacion de embeddings de frases de 384 dimensiones para similitud semantica y extraccion de caracteristicas.
+- Recuperacion semantica de fragmentos de especificaciones curriculares del Reino Unido (matematicas y ciencias, KS2 a KS5).
+- Compatibilidad con text-embeddings-inference y endpoints compatibles, segun las etiquetas del repositorio.
+- Inferencia sin PyTorch mediante onnxruntime con el export int8.
+- Integracion directa con pgvector(384) por la dimensionalidad y la normalizacion L2.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de embeddings.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Búsqueda semántica en el temario: indexar los fragmentos de las especificaciones de AQA, Edexcel y OCR y recuperar los más relevantes para la consulta de un estudiante, usando similitud coseno sobre los embeddings de 384 dimensiones.
-- Recomendación de recursos de estudio: dado un tema o una duda, recuperar los descriptores de competencia y los criterios de evaluación relacionados para sugerir material de repaso alineado con el examen.
-- Enrutamiento de preguntas en un tutor conversacional: clasificar la consulta del alumno y dirigirla al módulo de Matemáticas o Ciencias correspondiente según la similitud con los fragmentos curriculares indexados.
-- Deduplicación y clustering de contenido educativo: agrupar fragmentos redundantes del temario (por ejemplo, solapamientos entre especificaciones de distintas juntas) mediante similitud de embeddings.
-- Evaluación de cobertura curricular: comparar los materiales de un curso con los descriptores oficiales para detectar lagunas de contenido, midiendo distancias cosenas entre documentos.
-- Búsqueda interna en plataformas de tutoría: integrar el modelo en un endpoint de `text-embeddings-inference` para servir búsquedas de bajo coste con un modelo de 0,1 GB, apto para infraestructura modesta.
-- Filtrado de preguntas fuera de alcance: detectar consultas ajenas al currículo británico de KS2 a A-Level comparando su embedding con el centroide del corpus.
+- Busqueda semantica en una base de conocimiento curricular: indexar fragmentos de especificaciones en pgvector(384) y recuperar los mas proximos a una consulta de estudiante o tutor, aprovechando la normalizacion L2 para usar similitud coseno directa.
+- Construccion de un indice RAG sobre documentacion educativa: usar el modelo como encoder de recuperacion en un pipeline que alimente a un LLM generador con fragmentos relevantes del curriculo.
+- Deduplicacion y agrupacion de fragmentos de especificaciones: calcular embeddings de los 1.714 fragmentos y agrupar por similitud para detectar contenido repetido o boilerplate administrativo.
+- Clasificacion tematica ligera: usar los embeddings como caracteristicas de entrada para un clasificador que etiquete fragmentos por asignatura, nivel (KS2-KS5) o concepto del grafo de conocimiento.
+- Despliegue de bajo coste en produccion: servir el modelo int8 con onnxruntime o text-embeddings-inference en CPU, sin dependencia de PyTorch, para entornos con recursos limitados.
+- Linea base para evaluacion de recuperacion: emplear el modelo como referencia al comparar nuevas estrategias de embedding en el dominio curricular, dado que el autor documenta una comparacion frente a un embedding de hashing.
+- Prototipado rapido de asistentes de estudio: integrar la busqueda semantica de conceptos curriculares en una interfaz de preguntas y respuestas sobre temario de matematicas y ciencias.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Resultados publicados por el autor en la model card.
 
-| Tarea | Dataset | Métrica | Valor | Verificado |
+Precision de tripletas (TripletEvaluator, 107 tripletas de evaluacion):
+
+| Modelo | Precision coseno |
+|---|---|
+| Base all-MiniLM-L6-v2 | 0,93 (0,9252) |
+| Fine-tuned | 0,99 (0,9907) |
+
+Comparacion de recuperacion (15 de noviembre de 2026, 24 consultas de matematicas, top 3 fragmentos):
+
+| Configuracion | P@3 | hit@1 | MRR | Resultados vacios |
 |---|---|---|---|---|
-| Triplet | curriculum eval | Cosine Accuracy | 1,0 | No |
+| Pipeline de produccion, json-hash-384 | 0,236 | 0,208 | 0,312 | 1/24 |
+| Pipeline de produccion, este modelo | 0,264 | 0,250 | 0,326 | 2/24 |
+| Coseno directo, json-hash-384 | 0,264 | 0,250 | 0,319 | 0/24 |
+| Coseno directo, este modelo | 0,250 | 0,250 | 0,361 | 0/24 |
 
-No se han publicado otros resultados de benchmarks (MMLU, MTEB, etc.) en la información disponible. El único dato es una accuracy coseno de 1,0 sobre un conjunto de evaluación propio del autor, marcada como no verificada; debe interpretarse con cautela porque el conjunto de evaluación no está descrito y probablemente sea muy pequeño y del mismo dominio que el entrenamiento.
+El autor advierte que la precision de tripletas es en distribucion y no mide la recuperacion real, y que las diferencias en la comparacion de recuperacion quedan dentro de aproximadamente una consulta sobre 24. No se evaluo la recuperacion en ciencias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (22,7 M de parámetros, ~91 MB de pesos); en la práctica cabe en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para búsquedas puntuales. Para servir alto volumen, una T4, L4 o RTX 4090 son más que suficientes.
-- Cabe en cualquier GPU consumer (GTX 1650, RTX 3060, etc.) e incluso en entornos sin GPU.
-- Opciones de despliegue: `sentence-transformers` (Python), `text-embeddings-inference` (tag `endpoints_compatible`), y exportación a ONNX para inferencia en CPU.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en lote sobre GPU moderna, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32; el export int8 ocupa una fraccion de los 0,1 GB del repositorio.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien funciona en CPU, que es el escenario previsto con onnxruntime.
+- Cabe en cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) e incluso en CPU y dispositivos de borde.
+- Opciones de despliegue: onnxruntime (export int8 incluido), sentence-transformers con PyTorch, text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Dimension | Licencia | Notas |
 |---|---|---|---|---|---|
-| `quantosimo-curriculum-embeddings-v1` | 22,7 M | no disponible | no disponible | Hugging Face (79 descargas) | Fine-tuning de nicho para currículo británico |
-| `sentence-transformers/all-MiniLM-L6-v2` | 22,7 M | 256 tokens (según su model card original) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base; propósito general, sin especialización curricular |
-| `BAAI/bge-small-en-v1.5` | ~33 M | 512 tokens | MIT | Hugging Face | Alternativa popular para recuperación en inglés con mejor rendimiento MTEB |
-| `intfloat/e5-small-v2` | ~33 M | 512 tokens | MIT | Hugging Face | Buen equilibrio tamaño/calidad para búsqueda semántica |
+| QuantOsimo Curriculum Embeddings v1 | 22,7 M | 256 tokens | 384 | Apache 2.0 | Fine-tuned para curriculo UK; sin mejora clara de recuperacion |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | 384 | Apache 2.0 | Modelo base, proposito general, ampliamente usado |
+| json-hash-384 (linea base del autor) | no disponible | no disponible | 384 | no disponible | Embedding de hashing bag-of-words; rendimiento comparable en la prueba del autor |
 
-La comparación con alternativas de propósito general es desfavorable en transparencia (licencia e idiomas no declarados), pero el modelo puede superar a los genéricos en el dominio específico del currículo británico si el fine-tuning es correcto, algo que no puede confirmarse con los datos públicos disponibles.
+No se dispone de datos de benchmarks comparativos con otros modelos de embeddings en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es un riesgo legal relevante para producción.
-- Idiomas no declarados: el entrenamiento se orienta a inglés curricular británico; el rendimiento en castellano u otros idiomas es desconocido y probablemente pobre.
-- El único benchmark (Cosine Accuracy = 1,0) está marcado como no verificado y procede de un conjunto de evaluación propio no descrito; no es evidencia sólida de calidad.
-- Dataset de entrenamiento muy pequeño (1.077 ejemplos): riesgo de sobreajuste al corpus específico y de escasa generalización fuera de los documentos usados.
-- No hay información sobre sesgos; al derivar de especificaciones oficiales de examen, podría heredar sesgos de esos documentos (por ejemplo, en la selección de ejemplos o terminología).
-- Riesgo de alucinación no aplicable en sentido generativo (es un encoder), pero sí de recuperaciones irrelevantes si la consulta cae fuera del dominio curricular.
-- Longitud de contexto no documentada: se hereda la limitación de MiniLM-L6 (típicamente 256 tokens), lo que obliga a fragmentar documentos largos antes de indexarlos.
-- Sin soporte de tool calling, agentes ni generación: no debe confundirse con un LLM; su uso se limita a embeddings.
-- Repositorio de 0,1 GB y 79 descargas: ecosistema mínimo, sin garantías de mantenimiento.
+- El texto de entrenamiento proviene de documentos de especificaciones; muchos fragmentos son boilerplate administrativo, de copyright o portada, y parte de ese texto esta en los datos de entrenamiento.
+- La precision de tripletas es en distribucion y dice poco sobre la recuperacion con consultas reales de estudiantes o tutores.
+- La prueba de recuperacion es muy pequena (24 consultas de matematicas) y no se evaluo ciencias.
+- El modelo no mejora de forma clara la recuperacion frente al embedding de hashing; el autor lo advierte explicitamente.
+- Cobertura limitada a especificaciones del Reino Unido y unicamente en ingles.
+- Ventana de contexto de 256 tokens, insuficiente para documentos largos sin troceado previo.
+- Los resultados int8 pueden variar ligeramente segun la composicion del lote; al comparar sistemas, conviene embeber los textos compartidos una sola vez.
+- Riesgo de sesgo y alucinacion: no documentado en la informacion proporcionada, aunque al ser un modelo de embeddings el riesgo de alucinacion se traslada al sistema que lo consume.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Osam-2025/quantosimo-curriculum-embeddings-v1
-- Perfil del autor: https://huggingface.co/Osam-2025/models
-- Plataforma QuantOsimo: https://quantosimo.com
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Paper de Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084
-- Paper de SimCSE / representaciones contrastivas (arXiv:1807.03748): https://arxiv.org/abs/1807.03748

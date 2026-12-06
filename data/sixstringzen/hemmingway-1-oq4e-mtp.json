@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 79,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
@@ -55,31 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What is California time zone? - Answers",
-      "url": "https://www.answers.com/natural-sciences/What_is_California_time_zone",
-      "snippet": "Oct 23, 2022 · California is Pacific Time, GMT-8."
-    },
-    {
-      "title": "What and California time zone? - Answers",
-      "url": "https://www.answers.com/natural-sciences/What_and_California_time_zone",
-      "snippet": "Aug 11, 2023 · pacific"
-    },
-    {
-      "title": "Daily Themed Crossword Halloween Minis Level 8 Answers",
-      "url": "https://dailythemedcrosswordanswers.com/daily-themed-crossword-halloween-minis-level-8-answers/",
-      "snippet": "Every clue and answer for Halloween Minis Level 8 in Daily Themed Crossword, listed in game order with letter counts."
-    },
-    {
-      "title": "Daily Themed Crossword Around the World Level 6 Answers",
-      "url": "https://dailythemedcrosswordanswers.com/daily-themed-crossword-around-the-world-level-6-answers/",
-      "snippet": "Every clue and answer for Around the World Level 6 in Daily Themed Crossword, listed in game order with letter counts."
-    },
-    {
-      "title": "What time zone is 3 hours behind California? - Answers",
-      "url": "https://www.answers.com/natural-sciences/What_time_zone_is_3_hours_behind_California",
-      "snippet": "Jun 2, 2024 · If you mean the time zone where the clock is three hours behind California, then it would be the \"Eastern\" time zone - …"
-    }
-  ]
+  "sources": []
 }

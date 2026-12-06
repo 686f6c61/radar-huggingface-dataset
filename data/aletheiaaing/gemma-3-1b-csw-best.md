@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`gemma-3-1b-csw-best` es un ajuste fino del modelo `google/gemma-3-1b-it` desarrollado por AletheiaAING, orientado a dos tareas muy concretas sobre 37 lenguas africanas: la alternancia de codigos (code-switching) y la reescritura idiomatica. En lugar de traducir, el modelo reescribe un texto mezclando una segunda lengua tal como lo haria un hablante nativo, o bien lo transforma en un registro coloquial cargado de refranes, proverbios y expresiones. El checkpoint publicado corresponde al paso 150 de 200 de un entrenamiento por refuerzo (RL3) y fue seleccionado por su mejor chrF++ en el conjunto de validacion.
+gemma-3-1b-csw-best es un ajuste fino (fine-tuning) del modelo google/gemma-3-1b-it desarrollado por AletheiaAING. Su proposito es la generacion de texto con code-switching (mezcla de idiomas dentro de una misma frase) y la reescritura idiomatica en 37 lenguas africanas, incluyendo yoruba, hausa, igbo, suajili, zulu, xhosa, afrikaans, amharico, somali, ruandes, lingala, ganda, shona, chichewa, sesoto, setsuana, malgache, wolof, ewe, twi, oromo y tigrinya, entre otras. El modelo parte de la arquitectura Gemma 3 de 1.300 millones de parametros, con vocabulario completo y pesos en bf16.
 
-Arquitectonicamente es un transformer decoder-only de la familia Gemma 3, con 1.301.875.840 parametros totales (aproximadamente 1.000 millones efectivos; el repositorio de 2,6 GB incluye una copia adicional de la cabeza de salida) y pesos en bf16. Mantiene el vocabulario completo del modelo base, algo relevante porque las etiquetas de tarea y los codigos de idioma entre angulos son tokens unicos en el vocabulario.
+El modelo resuelve un problema concreto: la mayoria de los corpus y sistemas de PLN estan dominados por texto monolingue formal, mientras que el habla real en Africa mezcla idiomas de forma natural. Este modelo genera variantes code-switched y reescrituras con expresiones idiomaticas a partir de una frase de entrada, util para aumentar datos de entrenamiento, probar sistemas y producir texto conversacional mas natural. No es un modelo de traduccion: transforma el registro y la mezcla linguistica, no el significado entre lenguas.
 
-Su relevancia es doble: por un lado cubre un hueco poco atendido en las herramientas de PLN para lenguas africanas de bajos recursos, y por otro introduce un formato de entrada/salida estricto y verificable, con un bloque `<dev>` que lista explicitamente las expresiones o dispositivos usados, lo que facilita el filtrado automatico de salidas invalidas en produccion.
+Con 1.300 millones de parametros y un tamano de repositorio de 2,6 GB, es un modelo ligero que puede ejecutarse en hardware de consumo. Su relevancia actual radica en cubrir lenguas africanas de bajos recursos con una tarea poco atendida (code-switching controlado y reescritura idiomatica) sobre una base moderna como Gemma 3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, `gemma3_text`) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3, variante gemma3_text) |
 | Parametros totales | 1.301.875.840 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible; pesos publicados en bf16 |
 | Idiomas soportados | yo, ha, ig, sw, zu, xh, af, am, so, rw, ln, lg, sn, ny, st, tn, mg, wo, ee, tw, om, ti (37 lenguas africanas segun la model card) |
-| Licencia | gemma |
-| Formato de pesos | safetensors |
+| Licencia | other (uso comercial y no comercial con atribucion a AletheiaAING; se aplican ademas los Terminos de Uso de Gemma) |
+| Formato de pesos | safetensors (bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-3-1b-it`, un transformer decoder-only de la familia Gemma 3. El ajuste fino se realizo sobre tareas de reescritura con etiquetas de tarea en la entrada (`<hm>` para code-switching, `<ood>` para reescritura idiomatica) y un formato de salida estructurado que incluye un bloque `<dev>` con la lista de dispositivos usados. Segun la model card, el checkpoint publicado es el resultado de un entrenamiento por refuerzo (RL3) de 200 pasos, del cual se selecciono el paso 150 por su mejor chrF++ en validacion.
+El modelo es un ajuste fino del checkpoint google/gemma-3-1b-it, un transformer decoder-only de la familia Gemma 3. Conserva la arquitectura y el vocabulario completo del modelo base, con pesos en bf16 y un repositorio de 2,6 GB. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales al ajuste fino.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas adicionales como DPO o RLHF mas alla de la mencion al esquema RL3. Tampoco se detalla la longitud de contexto nativa del modelo base. Una innovacion destacable es el diseno del prompt: los codigos de idioma entre angulos (`<yor>`, `<eng>`, etc.) son tokens unicos del vocabulario, y el modelo fue entrenado para emitir siempre el bloque `<dev>` con las expresiones copiadas literalmente del texto generado, lo que permite validar la salida de forma programatica.
+La innovacion principal no es arquitectonica sino de control de tareas: el modelo se activa mediante etiquetas de tarea en el prompt (`<hm>` para code-switching, `<ood>` para reescritura idiomatica, `hm_ood` para reescritura sobre texto ya mezclado) y codigos de tres letras entre parentesis angulares para seleccionar la lengua base y la lengua de mezcla. La salida incluye un bloque `<dev>` que enumera las frases mezcladas o los idiomas utilizados, lo que facilita el filtrado y la verificacion automatica de las generaciones. Esta estructura de salida etiquetada es el mecanismo que permite usar el modelo como generador de datos anotados.
 
 ## Capacidades
 
-- Reescritura con code-switching (`hm`): mezcla una segunda lengua en el texto base al estilo de hablantes nativos, con pares de lenguas predefinidos y entrenados.
-- Reescritura idiomatica (`ood`): transforma texto plano o literal en un registro coloquial con refranes, comparaciones y exclamaciones.
-- Transformacion combinada (`hm_ood`): reescribe un texto ya mezclado manteniendo la alternancia de codigos.
-- Generacion de texto y conversacion en 37 lenguas africanas, incluyendo yoruba, hausa, igbo, suajili, zulu, xhosa, afrikaans, amharico, somali, kinyarwanda, lingala, luganda, chichewa, shona, sesotho, setswana, malgache, wolof, ewe, twi, oromo y tigrinya.
-- Salida estructurada y verificable: etiquetas de idioma y bloque `<dev>` con los dispositivos usados, parseables con codigo auxiliar.
-- No soporta traduccion plana (`m_text`): la model card indica explicitamente que esta familia se entreno sin tareas de traduccion.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de texto con code-switching controlado: mezcla una segunda lengua en frases de la lengua base, con seleccion explicita de la lengua de mezcla.
+- Reescritura idiomatica: convierte texto plano en una version conversacional con expresiones idiomaticas, refranes y comparaciones propias de hablantes nativos.
+- Combinacion de ambas tareas (`hm_ood`): reescritura idiomatica sobre texto ya code-switched, manteniendo la mezcla.
+- Salida estructurada con bloque `<dev>` que marca las frases mezcladas o los idiomas usados, util para etiquetado y deteccion.
+- Cobertura de 37 lenguas africanas, incluidas yoruba, hausa, igbo, suajili, zulu, xhosa, afrikaans, amharico, somali, wolof, twi, oromo y tigrinya.
+- Generacion de variantes multiples mediante muestreo, con posibilidad de seleccion por MBR (minimum Bayes risk) segun la model card.
+- No realiza traduccion simple: la model card indica explicitamente que para traducir debe usarse un modelo de traduccion.
+- Soporte de tool calling, agentes, vision o audio: no disponible segun la informacion proporcionada.
 
 ## Casos de uso
 
-- Localizacion de contenido para redes sociales: dado un texto en ingles o en la lengua base, el modelo genera una version code-switched o idiomatica que suena natural para audiencias de Nigeria, Kenia o Sudafrica, evitando el registro de manual que delata las traducciones automaticas.
-- Generacion de dialogos para videojuegos y doblaje: los guiones pueden reescribirse en registro coloquial con refranes locales, y el bloque `<dev>` permite al equipo de localizacion revisar que expresiones se han introducido antes de grabar.
-- Aumento de datos para PLN de bajos recursos: el modelo puede producir variantes code-switched e idiomaticas de un corpus existente, utiles para entrenar o evaluar otros sistemas de procesamiento de lenguas africanas.
-- Moderacion y normalizacion de texto informal: al reescribir texto mixto en un registro controlado, facilita el analisis posterior de mensajes en chats donde los usuarios alternan lenguas constantemente.
-- Creacion de asistentes conversacionales con tono local: integrado en un chatbot de atencion al cliente, el modelo adapta las respuestas al registro idiomatico del usuario, mejorando la percepcion de naturalidad en mercados africanos.
-- Investigacion linguistica asistida: el bloque `<dev>` actua como anotacion automatica de los dispositivos idiomaticos empleados, lo que permite extraer listados de expresiones y refranes a partir de corpus de entrada.
-- Filtrado de calidad en pipelines editoriales: la funcion `parse()` del codigo auxiliar devuelve `ok` para descartar salidas mal formadas, lo que permite usar el modelo como paso de reescritura dentro de un pipeline automatizado con reintentos.
+- Aumento de datos de chat e instrucciones: convertir consultas de usuario o respuestas de asistente de ingles o de una sola lengua a variantes code-switched con `eng_hm` o `m_hm`, para que los modelos conversacionales aprendan a manejar mensajes que mezclan idiomas como lo hacen los hablantes reales.
+- Generacion de datos para ASR y TTS: producir frases code-switched para guiones de grabacion, texto de entrenamiento de modelos de lenguaje y listas de palabras con las frases mezcladas; el audio debe grabarse con hablantes reales y el texto revisarse por un nativo.
+- Pruebas de robustez de sistemas: generar entradas multilingues para comprobar como responden chatbots, sistemas de traduccion, identificadores de lengua o modelos de sentimiento y NER ante texto mezclado.
+- Entrenamiento y evaluacion de detectores de code-switching: el bloque `<dev>` marca las frases cambiadas, de modo que se obtienen spans etiquetados para entrenar o evaluar detectores de mezcla de lenguas.
+- Redaccion de copys y dialogos naturales: reescribir texto plano en estilo idiomatico y conversacional (`ood`) para relatos, dialogos de videojuegos, publicaciones en redes o anuncios, con revision posterior por un hablante nativo.
+- Ensenanza de lenguas: mostrar a estudiantes como los hablantes mezclan idiomas y que refranes y expresiones usan en contextos cotidianos.
+- Generacion masiva de datos de entrenamiento propios: producir muchas variantes por prompt mediante muestreo multiple o MBR y filtrarlas antes de incorporarlas a un pipeline de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica mencionada es el chrF++ en el conjunto de validacion usado para seleccionar el checkpoint (paso 150 de 200), pero no se proporcionan los valores numericos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,6-3 GB en bf16 (1.300 millones de parametros mas la copia de la cabeza de salida); en cuantizacion de 8 bits rondaria 1,5-2 GB y en 4 bits alrededor de 1 GB, aunque no se publican cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM es suficiente en bf16; para lotes grandes o mayor throughput se recomiendan RTX 4090, A100 o H100.
-- Cabe en GPU consumer: si, en practicamente toda la gama actual (RTX 3060 en adelante, e incluso GPUs integradas con suficiente memoria compartida).
-- Opciones de despliegue: transformers (formato safetensors nativo), vLLM, TGI y llama.cpp/Ollama previa conversion a GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en bf16: aproximadamente 2,6-3 GB de pesos, mas memoria para el contexto y el runtime; en la practica, unos 4-6 GB con contexto moderado.
+- Cuantizacion: aunque no se publican versiones GGUF en el repositorio, al tratarse de un modelo de 1.300 millones de parametros es viable cuantizarlo a 8 bits o 4 bits para reducir la VRAM por debajo de 2 GB.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias pero funcionan sin problema.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con al menos 6 GB de VRAM, y en CPU con cuantizacion.
+- Opciones de despliegue: transformers con PyTorch, vLLM, llama.cpp u Ollama tras conversion a GGUF, y TGI. La model card exige usar el tokenizer del repositorio y escribir las etiquetas de tarea como texto plano.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-3-1b-csw-best | 1.301.875.840 | no disponible | Code-switching e idiomatico en 37 lenguas africanas | gemma | Hugging Face |
-| google/gemma-3-1b-it | no disponible | no disponible | Modelo base conversacional multilingue | gemma | Hugging Face |
-| Modelos csw de 270M de AletheiaAING | no disponible | no disponible | Code-switching con tarea adicional `m_text` (traduccion plana) | no disponible | Hugging Face |
+| gemma-3-1b-csw-best | 1.300 M | no disponible | Code-switching e idiomatico en 37 lenguas africanas | other (atribucion + terminos Gemma) | Hugging Face |
+| google/gemma-3-1b-it | 1.000 M aprox. (familia 1B) | no disponible | Instrucciones generales multilingues | Gemma Terms of Use | Hugging Face |
+| Modelos de traduccion para lenguas africanas (p. ej. NLLB-200) | variable | no disponible | Traduccion entre lenguas | variable | Hugging Face |
 
-La comparativa con alternativas de la misma categoria es limitada: no se dispone de datos de rendimiento de los modelos comparables ni de especificaciones completas de contexto. El modelo base `gemma-3-1b-it` es la referencia natural, y los modelos csw de 270M del mismo autor cubren la tarea de traduccion plana que este checkpoint no soporta.
+La comparativa con alternativas especificas de code-switching para lenguas africanas no esta disponible en la informacion proporcionada. Frente al modelo base Gemma 3 1B, la diferencia clave es la especializacion en tareas de mezcla de lenguas y reescritura idiomatica con salida etiquetada, no una mejora general de capacidades.
 
 ## Limitaciones y advertencias
 
-- No realiza traduccion plana (`m_text`); para eso hay que usar un modelo de traduccion o los modelos csw de 270M del mismo autor.
-- Solo se entrenaron los pares de lenguas listados para cada lengua base; usar otros pares produce salidas poco naturales.
-- El formato de entrada es estricto: un unico mensaje de usuario, sin system prompt, con dos espacios tras los dos puntos y codigos de tres letras entre angulos. Cambiar el espaciado o las etiquetas degrada la salida.
-- Si la salida no incluye el bloque `<dev>`, debe considerarse invalida y regenerarse; el modelo puede producir ocasionalmente salidas mal formadas.
-- Riesgo de alucinacion en la generacion de refranes y expresiones idiomaticas: el bloque `<dev>` ayuda a detectarlo, pero no garantiza que la expresion exista o se use realmente en la comunidad hablante.
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo base entrenado con datos web, es esperable que herede sesgos de genero, religion y nacionalidad, especialmente sensibles en el contexto de las lenguas africanas.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de la licencia Gemma de Google, que impone restricciones de uso aceptable y obligaciones de atribucion; conviene revisarla antes de desplegar en produccion.
-- No se documentan capacidades de tool calling, agentes ni vision, por lo que no debe asumirse su disponibilidad.
-- El repositorio incluye una copia de la cabeza de salida, lo que infla el tamano del archivo (2,6 GB) respecto a los aproximadamente 1.000 millones de parametros efectivos.
+- Todo el texto generado es sintetico; la model card recomienda filtrarlo y revisarlo por hablantes nativos antes de usarlo en produccion o en datasets.
+- El modelo no traduce: para translation debe emplearse un modelo especifico.
+- La salida puede ser invalida si falta el bloque `<dev>`; en ese caso debe muestrearse de nuevo.
+- Requiere seguir estrictamente el formato de prompt: una sola etiqueta de tarea, codigos de tres letras entre parentesis angulares, dos espacios tras los dos puntos y el tokenizer del repositorio.
+- La licencia es "other" con atribucion obligatoria a AletheiaAING y sujeta a los Terminos de Uso de Gemma; conviene revisar ambas condiciones antes de uso comercial.
+- No se dispone de datos publicados sobre sesgos, tasas de alucinacion ni evaluacion cuantitativa de calidad por lengua.
+- La cobertura de 37 lenguas no garantiza la misma calidad en todas ellas; la propia model card sugiere revision nativa.
+- El contexto maximo no se especifica en la informacion disponible, lo que limita la planificacion de cargas con entradas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AletheiaAING/gemma-3-1b-csw-best
+- Perfil del autor: https://huggingface.co/AletheiaAING
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Licencia Gemma: no disponible en la informacion proporcionada
-- Dataset `csw-synth-samples8` (mencionado en la model card): no disponible enlace directo en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- Terminos de Uso de Gemma: no disponible en la informacion proporcionada
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada

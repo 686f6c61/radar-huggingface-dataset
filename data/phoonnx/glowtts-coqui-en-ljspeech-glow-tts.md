@@ -2,88 +2,95 @@
 
 ## Resumen
 
-GlowTTS Coqui English LJSpeech es un modelo de sintesis de voz (text-to-speech) en formato ONNX, publicado por el usuario Phoonnx como parte del repositorio agregador `Phoonnx/phoonnx-glowtts`. El modelo corresponde a la carpeta `coqui-en-ljspeech-glow-tts` de ese repositorio y esta empaquetado para su uso con la libreria phoonnx, un runtime de inferencia de TTS basado en ONNX mantenido en GitHub por TigreGotico. Se trata, por tanto, de una redistribucion de un modelo GlowTTS entrenado originalmente en el ecosistema Coqui TTS sobre el corpus LJSpeech en ingles.
+Glow-TTS en inglés estadounidense empaquetado para la librería phoonnx. El modelo original es un sistema de síntesis de voz desarrollado por Coqui, publicado en su release v0.6.1 de TTS y entrenado sobre el corpus LJSpeech. Esta ficha corresponde al artefacto redistribuido por Phoonnx en formato ONNX, listo para su uso mediante la librería phoonnx y el plugin de OVOS.
 
-GlowTTS es una arquitectura de sintesis no autorregresiva que combina un encoder de texto con un normalizing flow invertible y un decoder, lo que permite generar mel-espectrogramas en una sola pasada y con latencia baja en comparacion con modelos autorregresivos tipo Tacotron. El modelo aqui descrito es un artefacto de inferencia ya convertido a ONNX, orientado a despliegue ligero y offline, no a reentrenamiento.
+Glow-TTS es un modelo de síntesis texto-a-espectrograma basado en normalizing flows, acoplado a un vocoder externo (en este caso multiband_melgan) que convierte el espectrograma en audio. No es un modelo de lenguaje: no genera texto ni razona, sino que transforma fonemas IPA en representaciones acústicas. Su relevancia es la de ofrecer una alternativa ligera y desplegable en local para TTS en inglés, con un repo de apenas 0,1 GB.
 
-La relevancia practica es limitada pero concreta: ofrece una voz inglesa femenina (LJSpeech es un corpus de una unica hablante) en un paquete de aproximadamente 0,1 GB, sin dependencias de PyTorch en produccion, lo que lo hace util para prototipado rapido y despliegue en entornos con recursos escasos. La informacion publicada es muy escasa: no hay datos de benchmarks, de composicion del dataset de entrenamiento ni de licencia especifica para esta carpeta.
+El modelo está pensado para entornos de asistencia por voz (OVOS/Mycroft) y para pipelines de síntesis que requieran inferencia ONNX sin dependencias pesadas de GPU. La entrada de texto se procesa mediante el fonemizador gruut de la librería scriptconv.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (encoder-decoder con normalizing flow, no autorregresiva) |
+| Arquitectura | Glow-TTS (normalizing flows) + vocoder multiband_melgan |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de TTS, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | ingles (corpus LJSpeech) |
-| Licencia | other (sin licencia nombrada para esta carpeta) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo autoregresivo de contexto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX) |
+| Idiomas soportados | inglés estadounidense (en-US) |
+| Licencia | other (el upstream declara MPL en la lista de modelos de Coqui TTS) |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut, alfabeto IPA |
+| Vocoder | multiband_melgan-en_us-ljspeech |
+| Tamano del repo | 0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es un modelo de sintesis de voz no autorregresivo que transforma una secuencia de fonemas o caracteres en un mel-espectrograma mediante un encoder con bloques de atencion y convoluciones, seguido de un normalizing flow invertible que modela la distribucion del espectrograma condicionada al texto, y un decoder que proyecta la representacion latente al espacio mel. La generacion se realiza en una unica pasada, lo que reduce el coste computacional frente a arquitecturas autorregresivas y facilita el despliegue en CPU.
+Glow-TTS es un modelo generativo basado en normalizing flows que aprende una transformación invertible entre fonemas y espectrogramas mel. A diferencia de los modelos autoregresivos tipo Tacotron, permite síntesis paralela, lo que reduce la latencia de inferencia. El modelo se entrena con alineamientos monotónicos implícitos (Monotonic Alignment Search) que descubren la correspondencia entre fonemas y frames de audio sin supervisión explícita de duraciones.
 
-El modelo de esta ficha deriva del entrenamiento original de Coqui TTS sobre LJSpeech, un corpus publico de aproximadamente 24 horas de audio en ingles de una unica hablante femenina, con transcripciones a nivel de caracter. No se dispone de informacion sobre el numero exacto de pasos de entrenamiento, la funcion de perdida detallada, ni si se aplicaron etapas de ajuste fino adicionales. El artefacto distribuido es una conversion a ONNX del modelo entrenado, no un reentrenamiento; la model card no documenta el proceso de exportacion ni las herramientas utilizadas.
+El modelo original fue entrenado por Coqui sobre el dataset LJSpeech (audiolibros en inglés estadounidense de una única hablante). No se dispone de información sobre el número exacto de tokens, composición del dataset ni si hubo etapas de RLHF o DPO (no aplica en TTS). La innovación técnica destacable es la decodificación paralela no autoregresiva y el uso de un vocoder separado (multiband_melgan) para la generación de la forma de onda final.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en ingles, con salida en mel-espectrograma que requiere un vocoder externo para producir audio waveform.
-- Generacion no autorregresiva en una sola pasada, adecuada para inferencia de baja latencia.
-- Ejecucion mediante ONNX Runtime, sin dependencia de PyTorch en el momento de la inferencia.
-- Integracion con la libreria phoonnx mediante el voice id `coqui-en-ljspeech-glow-tts`.
-- Voz unica: al entrenarse sobre LJSpeech, solo reproduce la voz de la hablante del corpus; no hay soporte multi-hablante ni control de estilo.
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni modos de razonamiento, por tratarse de un modelo de TTS.
+- Síntesis de voz texto-a-audio en inglés estadounidense (en-US).
+- Conversión de texto a fonemas IPA mediante gruut (scriptconv).
+- Generación de espectrogramas mel y conversión a audio mediante vocoder multiband_melgan.
+- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en formato ONNX, apto para despliegue en CPU y entornos embebidos.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un LLM).
+- No soporta visión, audio de entrada ni modo thinking.
+- Multilingüe: no, únicamente inglés estadounidense.
 
 ## Casos de uso
 
-- Prototipado de interfaces de voz: el modelo permite generar audio de prueba en ingles sin montar un stack completo de Coqui TTS, gracias a su formato ONNX y a su tamano reducido (aproximadamente 0,1 GB).
-- Despliegue en dispositivos con recursos limitados: al ejecutarse con ONNX Runtime y ser no autorregresivo, puede correr en CPU o en GPUs de gama baja, lo que encaja en aplicaciones de escritorio o embebidas.
-- Lectura de textos largos en ingles: util para generar audiolibros o narraciones a partir de documentos, siempre que se acepte una voz unica y se combine con un vocoder compatible.
-- Generacion de locuciones para entornos de prueba: permite crear clips de audio sinteticos para tests de pipelines de ASR o de sistemas de dialogoo sin coste de API.
-- Accesibilidad: conversion de texto a voz para lectores de pantalla en ingles en entornos offline, donde la latencia y la ausencia de dependencias de red son prioritarias.
-- Educacion y aprendizaje de idiomas: generacion de pronunciaciones de referencia en ingles para materiales didacticos, con la limitacion de una sola voz.
-- Investigacion en TTS: punto de partida para comparar arquitecturas GlowTTS frente a modelos autorregresivos o difusion en tareas de sintesis, dado el formato ONONX estandarizado.
+- Asistentes de voz locales (OVOS/Mycroft): el modelo se integra como módulo TTS en `mycroft.conf`, permitiendo respuestas habladas en inglés sin depender de servicios en la nube. Adecuado por su formato ONNX ligero y su integración nativa con el plugin de phoonnx.
+- Lectura de notificaciones y alertas en sistemas domóticos: síntesis rápida de frases cortas en inglés para anuncios de estado, con latencia baja gracias a la decodificación paralela de Glow-TTS.
+- Generación de audiolibros o locuciones a partir de texto: al estar entrenado sobre LJSpeech (audiolibros), el timbre resultante es adecuado para narración en inglés estadounidense.
+- Pruebas de accesibilidad en aplicaciones: conversión de texto en pantalla a voz para usuarios con discapacidad visual, desplegable en local sin coste por petición.
+- Pipelines de generación de contenido multimedia: producción de pistas de voz para vídeos o podcasts en inglés, integrando el modelo en scripts Python mediante la API de phoonnx.
+- Prototipado de sistemas de voz en investigación: al ser un modelo pequeño (repo de 0,1 GB) y ONNX, sirve como baseline reproducible para comparar con otros TTS en experimentos académicos.
+- Sustitución de servicios TTS comerciales en entornos con requisitos de privacidad: la inferencia local evita enviar texto a terceros, adecuado para aplicaciones que manejan datos sensibles en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del repositorio (aproximadamente 0,1 GB) y la naturaleza no autorregresiva de GlowTTS, la huella de memoria es previsiblemente baja, del orden de cientos de MB, pero no se documenta una cifra concreta.
-- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion via ONNX Runtime, que soporta CPU y GPU.
-- Compatibilidad con GPU de consumo: no disponible de forma documentada; por tamano, es probable que quepa en GPUs de consumo, pero no se confirma.
-- Opciones de despliegue: ONNX Runtime a traves de la libreria phoonnx; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de TTS.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Por el tamaño del repo (0,1 GB) y el formato ONNX, es esperable que quepa en CPU y GPUs de gama baja, pero no se confirma en la documentación.
+- GPU recomendadas: no disponible. Al ser ONNX, puede ejecutarse en CPU; no se especifican GPU concretas.
+- Compatibilidad con GPU consumer: no confirmada explícitamente, pero el tamaño reducido sugiere que sí en tarjetas con pocos GB de memoria.
+- Opciones de despliegue: librería phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GlowTTS Coqui English LJSpeech (este modelo) | no disponible | no aplica | no disponible | other | Hugging Face, ONNX |
-| Coqui TTS GlowTTS original (ingles LJSpeech) | no disponible | no aplica | no disponible | MPL 2.0 (segun el proyecto Coqui TTS, no confirmado para este artefacto) | GitHub / PyTorch |
-| VITS (Coqui / otros) | no disponible | no aplica | no disponible | variable segun implementacion | Hugging Face / GitHub |
-| Tacotron 2 | no disponible | no aplica | no disponible | variable segun implementacion | Hugging Face / GitHub |
+| Glow-TTS Coqui en-US LJSpeech (este) | Glow-TTS + melgan | en-US | ONNX | other (upstream MPL) | Hugging Face (Phoonnx) |
+| Tacotron 2 (Coqui) | Autoregresivo + vocoder | en-US | PyTorch | MPL | Coqui TTS |
+| VITS (Coqui) | VAE + flows + GAN | en-US | PyTorch | MPL | Coqui TTS |
+| FastSpeech 2 (varios) | No autoregresivo | en-US | PyTorch/ONNX | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparacion se limita a la disponibilidad y al formato de distribucion.
+No se dispone de datos de rendimiento comparativo (MOS, latencia) en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia ambigua: la model card declara `license: other` y no nombra una licencia concreta para esta carpeta, lo que impide confirmar si el uso comercial esta permitido. Es necesario contactar con el autor o consultar el repositorio original antes de usarlo en produccion.
-- Voz unica: entrenado sobre LJSpeech, solo genera la voz de una hablante; no hay soporte multi-hablante ni control de prosodia o estilo.
-- Idioma limitado: solo ingles; no se documenta soporte de otros idiomas.
-- Dependencia de vocoder: la salida es un mel-espectrograma y requiere un vocoder compatible para obtener audio, lo que anade complejidad al pipeline.
-- Riesgo de alucinacion fonetica: como todo modelo de TTS, puede producir pronunciaciones incorrectas en palabras fuera de vocabulario, siglas o nombres propios no vistos durante el entrenamiento.
-- Sesgos: la voz y el estilo prosodico reflejan las caracteristicas de la hablante de LJSpeech, lo que limita la diversidad acustica.
-- Documentacion escasa: no hay informacion sobre el proceso de exportacion a ONNX, la version del modelo original ni metricas de calidad subjetiva (MOS).
-- Popularidad nula en Hugging Face (0 descargas y 0 likes en el momento de la consulta), lo que reduce la probabilidad de soporte comunitario o de correccion de errores.
+- Solo soporta inglés estadounidense (en-US); no es multilingüe.
+- Entrenado sobre LJSpeech, una única hablante: el timbre de voz está limitado a esa locutora y no permite selección de voces.
+- Riesgo de pronunciación incorrecta en palabras fuera del vocabulario o nombres propios, al depender de fonemización gruut.
+- La licencia declarada es "other"; el upstream indica MPL en la lista de modelos de Coqui TTS. Es necesario verificar los términos exactos antes de uso comercial.
+- No es un modelo de lenguaje: no genera texto, no razona y no soporta agentes ni tool calling.
+- No se han publicado benchmarks ni métricas de calidad (MOS) en la información disponible, por lo que la calidad subjetiva no está validada documentalmente.
+- Dependencia del vocoder externo multiband_melgan, que phoonnx descarga junto con la voz; su disponibilidad debe garantizarse en el despliegue.
+- El repo tiene solo 91 descargas y 0 likes, lo que indica poca validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-en-ljspeech-glow-tts
-- Repositorio agregador: https://huggingface.co/Phoonnx/phoonnx-glowtts
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Proyecto Coqui TTS (origen de la arquitectura y del entrenamiento): https://github.com/coqui-ai/TTS
-- Corpus LJSpeech: https://keithito.com/LJ-Speech-Dataset/
+- Hugging Face: https://huggingface.co/Phoonnx/glowtts-coqui-en-ljspeech-glow-tts
+- Upstream (Coqui TTS v0.6.1): https://github.com/coqui-ai/TTS/releases/download/v0.6.1_models/tts_models--en--ljspeech--glow-tts.zip
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Vocoder multiband_melgan: https://huggingface.co/Phoonnx/multiband_melgan-en_us-ljspeech
+- Colección Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3

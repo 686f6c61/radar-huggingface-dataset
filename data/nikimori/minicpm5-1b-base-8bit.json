@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 83,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 1080632832,
   "parameters_human": "1.08B",
@@ -51,31 +51,5 @@
   "renamed_to": "nikimoriOne/MiniCPM5-1B-Base-8bit",
   "renamed_at": "2026-11-11T06:54:56.453Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "openbmb/MiniCPM5-1B · Hugging Face",
-      "url": "https://huggingface.co/openbmb/MiniCPM5-1B",
-      "snippet": "MiniCPM5-1B is a language model that generates content based on learned statistical patterns from training data. It may produce inaccurate, biased, or unsafe outputs, and generated content should be reviewed and verified before use in high-stakes settings."
-    },
-    {
-      "title": "openbmb/MiniCPM5-1B-Base · Hugging Face",
-      "url": "https://huggingface.co/openbmb/MiniCPM5-1B-Base",
-      "snippet": "MiniCPM5-1B is a language model that generates content based on learned statistical patterns from training data. It may produce inaccurate, biased, or unsafe outputs, and generated content should be reviewed and verified before use in high-stakes settings."
-    },
-    {
-      "title": "openbmb/MiniCPM5-1B | vLLM Recipes",
-      "url": "https://recipes.vllm.ai/openbmb/MiniCPM5-1B",
-      "snippet": "Overview MiniCPM5-1B is the first checkpoint in OpenBMB&#x27;s MiniCPM5 series — a dense 1B model built for on-device and resource-constrained deployment, reaching 1B-class open-source SOTA on agentic tool use, code generation, and difficult reasoning."
-    },
-    {
-      "title": "MiniCPM 5.0 (MiniCPM5-1B) | OpenBMB/MiniCPM | DeepWiki",
-      "url": "https://deepwiki.com/OpenBMB/MiniCPM/2.4-minicpm-5.0-(minicpm5-1b)",
-      "snippet": "MiniCPM5-1B is the flagship 1B-parameter dense Transformer model of the MiniCPM 5.0 series, specifically engineered for on-device deployment and resource-constrained environments $1."
-    },
-    {
-      "title": "GitHub - bryanwills/MiniCPM-ai: MiniCPM5-1B: A SOTA 1B on-device LLM ...",
-      "url": "https://github.com/bryanwills/MiniCPM-ai",
-      "snippet": "Highlights We are releasing MiniCPM5-1B, the first model in the MiniCPM5 series. It is a dense 1B Transformer built for on-device, local deployment, and resource-constrained scenarios, reaching 1B-class open-source SOTA."
-    }
-  ]
+  "sources": []
 }

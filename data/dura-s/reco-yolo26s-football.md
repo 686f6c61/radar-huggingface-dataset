@@ -2,87 +2,129 @@
 
 ## Resumen
 
-El modelo `reco-yolo26s-football` es un detector de objetos basado en YOLO26s, desarrollado por Dura-S para el proyecto open-source [reco](https://github.com/reco-project/video-stitcher), un sistema de costura panorámica de vídeo deportivo con GPU. Su función es detectar tres clases en partidos de fútbol juvenil amateur: persona (jugador), balón y árbitro. Las detecciones alimentan una cámara virtual que decide qué parte del panorama se exporta en el vídeo final, priorizando la posición del balón.
+reco-yolo26s-football es un detector de objetos YOLO26s publicado por Dura-S, entrenado específicamente para localizar balón, jugadores y árbitros en partidos de fútbol amateur grabados con una instalación fija de dos cámaras ojo de pez. El modelo no es un detector genérico de fútbol: forma parte del proyecto reco, un stitcher panorámico deportivo de código abierto sobre GPU, y sus detecciones alimentan la cámara virtual que decide hacia dónde mira el vídeo exportado. Se distribuye como checkpoint de producción del pipeline reco.
 
-El modelo está fine-tuneado a partir de los pesos preentrenados de Ultralytics `yolo26s.pt` (COCO) y se ha entrenado exclusivamente con imágenes de fútbol 8 contra 8 en media cancha, capturadas con un rig fijo de dos cámaras ojo de pez y posteriormente cosidas en un panorama. Esta especialización lo hace muy eficaz en su dominio, pero también muy limitado fuera de él. El repositorio incluye dos archivos: `best.pt` (checkpoint de Ultralytics) y `best.onnx` (exportado con NMS integrado), ambos con los pesos sin modificar y listos para inferencia.
+Se trata de un modelo de la familia Ultralytics YOLO26 en variante "s" (small), exportado también a ONNX, con tres clases en un orden no COCO (person=0, ball=1, referee=2). El repositorio ocupa aproximadamente 0,1 GB y la model card no publica el número de parámetros ni la longitud de contexto, ya que no aplica a un detector. La relevancia actual radica en que es un ejemplo de modelo vertical, entrenado sobre un dominio muy estrecho (una única geometría de cámara, un único tipo de campo) y con métricas desglosadas por clase y por umbral de confianza, algo poco habitual en checkpoints deportivos.
 
-La relevancia actual del modelo radica en que es el checkpoint que reco utiliza en producción, y su publicación permite a otros desarrolladores integrar detección de balón y jugadores en sistemas de análisis deportivo amateur sin necesidad de entrenar desde cero. Sin embargo, el autor advierte explícitamente que no es un detector general de fútbol y que su rendimiento en otros contextos (fútbol 11, campo completo, otras cámaras) no está garantizado.
+La información disponible es deliberadamente limitada: el autor no publica el dataset de entrenamiento por contener imágenes de menores, y advierte explícitamente de que el modelo no debe usarse como detector general de fútbol. Los resultados se ofrecen con salvedades metodológicas claras, incluyendo un test de significación estadística sobre la detección del balón.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26s (Ultralytics) |
-| Parametros totales | no disponible (basado en YOLO26s, sin cifra publicada) |
+| Arquitectura | YOLO26s (Ultralytics), detector de objetos de una etapa |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de deteccion de objetos) |
-| Tipos de cuantizacion | no disponible (se distribuye en FP32, sin cuantizaciones publicadas) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos originales y ONNX) |
+| Idiomas soportados | no aplica (modelo de visión sin componente de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch/Ultralytics (`best.pt`), ONNX (`best.onnx`) |
+| Formato de pesos | pesos Ultralytics (.pt) y ONNX |
+| Clases | person (0), ball (1), referee (2) |
+| Resolución de entrenamiento | 1920x1920 (tiles) |
+| Resolución de entrada nativa | 3840x2880 (frame de cámara, letterbox a 1920x1920) |
+| Tamaño del repositorio | ~0,1 GB |
+| Pipeline HF | object-detection |
+| Librería | ultralytics |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura YOLO26s de Ultralytics, una variante ligera de la familia YOLO26 diseñada para detección en tiempo real. Se parte de los pesos preentrenados en COCO y se realiza un fine-tuning con el comando `yolo detect train model=yolo26s.pt data=data.yaml imgsz=1920 batch=2 epochs=300 patience=100` usando ultralytics 8.4.115. El entrenamiento se detuvo temprano en la época 288, con la mejor época en la 188, y duró aproximadamente 11,2 horas en una RTX 3060 Ti de 8 GB.
+La arquitectura es un detector YOLO26 en escala "s" de Ultralytics, es decir, una red de una etapa con backbone y cuello convolucionales y cabecera de detección densa. No hay componente transformer ni módulo de lenguaje; el modelo consume imágenes y devuelve cajas con clase y confianza. El checkpoint seleccionado corresponde a la época 259 de 300, elegido sobre el conjunto de validación.
 
-El dataset de entrenamiento consiste en 402 panoramas etiquetados (342 de entrenamiento, 60 de validación) provenientes de cuatro sesiones de grabación de un mismo club y un mismo rig de cámaras. Cada panorama se corta en tiles de 1920x1920, resultando en 804 tiles (684 de entrenamiento, 120 de validación). Las etiquetas se generaron inicialmente con un modelo profesor y luego se revisaron y corrigieron manualmente en Label Studio. Las imágenes de entrenamiento no se publican por privacidad de menores. Una decisión clave es que el modelo se entrena en tiles, pero en producción se alimenta con la imagen completa letterboxed a 1920x1920 en una sola pasada, sin tiling.
+El entrenamiento se realizó sobre 1632 tiles (1384 de entrenamiento y 248 de validación), dos por frame de cámara: dos recortes solapados de 2880x2880 reescalados a 1920x1920. Los tiles de entrenamiento contienen 15 889 instancias de persona, 1322 de balón y 1098 de árbitro; los de validación, 2768, 266 y 185 respectivamente. El desbalance es severo: el balón es el objeto más raro y eso se refleja en las métricas. Las etiquetas se generaron inicialmente con un modelo profesor y se revisaron y corrigieron manualmente en Label Studio. No se publica el dataset por contener imágenes de menores en fútbol amateur.
+
+El punto crítico del diseño es la coherencia de dominio: todas las imágenes provienen de una única instalación de dos cámaras ojo de pez con geometría, distorsión de lente y reproducción de color constantes. El modelo no ha sido expuesto a otras condiciones, lo que explica su buen rendimiento en su dominio y su falta de robustez fuera de él. La model card describe dos modos de inferencia: un pase único sobre el frame completo con letterbox a 1920x1920 (escala 0,5), que es el que usa la aplicación reco, y un modo de dos tiles que reproduce las condiciones de entrenamiento (escala 0,667) a coste doble de inferencia.
 
 ## Capacidades
 
-- Detección de tres clases específicas: persona (jugador), balón y árbitro, con el orden de clases distinto al de COCO (persona=0, balón=1, árbitro=2).
-- Inferencia en panoramas de fútbol juvenil 8 contra 8 en media cancha, con geometría y distorsión de lente consistentes gracias al rig fijo de dos cámaras ojo de pez.
-- Exportación a ONNX con NMS integrado (`end2end`), lo que permite ejecutar el modelo sin dependencias de Ultralytics.
-- Soporte para inferencia tanto con el checkpoint de Ultralytics (`best.pt`) como con ONNX Runtime (`best.onnx`).
-- No incluye capacidades de generación de texto, razonamiento, tool calling ni otras tareas de lenguaje; es exclusivamente un detector de objetos.
+- Detección de personas (jugadores) en imágenes de fútbol amateur con cámara fija ojo de pez.
+- Detección de balón, con recall limitado en balones pequeños (por debajo de 12 píxeles).
+- Detección de árbitros como clase separada de persona, lo que permite filtrarlos del seguimiento.
+- Salida de cajas delimitadoras con clase y confianza, compatible con el ecosistema Ultralytics y con ONNX Runtime.
+- Integración en pipelines de seguimiento y cámara virtual: las detecciones del balón determinan el encuadre del vídeo exportado.
+- Ejecución sobre frames individuales de cámara, antes del stitching panorámico.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un detector puro.
+- No dispone de modo thinking, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- **Transmisión automática de partidos juveniles**: el modelo alimenta la cámara virtual de reco, que decide qué zona del panorama mostrar en el vídeo exportado según la posición del balón. Es el caso de uso principal y el que ha validado el modelo en producción.
-- **Análisis táctico de equipos amateur**: las detecciones de jugadores y árbitro permiten generar mapas de posiciones, estadísticas de posesión y seguimiento de jugadores en partidos de fútbol 8.
-- **Detección de eventos de juego**: al localizar el balón en cada fotograma, se pueden identificar momentos clave como saques, pases largos o goles, y generar clips automáticos para resúmenes.
-- **Entrenamiento de modelos de seguimiento**: las detecciones de este modelo pueden servir como entrada para algoritmos de tracking (por ejemplo, ByteTrack o DeepSORT) en vídeos de fútbol juvenil.
-- **Sistemas de videoarbitraje amateur**: la detección de árbitro y balón puede ayudar a revisar jugadas polémicas en partidos sin equipamiento profesional.
-- **Investigación en visión por computador deportiva**: el modelo sirve como punto de partida para experimentos con fine-tuning en otros dominios de fútbol, aunque el autor advierte que no generaliza bien fuera de su dominio de entrenamiento.
+- Producción de vídeo deportivo automatizado: el modelo alimenta la cámara virtual de reco, de modo que el encuadre exportado sigue al balón sin operador. Es su caso de uso de producción real y el único validado de extremo a extremo.
+- Seguimiento de jugadores y árbitros en directo: la clase referee separada permite excluir a los árbitros de las estadísticas de posesión o de los mapas de calor de jugadores.
+- Etiquetado asistido de nuevos partidos: las detecciones sirven como preetiquetado para revisión humana en Label Studio, replicando el flujo con el que se construyó el propio dataset.
+- Análisis táctico básico en fútbol base: detección de posiciones de jugadores por frame para generar mapas de ocupación de campo en instalaciones con la misma geometría de cámara.
+- Recorte automático de momentos de juego: usando la confianza de detección del balón como señal para marcar tramos con balón en juego frente a pausas.
+- Validación de calidad de una instalación de captura: comparar las detecciones del modelo con las esperadas permite detectar desalineaciones de cámara o cambios de iluminación que degradan el pipeline.
+- Docencia e investigación en visión por computador aplicada al deporte: ejemplo reproducible de modelo vertical con métricas por clase, umbral y test de significación, útil para estudiar el efecto del desbalance de clases en objetos pequeños.
 
 ## Benchmarks y rendimiento
 
-Los resultados de validación se midieron sobre 120 tiles de validación (tamaño 1920x1920) con el checkpoint seleccionado (época 188):
+Conjunto de validación de 248 tiles reservados, inferencia con `imgsz=1920`, checkpoint de la época 259:
 
 | Clase | Precision | Recall | mAP50 | mAP50-95 |
-|-------|-----------|--------|-------|----------|
-| all   | 0.883     | 0.817  | 0.865 | 0.648    |
-| person| 0.956     | 0.929  | 0.965 | 0.730    |
-| ball  | 0.844     | 0.612  | 0.724 | 0.500    |
-| referee| 0.849    | 0.910  | 0.905 | 0.713    |
+|---|---|---|---|---|
+| Todas | 0,852 | 0,825 | 0,862 | 0,685 |
+| person | 0,953 | 0,947 | 0,970 | 0,803 |
+| ball | 0,751 | 0,636 | 0,682 | 0,465 |
+| referee | 0,851 | 0,892 | 0,935 | 0,786 |
 
-El autor señala que estos números se obtuvieron sobre tiles, donde el balón ocupa relativamente más píxeles que en un panorama completo letterboxed, por lo que el recall del balón en fotogramas completos será previsiblemente inferior a 0.612. Además, en una prueba de regresión sobre un clip de 30 segundos, el modelo mostró un comportamiento más conservador con balones pequeños y difíciles, aunque en partidos completos su rendimiento en producción ha sido bueno. No se han publicado comparaciones con otros modelos en la información disponible.
+Mismos 248 tiles, versión anterior del repositorio:
+
+| Clase | Precision | Recall | mAP50 | mAP50-95 |
+|---|---|---|---|---|
+| Todas | 0,795 | 0,780 | 0,800 | 0,615 |
+| person | 0,891 | 0,915 | 0,947 | 0,766 |
+| ball | 0,858 | 0,643 | 0,737 | 0,501 |
+| referee | 0,635 | 0,784 | 0,717 | 0,580 |
+
+Test sobre un partido no visto, 200 frames de cámara, 94 balones anotados dentro del área de juego, inferencia con dos tiles y umbral 0,10:
+
+| Métrica | Esta versión | Versión anterior |
+|---|---|---|
+| Balones encontrados | 64/94 (68 %) | 70/94 (74 %) |
+| Balones encontrados a conf 0,50 | 59 % | 57 % |
+| Cajas falsas en el campo a 0,10 | 12 | 25 |
+| Cajas falsas en el campo a 0,50 | 2 | 2 |
+| Balones de menos de 12 px encontrados | 8/28 | 12/28 |
+
+Salvedades declaradas por el autor: el conjunto de validación también sirvió para seleccionar el checkpoint, por lo que las cifras de esta versión son ligeramente optimistas; la diferencia en balones encontrados no es estadísticamente significativa (test de signos por pares: 4 balones solo de esta versión, 10 solo de la anterior, p = 0,18); las etiquetas del test se generaron a partir de predicciones de modelo y se sabe que omiten algunos balones sueltos en el campo.
 
 ## Requisitos de hardware
 
-- El entrenamiento se realizó en una RTX 3060 Ti de 8 GB, lo que indica que el modelo es ligero y cabe en GPUs de gama media.
-- Para inferencia, el archivo `best.onnx` tiene un tamaño de 39.5 MB y la entrada es de 1x3x1920x1920, por lo que se puede ejecutar en GPUs con al menos 4 GB de VRAM, aunque no se especifica un valor mínimo exacto.
-- El checkpoint `best.pt` (20.8 MB) se puede cargar con Ultralytics y ejecutar en CPU, aunque la inferencia en tiempo real requerirá una GPU.
-- Opciones de despliegue: se puede usar directamente con Ultralytics (`YOLO("best.pt")`) o con ONNX Runtime (`best.onnx`), lo que permite integrarlo en pipelines con vLLM, TGI u otros frameworks de inferencia, aunque no se mencionan explícitamente.
-- No se proporcionan datos de latencia o throughput medidos.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; para un YOLO26s a 1920x1920 se requiere una GPU con memoria suficiente para activaciones de esa resolución, muy por encima de lo habitual a 640x640.
+- GPU recomendadas: no disponibles en la información proporcionada. El proyecto reco se describe como stitcher panorámico sobre GPU, pero no se detallan modelos concretos.
+- Cabe en GPU de consumo: no confirmado en la información disponible; la resolución de entrada de 1920x1920 es el factor limitante principal.
+- Opciones de despliegue: Ultralytics (nativo, formato .pt) y ONNX Runtime (exportación ONNX incluida en el repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de visión.
+- Latencia y throughput: no disponibles. La model card solo indica que el modo de dos tiles duplica el coste de inferencia respecto al pase único.
+- Almacenamiento: el repositorio completo ocupa aproximadamente 0,1 GB.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con otros modelos de detección de fútbol. Existe un modelo similar llamado "Football YOLO26s 2" de Zakaria El Ghazi en la plataforma Ultralytics, pero no se han publicado sus especificaciones ni resultados. Tampoco se han encontrado datos de otros detectores de balón/árbitro comparables en la información proporcionada. Por tanto, la comparativa no está disponible.
+| Modelo | Tipo | Clases | Resolución de entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| reco-yolo26s-football | YOLO26s especializado | 3 (person, ball, referee) | 1920x1920 (tiles de 2880x2880) | AGPL-3.0 | Hugging Face |
+| YOLO26s preentrenado en COCO | YOLO26s genérico | 80 (COCO) | 640x640 estándar | AGPL-3.0 | Ultralytics |
+| Versión anterior de este repositorio | YOLO26s especializado | 3 | 1920x1920 | AGPL-3.0 | Reemplazada por esta versión |
+
+No se dispone de datos comparativos con otros detectores deportivos especializados en la información proporcionada. Frente al YOLO26s genérico de COCO, la diferencia relevante no es solo la especialización de clases sino el régimen de resolución: este checkpoint está entrenado a 1920x1920 sobre recortes de 2880x2880, lo que lo hace apto para objetos pequeños en imágenes grandes, a costa de un coste computacional muy superior al del modelo base. Frente a su versión anterior, mejora de forma clara en persona y árbitro (mAP50-95 de 0,803 y 0,786 frente a 0,766 y 0,580) y reduce cajas falsas a umbral bajo (12 frente a 25), a cambio de un rendimiento en balón aproximadamente igual o ligeramente inferior en precisión.
 
 ## Limitaciones y advertencias
 
-- **Dominio muy restringido**: el modelo solo ha visto fútbol juvenil 8 contra 8 en media cancha, con un rig de cámaras específico. No funcionará bien en fútbol 11, campo completo, otras cámaras o condiciones de iluminación muy diferentes.
-- **Recall bajo en balones pequeños**: en fotogramas completos, la detección del balón es significativamente peor que en los tiles de validación, y el modelo tiende a ser conservador con balones difíciles.
-- **Sesgo de datos**: las imágenes de entrenamiento provienen de un solo club y cuatro sesiones, lo que introduce sesgos en cuanto a colores de equipación, iluminación y geometría de la cancha.
-- **Privacidad**: las imágenes de entrenamiento no se publican por contener menores, y el autor pide explícitamente no solicitar el dataset.
-- **Licencia AGPL-3.0**: cualquier uso comercial o distribución del modelo debe cumplir con los términos de la licencia AGPL- que pueden requerir la publicación del código fuente de las modificaciones.
-- **Seguridad del checkpoint**: el archivo `best.pt` está en formato pickle, por lo que solo debe cargarse si se confía en el repositorio, ya que podría contener código malicioso.
-- **Sin garantías de generalización**: el autor advierte que es un modelo estrecho, no un detector general de fútbol, y que su uso fuera del dominio de entrenamiento puede dar resultados pobres.
+- Modelo de dominio estrecho: entrenado exclusivamente con una instalación de dos cámaras ojo de pez de fútbol amateur. No es un detector general de fútbol ni de deportes.
+- No debe alimentarse con panoramas ya stitchados: la geometría reproyectada, la distorsión corregida, la relación de aspecto y la escala de objeto son distintas de las de entrenamiento.
+- El balón es la clase débil: recall de 0,636 y mAP50-95 de 0,465 en validación, con solo 8 de 28 balones de menos de 12 píxeles detectados en el test externo.
+- La escala nativa (recortes de 1920x1920 sin reescalar) encuentra más balones pequeños pero también más cajas falsas (botas blancas, logotipos redondos en chaquetas); no es la configuración de entrenamiento.
+- Métricas de validación ligeramente optimistas por selección de checkpoint sobre el mismo conjunto.
+- El test externo de balón no muestra mejora significativa frente a la versión anterior (p = 0,18) y sus etiquetas se generaron a partir de predicciones de modelo, con omisiones conocidas.
+- El dataset de entrenamiento no se publica por contener imágenes de menores grabadas sin expectativa de difusión pública. No debe solicitarse.
+- Licencia AGPL-3.0: el uso en servicios en red implica obligaciones de liberación del código fuente derivado; conviene revisar el cumplimiento antes de integrarlo en un producto comercial cerrado.
+- Riesgo de alucinación en sentido figurado: falsos positivos en objetos redondos o blancos del entorno, especialmente a umbrales de confianza bajos.
+- Sin información publicada sobre sesgos demográficos, robustez a condiciones de iluminación adversas, lluvia o cambios de equipación.
+- Sin datos publicados de latencia, throughput ni requisitos de VRAM, lo que dificulta el dimensionamiento previo del despliegue.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Dura-S/reco-yolo26s-football)
-- [Repositorio reco (video-stitcher)](https://github.com/reco-project/video-stitcher)
-- [Documentación de Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26)
-- [Página de Ultralytics sobre YOLO26](https://www.ultralytics.com/yolo/yolo26)
-- [Modelo similar: Football YOLO26s 2](https://platform.ultralytics.com/zakaria-el-ghazi/football-yolo26s-2)
+- Modelo en Hugging Face: https://huggingface.co/Dura-S/reco-yolo26s-football
+- Proyecto reco (video-stitcher): https://github.com/reco-project/video-stitcher
+- Ultralytics (framework YOLO): https://github.com/ultralytics/ultralytics
+- Label Studio (herramienta de anotación citada): https://labelstud.io
+- Licencia AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.html

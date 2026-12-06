@@ -2,84 +2,85 @@
 
 ## Resumen
 
-Qwen3.5-2B-INT8-ConvRot es una compilación cuantizada a INT8 del modelo multimodal Qwen/Qwen3.5-2B de Alibaba Qwen, publicada por el usuario AnosVoldigoad1 en Hugging Face. Se distribuye como un único archivo `.safetensors` de 2,96 GiB que contiene 150 capas cuantizadas en INT8-ConvRot y 482 tensores conservados en BF16/FP32. La cuantización emplea rotación de Hadamard online (Householder-4) con `group_size=256` y `per_channel=true`, junto con tensores JSON auxiliares `.comfy_quant`.
+Qwen3.5-2B-INT8-ConvRot es una cuantizacion INT8 del modelo base Qwen/Qwen3.5-2B, publicada por el usuario AnosVoldigoad1. Se distribuye como un unico fichero en formato `comfy_quant` con pesos INT8 y rotacion de Hadamard de tipo Householder-4 aplicada por grupos de 256 elementos, una tecnica que reduce el error de cuantizacion preservando la similitud coseno con los pesos originales (el autor declara un `min_cos_sim` de 0,99996). El paquete incluye el codificador visual en BF16 embebido, de modo que no requiere un fichero `mmproj` separado.
 
-El objetivo de esta build es reducir la huella de memoria del modelo base manteniendo intacta la precisión en tareas de grounding visual: el codificador de visión, los embeddings, la cabeza de lenguaje y las capas de normalización permanecen en BF16, lo que según el autor preserva aproximadamente el 99,9 % de la precisión en localización de bounding boxes 2D (`min_cos_sim=0.99996`). El modelo está pensado para ejecutarse en el motor nativo de ComfyUI, `comfy_kitchen` y P.AI AI Image Studio mediante la clase `NativeQuantLinear`.
+El modelo hereda del base Qwen3.5-2B su naturaleza vision-language: procesa entradas de imagen y texto, lo que lo hace util para tareas multimodales ligeras en entornos con recursos limitados. Con 2.000 millones de parametros, esta pensado para inferencia en GPU de consumo y para su uso dentro del ecosistema ComfyUI y PAI AI Image Studio, segun las etiquetas de la model card.
 
-La relevancia de esta ficha es doble: documenta una técnica de cuantización poco habitual (INT8 con rotación Hadamard en lugar de las clásicas INT8 tensorwise o INT4 de GGUF) y advierte de que se trata de un artefacto de autor individual, sin métricas publicadas ni licencia declarada, lo que limita seriamente su uso en producción.
+La relevancia de esta publicacion es practica: ofrece una alternativa cuantizada de un modelo multimodal pequeno con licencia Apache 2.0, orientada a despliegues de bajo coste. No obstante, se trata de un artefacto de cuantizacion de terceros, no de un modelo original, y la informacion tecnica publicada es escasa (no hay benchmarks, idiomas declarados ni detalles de entrenamiento).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la de Qwen/Qwen3.5-2B); capas cuantizadas INT8-ConvRot sobre base BF16 |
-| Parametros totales | no disponible (el modelo base se denomina "2B"; el repo ocupa 3,2 GB) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base Qwen3.5-2B); codificador visual BF16 embebido |
+| Parametros totales | 2.000 millones (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 tensorwise con rotacion Hadamard online (`convrot=true`, `convrot_groupsize=256`, `per_channel=true`); capas de vision, embeddings, `lm_head`, normalizacion y parametros 1D/Conv en BF16 |
+| Tipos de cuantizacion | INT8 con `group_size=256`, rotacion Householder-4 Hadamard; GGUF Q8_0 y Q4_K_M en repositorio separado |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.safetensors` unico (`qwen35_2b_int8_convrot.safetensors`, 2,96 GiB) con sidecar JSON `.comfy_quant` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `comfy_quant` single-file (PyTorch/ComfyUI); GGUF en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-La build no introduce entrenamiento nuevo: es una conversión post-entrenamiento del modelo Qwen/Qwen3.5-2B de Alibaba Qwen, del que hereda la arquitectura transformer multimodal (torre de visión más modelo de lenguaje). La innovación reside en el esquema de cuantización: 150 capas se almacenan en INT8 aplicando una rotación de Hadamard online (Householder-4) con tamaño de grupo 256 y escala por canal, técnica que redistribuye los valores atípicos antes de cuantizar para reducir el error de redondeo. Los tensores asociados a la percepción visual (`visual.*`), `embed_tokens`, `lm_head`, normalizaciones y parámetros 1D/Conv se mantienen en BF16 o FP32 para no degradar el grounding.
+El modelo es una cuantizacion del base Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parametros con capacidad vision-language. La model card no detalla la arquitectura interna del base (numero de capas, dimensiones, atencion, etc.) ni los datos de entrenamiento: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo unico documentado es el proceso de cuantizacion.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre etapas de RLHF o DPO, ya que corresponden al modelo base y no se detallan en la model card. El autor reporta una similitud coseno mínima de 0,99996 en la preservación de cajas delimitadoras 2D, métrica interna de fidelidad de la cuantización y no un benchmark estándar.
+La innovacion tecnica de esta publicacion es el esquema INT8-ConvRot: pesos cuantizados a 8 bits en grupos de 256, con una rotacion ortogonal de Hadamard (Householder-4) aplicada antes de la cuantizacion para redistribuir la energia de los pesos y reducir el error. El autor reporta una similitud coseno minima de 0,99996 respecto a los pesos originales, lo que sugiere una perdida de calidad muy baja. El codificador visual se mantiene en BF16 para preservar la fidelidad de las representaciones de imagen.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen3.5-2B.
-- Procesamiento multimodal: entrada de imagen y texto, con torre de visión conservada en BF16.
-- Grounding visual: localización de objetos mediante bounding boxes 2D, capacidad destacada explícitamente por el autor.
-- Soporte de tool calling y function calling: no disponible (no confirmado en la información).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no confirmado).
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento a partir del base Qwen3.5-2B.
+- Procesamiento de imagenes (vision-language) mediante el codificador visual BF16 embebido.
+- Inferencia en un unico fichero dentro de ComfyUI, sin necesidad de `mmproj` separado.
+- Compatibilidad con PAI AI Image Studio (segun etiquetas del autor).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 - Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Grounding visual en pipelines de generación de imágenes: el modelo puede producir cajas delimitadoras 2D que alimenten flujos de inpainting o segmentación en ComfyUI, aprovechando que el codificador de visión permanece en BF16 y conserva la precisión de localización.
-- Edición de imágenes asistida por lenguaje en ComfyUI: al integrarse con el motor nativo (`NativeQuantLinear`), permite seleccionar regiones descritas en texto y aplicarlas a nodos de edición sin salir del grafo.
-- Anotación automática de datasets visuales: generación de bounding boxes para preetiquetar imágenes antes de la revisión humana, con la ventaja de un archivo de 2,96 GiB que cabe en GPUs de consumo.
-- Prototipado de asistentes visuales en local: despliegue en estaciones de trabajo con una sola GPU para experimentar con preguntas y respuestas sobre imágenes sin depender de APIs externas.
-- Investigación sobre cuantización: servir como referencia reproducible para estudiar el impacto de la rotación Hadamard INT8 en tareas de percepción frente a cuantizaciones tensorwise convencionales.
-- Integración en P.AI AI Image Studio: uso del modelo como motor de comprensión visual dentro de esta herramienta, según la compatibilidad declarada por el autor.
+- Descripcion de imagenes en local: el modelo puede recibir una imagen y generar texto descriptivo, aprovechando el codificador visual embebido y su tamano reducido para ejecutarse en GPU de consumo.
+- Flujos de trabajo en ComfyUI: al ser un fichero `comfy_quant` unico, se integra directamente en pipelines de generacion y analisis de imagen sin gestionar ficheros auxiliares.
+- Prototipado de asistentes multimodales: con 2.000 millones de parametros y licencia Apache 2.0, sirve para validar ideas de VQA o captioning antes de escalar a modelos mayores.
+- Clasificacion y etiquetado de imagenes asistido por texto: el modelo puede responder preguntas cerradas sobre el contenido visual, util para anotacion semiautomatica de datasets.
+- Despliegue en entornos con VRAM limitada: la cuantizacion INT8 reduce el peso del modelo y permite ejecutarlo en tarjetas de gama media, segun el ecosistema ComfyUI.
+- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar la calidad de INT8-ConvRot frente a Q8_0 y Q4_K_M (repositorio GGUF) en tareas de vision y texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado por el autor es la fidelidad de la cuantización en grounding visual (`min_cos_sim=0.99996`), que no constituye un benchmark estándar comparable con MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la metrica de fidelidad de cuantizacion (`min_cos_sim=0.99996`) y los parametros del esquema (`group_size=256`, Householder-4).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 3-4 GB solo para los pesos (2,96 GiB de archivo); el pico real depende de la longitud de contexto y del tamaño de las imágenes de entrada, no disponible.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para margen de activaciones; no se especifican modelos concretos (A100, H100, RTX 4090) en la información.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores, aunque el dato no está confirmado por el autor.
-- Opciones de despliegue: ComfyUI, `comfy_kitchen` y P.AI AI Image Studio Native Engine (`NativeQuantLinear`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato INT8-ConvRot con sidecar `.comfy_quant` probablemente no sea cargable por esos motores sin conversión.
+- VRAM estimada: el repo ocupa 7,2 GB; con pesos INT8 y codificador visual BF16, se estima un uso de VRAM en torno a 4-7 GB para inferencia, aunque no hay cifras oficiales publicadas.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, es apto para GPU de consumo.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas de VRAM (estimacion, no confirmada por el autor).
+- Opciones de despliegue: ComfyUI (formato nativo `comfy_quant`), PAI AI Image Studio; para llama.cpp se ofrece el repositorio GGUF separado.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-INT8-ConvRot | no disponible ("2B") | no disponible | INT8-ConvRot (Hadamard) | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-2B (base) | no disponible ("2B") | no disponible | BF16 original | no disponible en esta ficha | Hugging Face, oficial de Alibaba Qwen |
-| Otras builds cuantizadas de Qwen3.5-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-2B-INT8-ConvRot | 2.000 M | no disponible | Si (BF16 embebido) | Apache 2.0 | comfy_quant INT8, GGUF |
+| Qwen/Qwen3.5-2B (base) | 2.000 M | no disponible | Si | Apache 2.0 | safetensors BF16 |
+| AnosVoldigoad1/Qwen3.5-2B-GGUF | 2.000 M | no disponible | Si (mmproj-F16) | Apache 2.0 | GGUF Q8_0, Q4_K_M |
 
-No se dispone de datos de rendimiento comparativo entre esta build y el modelo base ni con alternativas de la misma categoría.
+La comparativa se limita al propio modelo base y a la variante GGUF del mismo autor, ya que no se dispone de datos de rendimiento para contrastar con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Artefacto de autor individual con 0 descargas y 0 likes: no ha pasado revisión comunitaria ni validación independiente.
-- Licencia no declarada: no se puede confirmar el uso comercial; hay que remitirse a la licencia del modelo base Qwen/Qwen3.5-2B antes de cualquier despliegue.
-- Compatibilidad restringida: el formato INT8-ConvRot con tensores `.comfy_quant` está atado a ComfyUI, `comfy_kitchen` y P.AI AI Image Studio; otros runners necesitarán conversión.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en esta build.
-- Sesgos: no documentados; se heredan los del modelo base, sin evaluación específica.
-- Idiomas y contexto: no disponibles, lo que impide planificar aplicaciones multilingües o de contexto largo.
-- La métrica de fidelidad (`min_cos_sim=0.99996`) es una medida interna del autor, no un benchmark reproducible de forma independiente.
-- Fecha de creación futura (2026-11-23) en los metadatos: conviene verificar la procedencia del repositorio antes de usarlo.
+- Es un artefacto de cuantizacion de terceros, no una publicacion oficial de Qwen; la calidad final depende del proceso INT8-ConvRot y puede diferir del base en tareas sensibles.
+- No hay benchmarks publicados: no se puede verificar el impacto real de la cuantizacion en tareas de vision o razonamiento.
+- Riesgo de alucinacion inherente a los modelos de 2.000 millones de parametros; mayor en tareas de razonamiento complejo.
+- Idiomas soportados no declarados: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- Longitud de contexto no documentada; los flujos multi-turno largos pueden degradarse.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el artefacto cuantizado.
+- El fichero unico de 7,2 GB esta pensado para ComfyUI; fuera de ese ecosistema requiere conversion o el repositorio GGUF.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AnosVoldigoad1/Qwen3.5-2B-INT8-ConvRot
+- Repositorio GGUF del mismo autor: https://huggingface.co/AnosVoldigoad1/Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

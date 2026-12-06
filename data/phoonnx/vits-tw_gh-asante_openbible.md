@@ -2,11 +2,11 @@
 
 ## Resumen
 
-vits-tw_gh-asante_openbible es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, originalmente entrenado por Coqui y empaquetado por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo esta especializado en la variante asante del idioma twi (etiquetada como `tw-GH`, es decir, twi de Ghana), una lengua hablada principalmente en Ghana por varios millones de personas. El problema que resuelve es la generacion de audio de voz inteligible en una lengua de bajos recursos, donde las soluciones TTS comerciales apenas tienen cobertura.
+El modelo `vits-tw_gh-asante_openbible` es un sistema de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su librería ONNX de TTS. Está especializado en el idioma twi (código `tw`, variante `tw-GH` de Ghana), una lengua kwa hablada principalmente en Ghana, y toma como entrada caracteres del texto (front-end de grafemas), sin conversión fonética intermedia.
 
-El modelo es de tamano reducido (el repositorio completo ocupa aproximadamente 0,1 GB), lo que lo hace adecuado para despliegues ligeros, incluso en dispositivos con recursos limitados. La entrada de texto se procesa a nivel de caracteres (graphemes) mediante el fonemizador `GraphemePhonemizer` de la libreria scriptconv, sin conversion fonetica compleja. El modelo se distribuye bajo licencia CC-BY-SA 4.0, lo que permite uso comercial con atribucion y manteniendo la misma licencia en obras derivadas.
+El modelo procede del catálogo de modelos preentrenados de Coqui TTS v0.6.2, concretamente del checkpoint `tts_models--tw_asante--openbible--vits`, entrenado sobre el corpus OpenBible en la variedad asante del twi. Phoonnx lo redistribuye en formato ONNX para su uso en Python y en el ecosistema OVOS (Open Voice OS), lo que facilita su despliegue en asistentes de voz y aplicaciones de síntesis embebidas.
 
-El modelo se integra con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`, y tambien puede usarse de forma autonoma en Python a traves de `phoonnx.model_manager`. Su relevancia actual radica en la inclusividad linguistica: proporciona una voz sintetica funcional para twi en un formato ONNX portable y facil de desplegar.
+Su relevancia radica en ser uno de los pocos modelos TTS públicos para twi con licencia CC-BY-SA 4.0, un idioma con escasa cobertura en herramientas de voz. El repositorio ocupa aproximadamente 0,1 GB, lo que indica un modelo compacto apto para despliegue en CPU y dispositivos de recursos limitados.
 
 ## Especificaciones tecnicas
 
@@ -14,37 +14,38 @@ El modelo se integra con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-
 |---|---|
 | Arquitectura | VITS (Coqui TTS) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, entrada por caracteres) |
-| Tipos de cuantizacion | no disponible (distribucion en ONNX; el modelo card no detalla variantes de cuantizacion) |
-| Idiomas soportados | twi de Ghana (`tw-GH`) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (TTS, entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX) |
+| Idiomas soportados | twi (tw-GH, variedad asante) |
 | Licencia | CC-BY-SA 4.0 |
 | Formato de pesos | ONNX (empaquetado para phoonnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que combina un encoder de texto, un decoder acustico basado en normalizing flows y un discriminador adversarial para el entrenamiento. VITS produce audio de forma directa a partir del texto, sin necesidad de un vocoder separado en la inferencia.
+VITS es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial multiperiodo, junto con un decoder de waveform (HiFi-GAN). El modelo genera audio directamente a partir de la secuencia de entrada sin necesidad de un vocoder externo, lo que simplifica el pipeline de inferencia.
 
-Los datos de entrenamiento provienen del corpus OpenBible, segun indica el nombre del modelo (`openbible`) y la model card. No se especifican en la informacion disponible el numero de horas de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en TTS). El modelo fue originalmente publicado por Coqui en la release v0.6.2 de sus modelos TTS y posteriormente convertido a ONNX por Phoonnx. La entrada de texto se procesa mediante un fonemizador basado en graphemes (`GraphemePhonemizer`), que normaliza el texto y lo convierte en la secuencia de entrada del modelo.
+El entrenamiento se realizó sobre el corpus OpenBible en twi (variedad asante), según se desprende del nombre del checkpoint original de Coqui. No se dispone de información sobre el número exacto de horas de audio, la composición detallada del dataset ni si se aplicaron técnicas de fine-tuning adicionales. El front-end de texto utiliza `GraphemePhonemizer` de scriptconv, lo que implica que el modelo opera directamente sobre grafemas normalizados, sin fonemización lingüística explícita.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en twi de Ghana (`tw-GH`).
-- Entrada de texto a nivel de caracteres (graphemes), sin requerir transcripcion fonetica manual.
-- Generacion de audio en formato WAV mediante la API `synthesize_wav` de phoonnx.
-- Integracion con el ecosistema OVOS como plugin TTS (`ovos-tts-plugin-phoonnx`).
-- Despliegue en formato ONNX, portable entre plataformas.
-- No se documentan capacidades de clonacion de voz, control de emocion, tool calling, agentes, vision ni audio de entrada.
+- Síntesis de voz a partir de texto en twi (variedad asante, `tw-GH`).
+- Entrada basada en grafemas normalizados mediante scriptconv.
+- Generación de waveform directamente desde el modelo (sin vocoder separado).
+- Integración con la librería phoonnx en Python y con el plugin `ovos-tts-plugin-phoonnx` para OVOS.
+- Salida en formato WAV mediante `synthesize_wav`.
+- No soporta tool calling, agentes, visión ni audio de entrada.
+- No dispone de modo de razonamiento ni capacidades multilingües más allá del twi.
 
 ## Casos de uso
 
-- Sintesis de voz para asistentes en twi: el modelo puede integrarse en asistentes de voz (por ejemplo, via OVOS) para responder en twi de Ghana, aprovechando el plugin `ovos-tts-plugin-phoonnx` y su configuracion sencilla en `mycroft.conf`.
-- Accesibilidad para hablantes de twi: conversion de texto digital (noticias, documentos, mensajes) a audio para personas con discapacidad visual o dificultades de lectura, dado que el modelo funciona con texto plano por caracteres.
-- Lectura automatizada de contenido biblico y religioso: al estar entrenado sobre OpenBible, es especialmente adecuado para narrar pasajes y textos devocionales en twi con una pronunciacion coherente con ese dominio.
-- Localizacion de aplicaciones y servicios: generacion de avisos, menus y notificaciones habladas en twi para aplicaciones moviles o sistemas embebidos, gracias al reducido tamano del modelo (0,1 GB) y al formato ONNX.
-- Investigacion en TTS para lenguas de bajos recursos: servir como linea base reproducible y como punto de partida para fine-tuning o comparacion de tecnicas en twi, con licencia permisiva para uso academico y comercial.
-- Educacion linguistica: produccion de material audio para aprendizaje de twi, con pronunciacion generada a partir de texto escrito y sin necesidad de grabaciones humanas.
-- Sistemas de atencion al cliente en entornos multilingues: complementar flujos de atencion en ingles con respuestas habladas en twi para usuarios ghaneses, desplegando el modelo en servidores ligeros.
+- Asistentes de voz en twi: el modelo puede integrarse en OVOS mediante el plugin `ovos-tts-plugin-phoonnx` para dar respuestas habladas en twi en asistentes domésticos o aplicaciones de voz, aprovechando su formato ONNX ligero y su licencia abierta.
+- Lectura de textos religiosos y literatura: dado que se entrenó sobre OpenBible, es adecuado para la lectura automatizada de pasajes bíblicos y textos devocionales en asante, con una prosodia ajustada al dominio de entrenamiento.
+- Accesibilidad para hablantes de twi: conversión de texto a voz para lectores de pantalla y aplicaciones de accesibilidad dirigidas a personas con discapacidad visual que usen twi como lengua principal.
+- Aplicaciones educativas: generación de audio para materiales de aprendizaje de twi, pronunciación de vocabulario y ejercicios de lectura para estudiantes.
+- Contenido multimedia localizado: doblaje y narración de vídeos, audiolibros o pódcast en twi para medios comunitarios y creadores de contenido en Ghana.
+- Sistemas de información pública: anuncios automatizados y avisos hablados en twi para servicios públicos, transporte o salud en regiones de habla asante, con despliegue en CPU por el reducido tamaño del modelo.
+- Prototipado de investigación en TTS de bajos recursos: base para fine-tuning o evaluación de técnicas de síntesis en lenguas con pocos datos, gracias a su licencia CC-BY-SA y su disponibilidad en ONNX.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (aproximadamente 0,1 GB) se trata de un modelo muy ligero que puede ejecutarse en CPU.
-- GPU recomendadas: no se especifican; el modelo es lo suficientemente pequeno para ejecutarse en CPU y en GPU de gama baja, aunque no hay datos oficiales de rendimiento.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el reducido tamano, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: libreria phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; el formato ONNX permite ejecucion con ONNX Runtime.
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo compacto que puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: no se especifican; por el tamaño, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sería sobradamente suficiente, aunque no se han publicado requisitos oficiales.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del modelo, aunque no hay datos oficiales de consumo de memoria.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS; el formato ONNX permite su uso con runtimes ONNX estándar.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Arquitectura | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| vits-tw_gh-asante_openbible | twi de Ghana (`tw-GH`) | VITS (ONNX) | Texto por caracteres | CC-BY-SA 4.0 | Hugging Face (Phoonnx) |
-| Modelos VITS de Coqui (genericos) | Multiples idiomas | VITS | Texto/fonemas | Varía por modelo | Coqui TTS, Hugging Face |
-| Modelos TTS multilingues comerciales | Decenas de idiomas (habitualmente sin twi) | Variable | Texto/fonemas | Propietaria | APIs comerciales |
+| Modelo | Idioma | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| vits-tw_gh-asante_openbible (este modelo) | twi (tw-GH) | VITS (ONNX) | no disponible | no aplica | CC-BY-SA 4.0 | Hugging Face (Phoonnx) |
+| Coqui TTS VITS (otros idiomas) | múltiples | VITS | no disponible | no aplica | varía por checkpoint | Catálogo Coqui TTS |
+| Modelos TTS multilingües genéricos | múltiples (sin twi garantizado) | varía (Tacotron, FastSpeech, etc.) | no disponible | no aplica | varía | varía |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales y de licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica limitada exclusivamente a twi de Ghana (`tw-GH`); no se documenta soporte para otras variantes del twi ni para otros idiomas.
-- Riesgo de alucinacion en TTS: el modelo puede producir pronunciaciones incorrectas o artefactos acusticos ante texto fuera de dominio, abreviaturas o prestamos linguisticos no vistos en entrenamiento.
-- Entrada basada en graphemes: al no usar fonemizacion linguistica especifica, la pronunciacion depende de la correspondencia grafema-sonido aprendida, lo que puede generar errores en palabras ambiguas.
-- Sesgos potenciales derivados del corpus OpenBible: el estilo, vocabulario y prosodia pueden estar inclinados hacia registros religiosos y formales, con menor naturalidad en registros coloquiales.
-- Restricciones de licencia: CC-BY-SA 4.0 exige atribucion y compartir obras derivadas bajo la misma licencia; el uso comercial es posible pero con esas condiciones.
-- No se documentan datos de calidad objetiva (MOS, WER), latencia ni limites de longitud de texto de entrada en la informacion disponible.
-- El repositorio tiene pocas descargas (29) y cero likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Sesgos conocidos: al entrenarse sobre OpenBible, el modelo puede presentar un sesgo de dominio hacia el registro religioso y una prosodia poco natural fuera de ese contexto.
+- Riesgo de alucinación: en TTS, el equivalente es la generación de pronunciaciones incorrectas o artefactos acústicos ante palabras fuera del vocabulario de entrenamiento o grafías no vistas.
+- Limitaciones de contexto o idioma: solo soporta twi (tw-GH, asante); no es multilingüe y no se ha evaluado en otras variedades del twi (por ejemplo, akuapem).
+- Restricciones de licencia: CC-BY-SA 4.0 exige atribución y compartir bajo la misma licencia las obras derivadas; es necesario revisar las implicaciones para uso comercial y para la distribución de audio generado.
+- Caveat para producción: no se han publicado métricas de calidad (MOS, inteligibilidad) ni requisitos oficiales de hardware; conviene validar la calidad en el dominio de uso previsto antes de desplegarlo.
+- El front-end de grafemas puede no manejar correctamente números, abreviaturas o signos de puntuación complejos sin una normalización previa adecuada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-tw_gh-asante_openbible
-- Upstream Coqui TTS (release v0.6.2): https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--tw_asante--openbible--vits.zip
-- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
-- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
-- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Hugging Face: https://huggingface.co/Phoonnx/vits-tw_gh-asante_openbible
+- Checkpoint original Coqui TTS: https://github.com/coqui-ai/TTS/releases/download/v0.6.2_models/tts_models--tw_asante--openbible--vits.zip
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

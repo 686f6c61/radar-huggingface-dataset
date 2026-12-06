@@ -2,106 +2,94 @@
 
 ## Resumen
 
-Sirius-YouTube es un clasificador de texto basado en BERT (33 millones de parametros) desarrollado por ansarbuilds como componente especializado de la aplicacion de escritorio Sirius para macOS. Su funcion es juzgar exclusivamente ventanas de navegacion de `youtube.com` y decidir si el contenido que el usuario esta viendo es relevante para su objetivo declarado (`ON_TASK`), dudoso (`BORDERLINE`) o una distraccion (`RABBIT_HOLE`). Se distribuye como modelo ONNX cuantizado a int8 de 32,49 MB, pensado para inferencia en CPU local con latencias de milisegundos.
+Sirius-YouTube es un clasificador de texto en formato cross-encoder, derivado del modelo de embeddings BAAI/bge-small-en-v1.5 y destilado desde Sirius-Core (a su vez destilado de Qwen3-32B). Lo desarrolla el usuario ansarbuilds y su funcion es actuar como router binario para youtube.com: distingue contenido formativo genuino (tutoriales practicos, clases, walkthroughs de codigo o fiscalidad, etiquetado como ON_TASK) de contenido de procrastinacion productiva, gaming, musica regional, comedia o clickbait (etiquetado como RABBIT_HOLE).
 
-El modelo parte de Sirius-Small y se reentrena para corregir un fallo concreto: el clasificador original marcaba como distraccion el 90,6% de los videos utiles (64 casos), porque aprendio que un video relevante repite las palabras del objetivo y los videos reales rara vez lo hacen. Tras el reentrenamiento, la tasa de videos utiles mal marcados baja al 14,1% manteniendo una deteccion del 95,2% de videos distractores. La contrapartida es que el modelo empeora en ventanas que no son de YouTube, por lo que la aplicacion lo usa en combinacion con Sirius-Small: este ultimo juzga todas las ventanas excepto YouTube y Sirius-YouTube juzga solo YouTube.
+El modelo es relevante por su perfil de despliegue: con unos 33 millones de parametros y un artefacto ONNX cuantizado a int8 de apenas 32,49 MB, ofrece una latencia p50 de 6,03 ms en CPU Apple M4 con ventana de 256 tokens. Esto lo hace apto para ejecutarse en el propio navegador o en un servicio ligero de clasificacion en tiempo real, sin GPU.
 
-Es relevante como ejemplo de modelo pequeno, cuantizado y de proposito muy especifico para una tarea de clasificacion en el borde (edge), con licencia MIT y entrenamiento reproducible a coste cero en hardware de consumo. No es un modelo generativo ni un asistente general: es un cross-encoder de tres clases con una ventana de contexto de 160 tokens.
+Se distribuye bajo licencia MIT y forma parte de un sistema de dos etapas junto a Sirius-Core, que actua como primer filtro. El repositorio ocupa 0,1 GB y el modelo esta pensado especificamente para el dominio de YouTube en ingles, no como clasificador generico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (cross-encoder) exportado a ONNX |
-| Parametros totales | 33 millones |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 160 tokens (truncado en el tokenizador) |
-| Tipos de cuantizacion | int8 (ONNX quantized); pesos PyTorch originales en el modelo base |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer BERT (cross-encoder) derivado de BAAI/bge-small-en-v1.5 |
+| Parametros totales | ~33 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (ventana de inferencia declarada) |
+| Tipos de cuantizacion | int8 (ONNX) |
+| Idiomas soportados | no disponible (entrenado sobre plantillas sinteticas en ingles) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model_quantized.onnx`, 32,49 MB); modelo base en safetensors/PyTorch |
-| Tarea | Clasificacion de texto, 3 clases (`ON_TASK`, `BORDERLINE`, `RABBIT_HOLE`) |
-| Modelo base | ansarbuilds/Sirius-Small-ONNX |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
+| Formato de pesos | ONNX cuantizado int8 (32,49 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer tipo BERT configurado como cross-encoder: recibe en una sola secuencia el objetivo del usuario y la ventana de navegacion separados por `[SEP]`, y produce tres logits correspondientes a `ON_TASK` (0), `BORDERLINE` (1) y `RABBIT_HOLE` (2). El formato de entrada del ejemplo es `"<objetivo> [SEP] NOW: <navegador> | <titulo> | <dominio>"`, truncado a 160 tokens. El modelo se exporta a ONNX y se cuantiza a int8, con una concordancia del 93,75% en la respuesta principal respecto al modelo PyTorch sobre 64 muestras.
+Se trata de un cross-encoder basado en la arquitectura BERT de bge-small-en-v1.5, reutilizada como base y afinada para clasificacion binaria de relevancia. El modelo evalua conjuntamente el par (consulta o contexto, titulo o metadatos del video) y emite una puntuacion que, con umbral 0,81, decide entre ON_TASK y RABBIT_HOLE.
 
-El entrenamiento parte de Sirius-Small y se ejecuta durante 2 epocas en local sobre un Mac con chip M4 (coste de 0 USD) con el script `train_helpful.py`, sobre 24.000 ejemplos generados con `helpful_videos.py`. Las filas de videos utiles usan la respuesta correcta y el resto de filas copian la respuesta antigua de Sirius-Small, de modo que el modelo solo puede cambiar de opinion sobre paginas de video. Un primer intento sin esa regla marco el 44,5% de ventanas reales en tarea y fue descartado. No se usaron registros reales de ventanas ni historial de navegacion para el entrenamiento, ni salidas de OpenAI, Anthropic o Google/Gemma.
+El entrenamiento se realizo exclusivamente sobre plantillas sinteticas deterministas (helpful_videos.py, build_v2_dataset.py, build_v3_dataset.py) con replay por divergencia KL (train_v3_local.py), partiendo del modelo Sirius-Core, destilado a su vez de Qwen3-32B bajo licencia Apache-2.0. El autor declara cero registros de navegacion personal y cero salidas de OpenAI, Anthropic o Google/Gemma. La innovacion principal es el enfoque de destilacion en cascada con datos sinteticos y un router dual (Sirius-Core + Sirius-YouTube) para reducir falsos positivos.
 
 ## Capacidades
 
-- Clasificacion de texto en tres clases (`ON_TASK`, `BORDERLINE`, `RABBIT_HOLE`) con probabilidades por clase.
-- Evaluacion de relevancia entre un objetivo declarado y una ventana de navegacion de YouTube (titulo, dominio y navegador).
-- Umbral operativo documentado: marcar `RABBIT_HOLE` solo cuando la puntuacion es al menos 0,81.
-- Inferencia en CPU con latencia de 5,0 ms p50 y 8,8 ms p95 en un Mac con M4.
-- Ejecucion local sin llamadas a servicios externos, adecuada para procesamiento en el dispositivo.
-- No soporta generacion de texto, tool calling, agentes, vision, audio ni razonamiento multi-paso.
+- Clasificacion binaria de videos de YouTube en ON_TASK (tutoriales, clases, walkthroughs) frente a RABBIT_HOLE (vlogs, gaming, musica, comedia, clickbait).
+- Puntuacion de relevancia tipo cross-encoder con umbral configurable (0,81 en los benchmarks publicados).
+- Inferencia en CPU con latencia de milisegundos de un digito (p50 6,03 ms, p95 11,59 ms en Apple M4).
+- Integracion como segundo etapa de un router dual junto a Sirius-Core.
+- Ejecucion via ONNX Runtime, apta para entornos sin GPU y potencialmente para navegador.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtro de distracciones en YouTube dentro de una app de concentracion: el modelo evalua cada pestana de `youtube.com` contra el objetivo activo del usuario y marca como `RABBIT_HOLE` solo los videos claramente ajenos, con umbral 0,81 para limitar falsos positivos.
-- Deteccion de videos utiles con vocabulario distinto al objetivo: corrige el caso en que el objetivo es "File my 2026 taxes" y el video util se titula "How to fill out Form 1040", reduciendo los falsos positivos del 90,6% al 14,1%.
-- Clasificacion en el dispositivo con privacidad: al ejecutarse como ONNX int8 en CPU local, el titulo de la ventana y el objetivo no salen del ordenador del usuario.
-- Integracion en pipelines de escritorio en macOS: la latencia de 5 ms p50 permite clasificar cada cambio de pestana o de titulo sin introducir percepcion de retraso.
-- Sistema de dos modelos por dominio: combinado con Sirius-Small, que juzga el resto de ventanas, permite mantener la precision global (73,3% en ventanas reales) sin degradar el comportamiento fuera de YouTube.
-- Prototipado de clasificadores de relevancia de bajo coste: el enfoque de reentrenar un BERT de 33M con 24.000 ejemplos generados y exportarlo a int8 sirve como plantilla para tareas de filtrado especificas de dominio.
-- Investigacion sobre sesgo de repeticion lexica en cross-encoders: el caso documenta como un clasificador aprende un atajo (repetir palabras del objetivo) y como corregirlo con datos especificos del dominio.
+- Filtrado de distracciones en extensiones de navegador: el modelo clasifica en milisegundos cada video sugerido en youtube.com y permite ocultar los RABBIT_HOLE, ejecutandose en ONNX Runtime dentro del propio navegador gracias a sus 32,49 MB.
+- Herramientas de productividad y enfoque para usuarios con TDAH: integrado en un bloqueador de distracciones, decide si una sugerencia es formativa o una perdida de tiempo, con latencia imperceptible en CPU.
+- Router de recomendaciones en aplicaciones educativas: dado un titulo y metadatos, el sistema prioriza tutoriales y clases sobre vlogs de "un dia en la vida de un ingeniero de IA".
+- Moderacion de contenido en plataformas de aprendizaje: clasificacion de catalogos de video para separar material didactico de contenido de entretenimiento antes de indexarlo.
+- Pipeline de curacion de datasets: etiquetado automatico de grandes volumenes de titulos de YouTube para construir corpus de tutoriales tecnicos.
+- Segunda etapa de un sistema de recuperacion: combinado con Sirius-Core, refina candidatos con un cross-encoder ligero antes de presentarlos al usuario, reduciendo falsos positivos (0 ON_TASK false nudges en el split bloqueado).
+- Servicio de clasificacion de bajo coste: desplegado en CPU en un contenedor pequeno, atiende peticiones con throughput alto sin necesidad de GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en el motor propio de la aplicacion Sirius:
+| Benchmark | Resultado |
+|---|---|
+| helpful_bench.json (174 videos generales de YouTube) | 89,7% (156/174) |
+| Router dual (Sirius-Core v3 + Sirius-YouTube v3) sobre v3_realworld_bench.json (231 filas) | 91,3% precision / 96,0% recall (95/99) |
+| Router dual sobre sirius_bench.json, split de test bloqueado (364 filas) | 94,9% recall (148/156), 0 falsos ON_TASK |
+| Tamano ONNX int8 | 32,49 MB |
+| Latencia en CPU M4 (p50 / p95) | 6,03 ms / 11,59 ms |
 
-| Metrica | Solo Sirius-Small | Solo este modelo | Ambos (la app) |
-|---|---:|---:|---:|
-| Videos utiles mal marcados (64) | 90,6% | 14,1% | 14,1% |
-| Videos distractores detectados (62) | 100% | 95,2% | 95,2% |
-| Precision en benchmark (364 casos) | 99,3% | 100% | 100% |
-| Recall en benchmark | 86,5% | 85,3% | 84,6% |
-| Precision en ventanas reales (300 casos) | 73,8% | 64,9% | 73,3% |
-| Recall en ventanas reales | 45,5% | 37,4% | 44,4% |
-| Ventanas reales en tarea mal marcadas | 5,5% | 8,2% | 5,5% |
-| Falsos avisos por 2 horas (replay) | 0,00 | 1,05 | 0,00 |
-
-Datos adicionales: concordancia entre PyTorch e int8 ONNX del 93,75% en la respuesta principal (64 muestras); latencia en CPU sobre M4 de 5,0 ms p50 y 8,8 ms p95.
+No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible; las metricas son propias del autor sobre conjuntos de evaluacion especificos del dominio.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo int8 ocupa 32,49 MB y esta disenado para inferencia en CPU.
-- GPU recomendadas: no aplica; el autor lo ejecuta en CPU de un Apple M4.
-- Cabe en cualquier GPU de consumo, pero no es su objetivo de despliegue.
-- Opciones de despliegue: ONNX Runtime (ejemplo oficial con `onnxruntime` y `transformers.AutoTokenizer`); tambien es posible servir el modelo base PyTorch con frameworks de clasificacion.
-- Latencia medida: 5,0 ms p50 y 8,8 ms p95 en CPU M4. No se publican datos de throughput.
-- Memoria RAM estimada: no disponible, aunque por el tamano del modelo es del orden de decenas de MB en int8.
+- VRAM estimada: no aplica; el modelo esta pensado para CPU y su artefacto ONNX int8 ocupa 32,49 MB.
+- GPU recomendadas: no necesarias; cualquier GPU moderna puede ejecutarlo, pero el diseno apunta a CPU.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU (navegador, Raspberry Pi, contenedores ligeros).
+- Opciones de despliegue: ONNX Runtime (CPU o Web), con conversion posible a otros runtimes ONNX-compatibles; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: p50 de 6,03 ms y p95 de 11,59 ms en Apple M4 CPU con ventana de 256 tokens; el throughput no se especifica, pero con esa latencia un solo nucleo puede atender cientos de peticiones por segundo en lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sirius-YouTube | 33M | 160 tokens | Clasificacion de relevancia en YouTube (3 clases) | MIT | ONNX int8 |
-| Sirius-Small (modelo base) | 33M | 160 tokens | Clasificacion de relevancia en ventanas generales | MIT | ONNX int8 |
-| BERT-base estandar | 110M | 512 tokens | Clasificacion de texto generica | Apache 2.0 | safetensors, ONNX |
-| Cross-encoders de reranking (p. ej. ms-marco-MiniLM) | ~22M | 512 tokens | Reranking de recuperacion | Apache 2.0 | safetensors, ONNX |
+| Sirius-YouTube | ~33 M | 256 tokens | Clasificacion binaria de videos de YouTube | MIT | Hugging Face (ONNX int8) |
+| BAAI/bge-small-en-v1.5 (base) | ~33 M | 512 tokens | Embeddings y reranking generico | MIT | Hugging Face |
+| Cross-encoders BERT pequenos (p. ej. MiniLM) | 22-33 M | 256-512 tokens | Clasificacion y reranking generico | MIT/Apache-2.0 | Hugging Face |
 
-No se dispone de resultados de benchmarks comparables entre estos modelos en la informacion proporcionada; las metricas de Sirius-YouTube son especificas del benchmark interno del autor y no son directamente trasladables.
+No se dispone de datos comparativos de rendimiento frente a alternativas en la informacion proporcionada; la comparacion se limita a tamano, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- El conjunto de prueba de videos esta escrito a mano y ninguna de las 20 ventanas reales de YouTube grabadas fue etiquetada como en tarea, por lo que el rendimiento con videos utiles reales no esta demostrado.
-- 22 de las 126 filas de prueba usan un objetivo general que tambien aparece en el entrenamiento con otros titulos; sin esas filas, se marcan como distraccion 9 de 53 videos utiles.
-- Las ventanas reales provienen de una sola persona durante 1,9 horas y se usaron para elegir entre configuraciones: deben tratarse como orientativas, no como prueba.
-- No debe usarse solo en ventanas que no sean de YouTube: su precision (64,9%) y recall (37,4%) en ventanas reales son peores que los de Sirius-Small.
-- Recall bajo en ventanas reales (37,4% en solitario, 44,4% en combinacion): se escapan aproximadamente la mitad de las distracciones reales.
-- Genera 1,05 falsos avisos por cada 2 horas cuando se usa solo, frente a 0,00 del sistema combinado.
-- Ventana de contexto de solo 160 tokens: no admite entradas largas ni razonamiento sobre contenido del video mas alla del titulo y el dominio.
-- Idiomas soportados no documentados; no hay garantia de comportamiento fuera del ingles, dado que los ejemplos del model card estan en ingles.
-- Riesgo de alucinacion no aplica en sentido generativo (es un clasificador), pero si existe riesgo de clasificacion erronea con confianza alta.
-- No se documentan sesgos demograficos o culturales especificos; al entrenarse con datos generados, puede heredar los sesgos de los generadores empleados.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, sin restricciones adicionales documentadas.
+- Entrenado exclusivamente con plantillas sinteticas: puede generalizar mal a titulos y metadatos reales fuera de los patrones cubiertos.
+- Dominio muy restringido a youtube.com y a contenido en ingles; no se declaran idiomas soportados.
+- Ventana de 256 tokens: no procesa transcripciones ni descripciones largas.
+- Umbral de decision fijado en 0,81 para los benchmarks; cambiarlo altera precision y recall y requiere revalidacion.
+- Riesgo de sesgo derivado de las plantillas sinteticas y de la destilacion desde Qwen3-32B, no evaluado por el autor.
+- No es un modelo generativo: no admite tool calling, agentes, vision ni audio.
+- Aunque la licencia es MIT, el uso comercial exige verificar las obligaciones heredadas de la cadena de destilacion (bge-small-en-v1.5 y Qwen3-32B, Apache-2.0).
+- Solo 78 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ansarbuilds/Sirius-YouTube
-- Modelo base (Sirius-Small-ONNX): https://huggingface.co/ansarbuilds/Sirius-Small-ONNX
-- Repositorio de codigo: https://github.com/ansarbuilds/sirius
+- Sirius-Core (modelo complementario): https://huggingface.co/ansarbuilds/Sirius-Core
+- Modelo base: https://huggingface.co/BAAI/bge-small-en-v1.5
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

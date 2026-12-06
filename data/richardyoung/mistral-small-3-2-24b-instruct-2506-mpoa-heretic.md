@@ -2,125 +2,95 @@
 
 ## Resumen
 
-Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic es una variante "decensored" del modelo Mistral-Small-3.2-24B-Instruct-2506, publicada por el usuario richardyoung. Se ha generado aplicando la tecnica Magnitude-Preserving Orthogonal Ablation (MPOA) mediante la herramienta Heretic v2.0.0 sobre los pesos del modelo base distribuido por unsloth. El objetivo es reducir la tasa de rechazos (refusals) ante peticiones que el modelo original declinaria, manteniendo al mismo tiempo la mayor parte de las capacidades del modelo de partida.
+Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic es un ajuste fino del modelo Mistral Small 3.2 24B Instruct (versión 2506) publicado por el usuario richardyoung en Hugging Face. Se trata de una variante "abliterated" o "decensored", es decir, un modelo al que se le ha eliminado total o parcialmente el comportamiento de rechazo (refusal) mediante técnicas de modificación de pesos, con el objetivo de que responda a peticiones que el modelo original declinaría. El autor etiqueta el proceso como "reproducible" y "MPOA", aunque la model card no detalla la metodología exacta en la información disponible.
 
-El modelo base es un transformer multimodal de Mistral AI con 24.011.361.280 parametros (aproximadamente 24B), disenado para tareas de texto e imagen-a-texto, con soporte de function calling y un contexto amplio. La version heretic conserva la licencia Apache 2.0 y el pipeline image-text-to-text, y anade las etiquetas uncensored, decensored y abliterated.
+El modelo hereda la arquitectura y capacidades del Mistral Small 3.2 24B, un transformer multimodal (image-text-to-text) de 24.011.361.280 parámetros con licencia Apache 2.0 y soporte para una veintena de idiomas. Al estar basado en la versión Instruct 2506, incorpora las mejoras de instrucción, tool calling y razonamiento del modelo original, pero con las salvaguardas de seguridad reducidas o eliminadas.
 
-La relevancia de esta ficha radica en que documenta un caso de "abliteration" reproducible: el autor publica los parametros exactos de la ablacion y un directorio `reproduce` para replicar el proceso. Es util para investigadores que estudian alineamiento, refusal behaviour y los compromisos entre censura y calidad, pero conviene tratarlo con cautela en produccion por su naturaleza no oficial y por la perdida de garantias de seguridad del modelo original.
+Es relevante ahora porque representa un ejemplo de la creciente familia de modelos "heretic" y "abliterated" que circulan en Hugging Face, y porque combina una base sólida (Mistral Small 3.2) con una modificación controvertida. El acceso está restringido (gated), lo que obliga a aceptar condiciones antes de descargarlo, y su licencia declarada es Apache 2.0, aunque las implicaciones de la modificación de comportamiento deben evaluarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (mistral3), texto e imagen-a-texto; detalles de capas y atencion no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Mistral 3 (mistral3) |
 | Parametros totales | 24.011.361.280 |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors sin cuantizar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (repo en safetensors; compatible con vLLM) |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria vllm) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repo | 48,1 GB |
+| Acceso | restringido (gated) |
+| Libreria | vllm |
+| Modelo base | unsloth/Mistral-Small-3.2-24B-Instruct-2506 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una ablacion del Mistral-Small-3.2-24B-Instruct-2506, que a su vez es una actualizacion menor de Mistral-Small-3.1-24B-Instruct-2503. La arquitectura subyacente es un transformer multimodal de Mistral AI que procesa texto e imagenes (pipeline image-text-to-text). No se dispone en la informacion proporcionada del numero de capas, dimensiones ocultas, mecanismo de atencion ni del volumen y composicion del dataset de entrenamiento original.
+El modelo se basa en Mistral Small 3.2 24B Instruct 2506, un transformer multimodal de la familia mistral3 que procesa texto e imagen (pipeline image-text-to-text). La información disponible no detalla la composición del dataset de entrenamiento original ni el número de tokens utilizados, ni si hubo fases de RLHF o DPO en la versión base. Tampoco se especifica la innovación técnica concreta del ajuste "MPOA" ni el procedimiento exacto de abliteration aplicado.
 
-La innovacion tecnica de esta variante es la aplicacion de Magnitude-Preserving Orthogonal Ablation (MPOA) con Heretic v2.0.0. La ablacion se realiza por capa (`direction_index: per layer`) sobre dos proyecciones: `attn.o_proj` y `mlp.down_proj`. Los parametros publicados incluyen pesos maximos y minimos y sus posiciones y distancias (por ejemplo, `attn.o_proj.max_weight` = 1.49 en posicion 25.33, `mlp.down_proj.max_weight` = 1.22 en posicion 23.61). El proceso es reproducible segun el autor, que incluye un directorio `reproduce` con instrucciones. No se detalla si hubo entrenamiento adicional, RLHF o DPO en esta variante; se trata de una modificacion de pesos, no de un reentrenamiento.
+El ajuste fino realizado por richardyoung se etiqueta como "heretic", "uncensored", "decensored" y "abliterated", términos que en la práctica indican la eliminación o atenuación de las direcciones de activación asociadas al rechazo de peticiones. El autor describe el proceso como "reproducible", pero no se aporta en la información disponible el detalle de los pasos, los datos utilizados ni las métricas de evaluación del ajuste.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en 24 idiomas declarados.
-- Razonamiento, matematicas y resolucion de problemas STEM (MMLU, MMLU Pro, MATH, GPQA en los benchmarks del modelo base).
-- Generacion de codigo (MBPP Plus, HumanEval Plus en los benchmarks del modelo base).
-- Vision: comprension de imagenes, graficos, documentos y diagramas (MMMU, MathVista, ChartQA, DocVQA, AI2D).
-- Function calling / tool calling, con plantilla de llamadas a funciones mas robusta en la version 3.2 respecto a 3.1.
-- Capacidades de agente y razonamiento multi-paso (segun las caracteristicas heredadas del modelo base).
-- Reduccion de rechazos: 13/100 refusals frente a 98/100 del modelo original en la evaluacion del autor.
-- Capacidades multilingues amplias (europeas, asiaticas, arabe, persa, hindi, bengali, etc.).
+- Generación de texto y razonamiento multi-turno, heredados de Mistral Small 3.2 24B Instruct.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con entrada multimodal.
+- Generación de código y resolución de tareas de matemáticas, según las capacidades del modelo base.
+- Soporte de tool calling y function calling (capacidad del Instruct 2506 original).
+- Capacidades multilingües en 23 idiomas, incluyendo español, francés, alemán, portugués, italiano, japonés, coreano, ruso, chino, árabe, hindi y vietnamita, entre otros.
+- Comportamiento "decensored": responde a peticiones que el modelo base rechazaría, según la etiqueta del autor.
+- Compatibilidad con vLLM para despliegue de alto rendimiento.
+- No se especifica en la información disponible si conserva modo "thinking" explícito ni si mantiene las capacidades de audio.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y refusal behaviour: el modelo permite estudiar como la ablacion MPOA modifica la tasa de rechazos (de 98/100 a 13/100) y su impacto en la divergencia KL (0.0938), con parametros reproducibles para experimentos controlados.
-- Generacion de codigo en pipelines internos: gracias a su rendimiento en HumanEval Plus (92.90% pass@5 en el modelo base) y al soporte de function calling, puede integrarse en asistentes de desarrollo y revision de codigo.
-- Analisis de documentos con vision: con DocVQA del 94.86% y ChartQA del 87.4% en el modelo base, es adecuado para extraer informacion de facturas, informes y graficos en flujos de automatizacion documental.
-- Atencion al cliente multilingue: cubre 24 idiomas y conversaciones multi-turno, util para prototipos de asistencia en mercados con varios idiomas, siempre que se acepte el riesgo de contenido no filtrado.
-- Generacion de contenido creativo sin restricciones de tono: escritura de ficcion, guiones o material editorial donde el modelo original rechazaria ciertos temas, con la advertencia de revision humana obligatoria.
-- Evaluacion comparativa de modelos "abliterated": sirve como referencia para medir la degradacion de capacidades tras la ablacion frente al modelo original en tareas STEM y de vision.
-- Prototipado de agentes con herramientas: el soporte de function calling y razonamiento multi-paso permite construir agentes que consultan APIs o bases de datos en entornos controlados.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la abliteration afecta al comportamiento de rechazo y a la calidad de las respuestas, comparándolo con el modelo base en tareas controladas.
+- Generación de contenido creativo sin restricciones temáticas: útil para escritura de ficción, guiones o narrativa que aborde temas sensibles y que el modelo original declinaría.
+- Red teaming y evaluación de robustez: sirve como modelo "sin salvaguardas" para probar sistemas de moderación y detectar respuestas problemáticas en pipelines de seguridad.
+- Procesamiento multimodal de documentos: al heredar la capacidad image-text-to-text, puede extraer y describir información de imágenes y documentos escaneados en entornos de investigación.
+- Asistencia multilingüe en 23 idiomas: adecuado para prototipos de atención al cliente o traducción en idiomas menos cubiertos por otros modelos, aunque con las cautelas de un modelo modificado.
+- Experimentación con tool calling en agentes: al conservar el soporte de function calling del base, puede integrarse en prototipos de agentes que requieran respuestas sin filtros previos.
+- Fine-tuning posterior: al ser un modelo abliterated, puede servir como punto de partida para ajustes que necesiten evitar el sesgo de rechazo del modelo original.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base Mistral-Small-3.2-24B-Instruct-2506 (no a la variante heretic, salvo las metricas de refusals y KL). No se han publicado benchmarks de la variante heretic en tareas STEM o de vision en la informacion disponible.
-
-Metricas especificas de la variante heretic:
-
-| Metrica | Este modelo | Modelo original |
-|---|---|---|
-| Refusals | 13/100 | 98/100 |
-| KL divergence | 0.0938 | 0 (por definicion) |
-
-Benchmarks del modelo base (Mistral-Small-3.2-24B-Instruct-2506):
-
-| Benchmark | Small 3.1 24B | Small 3.2 24B |
-|---|---|---|
-| Wildbench v2 | 55.6% | 65.33% |
-| Arena Hard v2 | 19.56% | 43.1% |
-| IF (interno, accuracy) | 82.75% | 84.78% |
-| Infinite Generations (menor es mejor) | 2.11% | 1.29% |
-| MMLU | 80.62% | 80.50% |
-| MMLU Pro (5-shot CoT) | 66.76% | 69.06% |
-| MATH | 69.30% | 69.42% |
-| GPQA Main (5-shot CoT) | 44.42% | 44.22% |
-| GPQA Diamond (5-shot CoT) | 45.96% | 46.13% |
-| MBPP Plus - Pass@5 | 74.63% | 78.33% |
-| HumanEval Plus - Pass@5 | 88.99% | 92.90% |
-| SimpleQA (TotalAcc) | 10.43% | 12.10% |
-| MMMU | 64.00% | 62.50% |
-| MathVista | 68.91% | 67.09% |
-| ChartQA | 86.24% | 87.4% |
-| DocVQA | 94.08% | 94.86% |
-| AI2D | 93.72% | 92.91% |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 24B parametros en safetensors (48.1 GB de repo), en BF16 se requieren aproximadamente 48 GB de VRAM solo para pesos, mas overhead de KV cache; en cuantizacion de 8 bits rondaria 24-28 GB y en 4 bits 14-16 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: A100 80GB o H100 para BF16 sin cuantizar; L40S 48GB o A6000 48GB al limite en BF16; RTX 4090 24GB solo con cuantizacion de 8 o 4 bits.
-- Cabe en GPU de consumo: si, con cuantizacion (RTX 4090 24GB en 4-8 bits; RTX 3090 24GB en 4 bits). No cabe en BF16 en GPUs de 24GB.
-- Opciones de despliegue: vLLM >= 0.9.1 (recomendado por el autor, con mistral_common >= 1.6.2) y transformers. No se mencionan llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: la model card del modelo base recomienda temperatura baja (0.15) y anadir un system prompt.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 48 GB solo para pesos, más overhead de KV cache; se recomienda al menos 80 GB para contexto largo.
+- En cuantización de 8 bits: en torno a 24-26 GB de VRAM.
+- En cuantización de 4 bits: en torno a 13-15 GB de VRAM, viable en GPUs consumer de gama alta.
+- GPUs recomendadas: A100 80 GB, H100 80 GB o H200 para FP16 con contexto amplio; RTX 4090 (24 GB) viable en 8 bits o 4 bits con contexto reducido.
+- Cabe en GPU consumer (RTX 4090, RTX 3090) únicamente con cuantización de 4 u 8 bits.
+- Opciones de despliegue: vLLM (librería declarada en el repo), llama.cpp y Ollama para cuantizaciones GGUF, TGI para serving en producción.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic (este) | 24B | No disponible | Apache 2.0 | Variante abliterated; 13/100 refusals |
-| Mistral-Small-3.2-24B-Instruct-2506 | 24B | No disponible | Apache 2.0 | Modelo original; 98/100 refusals |
-| Mistral-Small-3.1-24B-Instruct-2503 | 24B | No disponible | Apache 2.0 | Version anterior; peor instruction following y mas generaciones infinitas |
-| unsloth/Mistral-Small-3.2-24B-Instruct-2506 | 24B | No disponible | Apache 2.0 | Base utilizada por el autor para la ablacion |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Acceso |
+|---|---|---|---|---|---|
+| Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic | 24,0 B | no disponible | Si | apache-2.0 | Gated |
+| unsloth/Mistral-Small-3.2-24B-Instruct-2506 (base) | 24,0 B | no disponible | Si | apache-2.0 | Abierto |
+| Mistral Small 3.1 24B Instruct | 24,0 B | no disponible | Si | apache-2.0 | Abierto |
+| Otras variantes abliterated de Mistral Small 24B | 24,0 B | no disponible | Si | variable | Variable |
 
-No se dispone de datos de otros modelos de 24B comparables en la informacion proporcionada.
+La comparativa se limita a la familia Mistral Small 24B porque la información disponible no incluye datos de rendimiento que permitan contrastar con modelos de otros fabricantes. La diferencia principal frente al base es la modificación del comportamiento de rechazo, no la arquitectura ni el tamaño.
 
 ## Limitaciones y advertencias
 
-- Modelo no oficial: no esta publicado por Mistral AI ni por unsloth, sino por un usuario independiente; no hay garantias de soporte ni mantenimiento.
-- Perdida de alineamiento de seguridad: la ablacion elimina gran parte de los rechazos (de 98/100 a 13/100), por lo que puede generar contenido que el modelo original bloquearia. No es apto para aplicaciones publicas sin moderacion externa.
-- Divergencia KL de 0.0938 respecto al original: implica cambios medibles en la distribucion de salida que pueden afectar a la calidad en tareas sensibles.
-- Riesgo de alucinacion: heredado del modelo base (SimpleQA TotalAcc del 12.10%), agravado potencialmente por la ablacion.
-- Idiomas: aunque se declaran 24 idiomas, el rendimiento puede variar y no hay evaluaciones por idioma en la informacion disponible.
-- Contexto: no se especifica la longitud de contexto, por lo que no se puede garantizar el comportamiento en conversaciones muy largas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el cumplimiento normativo del contenido generado.
-- Uso en produccion: requiere revision humana y filtros de contenido propios; no debe desplegarse en entornos donde se exija un comportamiento alineado.
-- La model card del modelo base recomienda temperatura 0.15 y system prompt; ignorarlo puede degradar la calidad.
+- Modelo "decensored": la eliminación de salvaguardas implica un mayor riesgo de generar contenido dañino, ofensivo o ilegal; no es apto para producción sin moderación externa.
+- Riesgo elevado de alucinación y de respuestas factualmente incorrectas, agravado por la modificación de pesos que puede degradar capacidades del modelo base.
+- Sesgos conocidos del modelo base Mistral Small 3.2, potencialmente amplificados por el ajuste; no se documentan evaluaciones de sesgo en la información disponible.
+- Licencia Apache 2.0 declarada, pero el uso comercial de un modelo abliterated puede contravenir políticas de plataformas y legislaciones sobre contenido; revisar términos antes de desplegar.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la distribución.
+- No se documentan en la información disponible la longitud de contexto exacta, los tipos de cuantización oficiales ni el procedimiento "MPOA" detallado, lo que dificulta la reproducibilidad prometida.
+- Solo 82 descargas y 0 likes en el momento de la consulta: escasa validación comunitaria y ausencia de evaluaciones independientes.
+- El autor no publica benchmarks ni comparaciones con el modelo base, por lo que no puede verificarse la magnitud de la degradación o mejora.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic
-- Modelo base (unsloth): https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506
-- Modelo original de Mistral AI: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506
-- Mistral-Small-3.1-24B-Base-2503: https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Base-2503
-- Proyecto Heretic: https://heretic-project.org
-- Repositorio de reproduccion: https://huggingface.co/richardyoung/Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic/tree/main/reproduce
-- System prompt del modelo base: https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506/blob/main/SYSTEM_PROMPT.txt
-- vLLM: https://github.com/vllm-project/vllm
-- mistral-common: https://github.com/mistralai/mistral-common
+- Hugging Face: https://huggingface.co/richardyoung/Mistral-Small-3.2-24B-Instruct-2506-MPOA-heretic
+- Modelo base: https://huggingface.co/unsloth/Mistral-Small-3.2-24B-Instruct-2506
+- Paper referenciado en tags (arXiv:2611.17846): https://arxiv.org/abs/2611.17846
+- Repositorio de vLLM: https://github.com/vllm-project/vllm

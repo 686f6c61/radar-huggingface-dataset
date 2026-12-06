@@ -2,107 +2,119 @@
 
 ## Resumen
 
-Nemotron 3.5 Bolt E4B EXL3 es una cuantizacion de precision mixta del modelo multimodal NVIDIA Nemotron 3.5 Bolt E4B, publicada por el usuario keptn. El modelo base es un transformer con capacidad de vision (pipeline `image-text-to-text`) desarrollado por NVIDIA, y esta version lo empaqueta en dos ficheros EXL3-V3 (trellis) de 4,07 y 6,0 bits por peso para el motor de inferencia radiance sobre GPUs AMD RDNA4. Incorpora ademas el drafter DFlash de NVIDIA para decodificacion especulativa.
+Nemotron 3.5 Bolt E4B EXL3 es una cuantizacion de terceros del modelo multimodal NVIDIA Nemotron 3.5 Bolt E4B, publicada por el usuario keptn para el motor de inferencia radiance sobre GPU AMD RDNA4. No es un modelo nuevo: es un empaquetado optimizado del checkpoint original de NVIDIA en formato EXL3-V3 (trellis con codebook), distribuido en dos ficheros de 7,45 y 8,33 GiB con pesos de 4,07 y 6,0 bits por peso respectivamente. El modelo base acepta texto, imagen, video y audio, y esta pensado para despliegue local en hardware AMD con aceleracion ROCm.
 
-La relevancia de esta ficha es doble: por un lado documenta el modelo base Nemotron 3.5 Bolt E4B; por otro, es un ejemplo practico de cuantizacion agresiva (4-6 bpw) con preservacion de calidad medida en KL divergence frente al original en bf16, orientada a hardware AMD consumer y profesional (RDNA4, Radeon AI PRO R9700) mediante ROCm. El contexto soportado es de 65.536 tokens y el repo ocupa 16,9 GB.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de clase E4B (arquitectura tipo Mixture of Experts con aproximadamente 4 mil millones de parametros activos, segun la nomenclatura de NVIDIA) en tarjetas Radeon AI PRO R9700 de 32 GB, con decodificacion especulativa mediante el drafter DFlash de NVIDIA y ventana de contexto de 65.536 tokens. El fichero de 6,0 bpw alcanza una fidelidad cercana al original bf16 (KL media de 0,00266 frente a 0,00054 del bf16) con un 49 % del tamano del checkpoint completo.
 
-El modelo resuelve el problema de ejecutar un modelo multimodal de NVIDIA con decodificacion especulativa en GPUs AMD con 32 GB de VRAM, algo que historicamente ha estado dominado por CUDA. La licencia es OpenMDW 1.1 (openmdw-1.1), y el modelo se publico el 22 de noviembre de 2026.
+La ficha se centra en las caracteristicas documentadas en la model card del autor; los datos sobre arquitectura interna, datos de entrenamiento y rendimiento en benchmarks estandar de NVIDIA no aparecen en la informacion proporcionada y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion por capas (solo 24 de 42 capas almacenan KV; las ultimas 18 leen la cache de las capas 22 y 23), multimodal texto-imagen |
-| Parametros totales | no disponible (denominacion E4B sugiere ~4B efectivos; no confirmado en la informacion) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) con drafter especulativo DFlash; cuantizacion EXL3-V3 trellis en capas lineales |
+| Parametros totales | no disponible (modelo base NVIDIA Nemotron 3.5 Bolt E4B) |
+| Parametros activos | no disponible (nomenclatura E4B sugiere aproximadamente 4B activos) |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | EXL3-V3 trellis, 4,07 bpw (mixta, 3,0-6,0 bits por capa) y 6,0 bpw (uniforme); activaciones int8 `a8g128` en prefill de 512 filas o mas; lm_head int8; tabla de embedding por capa 5-bit; token embedding bf16 |
+| Tipos de cuantizacion | EXL3-V3: 4,07 bpw (mezcla 3,0-6,0 bits por capa) y 6,0 bpw (6,0 bits en todas las capas); tabla de embedding por capa a 5 bits; activaciones int8 (a8g128); lm_head int8; token embedding bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | EXL3-V3 `.rad` (dos ficheros: 7,45 GiB a 4,07 bpw y 8,33 GiB a 6,0 bpw) |
+| Licencia | openmdw-1.1 (etiquetada como "other" en el repo) |
+| Formato de pesos | `.rad` (formato propietario de radiance), dos ficheros de 7,45 GiB (4,07 bpw) y 8,33 GiB (6,0 bpw) |
+| Entradas | texto, imagen, video, audio |
+| Drafter especulativo | DFlash de NVIDIA, 5 capas, int8 con una escala f16 por cada 128 pesos, 7 tokens de borrador |
+| Version | 1.0 (2026-11-22) |
+| Motor de inferencia | radiance 2.3.0 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de NVIDIA que acepta texto e imagen como entrada. La arquitectura presenta una particularidad relevante para el consumo de memoria: de las 42 capas, solo 24 mantienen cache KV propia, mientras que las 18 ultimas reutilizan la cache de las capas 22 y 23, lo que reduce el coste del KV cache. El contexto maximo es de 65.536 tokens.
+El modelo base es NVIDIA Nemotron 3.5 Bolt E4B, un transformer multimodal que acepta texto, imagen, video y audio y que, segun la model card, emplea una plantilla de chat propia con modo thinking desactivable por peticion. La model card del autor no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
 
-Esta publicacion no entrena el modelo, sino que lo cuantiza. El proceso parte del checkpoint bf16 `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` y produce pesos EXL3-V3 trellis con codebook `mad`. El fichero de 4,07 bpw usa anchos por capa (de 3,0 a 6,0 bits) para minimizar la perdida de calidad a igual tamano; el de 6,0 bpw usa 6,0 bits en todas las capas. Se anaden activaciones int8 (`a8g128`) en prefill de 512 filas o mas, lm_head int8 con una escala bf16 por cada 128 pesos, y una tabla de embedding por capa de 5 bits (32 valores, escala bf16 por 128 pesos, transformada de Hadamard de 128 puntos). Las tablas de embedding se mantienen en memoria host fijada (pinned). Ademas, se integra el drafter DFlash de NVIDIA (5 capas, int8, 7 tokens de borrador) para decodificacion especulativa.
+La innovacion tecnica de esta publicacion reside en la cuantizacion y el motor de ejecucion. Las capas lineales de los bloques transformer usan pesos EXL3-V3 en formato trellis con codebook `mad`; el fichero de 4,07 bpw asigna un ancho distinto a cada capa (entre 3,0 y 6,0 bits), lo que segun el autor reduce un 18 % la KL respecto a una cuantizacion uniforme del mismo tamano. Se aplican activaciones int8 (a8g128) en pasos de prefill de 512 filas o mas, una tabla de embedding por capa a 5 bits con transformada de Hadamard de 128 puntos y un lm_head int8 con una escala bf16 por cada 128 pesos. Ademas, se incorpora el drafter DFlash de NVIDIA con 7 tokens de borrador (entrenado sobre bloques de 8) para decodificacion especulativa, y solo 24 de las 42 capas mantienen cache KV: las ultimas 18 leen la cache de las capas 22 y 23, lo que reduce el consumo de memoria del contexto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo "thinking" desactivado por defecto y activable por peticion mediante `chat_template_kwargs: {"enable_thinking": true}`.
-- Entrada de imagen (pipeline `image-text-to-text`), es decir, comprension de imagenes combinada con texto.
-- Decodificacion especulativa mediante el drafter DFlash de NVIDIA, con 7 tokens de borrador (entrenado sobre bloques de 8).
-- Plantilla de chat propia del modelo (heredada de NVIDIA) con soporte de modo pensamiento.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
+- Generacion de texto y conversacion multi-turno con plantilla de chat propia y modo thinking opcional por peticion.
+- Comprension de imagenes: pipeline image-text-to-text, util para descripcion, VQA y analisis de documentos visuales.
+- Comprension de video y audio, segun los tipos de entrada declarados en la model card.
+- Tool calling y function calling, probado por el autor junto con el rol de sistema.
+- Razonamiento multi-paso en modo thinking, desactivado por defecto.
+- Decodificacion especulativa con DFlash para acelerar la generacion en produccion.
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en GPUs AMD RDNA4: el modelo esta empaquetado especificamente para el motor radiance sobre ROCm, lo que permite ejecutar un modelo de NVIDIA con vision en tarjetas Radeon AI PRO R9700 (32 GB), un escenario tradicionalmente limitado por CUDA.
-- Despliegue con contexto largo: con 65.536 tokens y un pool KV de 524.288 tokens (8 secuencias a longitud completa), es adecuado para conversaciones multi-turno extensas o analisis de documentos largos junto a imagenes.
-- Servicio de chat con latencia reducida: la decodificacion especulativa con 7 tokens de borrador acelera la generacion en entornos de atencion al cliente o asistentes interactivos donde la latencia importa.
-- Procesamiento de documentos con imagen: al aceptar imagen y texto, puede extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados en pipelines de automatizacion.
-- Evaluacion de cuantizaciones: el fichero incluye metricas KL frente al bf16, por lo que sirve como referencia para comparar estrategias de cuantizacion (4,07 bpw vs 6,0 bpw vs int8 vs a4) en investigacion de compresion de modelos.
-- Prototipado en una sola GPU de 32 GB: con pesos de 4,48-5,35 GiB y KV cache de 9,22 GiB a contexto completo, cabe en una unica tarjeta, lo que facilita desarrollo y pruebas sin infraestructura multi-GPU.
-- Despliegue en dos tarjetas con tensor parallelism: configurando `tp: 2` y `p2p: on`, se reparte el modelo y el KV cache (4,61 GiB por tarjeta) para mayor paralelismo o contexto.
+- Asistente multimodal local en estacion de trabajo AMD: el modelo procesa texto, imagen, video y audio en una sola pasada, lo que permite construir un asistente unificado sobre una Radeon AI PRO R9700 de 32 GB sin depender de servicios en la nube.
+- Analisis de documentos con imagenes: extraccion de informacion de capturas, graficos o PDFs escaneados combinando la entrada visual con tool calling para consultar bases de datos externas.
+- Transcripcion y resumen de reuniones: la entrada de audio junto con los 65.536 tokens de contexto permite procesar grabaciones largas y generar actas estructuradas en una sola llamada.
+- Agentes con function calling: el soporte de tool calls y rol de sistema, verificado por el autor, habilita pipelines de agentes que consultan APIs, ejecutan busquedas y encadenan pasos de razonamiento con thinking activado por peticion.
+- Despliegue en produccion con vLLM-like serving: el motor radiance ofrece configuracion de 8 secuencias concurrentes y cache KV int8, adecuado para servicios de inferencia con throughput agregado de 608-785 tokens/s en 4 streams segun las mediciones del autor.
+- Prototipado de investigacion en hardware AMD: al ser un formato EXL3 para RDNA4, sirve para experimentar con cuantizacion mixta y decodificacion especulativa sin GPU NVIDIA.
+- Atencion al cliente automatizada: la ventana de 65.536 tokens y el modo thinking permiten gestionar conversaciones largas con contexto acumulado, aunque la calidad multilingue no esta documentada.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K). Proporciona metricas de fidelidad de cuantizacion: distancia KL media al original bf16 sobre 80 preguntas de MT-Bench (ambos turnos, 42.283 tokens de respuesta, una tarjeta, KV i8).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones de fidelidad respecto al original bf16 y de velocidad en su hardware de referencia.
 
-| Fichero | Tamano | KL media | Token top identico |
+Calidad (distancia KL sobre 80 preguntas de MT-Bench, ambos turnos, thinking off):
+
+| Fichero | Tamano | KL media | Top token coincidente |
 |---|---|---|---|
-| EXL3 4,07 bpw | 7,45 GiB | 0,0208 | 95,9% |
-| EXL3 6,0 bpw | 8,33 GiB | 0,00266 | 98,5% |
-| keptn/nemotron-3.5-bolt-e4b-a4 | 11,52 GiB | 0,0534 | 93,7% |
-| keptn/nemotron-3.5-bolt-e4b-i8g | 12,85 GiB | 0,00294 | 98,4% |
-| keptn/nemotron-3.5-bolt-e4b-bf16 | 17,03 GiB | 0,00054 | 99,3% |
+| EXL3 4,07 bpw | 7,45 GiB | 0,0208 | 95,9 % |
+| EXL3 6,0 bpw | 8,33 GiB | 0,00266 | 98,5 % |
+| keptn/nemotron-3.5-bolt-e4b-a4 | 11,52 GiB | 0,0534 | 93,7 % |
+| keptn/nemotron-3.5-bolt-e4b-i8g | 12,85 GiB | 0,00294 | 98,4 % |
+| keptn/nemotron-3.5-bolt-e4b-bf16 | 17,03 GiB | 0,00054 | 99,3 % |
 
-Segun el autor, la mezcla de 4,07 bpw tiene un 18% menos de KL que ficheros EXL3 uniformes del mismo tamano. La tabla de embedding de 5 bits y las activaciones int8 anaden 0,00025 (4,07 bpw) y 0,00046 (6,0 bpw) a la KL media. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+Velocidad (Radeon AI PRO R9700 a 300 W, radiance 2.3.0, fichero 6,0 bpw, KV int8, 7 tokens de borrador, 65.536 tokens de contexto, 8 secuencias, thinking off, BetterBench 0.6.1, temperatura 0,7, mediana en tokens/s):
+
+| Metrica | 1 tarjeta | 2 tarjetas |
+|---|---|---|
+| Decode, un stream | 307,4 | 414,3 |
+| Prefill a 24k tokens | 9.453 | 14.589 |
+| 4 streams, total | 608 | 785 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: pesos de 4,48 GiB (4,07 bpw) o 5,35 GiB (6,0 bpw) en una tarjeta; KV cache de 9,22 GiB para 8 secuencias a 65.536 tokens con KV i8. En dos tarjetas: 2,77-3,20 GiB de pesos y 4,61 GiB de KV por tarjeta.
-- Memoria host: las tablas de token embedding y de embedding por capa (2,96 GiB en total) residen en memoria host fijada.
-- GPU recomendadas: Radeon AI PRO R9700 (32 GB, RDNA4); probado en una y dos tarjetas. Otras GPUs AMD con ROCm y suficiente VRAM podrian funcionar, pero no se confirma en la informacion.
-- Cabe en consumer GPU: si, en GPUs AMD RDNA4 con 32 GB; no se confirma para GPUs con menos VRAM ni para GPUs NVIDIA.
-- Opciones de despliegue: exclusivamente el motor radiance (ROCm), requiriendo los PR #401 y #537, aun no incluidos en una release; se debe compilar la imagen desde la rama del PR #537. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con 7 tokens de borrador esta pensada para reducir latencia, pero no se aportan cifras.
+- VRAM: el autor indica 1 o 2 tarjetas de 32 GB. Pesos: 4,48 GiB (4,07 bpw) o 5,35 GiB (6,0 bpw) en una tarjeta; 2,77 o 3,20 GiB por tarjeta en configuracion de 2 GPUs.
+- Cache KV: 9,22 GiB en una tarjeta o 4,61 GiB por tarjeta con dos, para 8 secuencias a 65.536 tokens con KV int8 (pool de 524.288 tokens).
+- GPU probadas: Radeon AI PRO R9700 (RDNA4) en configuracion de una y dos tarjetas. No se documenta compatibilidad con otras GPU AMD ni con NVIDIA.
+- GPU de consumo: no disponible; el modelo requiere el motor radiance sobre RDNA4 y el autor solo verifica la R9700 de 32 GB.
+- Despliegue: exclusivamente mediante radiance 2.3.0 o superior (imagen Docker `stilldeadcode/radiance:2.3.0`), con soporte de tensor parallelism (`tp: 1` o `tp: 2` con `p2p: on`) y configuracion YAML.
+- Latencia y throughput: ver tabla de benchmarks; decode de 307,4 tokens/s en un stream con una tarjeta y 414,3 con dos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Calidad (KL vs bf16) |
-|---|---|---|---|---|---|
-| Este modelo (EXL3 6,0 bpw) | no disponible | 65.536 | EXL3 `.rad` | OpenMDW 1.1 | 0,00266 |
-| keptn/nemotron-3.5-bolt-e4b-i8g | mismo base | 65.536 (heredado) | int8 | OpenMDW 1.1 | 0,00294 |
-| keptn/nemotron-3.5-bolt-e4b-a4 | mismo base | 65.536 (heredado) | 4-bit | OpenMDW 1.1 | 0,0534 |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | mismo base | 65.536 | bf16 (safetensors) | OpenMDW 1.1 | 0,00054 (referencia) |
+Comparativa dentro de la familia de cuantizaciones del mismo modelo base, segun los datos del autor:
 
-Las alternativas comparables son otras cuantizaciones del mismo modelo base. No se dispone de informacion sobre modelos de otros autores con los que comparar parametros, contexto o rendimiento.
+| Modelo | Tamano | KL media | Top token | Licencia | Formato |
+|---|---|---|---|---|---|
+| keptn/nemotron-3.5-bolt-e4b-exl3 (6,0 bpw) | 8,33 GiB | 0,00266 | 98,5 % | openmdw-1.1 | .rad (radiance) |
+| keptn/nemotron-3.5-bolt-e4b-exl3 (4,07 bpw) | 7,45 GiB | 0,0208 | 95,9 % | openmdw-1.1 | .rad (radiance) |
+| keptn/nemotron-3.5-bolt-e4b-i8g | 12,85 GiB | 0,00294 | 98,4 % | openmdw-1.1 | no disponible |
+| keptn/nemotron-3.5-bolt-e4b-a4 | 11,52 GiB | 0,0534 | 93,7 % | openmdw-1.1 | no disponible |
+| keptn/nemotron-3.5-bolt-e4b-bf16 | 17,03 GiB | 0,00054 | 99,3 % | openmdw-1.1 | no disponible |
+
+No se dispone de comparativas con modelos de otros autores de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere una version de radiance no publicada en release (PR #401 y PR #537), lo que complica el despliegue en produccion.
-- Solo funciona en el motor radiance sobre ROCm/RDNA4; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- La cuantizacion introduce degradacion medible: 0,0208 de KL media y 95,9% de coincidencia en el token top para 4,07 bpw (frente a 0,00054 y 99,3% del bf16).
-- El drafter DFlash solo opera con 7 tokens de borrador (entrenado sobre bloques de 8); desactivarlo (`num-speculative-tokens: 0`) elimina la aceleracion.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni limitaciones especificas de contexto del modelo base.
-- La licencia OpenMDW 1.1 debe revisarse para uso comercial; la model card la marca como `license: other` con nombre `openmdw-1.1`.
-- El modelo base es de NVIDIA y esta redistribuido por un tercero (keptn); conviene verificar los terminos del modelo original.
-- El contexto maximo es de 65.536 tokens; no se documenta comportamiento mas alla de esa longitud.
-- El uso de memoria host fijada (2,96 GiB) debe tenerse en cuenta en el dimensionamiento del servidor.
+- Es una cuantizacion de terceros, no el modelo oficial de NVIDIA; la calidad depende de la fidelidad al bf16 y no se han validado benchmarks de tarea completa.
+- El fichero de 4,07 bpw presenta una KL media de 0,0208, un orden de magnitud peor que el de 6,0 bpw (0,00266); para produccion se recomienda el de 6,0 bpw.
+- Requiere hardware AMD RDNA4 y el motor radiance 2.3.0 o superior; no es compatible con llama.cpp, vLLM, TGI ni Ollama segun la informacion disponible.
+- El drafter DFlash solo funciona con 7 tokens de borrador; no admite otros valores.
+- Solo 24 de las 42 capas mantienen cache KV, lo que puede afectar a tareas que dependan de recuperacion de contexto muy largo en capas concretas.
+- Idiomas soportados no documentados; no se puede garantizar calidad en castellano ni en otros idiomas distintos del ingles.
+- Riesgo de alucinacion y sesgos: no documentados en la model card; deben evaluarse antes de un despliegue en produccion.
+- Licencia openmdw-1.1: conviene revisar el fichero LICENSE del repo y la licencia del modelo base de NVIDIA antes de uso comercial.
+- El modelo base declara entradas de audio y video, pero el autor solo verifica chat, tool calls, imagen y audio en sus pruebas; el video no aparece en la lista de pruebas realizadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-exl3
+- Repositorio Hugging Face: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-exl3
 - Modelo base bf16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Modelo base DFlash: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-DFlash
-- Cuantizacion a4: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-a4
+- Modelo base con DFlash: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-DFlash
 - Cuantizacion i8g: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-i8g
-- Cuantizacion bf16 (keptn): https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-bf16
+- Cuantizacion a4: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-a4
+- Cuantizacion bf16: https://huggingface.co/keptn/nemotron-3.5-bolt-e4b-bf16
 - Motor radiance: https://codeberg.org/StillDeadcode/radiance
-- PR #401 de radiance: https://codeberg.org/StillDeadcode/radiance/pulls/401
-- PR #537 de radiance: https://codeberg.org/StillDeadcode/radiance/pulls/537
-- Guia de compilacion de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#build-the-image
-- Guia de ejecucion de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#run-it
+- Guia Docker de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#run-it

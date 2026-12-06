@@ -5,7 +5,7 @@
   "author": "ShigaGo9",
   "url": "https://huggingface.co/ShigaGo9/logi-sanji-50M",
   "created_at": "2026-11-26T20:54:00.000Z",
-  "updated_at": "2026-12-02T21:58:38.000Z",
+  "updated_at": "2026-12-05T06:13:07.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 454,
+  "downloads_30d": 471,
   "trending_score": 0,
   "parameters": 69218880,
   "parameters_human": "69.2M",

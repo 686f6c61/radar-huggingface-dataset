@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "maimnd/alpha-omni-2",
+  "slug": "maimnd-alpha-omni-2",
+  "author": "maimnd",
+  "url": "https://huggingface.co/maimnd/alpha-omni-2",
+  "created_at": "2026-12-06T08:43:10.000Z",
+  "updated_at": "2026-12-06T08:44:30.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2.5-omni",
+    "lora",
+    "multimodal",
+    "english-focused",
+    "en",
+    "base_model:Qwen/Qwen2.5-Omni-3B",
+    "base_model:adapter:Qwen/Qwen2.5-Omni-3B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 30003912,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Omni-3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

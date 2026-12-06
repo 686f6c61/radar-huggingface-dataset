@@ -2,86 +2,85 @@
 
 ## Resumen
 
-zils-lite-v1 es un modelo de lenguaje publicado en Hugging Face por el usuario SusanHill bajo licencia Apache 2.0. Se trata de un fine-tune de un modelo denominado "d3-lite", descrito por el autor como destinado a un "soup pool" (conjunto de modelos para mezcla o model soup). El repositorio contiene pesos en formato safetensors con un total de 852.985.920 parámetros (aproximadamente 853 millones), lo que lo sitúa en la categoría de modelos pequeños.
+Zils-lite-v1 es un modelo de lenguaje publicado en Hugging Face por el usuario SusanHill bajo licencia Apache 2.0. Se trata de un fine-tune de tipo "d3-lite" sobre una mezcla de modelos (soup) del pool denominado "Zils soup pool", según la escueta model card del autor. El modelo emplea la arquitectura etiquetada como `qwen3_5` en los metadatos del repositorio, con pesos en formato safetensors y código personalizado (`custom_code`), lo que implica que su carga requiere confiar en implementaciones específicas del autor.
 
-La etiqueta `qwen3_5` en los metadatos sugiere que la arquitectura base está relacionada con la familia Qwen 3.5, e incluye `custom_code`, lo que implica que la carga del modelo requiere código personalizado incluido en el repositorio y no es compatible directamente con implementaciones estándar de transformers sin confiar en módulos remotos. El repositorio ocupa 1,7 GB.
+El recuento real de parámetros a partir de los tensores safetensors es de 852.985.920 (aproximadamente 853 millones), lo que lo sitúa en la categoría de modelos pequeños, aptos para inferencia en hardware de consumo. El repositorio ocupa 3,4 GB, un tamaño coherente con pesos en precisión de 16 bits para ese número de parámetros.
 
-La información pública es muy escasa: la model card se limita a una línea descriptiva, no se declaran idiomas soportados ni pipeline, y el modelo no registra descargas ni interacciones en el momento de la consulta. Por tanto, esta ficha se limita a los datos verificables del repositorio y marca explícitamente como no disponible todo aquello que el autor no ha documentado.
+La relevancia de este modelo es limitada y debe evaluarse con cautela: cuenta con 80 descargas, ningún "like", no declara idiomas soportados, no especifica pipeline y la documentación es prácticamente inexistente (una sola frase). Es un artefacto experimental de un autor individual más que un modelo con garantías para producción. Su interés principal reside en ser un ejemplo de fine-tune ligero sobre arquitectura Qwen 3.5 y en su licencia permisiva, no en un rendimiento verificado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta `qwen3_5`, con `custom_code`; detalles no disponibles) |
-| Parámetros totales | 852.985.920 (~853 M) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_5 (según tag del repositorio; detalles no disponibles) |
+| Parametros totales | 852.985.920 (~853 M) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/otros no publicadas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se distribuye con la etiqueta de arquitectura `qwen3_5` y requiere `custom_code`, lo que indica que la definición de la arquitectura no está cubierta por las clases estándar de transformers y que el repositorio incluye módulos Python propios que deben cargarse con `trust_remote_code=True`. El número de parámetros (853 M) es coherente con un transformer decoder-only de tamaño pequeño, aunque no se especifican dimensiones de capas, número de cabezas ni vocabulario.
+La única información disponible sobre la arquitectura es el tag `qwen3_5`, que sugiere una base de la familia Qwen 3.5, presumiblemente un transformer decoder-only. El repositorio incluye la etiqueta `custom_code`, lo que indica que la carga del modelo depende de código Python propio del autor y no de una clase estándar de Transformers; esto es un factor de riesgo relevante para reproducibilidad y auditoría.
 
-No hay información publicada sobre el proceso de entrenamiento: ni volumen de tokens, ni composición del dataset, ni si hubo etapas de ajuste supervisado, RLHF o DPO. La única indicación del autor es que se trata de un fine-tune de "d3-lite" orientado a un "soup pool", es decir, un modelo pensado para participar en mezclas de pesos (model souping) junto con otros checkpoints. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento.
+Respecto al entrenamiento, la model card solo indica que es un "d3-lite fine-tune of the current soup for the Zils soup pool". No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF, DPO o cualquier otra fase de alineamiento, ni qué modelos componen la mezcla original. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable por tratarse de un modelo de lenguaje, aunque no está documentada por el autor.
-- Razonamiento, código y matemáticas: no disponible; no hay evaluación ni declaración al respecto.
+- Generación de texto autoregresiva, por herencia de la arquitectura base Qwen 3.5 (no verificada en la documentación).
+- Razonamiento y código: plausibles dado el linaje Qwen, pero sin datos publicados que lo confirmen.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; no se declaran.
-- Uso como componente de mezclas de pesos: el autor lo describe explícitamente como fine-tune para un "soup pool", por lo que su uso previsto es la combinación con otros checkpoints compatibles.
+- Capacidades multilingües: no disponibles; el autor no declara idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Mezcla de pesos (model soup): el caso de uso declarado por el autor. El checkpoint se integraría en un pipeline de promediado o fusión de pesos junto con otros modelos de la misma arquitectura base para producir un modelo combinado.
-- Experimentación en investigación: al ser un modelo de 853 M con licencia Apache 2.0, sirve como punto de partida para estudiar técnicas de fine-tuning y souping en entornos con recursos limitados.
-- Prototipado local de generación de texto: por su tamaño, puede ejecutarse en hardware de consumo, aunque la ausencia de cuantizaciones publicadas obliga a generarlas a partir de los safetensors.
-- Evaluación comparativa de fine-tunes: útil como referencia en estudios que comparen checkpoints derivados de la misma base.
-- Pruebas de integración de `custom_code`: permite validar flujos de carga con `trust_remote_code=True` en entornos controlados.
-- Docencia y formación: ejemplo práctico de publicación de un fine-tune pequeño con licencia permisiva para ejercicios de despliegue.
-
-No se recomienda su uso en producción para tareas concretas (atención al cliente, generación de código, etc.) sin una evaluación previa, dado que el autor no documenta capacidades ni resultados.
+- Prototipado rápido de asistentes conversacionales en local: con ~853 M de parámetros, el modelo puede ejecutarse en una GPU de consumo y servir como banco de pruebas para pipelines de chat antes de migrar a un modelo mayor.
+- Experimentación académica con fine-tunes sobre Qwen 3.5: útil para estudiar el efecto de mezclas (soups) y fine-tunes ligeros en modelos pequeños, siempre que se audite el `custom_code`.
+- Generación de texto de bajo coste en entornos con recursos limitados: su tamaño permite desplegarlo en una sola GPU o incluso en CPU con cuantización, aunque esta no esté documentada.
+- Filtrado y clasificación de texto en pipelines internos: tareas de etiquetado o resumen corto donde la latencia importa más que la calidad puntera.
+- Evaluación comparativa de metodologías de "model soup": sirve como caso de estudio reproducible (con reservas) para investigar técnicas de fusión de pesos.
+- Base para fine-tunes posteriores de dominio específico: al ser pequeño y Apache 2.0, puede ajustarse con LoRA en hardware modesto para tareas concretas, previa validación de su calidad base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 853 M parámetros, en FP16 se requieren aproximadamente 1,7 GB solo para los pesos; en FP32, unos 3,4 GB; en cuantización de 8 bits, alrededor de 0,9 GB, y en 4 bits, unos 0,5 GB (estimaciones teóricas, no verificadas para este modelo).
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para FP16 con margen para el contexto; una RTX 3060, RTX 4060 o superior es suficiente.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de GPU consumer modernas, dada la baja huella de parámetros.
-- Opciones de despliegue: al requerir `custom_code`, la carga estándar con vLLM, llama.cpp u Ollama no está garantizada; sería necesario convertir los pesos y verificar la compatibilidad de la arquitectura. La vía más directa es transformers con `trust_remote_code=True`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en fp16: en torno a 1,7 GB solo para pesos (853 M × 2 bytes), más overhead de activaciones y KV cache; presupuesto realista de 3-4 GB.
+- VRAM estimada en cuantización de 8 bits: ~0,9 GB de pesos; en 4 bits: ~0,5 GB (cuantizaciones no publicadas por el autor; habría que generarlas).
+- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060 12 GB, RTX 4060 Ti, RTX 4090 ofrecen margen sobrado. En el ámbito profesional, A100 o H100 son innecesarias para este tamaño.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con 4 GB o más de VRAM; también es viable en CPU.
+- Opciones de despliegue: al requerir `custom_code`, la vía natural es `transformers` con `trust_remote_code=True`; llama.cpp/Ollama/vLLM solo serían aplicables si se generan conversiones GGUF o se valida compatibilidad, algo no documentado.
+- Latencia y throughput: no disponibles; por tamaño, se espera throughput alto en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| zils-lite-v1 | ~853 M | no disponible | Apache 2.0 | Hugging Face, requiere `custom_code` |
-| Qwen2.5-0.5B | ~494 M | 32 768 tokens | Apache 2.0 | Hugging Face, transformers estándar |
-| Qwen2.5-1.5B | ~1,54 B | 32 768 tokens | Apache 2.0 | Hugging Face, transformers estándar |
-| SmolLM2-1.7B | ~1,7 B | 8 192 tokens | Apache 2.0 | Hugging Face, transformers estándar |
+| Zils-lite-v1 | ~853 M | no disponible | Apache 2.0 | Hugging Face, 80 descargas |
+| Qwen2.5-0.5B | ~494 M | 32 768 tokens (versión base) | Apache 2.0 | Ampliamente disponible y documentado |
+| Qwen2.5-1.5B | ~1,5 B | 32 768 tokens (versión base) | Apache 2.0 | Ampliamente disponible y documentado |
+| SmolLM2-1.7B | ~1,7 B | 8 192 tokens | Apache 2.0 | Hugging Face, muy documentado |
 
-La comparación se ofrece a título orientativo por rango de tamaño; no hay datos de rendimiento de zils-lite-v1 que permitan contrastar calidad. La diferencia principal frente a las alternativas es la dependencia de `custom_code` y la ausencia de documentación.
+La comparación con alternativas consolidadas deja a Zils-lite-v1 en desventaja por falta de documentación, benchmarks y ecosistema (sin GGUF, sin integración en frameworks estándar). Su única ventaja relativa es la licencia permisiva, compartida con casi todos sus competidores.
 
 ## Limitaciones y advertencias
 
-- Documentación mínima: la model card no describe entrenamiento, datos, idiomas ni evaluación, lo que impide valorar su calidad de forma objetiva.
-- Sesgos conocidos: no disponibles; al no documentarse los datos de entrenamiento, no puede evaluarse el sesgo.
-- Riesgo de alucinación: no evaluado; en modelos pequeños sin ajuste documentado el riesgo suele ser elevado, pero no hay datos específicos.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificación, pero el modelo incorpora `custom_code`; conviene auditar ese código antes de desplegarlo y tener en cuenta que cargarlo con `trust_remote_code=True` ejecuta código del autor.
-- Producción: sin benchmarks ni pruebas publicadas, no es recomendable para sistemas en producción sin una evaluación propia previa.
-- Procedencia: el autor no tiene descargas ni interacciones registradas en el momento de la consulta; conviene verificar la integridad de los pesos y la compatibilidad de la arquitectura antes de integrarlo.
+- Documentación mínima: la model card es una sola frase; no hay información sobre datos, entrenamiento ni evaluación.
+- `custom_code`: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código no auditado; riesgo de seguridad y de reproducibilidad.
+- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de género, raza, idioma o ideológicos.
+- Riesgo de alucinación: alto en modelos pequeños sin alineamiento documentado; no hay evidencia de RLHF o DPO.
+- Idiomas y contexto no declarados: no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre la calidad y legalidad del modelo y del código personalizado asociado.
+- Madurez: 80 descargas y 0 likes indican un artefacto experimental sin validación comunitaria; no recomendable para producción sin evaluación propia exhaustiva.
+- Fechas de creación y actualización en 2026: conviene verificar la vigencia y posibles actualizaciones del repositorio antes de adoptarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SusanHill/zils-lite-v1
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/SusanHill/zils-lite-v1
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

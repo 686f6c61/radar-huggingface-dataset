@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Drive: Sign-in",
-      "url": "https://drive.google.com/",
-      "snippet": "Access Google Drive with a Google account (for personal use) or Google Workspace account (for business use)."
-    },
-    {
-      "title": "Google Drive : connexion",
-      "url": "https://drive.google.com/drive/my-drive?hl=fr",
-      "snippet": "Accédez à Google Drive avec un compte Google (à usage personnel) ou un compte Google Workspace (à usage professionnel)."
-    },
-    {
-      "title": "Google ドライブ: ログイン - Google Drive",
-      "url": "https://drive.google.com/drive/my-drive?hl=ja",
-      "snippet": "Google ドライブには、Google アカウント（個人ユーザー向け）または Google Workspace アカウント（ビジネス ユーザー向け） …"
-    },
-    {
-      "title": "Google Диск: вход в систему - Google Drive",
-      "url": "https://drive.google.com/drive/?hl=ru",
-      "snippet": "Используйте Google Диск в аккаунте Google (для личных целей) или в аккаунте Google Workspace (для бизнеса)."
-    },
-    {
-      "title": "Disk Google: přihlášení - Google Drive",
-      "url": "https://drive.google.com/drive/my-drive?hl=cs",
-      "snippet": "Použijte Disk Google s účtem Google (pro osobní účely) nebo s účtem Google Workspace (pro firemní účely)."
-    }
-  ]
+  "sources": []
 }

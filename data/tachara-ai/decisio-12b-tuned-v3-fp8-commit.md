@@ -2,111 +2,95 @@
 
 ## Resumen
 
-Decisio-12b-tuned-v3-fp8-commit es un ajuste fino de google/gemma-4-12B-it publicado por Tachara AI Lab, orientado a un uso muy concreto: responder preguntas cerradas sobre un texto (si/no, elección entre opciones y puntuación en una escala definida) devolviendo una probabilidad calibrada para cada opción en un único forward pass por pregunta. No es un modelo conversacional generalista, sino el motor de decisión del servidor open source decisio, que aplica la plantilla de prompt, el readout y las temperaturas por tipo de pregunta definidas en `decision_config.json`.
+Decisio-12b-tuned-v3-fp8-commit es un modelo de decisión derivado de google/gemma-4-12B-it mediante un adaptador LoRA fusionado en los pesos y posteriormente cuantizado a FP8. Lo desarrolla tachara-ai y está pensado para un uso muy concreto: responder preguntas cerradas sobre un texto (sí/no, elección entre opciones, puntuación en una escala definida por el usuario) devolviendo una probabilidad para cada opción en un único forward pass, sin generar texto que haya que parsear. Es el motor del servidor open source decisio.
 
-El modelo parte de Gemma 4 12B instruct (11.959.730.224 parámetros reales según safetensors) y se ha entrenado mediante un adaptador LoRA de rango 32 y alpha 64 durante una época sobre 463.859 preguntas, fusionado después en float32 con redondeo estocástico sembrado a bf16. Esta revisión concreta distribuye los pesos en FP8 (unos 12 GB de repositorio, 13,1 GB totales) mediante compressed-tensors, con una pérdida mínima de fidelidad frente a bf16: mismo resultado en el 97,0 % de 1.000 preguntas fijas de validación y un cambio medio de probabilidad de 0,015.
+El modelo resuelve un problema clásico de los pipelines con LLM: extraer decisiones estructuradas y calibradas de un texto libre sin depender de la generación autoregresiva ni del parseo de JSON. Al emitir directamente una distribución de probabilidad sobre las opciones, permite fijar umbrales y automatizar acciones con una noción explícita de confianza. Según la model card, supera al modelo base en 11,1 puntos de precisión sobre 5.000 preguntas reservadas (78,8 % frente a 67,7 %) y mantiene el rendimiento fuera de la distribución de entrenamiento (83,9 % frente a 83,2 % del base).
 
-Su relevancia es práctica: frente al Gemma 4 12B base y frente a la iteración anterior de Decisio, mejora de forma medible en la tarea para la que fue entrenado (78,8 % global frente a 67,7 % y 71,6 %), incluye una regla de commit para respuestas si/no y un bloque de calculadora que eleva la precisión en preguntas aritméticas y temporales. La licencia es Apache 2.0, heredada del modelo base.
+La arquitectura subyacente es la de Gemma 4 12B (transformer, aproximadamente 11.960 millones de parámetros), con una ventana de contexto no especificada en la información disponible. Esta variante FP8 ocupa unos 12 GB y está pensada para servirse con vLLM sobre una GPU NVIDIA; existen también versiones bf16 (22 GB) y MLX de 8 y 6 bits (12 y 9 GB). La licencia es Apache 2.0.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4), ajuste fino con LoRA fusionado; cuantización FP8 con compressed-tensors |
-| Parámetros totales | 11.959.730.224 |
+| Arquitectura | Transformer (derivada de google/gemma-4-12B-it) con adaptador LoRA fusionado |
+| Parámetros totales | 11.959.730.224 (≈12B) |
 | Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | FP8 (esta revisión); pesos bf16 disponibles en otras revisiones del proyecto |
+| Tipos de cuantización | FP8 (esta variante); el proyecto ofrece además bf16, MLX 8-bit y MLX 6-bit |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8, compressed-tensors) |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre google/gemma-4-12B-it en la revisión `707f0a3b8a3c7ad586ed01e27eafbad8a27dd0f7`. Sobre esa base se entrenó un adaptador LoRA de rango 32 y alpha 64 durante una época con 463.859 preguntas del dominio de decisión; después se fusionó en float32 con redondeo estocástico sembrado a bf16 y el resultado se cuantizó una sola vez a FP8 mediante decisio. El fichero `SHA256SUMS` permite verificar la integridad de cada peso.
+El modelo parte de google/gemma-4-12B-it, un transformer de aproximadamente 12.000 millones de parámetros, y se ajusta con un adaptador LoRA que se fusiona en los pesos finales. Sobre esa base se aplica una cuantización FP8 mediante compressed-tensors, lo que reduce el repositorio a 13,1 GB y permite servirlo en una sola GPU NVIDIA con vLLM. No se detalla en la información disponible la composición del dataset de ajuste, el número de tokens utilizados ni si hubo fases de RLHF o DPO.
 
-La innovación no está en la arquitectura del transformer, sino en el pipeline de inferencia: el modelo no genera texto libre, sino que produce una probabilidad por opción en un único forward pass, con una plantilla de prompt y un readout fijos definidos en `decision_config.json`. Ese fichero también fija las temperaturas por tipo de pregunta (1,08 para elección, 1,43 para sí/no y 1,10 para puntuación), ajustadas por mínima log-loss sobre la mitad de un split de validación, y el ajuste de calculadora `calc-v1`. La regla de commit para sí/no recoloca cualquier probabilidad estrictamente entre 0,20 y 0,80 a 0,80 o 0,20 sin cambiar la respuesta, solo la confianza declarada.
+La innovación principal no está en la arquitectura sino en el objetivo de entrenamiento y en el modo de inferencia: en lugar de generar texto, el modelo lee el estado y las preguntas tipadas y produce, en un solo forward pass, una probabilidad para cada opción. El proyecto incluye además una calculadora externa que resuelve valores exactos de líneas de factura, nómina, fechas y horas y los inyecta delante del modelo (requiere decisio 0.51.1 o superior). La model card indica que las temperaturas incluidas en el repositorio están calibradas para que las probabilidades declaradas coincidan con la frecuencia real de acierto.
 
 ## Capacidades
 
-- Respuesta a preguntas cerradas sobre un texto: sí/no, elección única entre opciones y puntuación en una escala definida por el usuario.
-- Salida de probabilidades calibradas por opción en un único forward pass por pregunta.
-- Regla de commit para sí/no que evita confianzas en la zona incierta (0,20-0,80).
-- Bloque de calculadora (`calc-v1`) para preguntas con fechas, horas y aritmética que incluyan un bloque numérico.
-- Robustez frente a variaciones de redacción y orden de opciones: 81,2 % en 1.050 preguntas de sondeo, frente a 71,5 % del base y 75,6 % de la iteración anterior.
-- Mantiene capacidades generales de lectura del base: 73,4 % en 1.028 preguntas generales de lectura (base 70,5 %) y 83,9 % en 1.178 preguntas fuera de la distribución de entrenamiento (base 83,2 %).
-- No soporta visión: las imágenes no forman parte del entrenamiento de este modelo.
-- Tool calling, function calling, agentes y modo thinking: no disponibles en la información proporcionada.
+- Respuesta a preguntas de tipo sí/no con probabilidad de "sí" (`noul`).
+- Elección entre hasta 255 opciones con distribución de probabilidad completa y nivel de confianza.
+- Puntuación en una escala definida por el usuario, devolviendo el nivel esperado y su distribución.
+- Varias preguntas por petición en una sola llamada.
+- Procesamiento de imágenes a través del modelo base (lectura de imagen propia de Gemma 4 12B), con el placeholder de la imagen en el estado; el ajuste se hizo sobre texto.
+- Integración con la calculadora de decisio para valores exactos de facturas, nóminas y fechas.
+- No genera texto: la salida es siempre estructurada (probabilidades), lo que elimina el parseo de respuestas.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Moderación y clasificación de contenido: dado un texto y una pregunta cerrada del tipo "¿este comentario contiene una amenaza?", el modelo devuelve una probabilidad calibrada que puede usarse directamente como umbral en un pipeline de moderación, sin necesidad de parsear texto generado.
-- Enrutamiento de tickets de soporte: con preguntas de elección entre categorías predefinidas, el modelo asigna una probabilidad a cada categoría en un solo forward pass, lo que permite priorizar o derivar tickets según la confianza.
-- Encuestas y formularios semiestructurados: a partir de respuestas en texto libre, el modelo puntúa en escalas definidas (por ejemplo, satisfacción de 1 a 5) con probabilidades calibradas, útiles para agregación estadística.
-- Verificación de hechos acotada: preguntas sí/no sobre si un texto afirma una proposición concreta, con la regla de commit que evita respuestas ambiguas y facilita la revisión humana en los casos límite.
-- Extracción de datos temporales y aritméticos: con el bloque de calculadora activo, preguntas sobre fechas, plazos y cálculos sencillos pasan de en torno al 57-60 % a cerca del 83 % de precisión en 874 preguntas, adecuado para triaje documental.
-- Evaluación de elegibilidad en procesos reglados: preguntas cerradas sobre criterios (requisitos, exclusiones) con probabilidad por opción, integrable en flujos que exigen trazabilidad de la confianza declarada.
-- Análisis de sentimiento y opinión acotada: elección entre opciones discretas o puntuación en escala, con calibración a las temperaturas incluidas para que las probabilidades sean comparables entre lotes.
+- Triaje de tickets de soporte: enviar el texto del ticket con preguntas de tipo sí/no (¿requiere respuesta en una hora?), elección (equipo responsable) y escala (severidad). El ejemplo de la model card muestra este flujo con probabilidades por opción y permite enrutar automáticamente según umbrales.
+- Moderación de contenido: clasificar textos de usuario como apto, revisable o bloqueado con una probabilidad asociada, lo que permite fijar políticas de corte distintas según el riesgo tolerado.
+- Enrutamiento en atención al cliente: decidir si una consulta va a facturación, acceso o soporte técnico usando la distribución de probabilidad en lugar de una etiqueta única, con fallback a humano cuando la confianza es baja.
+- Verificación de facturas y nóminas: combinar la calculadora de decisio (valores exactos de líneas, fechas y totales) con preguntas cerradas del modelo para validar si un documento cuadra o presenta discrepancias.
+- Análisis de encuestas y formularios abiertos: convertir respuestas de texto libre en variables cerradas (satisfacción en escala, intención de compra sí/no) con probabilidades calibradas para el análisis estadístico.
+- Clasificación documental en pipelines de ingestión: etiquetar documentos por tipo y urgencia en un solo forward pass, con latencia mediana de unos 45 ms por petición en una RTX PRO 6000, adecuada para procesamiento por lotes de alto volumen.
+- Control de calidad y auditoría: usar la calibración del modelo para detectar casos donde la probabilidad no es concluyente y derivarlos a revisión manual.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre preguntas de validación de su propia distribución de entrenamiento (no son benchmarks independientes), en bf16 y medidas a través de decisio con el modo batch-invariant desactivado:
+| Métrica | Gemma 4 12B base | Decisio 12B anterior | Decisio v3 |
+|---|---|---|---|
+| Precisión en 5.000 preguntas reservadas | 67,7 % | 71,6 % | 78,8 % |
+| Precisión en 1.178 preguntas fuera de distribución | 83,2 % | No disponible | 83,9 % |
 
-| Conjunto | Gemma 4 12B base | Decisio tuned 12B anterior | Decisio v3 |
-|---|---:|---:|---:|
-| Todas las preguntas (5.000) | 67,7 % | 71,6 % | 78,8 % |
-| Elección (2.792) | 68,9 % | 71,7 % | 79,8 % |
-| Sí/no (1.220) | 83,0 % | 84,7 % | 89,8 % |
-| Puntuación (988) | 45,1 % | 55,2 % | 62,2 % |
-| Sondeo de redacción/orden (1.050) | 71,5 % | 75,6 % | 81,2 % |
-| Fuera de distribución (1.178) | 83,2 % | — | 83,9 % |
-| Lectura general (1.028) | 70,5 % | — | 73,4 % |
-
-Otras métricas declaradas:
-
-| Métrica | Valor |
-|---|---|
-| Ganancia frente a Decisio tuned anterior (5.000 preguntas) | +7,2 puntos (extremo inferior del intervalo del 90 %: +6,2) |
-| Regla de commit en sí/no (1.220 preguntas) | 89,8 % con y sin regla; log loss 0,232 → 0,253; 19,3 % de respuestas en la banda 0,20-0,80 |
-| Brier score con temperaturas por tipo | 0,234 |
-| Brier score con temperatura única de 3,592 | 0,316 |
-| Calculadora activada (874 preguntas con bloque numérico) | ~57-60 % → ~83 % |
-| Fidelidad FP8 frente a bf16 (1.000 preguntas fijas) | Mismo resultado top en 97,0 %; cambio medio de probabilidad 0,015 (máximo 0,114) |
+La model card indica mejoras en todos los tipos de pregunta y una curva de fiabilidad próxima a la diagonal (cuando el modelo declara 80 %, acierta en torno al 80 % con las temperaturas del repositorio). La latencia medida con decisio en una RTX PRO 6000 es de 45 ms de mediana y 94 ms en el percentil 95, con peticiones de una en una. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: en torno a 12-13 GB solo para pesos, más overhead de activaciones y caché KV; con contexto corto, un presupuesto de 16-20 GB es razonable, aunque el dato exacto no está publicado.
-- GPU recomendadas: A100, H100 o L40S para despliegue en producción con vLLM; también válidas GPUs con al menos 24 GB de VRAM.
-- GPUs de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB) en FP8; en tarjetas de 16 GB el margen depende de la longitud de contexto y del backend.
-- Despliegue: el método soportado es el servidor de decisio con su extra de vLLM (`uv run python -m decisio.serve.vllm_engine --base tachara-ai/Decisio-12b-tuned-v3-fp8-commit`), con decisio 0.50.1 o superior (probado con 0.50.2 y vLLM 0.31.0). El servidor rechaza arrancar si `decision_config.json` no coincide con el perfil del base instalado. Otros backends (llama.cpp, Ollama, TGI) no están documentados para este formato FP8 con compressed-tensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 12 GB para esta variante FP8; 22 GB para la bf16; 12 GB para MLX 8-bit y 9 GB para MLX 6-bit.
+- GPU recomendadas: NVIDIA con soporte de FP8 para vLLM (la model card cita una RTX PRO 6000); A100 y H100 son adecuadas por memoria y capacidades de cómputo, aunque no se confirman explícitamente.
+- Cabe en GPU de consumo con al menos 12-16 GB de VRAM para la variante FP8, y en Apple silicon mediante MLX.
+- Opciones de despliegue: vLLM a través del servidor decisio (`python -m decisio.serve.vllm_engine`), MLX en Mac y Ollama.
+- Latencia: mediana de 45 ms y percentil 95 de 94 ms por petición en RTX PRO 6000, una petición a la vez. Throughput con concurrencia: no disponible.
+- Requiere decisio 0.51.1 o superior y Python 3.12 en Linux para la ruta vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Decisio-12b-tuned-v3-fp8-commit | 11,96 B | No disponible | Decisión cerrada con probabilidades calibradas | Apache 2.0 | Hugging Face (FP8) |
-| google/gemma-4-12B-it (base) | ~12 B | No disponible | Instrucción general, generación de texto | Apache 2.0 | Hugging Face |
-| Decisio tuned 12B (iteración anterior) | ~12 B | No disponible | Decisión cerrada con probabilidades | Apache 2.0 | Hugging Face (revisiones previas del proyecto) |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Decisio-12b-tuned-v3-fp8-commit | ≈12B | No disponible | Decisión con probabilidades calibradas | Apache 2.0 | Hugging Face (8 variantes) |
+| google/gemma-4-12B-it | ≈12B | No disponible | LLM generativo generalista | Términos de Gemma | Hugging Face |
+| Decisio 12B tuned anterior | ≈12B | No disponible | Decisión con probabilidades | Apache 2.0 | Hugging Face |
 
-La comparación relevante es interna al proyecto: frente al base, Decisio v3 gana 11,1 puntos en el conjunto global de 5.000 preguntas y 17,1 puntos en preguntas de puntuación, a costa de especializarse en un formato de salida muy concreto. Frente a la iteración anterior, la mejora es de 7,2 puntos. Modelos comparables de otros autores para esta tarea específica de clasificación con probabilidades calibradas: no disponible.
+La comparación directa con modelos de decisión de otros fabricantes no está disponible en la información proporcionada. Frente a un LLM generativo del mismo tamaño, la diferencia clave es que Decisio no genera texto y devuelve distribuciones directamente utilizables, con una precisión declarada superior a su base en la tarea específica.
 
 ## Limitaciones y advertencias
 
-- Las cifras de rendimiento proceden de preguntas de validación de la propia distribución de entrenamiento, no de un benchmark independiente; no deben extrapolarse a dominios arbitrarios.
-- La calibración solo se sostiene a las temperaturas incluidas (elección 1,08; sí/no 1,43; puntuación 1,10) y cuando el modelo se sirve mediante decisio; otros servidores que no apliquen temperatura producen probabilidades más planas o más afiladas de lo declarado.
-- Requiere decisio 0.50.1 o superior; versiones anteriores sirven el modelo sin el bloque de calculadora.
-- No procesa imágenes: la visión queda fuera del entrenamiento de este modelo.
-- La regla de commit no cambia la respuesta, solo la confianza declarada; puede ocultar incertidumbre real en el rango 0,20-0,80 y no debe interpretarse como una mejora de precisión.
-- Idiomas soportados no documentados: el comportamiento multilingüe depende del base y no está evaluado en esta ficha.
-- Riesgo de alucinación y sesgos: no documentados por el autor; al tratarse de un ajuste sobre Gemma 4, hereda los sesgos del modelo base, que no se detallan.
-- La cuantización FP8 introduce desviaciones pequeñas pero medibles (cambio medio de probabilidad 0,015, máximo 0,114 en 1.000 preguntas); para aplicaciones sensibles a la calibración exacta, conviene validar con los pesos bf16.
-- Las revisiones posteriores del repositorio pueden modificar `decision_config.json` sin cambiar los pesos; se recomienda fijar un commit con `@<commit>` y verificar con `SHA256SUMS`.
-- Licencia Apache 2.0, que permite uso comercial; el fichero `NOTICE` nombra el repositorio y la revisión del base y debe conservarse.
+- El ajuste se realizó sobre texto: la lectura de imágenes proviene del modelo base y en peticiones con imágenes no se ejecutan la calculadora, las tareas ni el modo thinking.
+- No se especifican los idiomas soportados; la model card está en inglés y no hay datos de rendimiento multilingüe.
+- La longitud de contexto no está documentada, lo que dificulta planificar entradas largas.
+- Las probabilidades están calibradas para las temperaturas que incluye el repositorio; alterarlas puede degradar la fiabilidad declarada.
+- Riesgo de alucinación no evaluado en la información disponible; al no generar texto, el riesgo se traslada a clasificaciones erróneas con confianza alta.
+- Sesgos conocidos: no documentados; al heredar de Gemma 4 12B, pueden persistir sesgos del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base Gemma por si imponen condiciones adicionales.
+- Requiere decisio 0.51.1 o superior y una GPU NVIDIA con vLLM para la ruta principal; el soporte de imágenes y la calculadora tienen limitaciones documentadas en el repositorio de decisio.
+- El número de descargas (90) y la ausencia de likes sugieren un modelo reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tachara-ai/Decisio-12b-tuned-v3-fp8-commit
-- Organización del autor: https://huggingface.co/tachara-ai
-- Repositorio de decisio: https://github.com/aminry/decisio
+- Repositorio decisio: https://github.com/aminry/decisio
+- Otras variantes de Decisio v3: https://huggingface.co/tachara-ai
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it

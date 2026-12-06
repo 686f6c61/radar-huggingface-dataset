@@ -2,84 +2,91 @@
 
 ## Resumen
 
-Cal-BERT-SL1000 es un modelo de etiquetado de secuencias basado en BERT, desarrollado por el grupo AAU-NLP de la Universidad de Aalborg, que se especializa en la extracción de indicadores clave de rendimiento financiero (KPIs) de los informes trimestrales y anuales presentados ante la SEC (formularios 10-K y 10-Q). El modelo se ha ajustado sobre el conjunto de datos HiFi-KPI, un corpus a gran escala de 1,65 millones de párrafos con 198 000 etiquetas únicas organizadas jerárquicamente y vinculadas a las taxonomías iXBRL.
+Cal-BERT-SL1000 es un modelo de etiquetado de secuencias (token classification) basado en BERT, desarrollado por el grupo AAU-NLP (Universidad de Aalborg) y afinado sobre el conjunto de datos HiFi-KPI. Su tarea es extraer indicadores clave de rendimiento (KPI) financieros a partir de informes de resultados presentados ante la SEC (formularios 10-K y 10-Q), apoyándose en la taxonomía de cálculo de iXBRL. El modelo identifica entidades situadas un nivel por encima en la jerarquía de cálculo (n=1), como `revenueAbstract`, `earnings` o ratios financieros.
 
-La relevancia de este modelo radica en que aborda un problema concreto del análisis financiero automatizado: la falta de transferibilidad de las etiquetas KPI entre distintas empresas debido a la complejidad y granularidad de la taxonomía iXBRL. Cal-BERT-SL1000 identifica entidades que se encuentran un nivel por encima en la taxonomía de cálculo (n=1), como `revenueAbstract`, `earnings` o ratios financieros, mediante clasificación de tokens. Está basado en `bert-base-uncased`, tiene 109,66 millones de parámetros y una ventana de contexto de 512 tokens.
+El modelo parte de `google-bert/bert-base-uncased` y se entrena con las 1.000 etiquetas más frecuentes del dataset HiFi-KPI. Con 109,6 millones de parámetros y un tamaño de repositorio de 0,4 GB, es un modelo compacto orientado a extracción estructurada de información financiera, no a generación de texto libre.
+
+Su relevancia radica en que aborda un problema real: la taxonomía iXBRL es muy fina y compleja, lo que limita la transferibilidad de los KPI etiquetados entre empresas. Cal-BERT-SL1000 ofrece una vía basada en codificadores para normalizar y extraer estos indicadores de forma automática, complementando a los LLM, que según el paper obtienen resultados notablemente inferiores en extracción estructurada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT-base (Transformer encoder, 12 capas, 768 dimensiones ocultas) |
-| Parametros totales | 109 661 417 |
-| Parametros activos | no aplicable (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
+| Arquitectura | Transformer encoder (BERT-base) |
+| Parametros totales | 109.661.417 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (BERT-base, típicamente 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; admite cuantización estándar de transformers) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Cal-BERT-SL1000 es un modelo Transformer encoder basado en la arquitectura BERT-base, con 12 capas, 12 cabezales de atencion y 768 dimensiones de embedding. Sobre esta base, se anade una cabeza de clasificacion de tokens (token classification) que asigna a cada token una de las 1000 etiquetas mas frecuentes de la taxonomia de calculo HiFi-KPI, concretamente las de nivel n=1.
+Cal-BERT-SL1000 es un modelo BERT-base (`bert-base-uncased`) adaptado a token classification mediante una cabeza de etiquetado de secuencias. Se afina sobre el dataset HiFi-KPI, un corpus a gran escala de 1,65 millones de párrafos y 198.000 etiquetas únicas organizadas jerárquicamente y vinculadas a taxonomías iXBRL. En concreto, este checkpoint se entrena con las 1.000 etiquetas más frecuentes con n=1 en la taxonomía de cálculo.
 
-El modelo se ajusto (fine-tuning) sobre el conjunto de datos HiFi-KPI, que contiene 1,65 millones de parrafos y 198 000 etiquetas unicas organizadas jerarquicamente, extraidas de los informes iXBRL de la SEC. El ajuste se realizo sobre las 1000 etiquetas mas frecuentes del dataset, lo que reduce la complejidad del espacio de etiquetas manteniendo la cobertura de los conceptos financieros mas comunes. El modelo fue presentado en el articulo "HiFi-KPI: A Dataset for Hierarchical KPI Extraction from Earnings Filings" (LREC 2026), que tambien publica el conjunto de datos y el codigo de entrenamiento.
+El modelo se presenta en el artículo "HiFi-KPI: A Dataset for Hierarchical KPI Extraction from Earnings Filings" (Aavang et al.). El paper describe tres tareas evaluadas sobre el dataset: clasificación de KPI, extracción de KPI y extracción estructurada de KPI. Los baselines sobre HiFi-KPI-Lite (subconjunto curado de 2.500 instancias) muestran que los modelos basados en encoder superan 0,906 de macro-F1 en clasificación, mientras que los LLM alcanzan 0,440 de F1 en extracción estructurada. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición completa del dataset ni si hubo RLHF o DPO (no aplicable en un modelo de etiquetado).
 
 ## Capacidades
 
-- Extraccion de KPIs financieros mediante clasificacion de tokens (token classification) en documentos iXBRL.
-- Identificacion de entidades financieras de nivel n=1 en la taxonomia de calculo, como `revenueAbstract`, `earnings` y ratios financieros.
-- Reconocimiento de entidades nombradas (NER) especializado en el dominio financiero de informes SEC.
-- Parseo de documentos financieros estructurados (10-K y 10-Q) con reconocimiento de conceptos contables.
-- Comprension de la taxonomia iXBRL de calculo y su jerarquia, lo que permite extraer conceptos de forma estandarizada.
-- Soporte exclusivo del idioma ingles, dado que los informes SEC estan redactados en este idioma.
+- Etiquetado de secuencias (token classification) para reconocimiento de entidades financieras.
+- Extracción de KPI financieros de informes SEC 10-K y 10-Q.
+- Identificación de entidades de la taxonomía de cálculo iXBRL de nivel n=1 (`revenueAbstract`, `earnings`, ratios financieros).
+- Análisis y parseo de documentos financieros estructurados.
+- Extracción de información financiera (financial-information-extraction).
+- Soporte monolingüe en inglés.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo discriminativo, no generativo).
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Extraccion automatizada de KPIs para analisis financiero: el modelo puede procesar informes 10-K y 10-Q de forma automatica, extrayendo conceptos como ingresos, beneficios y ratios, lo que permite construir bases de datos financieras estructuradas sin intervencion manual.
-- Normalizacion de datos financieros entre empresas: gracias a la taxonomia jerarquica, el modelo mapea conceptos contables que pueden tener nombres distintos en diferentes empresas hacia etiquetas estandarizadas, facilitando comparativas entre companias.
-- Monitorizacion de carteras de inversion: un sistema puede alimentarse con los informes trimestrales de las empresas de una cartera y extraer automaticamente los KPIs relevantes para detectar cambios en la salud financiera.
-- Automatizacion de procesos de compliance regulatorio: entidades financieras que necesitan verificar la coherencia de sus informes iXBRL pueden usar el modelo para comprobar que los conceptos declarados coinciden con la taxonomia de calculo esperada.
-- Construccion de pipelines de RAG financiero: el modelo puede servir como componente de extraccion de entidades en un sistema de recuperacion aumentada por generacion, indexando documentos financieros por sus KPIs en lugar de solo por texto libre.
-- Investigacion academica en NLP financiera: el modelo sirve como punto de partida o baseline para experimentos de extraccion de informacion estructurada en el dominio financiero, especialmente para evaluar tecnicas de clasificacion jerarquica de etiquetas.
+- Extracción automatizada de KPI en pipelines de análisis financiero: el modelo procesa párrafos de informes 10-K y 10-Q y devuelve etiquetas de entidades KPI, lo que permite alimentar bases de datos financieras sin intervención manual.
+- Normalización de datos iXBRL entre empresas: al identificar entidades de la taxonomía de cálculo, facilita la comparación de indicadores entre compañías con etiquetados heterogéneos.
+- Enriquecimiento de plataformas de datos financieros: integrado como paso de preprocesamiento, etiqueta los párrafos extraídos de filings para su indexación y búsqueda semántica.
+- Detección de ratios y métricas clave en informes trimestrales: útil para equipos de análisis que necesitan localizar rápidamente `earnings`, `revenueAbstract` u otros KPI en documentos extensos.
+- Automatización de procesos de compliance y reporting: el etiquetado de KPI ayuda a verificar que los informes contienen las métricas exigidas por los reguladores.
+- Investigación en NLP financiero: sirve como baseline de referencia para comparar enfoques de extracción estructurada frente a LLM, dado su rendimiento superior en clasificación (macro-F1 > 0,906).
+- Preprocesamiento para modelos generativos: los KPI extraídos pueden servir como contexto estructurado que alimente a un LLM en tareas posteriores de resumen o respuesta a preguntas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks especificos para Cal-BERT-SL1000 en la informacion disponible. El articulo asociado (HiFi-KPI) reporta que los modelos basados en encoder alcanzan mas de 0,906 de macro-F1 en la tarea de clasificacion de KPIs sobre el subconjunto HiFi-KPI-Lite, pero no se desglosa el rendimiento individual de este modelo concreto. Tampoco se proporcionan comparativas con otros sistemas de extraccion de KPIs.
+No se han publicado resultados de benchmarks específicos de Cal-BERT-SL1000 en la información disponible. El paper asociado reporta que los modelos basados en encoder superan 0,906 de macro-F1 en clasificación sobre HiFi-KPI-Lite y que los LLM alcanzan 0,440 de F1 en extracción estructurada, pero no se desglosan métricas concretas de este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 (el modelo pesa 0,4 GB en safetensors), por lo que es viable en practicamente cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluyendo GPUs de consumo como GTX 1650, RTX 3060 o superiores. Tambien es ejecutable en CPU sin problemas de latencia significativos para documentos de longitud moderada.
-- Inferencia en CPU: viable para procesamiento por lotes o en tiempo real con latencias de decenas de milisegundos por documento.
-- Opciones de despliegue: compatible con Hugging Face Transformers, ONNX Runtime, y cualquier framework que soporte modelos BERT estandar. Puede desplegarse en servicios como Hugging Face Inference Endpoints, AWS SageMaker o en local con FastAPI.
-- Throughput estimado: no disponible, pero al ser un modelo BERT-base, el throughput es alto incluso en hardware modesto.
+- VRAM estimada para inferencia: aproximadamente 0,4-1 GB en fp32 (109,6 M de parámetros); menos de 0,5 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en tarjetas con 2 GB o más de VRAM (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.), e incluso en CPU para lotes pequeños.
+- Opciones de despliegue: transformers (PyTorch), vLLM no aplica (no es generativo), ONNX Runtime, TGI no aplica; puede servirse con FastAPI o TorchServe. Compatible con endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser un encoder pequeño, se espera latencia baja en GPU y throughput alto en lotes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
-|---|---|---|---|---|
-| Cal-BERT-SL1000 | 109,66 M | 512 | Extraccion de KPIs financieros de informes SEC | no disponible |
-| bert-base-uncased | 109,48 M | 512 | Modelo generalista de lenguaje | Apache 2.0 |
-| FinBERT (ProsusAI) | 109,48 M | 512 | Analisis de sentimiento financiero | Apache 2.0 |
-| Cal-FLANG-BERT-SL1000 | ~110 M | 512 | Misma tarea que Cal-BERT pero con base FLANG-BERT | no disponible |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cal-BERT-SL1000 | 109,6 M | no disponible (BERT-base) | Token classification / KPI financiero | Apache 2.0 | Hugging Face |
+| BERT-base-uncased (base) | 110 M | 512 tokens | Representaciones generales | Apache 2.0 | Hugging Face |
+| LLM genéricos (p. ej. familia GPT/Llama) | miles de millones | variable | Extracción estructurada (F1 0,440 en HiFi-KPI-Lite) | variable | variable |
 
-La comparativa directa con modelos generalistas como bert-base-uncased o FinBERT no es significativa, ya que Cal-BERT-SL1000 esta especializado en una tarea muy concreta (extraccion de KPIs con taxonomia jerarquica) y no compite en tareas generales de NLP. La alternativa mas comparable es Cal-FLANG-BERT-SL1000, que utiliza la misma arquitectura de etiquetado pero parte de FLANG-BERT como modelo base, aunque no se dispone de datos comparativos de rendimiento entre ambos.
+No se dispone de datos de benchmarks comparativos directos entre Cal-BERT-SL1000 y alternativas específicas de extracción de KPI financiero en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles y esta entrenado exclusivamente con informes SEC (10-K y 10-Q), por lo que su rendimiento en otros tipos de documentos financieros (informes de earnings calls, notas de prensa, documentos europeos) es previsiblemente deficiente.
-- La licencia no esta especificada, lo que genera incertidumbre sobre las condiciones de uso comercial y redistribucion. Se recomienda contactar con los autores antes de usarlo en produccion.
-- El espacio de etiquetas se limita a las 1000 etiquetas mas frecuentes de la taxonomia, por lo que conceptos financieros poco comunes o especificos de ciertos sectores pueden no ser detectados.
-- Al ser un modelo de clasificacion de tokens, no genera texto ni es adecuado para tareas generativas o de razonamiento complejo.
-- El modelo puede presentar sesgos derivados de los datos de entrenamiento, que provienen exclusivamente de empresas que presentan informes ante la SEC, lo que excluye empresas privadas o de otros mercados.
-- La extraccion de fechas es una fuente conocida de errores segun el analisis cualitativo del articulo HiFi-KPI, lo que puede afectar a KPIs que incluyan referencias temporales.
-- No hay informacion sobre el numero de tokens de entrenamiento ni sobre el proceso de ajuste (hyperparametros, epocas, estrategia de muestreo), lo que limita la reproducibilidad del modelo.
+- Entrenado únicamente en inglés; no soporta otros idiomas.
+- Especializado en la taxonomía iXBRL y en las 1.000 etiquetas más frecuentes con n=1; no cubre etiquetas poco frecuentes ni niveles jerárquicos distintos.
+- El análisis cualitativo del paper indica que los errores de extracción se relacionan principalmente con fechas, lo que puede afectar a KPI dependientes de periodos.
+- Riesgo de alucinación bajo en sentido generativo (es un modelo discriminativo), pero puede producir etiquetados incorrectos en párrafos ambiguos o fuera de dominio.
+- No es un modelo generativo: no puede redactar texto, razonar ni mantener conversaciones.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del dataset HiFi-KPI para usos derivados.
+- Su rendimiento depende de la calidad del preprocesamiento de los documentos (segmentación en párrafos y extracción de texto de los filings).
+- No se han publicado métricas detalladas de este checkpoint concreto, por lo que la evaluación en producción requiere validación propia.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/AAU-NLP/Cal-BERT-SL1000)
-- [Dataset HiFi-KPI en Hugging Face](https://huggingface.co/datasets/AAU-NLP/HiFi-KPI)
-- [Articulo HiFi-KPI en arXiv](https://huggingface.co/papers/2502.15411)
-- [Codigo oficial en GitHub](https://github.com/aaunlp/HiFi-KPI)
-- [Modelo relacionado Cal-FLANG-BERT-SL1000](https://huggingface.co/AAU-NLP/Cal-FLANG-BERT-SL1000)
+- Modelo en Hugging Face: https://huggingface.co/AAU-NLP/Cal-BERT-SL1000
+- Dataset HiFi-KPI: https://huggingface.co/datasets/AAU-NLP/HiFi-KPI
+- Paper (Hugging Face): https://huggingface.co/papers/2502.15411
+- Repositorio oficial de código: https://github.com/aaunlp/HiFi-KPI
+- Paper en ACL Anthology: https://aclanthology.org/2026.lrec-1.30/
+- DOI del paper: https://doi.org/10.63317/2nbsp7zzfb3g
+- Modelo base: https://huggingface.co/google-bert/bert-base-uncased

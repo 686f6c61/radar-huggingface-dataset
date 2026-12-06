@@ -2,97 +2,91 @@
 
 ## Resumen
 
-vits-sk_sk-lili-medium-espeak es un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y empaquetado por Phoonnx para su librería de inferencia ONNX homónima. El modelo convierte texto en eslovaco (sk-SK) a audio, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Se distribuye como un artefacto ONNX de aproximadamente 0,1 GB, lo que lo sitúa en la categoría de modelos TTS ligeros aptos para ejecución en CPU.
+vits-sk_sk-lili-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX homonima. El modelo original procede de Rhasspy, concretamente de la voz `sk_SK/lili/medium` del repositorio `rhasspy/piper-voices`, y ha sido reempaquetado para ejecutarse con la libreria phoonnx en Python y en el ecosistema OVOS. Su funcion es convertir texto en eslovaco (sk-SK) en audio inteligible, tomando como entrada fonemas espeak en alfabeto IPA.
 
-La relevancia de este modelo es fundamentalmente práctica: forma parte del ecosistema de voces Piper, ampliamente utilizado en asistentes de voz autoalojados (OVOS, Home Assistant, Rhasspy) por su bajo coste computacional y su licencia permisiva. Esta ficha concreta corresponde a la voz "lili" en variante "medium" para eslovaco, reempaquetada para que pueda cargarse directamente con la librería phoonnx y su plugin de OVOS.
+El modelo es de proposito especifico: no es un modelo de lenguaje general, sino un sintetizador neuronal de voz de tamano medio. El repositorio ocupa aproximadamente 0,1 GB, lo que lo hace muy ligero y apto para despliegue en entornos con recursos limitados, incluidos dispositivos de borde. Su relevancia actual es limitada pero practica: cubre la sintesis de voz en eslovaco dentro de un ecosistema de asistentes de voz open source, y sirve como referencia de empaquetado ONNX de voces Piper.
 
-No se trata de un modelo de lenguaje ni de un sistema multimodal: es un sintetizador neuronal específico de una única lengua, sin capacidades de razonamiento, tool calling ni generación de texto. Su valor está en la latencia baja, el tamaño reducido y la integración sencilla en pipelines de voz.
+Es importante senalar que este repositorio ha sido reemplazado por una version posterior, `Phoonnx/vits-sk_sk-lili-medium-espeak-v2`, en la que el autor original reentreno la voz sobre los modelos base de Piper 1.5. Por tanto, se trata de una ficha de un artefacto historico o de compatibilidad, no de la version recomendada para nuevos despliegues.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada de texto/fonemas, no ventana de contexto) |
-| Tipos de cuantización | no disponible (se distribuye como ONNX; no se documentan variantes cuantizadas) |
+| Arquitectura | VITS (sintesis de voz neuronal extremo a extremo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS; entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
 | Idiomas soportados | eslovaco (sk-SK) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
-| Tamaño del repositorio | ~0,1 GB |
-| Librería de inferencia | phoonnx (Python), phoonnx.js (navegador) |
-| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura VITS, un sistema TTS neuronal de extremo a extremo que combina un codificador de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas GAN junto a una pérdida de reconstrucción espectral. VITS produce audio de forma directa a partir de fonemas, sin necesidad de un vocoder separado en tiempo de inferencia, lo que reduce la latencia y simplifica el despliegue.
+El modelo emplea la arquitectura VITS, un sistema de sintesis de voz neuronal extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial en entrenamiento. VITS genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder separado en inferencia, lo que simplifica el despliegue. La entrada de texto se procesa mediante fonemizacion con espeak-ng (fonemas en alfabeto IPA), y la libreria phoonnx se encarga de la normalizacion y conversion mediante su componente scriptconv.
 
-El modelo original proviene de Rhasspy/piper-voices, en la ruta sk/sk_SK/lili/medium. La variante "medium" corresponde al perfil de calidad intermedio de Piper, pensado para equilibrar fidelidad y velocidad en hardware modesto. La entrada no es texto crudo sino fonemas espeak-ng en IPA, de modo que la normalización y la fonemización se delegan a la librería scriptconv (a través de `scriptconv[espeak]`) o al binario espeak-ng instalado en el sistema. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o ajuste fino preferencial; estos datos no están publicados en la información disponible.
-
-La innovación técnica relevante en este empaquetado es la exportación a ONNX y su integración con phoonnx, que permite ejecutar la voz tanto en Python como en el navegador mediante phoonnx.js, con entrada espeak o unicode.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste por preferencias, ya que se trata de un modelo TTS y no de un modelo de lenguaje. La model card indica que la voz original fue entrenada por Rhasspy y posteriormente reentrenada sobre los modelos base de Piper 1.5 en la version v2; esta ficha corresponde a la version anterior, no reentrenada. No se documentan innovaciones tecnicas adicionales mas alla del propio esquema VITS y del empaquetado ONNX para phoonnx.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en eslovaco (sk-SK), con salida en formato WAV.
-- Conversión de texto a fonemas IPA mediante espeak-ng o el port espyak incluido en el extra `phoonnx[espeak]`.
-- Ejecución en CPU mediante ONNX Runtime, sin requerir GPU.
-- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Ejecución en navegador mediante phoonnx.js.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo thinking.
-- Capacidad multilingüe limitada a eslovaco; no se documentan otras lenguas.
+- Sintesis de voz a partir de texto en eslovaco (sk-SK), con salida en formato WAV.
+- Entrada basada en fonemas espeak en alfabeto IPA, con normalizacion de texto previa mediante scriptconv.
+- Ejecucion en Python a traves de phoonnx (`TTSModelManager`) y en el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en navegador mediante phoonnx.js, con entrada espeak o unicode.
+- No incluye generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- Capacidad multilingue limitada exclusivamente al eslovaco.
+- No dispone de modo de razonamiento (thinking mode), vision ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz autoalojados: integración en OVOS o Rhasspy para dar respuestas habladas en eslovaco, aprovechando el plugin oficial y la configuración declarativa en `mycroft.conf`.
-- Domótica por voz: anuncios y confirmaciones en eslovaco desde Home Assistant u otros sistemas que invoquen el pipeline TTS de Piper, con latencia baja al ejecutarse en CPU.
-- Lectura de textos y accesibilidad: conversión de documentos o notificaciones a audio para usuarios eslovacos, empaquetando la salida WAV generada por `synthesize_wav`.
-- Sistemas de megafonía o avisos automatizados: generación de mensajes pregrabados en eslovaco para transporte, comercio o industria, donde el coste por inferencia es mínimo.
-- Prototipado de interfaces conversacionales: uso en entornos de desarrollo para validar flujos de voz en eslovaco antes de invertir en voces comerciales.
-- Síntesis en el navegador: demos y aplicaciones web que necesiten TTS en eslovaco sin backend, mediante phoonnx.js.
-- Generación de datasets de audio sintético: creación de corpus de voz en eslovaco para experimentos de ASR o evaluación de sistemas de diálogo.
+- Asistentes de voz en eslovaco: integracion en OVOS como motor TTS mediante el plugin `ovos-tts-plugin-phoonnx`, configurando la voz `piper/sk_SK-lili-medium` en `mycroft.conf` para respuestas habladas del asistente.
+- Lectura de notificaciones y alertas: sintesis de mensajes cortos en eslovaco en sistemas de monitorizacion o domotica, aprovechando el bajo peso del modelo (0,1 GB) para ejecucion local.
+- Accesibilidad: conversion de texto a voz para personas con discapacidad visual en aplicaciones de escritorio o web en eslovaco, con despliegue en el navegador mediante phoonnx.js.
+- Prototipado de interfaces conversacionales: generacion rapida de audio de prueba en eslovaco durante el desarrollo de chatbots o IVR, sin depender de servicios en la nube.
+- Sistemas embebidos y de borde: despliegue en dispositivos con recursos limitados gracias al formato ONNX y al reducido tamano del repositorio.
+- Generacion de contenido audio para pruebas automatizadas: sintesis de frases de referencia en eslovaco en pipelines de evaluacion de calidad de voz o de reconocimiento automatico del habla.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para inferencia en CPU mediante ONNX Runtime.
-- GPU recomendadas: no necesarias; cualquier GPU compatible con ONNX Runtime podría acelerar la inferencia, pero no se documentan requisitos.
-- Compatibilidad con GPU de consumo: irrelevante para el caso de uso previsto; el modelo cabe holgadamente en cualquier equipo por su tamaño (~0,1 GB).
-- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,1 GB, por lo que el modelo cabe holgadamente en memoria de cualquier GPU consumer.
+- GPU recomendadas: no se especifican; al ser un modelo TTS ligero en ONNX, puede ejecutarse en CPU sin GPU dedicada.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, phoonnx.js en navegador. Requiere espeak-ng instalado o el extra `phoonnx[espeak]` (espyak).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamaño | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-sk_sk-lili-medium-espeak (este) | VITS | eslovaco (sk-SK) | ~0,1 GB | MIT | ONNX | Hugging Face (Phoonnx) |
-| rhasspy/piper-voices sk_SK lili medium (upstream) | VITS | eslovaco (sk-SK) | no disponible | MIT | ONNX (Piper) | Hugging Face (Rhasspy) |
-| Otras voces Piper para eslovaco | VITS | eslovaco | variable | MIT | ONNX | Hugging Face (Rhasspy) |
-| Voces TTS comerciales en eslovaco | propietaria | eslovaco | no disponible | comercial | API/servicio | Proveedores comerciales |
+| Modelo | Arquitectura | Idioma | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| vits-sk_sk-lili-medium-espeak (este) | VITS | sk-SK | MIT | ONNX | Version reemplazada por v2 |
+| Phoonnx/vits-sk_sk-lili-medium-espeak-v2 | VITS | sk-SK | MIT | ONNX | Reentrenada sobre Piper 1.5; reemplaza a este modelo |
+| rhasspy/piper-voices sk_SK/lili/medium | VITS | sk-SK | MIT | Piper/ONNX | Fuente original upstream |
 
-La comparación directa con modelos de lenguaje no procede: se trata de un sintetizador de voz de una sola lengua, y sus alternativas naturales son otras voces Piper o servicios TTS comerciales. No se dispone de datos de benchmarks comparativos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo sintetiza eslovaco; no admite otros idiomas.
-- Dependencia de espeak-ng: la calidad de la pronunciación depende de la fonemización; el uso del port espyak puede producir errores en algunas palabras, tal como advierte el autor.
-- Sin datos de entrenamiento publicados: no es posible evaluar sesgos del corpus ni cobertura de acentos o registros.
-- Riesgo de prosodia incorrecta en textos con números, abreviaturas o nombres propios, mitigable solo parcialmente mediante la normalización de scriptconv.
-- Licencia MIT permisiva, apta para uso comercial, siempre que se respeten las atribuciones correspondientes al proyecto upstream.
-- No apto para tareas de razonamiento, generación de texto ni procesamiento multimodal.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de uso muy reducido, lo que limita el soporte comunitario y la validación independiente.
-- Fecha de creación y actualización registradas en 2026, lo que puede indicar un empaquetado reciente y poca rodadura en producción.
+- Modelo reemplazado: la model card indica explicitamente que la version v2 sustituye a este repositorio; no se recomienda para nuevos despliegues.
+- Dependencia de espeak-ng: la fonemizacion requiere espeak-ng; el uso de espyak puede producir errores de pronunciacion en algunas palabras, segun advierte el autor.
+- Cobertura linguistica unica: solo eslovaco (sk-SK); no soporta otros idiomas.
+- Ambito limitado a TTS: no realiza comprension, razonamiento ni generacion de texto; no debe evaluarse como modelo de lenguaje.
+- Sesgos: no se documentan sesgos especificos, pero al ser una voz sintetica unica puede no representar la diversidad de acentos o registros del eslovaco.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero la sintesis puede producir pronunciaciones incorrectas ante texto no normalizado o fonemas mal convertidos.
+- Licencia MIT: permite uso comercial, si bien conviene verificar la licencia declarada upstream en rhasspy/piper-voices.
+- Sin datos de rendimiento: no hay benchmarks publicados que permitan evaluar la calidad objetiva de la sintesis.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-sk_sk-lili-medium-espeak
-- Upstream Piper: https://huggingface.co/rhasspy/piper-voices/tree/main/sk/sk_SK/lili/medium
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- Version sucesora: https://huggingface.co/Phoonnx/vits-sk_sk-lili-medium-espeak-v2
+- Upstream (Piper voices): https://huggingface.co/rhasspy/piper-voices/tree/main/sk/sk_SK/lili/medium
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
 - phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
-- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

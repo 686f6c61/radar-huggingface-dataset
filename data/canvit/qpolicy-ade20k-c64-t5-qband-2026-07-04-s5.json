@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 84,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 5674904,
   "parameters_human": "5.7M",
@@ -48,5 +48,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to Search Filters on Instagram Stories and Reels (2026)",
+      "url": "https://deliveredsocial.com/instagram-filters/",
+      "snippet": "Nov 22, 2026 · This guide explains how to search filters on Instagram in 2026, how to browse and save effects for Stories and Reels, …Read more"
+    },
+    {
+      "title": "How to Use Instagram Filters | Instagram Tutorial 2026 - YouTube",
+      "url": "https://www.youtube.com/watch?v=pkazo16h8WM",
+      "snippet": "Jul 29, 2026 · Even if you’ve never edited a photo before, this tutorial will make filters easy to understand and use."
+    },
+    {
+      "title": "Instagram Filters (2026): How To Apply Filters and Effects, Plus ...",
+      "url": "https://www.shopify.com/blog/instagram-filters",
+      "snippet": "Oct 8, 2025 · This guide covers what Instagram filters are, how to apply filters to posts and Stories and effects to Reels, best …Read more"
+    }
+  ]
 }

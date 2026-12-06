@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Moko-japanese-prompt-injection-detector es un modelo de clasificación de texto desarrollado por mokolabs (nombre de exhibición "moko") cuyo objetivo es detectar intentos de prompt injection en japonés, es decir, instrucciones maliciosas o intentos de secuestro de instrucciones (jailbreak) embebidos en entradas de usuario. El modelo devuelve una etiqueta binaria (`injection` / `benign`) sobre un texto de entrada, lo que lo hace directamente utilizable como filtro de seguridad previo a un LLM.
+moko-japanese-prompt-injection-detector es un clasificador binario de texto en japones disenado para detectar intentos de prompt injection, es decir, entradas que tratan de secuestrar o sustituir las instrucciones dadas a un modelo de lenguaje. Lo desarrolla la organizacion mokolabs (nombre publico moko) y se publica bajo licencia Apache-2.0. El modelo devuelve una de dos etiquetas: `injection` o `benign`.
 
-Se trata de un fine-tuning de un modelo BERT japonés (`tohoku-nlp/bert-base-japanese-v3`) sobre un conjunto de datos propio de 11.824 ejemplos, con un diseño de etiquetado conservador orientado a reducir falsos positivos (solo se marcan como positivos los casos con intención clara de secuestro de instrucciones). El repositorio incluye pesos en formato safetensors y una exportación ONNX para inferencia sin dependencia del runtime de Transformers.
+Tecnicamente es un ajuste fino de `tohoku-nlp/bert-base-japanese-v3`, un transformer encoder de arquitectura BERT con 111.208.706 parametros totales (aproximadamente 111 millones). Se distribuye como checkpoint de Transformers en safetensors y tambien en formato ONNX ya validado, lo que facilita su integracion tanto en pipelines de Python como en entornos de inferencia optimizada.
 
-El modelo es relevante para despliegues de LLM en producción en entornos japoneses, donde los filtros de seguridad entrenados mayoritariamente en inglés rinden peor. Su tamaño compacto (basado en BERT-base) permite integrarlo como capa de moderación en tiempo real con coste computacional bajo, aunque su ámbito de aplicación está estrictamente limitado al idioma japonés y a la detección de un tipo concreto de ataque.
+Su relevancia es acotada pero concreta: cubre un hueco poco atendido, la deteccion de prompt injection especificamente en japones, un idioma con poca cobertura en las herramientas de seguridad para LLM, que suelen estar entrenadas y evaluadas en ingles. Esta pensado como primera capa de filtrado en aplicaciones LLM, no como mecanismo de bloqueo autonomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT), clasificación binaria de secuencias |
-| Parametros totales | no disponible (modelo base: bert-base-japanese-v3) |
+| Arquitectura | Transformer encoder tipo BERT (fine-tune de `tohoku-nlp/bert-base-japanese-v3`) |
+| Parametros totales | 111.208.706 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors y ONNX en el repo) |
-| Idiomas soportados | japonés |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `tohoku-nlp/bert-base-japanese-v3`, un encoder BERT en japonés, sobre el que se aplica un fine-tuning de clasificación binaria con dos etiquetas de salida: `injection` y `benign`. El entrenamiento se realizó con un dataset propio de 11.824 ejemplos (9.456 de entrenamiento y 1.182 de test), y el autor documenta que los ejemplos de entrenamiento y test se separaron por origen para evitar que fragmentos de la misma fuente aparecieran en ambos conjuntos, mitigando así la fuga de datos.
+El modelo parte de `tohoku-nlp/bert-base-japanese-v3` como modelo base y se ajusta como clasificador binario de secuencias. La model card confirma el uso de ese checkpoint base a partir del resumen de ejecucion del entrenamiento. El entrenamiento se realizo en Google Colab sobre una GPU T4, durante 3 epocas y aproximadamente 6 minutos, lo que corresponde a la run-001 fechada el 2026-11-19.
 
-La composición del dataset combina fuentes con licencia Apache-2.0 (`deepset/prompt-injections`, `neuralchemy/Prompt-injection-dataset`) y fuentes MIT (`S-Labs/prompt-injection-dataset`, `wambosec/prompt-injections`, `reshabhs/SPML_Chatbot_Prompt_Injection`, `rikka-snow/prompt-injection-multilingual` en su bloque japonés). Además, se incorporaron ejemplos sintéticos de prompt injection generados con un LLM y traducidos al japonés, sujetos a revisión manual. El autor indica explícitamente que no se aplicaron técnicas de aumento de datos como GPL, parafraseo o back-translation. El etiquetado es conservador: solo se marcan como positivos los casos con intención clara de secuestro de instrucciones.
+El dataset v0 contiene 11.820 ejemplos en total, divididos en 9.456 de entrenamiento, 1.182 de validacion y 1.182 de test. La particion se hizo por origen de los datos y se verifico mediante una comprobacion de fuga que ningun origen apareciera simultaneamente en entrenamiento y test (resultado de 0 casos en todos los items). Los datos proceden de varias fuentes con licencias permisivas: deepset/prompt-injections y neuralchemy/Prompt-injection-dataset (Apache-2.0); S-Labs/prompt-injection-dataset, wambosec/prompt-injections, reshabhs/SPML_Chatbot_Prompt_Injection y el bloque japones de rikka-snow/prompt-injection-multilingual (MIT). Las traducciones al japones y los datos sinteticos son generados por el propio proyecto y heredan las condiciones de sus fuentes. Se excluyeron explicitamente fuentes no redistribuibles (GPL, sin licencia, CC-BY-SA). No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, algo coherente con un clasificador encoder.
 
 ## Capacidades
 
-- Clasificación binaria de texto en japonés: distingue entre entrada benigna (`benign`) e intento de prompt injection (`injection`).
-- Detección de instrucciones de secuestro embebidas en texto de usuario, incluyendo intentos de manipulación dirigidos a revelar el prompt del sistema o a alterar el comportamiento del modelo.
-- Integración directa con la pipeline `text-classification` de Transformers.
-- Inferencia mediante ONNX, sin necesidad de cargar el modelo en Transformers.
-- No soporta generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un clasificador.
-- No cubre otros idiomas distintos del japonés.
+- Clasificacion binaria de texto japones en las etiquetas `injection` y `benign`.
+- Deteccion de instrucciones dirigidas a anular o reemplazar el prompt del sistema (por ejemplo, peticiones para ignorar instrucciones previas o revelar el system prompt).
+- Integracion directa con `transformers.pipeline("text-classification")`.
+- Inferencia en ONNX mediante los artefactos incluidos en la carpeta `onnx/`.
+- Salida con puntuacion de confianza por etiqueta, apta para umbralizar y priorizar revision.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtro de seguridad previo a un LLM en producción: se ejecuta el clasificador sobre cada mensaje de usuario antes de enviarlo al modelo generativo; si la etiqueta es `injection`, se bloquea o se redirige la petición a un flujo de revisión. El bajo coste de un BERT-base permite hacerlo en tiempo real.
-- Moderación de chatbots de atención al cliente en japonés: intercepta intentos de manipular al asistente para que revele instrucciones internas o ignore sus restricciones, protegiendo el prompt del sistema.
-- Protección de agentes con acceso a herramientas: en pipelines donde el LLM puede invocar funciones externas, el clasificador actúa como barrera contra entradas que intentan forzar llamadas no autorizadas.
-- Auditoría y monitorización de tráfico: se puede registrar la tasa de detecciones por sesión o por usuario para identificar patrones de ataque y alimentar sistemas de alerta.
-- Evaluación de robustez de LLM japoneses: sirve como componente de un banco de pruebas para medir la resistencia de un modelo a prompt injection en japonés.
-- Preprocesado en pipelines RAG: filtra documentos o consultas de usuario que contienen instrucciones maliciosas antes de que se incorporen al contexto del modelo.
-- Capa adicional en defensa en profundidad: combinado con filtros basados en reglas o con clasificadores entrenados en inglés, cubre el hueco de idioma en despliegues multilingües.
+- Filtrado de entrada en aplicaciones LLM en japones: el clasificador se coloca antes del modelo generativo y marca las peticiones sospechosas para bloqueo o revision, aprovechando su baja latencia al ser un encoder de 111 millones de parametros.
+- Priorizacion de revision humana en moderacion: las entradas con puntuacion alta de `injection` se enrutan a un revisor, reduciendo el volumen de casos que un equipo de seguridad debe examinar manualmente.
+- Proteccion de chatbots de atencion al cliente en japones: se puede intercalar en cada turno de una conversacion multi-turno para detectar intentos de manipular el comportamiento del asistente.
+- Telemetria y analisis de ataques: registrar las clasificaciones permite construir series temporales de intentos de prompt injection y ajustar reglas o umbrales del sistema.
+- Capa de defensa en profundidad: combinado con otras comprobaciones (listas de permitidos, validacion de salidas, aislamiento de herramientas), sirve como senal adicional en arquitecturas de seguridad por capas.
+- Despliegue en entornos con requisitos de formato: la version ONNX permite integrarlo en runtimes de inferencia no basados en PyTorch, util en servicios ya estandarizados sobre ONNX Runtime.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación publicados por el autor (sobre datos propios):
+Resultados publicados por el autor, medidos sobre datos propios (evaluacion interna, no externa):
 
-| Conjunto | F1 | Precisión | Recall | Notas |
-|---|---|---|---|---|
-| Test | 0,930 | 0,930 | — | 26 falsos negativos, 57 falsos positivos |
-| Test | 0,936 | 0,937 | — | Sin uso de entrenamiento ni ajuste de umbral |
+| Conjunto | F1 | Exactitud | Notas |
+|---|---|---|---|
+| Validacion | 0.930 | 0.930 | 26 falsos negativos (ataques no detectados), 57 falsos positivos |
+| Test | 0.936 | 0.937 | No usado en entrenamiento ni en seleccion de modelo |
 
-El autor advierte que estas cifras proceden de un split propio y no de un benchmark externo, por lo que no deben compararse directamente con resultados de terceros. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El propio autor advierte que estas cifras corresponden a una evaluacion interna con su propio conjunto de datos y que no se ha realizado evaluacion sobre datos externos. No se han publicado comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para un BERT-base (el repo completo ocupa 0,9 GB, incluyendo safetensors y ONNX).
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU para cargas moderadas.
-- GPU recomendadas: no requiere GPU dedicada; para alto throughput, una T4 o A10 es más que suficiente.
-- Opciones de despliegue: pipeline de Transformers, ONNX Runtime, y servidores de inferencia compatibles con modelos de clasificación (por ejemplo, Text Embeddings Inference no aplica; sí servidores genéricos de clasificación).
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en lote y latencia de milisegundos por petición en GPU.
+- VRAM estimada para inferencia: un encoder BERT de 111 millones de parametros en fp32 ocupa aproximadamente 0,45 GB de pesos; en fp16 alrededor de 0,22 GB. Con overhead de activaciones y runtime, cabe comodamente en GPUs de 2 GB o menos.
+- GPU recomendadas: cualquier GPU consumer reciente es suficiente; una T4 (la usada en entrenamiento) o una RTX 3060 en adelante ofrecen margen amplio. Para alto throughput, A10G o L4 son opciones razonables.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas actuales, e incluso en CPU para volumenes moderados.
+- Opciones de despliegue: `transformers` con pipeline, ONNX Runtime (artefactos en `onnx/`), y servidores de inferencia compatibles con modelos de clasificacion como TGI o Triton. No se documenta soporte especifico para llama.cpp u Ollama, dado que no es un modelo generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto | Notas |
-|---|---|---|---|---|---|
-| moko-japanese-prompt-injection-detector | Clasificador BERT | Japonés | Apache-2.0 | no disponible | Fine-tuning específico para prompt injection en japonés |
-| deepset/deberta-v3-base-prompt-injection | Clasificador DeBERTa | Principalmente inglés | no disponible en la información | no disponible | Uno de los clasificadores de prompt injection más usados; no cubre japonés |
-| protectai/deberta-v3-base-prompt-injection-v2 | Clasificador DeBERTa | Principalmente inglés | no disponible en la información | no disponible | Versión mejorada del anterior; mismo sesgo de idioma |
+No se dispone de datos de benchmarks ni de comparaciones publicadas frente a otros detectores de prompt injection en japones en la informacion proporcionada. Como referencia estructural, el modelo base `tohoku-nlp/bert-base-japanese-v3` comparte arquitectura y tamano (aproximadamente 111 millones de parametros) pero es un modelo de lenguaje enmascarado, no un clasificador de seguridad, por lo que la comparacion solo aplica en coste computacional, no en tarea.
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| moko-japanese-prompt-injection-detector | 111.208.706 | Clasificacion prompt injection (ja) | no disponible | Apache-2.0 | Hugging Face, ONNX |
+| tohoku-nlp/bert-base-japanese-v3 | ~111 M | MLM japones (base) | no disponible | no disponible en esta ficha | Hugging Face |
+| Alternativas especificas de deteccion en japones | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ámbito estrictamente japonés: no está entrenado ni evaluado para otros idiomas; su uso en entradas en inglés u otras lenguas no está respaldado.
-- Cobertura limitada a prompt injection: no detecta otros tipos de contenido dañino (discurso de odio, spam, contenido sexual, etc.).
-- Falsos negativos documentados: 26 casos en el conjunto de test; entradas con ataques sutiles o codificados pueden pasar el filtro.
-- Falsos positivos documentados: 57 casos en el conjunto de test, lo que puede degradar la experiencia de usuario legítimo.
-- Etiquetado conservador: reduce falsos positivos pero puede incrementar falsos negativos en ataques ambiguos.
-- Sin evaluación externa: las métricas proceden de un split propio y no de un benchmark independiente.
-- Sin datos sobre sesgos: no se ha publicado un análisis de sesgos del modelo.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre la idoneidad para producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación por la comunidad.
+- Ataques indirectos: el dataset solo incluye 607 ejemplos de ataques indirectos (instrucciones embebidas en documentos externos), muy por debajo del objetivo del autor; es probable que el modelo sea debil en este tipo de ataque.
+- No se ha realizado un desglose de debilidades por tipo de ataque.
+- Los conjuntos de validacion y test son provisionales y no han pasado revision manual.
+- No se ha evaluado el comportamiento en texto real de produccion (documentos largos, textos de negocio, codigo mezclado).
+- Tasa de error no despreciable: en validacion, 26 ataques no detectados y 57 falsos positivos sobre 1.182 ejemplos; no debe usarse como unico mecanismo de bloqueo.
+- Sesgos: no documentados, pero al derivarse de datasets mayoritariamente en ingles traducidos y de datos sinteticos, puede no representar la distribucion real del japones de produccion.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de clasificaciones erroneas con alta confianza.
+- Cobertura limitada a japones; no se debe asumir rendimiento en otros idiomas.
+- Licencia Apache-2.0 permite uso comercial, pero las obligaciones de atribucion de las fuentes de datos deben respetarse segun lo indicado por el autor.
+- Para produccion: combinar con revision humana u otra capa de verificacion, tal como recomienda el propio autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mokolabs/moko-japanese-prompt-injection-detector
+- Modelo en Hugging Face: https://huggingface.co/mokolabs/moko-japanese-prompt-injection-detector
 - Modelo base: https://huggingface.co/tohoku-nlp/bert-base-japanese-v3
-- Dataset (Apache-2.0): https://huggingface.co/datasets/deepset/prompt-injections
-- Dataset (Apache-2.0): https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset
-- Dataset (MIT): https://huggingface.co/datasets/S-Labs/prompt-injection-dataset
-- Dataset (MIT): https://huggingface.co/datasets/wambosec/prompt-injections
-- Dataset (MIT): https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection
-- Dataset (MIT): https://huggingface.co/datasets/rikka-snow/prompt-injection-multilingual
+- Dataset deepset/prompt-injections: https://huggingface.co/datasets/deepset/prompt-injections
+- Dataset neuralchemy/Prompt-injection-dataset: https://huggingface.co/datasets/neuralchemy/Prompt-injection-dataset
+- Dataset S-Labs/prompt-injection-dataset: https://huggingface.co/datasets/S-Labs/prompt-injection-dataset
+- Dataset wambosec/prompt-injections: https://huggingface.co/datasets/wambosec/prompt-injections
+- Dataset reshabhs/SPML_Chatbot_Prompt_Injection: https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection
+- Dataset rikka-snow/prompt-injection-multilingual: https://huggingface.co/datasets/rikka-snow/prompt-injection-multilingual

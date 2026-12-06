@@ -5,7 +5,7 @@
   "author": "nnopt-dev",
   "url": "https://huggingface.co/nnopt-dev/LFM3-Omni-2B-OpenCL",
   "created_at": "2026-12-02T02:44:42.000Z",
-  "updated_at": "2026-12-02T03:23:46.000Z",
+  "updated_at": "2026-12-06T02:15:48.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "any-to-any",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

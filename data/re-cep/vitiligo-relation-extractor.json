@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 80,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": 113587954,
   "parameters_human": "113.6M",
@@ -49,16 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Transforming Vitiligo Diagnosis and Treatment Through Artificial ...",
-      "url": "https://onlinelibrary.wiley.com/doi/10.1111/sji.70076",
-      "snippet": "For AI to be fully effective in vitiligo treatment, further development of transparent, comprehensive and clinically validated systems is essential. Ultimately, AI promises to transform the treatment of vitiligo through personalised medicine, improved diagnostic accuracy and accelerated drug development."
-    },
-    {
-      "title": "AI fusion of multisource data identifies key features of vitiligo",
-      "url": "https://www.nature.com/articles/s41598-024-75062-4",
-      "snippet": "This study aims to pioneer predictive algorithms for vitiligo diagnosis, harnessing the capabilities of AI (Artificial Intelligence) to amalgamate multisource data and uncover essential features ..."
-    }
-  ]
+  "sources": []
 }

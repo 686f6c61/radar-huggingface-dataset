@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 82,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 5441184,
   "parameters_human": "5.4M",
@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Produits de TOTO | TOTO Europe",
-      "url": "https://eu.toto.com/fr/produits",
-      "snippet": "Le WASHLET®, les WC sans rebord, les lavabos, les robinets ou les baignoires TOTO viennent parfaire votre salle de bain. Une …"
-    },
-    {
-      "title": "Toto (groupe) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Toto_(groupe)",
-      "snippet": "La musique de Toto évolue durant ses quatre décennies de carrière. Le groupe mélange les genres musicaux tels que le rock, la …"
-    },
-    {
-      "title": "Toto (band) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Toto_(band)",
-      "snippet": "Toto (band) ... Toto is an American rock band formed in Los Angeles, California, in 1977. Toto combines elements of pop, rock, soul, …"
-    },
-    {
-      "title": "TOTO",
-      "url": "https://www.toto.fr/",
-      "snippet": "TOTO. Tissus Ameublement et tissus habillement, mercerie. + de 10 000 références en ligne et dans nos magasins !"
-    },
-    {
-      "title": "L'intégrale des blagues de Toto ! - YouTube",
-      "url": "https://www.youtube.com/watch?v=KRZZL5saqSE",
-      "snippet": "Mar 18, 2014 · Découvre la compilation des meilleures blagues de Toto Abonne-toi à la chaîne Toto http://bit.ly/OpWj4R Retrouve …"
-    }
-  ]
+  "sources": []
 }

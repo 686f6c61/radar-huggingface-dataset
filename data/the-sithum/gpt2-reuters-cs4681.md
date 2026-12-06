@@ -2,86 +2,104 @@
 
 ## Resumen
 
-`the-sithum/gpt2-reuters-cs4681` es un modelo de generacion de texto publicado en Hugging Face por el usuario `the-sithum`. Por el identificador y la nomenclatura, se trata de un ajuste fino (fine-tuning) del modelo GPT-2 sobre un corpus de noticias de la agencia Reuters, presumiblemente en el contexto de un trabajo academico (el sufijo `cs4681` sugiere un codigo de asignatura universitaria). No obstante, la model card esta practicamente vacia y no confirma ninguno de estos extremos.
+gpt2-reuters-cs4681 es un modelo de lenguaje causal de tipo GPT-2 entrenado desde cero (pesos inicializados aleatoriamente, sin checkpoints preentrenados) por el autor Sithum para la asignatura CS4681 - Assignment 02: Self Supervised Learning. Se trata de un transformer decoder compacto de 4 capas, 4 cabezas de atención y dimensión oculta de 256, con un total de 16.537.088 parámetros, entrenado sobre el corpus `ingeniumacademy/reuters_articles`, una colección de artículos financieros de Reuters de 1987 de aproximadamente 13 MB.
 
-El modelo cuenta con 16.537.088 parametros segun los pesos en formato safetensors, lo que lo situa en la misma escala que la version pequena de GPT-2 (124 millones de parametros) muy por debajo. Esta cifra es mas coherente con una configuracion reducida de GPT-2 que con el checkpoint original, lo que sugiere un entrenamiento desde cero o una arquitectura adaptada de menor tamano.
+El modelo resuelve un problema puramente académico y demostrativo: ilustrar el ciclo completo de preentrenamiento autosupervisado (predicción del siguiente token) sobre un corpus de dominio específico, partiendo de cero. No compite con modelos fundacionales; su valor está en servir como referencia educativa de dinámicas de entrenamiento, distribuciones de probabilidad de tokens y atención en decoders pequeños.
 
-Su relevancia practica es limitada: se trata de un experimento academico sin documentacion, sin datos de evaluacion publicados, sin licencia declarada y sin descargas ni interacciones en el Hub. Resulta util unicamente como referencia para estudiar ajustes de GPT-2 en dominios periodisticos, no como componente para produccion.
+Es relevante ahora únicamente en el contexto de docencia e investigación sobre preentrenamiento de transformers pequeños: su ventana de contexto es de 256 tokens, su tokenizador BPE propio tiene un vocabulario de 52.000 entradas y su licencia MIT facilita su reutilización con fines didácticos. El modelo fue creado el 27 de noviembre de 2026 y acumula 87 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia GPT-2, segun tag `gpt2`) |
+| Arquitectura | Transformer decoder causal estilo GPT-2 (4 capas, 4 cabezas de atención, hidden dim 256) |
 | Parametros totales | 16.537.088 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (por defecto en GPT-2: 1024 tokens, no confirmado por el autor) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se han publicado versiones GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (el corpus Reuters sugiere ingles, no confirmado) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en FP16/FP32; no se documentan GGUF ni otras cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (~66 MB) |
 
 ## Arquitectura y entrenamiento
 
-El tag `gpt2` y la libreria `transformers` indican que el modelo emplea la arquitectura GPT-2: un transformer decoder-only con atencion causal, normalizacion previa a cada bloque (pre-LN) y embeddings posicionales aprendidos. El numero de parametros (16,5 millones) es muy inferior al de GPT-2 small (124 millones), por lo que probablemente se trata de una configuracion reducida en numero de capas y dimension de hidden state, aunque no se ha publicado la configuracion exacta (`config.json` no esta documentado en la informacion disponible).
+El modelo es un transformer decoder autoregresivo de arquitectura GPT-2 reducida: 4 capas, 4 cabezas de atención y dimensión oculta de 256, lo que resulta en 16,5 millones de parámetros. Emplea un tokenizador BPE propio (`ingeniumacademy/gpt2-reuters-tokenizer`) con vocabulario de 52.000 tokens, distinto del tokenizador GPT-2 estándar. La longitud máxima de secuencia durante el entrenamiento fue de 256 tokens, con padding dinámico mediante `DataCollatorForLanguageModeling` y `pad_token = eos_token`.
 
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion exacta del dataset (mas alla de la referencia a Reuters en el nombre), el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre hiperparametros. La model card es la plantilla autogenerada por Hugging Face y todos los campos relevantes figuran como `[More Information Needed]`.
+El entrenamiento se realizó desde cero con pesos gaussianos aleatorios, sin inicialización desde ningún checkpoint preentrenado. Los datos consisten en 17.262 artículos de entrenamiento, 2.158 de validación y 2.158 de test del dataset `ingeniumacademy/reuters_articles`, concatenando los campos `title` y `body` con doble salto de línea. Se usó precisión mixta FP16, optimizador AdamW con learning rate 5e-4, warmup lineal de 100 pasos, weight decay 0,01, batch size 32 y 5 épocas (2.700 pasos de optimización). El entrenamiento completo se ejecutó en una NVIDIA Tesla T4 de Google Colab en 527 segundos (~8,78 minutos). No se documenta RLHF, DPO ni ninguna técnica de alineación posterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el dominio periodistico (si el ajuste sobre Reuters se confirma).
-- Continuacion de texto y completion de frases.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles; el corpus Reuters es predominantemente en ingles.
-- No dispone de modo thinking, vision ni audio.
+- Generación de texto autoregresiva limitada a continuaciones de estilo telegráfico financiero de los años 80.
+- Aprendizaje de terminología financiera y estructura sintáctica de cables de agencia (wire journalism).
+- Generación de continuaciones de titulares y cuerpos de noticias de Reuters de 1987.
+- Análisis de dinámicas de aprendizaje autosupervisado y distribuciones de probabilidad de tokens.
+- Estudio de redirección de atención mediante pares mínimos (minimal pair attention redirection).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingüe nula: solo inglés, y exclusivamente inglés financiero de 1987.
+- No dispone de modo thinking, visión, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Estudio academico de fine-tuning: util como caso de referencia para comparar el efecto de un ajuste sobre un corpus periodistico frente a GPT-2 base en trabajos de asignatura o TFG.
-- Generacion de titulares sinteticos en ingles: dado el dominio Reuters, puede emplearse para producir variaciones de titulares en experimentos de augmentation de datos, siempre con revision humana.
-- Prototipado docente de pipelines de `transformers`: por su tamano reducido (0,1 GB de repo) es facil de cargar en entornos con recursos limitados para demostrar el flujo `AutoModelForCausalLM` + `pipeline`.
-- Pruebas de infraestructura de inferencia: sirve como modelo de juguete para validar despliegues con text-generation-inference o endpoints compatibles antes de pasar a modelos mayores.
-- Analisis de sesgos en prensa: permite estudiar que estereotipos o patrones linguisticos reproduce un modelo entrenado sobre noticias de agencia.
-- Baseline en investigacion de perplexity: puede actuar como referencia de baja capacidad en experimentos sobre modelado de lenguaje en dominio financiero o periodistico.
+- Docencia sobre preentrenamiento autosupervisado: sirve como ejemplo reproducible de un ciclo completo de entrenamiento desde cero en menos de 10 minutos en una T4, ideal para asignaturas de aprendizaje autosupervisado.
+- Análisis de curvas de aprendizaje: comparar las dos ejecuciones documentadas (2 épocas frente a 5 épocas) permite estudiar la evolución de la perplejidad y la pérdida en corpus de dominio específico.
+- Estudio de atención en decoders pequeños: sus 4 capas y 4 cabezas facilitan la inspección manual de mapas de atención y la experimentación con pares mínimos.
+- Generación de texto histórico simulado: producir continuaciones de cables financieros de 1987 con fines ilustrativos o de reconstrucción estilística, nunca como información factual.
+- Baseline para comparativas académicas: punto de referencia para medir la brecha entre un modelo entrenado desde cero con 13 MB y modelos fundacionales preentrenados en tareas de generación de dominio.
+- Experimentación con tokenizadores BPE de dominio: permite evaluar el impacto de un vocabulario de 52.000 tokens entrenado sobre corpus financiero frente a tokenizadores generalistas.
+- Reproducción de experimentos de investigación: al ser MIT y ligero, facilita la replicación de resultados y la extensión a otros corpus de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos publicados son métricas de pérdida y perplejidad sobre el split de test oficial (2.158 artículos), no benchmarks estándar como MMLU, HumanEval o GSM8K.
+
+| Configuracion | Epocas | Tiempo de entrenamiento | Validation loss | Validation PPL | Test loss | Test PPL |
+|---|---|---|---|---|---|---|
+| Run 1 (baseline) | 2 | 226,8 s (3,78 min) | 4,7566 | 116,35 | 4,4077 | 82,08 |
+| Run 2 (modelo final) | 5 | 527,0 s (8,78 min) | 4,2145 | 67,66 | 3,9115 | 49,97 |
+
+Perplejidad sobre prompts concretos:
+
+| Prompt | PPL con 2 epocas | PPL con 5 epocas |
+|---|---|---|
+| `PENTAGON STOPS NEW BUSINESS WITH TOSHIBA` | 31,34 | 18,34 |
+| `VENEZUELA WANTS 2.4 BILLION DLRS EXPORT FINANCE` | 15,81 | 11,28 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 66 MB de pesos (16,5 M parametros x 4 bytes), mas overhead de activaciones y KV cache; en la practica cabe en cualquier GPU.
-- VRAM estimada en fp16/bf16: aproximadamente 33 MB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna es sobrada; una GTX 1650, RTX 3060 o incluso CPU son suficientes.
-- Cabe en GPU consumer: si, en todas las gamas actuales e incluso en hardware integrado.
-- Opciones de despliegue: `transformers` con `pipeline("text-generation")`, text-generation-inference (el tag `text-generation-inference` esta presente) y endpoints compatibles. No se han publicado pesos GGUF, por lo que llama.cpp u Ollama requeririan conversion manual.
-- Latencia y throughput: no disponibles; por el tamano, se espera latencia de milisegundos en GPU y throughput alto, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (66 MB de pesos más activaciones y caché KV para 256 tokens); en la práctica cabe en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el entrenamiento documentado se realizó en una NVIDIA Tesla T4 (15,64 GB).
+- Cabe en GPU consumer: sí, en cualquier modelo moderno (GTX 1050, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en CPU para inferencia.
+- Opciones de despliegue: `transformers` (referencia oficial), text-generation-inference (el modelo declara compatibilidad con endpoints), y potencialmente llama.cpp u Ollama si se generan pesos GGUF, aunque no se documenta su publicación.
+- Latencia y throughput: no disponibles de forma oficial; por el tamaño (16,5 M de parámetros) se espera latencia de milisegundos por token en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| the-sithum/gpt2-reuters-cs4681 | 16,5 M | no disponible | no disponible | Hugging Face, 0 descargas |
-| GPT-2 small (OpenAI) | 124 M | 1024 | MIT | Ampliamente disponible |
-| DistilGPT-2 | 82 M | 1024 | Apache 2.0 | Hugging Face |
-| GPT-2 medium | 355 M | 1024 | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Datos de entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gpt2-reuters-cs4681 | 16,5 M | 256 tokens | ~13 MB Reuters 1987, desde cero | MIT | Hugging Face |
+| GPT-2 small (OpenAI) | 124 M | 1.024 tokens | WebText (~40 GB), preentrenado | MIT | Hugging Face |
+| DistilGPT-2 | 82 M | 1.024 tokens | Destilado de GPT-2 | Apache 2.0 | Hugging Face |
+| Modelos GPT-2 pequeños de dominio (genéricos) | 10-50 M | 128-512 tokens | Corpus específicos | variable | variable |
 
-No se dispone de datos de rendimiento comparativo (perplexity, MMLU, etc.) para el modelo analizado, por lo que la comparacion se limita a parametros, contexto y licencia.
+La comparación directa no es significativa en rendimiento: gpt2-reuters-cs4681 es entre 5 y 8 veces más pequeño que GPT-2 small y DistilGPT-2, y su corpus de entrenamiento es tres órdenes de magnitud menor. Su interés es académico y de dominio, no de rendimiento general.
 
 ## Limitaciones y advertencias
 
-- Model card vacia: no hay informacion sobre datos de entrenamiento, sesgos, evaluacion ni uso previsto.
-- Riesgo elevado de alucinacion y de generar texto facticamente incorrecto, agravado por el bajo numero de parametros.
-- Sesgos potenciales heredados del corpus Reuters (sesgo editorial, geografico y tematico) no documentados.
-- Licencia no declarada: no se puede asumir uso comercial permitido; se debe contactar con el autor antes de cualquier explotacion.
-- Contexto limitado (presumiblemente 1024 tokens en la configuracion GPT-2 estandar, no confirmado): inadecuado para tareas de contexto largo.
-- Sin garantias de mantenimiento: 0 descargas y 0 likes en el momento de la consulta; el repositorio podria quedar sin soporte.
-- No apto para produccion sin una evaluacion propia exhaustiva.
+- Sesgo de dominio y temporal: entrenado exclusivamente con ~13 MB de artículos financieros de Reuters de 1987; carece de conocimiento de eventos posteriores a 1987, tecnología moderna, ciencia o inglés conversacional general.
+- Sesgo de estilo: los prompts fuera de dominio se fuerzan hacia terminología corporativa financiera, produciendo respuestas incoherentes o anacrónicas.
+- Riesgo de alucinación elevado: con solo 4 capas y 4 cabezas, la ventana de atención efectiva es limitada y puede entrar en bucles repetitivos o generar texto inventado en secuencias de más de 50-80 tokens.
+- Limitación de contexto: 256 tokens, insuficiente para documentos largos o conversaciones multi-turno.
+- Limitación de idioma: solo inglés; no soporta castellano ni otros idiomas.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo no es apto para producción real; el autor declara explícitamente fuera de alcance cualquier uso financiero, de trading o de asesoramiento de inversión, así como la respuesta a preguntas factuales de dominio abierto.
+- Caveat para producción: debe tratarse como demostración académica de modelado de lenguaje causal, no como fuente de información histórica o financiera fiable.
+- No se documentan evaluaciones de sesgo, toxicidad ni robustez adversarial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/the-sithum/gpt2-reuters-cs4681
-- Paper de referencia GPT-2 (citado en los tags via `arxiv:1910.09700`): https://arxiv.org/abs/1910.09700
-- Documentacion de transformers: https://huggingface.co/docs/transformers
-- Documentacion de text-generation-inference: https://huggingface.co/docs/text-generation-inference
+- Dataset de entrenamiento: https://huggingface.co/datasets/ingeniumacademy/reuters_articles
+- Tokenizador: https://huggingface.co/ingeniumacademy/gpt2-reuters-tokenizer
+- Repositorio del modelo (misma URL que Hugging Face): https://huggingface.co/the-sithum/gpt2-reuters-cs4681

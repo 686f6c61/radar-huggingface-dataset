@@ -2,87 +2,99 @@
 
 ## Resumen
 
-wechsel_base_v7large_2026-10-09_r4 es un modelo de clasificación de tokens (token classification) desarrollado por el usuario davidmelash, especializado en la detección de datos personales en sentencias judiciales ucranianas con fines de seudonimización. Se trata de un ajuste fino (fine-tuning) del modelo benjamin/roberta-base-wechsel-ukrainian, un encoder RoBERTa en ucraniano, y está pensado para etiquetar entidades sensibles dentro de documentos legales.
+El modelo `davidmelash/wechsel_base_v7large_2026-10-09_r4` es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección de datos personales (PII) en resoluciones judiciales ucranianas. Lo desarrolla el usuario davidmelash y parte de `benjamin/roberta-base-wechsel-ukrainian`, un RoBERTa-base adaptado al ucraniano mediante la técnica WECHSEL. Con 124 millones de parámetros, su propósito es etiquetar nombres, direcciones, identificadores y otra información personal para permitir la anonimización o pseudonimización de textos legales antes de su publicación.
 
-El modelo reconoce cuatro tipos de entidad: ОСОБА (persona), АДРЕСА (dirección), НОМЕР (número) e ІНФОРМАЦІЯ (información). Con 124.061.961 parámetros, es un modelo compacto de tipo base que puede ejecutarse en hardware modesto. Resuelve un problema concreto: automatizar la anonimización de resoluciones del Registro Unificado Estatal de Decisiones Judiciales de Ucrania, sustituyendo los fragmentos anonimizados por valores sintéticos.
+El modelo resuelve un problema concreto del dominio legal ucraniano: el registro judicial publica resoluciones que deben ser desidentificadas siguiendo cuatro categorías propias del sistema (ОСОБА, АДРЕСА, НОМЕР, ІНФОРМАЦІЯ). Frente a soluciones genéricas, emplea el esquema de etiquetado BIO y las convenciones específicas del registro (por ejemplo, los números de expediente no se consideran datos personales, mientras que todo nombre de persona física sí). Ha sido entrenado exclusivamente con datos sintéticos, sin datos personales reales.
 
-Su relevancia actual radica en el cumplimiento de normativas de protección de datos y en la preparación de corpus legales desidentificados para reentrenar otros modelos. Se distribuye con licencia MIT (uso comercial permitido) y en formato safetensors, aunque no cuenta todavía con descargas ni valoraciones en el momento de redactar esta ficha.
+Es relevante por su equilibrio entre precisión y coste: alcanza un macro F1 de 0,958 en el conjunto de prueba declarado por el autor, funciona en CPU sin GPU y se distribuye con licencia MIT, lo que facilita su integración en pipelines de publicación de documentos judiciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa base (transformer encoder) |
+| Arquitectura | Transformer encoder (RoBERTa-base) |
 | Parametros totales | 124.061.961 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no especificada en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (ventana de entrada del tokenizador) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ucraniano (uk) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura de benjamin/roberta-base-wechsel-ukrainian, un encoder RoBERTa de tipo base adaptado al ucraniano. Sobre esa base se ha realizado un ajuste fino supervisado para token classification, es decir, una tarea de etiquetado secuencial a nivel de token y no de generación de texto. No se documentan detalles sobre el número de tokens de entrenamiento, la composición completa del dataset ni el uso de técnicas como RLHF o DPO, que en cualquier caso no aplicarían a un modelo discriminativo de este tipo.
+Se trata de un fine-tuning de `benjamin/roberta-base-wechsel-ukrainian`, un RoBERTa-base (12 capas, 768 dimensiones ocultas, 124M de parámetros) adaptado al ucraniano mediante WECHSEL, una técnica de transferencia de vocabulario y embeddings entre idiomas. La tarea es token-classification con esquema BIO sobre cuatro categorías: ОСОБА (persona), АДРЕСА (dirección), НОМЕР (número identificador) e ІНФОРМАЦІЯ (otra información identificativa).
 
-El entrenamiento se realizó sobre el conjunto sintético denominado v7large. Este dataset se construye a partir de sentencias del Registro Unificado Estatal de Decisiones Judiciales de Ucrania cuyos fragmentos anonimizados se rellenan con valores generados. Las direcciones sintéticas provienen del directorio de Ukrposhta y de OpenStreetMap (© OpenStreetMap contributors, ODbL). El uso de datos sintéticos permite disponer de anotaciones automáticas a gran escala, aunque introduce una posible brecha de dominio respecto a documentos reales.
+El entrenamiento se realizó sobre 42.031 resoluciones judiciales publicadas cuyos marcadores de anonimización fueron rellenados con valores sintéticos, de modo que el modelo nunca vio datos personales reales. El conjunto de prueba consta de 240 resoluciones (1,4 millones de caracteres). La model card indica que todos los modelos de la familia v7 quedan dentro de 0,011 puntos de macro F1 entre sí, lo que sitúa las diferencias dentro del ruido del conjunto de prueba. No se detallan en la información disponible el número total de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de tokens (NER) orientada a la detección de información personal en texto legal ucraniano.
-- Reconocimiento de cuatro tipos de entidad: ОСОБА (persona), АДРЕСА (dirección), НОМЕР (número) e ІНФОРМАЦІЯ (información).
-- Seudonimización de sentencias judiciales, sustituyendo entidades sensibles por valores alternativos.
-- Procesamiento exclusivo de texto en ucraniano.
-- No es un modelo generativo: no produce texto, no soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo de razonamiento (thinking mode), ni capacidades de visión, audio o multimodalidad.
-- No se documentan capacidades multilingües más allá del ucraniano.
+- Detección de PII en textos legales ucranianos con cuatro categorías específicas del dominio judicial.
+- Etiquetado de nombres de personas en cualquier forma y caso gramatical (nombre completo, iniciales, orden invertido).
+- Detección de direcciones de residencia, estancia o propiedad.
+- Detección de identificadores personales: número fiscal (РНОКПП/ІПН), pasaporte o tarjeta de identidad, teléfono, IBAN, tarjeta bancaria, matrícula, VIN, número de unidad militar y número de procedimiento de ejecución.
+- Detección de otra información identificativa: fechas de nacimiento o defunción, correo electrónico, URL, alias en redes sociales y nombre de unidad militar demandada.
+- Ejecución en CPU sin necesidad de GPU.
+- Soporte de procesamiento de documentos largos mediante ventanas solapadas y fusión de resultados.
 
 ## Casos de uso
 
-- Anonimización de sentencias judiciales: el modelo etiqueta personas, direcciones, números e información sensible en resoluciones del registro ucraniano para generar versiones públicas desidentificadas.
-- Cumplimiento de protección de datos: integrarlo en un pipeline que procese documentos legales antes de su publicación, reduciendo el riesgo de exposición de datos personales.
-- Preparación de corpus para entrenamiento: desidentificar grandes volúmenes de texto legal antes de usarlos para entrenar o ajustar modelos de lenguaje, evitando filtrar PII.
-- Seudonimización en el sector legal privado: despachos y bufetes pueden aplicarlo a expedientes en ucraniano para compartir documentos con terceros sin revelar identidades.
-- Investigación académica en PLN jurídico: permite construir datasets de referencia y comparar estrategias de anonimización sobre documentos reales.
-- Automatización de flujos de redacción documental: detectar entidades a reemplazar de forma sistemática en plantillas y expedientes masivos.
-- Auditoría de privacidad: usar las detecciones del modelo como primera pasada para localizar posibles fugas de datos en repositorios documentales ya publicados.
+- Anonimización de resoluciones judiciales antes de su publicación: el modelo etiqueta las entidades PII y un postprocesador las sustituye por marcadores, con un macro F1 de 0,958 en el conjunto de prueba declarado.
+- Pseudonimización con consistencia: al detectar nombres y números identificadores, permite mapear cada entidad a un seudónimo estable a lo largo del documento.
+- Redacción de expedientes legales para terceros: filtrado previo de datos personales en documentos que se comparten con peritos, aseguradoras o abogados externos.
+- Cumplimiento de protección de datos en archivos judiciales: auditoría automatizada de lotes de resoluciones para verificar que no queda PII sin enmascarar.
+- Procesamiento por lotes en servidores sin GPU: con unos 100 segundos para 240 resoluciones en CPU de portátil, es viable en infraestructura modesta.
+- Construcción de pipelines de publicación documental: integración como etapa de token-classification dentro de un flujo mayor de normalización y revisión humana.
+- Extracción de entidades para análisis estadístico de jurisprudencia: identificar partes, direcciones y unidades militares en corpus de resoluciones para estudios agregados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor no incluye métricas de precisión, recall o F1 para los tipos de entidad, y la búsqueda web realizada no ha devuelto enlaces técnicos relevantes (los resultados obtenidos eran páginas de pasatiempos sin relación con el modelo).
+Resultados declarados por el autor (no verificados) sobre el conjunto de prueba de pseudonimización de resoluciones judiciales ucranianas (240 resoluciones):
+
+| Metrica | Valor |
+|---|---|
+| Macro F1 (relaxed, IoU >= 0.5) | 0,9581 |
+| Macro precision (relaxed) | 0,9826 |
+| Macro recall (relaxed) | 0,9360 |
+| Macro F1 (strict, límites exactos) | 0,9115 |
+| F1 ОСОБА (relaxed) | 0,9958 |
+| F1 АДРЕСА (relaxed) | 0,9717 |
+| F1 НОМЕР (relaxed) | 0,9795 |
+| F1 ІНФОРМАЦІЯ (relaxed) | 0,8854 |
+
+La model card añade que solo 15 de las 864 personas del conjunto de prueba conservan alguna mención de su nombre sin enmascarar. No se han publicado resultados de benchmarks en la información disponible para tareas estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo NER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 (tamaño del repositorio) y alrededor de 0,25 GB en FP16. El modelo completo en precisión simple ocupa en torno a 496 MB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM, incluidas tarjetas integradas o de gama baja; también funciona en CPU.
-- Cabe sobradamente en GPU de consumo: GTX 1050, RTX 3060, RTX 4090, así como en portátiles y equipos sin GPU dedicada.
-- Opciones de despliegue: librería transformers (pipeline de token-classification), exportación a ONNX y despliegue mediante servidores de inferencia compatibles con modelos de la familia RoBERTa. No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (estas herramientas están orientadas sobre todo a modelos generativos).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (124M de parámetros); menos aún en cuantización de 8 o 4 bits, aunque no se documentan cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el modelo no requiere GPU y está diseñado para CPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en portátiles sin GPU dedicada.
+- Opciones de despliegue: pipeline de transformers, exportación a ONNX, integración en servicios REST propios; no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI.
+- Rendimiento declarado: unas 240 resoluciones (1,4 millones de caracteres) en aproximadamente 100 segundos con PyTorch en CPU de portátil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| davidmelash/wechsel_base_v7large_2026-10-09_r4 | 124.061.961 | No disponible | NER de PII en ucraniano | MIT | Hugging Face |
-| benjamin/roberta-base-wechsel-ukrainian | 124M aprox. (modelo base) | No disponible | Modelo base en ucraniano | No disponible | Hugging Face |
-| xlm-roberta-base | 278M | 512 | Encoder multilingue (no especifico de NER) | MIT | Hugging Face |
+No se dispone en la información proporcionada de datos de otros modelos comparables de NER de PII en ucraniano. La model card menciona una familia de modelos v7 del mismo autor, pero no detalla sus especificaciones individuales. Por tanto, la comparativa con alternativas se indica como no disponible.
 
-El modelo se apoya directamente en benjamin/roberta-base-wechsel-ukrainian como punto de partida, por lo que comparte arquitectura y tamaño con él, pero añade la cabeza de clasificación de tokens y el ajuste sobre el dataset sintético v7large. Frente a encoders multilingües genéricos como xlm-roberta-base, este modelo está especializado en ucraniano y en la tarea concreta de detección de datos personales, aunque carece de benchmarks publicados que permitan cuantificar la mejora. No se han encontrado en la información disponible otros modelos comparables específicos de anonimización judicial en ucraniano.
+| Modelo | Parametros | Contexto | F1 (relaxed) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| wechsel_base_v7large_2026-10-09_r4 | 124M | 512 tokens | 0,9581 | MIT | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; el uso de datos sintéticos generados puede introducir distribuciones distintas de las de documentos reales.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación de entidades.
-- Limitaciones de contexto o idioma: el modelo está entrenado únicamente para ucraniano y no se especifica su longitud de contexto.
-- Brecha de dominio: al entrenarse con datos sintéticos, puede degradarse frente a documentos con formatos, jerga o tipografías no representadas en el corpus v7large.
-- Restricciones de licencia: la licencia es MIT, que permite uso comercial; no obstante, parte de los datos sintéticos derivan de OpenStreetMap bajo ODbL, lo que conviene revisar según el uso previsto.
-- Madurez: el repositorio presenta cero descargas y cero valoraciones, por lo que no hay validación por parte de la comunidad ni evidencias externas de calidad.
-- Falta de métricas: no se han publicado benchmarks ni métricas de rendimiento, lo que dificulta evaluar su idoneidad en producción sin pruebas propias.
-- No es un modelo generativo: no admite instrucciones, agentes ni generación de texto, y debe integrarse como componente de clasificación dentro de un pipeline mayor.
+- Ventana de contexto limitada a 512 tokens: las resoluciones judiciales suelen ser más largas, por lo que es necesario dividir el texto en ventanas solapadas y fusionar resultados; la opción `stride` del pipeline no cubría textos largos en transformers 5.19 según la model card.
+- Entrenado solo con datos sintéticos: el rendimiento en textos reales con distribuciones distintas de PII puede diferir del conjunto de prueba.
+- Especializado en ucraniano y en el dominio judicial: no se ha evaluado su transferencia a otros idiomas ni a otros tipos de documento legal.
+- La categoría ІНФОРМАЦІЯ presenta el F1 más bajo (0,8854), por lo que es la más propensa a falsos negativos.
+- Los resultados de los benchmarks son declarados por el autor y no están verificados (`verified: false`).
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de errores de etiquetado y de límites de entidad inexactos (F1 estricto de 0,9115 frente a 0,9581 relajado).
+- Licencia MIT: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base.
+- Para producción se recomienda validación humana en los casos de baja confianza, especialmente en la categoría ІНФОРМАЦІЯ.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davidmelash/wechsel_base_v7large_2026-10-09_r4
 - Modelo base: https://huggingface.co/benjamin/roberta-base-wechsel-ukrainian
-- OpenStreetMap (fuente de las direcciones sintéticas, © OpenStreetMap contributors, ODbL): https://www.openstreetmap.org/
-- No se han encontrado otros enlaces relevantes (papers, blogs o repos) en la búsqueda web realizada.
+- Repositorio GitHub (código, generador de datos y evaluación): https://github.com/EnderLancer/anonimimizer
+- Dataset de referencia: https://huggingface.co/datasets/lang-uk/court-decisions-uk

@@ -2,108 +2,99 @@
 
 ## Resumen
 
-Kleene 1 · 9M · B16 · T128 es un modelo grafo-a-secuencia (graph2seq) de 9.162.026 parámetros que genera una expresión regular simple para un autómata finito determinista (DFA). Lo desarrolla alexvbrdn como componente del motor open source RegexSolver, orientado a operaciones de conjuntos sobre lenguajes regulares. El problema que aborda es clásico: la eliminación de estados (algoritmo de Kleene) siempre produce una expresión correcta, pero su tamano crece de forma exponencial con el número de estados y el resultado es difícil de leer.
+Kleene 1 es un modelo grafo-a-secuencia (graph-to-sequence) de 9,16 millones de parametros desarrollado por Alexandre van Beurden que convierte un automata finito determinista (DFA) en una expresion regular simple. No es un modelo de lenguaje generalista: su unica tarea es generar regex legibles a partir de la representacion grafica de un automata, un problema clasico cuya solucion estandar (eliminacion de estados, algoritmo de Kleene) garantiza correccion pero produce expresiones que crecen de forma exponencial con el numero de estados.
 
-La arquitectura combina un encoder graph transformer sobre el DFA (4 capas de paso de mensajes y 2 de atención global) con un decoder transformer de 4 capas que emite la expresión regular token a token en orden de prefijo. Está limitado por diseno a 16 bases por autómata y 126 tokens por expresión, y se entrenó con DFAs de hasta 16 estados. En RegexSolver, el modelo no actúa solo: la herramienta determina y minimiza el autómata, decodifica 8 candidatos, verifica cada uno contra el DFA y conserva la expresión más simple entre la del modelo y la de la eliminación de estados.
+El modelo combina un encoder de tipo graph transformer sobre el DFA con un decoder autorregresivo transformer sobre los tokens del regex. Con 4 capas de paso de mensajes y 2 de atencion global en el encoder, 4 capas en el decoder y una dimension de modelo de 256, esta disenado para automatas de hasta 16 bases y regex de hasta 126 tokens. Se ejecuta en Rust mediante la libreria candle, integrado en el motor open source RegexSolver, que verifica cada regex propuesta contra el automata antes de usarla.
 
-Su relevancia es la de los modelos pequenos y especializados: con menos de 10 millones de parámetros resuelve una tarea combinatoria concreta y verificable, se ejecuta en Rust con candle (CPU, CUDA o Metal) y cabe en cualquier equipo. Se publica bajo licencia MIT en formato safetensors y con un repositorio de 0,1 GB.
+Su relevancia practica esta en esa verificacion: el modelo no necesita ser siempre correcto, porque RegexSolver comprueba equivalencia y conserva la version mas simple entre la del modelo y la de la eliminacion de estados. Con decodificacion greedy acierta en el 45 % de los DFAs del benchmark sintetico del autor y, en el 77 % de esos aciertos, produce una expresion mas simple que la del metodo clasico, a menudo por ordenes de magnitud.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder graph transformer sobre el DFA (4 capas de paso de mensajes y 2 de atención global) más decoder transformer de 4 capas sobre tokens de expresión regular |
+| Arquitectura | Graph-to-sequence transformer: encoder graph transformer (4 capas de message passing + 2 de atencion global) y decoder autorregresivo transformer (4 capas), dimension 256 |
 | Parametros totales | 9.162.026 (float32) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 posiciones de decoder (126 tokens de expresión regular más token de inicio y de fin); entrada limitada a 16 bases por DFA, entrenado con autómatas de hasta 16 estados |
-| Tipos de cuantizacion | no disponible; los pesos se publican en float32 |
-| Idiomas soportados | no disponible; el modelo no procesa lenguaje natural, opera sobre autómatas y expresiones regulares |
+| Longitud de contexto | 128 posiciones de decoder (126 tokens de regex + token de inicio y de fin); entrada limitada a DFAs de hasta 16 bases |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors float32) |
+| Idiomas soportados | no disponible (modelo no linguistico; opera sobre automatas y tokens de regex) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`config.json` y `model.safetensors`) |
+| Formato de pesos | safetensors (carga via candle) |
 
 ## Arquitectura y entrenamiento
 
-El modelo recibe como entrada el DFA mínimo en forma canónica, representado como un grafo con un nodo por estado y una arista por transición y base, donde las bases son rangos de caracteres disjuntos (la representación que usa RegexSolver en lugar de caracteres individuales). El encoder es un graph transformer con 4 capas de paso de mensajes y 2 capas de atención global; el decoder es un transformer de 4 capas que genera la expresión regular en tokens de orden de prefijo, con cada clase de caracteres expresada como un conjunto de bases. El nombre del modelo codifica su generación (`kleene1`, que fija la codificación de entrada, el vocabulario y el formato de fichero), sus parámetros (9m), el máximo de bases (b16) y el máximo de posiciones de decoder (t128).
+El encoder trata el DFA como un grafo con un nodo por estado y una arista por transicion y base. Las transiciones se etiquetan con bases, es decir, rangos de caracteres disjuntos donde cada transicion cubre una o varias bases; los caracteres que ninguna transicion usa se cuentan como una base adicional. El encoder aplica 4 capas de paso de mensajes seguidas de 2 capas de atencion global, con dimension de modelo 256. El decoder es un transformer autorregresivo de 4 capas que emite el regex en tokens en orden prefijo, donde cada clase de caracteres se representa como un conjunto de bases. El limite de 126 tokens de salida y 16 bases de entrada queda fijado en el nombre del modelo (`b16`, `t128`).
 
-El dataset es sintético y no se ha publicado: 2.032.778 DFAs mínimos de hasta 16 estados y 16 bases, de los cuales 1.992.807 son de entrenamiento, 20.039 de validación y 19.932 de test. Se generaron a partir de expresiones regulares aleatorias (49%), autómatas aleatorios (25%) y operaciones de conjuntos (26%), y se deduplicaron y balancearon por número de estados, bases y estados de aceptación. El objetivo de cada DFA es la expresión regular más simple encontrada dentro del límite de 126 tokens según complejidad cognitiva; los 413.058 DFAs para los que no se encontró ninguna forman un fondo semilla aparte (de mayor tamano medio).
-
-El entrenamiento supervisado usa entropía cruzada sobre los tokens objetivo con AdamW, batch de 256 y learning rate máximo de 4e-4 desde cero y de 1e-4 a 2e-4 en ajuste fino. Se organiza en rondas: entre ellas, las expresiones correctas del propio modelo sustituyen a los objetivos cuando son más simples (mining) y se asignan objetivos a los DFAs del fondo semilla (seeding), una forma de iteración experta en la que el modelo se reentrena con sus propias salidas que pasan una comprobación. Todo objetivo nuevo se verifica contra su DFA. La model card menciona una fase de aprendizaje por refuerzo, pero el texto proporcionado se interrumpe y no detalla el algoritmo, los hiperparámetros ni los resultados, por lo que esa parte queda como no disponible.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor publica un benchmark sintetico propio, `dfa2regex-synth-bench`, sobre el que se evalua el modelo, y la model card referencia tres articulos (arXiv 1711.05101, 2202.01344 y 2402.03300) sin especificar en el texto disponible que papel juega cada uno en el diseno o el entrenamiento. La innovacion principal no es arquitectonica sino de integracion: el modelo se usa dentro de un bucle verificado, de modo que la correccion la aporta la comprobacion de equivalencia y el modelo aporta simplicidad y legibilidad.
 
 ## Capacidades
 
-- Generación de expresiones regulares a partir de un DFA mínimo: convierte un autómata en una expresión regular en tokens de orden de prefijo.
-- Simplificación y legibilidad: optimiza complejidad cognitiva, no solo corrección; en el ejemplo de la model card pasa de 44,0 (eliminación de estados) a 5,0.
-- Decodificación con múltiples candidatos: por defecto genera 8 candidatos (greedy más 7 muestreos) y RegexSolver conserva el más simple que verifica contra el autómata; con `with_candidates(1)` solo usa decodificación greedy.
-- Descomposición de autómatas grandes: cuando no encuentra una expresión correcta o el DFA supera los límites, RegexSolver lo divide en piezas menores y ejecuta el modelo sobre cada una.
-- Verificación integrada: cada expresión generada se comprueba contra el autómata y, si falla, se usa el resultado de la eliminación de estados.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües: es un modelo unimodal y de dominio específico.
-- No dispone de modo de razonamiento explícito (thinking) ni de salida en formato conversacional.
+- Generacion de expresiones regulares a partir de un DFA minimo en forma canonica, con salida en tokens de orden prefijo.
+- Razonamiento sobre estructura de grafo: el encoder procesa estados y transiciones etiquetadas por bases, no texto plano.
+- Produccion de regex mas simples que la eliminacion de estados en la mayoria de los aciertos (77 % segun el autor).
+- Decodificacion configurable: greedy, muestreo de multiples candidatos o beam search de anchura 4, con seleccion del regex correcto mas simple.
+- Integracion con verificacion formal: cada propuesta se contrasta por equivalencia con el automata antes de aceptarse.
+- Ejecucion en CPU o GPU mediante candle, con API en Rust a traves de RegexSolver.
+- No soporta tool calling, agentes, vision, audio ni capacidades multilingues; su alcance es exclusivamente automata-a-regex.
 
 ## Casos de uso
 
-- Conversión de DFA a expresión regular dentro de RegexSolver: el modelo se invoca mediante la feature `neural-synthesis` (o `neural-synthesis-hub` para descargarlo del Hub) y devuelve la expresión que la herramienta verifica y compara con la de la eliminación de estados.
-- Limpieza de expresiones generadas automáticamente: en flujos donde la eliminación de estados produce expresiones ilegibles de complejidad alta, el modelo ofrece una alternativa mucho más corta que se puede revisar y mantener a mano.
-- Depuración de analizadores léxicos: a partir del DFA minimizado de un lexer se obtiene una expresión legible que ayuda a documentar y a detectar transiciones inesperadas durante el desarrollo.
-- Documentación y generación de firmas de patrones: convertir autómatas derivados de reglas de validación o de filtrado en expresiones regulares comprensibles para equipos que no trabajan con autómatas.
-- Verificación y pruebas de equivalencia: al integrarse en un motor que comprueba la expresión contra el autómata, sirve como generador de candidatos en pipelines de test de equivalencia entre expresiones y DFAs.
-- Validación de entradas en aplicaciones: a partir del autómata que define un formato aceptado, se genera una expresión regular más simple para usarla en validadores de formularios o de configuración.
-- Preprocesado en herramientas de análisis de logs: convertir autómatas extraídos de patrones de eventos en expresiones regulares manejables antes de incorporarlas a un motor de búsqueda.
-- Uso didáctico: ilustrar la equivalencia entre autómatas finitos y expresiones regulares mostrando cómo un modelo aprende a producir la expresión mínima en lugar de la que resulta de aplicar el algoritmo clásico.
+- Simplificacion de resultados de operaciones de conjuntos: tras una interseccion o diferencia de regex en RegexSolver, el modelo genera una expresion legible que representa el automata resultante, en lugar de la salida exponencial de la eliminacion de estados.
+- Herramientas de depuracion de expresiones regulares: un desarrollador parte de un automata derivado de una regex compleja y obtiene una version equivalente mas corta para revisar o documentar.
+- Generacion de regex en pipelines de validacion: el motor verifica la propuesta contra el automata y solo la acepta si es equivalente, lo que permite automatizar la sintesis sin riesgo de expresiones incorrectas.
+- Educacion y divulgacion: mostrar la relacion entre automatas y expresiones regulares con ejemplos donde la salida del modelo es sustancialmente mas corta que la del algoritmo clasico.
+- Compilacion de especificaciones formales: convertir automatas generados por herramientas de verificacion o model checking en patrones regex que puedan reutilizarse en filtros y validadores.
+- Procesamiento de automatas grandes por troceado: RegexSolver divide los DFAs que exceden los limites del modelo en subautomatas, sintetiza cada parte y recompone el resultado, lo que permite aplicar el modelo a entradas de mayor tamano.
+- Investigacion en sintesis neurosimbolica: servir como caso de estudio de un modelo pequeno acoplado a un verificador formal, donde la garantia de correccion recae en el comprobador y no en la red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a una sección de resultados que no forma parte del material proporcionado, y no incluye cifras de MMLU, HumanEval, GSM8K ni de métricas propias (por ejemplo, tasa de expresiones correctas o reducción media de complejidad cognitiva sobre el conjunto de test).
+Resultados declarados por el autor sobre `dfa2regex-synth-bench` (split dev, revision bench-v1), decodificacion greedy, no verificados de forma independiente:
 
-El único dato cuantitativo disponible es el ejemplo ilustrativo incluido en la propia model card, correspondiente a un DFA de 4 estados del conjunto de test sobre los caracteres `a`–`e`, `g` y `h`:
+| Metrica | Valor |
+|---|---|
+| Score (greedy decoding) | 16,3 |
+| Correct (greedy decoding) | 45,0 % |
 
-| Método | Expresión generada | Complejidad cognitiva |
-|---|---|---|
-| Eliminación de estados | `[a-eg]*h(b(hb)*(h{2}\|([a-eg]\|h[ac-eg])[a-eg]*h)\|([ac-eg][a-eg]*)?h)*b(hb)*h?` | 44,0 |
-| Kleene 1 (greedy) | `[a-egh]*hbh?` | 5,0 |
-
-Se trata de un caso elegido para ilustrar el comportamiento del modelo, no de un resultado agregado del conjunto de evaluación.
+El autor indica ademas que, en el 77 % de los DFAs resueltos correctamente, el regex generado es mas simple que el de la eliminacion de estados. No se han publicado en la informacion disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni benchmarks equivalentes, que por otra parte no aplican a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: por debajo de 1 GB. Los 9.162.026 parámetros en float32 ocupan aproximadamente 36,6 MB, y el repositorio completo pesa 0,1 GB.
-- GPU recomendadas: no requiere GPU. Funciona en CPU y, si se activan las features `neural-synthesis-*` de candle, puede usar CUDA o Metal. Cualquier GPU moderna sobra para este tamano.
-- GPU de consumo: cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y también en equipos sin GPU dedicada, incluidos portátiles y placas tipo Raspberry Pi.
-- Opciones de despliegue: la vía soportada es Rust con candle a través de RegexSolver (`NeuralSynthesizer::from_files` o `from_hub_revision`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este formato ni a esta tarea.
-- Latencia y throughput: no disponibles. La model card solo indica que la descomposición de autómatas de docenas de estados puede tardar unos segundos en CPU, y que la decodificación por defecto evalua 8 candidatos por autómata.
+- VRAM estimada: aproximadamente 40 MB para los pesos en float32 (9,16 M de parametros); el consumo real lo domina el grafo del automata y las estructuras de decodificacion, no el modelo.
+- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y en CPU sin dificultad.
+- GPU recomendadas: cualquiera con soporte de candle; para este tamano la CPU suele ser suficiente y evita overhead de transferencia.
+- Opciones de despliegue: candle a traves de RegexSolver (`neural-synthesis` y `neural-synthesis-hub`), con `Device::Cpu` o `Device::best_available()`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; dependen del numero de candidatos o de la anchura del beam y del coste de la verificacion de equivalencia.
 
 ## Comparativa con modelos similares
 
-No se conocen en la información disponible otros modelos neuronales comparables que resuelvan la conversión de DFA a expresión regular. La alternativa real es el algoritmo clásico, que no es un modelo entrenado:
-
-| Enfoque | Tipo | Entrada | Salida | Garantía de corrección | Licencia |
+| Modelo | Parametros | Contexto / limite | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kleene 1 · 9M · B16 · T128 | Modelo graph2seq supervisado y ajustado por rondas | DFA mínimo, hasta 16 bases | Expresión regular de hasta 126 tokens, optimizada por complejidad cognitiva | No garantizada; se verifica contra el autómata y hay respaldo | MIT |
-| Eliminación de estados (algoritmo de Kleene) | Algoritmo determinista | DFA | Expresión regular correcta | Garantizada | no aplica |
-| Modelos de lenguaje generales | Transformer decoder | Texto | Texto, potencialmente expresiones regulares | No garantizada | según modelo |
+| kleene1-9m-b16-t128 | 9,16 M | 16 bases de entrada, 126 tokens de salida | DFA a regex | MIT | Hugging Face, via RegexSolver |
+| Eliminacion de estados (algoritmo clasico) | no aplica | sin limite teorico | DFA a regex | no aplica | Implementado en RegexSolver y en librerias de automatas |
+| Modelos de lenguaje generalistas | miles de millones | decenas de miles de tokens | texto general, incluida generacion de regex por descripcion | variable | Amplia |
 
-La diferencia práctica es que el algoritmo clásico siempre acierta pero puede producir expresiones exponencialmente largas e ilegibles, mientras que Kleene 1 busca la expresión más simple dentro de un límite fijo, a costa de necesitar verificación y de no poder superar los 16 estados sin descomposición.
+No se dispone de otros modelos neuronales comparables especificamente entrenados para la conversion DFA a regex en la informacion proporcionada. La alternativa realista es el algoritmo clasico, que garantiza correccion pero no simplicidad, y los LLM generalistas, que no ofrecen garantia de equivalencia con el automata.
 
 ## Limitaciones y advertencias
 
-- Límites duros de arquitectura: como máximo 16 bases por DFA y 126 tokens por expresión regular. Los autómatas que los superan requieren descomposición previa por parte de RegexSolver, con el coste de tiempo asociado.
-- Ámbito de entrenamiento reducido: el modelo se entrenó con DFAs de hasta 16 estados, por lo que su comportamiento en autómatas mayores, incluso descompuestos, no está respaldado por datos publicados.
-- Riesgo de expresiones incorrectas: el modelo puede generar una expresión sintácticamente válida pero semánticamente equivocada. La mitigación es externa (verificación contra el autómata y respaldo con eliminación de estados), no una garantía interna del modelo.
-- Dependencia de preprocesado: el modelo espera el DFA ya determinizado y minimizado en forma canónica; la conversión y la limpieza corren a cargo de RegexSolver.
-- Trazabilidad limitada: el código de entrenamiento y el dataset no están publicados, de modo que los resultados no son reproducibles de forma independiente.
-- Fase de refuerzo sin detalle: la model card menciona entrenamiento por refuerzo, pero la información disponible está truncada y no especifica el método ni sus efectos.
-- Sin capacidades de lenguaje: no procesa lenguaje natural, no soporta idiomas, tool calling, agentes ni multimodalidad; cualquier uso conversacional queda fuera de su alcance.
-- Licencia: MIT, que permite uso comercial, modificación y redistribución manteniendo el aviso de copyright. No se detallan términos adicionales ni restricciones sobre los datos de entrenamiento más allá de que son sintéticos y no publicados.
-- Producción: al ser un componente de RegexSolver, conviene mantener siempre activada la verificación y no confiar en la salida cruda del modelo. Con 76 descargas y 0 likes, la validación por parte de terceros es todavía muy escasa.
+- El modelo puede generar regex incorrectos: solo la verificacion de equivalencia de RegexSolver garantiza correccion. Usar sus salidas sin comprobar queda explicitamente fuera de alcance.
+- No debe ejecutarse directamente sobre DFAs que excedan 16 bases o que requieran mas de 126 tokens de regex; RegexSolver trocea esos automatas en partes.
+- No sirve para otras tareas de regex, como escribir una expresion a partir de una descripcion en lenguaje natural o de ejemplos de cadenas.
+- El benchmark es sintetico y propio del autor; los resultados no estan verificados de forma independiente y pueden no reflejar el rendimiento en automatas reales.
+- La model card no documenta sesgos, composicion del dataset de entrenamiento ni evaluaciones de robustez; no hay datos sobre comportamiento fuera de la distribucion de entrenamiento.
+- La licencia MIT permite uso comercial, pero no se ofrece ninguna garantia sobre la correccion de las salidas; la responsabilidad de la verificacion recae en quien integra el modelo.
+- Dependencia de un ecosistema concreto: la via de uso documentada es Rust con candle y RegexSolver 1.1.0 o superior; no hay soporte oficial para otros runtimes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alexvbrdn/kleene1-9m-b16-t128
-- RegexSolver (repositorio del motor que integra el modelo): https://github.com/RegexSolver/regexsolver
-- Entrada de blog sobre la representación de transiciones por bases: https://alexvbrdn.me/post/optimizing-transition-conditions-automaton-representation
-- candle (framework de inferencia en Rust): https://github.com/huggingface/candle
-- Eliminación de estados (algoritmo de Kleene): https://en.wikipedia.org/wiki/Kleene%27s_algorithm
-- Stephen Cole Kleene: https://en.wikipedia.org/wiki/Stephen_Cole_Kleene
-- AdamW (Loshchilov y Hutter, 2019), referenciado en las etiquetas: https://arxiv.org/abs/1711.05101
-- Iteración experta (Polu et al., 2022), referenciado en las etiquetas: https://arxiv.org/abs/2202.01344
-- Referencia arXiv 2402.03300, incluida en las etiquetas del modelo: https://arxiv.org/abs/2402.03300
-- La búsqueda web realizada no devolvió enlaces relevantes sobre este modelo; los resultados obtenidos no guardan relación con el contenido de la ficha.
+- Dataset de evaluacion: https://huggingface.co/datasets/alexvbrdn/dfa2regex-synth-bench
+- RegexSolver (repositorio): https://github.com/RegexSolver/regexsolver
+- Candle (runtime): https://github.com/huggingface/candle
+- Articulo del autor sobre la representacion por bases: https://alexvbrdn.me/post/optimizing-transition-conditions-automaton-representation
+- Eliminacion de estados (algoritmo de Kleene): https://en.wikipedia.org/wiki/Kleene%27s_algorithm
+- Stephen Kleene: https://en.wikipedia.org/wiki/Stephen_Cole_Kleene
+- arXiv 1711.05101: https://arxiv.org/abs/1711.05101
+- arXiv 2202.01344: https://arxiv.org/abs/2202.01344
+- arXiv 2402.03300: https://arxiv.org/abs/2402.03300

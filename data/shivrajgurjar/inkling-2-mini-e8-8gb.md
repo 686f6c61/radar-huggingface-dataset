@@ -1,106 +1,90 @@
 # shivrajgurjar/Inkling-2-Mini-E8-8GB
 
 ## Resumen
-Inkling-2-Mini-E8-8GB es una versión comprimida y cuantizada del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `shivrajgurjar`. Se trata de un MoE multimodal de 26.390 millones de parámetros totales con 3.400 millones de parámetros activos (5.400 millones efectivos por el bucle 3x), que en su versión BF16 original ocupa 52,80 GB y en la versión oficial NVFP4+MXFP8 ocupa 20,20 GB. Esta release reduce el peso en disco a 7,92 GB reales (7,38 GiB) manteniendo el 100% de los expertos y capas del modelo original.
+Inkling-2-Mini-E8-8GB es una versión comprimida y cuantizada del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario shivrajgurjar. El modelo original es un MoE multimodal de 26,39B parámetros totales con 3,4B activos (5,4B efectivos por el bucle de tres pasadas), que ocupa 52,80 GB en BF16 y 20,20 GB en la versión oficial NVFP4+MXFP8. Esta release reduce el peso en disco a 7,92 GB (7,37 GiB) mediante una cuantización de 5 bits basada en retículos E8 con rotación, junto con un proceso de "healing" (ajuste de los pesos cuantizados para recuperar fidelidad respecto al profesor).
 
-El problema que resuelve es el despliegue de un MoE multimodal de gran tamaño en hardware con recursos limitados, mediante una combinación de cuantización en retícula E8, asignación de bitrate por experto guiada por sensibilidad KL y destilación de conocimiento desde el profesor BF16. La compresión alcanza 6,67x respecto a BF16 y 2,55x respecto a la release oficial, con una retención de perplejidad global del 96,95% y una retención en código Python del 99,64%.
+El objetivo es hacer viable la inferencia de un MoE multimodal de gran tamaño en una única GPU de 24 GB (RTX 3090/4090, L4, A10G) e incluso en el entorno gratuito de Kaggle con 2x T4. Para ello el autor incluye un cargador universal de configuración cero y kernels Triton fusionados (Sync-Free Fused Triton 5-Bit Rotated-E8 MoE + INT8 Healer GEMV), además de una ruta BF16 con torch._grouped_mm para GPUs de 80 GB o más.
 
-Es relevante porque demuestra que es posible preservar la estructura completa de un MoE (24 capas decodificadoras, 128 expertos enrutados por capa, núcleo con bucle 3x, atención híbrida de 1M tokens y codificador visual nativo) en menos de 8 GB, con licencia Apache 2.0 y compatibilidad con `transformers`.
+La relevancia actual reside en la compresión agresiva con preservación de fidelidad: según los datos declarados por el autor, mantiene un 96,95% de retención de perplejidad y un 92,50% de acuerdo Top-1 con el profesor BF16 en un benchmark de cuatro dominios. La licencia es Apache 2.0 y el modelo está pensado para conversación, generación de texto y tareas imagen-texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con núcleo 3x-looped (capas L06–L17), atención híbrida de 1M tokens y codificador visual nativo |
-| Parametros totales | 26.390 millones (26,39B) |
-| Parametros activos | 3,4B activos; 5,4B efectivos por el bucle 3x |
-| Longitud de contexto | 1M tokens (atención híbrida, según model card) |
-| Tipos de cuantizacion | Retícula E8 mixed-radix shells 1..8 con RH128, bitrate continuo por experto, INT8 QAT-STE para healers; pesos empaquetados en safetensors |
-| Idiomas soportados | Inglés y multilingüe |
+| Arquitectura | MoE multimodal con bucle de 3 pasadas (inkling2_loop), transformer con capas core looped |
+| Parametros totales | 26,39B |
+| Parametros activos | 3,4B (5,4B efectivos por el bucle 3x) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 5 bits con reticulos E8 rotados (Triton), INT8 para el healer GEMV; ruta BF16 nativa; existen variantes GGUF IQ3_S e IQ2_XXS de terceros como referencia |
+| Idiomas soportados | ingles y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 7,9 GB; 7,92 GB reales en disco) |
+| Formato de pesos | safetensors (repo de 7,9 GB; 7,92 GB en disco, 7,37 GiB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE multimodal con 24 capas decodificadoras, 128 expertos enrutados por capa y un núcleo con bucle 3x en las capas L06–L17, lo que eleva los parámetros activos efectivos de 3,4B a 5,4B. Incorpora atención híbrida con ventana de 1M tokens y un codificador visual nativo, por lo que el pipeline es `image-text-to-text`. La release comprimida preserva el 100% de los expertos y capas originales, sin poda ni eliminación de capas.
+El modelo base es un MoE multimodal con un diseño de bucle de tres pasadas: las capas core (L06-L17) se ejecutan repetidamente, lo que eleva los parámetros efectivamente activos de 3,4B a 5,4B. Esta release no reentrena el modelo desde cero, sino que aplica una cuantización post-entrenamiento de 5 bits sobre retículos E8 con rotación, implementada en kernels Triton fusionados que evitan sincronizaciones entre bloques. El proceso de "healing" ajusta los pesos cuantizados para minimizar la divergencia KL respecto al profesor BF16, usando datos de los conjuntos cais/mmlu, Salesforce/wikitext, openai/gsm8k, HuggingFaceFW/fineweb-edu y meta-math/MetaMathQA. Los tags de la model card mencionan QAT (quantization-aware training) y destilación de conocimiento, aunque no se detalla el número de tokens de entrenamiento ni la composición exacta del dataset.
 
-La compresión se basa en cuatro componentes: (1) rotación Randomized Hadamard de 128 anchos (RH128) seguida de cuantización RDO sobre la retícula E8 óptima en 8 dimensiones, con empaquetado mixed-radix de 340.320 puntos de Jacobi exactos en shells m ∈ {1..8}; (2) asignación de bitrate continuo por experto mediante sensibilidad KL medida en 48 pasadas y frecuencia de router, con suelo de conocimiento factual de al menos 1,92 bpw; (3) LDLQ de bloque 8 exacto con feedback de error sobre `gate_up_proj` y `lm_head` (matrices 2304×2304) y RDO de 3 candidatos refinado con Wiener en `down_proj`; y (4) 24 healers SwiGLU INT8 compartidos de rango 1280 (212,7 MB) con 3 vectores de ganancia específicos por pasada, destilados desde el profesor BF16 de 52,8 GB junto con 14,16M de escalas de fila MoE plegadas y pesos de atención/`lm_head` adaptados, finalizados con QAT-STE Fake-INT8 en línea (delta KLD de 0,00001). Los datasets citados en la model card son MMLU, WikiText-2, GSM8K, FineWeb-Edu y MetaMathQA.
+La innovación técnica principal es el cargador universal con selección automática de motor: en GPUs de 80 GB o más usa BF16 con torch._grouped_mm (unos 50 GiB de VRAM); en una GPU de 24 GB usa el motor triton_5bit con unos 17,6 GiB estáticos y unos 6,4 GiB libres para caché KV; en Kaggle 2x T4 reparte las capas core looped entre ambas GPUs (10,4 + 7,2 GiB). No se dispone de información sobre la longitud de contexto del modelo base.
 
 ## Capacidades
-- Generación de texto conversacional y razonamiento en inglés y multilingüe.
-- Procesamiento de imagen y texto de forma conjunta (pipeline `image-text-to-text`), con codificador visual nativo.
-- Razonamiento matemático (evaluado sobre GSM8K y MetaMathQA).
-- Generación de código Python (retención de perplejidad del 99,64% respecto al profesor BF16).
-- Conocimiento factual y de dominio general (retención MMLU del 98,29%).
-- Capacidad de contexto largo gracias a la atención híbrida de 1M tokens del modelo base.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y matemáticas, con soporte para GSM8K y MetaMathQA en el dataset de ajuste.
+- Generación y explicación de código (el ejemplo de la model card pide un merge sort estable en Python).
+- Capacidades multimodales imagen-texto (pipeline image-text-to-text), con soporte de entrada de imágenes en la CLI y en la UI de Gradio.
+- Modo de esfuerzo configurable ("effort": xhigh) en la sesión de chat.
+- Soporte multilingüe declarado, aunque el idioma principal es el inglés.
+- No se documenta soporte explícito de tool calling ni de razonamiento agéntico multi-paso en la información disponible.
 
 ## Casos de uso
-- Despliegue de un MoE multimodal en una sola GPU de consumo: con 7,92 GB en disco, el modelo cabe en GPUs de 12–16 GB de VRAM tras carga, lo que permite ejecutar un modelo de 26,39B totales en hardware de gama alta consumer.
-- Asistente multimodal de atención al cliente: el codificador visual nativo y la ventana de 1M tokens permiten gestionar conversaciones multi-turno con capturas de pantalla, documentos escaneados e historial extenso.
-- Generación de código en producción: la retención del 99,64% en Python y la preservación íntegra de expertos lo hacen apto para autocompletado y revisión de código en pipelines de CI/CD, con la ventaja de un footprint reducido.
-- Análisis de documentos largos con imágenes: la combinación de contexto de 1M tokens y entrada image-text permite resumir informes, facturas o papers con figuras en una sola pasada.
-- Razonamiento matemático asistido: útil para tutoría y verificación de problemas de nivel escolar y competición, con retención GSM8K del 96,31% en perplejidad.
-- Investigación en cuantización extrema: el modelo sirve como caso de estudio reproducible de retícula E8, LDLQ y destilación de healers para comprimir MoE multimodales por debajo de 8 GB.
-- Prototipado en entornos con VRAM limitada: alternativa a la release oficial de 20,20 GB cuando no se dispone de A100/H100 y se necesita mantener la fidelidad del profesor BF16.
+- Despliegue en una única GPU de consumo: el modelo cabe en una RTX 3090 o 4090 con unos 17,6 GiB de VRAM estática, lo que permite ejecutar un MoE multimodal de 26B en hardware de gama alta para consumidores.
+- Prototipado gratuito en Kaggle: el reparto de capas core entre 2x T4 (10,4 + 7,2 GiB) permite experimentar con el modelo sin coste de infraestructura.
+- Asistente conversacional multimodal: la sesión de chat con entrada de imagen y texto sirve para responder preguntas sobre capturas, diagramas o documentos escaneados.
+- Generación de código en local: el ejemplo de merge sort y la retención del 99,64% de perplejidad en Python sugieren un uso viable para asistencia de programación en entornos sin GPU de datacenter.
+- Evaluación de técnicas de cuantización: investigadores pueden comparar la fidelidad del esquema E8 de 5 bits frente a GGUF IQ3_S/IQ2_XXS usando el benchmark de cuatro dominios incluido.
+- Fine-tuning o destilación sobre una base compacta: al ocupar 7,92 GB en disco, el modelo se puede cargar y adaptar en flujos de trabajo con recursos limitados, aunque no se documenta el procedimiento de entrenamiento.
+- Docencia y demostraciones: la UI de Gradio y la CLI permiten mostrar un MoE multimodal funcionando en un portátil con GPU de 24 GB.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (no verificados) en el benchmark held-out de cuatro dominios (MMLU + WikiText-2 + GSM8K + Python, 32.768 tokens):
 
-Evaluación sobre splits held-out disjuntos de 32.768 tokens en MMLU, WikiText-2, GSM8K y código Python, frente al profesor BF16 de 52,8 GB. Datos declarados por el autor, no verificados de forma independiente.
-
-| Modelo / variante | Tamano real | KLD medio (menor es mejor) | Top-1 | Top-2 | Top-5 | Retencion PPL |
+| Modelo / variante | Tamano real | KLD medio (menor mejor) | Top-1 | Top-2 | Top-5 | Retencion PPL |
 |---|---|---|---|---|---|---|
-| BF16 Teacher (referencia) | 52,80 GB | 0,00000 | 100,0% | 100,0% | 100,0% | 100,0% |
-| AtomicChat AD-IQ3_S (GGUF 3-bit) | 13,34 GB | 0,02050 | 94,20% | — | — | ~98,0% |
-| Unsloth UD-IQ2_XXS (GGUF 2-bit) | 8,49 GB | ~0,050+ | 90,60% | — | — | ~94,5% |
-| Pre-Heal Shell-E8 Base (0 pasos) | 7,71 GB | 0,04541 | 91,62% | 97,68% | 99,72% | 95,96% |
+| Profesor BF16 (referencia) | 52,80 GB | 0,00000 | 100,0% | 100,0% | 100,0% | 100,0% |
+| AtomicChat AD-IQ3_S (GGUF 3 bits) | 13,34 GB | 0,02050 | 94,20% | no disponible | no disponible | ~98,0% |
+| Unsloth UD-IQ2_XXS (GGUF 2 bits) | 8,49 GB | ~0,050+ | 90,60% | no disponible | no disponible | ~94,5% |
+| Shell-E8 base (0 pasos de healing) | 7,71 GB | 0,04541 | 91,62% | 97,68% | 99,72% | 95,96% |
 | Inkling-2-Mini-E8-8GB (final) | 7,92 GB | 0,03618 | 92,50% | 98,05% | 99,75% | 96,95% |
 
-Desglose por dominio del modelo final:
-
-| Dominio | KLD base → curado | Top-1 base → curado | Top-2 curado | PPL curada (retencion) |
-|---|---|---|---|---|
-| Codigo Python | 0,02766 → 0,02070 | 94,77% → 95,45% | 99,08% | 2,226 (99,64%) |
-| Conocimiento MMLU | 0,03841 → 0,02942 | 92,22% → 93,00% | 98,39% | 4,257 (98,29%) |
-| Matematicas GSM8K | 0,03907 → 0,03323 | 93,40% → 94,26% | 98,57% | 2,767 (96,31%) |
-| Factual WikiText | 0,07652 → 0,06138 | 86,09% → 87,27% | 96,16% | 10,811 (93,65%) |
+Métricas adicionales del modelo final: retención de perplejidad en Python del 99,64% y retención de perplejidad en conocimiento MMLU del 98,29%.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repo ocupa 7,92 GB en disco; la carga en memoria depende del runtime y del descompresor E8. Con decodificación en BF16 de los pesos descomprimidos se requeriría más VRAM, pero la release está pensada para ejecución de bajo bit. No se especifica VRAM exacta en la información disponible.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño en disco, es compatible con GPUs consumer de 12–16 GB (RTX 4070 Ti, 4080, 4090) y con A100/H100 para mayor throughput.
-- Cabe en GPU consumer: sí, previsiblemente en modelos con 12 GB o más de VRAM, dado el footprint de 7,92 GB; no confirmado por el autor.
-- Opciones de despliegue: `transformers` (librería declarada) y endpoints compatibles según los tags. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: unos 17,6 GiB estáticos en una GPU de 24 GB con el motor triton_5bit, dejando unos 6,4 GiB para caché KV; unos 50 GiB en BF16 para GPUs de 80 GB o más.
+- GPUs recomendadas: A100-80GB, H100, H200 o B200 para la ruta BF16 con torch._grouped_mm; RTX 3090, RTX 4090, L4 o A10G para la ruta triton_5bit de una GPU; 2x T4 (Kaggle) para el reparto de capas core.
+- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 de 24 GB; no se documenta su funcionamiento en GPUs de 16 GB o menos.
+- Opciones de despliegue: cargador propio load_inkling2_e8 con mode="auto", CLI inference.py, UI Gradio gradio_app.py y la rama de transformers del PR 51050. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Fidelidad vs profesor |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-E8-8GB | 26,39B totales / 3,4B activos | 1M tokens | 7,92 GB | Apache 2.0 | KLD 0,03618; Top-1 92,50% |
-| AtomicChat AD-IQ3_S (GGUF 3-bit) | 26,39B totales / 3,4B activos | 1M tokens | 13,34 GB | Apache 2.0 (heredada) | KLD 0,02050; Top-1 94,20% |
-| Unsloth UD-IQ2_XXS (GGUF 2-bit) | 26,39B totales / 3,4B activos | 1M tokens | 8,49 GB | Apache 2.0 (heredada) | KLD ~0,050+; Top-1 90,60% |
-| Inkling-2-Mini oficial (NVFP4+MXFP8) | 26,39B totales / 3,4B activos | 1M tokens | 20,20 GB | Apache 2.0 | referencia de compresión oficial |
+| Inkling-2-Mini-E8-8GB | 26,39B totales / 3,4B activos | no disponible | 7,92 GB | Apache 2.0 | Cuantizacion E8 de 5 bits con healing; multimodal |
+| thinkingmachines/Inkling-2-Mini (BF16) | 26,39B totales / 3,4B activos | no disponible | 52,80 GB | no disponible en esta ficha | Modelo base sin cuantizar; requiere 80 GB o más |
+| AtomicChat AD-IQ3_S | mismo base | no disponible | 13,34 GB | no disponible | GGUF de 3 bits; Top-1 94,20% |
+| Unsloth UD-IQ2_XXS | mismo base | no disponible | 8,49 GB | no disponible | GGUF de 2 bits; Top-1 90,60% |
 
 ## Limitaciones y advertencias
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en todos los resultados).
-- La release tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
-- La cuantización introduce degradación medible: KLD medio de 0,03618 frente a 0 en el profesor, con pérdida notable en WikiText factual (retención del 93,65% y Top-1 del 87,27%).
-- El autor indica que la evaluación se realizó sobre 32.768 tokens por dominio; muestras pequeñas pueden no reflejar el comportamiento en producción.
-- Sesgos conocidos: no disponible en la información proporcionada; al derivar de un modelo base entrenado con FineWeb-Edu, MMLU, GSM8K y MetaMathQA, es previsible que herede sesgos de esas fuentes, pero no se documentan.
-- Riesgo de alucinación: no cuantificado en la información disponible; la pérdida de fidelidad en conocimiento factual (MMLU) y WikiText sugiere mayor riesgo que el profesor BF16.
-- Idiomas: la model card declara inglés y multilingüe, pero no se detalla la cobertura ni el rendimiento por idioma.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini`.
-- El formato empaquetado E8 mixed-radix puede requerir código de descompresión específico; la compatibilidad con runtimes estándar más allá de `transformers` no está confirmada.
-- El tag `endpoints_compatible` sugiere despliegue en Hugging Face Endpoints, pero no se detalla la configuración de hardware soportada.
+- Los resultados de benchmarks son declarados por el autor y no están verificados (verified: false en el model-index).
+- La cuantización de 5 bits introduce una divergencia media de KLD de 0,03618 respecto al profesor BF16 y un 7,5% de desacuerdo Top-1; no es equivalente al modelo original en tareas sensibles a la precisión.
+- El proceso de healing se evaluó en cuatro dominios concretos (MMLU, WikiText-2, GSM8K y Python); el rendimiento fuera de esos dominios no está documentado.
+- El idioma principal es el inglés; el soporte multilingüe está declarado pero no cuantificado.
+- No se documenta la longitud de contexto, lo que impide planificar despliegues con ventanas largas.
+- Requiere una versión específica de transformers (rama del PR 51050) y kernels Triton propios; no hay soporte documentado en vLLM, llama.cpp, Ollama o TGI, lo que limita su integración en infraestructuras estándar.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de sesgos.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base thinkingmachines/Inkling-2-Mini antes de un uso comercial.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/shivrajgurjar/Inkling-2-Mini-E8-8GB
+- Hugging Face: https://huggingface.co/shivrajgurjar/Inkling-2-Mini-E8-8GB
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Notebook de inicio rápido: https://huggingface.co/shivrajgurjar/Inkling-2-Mini-E8-8GB/blob/main/quickstart.ipynb
-- Notebook en Kaggle: https://www.kaggle.com/notebooks/welcome?src=https://huggingface.co/shivrajgurjar/Inkling-2-Mini-E8-8GB/resolve/main/quickstart.ipynb
-- Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
-- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset MetaMathQA: https://huggingface.co/datasets/meta-math/MetaMathQA
+- Notebook quickstart: https://huggingface.co/shivrajgurjar/Inkling-2-Mini-E8-8GB/blob/main/quickstart.ipynb
+- Kaggle: https://www.kaggle.com/notebooks/welcome?src=https://huggingface.co/shivrajgurjar/Inkling-2-Mini-E8-8GB/resolve/main/quickstart.ipynb
+- Rama de transformers requerida: https://github.com/huggingface/transformers/pull/51050

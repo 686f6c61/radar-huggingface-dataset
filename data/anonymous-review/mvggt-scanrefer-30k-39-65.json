@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "anonymous-review/mvggt-scanrefer-30k-39-65",
+  "slug": "anonymous-review-mvggt-scanrefer-30k-39-65",
+  "author": "anonymous-review",
+  "url": "https://huggingface.co/anonymous-review/mvggt-scanrefer-30k-39-65",
+  "created_at": "2026-12-06T10:43:03.000Z",
+  "updated_at": "2026-12-06T11:18:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mvggt",
+    "scanrefer",
+    "referring-segmentation",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1343862563,
+  "parameters_human": "1.34B",
+  "storage_bytes": 5375641540,
+  "storage_human": "5.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

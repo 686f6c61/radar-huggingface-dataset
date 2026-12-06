@@ -2,95 +2,94 @@
 
 ## Resumen
 
-`msangueza/pythia-410m-instruction-t3` es un modelo de generacion de texto publicado en Hugging Face por el usuario msangueza, construido sobre la arquitectura GPT-NeoX que caracteriza a la familia Pythia desarrollada por EleutherAI. El nombre y el sufijo "instruction" sugieren un ajuste fino supervisado sobre el checkpoint base Pythia-410M para seguimiento de instrucciones, aunque la model card no documenta el proceso de entrenamiento ni el dataset utilizado. El repositorio contiene 405.334.016 parametros en formato safetensors, lo que lo situa en la categoria de modelos pequenos aptos para hardware de consumo.
+`msangueza/pythia-410m-instruction-t3` es un modelo de generacion de texto derivado de la familia Pythia, publicada originalmente por EleutherAI. El identificador y la nomenclatura del repositorio sugieren un ajuste fino supervisado (instruction tuning) sobre el checkpoint base Pythia-410M, presumiblemente realizado por el usuario msangueza, aunque la model card no documenta ni el proceso de entrenamiento ni los datos utilizados. El modelo cuenta con 405.334.016 parametros reales segun el peso en safetensors, lo que lo situa en la categoria de modelos pequenos, aptos para inferencia en hardware de consumo.
 
-El modelo es relevante principalmente como objeto de experimentacion y como ejemplo de fine-tuning de bajo coste sobre una base abierta y bien documentada. Sin embargo, la ausencia total de informacion sobre datos de entrenamiento, licencia, idiomas, evaluacion y procedimiento de ajuste limita seriamente su uso en produccion. No debe confundirse con los checkpoints oficiales de Pythia publicados por EleutherAI, que si cuentan con documentacion exhaustiva y licencia Apache 2.0.
+La relevancia de este checkpoint es limitada y fundamentalmente experimental: se trata de un modelo de 410 millones de parametros con 86 descargas, sin likes, sin licencia declarada y con una model card autogenerada que no aporta informacion sobre el ajuste. No debe confundirse con los modelos de instruccion oficiales de EleutherAI ni con las variantes Pythia documentadas en el paper original (arXiv:1910.09700, correspondiente al articulo de Lacoste et al. sobre emisiones, citado en la plantilla de la model card, no al paper de Pythia).
 
-La ficha se elabora a partir de los metadatos del repositorio y de la model card disponible, que en su mayor parte contiene plantillas sin rellenar. Cualquier dato no confirmado se indica explicitamente como no disponible.
+Por su tamano y su naturaleza no documentada, el modelo es adecuado unicamente para experimentacion, prototipado rapido y pruebas de concepto en entornos controlados, no para despliegues en produccion sin una evaluacion previa exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-NeoX (transformer decoder-only) |
+| Arquitectura | GPT-NeoX (transformer decoder-only), segun el tag `gpt_neox` |
 | Parametros totales | 405.334.016 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base Pythia-410M soporta 2048 tokens; el fine-tuning no documenta cambios) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers/bitsandbytes, no documentado por el autor) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el Pythia-410M original soporta 2048 tokens, no confirmado para este checkpoint) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers/bitsandbytes, no documentado) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
 | Libreria | transformers |
 | Pipeline | text-generation |
-| Tamano del repositorio | 0,8 GB |
-| Tag de paper | arxiv:1910.09700 (referencia generica al calculo de emisiones, no al modelo) |
+| Tamano del repositorio | 1.6 GB |
+| Descargas | 86 |
+| Fecha de creacion | 2026-11-11 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es GPT-NeoX, un transformer decoder-only con atencion causal, normalizacion tipo LayerNorm y embeddings rotatorios, tal como se implementa en la familia Pythia de EleutherAI. El checkpoint base Pythia-410M se entreno sobre el dataset The Pile y es conocido por su transparencia en cuanto a orden de entrenamiento y checkpoints intermedios. El presente repositorio parte de ese checkpoint y anade un ajuste fino orientado a instrucciones, segun indica el sufijo del nombre.
+La arquitectura corresponde a GPT-NeoX, un transformer decoder-only con atencion causal estandar, segun el tag `gpt_neox` del repositorio. El modelo base Pythia-410M de EleutherAI se entreno sobre el dataset The Pile (aproximadamente 300.000 millones de tokens) con 154 checkpoints intermedios publicados, pero la model card de este repositorio no confirma que se haya partido de ese checkpoint ni documenta el proceso de ajuste.
 
-No se dispone de informacion sobre el dataset de instrucciones empleado, el numero de tokens de ajuste, la composicion de los datos, la posible aplicacion de RLHF o DPO, ni los hiperparametros de entrenamiento. La model card es una plantilla autogenerada por Hugging Face sin contenido sustantivo. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El tag `arxiv:1910.09700` corresponde al articulo de Lacoste et al. sobre estimacion de emisiones de carbono, incluido por defecto en la plantilla, y no describe el modelo.
+No hay informacion disponible sobre el dataset de instrucciones utilizado, el numero de pasos de entrenamiento, la presencia de RLHF o DPO, ni las hiperparametros empleados. La model card es la plantilla autogenerada por Hugging Face y todos los campos de detalles tecnicos aparecen como "[More Information Needed]". La unica innovacion tecnica atribuible es la del modelo base Pythia (entrenamiento reproducible con checkpoints intermedios), no una aportacion propia de este ajuste.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, heredada de la arquitectura GPT-NeoX.
-- Seguimiento de instrucciones presumiblemente mejorado respecto al checkpoint base, aunque no verificado ni evaluado en la informacion disponible.
+- Generacion de texto autoregresiva basica, heredada del modelo base Pythia-410M.
+- Presunta capacidad de seguir instrucciones, inferida del sufijo "instruction" en el nombre, no verificada ni documentada.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el modelo base Pythia se entreno predominantemente en ingles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Integracion con text-generation-inference y endpoints compatibles segun los tags del repositorio.
+- Capacidades multilingues: no disponible (Pythia se entreno mayoritariamente en ingles).
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Razonamiento matematico y generacion de codigo: posible en forma basica por herencia del modelo base, sin evaluacion publicada.
 
 ## Casos de uso
 
-- Experimentacion academica con fine-tuning de instrucciones: el modelo sirve como punto de partida reproducible para estudiar como un ajuste ligero sobre Pythia-410M afecta al seguimiento de instrucciones, dado su reducido tamano y su base abierta.
-- Prototipado rapido en entornos con recursos limitados: al ocupar menos de 1 GB en safetensors, puede cargarse en una GPU de consumo para pruebas de generacion de texto sin infraestructura dedicada.
-- Docencia y demostraciones de arquitecturas GPT-NeoX: util para ilustrar el funcionamiento de un transformer decoder-only pequeno en cursos o talleres.
-- Generacion de texto en ingles para tareas auxiliares de baja criticidad, como borradores o completado de frases, siempre que se valide la calidad de forma manual.
-- Base para ablaciones controladas: comparar su comportamiento frente al Pythia-410M original permite aislar el efecto del ajuste de instrucciones, aunque el proceso de ajuste no este documentado.
-- Evaluacion de pipelines de inferencia (transformers, text-generation-inference): sirve para probar integraciones tecnicas con un modelo de bajo coste antes de escalar a modelos mayores.
+- Prototipado de pipelines de generacion de texto: permite validar rapidamente una integracion con `transformers` o `text-generation-inference` antes de migrar a un modelo mayor, gracias a su tamano reducido (1.6 GB en safetensors).
+- Experimentacion academica sobre instruction tuning: util como punto de comparacion en estudios sobre el efecto del ajuste fino en modelos pequenos, siempre que se documente el proceso, algo que este repositorio no hace.
+- Pruebas de cuantizacion y optimizacion: su tamano permite ejecutar experimentos de cuantizacion (8 bits, 4 bits) en una sola GPU de consumo para medir degradacion de calidad.
+- Generacion de texto en entornos con recursos muy limitados: puede ejecutarse en CPU o en GPUs de gama baja para tareas de completado de texto no criticas.
+- Educacion y demostraciones: adecuado para talleres y clases donde se explique el ciclo completo de publicacion de un modelo en Hugging Face.
+- Evaluacion de riesgos de modelos no documentados: sirve como caso de estudio sobre los peligros de desplegar checkpoints sin model card, sin licencia y sin evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye la seccion de evaluacion completada y no hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra prueba para este checkpoint ajustado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica cabe en GPUs con 2-4 GB.
-- Cuantizacion a 8 bits: alrededor de 0,4 GB de pesos; a 4 bits, alrededor de 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobradamente suficiente; tambien funciona en CPU para inferencia de baja concurrencia.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 4 GB de VRAM, e incluso en iGPU o CPU con cuantizacion.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (segun tags), llama.cpp u Ollama si se generan pesos GGUF (no incluidos en el repositorio), vLLM para despliegue con batching.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano, se espera un throughput alto en GPU modernas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,8 GB solo para pesos (405 M de parametros), mas overhead de activaciones y cache KV; en la practica, menos de 2 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,4 GB; en 4 bits, aproximadamente 0,2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobredimensionadas para este modelo.
+- Cabe holgadamente en GPU de consumo, incluidas GTX 1650, RTX 3050 y similares; tambien es viable en CPU.
+- Opciones de despliegue: `transformers` (libreria declarada), `text-generation-inference` (tag `text-generation-inference`), y previsiblemente llama.cpp u Ollama si se convierte a GGUF, aunque no hay conversion oficial publicada.
+- Latencia y throughput: no disponibles; por el tamano, se espera un throughput alto en GPU moderna, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| msangueza/pythia-410m-instruction-t3 | 405 M | no disponible | no disponible | Hugging Face | Fine-tuning no documentado |
-| EleutherAI/pythia-410m | 405 M | 2048 tokens | Apache 2.0 | Hugging Face | Checkpoint base oficial, documentado |
-| EleutherAI/pythia-410m-deduped | 405 M | 2048 tokens | Apache 2.0 | Hugging Face | Variante con deduplicacion del dataset |
-| TinyLlama-1.1B (referencia de tamano superior) | 1,1 B | 2048 tokens | Apache 2.0 | Hugging Face | Mayor capacidad, requiere mas VRAM |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| msangueza/pythia-410m-instruction-t3 | 405 M | no disponible | no disponible | Hugging Face, 86 descargas |
+| EleutherAI/pythia-410m | 405 M | 2048 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
+| EleutherAI/pythia-410m-deduped | 405 M | 2048 tokens | Apache 2.0 | Hugging Face, checkpoint oficial |
+| TinyLlama-1.1B (referencia de tamano superior) | 1.1 B | 2048 tokens | Apache 2.0 | Hugging Face, muy popular |
 
-La comparacion con los checkpoints oficiales de Pythia es la mas directa: comparten arquitectura y numero de parametros, pero los oficiales cuentan con licencia clara, documentacion de entrenamiento y evaluacion publicada. El presente modelo no ofrece esas garantias.
+La comparacion con los checkpoints oficiales de Pythia es la mas directa: misma arquitectura y mismo numero de parametros, pero con licencia Apache 2.0, model card completa y evaluacion publicada. Este checkpoint no ofrece garantias equivalentes.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, sesgos, evaluacion ni uso previsto.
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; en ausencia de licencia explicita, debe asumirse restriccion.
-- Idiomas no documentados: el modelo base Pythia esta entrenado mayoritariamente en ingles, por lo que el rendimiento en castellano es probablemente deficiente.
-- Riesgo de alucinacion elevado: modelos de 410 M parametros tienen capacidad limitada de razonamiento y factualidad, especialmente tras un ajuste de instrucciones no verificado.
-- Sesgos heredados de The Pile: el checkpoint base presenta sesgos conocidos de genero, raza y religion documentados en la literatura de Pythia.
-- Contexto limitado: si mantiene los 2048 tokens del base, no es adecuado para tareas de contexto largo.
-- Sin evaluacion publicada: no hay evidencia de que el ajuste de instrucciones mejore realmente el comportamiento respecto al base.
-- Repositorio sin descargas ni likes: no hay senales de validacion por parte de la comunidad.
-- No apto para produccion sin una evaluacion independiente previa.
+- Model card autogenerada sin informacion sobre entrenamiento, datos, hiperparametros ni evaluacion; imposible auditar el ajuste.
+- Licencia no declarada: no hay autorizacion explicita para uso comercial; debe contactarse con el autor antes de cualquier despliegue productivo.
+- Idiomas no declarados; el modelo base Pythia esta entrenado mayoritariamente en ingles, por lo que el rendimiento en castellano sera previsiblemente pobre.
+- Riesgo elevado de alucinacion y de generar contenido sesgado, heredado del dataset The Pile y agravado por la falta de evaluacion del ajuste.
+- Sin datos de seguridad, alineamiento ni filtros de contenido; no apto para aplicaciones orientadas a usuarios finales sin capas adicionales de moderacion.
+- Contexto maximo no confirmado; asumir 2048 tokens como cota superior solo si se verifica contra el modelo base.
+- 86 descargas y 0 likes: comunidad practicamente nula, sin soporte ni issues documentados.
+- No hay garantia de que el ajuste de instrucciones haya sido exitoso; el sufijo "t3" sugiere una iteracion experimental sin validacion publica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/msangueza/pythia-410m-instruction-t3
-- Repositorio oficial de Pythia (EleutherAI): https://github.com/EleutherAI/pythia
-- Checkpoint base Pythia-410M: https://huggingface.co/EleutherAI/pythia-410m
-- Paper de Pythia (Biderman et al.): https://arxiv.org/abs/2304.01373
-- Paper de GPT-NeoX (Black et al.): https://arxiv.org/abs/2204.06745
-- Referencia del tag arxiv:1910.09700 (Lacoste et al., emisiones): https://arxiv.org/abs/1910.09700
+- Repositorio Hugging Face: https://huggingface.co/msangueza/pythia-410m-instruction-t3
+- Paper de referencia del modelo base Pythia (no enlazado en la model card, referencia estandar de la familia): https://arxiv.org/abs/2304.01373
+- Referencia citada en la plantilla de la model card (Lacoste et al., 2019, sobre emisiones): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Modelo base oficial de EleutherAI (referencia, no enlazado en el repositorio): https://huggingface.co/EleutherAI/pythia-410m

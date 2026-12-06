@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 80,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Shiftedx/qwopus3.8-27b-flash-attention8-bf16recurrence-vision-mtplx ...",
-      "url": "https://huggingface.co/Shiftedx/qwopus3.8-27b-flash-attention8-bf16recurrence-vision-mtplx",
-      "snippet": "Instructions to use Shiftedx/qwopus3.8-27b-flash-attention8-bf16recurrence-vision-mtplx with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Qwopus3.8 27B Flash MLX Quants - a Shiftedx Collection",
-      "url": "https://huggingface.co/collections/Shiftedx/qwopus38-27b-flash-mlx-quants",
-      "snippet": "Qwopus3.8 27B Flash MLX/MTPLX: MXFP4, MXFP8, and attention8 + BF16 recurrence, with BF16 vision and native MTP."
-    },
-    {
-      "title": "Qwopus3.8 27b Flash - GGUF Model - local-ai-zone.github.io",
-      "url": "https://local-ai-zone.github.io/models/qwopus3-8-27b-flash.html",
-      "snippet": "Download Qwopus3.8 27b Flash GGUF model. 56.7 GB, 280,989 downloads."
-    },
-    {
-      "title": "Qwopus3.8 27B Flash Mxfp4 Vision Mtplx by Shiftedx",
-      "url": "https://llm-explorer.com/model/Shiftedx%2Fqwopus3.8-27b-flash-mxfp4-vision-mtplx,4lROvjkEutYAZlqCnzgRbx",
-      "snippet": "Rank the Qwopus3.8 27B Flash Mxfp4 Vision Mtplx capabilities Have you tried this model? Rate its performance — this feedback helps the ML community find the right model for their needs."
-    },
-    {
-      "title": "Qwopus3.8 27B Flash Abliterated Mxfp4 Vision Mtplx by Shiftedx",
-      "url": "https://llm-explorer.com/model/Shiftedx%2Fqwopus3.8-27b-flash-abliterated-mxfp4-vision-mtplx,348SZgTb86nGqvpkzWI8Eh",
-      "snippet": "Rank the Qwopus3.8 27B Flash Abliterated Mxfp4 Vision Mtplx capabilities Have you tried this model? Rate its performance — this feedback helps the ML community find the right model for their needs."
-    }
-  ]
+  "sources": []
 }

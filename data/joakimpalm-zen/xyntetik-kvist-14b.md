@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Xyntetik-Kvist-14B es un modelo de lenguaje denso de 14.443.781.760 parámetros desarrollado por Joakimpalm-Zen. No es una copia cuantizada de otro modelo, sino un modelo nuevo obtenido mediante poda estructurada de anchura (*width pruning*) sobre el modelo de lenguaje de Muse-Glimmer-30B, seguida de una fase de destilación desde el padre congelado en BF16 y una fase posterior de ajuste sobre trayectorias agénticas. Conserva las 52 capas del padre, pero reduce la anchura oculta de 6.656 a 5.760, la FFN de 19.968 a 10.240 y las cabezas de atención de 32 a 24 (con 2 cabezas KV). Es un modelo exclusivamente de texto: no incorpora el codificador visual de 1,92 B parámetros del padre.
+Xyntetik-Kvist-14B es un modelo de lenguaje de tipo texto, desarrollado por Joakimpalm-Zen, que se presenta como un "estudiante" destilado del modelo Muse-Glimmer-30B de meta-models. No se trata de una copia cuantizada, sino de un modelo nuevo obtenido mediante poda de anchura (width pruning) del modelo padre: se conservan las 52 capas, pero se reduce la anchura oculta de 6.656 a 5.760, la FFN de 19.968 a 10.240 y las cabezas de atención de 32 a 24 (con 2 KV heads). El resultado es un modelo denso de 14.443.781.760 parámetros, aproximadamente la mitad de los 27,9 B del modelo de lenguaje del padre.
 
-El modelo está orientado a cargas agénticas con llamada a herramientas. Según la model card, se sirve con Xyntetik Runner v0.5.7 o posterior y escribe el formato de cable `muse` del runner: 199 de 200 primeros turnos bien formados y 99 de 99 llamadas a herramienta válidas contra el esquema ofrecido. En tareas de bucle cerrado sobre un entorno ejecutable, resuelve 57 de 60 tareas retenidas, frente a 60 del padre y 0 del estudiante antes de la fase agéntica.
+El modelo está diseñado para un propósito muy concreto: ejecutar bucles de agentes con tool calling sobre el runtime Xyntetik Runner desde una tarjeta gráfica de 24 GB. Su entrenamiento es deliberadamente modesto: 6.000 pasos de destilación (98,3 M tokens, 162 horas) y 1.440 pasos adicionales sobre trayectorias agénticas en el formato de cable `muse` de Runner. Es texto únicamente; no hereda el codificador visual de 1,92 B parámetros del padre.
 
-Su relevancia práctica es doble: por un lado, documenta un protocolo de evaluación preregistrado (puerta de envolvente) poco habitual en modelos abiertos; por otro, ofrece pesos BF16 y GGUF (Q8_0, Q5_0-mix) que permiten ejecución local en tarjetas de 24 GB. La licencia es Apache 2.0. La longitud de contexto no se publica en la información disponible.
+Es relevante ahora porque documenta de forma preregistrada y verificable el coste de comprimir un modelo grande en uno pequeño: frente al padre BF16 en un split held-out de 45.056 posiciones, el estudiante obtiene KLD 0,762 y top-1 cualificado por margen del 84,0% (el padre, 79,2%). Resuelve 57 de 60 tareas agénticas held-out frente a las 60 del padre, y sus tool calls validan contra el esquema ofrecido en 99 de 99 casos. El autor advierte explícitamente que no es un reemplazo directo del padre ni de modelos de propósito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, destilado por poda de anchura del modelo de lenguaje de Muse-Glimmer-30B |
-| Parámetros totales | 14.443.781.760 |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (28,9 GB), GGUF Q8_0 (15,4 GB), GGUF Q5_0-mix (10,3 GB); el repositorio principal usa safetensors |
-| Idiomas soportados | no disponible (la model card no publica lista de idiomas) |
+| Arquitectura | Transformer denso (poda de anchura del padre Muse-Glimmer-30B), 52 capas |
+| Parametros totales | 14.443.781.760 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q5_0-mix, IQ4_NL-mix (GGUF) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio de 28,9 GB) y GGUF (repositorio Xyntetik-Kvist-14B-GGUF) |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso derivado por poda de anchura del modelo de lenguaje de Muse-Glimmer-30B. Se conservan íntegras las 52 capas, pero se estrechan las dimensiones internas: anchura oculta de 6.656 a 5.760, FFN de 19.968 a 10.240, cabezas de atención de 32 a 24 y 2 cabezas KV. El resultado son 14,44 B de parámetros frente a los 27,9 B del modelo de lenguaje del padre, aproximadamente el 52 %. El codificador visual de 1,92 B parámetros del padre no se transfiere, por lo que el modelo es solo texto.
+La arquitectura es un transformer denso derivado por poda de anchura del modelo de lenguaje de Muse-Glimmer-30B. Se mantienen las 52 capas del padre, pero se reduce la dimensión oculta de 6.656 a 5.760, la FFN de 19.968 a 10.240 y las cabezas de atención de 32 a 24, con 2 KV heads. El codificador visual del padre (1,92 B parámetros) no se conserva: el modelo es solo texto.
 
-El entrenamiento se realizó en dos fases. La primera es una destilación desde el padre congelado en BF16 durante 6.000 pasos (98,3 millones de tokens, 162 horas). La segunda añade 1.440 pasos sobre trayectorias agénticas escritas en el formato de cable `muse` de Xyntetik Runner. Los corpus declarados incluyen HuggingFaceTB/smoltalk, allenai/tulu-3-sft-mixture y Salesforce/wikitext, además del registro de entrenamiento propio del autor. La model card no menciona uso de RLHF ni de DPO. El autor subraya que en los corpus de la fase de destilación general no había documentos de llamada a herramientas, de modo que la capacidad de *tool calling* procede únicamente de la fase agéntica.
+El entrenamiento consta de dos fases. Primero, destilación desde el padre BF16 congelado durante 6.000 pasos (98,3 M tokens, 162 horas), usando los datasets smoltalk, tulu-3-sft-mixture y wikitext, además del registro de entrenamiento propio del autor. Después, 1.440 pasos adicionales sobre trayectorias agénticas escritas en el formato de cable `muse` de Xyntetik Runner. El autor indica que los corpus de la destilación general no contenían documentos de tool calling, por lo que cualquier capacidad de tool calling procede exclusivamente de la segunda fase. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de chat (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Llamada a herramientas: 99 de 99 llamadas válidas contra el esquema ofrecido en la puerta de evaluación.
-- Escritura del formato de cable `muse` de Xyntetik Runner: 199 de 200 primeros turnos bien formados.
-- Razonamiento multi-turno de bucle cerrado: 57 de 60 tareas retenidas del entorno ejecutable del estudio, evaluadas por reejecución contra la verdad de referencia.
-- Turnos de razonamiento con presupuesto variable: media de 154 tokens de pensamiento por turno (147 con la protección de bucle activada).
-- Compatibilidad con la protección de bucle (`--loop-guard`) de Xyntetik Runner v0.5.7, que cierra turnos de razonamiento que empiezan a repetirse.
-- Trabajo en modo greedy recomendado, con `repeat_penalty` fijado en 1,0 para no corromper los tokens de esquema de una llamada.
-- Sin capacidades de visión: el codificador visual del padre no se ha portado.
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generación de texto conversacional y continuaciones de texto general.
+- Escritura del formato de cable `muse` de Xyntetik Runner: 199 de 200 primeros turnos bien formados en la evaluación del autor.
+- Tool calling / function calling: las llamadas se parsean y validan contra el esquema ofrecido en 99 de 99 casos.
+- Ejecución de bucles agénticos de múltiples pasos en el entorno ejecutable del estudio: 57 de 60 tareas held-out resueltas de extremo a extremo.
+- Razonamiento numérico dentro del entorno de tareas (57 de 60 también cuando una tarea numérica solo cuenta con la respuesta en negrita correcta).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio o modo de pensamiento explícito: no disponibles; el modelo es solo texto.
 
 ## Casos de uso
 
-- Agentes de llamada a herramientas autoalojados: el modelo se sirve con Xyntetik Runner v0.5.7 o posterior y genera llamadas que validan contra el esquema ofrecido (99 de 99 en la puerta), lo que permite construir agentes que ejecutan acciones sobre APIs locales sin depender de un proveedor externo.
-- Automatización de tareas en entornos ejecutables: con 57 de 60 tareas de bucle cerrado resueltas, encaja en escenarios donde el agente debe inspeccionar un entorno, actuar y verificar el resultado por reejecución, como scripts de mantenimiento o pruebas automatizadas.
-- Despliegue en estación de trabajo con GPU de 24 GB: los ficheros Q8_0 (15,4 GB) y Q5_0-mix (10,3 GB) caben enteros y se ejecutan con residencia completa en GPU, lo que habilita asistentes locales para código y operaciones sin salida de datos a la nube.
-- Evaluación de pipelines de destilación por poda: el estudio publica preregistros, manifiestos de corpus y registros de la puerta de envolvente, por lo que sirve como referencia reproducible para investigadores que midan KLD y top-1 con margen cualificado frente a un padre BF16.
-- Generación de texto conversacional con contexto gestionado por el runner: el modelo mantiene turnos multi-step gestionados por Xyntetik Runner, útil para asistentes internos donde el estado se conserva entre peticiones.
-- Investigación sobre bucles de razonamiento: con la protección de bucle activada, el modelo permite estudiar el efecto de truncar cadenas repetitivas (en la puerta, redujo los tokens de pensamiento de 154 a 147 sin alterar la puntuación de 58 de 60).
-- Prototipado de agentes en CPU: la model card reporta la medición de la puerta en Q8_0 sobre CPU con el binario de la versión v0.5.7, lo que indica viabilidad de ejecución sin GPU para pruebas funcionales, aunque sin datos de latencia publicados.
+- Bucles de agentes con tool calling en producción: el modelo está entrenado específicamente para emitir el formato `muse` de Xyntetik Runner y validar llamadas contra el esquema ofrecido, lo que permite servir agentes que encadenan herramientas desde una GPU de 24 GB con la cuantización Q8_0.
+- Automatización de tareas ejecutables en entornos controlados: con 57 de 60 tareas held-out resueltas por re-ejecución contra la verdad de referencia, encaja en pipelines donde el agente debe ejecutar comandos o consultas y verificar el resultado.
+- Asistente de atención al cliente con herramientas: puede gestionar conversaciones multi-turno e invocar funciones de consulta o modificación de datos, siempre que el backend hable el formato `muse` de Runner.
+- Servicio local en estación de trabajo con RTX 4090 o similar: los archivos Q8_0 (15,4 GB), Q5_0-mix (10,3 GB) e IQ4_NL-mix (7,6 GB) caben enteros en una tarjeta de 24 GB y se ejecutan residentes en GPU.
+- Investigación sobre destilación y poda: el registro de entrenamiento público (preregistros K1 a K3, registros de envelope gate, manifiestos de corpus y código) permite reproducir y auditar el proceso de compresión.
+- Evaluación comparativa de estudiantes destilados: sirve como referencia documentada del coste en KLD y top-1 al reducir a la mitad los parámetros del padre, útil para calibrar expectativas en proyectos de compresión propios.
+- Prototipado de agentes con presupuesto de hardware limitado: al no requerir el BF16 de 28,9 GB, permite iterar sobre lógica de agente en una sola GPU consumer antes de escalar al modelo padre.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Xyntetik-Kvist-14B | Padre Muse-Glimmer-30B (BF16) | Estudiante antes de la fase agéntica |
-|---|---|---|---|
-| KLD en 45.056 posiciones held-out | 0,762 | referencia | no disponible |
-| Top-1 con margen cualificado | 84,0 % | no disponible | no disponible |
-| Top-1 (segundo valor citado en la model card) | 79,2 % | no disponible | no disponible |
-| Tareas de bucle cerrado resueltas (60) | 57 | 60 | 0 |
-| Primeros turnos bien formados en formato `muse` | 199 de 200 | no aplica | no aplica |
-| Llamadas a herramienta válidas | 99 de 99 | no aplica | no aplica |
-| Tareas con protección de bucle (Q8_0, CPU) | 58 de 60 | no aplica | no aplica |
-| Tareas sin protección de bucle (Q8_0, CPU) | 58 de 60 | no aplica | no aplica |
-| Tasa de terminación | 98,3 % | no disponible | no disponible |
-| Tokens de pensamiento medios | 154 (147 con protección) | no disponible | no disponible |
+| Metrica | Xyntetik-Kvist-14B | Muse-Glimmer-30B (padre BF16) |
+|---|---|---|
+| KLD en split held-out (45.056 posiciones) | 0,762 | Referencia (0) |
+| Top-1 cualificado por margen | 84,0% | 79,2% (top-1) |
+| Tareas agénticas held-out resueltas | 57 de 60 | 60 de 60 |
+| Primeros turnos bien formados en formato `muse` | 199 de 200 | No disponible |
+| Tool calls válidas contra esquema | 99 de 99 | No disponible |
 
-El autor indica explícitamente que estos números corresponden a la fila propia de un estudiante y que no aplican el umbral interno del proyecto para copias cuantizadas (KLD ≤ 0,05 y top-1 con margen cualificado ≥ 97 %), ya que el modelo conserva solo 14,4 B de los 27,9 B de parámetros del modelo de lenguaje del padre. En un checkpoint anterior del estudio (intento 8, runner 53b4deb) la protección de bucle elevó la puntuación de 51 a 54 sobre 60 al terminar 3 de 6 desbocamientos.
+El autor indica que estos resultados son la "propia fila" del estudiante y no cumplen el umbral interno para copias cuantizadas (KLD ≤ 0,05, top-1 cualificado ≥ 97%), umbral que no aplica a un modelo con 14,4 B de los 27,9 B de parámetros del padre. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- BF16 (28,9 GB): no cabe entero en una tarjeta de 24 GB. El autor lo sirvió con 38 de las 52 capas en GPU y el resto descargado, mediante `--gpu auto --gpu-layers 38`.
-- Q8_0 (15,4 GB): cabe entero en una GPU de 24 GB y se ejecuta con residencia completa en GPU.
-- Q5_0-mix (10,3 GB): cabe entero en una GPU de 24 GB con margen amplio; también es viable en tarjetas de 16 GB según el tamaño del contexto.
-- GPU recomendadas: no disponible. La información proporcionada no nombra modelos concretos (A100, H100, RTX 4090 u otros).
-- Ejecución en CPU: documentada para la medición de la puerta con Q8_0, pero sin datos de latencia ni de throughput.
-- Opciones de despliegue: Xyntetik Runner v0.5.7 o posterior, con los ficheros GGUF publicados en el repositorio Xyntetik-Kvist-14B-GGUF. La model card no documenta otros motores de inferencia.
-- Latencia y throughput: no disponible.
-- Ajuste recomendado: `repeat_penalty` en 1,0 siempre que la salida pueda contener una llamada a herramienta, y activación de `--loop-guard` para acotar turnos que se repiten.
-- Se han publicado mediciones sobre Runner main 0bfa2ad (brazos de puerta E1, E2, E3 y E5) y sobre 53b4deb, ac5418e y el binario de la versión v0.5.7 (mediciones de servido); los dos primeros commits están contenidos en v0.5.7.
+- VRAM estimada: Q8_0 (15,4 GB), Q5_0-mix (10,3 GB) e IQ4_NL-mix (7,6 GB) caben enteros en una GPU de 24 GB y se ejecutan residentes en GPU. BF16 (28,9 GB) no cabe entero en 24 GB; el autor lo sirvió con 38 de 52 capas en GPU y el resto en CPU.
+- GPU recomendadas: RTX 4090 o cualquier GPU de 24 GB para las cuantizaciones GGUF; el BF16 requiere GPUs de mayor memoria o offload parcial.
+- Cabe en GPU consumer: sí, en tarjetas de 24 GB con las cuantizaciones Q8_0, Q5_0-mix e IQ4_NL-mix.
+- Opciones de despliegue: Xyntetik Runner v0.5.7 o posterior (ruta de servicio validada por el autor); los archivos GGUF están en el repositorio Xyntetik-Kvist-14B-GGUF. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles. El autor recomienda mantener `"repeat_penalty": 1.0` para cualquier generación que pueda producir una tool call, valor por defecto de Runner v0.5.7 para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Visión | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xyntetik-Kvist-14B | 14.443.781.760 (denso, solo texto) | No | no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento del registro) |
-| Muse-Glimmer-30B (padre) | 27,9 B en el modelo de lenguaje + 1,92 B en el codificador visual | Sí | no disponible | no disponible | Hugging Face |
-| Alternativas de terceros de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xyntetik-Kvist-14B | 14,44 B densos | No disponible | KLD 0,762 vs padre; 57/60 tareas agénticas; 99/99 tool calls válidas | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Muse-Glimmer-30B (padre) | 27,9 B LM + 1,92 B visión | No disponible | 60/60 tareas agénticas; top-1 79,2% | No disponible | Hugging Face |
+| Alternativas de 14B de propósito general | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La información proporcionada no incluye otros modelos comparables. La model card solo establece la comparación con el padre, y el autor insiste en que el modelo no debe medirse con el umbral reservado a copias cuantizadas.
+No se dispone de datos de benchmarks estándar ni de especificaciones de modelos comparables de la misma categoría en la información proporcionada, por lo que la comparativa se limita al modelo padre.
 
 ## Limitaciones y advertencias
 
-- No es una copia cuantizada: es un modelo nuevo con aproximadamente el 52 % de los parámetros del modelo de lenguaje del padre, de modo que la degradación frente al padre es esperable y declarada (KLD 0,762 frente al umbral interno de 0,05).
-- El propio autor acota la afirmación sobre *tool calling* al entorno y a la ruta de servido del estudio. No se reclama ninguna capacidad de llamada a herramientas derivada de la destilación general, porque los corpus de esa fase no contenían documentos de *tool calling*.
-- La protección de bucle cierra el turno, no resuelve la tarea: si el modelo entra en bucle porque no tiene la respuesta, la salida resultante sigue siendo incorrecta.
-- La protección de bucle no detecta repeticiones que cruzan peticiones. La model card documenta un caso en un checkpoint anterior (intento 8) en el que el modelo tenía la respuesta en su razonamiento y aun así llamó tres veces a la misma herramienta con el mismo argumento, con cada turno bien formado de forma individual.
-- Un `repeat_penalty` distinto de 1,0 actúa sobre los tokens de esquema que una llamada debe repetir; el efecto solo aparece al muestrear con temperatura superior a 0.
-- No se publican datos de sesgo, de evaluación multilingüe ni de idiomas soportados. La ausencia de una lista de idiomas es un riesgo directo para despliegues en castellano u otras lenguas.
-- La longitud de contexto no se especifica, lo que impide dimensionar con precisión cargas con historiales largos.
-- Riesgo de alucinación: no cuantificado en la información disponible; el modelo conserva el 52 % de los parámetros del padre, lo que en la práctica suele aumentar la tasa de error frente a la referencia.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base declarado (meta-models/Muse-Glimmer-30B) no publica licencia en la información disponible, lo que conviene verificar antes de un despliegue comercial.
-- Disponibilidad mínima: el repositorio registra 0 descargas y 0 likes, y la página de colección «Xyntetik Kvist» estaba en creación en el momento del registro. El soporte de la comunidad es inexistente.
-- Requisito de servidor específico: las mediciones de la puerta se realizaron con Xyntetik Runner; fuera de esa ruta de servido no hay garantías publicadas.
-- No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+- No es un reemplazo directo de Muse-Glimmer-30B, Gemma ni ningún modelo de propósito general; el propio autor lo desaconseja explícitamente para ese uso.
+- El resultado de tool calling (57 de 60) está acotado al entorno del estudio y al formato de cable `muse` de Xyntetik Runner; no se reclama nada más allá de ese ámbito.
+- La destilación general no incluyó documentos de tool calling, por lo que la capacidad agéntica depende por completo de la fase de entrenamiento sobre trayectorias.
+- KLD de 0,762 frente al padre: la distribución de salida del estudiante se aleja notablemente de la del modelo original, con el consiguiente riesgo de degradación en texto general.
+- Riesgo de alucinación: no cuantificado en la información disponible; el autor no publica métricas de factualidad.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingüe.
+- Longitud de contexto: no disponible; no se especifica la ventana máxima de entrenamiento ni de inferencia.
+- Sin codificador visual: no procesa imágenes aunque el padre sí lo haga.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden imponer condiciones adicionales no detalladas.
+- Dependencia del runtime: la ruta de servicio validada es Xyntetik Runner v0.5.7 o posterior; otros motores de inferencia no están documentados.
+- Presupuesto de entrenamiento reducido (6.000 + 1.440 pasos), lo que limita la generalización fuera del dominio evaluado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Joakimpalm-Zen/Xyntetik-Kvist-14B
-- Ficheros GGUF: https://huggingface.co/Joakimpalm-Zen/Xyntetik-Kvist-14B-GGUF
-- Registro de entrenamiento (preregistros K1 a K3, registros de la puerta de envolvente, manifiestos de corpus y código): https://huggingface.co/datasets/Joakimpalm-Zen/Xyntetik-Kvist-14B-training-record
+- Repositorio GGUF: https://huggingface.co/Joakimpalm-Zen/Xyntetik-Kvist-14B-GGUF
+- Colección Xyntetik Kvist: distilled agents: https://huggingface.co/collections/Joakimpalm-Zen/xyntetik-kvist-distilled-agents-6ab9f930af19ca84df9ebf6b
+- Registro de entrenamiento (dataset): https://huggingface.co/datasets/Joakimpalm-Zen/Xyntetik-Kvist-14B-training-record
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Runner de servido: https://github.com/Joakimpalm-Zen/xyntetik-runner
-- Referencias arXiv citadas en las etiquetas del repositorio: arxiv:2408.11796 y arxiv:2602.01997
-- Corpus declarados: HuggingFaceTB/smoltalk, allenai/tulu-3-sft-mixture, Salesforce/wikitext
-
-Nota: las búsquedas web realizadas para esta ficha no devolvieron ningún resultado relacionado con el modelo, su autor o su familia; los enlaces anteriores son los únicos verificables a partir de la información proporcionada.
+- Xyntetik Runner (repositorio): https://github.com/Joakimpalm-Zen/xyntetik-runner
+- Resultados de la comunidad: https://github.com/Joakimpalm-Zen/xyntetik-runner/blob/main/docs/community-results.md
+- Solicitud de modelo: https://github.com/Joakimpalm-Zen/xyntetik-runner/issues/new?template=model_request.yml
+- Reporte de resultados: https://github.com/Joakimpalm-Zen/xyntetik-runner/issues/new?template=result_report.yml
+- Paper referenciado (arXiv 2408.11796): https://arxiv.org/abs/2408.11796
+- Paper referenciado (arXiv 2602.01997): https://arxiv.org/abs/2602.01997

@@ -2,99 +2,104 @@
 
 ## Resumen
 
-Loom Connoisseur of WWII History es un adaptador de recuperación (retrieval adapter) publicado por Textile Labs sobre su modelo base Loom Crucible 4.5, un transformer de 130 millones de parámetros entrenado desde cero por el propio laboratorio. No se trata de un modelo afinado con nuevos pesos: el modelo base permanece inalterado y el "conocimiento" del sistema reside en un fichero de notas (`wwii-history.loompack`) que contiene 14.110 notas cortas extraídas de 292 artículos de la Wikipedia en inglés, con un total de 1.278.204 palabras y 2,7 MB de tamano.
+Loom Connoisseur of WWII History es un sistema de recuperación aumentada (RAG) empaquetado como si fuera un modelo conversacional, publicado por Textile Labs. No entrena ningún parámetro nuevo: reutiliza el modelo base Loom Crucible 4.5 (130M de parámetros, entrenado desde cero por el mismo laboratorio) y le acopla un fichero de notas (`wwii-history.loompack`, 2,7 MB) con 14.110 fragmentos cortos extraídos de 292 artículos de la Wikipedia en inglés sobre la Segunda Guerra Mundial, que suman 1.278.204 palabras.
 
-El sistema resuelve un problema concreto: responder preguntas sobre historia de la Segunda Guerra Mundial citando literalmente las frases de sus notas y sus fuentes, y declarar explícitamente cuando la respuesta no está en ellas. La arquitectura de inferencia combina el modelo base con una búsqueda sobre las notas; el modelo localiza las notas más relevantes y extrae las frases que responden a la pregunta, en lugar de generar conocimiento de memoria. Esto lo hace ejecutable en CPU, sin conexión y con un consumo de recursos mínimo.
+El sistema responde localizando las notas más relevantes para la pregunta y citando las frases que contienen la respuesta, junto con su fuente. Cuando no encuentra nada en sus notas, devuelve explícitamente "That isn't in my notes on World War II history". Está diseñado para ejecutarse en CPU, sin conexión y con una latencia de unos 5 segundos por pregunta en un portátil de 2019.
 
-Su relevancia actual es doble: por un lado, demuestra que un modelo de 130M de parámetros con un corpus de notas bien curado puede superar a un modelo unas 30 veces mayor (Gemma 4 e4b) en precisión factual sobre un dominio acotado; por otro, introduce el formato `.loompack` y la herramienta Loom Connoisseur Maker, que permite construir adaptadores de este tipo sobre notas propias en minutos. Es un modelo de nicho, en inglés, orientado a demostración técnica y a consulta factual, no a generación abierta.
+Su relevancia es doble: por un lado, demuestra que un modelo de 130M parámetros con un corpus bien curado puede superar a un modelo 30 veces mayor (Gemma 4 e4b) respondiendo de memoria en preguntas factuales (13/16 frente a 5/16); por otro, introduce un formato de distribución propio (los "connoisseurs" y el runtime Loom) que no es compatible con Ollama, llama.cpp ni LM Studio estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Loom Crucible 4.5) más capa de recuperación sobre notas `.loompack` |
+| Arquitectura | no disponible (modelo base Loom Crucible 4.5, transformer, sin confirmar en la informacion) |
 | Parametros totales | 130M (modelo base, sin cambios) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | CC BY-SA 4.0 (notas derivadas de Wikipedia); modelo base y Maker bajo MIT |
-| Formato de pesos | No disponible (adaptador distribuido como fichero `.loompack` de 2,7 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-sa-4.0 (notas: CC BY-SA 4.0, Wikipedia; runtime y modelo base: MIT) |
+| Formato de pesos | no disponible (el adaptador se distribuye como `wwii-history.loompack`, 2,7 MB; el modelo base se descarga aparte) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Loom Crucible 4.5 es un transformer de 130 millones de parámetros entrenado desde cero por Textile Labs. Sobre él no se aplica ningún entrenamiento adicional: el adaptador es un fichero de notas (`wwii-history.loompack`) generado a partir de 292 artículos de la Wikipedia en inglés, reorganizados en 14.110 notas cortas que conservan las secciones originales y descartan guías de pronunciación, fórmulas y listas de referencias. El corpus resultante suma 1.278.204 palabras y ocupa 2,7 MB.
+No hay entrenamiento ni ajuste fino: el adaptador es un fichero de notas, no un conjunto de pesos. El modelo base Loom Crucible 4.5 (130M parámetros) se mantiene intacto y se combina con un índice de recuperación sobre 14.110 notas cortas derivadas de 292 artículos de la Wikipedia inglesa (1,27M de palabras), reorganizadas conservando las secciones y eliminando guías de pronunciación, fórmulas y listas de referencias.
 
-El mecanismo de respuesta es de recuperación y extracción: ante una pregunta, el sistema busca las notas más relevantes y el modelo cita las frases concretas que la responden, acompanándolas de su fuente. Cuando no encuentra evidencia suficiente, emite la frase fija "That isn't in my notes on World War II history". No hay RLHF, DPO ni ajuste supervisado documentado en la información disponible; el autor indica explícitamente "No training". La inferencia requiere la herramienta Loom Connoisseur Maker, que realiza la búsqueda sobre las notas; Ollama o LM Studio por sí solos no pueden ejecutar el adaptador.
+El pipeline de respuesta combina búsqueda sobre las notas con extracción de las frases que responden a la consulta, mostrando siempre la fuente. No se especifican en la información disponible detalles sobre el tipo de índice, el tokenizador ni el mecanismo exacto de selección de frases. El runtime Loom (versión 1.0.0, wheel de Python) es el encargado de ejecutar esta búsqueda y expone una API local en `http://127.0.0.1:11435` compatible con los endpoints `/api/chat` (estilo Ollama) y `/v1/chat/completions` (estilo OpenAI), con el identificador de modelo `loom-connoisseur-of-wwii-history`.
 
 ## Capacidades
 
-- Respuesta a preguntas factuales de tipo consulta (look-up) sobre historia de la Segunda Guerra Mundial, citando la frase y la fuente de sus notas.
-- Declaración explícita de ausencia de información cuando la respuesta no está en el corpus ("That isn't in my notes on World War II history").
-- Citación de fuentes por cada respuesta mostrada.
-- Ejecución en CPU, sin conexión, con latencia de aproximadamente 5 segundos por pregunta en un portátil de 2019.
-- Exposición de una API local compatible con Ollama en `http://127.0.0.1:11435` con el nombre de modelo `loom-connoisseur-of-wwii-history` mientras el Maker está abierto.
-- Capacidad de crear adaptadores equivalentes sobre otros corpus mediante Loom Connoisseur Maker.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, escritura, resumen, comparación de documentos ni opiniones.
-- Multilingüe: solo inglés.
+- Respuesta factual con recuperación: localiza la nota relevante y cita la frase que responde, con su fuente.
+- Abstención explícita: devuelve "That isn't in my notes on World War II history" cuando la respuesta no está en el corpus.
+- Trazabilidad: cada respuesta muestra la línea de origen de la nota.
+- Ejecución en CPU y sin conexión, con latencia de aproximadamente 5 segundos por pregunta en un portátil de 2019.
+- Servidor local compatible con clientes Ollama y OpenAI mediante el runtime Loom.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, escritura ni opiniones (limitaciones declaradas por el autor).
+- Solo inglés.
 
 ## Casos de uso
 
-- Consulta factual rápida sobre la Segunda Guerra Mundial: un usuario pregunta por fechas, nombres o eventos y el sistema devuelve la frase exacta de la Wikipedia con su fuente, lo que permite verificar la respuesta sin salir del entorno local.
-- Asistente de estudio offline para estudiantes: al ejecutarse en CPU y sin conexión, puede desplegarse en portátiles de aula o entornos sin red para consultar material histórico acotado, con la ventaja de que declara cuándo no sabe la respuesta.
-- Demostración de recuperación aumentada de bajo coste: sirve como ejemplo reproducible de que un modelo de 130M más un corpus curado supera a modelos mucho mayores respondiendo de memoria, útil en docencia o charlas técnicas sobre RAG.
-- Verificación de citas en redacción histórica: el modelo devuelve la frase y la fuente de cada respuesta, lo que facilita contrastar afirmaciones contra el texto original de Wikipedia antes de publicar.
-- Prototipado de asistentes de dominio con Loom Connoisseur Maker: el mismo flujo (notas propias + modelo base) permite construir en minutos adaptadores para manuales técnicos, apuntes de curso o aficiones, usando este modelo como referencia de comportamiento.
-- Integración en aplicaciones locales vía API compatible con Ollama: mientras el Maker está en ejecución, otras aplicaciones pueden consultar el modelo en `http://127.0.0.1:11435`, lo que permite incorporarlo a un cliente de chat o a un script de consulta sin infraestructura de servidor.
-- Evaluación de sistemas de recuperación: el examen congelado de 16 hechos, 4 explicaciones y 4 preguntas sin respuesta en las notas proporciona una base para comparar configuraciones de búsqueda o tamanos de corpus.
+- Consulta histórica de referencia rápida: un estudiante o aficionado pregunta por fechas, nombres, operaciones o tratados de la Segunda Guerra Mundial y obtiene la frase exacta de la Wikipedia con su fuente, sin necesidad de conexión.
+- Verificación de datos en entornos sin red: archivos, museos o aulas con equipos aislados pueden desplegar el sistema en local para consultar hechos históricos concretos.
+- Docencia y talleres sobre RAG: sirve como ejemplo mínimo y reproducible de recuperación aumentada con abstención y citación de fuentes, ejecutable en hardware modesto.
+- Asistente de escritura histórica con control de fuentes: el autor consulta hechos puntuales y recibe la cita textual que puede incorporar a su texto, evitando alucinaciones porque el sistema se abstiene si no encuentra la nota.
+- Demo de despliegue local con API compatible OpenAI: permite integrar el sistema en prototipos que ya hablan con la API de OpenAI cambiando solo la URL base y el nombre del modelo.
+- Evaluación comparativa de estrategias de recuperación: el examen congelado de 16 hechos, 4 explicaciones y 4 preguntas sin respuesta en las notas permite medir cambios en el corpus o en el índice sin reentrenar nada.
+- Creación de nuevos "connoisseurs" con el Loom Connoisseur Maker: el mismo flujo sirve para empaquetar apuntes de curso, manuales o temas de afición en un asistente local con citas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos el 2026-11-27 sobre un examen congelado de historia de la Segunda Guerra Mundial (16 hechos, 4 explicaciones, 4 preguntas cuya respuesta no está en las notas). Las respuestas se puntúan por coincidencia de palabras clave contra respuestas redactadas antes de la prueba, sobre el texto mostrado al usuario, nunca sobre la línea de fuente.
+Resultados medidos el 2026-11-27 sobre un examen congelado de la Segunda Guerra Mundial (16 hechos, 4 explicaciones y 4 preguntas cuya respuesta no está en las notas), redactado a partir de los artículos de Wikipedia antes de cualquier ajuste. La puntuación se calcula sobre el texto mostrado al usuario (nunca sobre la línea de fuente) mediante coincidencia de palabras clave contra respuestas redactadas antes de la prueba.
 
-| Modelo | Hechos correctos | Explicaciones (60% de puntos clave) | Detecta respuesta ausente | Total hechos (6 campos) | Total ausencias detectadas (6 campos) |
-|---|---|---|---|---|---|
-| Loom Connoisseur of WWII History | 13 / 16 | 2 / 4 | 2 / 2 | 58 / 84 | 16 / 20 |
-| Gemma 4 (e4b, ~4B efectivos) de memoria | 5 / 16 | No disponible | No disponible | 42 / 84 | 0 / 20 |
-| Gemma 4 (e4b) con las mismas notas | 13 / 16 | No disponible | No disponible | 69 / 84 | 20 / 20 |
+| Prueba | Loom Connoisseur | Gemma 4 (e4b, ~4B) de memoria | Gemma 4 con las mismas notas |
+|---|---|---|---|
+| Hechos correctos | 13 / 16 | 5 / 16 | 13 / 16 |
+| Explicaciones (60% de puntos clave) | 2 / 4 | no disponible | no disponible |
+| Dice "no está en mis notas" cuando falta | 2 / 2 | 0 / 20 | 20 / 20 |
+| Total en los seis campos (hechos) | 58 / 84 | 42 / 84 | 69 / 84 |
+| Total en los seis campos (abstención) | 16 / 20 | 0 / 20 | 20 / 20 |
 
-El autor senala que dos de las preguntas sin respuesta se descartaron del test porque sus respuestas aparecían en el corpus mayor probado. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota del autor: dos de las cuatro preguntas sin respuesta se retiraron del test porque sus respuestas aparecían en el corpus ampliado probado. El modelo pequeño con buenas notas supera al grande respondiendo de memoria, pero el grande leyendo las mismas notas las aprovecha mejor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 130M de parámetros el modelo cabe holgadamente en cualquier GPU consumer, aunque el autor enfatiza la ejecución en CPU.
-- GPU recomendadas: no se especifican; el caso de uso declarado es CPU.
-- Cabe en GPU consumer: sí, por tamano del modelo base (130M), aunque no se documentan configuraciones concretas.
-- Despliegue: requiere Loom Connoisseur Maker (que descarga Loom Crucible 4.5 una vez). No es ejecutable directamente en Ollama o LM Studio; el Maker expone una API compatible con Ollama en `http://127.0.0.1:11435`.
-- Latencia: aproximadamente 5 segundos por pregunta en un portátil de 2019 en CPU. Throughput no disponible.
+- VRAM estimada: no aplica en el modo principal; el sistema está pensado para ejecutarse en CPU. No se especifica el consumo de memoria del modelo de 130M ni del índice de notas.
+- GPU recomendadas: no disponibles; no se documenta soporte GPU.
+- Cabe en cualquier portátil consumer: el autor cita un portátil de 2019 como referencia, con unos 5 segundos por pregunta.
+- Despliegue: runtime Loom (`pip install` del wheel `loom_runtime-1.0.0-py3-none-any.whl`, comando `loom run wwii-history`) o la aplicación Loom Connoisseur Maker. Ollama, llama.cpp y LM Studio estándar no pueden ejecutar un connoisseur porque requieren la búsqueda sobre las notas.
+- API local: `http://127.0.0.1:11435` con endpoints estilo Ollama (`/api/chat`) y OpenAI (`/v1/chat/completions`).
+- Latencia y throughput: aproximadamente 5 s por pregunta en el portátil de referencia; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Loom Connoisseur of WWII History | 130M (base) + notas de 2,7 MB | No disponible | Recuperación y extracción con citas | CC BY-SA 4.0 (notas) / MIT (base) | Hugging Face, ejecución local vía Maker |
-| Gemma 4 (e4b) | ~4B efectivos | No disponible | Generación de memoria o con contexto | No disponible en la información | No disponible en la información |
-| Loom Crucible 4.5 | 130M | No disponible | Modelo base de generación | MIT | Hugging Face |
+| Loom Connoisseur of WWII History | 130M (base sin cambios) + notas de 2,7 MB | no disponible | RAG local con citas y abstención | cc-by-sa-4.0 (notas), MIT (runtime y base) | Hugging Face, runtime Loom |
+| Loom Crucible 4.5 | 130M | no disponible | Modelo base generativo | MIT | Hugging Face |
+| Gemma 4 (e4b) | ~4B efectivos | no disponible | LLM generativo de memoria | no disponible en esta ficha | Google |
+| Ollama / llama.cpp con un LLM pequeño | variable | variable | Inferencia local sin recuperación integrada | según modelo | Amplia |
 
-La comparación directa disponible es la del examen del autor: el Connoisseur obtiene 13/16 hechos frente a 5/16 de Gemma 4 de memoria y 13/16 de Gemma 4 con las mismas notas; en el conjunto de seis campos, 58/84 frente a 42/84 y 69/84 respectivamente. No se dispone de datos de otros modelos comparables en la información proporcionada.
+La comparación directa publicada por el autor es contra Gemma 4 e4b: 13/16 frente a 5/16 en hechos respondiendo de memoria, y empate a 13/16 cuando Gemma 4 recibe las mismas notas. No se dispone de datos de otros sistemas RAG comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - Solo responde bien a preguntas de consulta cuya respuesta esté escrita en una frase de sus notas; es más débil con lenguaje coloquial que con lenguaje de manual.
-- Las explicaciones son frases citadas, no redacción propia del modelo.
-- No resume, no compara documentos, no hace matemáticas, no escribe y no da opiniones.
-- Su conocimiento se limita a 292 artículos de la Wikipedia en inglés recuperados en noviembre de 2026; cualquier tema fuera de ese corpus queda fuera de su alcance.
-- Solo inglés; no hay soporte multilingüe.
-- Riesgo de alucinación reducido por el diseño de extracción, pero el sistema puede seleccionar una frase poco pertinente si la búsqueda falla; el autor no documenta tasas de error de recuperación.
-- No es ejecutable en Ollama o LM Studio sin el Maker, lo que limita su integración en pipelines estándar.
-- Licencia CC BY-SA 4.0 para las notas: obliga a atribuir a los contribuyentes de Wikipedia y a compartir igual; el uso comercial exige respetar esas condiciones. El modelo base y el Maker son MIT.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo es 0.0 GB, lo que sugiere que los artefactos pueden no estar completamente publicados.
-- No se documentan sesgos específicos más allá de los inherentes al corpus de Wikipedia en inglés.
+- Las explicaciones son frases citadas, no texto propio: no resume, no compara documentos, no calcula, no redacta ni opina.
+- Su conocimiento se limita a 292 artículos de la Wikipedia inglesa recuperados en noviembre de 2026; cualquier hecho posterior o ausente queda fuera.
+- Solo inglés.
+- Riesgo de alucinación bajo por diseño (se abstiene si no encuentra la nota), pero la recuperación puede seleccionar una nota poco relevante y citar una frase que no responde exactamente.
+- La licencia cc-by-sa-4.0 de las notas obliga a atribuir a los contribuyentes de Wikipedia y a compartir bajo la misma licencia; el uso comercial exige revisar el cumplimiento del share-alike.
+- No es ejecutable en Ollama, llama.cpp ni LM Studio estándar: depende del runtime Loom o del Connoisseur Maker.
+- El repositorio tiene 88 descargas y 0 likes en el momento de la consulta; es un proyecto de nicho con poca validación externa.
+- La model card incluye un bloque de listado de artículos que aparece vacío ("All 0 Wikipedia articles"), lo que impide auditar la composición exacta del corpus.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/textilelabs/Loom-Connoisseur-of-WWII-History
 - Modelo base Loom Crucible 4.5: https://huggingface.co/textilelabs/Loom-Crucible-4.5
+- Runtime Loom (wheel): https://huggingface.co/textilelabs/Loom-Runtime/resolve/main/loom_runtime-1.0.0-py3-none-any.whl
 - Loom Connoisseur Maker: https://huggingface.co/textilelabs/Loom-Connoisseur-Maker
+- Descarga del Maker (zip): https://huggingface.co/textilelabs/Loom-Connoisseur-Maker/resolve/main/loom-connoisseur-maker.zip?download=true
+- Fichero de notas `wwii-history.loompack`: https://huggingface.co/textilelabs/Loom-Connoisseur-of-WWII-History/resolve/main/wwii-history.loompack?download=true
 - Vídeo de presentación: https://huggingface.co/textilelabs/Loom-Connoisseur-of-WWII-History/resolve/main/loom-connoisseurs-film.mp4
 - Sitio de Textile Labs: https://textilelabs.github.io

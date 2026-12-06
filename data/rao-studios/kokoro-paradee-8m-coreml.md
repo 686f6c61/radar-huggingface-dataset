@@ -2,98 +2,92 @@
 
 ## Resumen
 
-Kokoro Paradee 8M Core ML es un paquete de voz para síntesis de habla en inglés derivado de Kokoro-82M y destilado a 8 millones de parámetros. Lo publica Rao Studios como componente del motor de voz de Adverb, su aplicación de macOS para generar recursos de movimiento, y está empaquetado en formato Core ML (float32, ML programs) para ejecutarse en la CPU del dispositivo sin enviar datos a ningún servidor. El modelo base es `MithrilMan/teacher-in-the-loop`, un estudiante Paradee de 8M de parámetros entrenado con destilación teacher-in-the-loop contra la voz `af_heart` de Kokoro-82M.
+Kokoro Paradee 8M CoreML es un paquete de voz sintetica para inferencia local en macOS, publicado por Rao Studios bajo licencia Apache 2.0. Se trata de una destilacion del modelo de sintesis de voz Kokoro-82M de hexgrad, reducida a 8 millones de parametros por MithrilMan en el proyecto teacher-in-the-loop, y posteriormente convertida a Core ML (float32, ML programs) por el equipo de Ambient de Rao Studios. El resultado es un modelo TTS de un unico hablante en ingles (`af_heart`) que genera audio a 24 kHz sin enviar datos a ningun servidor.
 
-El modelo sintetiza una única voz inglesa (`af_heart`) a 24 kHz, admite líneas de texto de cualquier longitud sin ventanas fijas y reporta la duración de cada fonema en tramas de 25 ms, lo que permite alinear con precisión el inicio y fin de cada palabra con el audio generado. También permite solicitar una velocidad de habla superior. El repositorio ocupa 56 MB en total e incluye los modelos Core ML compilados, léxicos, caché G2P y un modelo BART de grafema-a-fonema para palabras desconocidas.
+El modelo no es un transformer de lenguaje al uso, sino un sistema acustico de dos etapas (ParadeeText y ParadeeAcoustic) que predice, para cada fonema, cuantos frames de 25 ms ocupa. Esto permite alinear con exactitud la duracion de cada palabra y sincronizar texto y audio en aplicaciones de narracion. Se distribuye como un conjunto de modelos Core ML compilados, lexicones de pronunciacion (gold y silver para ingles estadounidense y britanico) y un modelo G2P BART para palabras desconocidas.
 
-Es relevante porque demuestra una ruta práctica de despliegue de TTS neuronal en hardware de consumo Apple con latencia baja y sin dependencia de red: un modelo de 8M de parámetros derivado de un teacher de 82M, convertido a Core ML y verificado contra el modelo PyTorch original. La licencia Apache-2.0 facilita su integración en productos comerciales, aunque el alcance funcional es deliberadamente estrecho: una voz, un idioma y una arquitectura orientada a inferencia local.
+Su relevancia es practica: demuestra que un TTS de calidad aceptable puede ejecutarse integramente en CPU en un Mac, sin GPU dedicada ni conexion de red, con un peso total de repositorio inferior a 1 GB (el modelo acustico pesa unos 18,8 MB y el de texto unos 12 MB). Es la voz que usa la aplicacion Adverb de Rao Studios para narrar videos y assets de movimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paradee (destilación de Kokoro-82M con capas más estrechas); dos mitades entrenadas por separado contra el teacher congelado; conversión a Core ML (float32 ML programs) |
-| Parametros totales | 8,07M (modelo Paradee); el pack incluye además G2PEncoder y G2PDecoder BART |
+| Arquitectura | Paradee (familia de destilacion de Kokoro); dos etapas: ParadeeText y ParadeeAcoustic, mas G2PEncoder/G2PDecoder (BART) para fonemizacion |
+| Parametros totales | 8M (modelo estudiante Paradee); pesos acusticos ~18,8 MB y de texto ~12 MB en float32 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; admite líneas de texto de cualquier longitud sin ventanas fijas |
-| Tipos de cuantizacion | no disponible; pesos en float32 dentro de los ML programs |
-| Idiomas soportados | inglés (`en`), voz `af_heart` |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Core ML compilado (`.mlmodelc`); JSON auxiliares (léxicos, vocabulario, caché G2P) |
-| Frecuencia de muestreo | 24 kHz |
-| Resolución temporal | tramas de 25 ms por fonema |
-| Tamaño del paquete | 56 MB |
-| Librería | coreml |
+| Longitud de contexto | no disponible; admite lineas de cualquier longitud, sin ventanas fijas |
+| Tipos de cuantizacion | float32 (ML programs); no se distribuyen variantes cuantizadas |
+| Idiomas soportados | ingles (voz `af_heart`, acento estadounidense) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Core ML (`mlmodelc` compilado, `model.mil` + `weight.bin`); JSON para lexicones y vocabulario |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Paradee, que conserva la estructura de Kokoro-82M pero con capas mucho más estrechas, reduciendo el recuento de parámetros de 82M a 8,07M (unas 10 veces menos) y el cómputo necesario en aproximadamente 15 veces. Cada una de las dos mitades del modelo se entrena por separado contra el teacher congelado (Kokoro-82M v1.0 de hexgrad), mediante destilación teacher-in-the-loop. El corpus de entrenamiento se genera sintetizando texto con el teacher. El resultado es un modelo que habla una sola de las 54 voces del teacher: `af_heart`.
+El modelo es una destilacion teacher-in-the-loop de Kokoro-82M v1.0, concretamente de su voz `af_heart`. El estudiante Paradee de 8M parametros fue entrenado por MithrilMan (repositorio `teacher-in-the-loop`, commit `115a6c04`), y Rao Studios lo convirtio a Core ML sobre el grafo Paradee v1.0 de FluidInference, eliminando el filtro de phase-lock y verificando la paridad numerica contra el modelo PyTorch antes de publicar. No hubo reentrenamiento ni edicion de pesos en esta publicacion: solo compilacion a Core ML y adicion de licencia y model card.
 
-La conversión a Core ML la realizó el equipo Ambient de Rao Studios el 31 de octubre de 2026, partiendo del grafo Paradee v1.0 de FluidInference (mobius) con su filtro de phase-lock eliminado, y se verificó la paridad contra el modelo PyTorch antes de publicar. El pack incluye dos modelos principales (`ParadeeText` y `ParadeeAcoustic`) y un par BART de grafema-a-fonema (`G2PEncoder`/`G2PDecoder`) para palabras fuera de los léxicos. No se reentrenó ni editó nada para este paquete: los ficheros son de los proyectos de origen, compilados para Core ML, más la licencia y esta model card.
-
-El front end incluye léxicos `us_`/`gb_` estilo misaki (gold y silver), una caché G2P de 178k palabras y el modelo BART de G2P, todo procedente de `FluidInference/kokoro-82m-coreml`. La fonemización se hace en Swift con los léxicos y, para palabras desconocidas, con el modelo G2P; no se usa espeak.
+La inferencia se organiza en dos modulos. ParadeeText procesa los identificadores de fonemas; ParadeeAcoustic genera la forma de onda y reporta la duracion de cada fonema en frames de 25 ms. La fonemizacion se realiza en Swift: primero se consultan los lexicones `us_gold`, `us_silver`, `gb_gold` y `gb_silver`, y para palabras desconocidas se usa un modelo BART G2P (G2PEncoder/G2PDecoder) con una cache de 178.000 palabras. No se emplea espeak. El front end y el G2P provienen de FluidInference/kokoro-82m-coreml.
 
 ## Capacidades
 
-- Síntesis de voz en inglés con una única voz (`af_heart`) a 24 kHz.
-- Generación de audio de cualquier longitud de línea, sin ventanas fijas de contexto.
-- Reporte de duración por fonema en tramas de 25 ms, lo que permite calcular el inicio y fin exacto de cada palabra.
-- Control de velocidad de habla bajo petición.
-- Fonemización integrada: léxicos estadounidense y británico más modelo G2P BART para palabras desconocidas.
-- Ejecución totalmente local en CPU mediante Core ML, sin envío de datos a servidores.
-- No dispone de tool calling, function calling, razonamiento multi-paso, visión, audio de entrada ni modo thinking: es exclusivamente un modelo TTS.
-- Multilingüismo limitado al inglés.
+- Sintesis de voz en ingles con una unica voz (`af_heart`) a 24 kHz.
+- Generacion de audio de cualquier longitud de linea, sin ventanas fijas de contexto.
+- Prediccion de duraciones por fonema en frames de 25 ms, lo que permite alinear texto y audio con exactitud a nivel de palabra.
+- Control de velocidad de habla bajo peticion (habla mas rapida).
+- Fonemizacion integrada para ingles estadounidense y britanico mediante lexicones y G2P neuronal para palabras fuera de lexico.
+- Inferencia completamente local en CPU, sin llamadas de red.
+- Integracion con la aplicacion Adverb (macOS) y con Ambient.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Locución de vídeos en macOS: Adverb usa el modelo para narrar cada voz en off de los vídeos generados; la duración por fonema permite sincronizar la aparición del texto en pantalla con la primera palabra de cada frase.
-- Accesibilidad en aplicaciones de escritorio: lectura en voz alta de contenido con latencia baja y sin conexión, adecuada para usuarios que requieren privacidad o trabajan sin red.
-- Generación de audiolibros y pódcast: al admitir líneas de cualquier longitud y control de velocidad, se puede procesar texto largo por párrafos manteniendo una cadencia uniforme.
-- Prototipado de interfaces de voz: integración en apps macOS mediante Core ML para validar flujos de conversación sin depender de APIs externas ni de costes por petición.
-- Subtitulado y alineación forzada: las duraciones por fonema y por palabra permiten generar marcas temporales precisas para subtítulos o karaoke sin un alineador adicional.
-- Sistemas embebidos y edge computing en Apple Silicon: el tamaño de 56 MB y la ejecución en CPU lo hacen viable en dispositivos con recursos limitados, como utilidades de línea de comandos o extensiones del sistema.
-- Pruebas de regresión de pipelines TTS: al ser determinista y local, sirve como referencia reproducible en CI para comparar cambios en la fonemización o en el procesado de texto.
+- Narracion de videos en macOS: Adverb usa el modelo para locutar cada voz en off y sincronizar la aparicion del texto en pantalla con la primera palabra, gracias a las duraciones por fonema que reporta el modelo.
+- Generacion de assets de movimiento con voz: el paquete se integra en el flujo de creacion de un mes de assets de movimiento de Rao Studios, donde cada pieza necesita una locucion consistente y sin latencia de red.
+- Aplicaciones de accesibilidad offline: lectura en voz alta de documentos o interfaces en un Mac sin conexion, con tiempos de palabra exactos para resaltar el texto leido.
+- Prototipado de interfaces conversacionales: desarrolladores que necesitan una voz TTS local para probar asistentes o agentes sin depender de APIs externas ni costes por caracter.
+- Sincronizacion labial y subtitulado automatico: las duraciones por fonema permiten generar marcas de tiempo por palabra para animacion o subtitulos en pipelines de postproduccion.
+- Educacion y aprendizaje de ingles: lectura de textos con velocidad ajustable y acento estadounidense consistente, util para materiales de practica de pronunciacion.
+- Integracion en apps de terceros para macOS: al ser Core ML y Apache 2.0, puede embeberse en aplicaciones Swift que requieran TTS on-device sin enviar texto del usuario a servidores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La información de origen indica que Paradee, el modelo del que deriva, ejecuta 18 veces en tiempo real en un solo hilo de CPU y que requiere 15 veces menos cómputo que Kokoro-82M, pero no se aportan métricas objetivas (MOS, WER, latencia medida) para este paquete Core ML concreto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, similitud de hablante) ni comparaciones numericas con el modelo profesor Kokoro-82M. Solo se menciona que se verifico la paridad numerica contra el modelo PyTorch antes de publicar, sin cifras asociadas.
 
 ## Requisitos de hardware
 
-- Ejecución en CPU mediante Core ML; no requiere GPU dedicada.
-- VRAM: no disponible; al ejecutarse en CPU, el consumo relevante es memoria RAM del proceso, no VRAM.
-- GPU recomendadas: no aplica; el pack está compilado como ML programs para CPU.
-- Compatibilidad con GPU de consumo: no aplica en el sentido habitual; requiere hardware Apple compatible con Core ML (macOS).
-- Tamaño en disco: 56 MB en total, con el mayor peso en `ParadeeAcoustic` (18,8 MB) y `ParadeeText` (12,0 MB).
-- Opciones de despliegue: Core ML en macOS a través de la app Adverb o de una integración propia; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este formato.
-- Latencia y throughput: la información de origen cita 18 veces en tiempo real en un solo hilo de CPU para Paradee; no se confirma esta cifra para la conversión Core ML de este paquete.
+- VRAM: no aplica; el modelo se ejecuta en CPU mediante Core ML (ML programs en float32). El peso conjunto de los modelos acustico y de texto ronda los 31 MB, mas lexicones y cache que elevan el repositorio a menos de 1 GB.
+- GPU recomendadas: no requiere GPU. Esta disenado para CPU en Mac; no se documenta soporte de aceleracion por GPU o Neural Engine en la informacion disponible.
+- Cabe en cualquier Mac consumer: el requisito es macOS con soporte de Core ML; no se especifica version minima.
+- Opciones de despliegue: Core ML de forma nativa (integracion en apps Swift), con el front end de fonemizacion en Swift. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / longitud | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Kokoro Paradee 8M Core ML (este) | 8,07M | líneas sin ventana fija | inglés (1 voz) | Apache-2.0 | Core ML | Ejecución en CPU, duraciones por fonema |
-| Kokoro-82M (hexgrad) | 82M | no disponible | inglés y otros (54 voces) | Apache-2.0 | safetensors, ONNX | Teacher del que deriva; mayor tamaño y cómputo |
-| Paradee (sahilmahendrakar) | 8,07M | no disponible | inglés | no disponible en la información | no disponible | Modelo original destilado; 9 MB, 18x tiempo real en un hilo de CPU |
-| MithrilMan/teacher-in-the-loop | 8M | no disponible | inglés | Apache-2.0 | no disponible | Estudiante Paradee de `af_heart` usado como base |
+| Modelo | Parametros | Contexto / longitud | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Kokoro Paradee 8M CoreML (este) | 8M | lineas de cualquier longitud | en | Apache 2.0 | Core ML |
+| hexgrad/Kokoro-82M | 82M | no disponible | multiple | Apache 2.0 | PyTorch/safetensors |
+| FluidInference/kokoro-82m-coreml | 82M | no disponible | en | Apache 2.0 | Core ML |
+| MithrilMan/teacher-in-the-loop | 8M | no disponible | en | Apache 2.0 | PyTorch |
+
+La comparativa se limita a la linea genealogica del modelo, ya que la informacion disponible no incluye datos de rendimiento de alternativas externas. Frente a Kokoro-82M, este paquete reduce el tamano en un orden de magnitud (8M frente a 82M) a costa de una unica voz y de un ambito linguistico restringido al ingles. Frente a la version Core ML de FluidInference, incorpora el estudiante destilado y el front end G2P, pero no se dispone de datos que permitan comparar calidad subjetiva.
 
 ## Limitaciones y advertencias
 
-- Una sola voz (`af_heart`) y un solo idioma (inglés): no es un modelo TTS generalista ni multilingüe.
-- El paquete no incluye entrenamiento propio; depende de la calidad y las limitaciones del estudiante Paradee y del teacher Kokoro-82M.
-- Riesgo de pronunciación incorrecta en palabras fuera de los léxicos o de la caché G2P de 178k palabras, resuelto mediante el modelo BART de G2P, que puede fallar en nombres propios, siglas y términos técnicos.
-- No se han publicado métricas objetivas de calidad (MOS, WER) para esta conversión Core ML; la verificación de paridad con PyTorch no equivale a una evaluación perceptual.
-- El formato Core ML limita el despliegue a plataformas Apple; no es portable a Linux, Windows o Android sin reconversión.
-- Ejecución en CPU: el rendimiento depende del chip Apple concreto; no se documentan cifras de latencia para este paquete.
-- Aunque la licencia es Apache-2.0, el pack incorpora ficheros de terceros (`LICENSE-teacher-in-the-loop`, front end de FluidInference) cuyas condiciones conviene revisar antes de un uso comercial.
-- El repositorio no incluye código nativo, scripts ni pickles; la integración requiere implementar el pipeline de fonemización y unión de piezas por cuenta propia.
+- Una sola voz (`af_heart`) y un solo idioma (ingles); no hay soporte multilingue ni cambio de hablante.
+- Al ser una destilacion de 8M parametros, es esperable una calidad inferior a la del profesor Kokoro-82M, aunque no se aportan metricas que lo cuantifiquen.
+- El modelo solo se distribuye en float32 para Core ML; no hay variantes cuantizadas ni formatos alternativos (GGUF, safetensors) en el repositorio.
+- Depende del ecosistema Apple: Core ML y macOS. No es portable a Linux o Windows sin reconversion.
+- La fonemizacion depende de lexicones y de un G2P neuronal; palabras muy tecnicas o nombres propios pueden pronunciarse de forma incorrecta.
+- No se documentan sesgos especificos, pero al derivar de una unica voz de Kokoro hereda las caracteristicas de ese hablante sintetico.
+- Riesgo de alucinacion acustica no evaluado en la informacion disponible; no hay estudios de robustez ante texto anomalo.
+- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el archivo `LICENSE-teacher-in-the-loop`.
+- No se especifican requisitos minimos de macOS ni latencias, lo que dificulta planificar produccion sin pruebas propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/rao-studios/kokoro-paradee-8m-coreml
-- Modelo base: https://huggingface.co/MithrilMan/teacher-in-the-loop
-- Teacher Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Front end Core ML de referencia: https://huggingface.co/FluidInference/kokoro-82m-coreml
-- Repositorio Paradee: https://github.com/sahilmahendrakar/paradee
-- Paper Paradee: https://arxiv.org/abs/2610.06817v1
-- App Adverb (Rao Studios): https://rao.nyc
+- Modelo en Hugging Face: https://huggingface.co/rao-studios/kokoro-paradee-8m-coreml
+- Modelo base (estudiante): https://huggingface.co/MithrilMan/teacher-in-the-loop
+- Profesor Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Front end y G2P de referencia: https://huggingface.co/FluidInference/kokoro-82m-coreml
+- Aplicacion Adverb: https://github.com/rao-studios/Adverb
+- Ambient: https://ambient.rao.nyc

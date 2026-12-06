@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`gemma-3-270m-it-phi-lattice-v2-gptq` es una cuantizacion experimental de 4 bits del modelo `unsloth/gemma-3-270m-it`, publicado por el usuario `ununununununununununununununununununun`. No se trata de un modelo nuevo entrenado desde cero, sino de un archivo empaquetado ("packed archive") que aplica una tecnica propia denominada "phi-lattice" combinada con retroalimentacion de error al estilo GPTQ sobre los pesos del modelo base de Gemma 3 en su variante de 270 millones de parametros. El objetivo es reducir el peso del modelo de 1,07 GB en FP32 a 371 MiB manteniendo una perplejidad razonable.
+Este repositorio contiene una cuantización experimental de 4 bits del modelo `unsloth/gemma-3-270m-it`, un ajuste fino conversacional del Gemma 3 de 270 millones de parámetros de Google. El autor publica bajo el seudónimo `ununununununununununununununununununun` y aplica un esquema propio denominado "phi-lattice": una asignación de pesos sobre una escalera de 15 niveles basada en la proporción áurea, empaquetada en un archivo de 371 MiB. La novedad de esta versión (v2-GPTQ) es que la asignación de lattice se optimiza por columnas mediante realimentación de error al estilo GPTQ, ponderada por la descomposición de Cholesky de la inversa de la matriz de Hessiano.
 
-La relevancia de esta publicacion es fundamentalmente metodologica: explora un formato de cuantizacion alternativo a los esquemas habituales (Q4_K_M de llama.cpp, GPTQ estandar, AWQ) y documenta de forma transparente sus resultados, incluyendo los casos en los que su enfoque queda por detras del estandar de la industria. El autor reporta una mejora del 13,4 % en perplejidad respecto a su version anterior sin GPTQ, aunque reconoce que Q4_K_M sigue obteniendo mejor calidad bruta a 4 bits.
+El modelo no es un modelo nuevo en sentido estricto, sino un artefacto de compresión: el Gemma 3 270M original mantiene su arquitectura y pesos subyacentes, y lo que cambia es el formato de almacenamiento y la reconstrucción de pesos. Resulta relevante para quienes investigan técnicas de cuantización alternativas a las estándar (GPTQ, AWQ, GGUF) y quieran evaluar el compromiso entre tasa de bits efectiva y calidad. Según la model card, el archivo ocupa 371 MiB con unos 4,02 bits efectivos por peso en capas lineales, frente a los 4,88 bits efectivos de Q4_K_M.
 
-El modelo hereda las capacidades del Gemma 3 270M instruct original de Google DeepMind, un modelo pequeno orientado a generacion de texto conversacional. Esta version solo es cargable en PyTorch mediante un loader personalizado (`phi_loader.py`) y no incluye formato GGUF, lo que limita su uso a entornos Python con `transformers`.
+La principal advertencia es que, según los propios datos del autor, esta cuantización queda por detrás de Q4_K_M en perplejidad (139,85 frente a 99,3) y no ofrece GGUF ni soporte para Ollama. Es un experimento de investigación, no una opción de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 text), cuantizado con phi-lattice + GPTQ |
+| Arquitectura | Transformer decoder-only (Gemma 3 text, `gemma3_text`) |
 | Parametros totales | 270 millones (modelo base) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits empaquetado (phi-lattice, ~4,02 bpw efectivos en pesos lineales) |
+| Tipos de cuantizacion | 4 bits empaquetado con phi-lattice y realimentacion de error GPTQ; modos de carga `unrolled_bf16`, `low_vram_4bit`, `triton_4bit` |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (terminos de uso de Google) |
-| Formato de pesos | archivo `.pt` empaquetado (`gemma3_270m_phi_gptq_v2_packed_4bit.pt`), cargado via `phi_loader.py`; sin safetensors ni GGUF |
+| Licencia | Gemma (terminos de licencia de Google Gemma) |
+| Formato de pesos | `.pt` empaquetado propio (`gemma3_270m_phi_gptq_v2_packed_4bit.pt`); sin GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 3 270M instruct, un transformer decoder-only de la familia Gemma 3 de Google DeepMind, afinado por Unsloth para instrucciones. Sobre ese modelo, esta publicacion no entrena ni afina pesos: aplica una cuantizacion post-entrenamiento. La tecnica "phi-lattice" asigna los pesos a una escalera de 15 niveles basada en la proporcion aurea (golden-ratio ladder), y la version v2-GPTQ optimiza esa asignacion columna a columna contra activaciones de calibracion, usando retroalimentacion de error ponderada por la descomposicion de Cholesky de la inversa de la matriz de Hessiana, al estilo GPTQ clasico con damping de 1e-2.
+El modelo subyacente es Gemma 3 de 270 millones de parámetros en su variante de texto, un transformer decoder-only ajustado para instrucciones (`-it`). Sobre ese modelo, el autor aplica un cuantizador propio, `PhiLatticeQuantizer`, que asigna cada peso a uno de 15 niveles de una escalera basada en la proporción áurea. En esta versión v2-GPTQ, la asignación de niveles se optimiza columna a columna contra activaciones de calibración, incorporando realimentación de error ponderada por la inversa del Hessiano (Cholesky), con amortiguamiento de 1e-2. La calibración emplea 60 textos de unos 1000 tokens en total, sin solapamiento con el conjunto de evaluación.
 
-La calibracion se realizo con 60 textos de aproximadamente 1000 tokens en total, compuestos por prosa del dominio y del repositorio, sin solapamiento con el conjunto de evaluacion. El autor senala que ampliar la calibracion es la siguiente palanca de mejora. El archivo resultante ocupa 371 MiB y se descomprime sobre la escalera de 15 niveles verificable mediante la reconstruccion `codebook[idx] * scales`. El repositorio incluye un `provenance.json` con el SHA-256 del archivo (`767bf5acb6ab8825…`), el cuantizador empleado y la configuracion de calibracion.
+El empaquetado mantiene el mismo tamaño que la versión v2 sin GPTQ (371,0 MiB) y se reconstruye verificando `codebook[idx] * scales`. No se detalla el proceso de entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos no están disponibles en la información proporcionada. La innovación técnica destacable es el uso de realimentación de error para redistribuir el error de cuantización hacia direcciones favorables a las activaciones, en lugar de minimizar el error cuadrático medio de reconstrucción.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct, heredadas del Gemma 3 270M IT original.
-- Razonamiento basico y respuesta a instrucciones de complejidad baja, limitado por el tamano de 270M parametros.
-- Generacion de codigo y matematicas simples, sin garantias de calidad por el reducido numero de parametros.
-- Soporte de plantilla de chat (`apply_chat_template`) con roles user/assistant.
-- Carga en CPU (`unrolled_bf16`), en modo de baja VRAM (`low_vram_4bit`) o en CUDA con kernel Triton (`triton_4bit`).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en esta publicacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional multi-turno, heredada del ajuste de instrucciones de Gemma 3 270M.
+- Razonamiento básico y respuesta a instrucciones simples, limitado por el tamaño del modelo base.
+- Generación de código y matemáticas elementales, con fiabilidad reducida por el tamaño.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se documenta modo thinking, visión ni audio en esta variante de texto.
+- Carga mediante `phi_loader.py` con modos de inferencia en CPU (`unrolled_bf16`), baja VRAM (`low_vram_4bit`) y Triton en CUDA (`triton_4bit`).
 
 ## Casos de uso
 
-- Experimentacion con tecnicas de cuantizacion: el modelo sirve como banco de pruebas para comparar phi-lattice + GPTQ frente a Q4_K_M y otras cuantizaciones sobre un modelo pequeno y bien conocido, con metricas de SQNR y perplejidad reproducibles.
-- Investigacion sobre formatos empaquetados: util para estudiar el equilibrio entre bits por peso, tamano de archivo y calidad, dado que el autor publica la procedencia y el codebook verificable.
-- Prototipado de chatbots ligeros en CPU: con 371 MiB y carga en `unrolled_bf16`, puede ejecutarse en maquinas sin GPU para demos de conversacion de baja exigencia.
-- Educacion y docencia: ejemplo practico de cuantizacion post-entrenamiento con retroalimentacion de error y evaluacion honesta de resultados.
-- Pruebas de integracion de loaders personalizados: valido para validar pipelines que cargan pesos empaquetados fuera del circuito estandar de `transformers`.
-- Evaluacion comparativa de perplejidad: util para replicar el corpus local de 6 textos y contrastar cifras (FP32 90,8; v2 161,5; v2-GPTQ 139,85; Q4_K_M 99,3).
+- Investigación en cuantización: servir como referencia reproducible para comparar esquemas de lattice con GPTQ frente a Q4_K_M, usando el archivo `provenance.json` y el SHA-256 para verificar la procedencia del artefacto.
+- Evaluación de reconstrucción de pesos: validar que el desempaquetado reproduce `codebook[idx] * scales` con cualquier cargador que compruebe la escalera de 15 niveles.
+- Experimentos en CPU: el modo `unrolled_bf16` permite ejecutar el modelo en CPU sin GPU, útil para entornos de laboratorio con hardware limitado.
+- Pruebas de despliegue con baja VRAM: el modo `low_vram_4bit` reduce la huella de memoria, adecuado para prototipos en GPUs de gama media.
+- Docencia y divulgación: ilustrar cómo la realimentación de error GPTQ mejora la perplejidad de un formato de cuantización alternativo a coste cero de tamaño.
+- Comparación de perplejidad controlada: usar el corpus local de 6 textos de `evals/` para reproducir las cifras de la model card (PPL 90,8 en FP32, 161,5 en v2, 139,85 en v2-GPTQ).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre un corpus local de 6 textos, con perplejidad de referencia FP32 de 90,8:
+Datos publicados en la model card sobre un corpus local de 6 textos, con perplejidad de referencia FP32 de 90,8:
 
-| Archive | SQNR | PPL | Tamano |
+| Archivo | SQNR | PPL | Tamano |
 |---|---|---|---|
-| FP32 reference | — | 90,8 | 1,07 GB |
-| v2 (plain lattice) | 19,48 dB | 161,5 | 371,0 MiB |
+| Referencia FP32 | — | 90,8 | 1,07 GB |
+| v2 (lattice simple) | 19,48 dB | 161,5 | 371,0 MiB |
 | v2-GPTQ (este repo) | 16,17 dB | 139,85 | 371,0 MiB |
 | Q4_K_M (llama.cpp, referencia) | 26,80 dB | 99,3 | 0,25 GB |
 
-Lectura del autor: la retroalimentacion de error GPTQ mejora la perplejidad un 13,4 % (de 161,5 a 139,85) sin coste de tamano, a costa de reducir el SQNR (de 19,48 a 16,17 dB), lo cual es esperado porque redistribuye el error hacia direcciones favorables a las activaciones en lugar de minimizarlo globalmente. Q4_K_M sigue liderando en calidad bruta a 4 bits y ocupa menos espacio. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; el autor indica que lm-eval mas amplio esta pendiente.
+Lectura según el autor: la realimentación de error mejora la perplejidad un 13,4 % (161,5 a 139,85) sin coste de tamaño, a cambio de reducir el SQNR (esperado, porque el error se redistribuye en direcciones favorables a las activaciones). Q4_K_M sigue liderando en calidad bruta a 4 bits y ocupa menos espacio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el autor indica que la evaluación con lm-eval está pendiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa 371 MiB; en modo `unrolled_bf16` requiere aproximadamente el doble en memoria al desplegar pesos en bf16; el modo `low_vram_4bit` reduce la huella (el autor cita ~2,6 GB para el hermano de 4B, no para este de 270M).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente por tamano; el modo `triton_4bit` requiere CUDA con Triton disponible.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1-2 GB de VRAM libre, y tambien en CPU.
-- Opciones de despliegue: solo PyTorch via `phi_loader.py` con `transformers`; no hay soporte GGUF, Ollama, vLLM ni TGI en esta release.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita para el modelo de 270M; el autor menciona una huella de ~2,6 GB en el modo `low_vram_4bit` para el hermano de 4B, no para este.
+- GPU recomendadas: no disponibles; el modo `triton_4bit` requiere CUDA y Triton.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo base y el archivo de 371 MiB, aunque no se confirma en la información proporcionada.
+- Opciones de despliegue: solo PyTorch mediante `phi_loader.py` y `transformers`; sin GGUF, sin Ollama, sin vLLM, sin TGI ni llama.cpp en esta versión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL (corpus local) | Tamano | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Este modelo (v2-GPTQ) | 270M | no disponible | 139,85 | 371 MiB | Gemma | `.pt` empaquetado |
-| v2 (plain lattice) | 270M | no disponible | 161,5 | 371 MiB | Gemma | `.pt` empaquetado |
-| Q4_K_M (llama.cpp) | 270M | no disponible | 99,3 | 0,25 GB | Gemma | GGUF |
-| FP32 reference | 270M | no disponible | 90,8 | 1,07 GB | Gemma | safetensors/PyTorch |
+| Modelo | Parametros | Contexto | PPL (corpus local) | Licencia | Formato |
+|---|---|---|---|---|---|
+| Este repo (v2-GPTQ) | 270M | no disponible | 139,85 | Gemma | `.pt` empaquetado |
+| v2 (lattice simple) | 270M | no disponible | 161,5 | Gemma | `.pt` empaquetado |
+| Q4_K_M (llama.cpp) | 270M | no disponible | 99,3 | Gemma | GGUF |
+| Gemma 3 270M IT FP32 | 270M | no disponible | 90,8 | Gemma | safetensors |
 
-La comparativa se limita a variantes de cuantizacion del mismo modelo base, ya que la informacion disponible no incluye otros modelos comparables de 270M. En calidad bruta, Q4_K_M supera a esta propuesta; en eficiencia de bits por peso (~4,02 frente a ~4,88) y trazabilidad de procedencia, este formato ofrece ventajas.
+La comparación relevante es contra otras cuantizaciones del mismo modelo base, no contra modelos distintos. Q4_K_M ofrece mejor perplejidad y menor tamaño, pero este esquema compite en tasa de bits efectiva (~4,02 bpw frente a ~4,88) y en trazabilidad de procedencia.
 
 ## Limitaciones y advertencias
 
-- Calidad base limitada por el tamano de 270M parametros, independientemente de la cuantizacion aplicada.
-- El SQNR de GPTQ (16,17 dB) es inferior al de la lattice simple (19,5 dB), por diseno; no debe interpretarse como un defecto sino como una redistribucion del error.
-- Sin soporte GGUF ni Ollama en esta release; requiere el loader personalizado `phi_loader.py`, lo que rompe la compatibilidad con pipelines estandar de `transformers`.
-- Calibracion reducida (60 textos, ~1k tokens) con posible sesgo hacia el dominio de calibracion.
-- Evaluacion limitada a un corpus local de 6 textos; sin benchmarks estandar publicados (lm-eval pendiente).
-- Riesgo de alucinacion inherente a modelos pequenos; no recomendado para produccion sin validacion humana.
-- Licencia Gemma: uso comercial sujeto a los terminos de Google; revisar restricciones antes de desplegar.
-- Idiomas soportados no documentados en esta publicacion.
-- Cero descargas y cero likes en el momento de la consulta; proyecto de investigacion sin validacion comunitaria.
+- Calidad base limitada: el modelo de 270M restringe el rendimiento independientemente de la cuantización.
+- Perplejidad superior a Q4_K_M (139,85 frente a 99,3): no es la mejor opción a 4 bits en calidad bruta.
+- SQNR inferior al lattice simple (16,17 dB frente a 19,48 dB), por diseño del esquema de realimentación de error.
+- Sin GGUF ni soporte para Ollama; solo PyTorch con `phi_loader.py`.
+- Calibración escasa: 60 textos y ~1k tokens, con amortiguamiento de 1e-2; el autor señala que ampliar la calibración es la siguiente palanca.
+- Evaluación limitada a un corpus local de 6 textos; benchmarks estándar pendientes.
+- Riesgo de alucinación y sesgos heredados del modelo base Gemma 3, no documentados específicamente en esta model card.
+- Restricciones de licencia: sujeta a los términos de la licencia Gemma de Google; verificar condiciones para uso comercial.
+- Repositorio con pocas descargas (89) y sin likes, lo que sugiere escasa validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ununununununununununununununununununun/gemma-3-270m-it-phi-lattice-v2-gptq
-- Version anterior (plain lattice): https://huggingface.co/unununununununununununununununununununun/gemma-3-270m-it-phi-lattice-v2
+- Versión v2 sin GPTQ: https://huggingface.co/ununununununununununununununununununun/gemma-3-270m-it-phi-lattice-v2
+- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it
 - Repositorio del autor: https://github.com/unununununununun/bio-neural-architectures
 - Documento comparativo Q4_K_M vs phi-lattice: `docs/Q4KM_VS_PHI_LATTICE.md` en el repositorio anterior
-- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it

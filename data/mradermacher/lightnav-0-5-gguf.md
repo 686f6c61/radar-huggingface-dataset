@@ -2,75 +2,96 @@
 
 ## Resumen
 
-LightNav-0.5-GGUF es una colección de cuantizaciones estáticas en formato GGUF del modelo LightNav-0.5, publicado por el usuario mradermacher en Hugging Face. El modelo original lo desarrolla LightOriginsHQ y este repositorio actúa únicamente como distribuidor de versiones cuantizadas para su uso con llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.).
+LightNav-0.5 es un modelo de visión-lenguaje-acción (VLA) orientado a navegación encarnada (embodied navigation) en entornos robóticos. Lo desarrolla LightOriginsHQ y esta cuantizado en formato GGUF por mradermacher. El modelo parte de una base Qwen3.5 (según los tags de la model card) y está especializado en tareas como navegación hacia objetos, seguimiento visual y navegación guiada por instrucciones en lenguaje natural. Con 4.216.339.456 parámetros totales (aproximadamente 4,2 mil millones), se posiciona en el rango de modelos compactos aptos para despliegue en hardware de gama media.
 
-El modelo base cuenta con 333.514.240 parámetros (aproximadamente 334 millones), según los datos de safetensors, lo que lo sitúa en la categoría de modelos pequeños, aptos para ejecución en CPU o GPU de consumo. El nombre "LightNav" sugiere un enfoque hacia navegación o agentes ligeros, aunque la model card del repositorio no proporciona información sobre la arquitectura, el entrenamiento ni las capacidades del modelo original.
+La relevancia de este modelo radica en su enfoque específico: no es un modelo de propósito general, sino un VLA entrenado para interpretar observaciones visuales y producir acciones de navegación en robótica. Esto lo hace útil para investigadores y desarrolladores que trabajan en agentes físicos que deben desplazarse por entornos reales siguiendo instrucciones. La versión GGUF facilita su ejecución en infraestructura local mediante llama.cpp y herramientas compatibles, sin necesidad de GPUs de datacenter.
 
-La relevancia de este repositorio radica en que ofrece 12 variantes de cuantización (desde F16 hasta Q2_K), lo que permite desplegar el modelo en entornos con recursos muy limitados. Sin embargo, la ausencia de documentación técnica, licencia e idiomas soportados limita seriamente su evaluación para producción.
+Esta ficha documenta la cuantización GGUF publicada por mradermacher, que incluye múltiples niveles de cuantización (desde Q2_K hasta f16) junto con el proyector multimodal (mmproj) necesario para el procesamiento de imágenes. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada, por lo que varios apartados se marcan explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 333.514.240 (~334 M) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base Qwen3.5 según tags; vision-language-action) |
+| Parametros totales | 4.216.339.456 (aprox. 4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo original se distribuye en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | light-license (other) |
+| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en safetensors |
+| Tamano del repo | 40,3 GB |
+| Pipeline | robotics |
+| Modelo base | LightOriginsHQ/LightNav-0.5 |
+| Cuantizado por | mradermacher |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo original LightNav-0.5. La model card del repositorio GGUF únicamente indica que se trata de "static quants" del modelo LightOriginsHQ/LightNav-0.5, con metadatos de conversión (`convert_type: hf`, `quantize_version: 2`, `output_tensor_quantised: 1`) que confirman que las cuantizaciones se generaron a partir de pesos en formato Hugging Face.
+No se dispone de información detallada sobre la arquitectura interna en la documentación proporcionada. Los tags indican que el modelo se basa en Qwen3.5 y que pertenece a la categoría vision-language-action (VLA), lo que implica un componente de lenguaje (transformer) combinado con un codificador visual y una cabeza de salida orientada a acciones de navegación. El pipeline declarado es "robotics", y las tareas cubiertas son embodied-navigation, vision-language-navigation, object-navigation y visual-tracking.
 
-No hay datos publicados en la información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se especifica si el modelo original emplea una arquitectura transformer estándar u otra variante.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La cuantización GGUF realizada por mradermacher es estática (quantize_version 2, output_tensor_quantised 1, convert_type hf), e incluye el fichero mmproj separado para el procesamiento multimodal.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirma capacidad multilingüe.
-- No se confirma modo thinking, visión, audio ni otras capacidades especiales.
-- Por el nombre del modelo ("LightNav") podría estar orientado a tareas de navegación o agentes ligeros, pero esto es una inferencia no verificada.
+- Navegación encarnada: interpretación de instrucciones de navegación en entornos físicos.
+- Navegación guiada por visión y lenguaje: combinación de observaciones visuales con comandos en lenguaje natural.
+- Navegación hacia objetos (object-navigation): localización y desplazamiento hacia objetos identificados.
+- Seguimiento visual (visual-tracking): seguimiento de objetivos a lo largo del tiempo.
+- Vision-language-action: generación de acciones a partir de entradas multimodales.
+- Procesamiento multimodal mediante el proyector mmproj incluido en la distribución GGUF.
+- Soporte de conversación (tag "conversational").
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Capacidades de tool calling / function calling: no disponible.
+- Soporte de agentes multi-paso: no disponible explícitamente (la navegación implica secuencias, pero no se documenta un framework de agentes).
+- Capacidades multilingües: limitadas al inglés según el campo language.
 
 ## Casos de uso
 
-- Despliegue en dispositivos de recursos limitados: al ser un modelo de ~334 M de parámetros con cuantizaciones desde Q2_K, podría ejecutarse en CPU o en GPUs integradas para tareas de generación de texto de baja latencia, siempre que se valide su calidad previamente.
-- Prototipado rápido con llama.cpp u Ollama: las cuantizaciones GGUF permiten integrar el modelo en pipelines locales de experimentación sin necesidad de infraestructura GPU dedicada.
-- Pruebas de concepto de agentes ligeros: si el modelo original está orientado a navegación o toma de decisiones secuenciales, podría emplearse en entornos simulados para validar flujos de agente antes de escalar a modelos mayores.
-- Filtrado o clasificación de texto en el borde (edge computing): un modelo de este tamaño puede ejecutarse en dispositivos con poca memoria para tareas de etiquetado simple, sujeto a validación empírica.
-- Educación y experimentación: útil para estudiar el impacto de distintas cuantizaciones (Q2_K frente a Q8_0) en la calidad de salida de un modelo pequeño.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 variantes, lo que permite medir la degradación de calidad y el ahorro de memoria en cada nivel de cuantización.
+- Navegación de robots móviles en interiores: el modelo recibe observaciones visuales e instrucciones en lenguaje natural para guiar un robot hacia una ubicación u objeto concreto, aprovechando su naturaleza VLA.
+- Investigación en embodied AI: sirve como componente de percepción-acción en simuladores o plataformas robóticas para experimentar con políticas de navegación.
+- Seguimiento de personas u objetos: el soporte de visual-tracking permite mantener un objetivo en el campo de visión mientras el agente se desplaza.
+- Prototipado en robótica de bajo coste: las cuantizaciones Q4_K_S y Q4_K_M (2,7-2,9 GB) permiten ejecutar el modelo en GPUs de consumo, facilitando pruebas en laboratorios con hardware limitado.
+- Integración en pipelines de llama.cpp: al estar en GGUF, puede desplegarse con llama.cpp u Ollama para experimentación local sin infraestructura de datacenter.
+- Evaluación comparativa de políticas de navegación: útil para investigadores que necesitan un baseline VLA compacto frente a modelos de mayor tamaño.
+- Demostraciones educativas: el tamaño reducido y los múltiples niveles de cuantización permiten usarlo en cursos o talleres sobre robótica y modelos multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño de parámetros (~334 M), las cuantizaciones de 4 bits ocuparían del orden de 200-250 MB, y F16 alrededor de 670 MB, aunque estas cifras no están confirmadas por el autor.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con al menos 1-2 GB de VRAM libre podría alojar las cuantizaciones más pequeñas.
-- Compatibilidad con GPU de consumo: probable en la mayoría de GPUs de consumo actuales, dado el reducido número de parámetros, pero no verificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. No se confirma soporte en vLLM o TGI.
+- VRAM estimada para inferencia: aproximadamente 2,1 GB (Q2_K), 2,7-2,9 GB (Q4_K_S / Q4_K_M), 3,6 GB (Q6_K), 4,6 GB (Q8_0) y 8,5 GB (f16), a los que hay que sumar el proyector multimodal mmproj (0,5 GB en Q8_0 o 0,8 GB en f16).
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090; en cuantizaciones Q4 también en GPUs con 8 GB de VRAM.
+- Cabe en consumer GPU: sí, en la mayoría de cuantizaciones (Q2 a Q8).
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, entre otras). El tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni características del modelo original que permitan una comparación rigurosa con alternativas de la misma categoría.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado datos de benchmarks ni comparativas con otras alternativas VLA de la misma categoría en la información disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| LightNav-0.5 (GGUF) | 4,2 B | no disponible | light-license | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, lo que impide determinar si se permite uso comercial. Es imprescindible consultar el repositorio del modelo original (LightOriginsHQ/LightNav-0.5) antes de cualquier uso en producción.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas.
-- Se desconoce la longitud de contexto, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Al tratarse de cuantizaciones estáticas, las versiones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de salida en un modelo tan pequeño.
-- No se dispone de model card detallada del modelo original en la información proporcionada; cualquier evaluación de capacidades requeriría consultar la fuente primaria.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no evaluado; al ser un modelo VLA orientado a acciones, los errores pueden manifestarse como decisiones de navegación incorrectas en entornos físicos.
+- Limitaciones de contexto e idioma: el modelo está declarado únicamente para inglés; no se documenta la longitud de contexto.
+- Restricciones de licencia: la licencia "light-license" (other) no está detallada en la información proporcionada; es imprescindible revisar el fichero LICENSE del modelo base antes de cualquier uso comercial.
+- Es una cuantización de terceros: la calidad puede diferir del modelo original en safetensors; el autor indica que las cuantizaciones ponderadas/imatrix no están disponibles por el momento.
+- Uso en robótica real: requiere validación exhaustiva en entornos controlados antes de desplegarse en sistemas físicos, dado el riesgo de acciones erróneas.
+- No se documentan capacidades de tool calling ni de agentes multi-paso, lo que limita su uso fuera del dominio de navegación.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/LightNav-0.5-GGUF
-- Modelo original: https://huggingface.co/LightOriginsHQ/LightNav-0.5
+- Modelo base: https://huggingface.co/LightOriginsHQ/LightNav-0.5
+- Página de resumen del cuantizador: https://hf.tst.eu/model#LightNav-0.5-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

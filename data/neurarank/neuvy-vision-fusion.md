@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Neuvy Vision Fusion 1.0 es un modelo de transformación de medios en tiempo real orientado a llamadas WebRTC y flujos de vídeo LiveKit. Lo desarrolla neurarank y se publica bajo licencia Apache 2.0. A diferencia de los modelos de visión generativa convencionales, que procesan imágenes de forma aislada, este modelo está diseñado para interceptar fotogramas de vídeo y fragmentos de audio en vuelo y sintetizar transformaciones de apariencia, ropa y voz con una latencia declarada inferior a 50 ms.
+Neuvy Vision Fusion es un modelo multimodal de transformación audiovisual en tiempo real desarrollado por neurarank. Se presenta como una arquitectura unificada de audio, vídeo y lenguaje que intercepta flujos de medios en directo para sintetizar transformaciones de apariencia, ropa, entorno y voz con latencias declaradas por debajo de los 30 ms. El modelo se inspira en el diseño tri-híbrido de LFM3-Omni-2B de Liquid AI y se distribuye con licencia Apache 2.0.
 
-El modelo combina un codificador de visión basado en un backbone ViT de Qwen3-VL con tomas de características multiescala (DeepStack en los índices 5, 11 y 17), un núcleo de fusión con cross-attention y compuertas espaciales, y un decodificador de transformación neuronal de doble flujo basado en ResNet con mezcla alfa adaptativa en los bordes. Incorpora además un filtro de Kalman unscented y un estabilizador temporal para reducir el jitter entre fotogramas consecutivos.
+El repositorio contiene 47.388.356 parámetros reales según los pesos en safetensors, muy por debajo de los 2.5B que sugiere el nombre comercial del modelo. Esta discrepancia entre la denominación y el recuento efectivo de parámetros es un dato relevante para cualquier evaluación técnica. El tamaño del repositorio es de 0,2 GB y la librería declarada es transformers, con pipeline image-to-image.
 
-Con 47.388.356 parámetros entrenados y un repositorio de 0,2 GB, es un modelo compacto pensado para despliegue en el borde (Apple Silicon MPS, NVIDIA CUDA con TensorRT u ONNX). Su propuesta de valor está en la integración nativa con Neuvy Voice Fusion para alineación labial por debajo de 15 ms, lo que lo sitúa en el nicho de la transformación audiovisual en directo para videollamadas, probadores virtuales y filtros interactivos.
+El modelo está orientado a casos de uso de vídeo a vídeo en directo sobre WebRTC mediante LiveKit, incluyendo pruebas virtuales de ropa, transformación facial, modulación de voz y publicación de pistas de audio y vídeo transformadas en salas WebRTC. Su relevancia actual radica en la integración de estas capacidades en una sola arquitectura local, sin orquestación de microservicios separados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: ViT (Qwen3-VL) con DeepStack multiescala + nucleo de fusion cross-attention con compuertas espaciales + decodificador ResNet de doble flujo |
-| Parametros totales | 47.388.356 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | FP32 y FP16 (safetensors); no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible |
+| Arquitectura | Tri-híbrida: 14 capas de convolución corta con compuertas (k=5), 6 capas de atención de ventana deslizante (W=256) y 6 capas de Grouped-Query Attention con compuertas sigmoideas por cabeza |
+| Parametros totales | 47.388.356 (según safetensors); el nombre comercial indica 2.5B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de atención local de 256 tokens en 6 capas) |
+| Tipos de cuantizacion | 4-bit AWQ, 8-bit, FP16, BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (FP32 / FP16) |
-| Resolucion de entrada | Rejilla latente canonica 256x256, reescalada a 720p / 1080p |
-| Aceleracion | Apple Silicon Metal (MPS), NVIDIA CUDA (TensorRT / ONNX) |
-| Latencia declarada | Inferior a 50 ms por fotograma; alineacion labial inferior a 15 ms con Neuvy Voice Fusion |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se organiza en tres bloques. El primero es un codificador de imagen basado en un backbone ViT de Qwen3-VL auditado, del que se extraen características multiescala mediante tomas DeepStack en los índices 5, 11 y 17. El segundo es un núcleo de fusión unificado que combina cross-attention para condicionamiento semántico con compuertas espaciales, de modo que la información de la prenda objetivo modula la representación del fotograma de cámara. El tercero es un decodificador de transformación neuronal de doble flujo basado en ResNet que sintetiza la deformación y aplica mezcla alfa adaptativa en los bordes para integrar la prenda o la transformación facial.
+La arquitectura es tri-híbrida y combina tres tipos de capas. Catorce capas de convolución corta con compuertas y kernel de tamaño 5 proporcionan memoria de estado O(1) para el procesamiento de fotogramas de vídeo y audio en streaming, evitando el crecimiento del KV-cache. Seis capas de atención de ventana deslizante con ventana de 256 gestionan el contexto conversacional local y la trayectoria temporal. Seis capas de Grouped-Query Attention con compuertas sigmoideas por cabeza se encargan del razonamiento multimodal de largo alcance y de la supresión de valores atípicos para facilitar la cuantización a 4 bits AWQ.
 
-El modelo incorpora un filtro de Kalman unscented y un estabilizador de transformación temporal para evitar el parpadeo y el jitter entre fotogramas consecutivos, un requisito crítico en vídeo en directo. La coherencia audiovisual se delega en Neuvy Voice Fusion, con el que se integra de forma nativa para lograr una alineación labial inferior a 15 ms. No se han publicado datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esta información no está disponible en la documentación proporcionada.
+El codificador visual emplea tomas multiescala de características intermedias en las capas 5, 11 y 17 derivadas del ViT de Qwen3-VL. El módulo de habla continua (VOI) proyecta entrada de audio y sintetiza habla neuronal derivada de Neuvy Voice Fusion. El decodificador de transformación neuronal es de doble flujo, con flujo de deformación aprendido y síntesis de residuo RGB fotorrealista con alpha matting suave. Incluye un enrutador MCP para llamadas a funciones y sincronización de marcas de tiempo de presentación audiovisual con deriva de lipsync declarada inferior a 15 ms.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Transformación de vídeo en tiempo real sobre flujos WebRTC y LiveKit, interceptando fotogramas en vuelo.
-- Transferencia de prendas (garment transfer) y probador virtual (virtual try-on) a partir de una imagen de cámara y una imagen de prenda objetivo.
-- Transformación facial (face transformation) en directo.
-- Síntesis de apariencia y voz con latencia declarada inferior a 50 ms.
-- Estabilización temporal integrada mediante filtro de Kalman unscented y estabilizador de transformación.
-- Alineación labial con Neuvy Voice Fusion por debajo de 15 ms.
-- Pipeline de image-to-image expuesto a través de transformers con `trust_remote_code`.
-- Soporte de despliegue en Apple Silicon (MPS) y NVIDIA CUDA (TensorRT / ONNX).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- Transformación de vídeo a vídeo en tiempo real condicionada por imágenes de referencia o prompts.
+- Transformación de identidad y geometría facial, con superposición de interfaces holográficas.
+- Transferencia de prendas y prueba virtual de ropa preservando postura, caída de la tela e iluminación.
+- Condicionamiento de peinado y color de pelo con síntesis de hebras.
+- Conversión de voz latente con adaptación de formantes y portadora (VOI).
+- Integración nativa con LiveKit WebRTC para publicar pistas de vídeo y audio transformadas en salas.
+- Enrutador MCP para llamadas a funciones orientadas a cambios de apariencia, ajuste de voz y consultas espaciales.
+- Sincronización audiovisual con deriva de lipsync inferior a 15 ms según la model card.
 
 ## Casos de uso
 
-- Videollamadas con filtros de apariencia en tiempo real: el modelo procesa cada fotograma WebRTC y aplica transformaciones faciales manteniendo la latencia por debajo de 50 ms, lo que permite su uso en conversaciones sin percepción de retardo.
-- Probador virtual en comercio electrónico: a partir de la cámara del usuario y una imagen de prenda, genera un fotograma con la prenda superpuesta, adecuado para sesiones de compra interactivas en directo.
-- Plataformas de streaming social con LiveKit: integración en salas de vídeo para ofrecer avatares o cambios de vestuario dinámicos durante la emisión.
-- Atención al cliente por vídeo con anonimización facial: el modelo puede sustituir o transformar el rostro del agente en tiempo real para preservar la privacidad sin romper la naturalidad de la conversación.
-- Producción audiovisual de bajo coste: transformación de vestuario y apariencia en emisiones en directo sin necesidad de equipos de posproducción, gracias al procesamiento en el borde sobre MPS o CUDA.
-- Demos interactivas y experiencias de marca: filtros de prueba de ropa o accesorios en ferias y campañas, desplegables en hardware consumer con TensorRT u ONNX.
-- Investigación en visión por computador aplicada a vídeo en directo: banco de pruebas para estudiar estabilización temporal, fusión multimodal y latencia en pipelines WebRTC.
+- Prueba virtual de ropa en comercio electrónico: el modelo transfiere prendas sobre el flujo de cámara del usuario preservando postura e iluminación, lo que permite probadores virtuales en directo desde el navegador mediante WebRTC.
+- Atención al cliente con avatar transformado: un agente puede publicar su pista de vídeo transformada en una sala LiveKit, manteniendo la coherencia de identidad y voz durante conversaciones multi-turno.
+- Creación de contenido en directo: streamers pueden aplicar transformaciones de apariencia, peinado y entorno sobre la señal de cámara con latencias declaradas de 20 a 65 ms según el perfil de hardware.
+- Demostraciones de producto interactivas: el decodificador de doble flujo y el enrutador MCP permiten cambiar apariencia o voz mediante llamadas a funciones durante una sesión en vivo.
+- Investigación en modelos ómnimodales: la combinación de convoluciones cortas, atención deslizante y GQA con compuertas ofrece una base para experimentar con arquitecturas híbridas eficientes en streaming.
+- Telepresencia y reuniones virtuales: la sincronización PTS con deriva inferior a 15 ms y la publicación nativa en LiveKit facilitan su uso en videoconferencia con transformación de identidad en tiempo real.
+- Prototipado local en Apple Silicon: los perfiles de hardware documentados permiten ejecutar el modelo en equipos M-series con 8 a 24 GB de RAM unificada.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card incluye únicamente perfiles de rendimiento por hardware:
+
+| Perfil | VRAM | Precisión | Hardware principal | FPS objetivo | Latencia P50 |
+|---|---|---|---|---|---|
+| Ultra-compacto | ≤ 3,8 GB | 4-bit AWQ | RTX 3050 Laptop, Apple M-series (8 GB RAM) | 15–20 FPS | ≤ 65 ms |
+| Equilibrado | ≤ 5,6 GB | 4-bit / 8-bit | RTX 3060 / 4050, Apple M4 (16 GB RAM) | 24–30 FPS | ≤ 45 ms |
+| Máxima fidelidad | ≤ 7,5 GB | FP16 / BF16 | RTX 4070+, Apple M4 Pro (24 GB RAM) | 30–50 FPS | ≤ 20 ms |
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 47,4 M de parámetros en FP32 el peso ronda los 190 MB, y en FP16 unos 95 MB, por lo que el cuello de botella no es la memoria sino el procesamiento por fotograma en tiempo real.
-- GPU recomendadas: NVIDIA con soporte CUDA y TensorRT (A100, H100, RTX 4090, RTX 3090, entre otras) y Apple Silicon con Metal (MPS).
-- Cabe en GPU consumer: sí, por tamaño de pesos; el rendimiento a 720p/1080p y latencia sub-50 ms dependerá de la GPU concreta y del backend (TensorRT u ONNX).
-- Opciones de despliegue: transformers con `trust_remote_code`, TensorRT, ONNX Runtime y MPS en Apple Silicon; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de visión de este tipo).
-- Latencia y throughput: latencia declarada inferior a 50 ms por fotograma y alineación labial inferior a 15 ms con Neuvy Voice Fusion; no se publican cifras de throughput (FPS) por GPU.
+- VRAM estimada: entre 3,8 GB en 4-bit AWQ y 7,5 GB en FP16/BF16, según los perfiles declarados por el autor.
+- GPU recomendadas: RTX 3050 Laptop, RTX 3060, RTX 4050, RTX 4070 o superiores; también Apple Silicon con backend Metal MPS.
+- Cabe en GPU de consumo: sí, en toda la gama RTX 30 y 40 mencionada, así como en equipos Apple M-series con 8 GB o más de memoria unificada.
+- Opciones de despliegue: el repositorio incluye un laboratorio local con FastAPI y Gradio, un contenedor Docker de LiveKit, un servicio publicador WebRTC y un visor web. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 15–20 FPS con latencia P50 ≤ 65 ms en el perfil ultra-compacto; 24–30 FPS y ≤ 45 ms en el perfil equilibrado; 30–50 FPS y ≤ 20 ms en el perfil de máxima fidelidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Neuvy Vision Fusion 1.0 | 47,4 M | Transformacion de video en tiempo real (WebRTC/LiveKit) | 256x256 latente, salida 720p/1080p | Apache 2.0 | Hugging Face |
-| Modelos de virtual try-on tipo OOTDiffusion / IDM-VTON | Cientos de millones a miles de millones | Try-on por difusion, orientado a imagen | Resolucion variable, no tiempo real | Varía segun modelo | Hugging Face / repos |
-| Modelos de face swapping en tiempo real (p. ej. InsightFace / inswapper) | Decenas de millones | Intercambio facial en directo | Resolucion variable | Varía segun modelo | Repos comunitarios |
-| Modelos de segmentacion y matting en tiempo real (p. ej. MediaPipe Selfie Segmentation) | Unos pocos millones | Segmentacion para efectos | Resolucion variable | Apache 2.0 | Google / repos |
+| Neuvy Vision Fusion | 47,4 M (según safetensors) | no disponible | Vídeo a vídeo en tiempo real con audio y lenguaje | Apache 2.0 | Hugging Face |
+| LFM3-Omni-2B (Liquid AI) | ~2B | no disponible | Ómnimodal de referencia declarada por el autor | no disponible | no disponible |
+| Qwen3-VL ViT | no disponible | no disponible | Codificador visual empleado como base | no disponible | no disponible |
 
-La comparación directa es limitada porque Neuvy Vision Fusion combina try-on, transformación facial y estabilización temporal en un único pipeline de vídeo en directo, un perfil poco habitual entre los modelos publicados. No se dispone de datos de benchmarks que permitan una comparación cuantitativa.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de Neuvy Vision Fusion con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos de sesgos; al operar sobre rostros y cuerpos, es probable que herede sesgos del backbone ViT y del dataset de entrenamiento, no documentado.
-- Riesgo de artefactos y alucinaciones visuales en condiciones de iluminación adversa, oclusiones o movimientos rápidos, especialmente con la rejilla latente de 256x256 reescalada.
-- La latencia declarada (sub-50 ms) no está verificada de forma independiente y depende del hardware y del backend.
-- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor; conviene auditar el repositorio antes de usarlo en producción.
-- La coherencia audiovisual depende de Neuvy Voice Fusion, que es un componente separado y cuya disponibilidad y licencia no se detallan.
-- No se documentan idiomas soportados ni capacidades de texto, por lo que no debe emplearse como modelo de lenguaje.
-- La licencia Apache 2.0 permite uso comercial, pero el uso de transformación facial y de voz conlleva obligaciones legales sobre consentimiento y protección de datos (RGPD) que el usuario debe asumir.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado con un minuto de diferencia; la madurez y el soporte de la comunidad son inexistentes.
+- El recuento real de parámetros en safetensors es de 47,4 millones, muy inferior a los 2.5B que indica el nombre del modelo; conviene verificar la configuración efectiva antes de dimensionar despliegues.
+- No se han publicado resultados de benchmarks, por lo que las cifras de latencia, FPS y deriva de lipsync proceden únicamente de la model card del autor y no han sido verificadas de forma independiente.
+- No se especifican los idiomas soportados ni la composición del dataset de entrenamiento, lo que impide evaluar sesgos lingüísticos o culturales.
+- No hay información sobre técnicas de alineación (RLHF, DPO) ni sobre mitigación de sesgos en la generación de caras, voces o prendas.
+- El modelo está orientado a la manipulación de identidad facial y voz, lo que plantea riesgos de suplantación y requiere consentimiento explícito y controles de uso en producción.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni cláusulas de uso aceptable más allá de la licencia estándar.
+- El despliegue depende de LiveKit y WebRTC para el caso de uso principal; no se documentan integraciones con servidores de inferencia convencionales.
+- La longitud de contexto no está especificada; la atención de ventana deslizante de 256 tokens en seis capas limita el alcance temporal del razonamiento local.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/neurarank/neuvy-vision-fusion
-- Perfil del autor: https://huggingface.co/neurarank
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados al modelo.
+- Demo en vídeo: https://huggingface.co/neurarank/neuvy-vision-fusion/resolve/main/demo.mp4
+- Vista previa de la demo: https://huggingface.co/neurarank/neuvy-vision-fusion/resolve/main/demo_preview.gif
+- LiveKit: https://livekit.io/
+- Liquid AI (referencia arquitectónica LFM3-Omni-2B): no disponible

@@ -2,80 +2,89 @@
 
 ## Resumen
 
-StreamVision Track-3 Experimental es un modelo compacto orientado a CPU publicado por el usuario husnainbinmunawar en Hugging Face. Se presenta como un componente para pipelines de seguimiento multiobjeto (multi-object tracking) sobre vídeo, concretamente un planificador adaptativo de llamadas al detector ("detector-call scheduler") combinado con una cabeza neuronal que predice el delta de asociación 3D entre fotogramas consecutivos. El modelo se ha entrenado desde inicialización aleatoria sobre características derivadas de vídeos reales del NVIDIA Video-to-Data Challenge Track 3 y de trayectorias de pose alineadas con los fotogramas.
+StreamVision v2d Track-3 Experimental es un modelo compacto de tipo "scheduler" y asociación de características orientado a visión por computador, publicado por el usuario husnainbinmunawar en Hugging Face. No se trata de un modelo de lenguaje ni de un detector de objetos de propósito general: según la model card, es un proxy de política adaptativa para decidir cuándo invocar un detector y una cabeza de asociación que predice el desplazamiento 3D de la siguiente trama.
 
-El interés del modelo es acotado y experimental: no es un detector ni un tracker completo, sino un módulo auxiliar que decide cuándo invocar al detector y cómo ajustar la asociación entre detecciones de fotogramas consecutivos. El autor reporta métricas de proxy de investigación (precisión del planificador de 0,8824 frente a una línea base de política de movimiento de 0,8402; MAE de asociación de 0,01302 frente a 0,01314 de una línea base de delta cero), que no deben interpretarse como resultados de detección o de identidad general.
+El modelo se entrenó sobre características derivadas del dataset NVIDIA Track-3 con licencia CC BY 4.0, y su checkpoint público incluye un calibrador logit de dos parámetros ajustado únicamente sobre episodios de entrenamiento. El autor reporta una precisión calibrada en held-out de 0,9491 frente a 0,9474 sin calibrar y 0,9389 de una línea base de movimiento, con un MAE de asociación de 0,004523.
 
-El repositorio es extremadamente ligero (0,0 GB) y el recuento de parámetros en safetensors es de 5021, lo que sugiere un modelo de apenas unos miles de parámetros. La información pública disponible es muy escasa: no hay pipeline declarado, ni licencia, ni idiomas, ni resultados de benchmarks estándar.
+Es relevante ahora porque ejemplifica una tendencia de modelos pequeños y especializados para tareas de percepción en streaming, con énfasis en eficiencia en CPU y en trazabilidad experimental. El propio autor marca el estado de su matriz científica como "NEEDS_IMPROVEMENT", lo que indica que se trata de un artefacto de investigación más que de un componente listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo compacto para CPU con planificador de llamadas al detector y cabeza de asociación 3D entre fotogramas) |
-| Parametros totales | 5021 |
+| Arquitectura | No disponible (modelo compacto de scheduler y asociación; no es un transformer de lenguaje) |
+| Parametros totales | 5.155 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Longitud de contexto | No disponible (opera por episodios de tramas, longitud no especificada) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo no lingüístico; opera sobre características de vídeo y trayectorias de pose) |
+| Idiomas soportados | No aplica (modelo de visión, no lingüístico) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El autor describe un modelo compacto pensado para ejecutarse en CPU, compuesto por dos componentes: un planificador adaptativo que decide cuándo invocar al detector y una cabeza neuronal que aprende el delta de asociación 3D entre fotogramas consecutivos. No se especifica la arquitectura interna (transformer, MLP, red recurrente u otra), ni el número de capas, dimensiones ocultas o mecanismo de atención. El modelo se entrena desde inicialización aleatoria, es decir, no parte de un modelo preentrenado.
+La información disponible no detalla la arquitectura interna más allá de describir dos componentes funcionales: un scheduler que actúa como proxy de política adaptativa de llamadas al detector y una cabeza de asociación que predice el desplazamiento 3D entre tramas. El tamaño de 5.155 parámetros totales confirma que se trata de un modelo extremadamente compacto, coherente con un despliegue en CPU.
 
-Los datos de entrenamiento son características derivadas de vídeos reales del NVIDIA Video-to-Data Challenge Track 3, junto con trayectorias de pose alineadas con los fotogramas. El autor indica que el material fuente es CC BY 4.0 y que los vídeos en bruto no se redistribuyen en el repositorio. No se detalla el volumen de datos, la composición exacta del dataset, ni si se emplearon técnicas de RLHF, DPO u otras optimizaciones posteriores al entrenamiento.
+El entrenamiento se realizó sobre características derivadas del dataset NVIDIA Track-3 (licencia CC BY 4.0), sin redistribuir los vídeos originales. El checkpoint incluye un calibrador logit de dos parámetros ajustado exclusivamente sobre episodios de entrenamiento, lo que sugiere una separación cuidadosa entre train y held-out. No se especifican el número de tokens ni la composición detallada del dataset, ni si hubo etapas de RLHF o DPO (no aplicables en este dominio).
 
 ## Capacidades
 
-- Planificación adaptativa de llamadas al detector: decide en qué fotogramas es necesario invocar al detector en lugar de hacerlo en todos, reduciendo coste computacional.
-- Predicción del delta de asociación 3D entre fotogramas consecutivos para apoyar la asociación de detecciones en el seguimiento.
-- Ejecución en CPU: el modelo está diseñado explícitamente para entornos sin GPU.
-- Entrenamiento sobre características derivadas de vídeo y trayectorias de pose alineadas con fotogramas.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
+- Predicción de política de invocación del detector (scheduler adaptativo) por episodio.
+- Predicción de desplazamiento 3D de la siguiente trama mediante la cabeza de asociación.
+- Calibración de logits incluida en el checkpoint público.
+- Ejecución en CPU gracias a su tamaño reducido (5.155 parámetros).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
+- No tiene capacidades multilingües (no es un modelo lingüístico).
+- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá del pipeline específico de tracking.
 
 ## Casos de uso
 
-- Seguimiento multiobjeto con detección intermitente: el planificador puede usarse para decidir qué fotogramas requieren una pasada del detector y cuáles pueden resolverse por asociación con el fotograma anterior, reduciendo el coste de inferencia en pipelines de vídeo.
-- Asociación de detecciones entre fotogramas: la cabeza de delta de asociación 3D puede integrarse como módulo de refinamiento en un tracker existente para mejorar la correspondencia de identidades a corto plazo.
-- Procesamiento en dispositivos sin GPU: al estar pensado para CPU y tener un tamaño de repositorio de 0,0 GB, puede desplegarse en entornos edge o servidores sin acelerador.
-- Investigación en políticas de muestreo de detectores: sirve como componente experimental para estudiar estrategias adaptativas de invocación del detector en vídeo.
-- Prototipado académico sobre el NVIDIA Video-to-Data Challenge Track 3: útil como punto de partida reproducible para experimentos sobre ese conjunto de datos.
-- Evaluación comparativa de políticas de asociación: la cabeza de delta puede usarse como referencia frente a líneas base de delta cero o de política de movimiento en experimentos controlados.
+- Investigación en políticas de detección adaptativa: el scheduler permite estudiar cuándo merece la pena invocar un detector costoso en un pipeline de streaming, comparando contra líneas base de movimiento.
+- Asociación de características entre tramas en prototipos de tracking: la cabeza de asociación predice el desplazamiento 3D de la siguiente trama con un MAE reportado de 0,004523, útil para inicializar correspondencias en etapas tempranas.
+- Despliegue en entornos con recursos limitados: al tener 5.155 parámetros y ejecutarse en CPU, puede integrarse en dispositivos edge donde no cabe un detector completo.
+- Reproducción de experimentos: el ledger de experimentos y el artefacto de evaluación V3 permiten replicar las comparaciones train/held-out y auditar las decisiones de promoción de candidatos.
+- Evaluación de calibración: el calibrador logit de dos parámetros sirve como caso de estudio de cómo la calibración afecta a la precisión en held-out (0,9474 a 0,9491).
+- Docencia y divulgación: como ejemplo de modelo pequeño, trazable y con resultados negativos visibles, es útil para enseñar buenas prácticas de documentación experimental en visión por computador.
 
 ## Benchmarks y rendimiento
 
-| Metrica | StreamVision Track-3 Experimental | Linea base |
-|---|---|---|
-| Precision del planificador (held-out) | 0,8824 | 0,8402 (política de movimiento) |
-| MAE de asociación | 0,01302 | 0,01314 (delta cero) |
+| Metrica | Valor |
+|---|---|
+| Precision calibrada (held-out) | 0,9491 |
+| Precision sin calibrar (held-out) | 0,9474 |
+| Precision linea base de movimiento | 0,9389 |
+| MAE de asociacion | 0,004523 |
 
-El autor advierte explícitamente que estas son mediciones de proxy de investigación y no afirmaciones generales de detección o de seguimiento de identidad. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es lingüístico ni de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para CPU y su tamaño es de 5021 parámetros, por lo que la huella en memoria es mínima (del orden de kilobytes en safetensors, sin contar overhead del runtime).
-- GPU recomendadas: no disponibles; no se requiere GPU.
-- Compatibilidad con GPU de consumo: irrelevante por el tamaño y el enfoque CPU-first.
-- Opciones de despliegue: no se documentan frameworks específicos (vLLM, llama.cpp, Ollama, TGI u otros). Dado el formato safetensors y el tamaño, requeriría un runtime propio o código de inferencia del autor, no disponible en la información proporcionada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 MB en precisión completa, dado el tamaño de 5.155 parámetros.
+- GPU recomendadas: no requiere GPU; está diseñado para CPU.
+- Cabe en cualquier GPU consumer e incluso en microcontroladores con suficiente memoria.
+- Opciones de despliegue: carga directa de safetensors con PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (planificadores de llamadas al detector o cabezas de asociación 3D para seguimiento multiobjeto) con los que establecer una comparación de parámetros, contexto, rendimiento, licencia o disponibilidad.
+No disponible. No se han identificado en la información proporcionada modelos comparables de scheduler y asociación de características con este tamaño y dominio específico.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como "experimental" y advierte que las métricas son proxies de investigación, no resultados de detección o identidad general.
-- Alcance muy restringido: no es un detector ni un tracker completo; es un componente auxiliar para un pipeline concreto.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
-- Idiomas no disponibles: no aplica, al no ser un modelo lingüístico.
-- Sin pipeline declarado ni documentación de inferencia: la integración en producción requeriría ingeniería adicional no cubierta por el repositorio.
-- Riesgo de sobreajuste al dominio: entrenado sobre características derivadas de un conjunto de datos concreto (NVIDIA Video-to-Data Challenge Track 3), por lo que la generalización a otros dominios de vídeo no está demostrada.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso o validación por parte de la comunidad.
-- Los vídeos fuente no se redistribuyen; cualquier reproducción del entrenamiento depende de obtener el dataset original bajo CC BY 4.0.
+- El propio autor indica que el modelo no es un sistema de detección de objetos de propósito general, ni de identidad, ni una certificación.
+- El estado de la matriz científica es "NEEDS_IMPROVEMENT", lo que sugiere que los resultados aún no se consideran definitivos.
+- La licencia no está especificada, por lo que no se puede confirmar el uso comercial.
+- El modelo se entrenó sobre características derivadas, no sobre vídeos originales, y los vídeos no se redistribuyen; esto limita la reproducibilidad completa del pipeline.
+- No hay información sobre sesgos, riesgo de alucinación (no aplicable en el sentido lingüístico) ni limitaciones idiomáticas.
+- No se documentan restricciones de contexto ni de idioma porque el modelo no opera sobre texto.
+- Para producción, conviene tratar el checkpoint como artefacto de investigación y validar su comportamiento en el dominio objetivo antes de integrarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/husnainbinmunawar/streamvision-v2d-track3-experimental
+- [Modelo en Hugging Face](https://huggingface.co/husnainbinmunawar/streamvision-v2d-track3-experimental)
+- [Research & Experimentation Lab](https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-02-streamvision)
+- [Project research card](https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab#project-02-streamvision)
+- [Machine-readable portfolio registry](https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/research_data.json)
+- [Full experiment ledger](https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/experiment_ledger.jsonl)
+- [Latest V3 evaluation artifact](https://huggingface.co/spaces/husnainbinmunawar/exceptional-ai-portfolio-research-lab/resolve/main/evidence/streamvision_episode_slice_evaluation.json)

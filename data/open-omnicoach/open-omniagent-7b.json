@@ -49,14 +49,14 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Page d'accueil Open | Your high-digital place",
-      "url": "https://www.open.global/",
-      "snippet": "Construisons votre carrière Chez Open, nous ouvrons des perspectives aux talents... #Recrutez-nous !"
-    },
-    {
       "title": "OpenAI | Research & Deployment",
       "url": "https://openai.com/",
       "snippet": "We believe our research will eventually lead to artificial general intelligence, a system that can solve human-level problems."
+    },
+    {
+      "title": "Page d'accueil Open | Your high-digital place",
+      "url": "https://www.open.global/",
+      "snippet": "Construisons votre carrière Chez Open, nous ouvrons des perspectives aux talents... #Recrutez-nous !"
     },
     {
       "title": "OpenAI | Recherche et déploiement",

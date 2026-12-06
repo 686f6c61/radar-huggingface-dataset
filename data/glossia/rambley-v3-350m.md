@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Rambley-V3-350M es un modelo de lenguaje de ~343 millones de parámetros desarrollado por el usuario glossia, publicado en Hugging Face bajo licencia CC-BY-SA-4.0. Se trata de un modelo base (no instruido) preentrenado desde cero sobre una mezcla de aproximadamente 36.000 millones de tokens de datos web filtrados, matemáticas y datos de elicitación de aprendizaje en contexto, sin datos sintéticos generados por LLM según el autor. Su relevancia radica en que busca superar a modelos clásicos de tamaño similar (GPT-2 Medium, OPT-350M, Pythia-410M) utilizando un orden de magnitud menos de tokens de entrenamiento.
+Rambley-V3-350M es un modelo de lenguaje de ~343 millones de parámetros desarrollado por el usuario glossia, entrenado desde cero sobre una mezcla de aproximadamente 36.000 millones de tokens de datos web filtrados, matemáticas y datos de elicitación de aprendizaje en contexto. Se posiciona como una alternativa eficiente a modelos clásicos del mismo orden de magnitud (GPT-2 Medium, OPT-350M, Pythia 410M) y a modelos modernos pequeños (SmolLM-360M, Qwen3-0.6B-Base), presumiendo de superar a varios de ellos con una fracción del coste de entrenamiento en tokens.
 
-El modelo emplea una arquitectura transformer con innovaciones recientes: atención con cabezas virtuales, gating por cabeza, attention sinks aprendidos, ventana deslizante de 128 tokens combinada con GQA, embeddings posicionales HoPE e hiperconexiones de identidad. Además, el 60% del presupuesto de tokens de preentrenamiento se realizó con entrenamiento a nivel de parche (patch-level training), una técnica que agrupa tokens para acelerar el entrenamiento.
+La arquitectura incorpora varias innovaciones poco habituales en este rango de tamaño: atención con cabezas virtuales, gating por cabeza, sumideros de atención aprendidos, ventana deslizante de 128 tokens combinada con atención global, embeddings posicionales HoPE e hiperconexiones de identidad, además de un entrenamiento parcial a nivel de parche. El contexto nativo es de 2048 tokens y los pesos se distribuyen en safetensors bajo licencia CC-BY-SA-4.0.
 
-Con un contexto nativo de 2048 tokens y pesos en formato safetensors, Rambley-V3-350M se posiciona como una opción compacta para experimentación, fine-tuning y despliegue en hardware modesto, aunque sus resultados en benchmarks quedan por debajo de modelos modernos del mismo rango como SmolLM2-360M o Qwen3-0.6B-Base.
+El modelo resulta relevante para quienes investigan recetas de preentrenamiento de bajo presupuesto y para desarrolladores que necesitan un modelo pequeño, desplegable en hardware muy modesto, con rendimiento competitivo en tareas de razonamiento básico y matemáticas elementales. Su naturaleza base (no instruido) implica que requiere ajuste fino o prompting específico para aplicaciones conversacionales.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con SwiGLU, Virtual Head Attention, headwise gated attention, attention sinks, SWA:SWA:GQA, HoPE, Identity Hyperconnections, patch-level pretraining |
-| Parámetros totales | 343.077.360 |
+| Arquitectura | Transformer decoder-only con atención híbrida SWA:GQA, cabezas virtuales, gating por cabeza, sumideros de atención y HoPE |
+| Parámetros totales | 343.077.360 (~343M) |
 | Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (nativa) |
+| Longitud de contexto | 2048 tokens nativos |
 | Tipos de cuantización | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors (custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con MLPs SwiGLU y una serie de modificaciones arquitectónicas orientadas a eficiencia y estabilidad. Destaca el uso de Virtual Head Attention con 16 cabezas de consulta falsas y 8 físicas (Ding et al., 2026), gating por cabeza en la atención (Qiu et al., 2025) y attention sinks aprendidos en cada cabeza (OpenAI, 2026; LLM-Core Xiaomi, 2026). El patrón de atención es SWA:SWA:GQA con ventana deslizante de 128 tokens, forzando la última capa a GQA. Emplea embeddings posicionales HoPE tanto en capas SWA como GQA (Chen et al., 2024) e hiperconexiones de identidad. El entrenamiento se realizó nativamente en BF16, con optimizador Muon a LR 0.02 para matrices (el texto de la model card se corta en este punto).
+El modelo es un transformer decoder-only con SwiGLU en las MLP y un esquema de atención híbrido SWA:GQA: capas con ventana deslizante de 128 tokens alternadas con capas de atención global agrupada, forzando la última capa a GQA. Incorpora Virtual Head Attention (16 cabezas de consulta virtuales sobre 8 físicas), gating por cabeza (en lugar de por elemento, para ahorrar parámetros), sumideros de atención aprendidos en cada cabeza, embeddings posicionales HoPE aplicados tanto a capas SWA como GQA, e hiperconexiones de identidad. El entrenamiento se realizó nativamente en BF16 (se descartó FP8 por sobrecarga de rendimiento) y el 60% del presupuesto de tokens se dedicó a preentrenamiento a nivel de parche.
 
-El preentrenamiento consumió aproximadamente 36.000 millones de tokens, de los cuales el 60% se entrenó con patch-level pretraining (Shao et al., 2025; Peng et al., 2026). La mezcla de datos incluye HuggingFaceTB/dclm-edu, common-pile/libretexts_filtered, common-pile/youtube_filtered, OpenBMB/UltraData-Math, gvlassis/ClimbMix, IFM/TxT360-v2 y glossia/picl-text. El autor afirma que no se introdujo datos sintéticos generados por LLM, salvo posible contaminación de las fuentes originales. No se menciona RLHF ni DPO; es un modelo base.
+La mezcla de datos comprende dclm-edu, libretexts_filtered, youtube_filtered, UltraData-Math, ClimbMix, TxT360-v2 y picl-text, totalizando unos 36.000 millones de tokens. El autor afirma que, hasta donde sabe, no se introdujeron datos sintéticos generados por LLM en el corpus final, salvo posible contaminación de las fuentes. Se empleó el optimizador Muon con LR 0.02 para matrices (con Hyperball), aunque la model card queda truncada en ese punto y no detalla el esquema completo de optimización ni si hubo fases de RLHF o DPO (no disponible).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés (idiomas no confirmados oficialmente).
-- Razonamiento básico y respuesta a preguntas de sentido común, evaluado en ARC, HellaSwag y PIQA.
-- Aritmética elemental, evaluado con Arithmark 3.0 (39,70%).
-- Capacidad de aprendizaje en contexto potenciada por el dataset picl-text.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
-- Capacidades multilingües: no disponibles.
+- Generación de texto autoregresiva en modo base (no instruido).
+- Razonamiento elemental y respuesta a preguntas de sentido común (ARC, HellaSwag, PIQA).
+- Aritmética básica y problemas matemáticos simples (evaluado con Arithmark 3.0).
+- Aprendizaje en contexto (in-context learning) potenciado por datos de elicitación (picl-text).
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; el contexto de 2048 tokens limita cadenas largas.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación académica en arquitecturas eficientes: el modelo incorpora técnicas recientes (Virtual Head Attention, attention sinks, HoPE, patch-level training) y sirve como banco de pruebas para reproducir o comparar estas innovaciones con un presupuesto de cómputo reducido.
-- Fine-tuning para tareas de clasificación o generación específicas: con 343M parámetros y pesos safetensors, se puede ajustar en una única GPU consumer para dominios concretos como análisis de sentimiento o resumen de textos cortos.
-- Despliegue en entornos con recursos limitados: su tamaño permite inferencia en CPU o GPU de gama baja, adecuado para prototipos locales o dispositivos edge.
-- Evaluación de técnicas de entrenamiento con pocos tokens: útil para estudiar la eficiencia de patch-level pretraining y mezclas de datos curadas frente a modelos entrenados con billones de tokens.
-- Generación de texto creativo o completado en inglés: puede emplearse en aplicaciones de escritura asistida con contexto de hasta 2048 tokens, aunque la calidad será inferior a modelos modernos del mismo tamaño.
-- Investigación sobre sesgos y alineación en modelos pequeños: al ser un modelo base sin RLHF, sirve para analizar sesgos crudos provenientes de los datos web filtrados.
-- Docencia y formación: ejemplo práctico de pipeline completo de preentrenamiento con datasets públicos y arquitectura documentada.
+- Investigación en recetas de preentrenamiento de bajo coste: sirve como referencia reproducible para estudiar el efecto de patch-level training, HoPE y atención híbrida SWA:GQA con solo 36B tokens, un presupuesto accesible para laboratorios pequeños.
+- Clasificación y etiquetado de texto ligero: al ser un modelo base de 343M, puede ajustarse con LoRA para tareas de clasificación (sentimiento, tópicos) en entornos con GPU de gama baja, con latencia muy reducida.
+- Generación de texto asistida en dispositivos edge: su tamaño permite ejecución en CPU o GPUs integradas para autocompletado, resúmenes cortos o generación de plantillas donde no se requiere un modelo grande.
+- Evaluación comparativa de modelos pequeños: útil como baseline abierto en benchmarks de razonamiento (ARC, HellaSwag, PIQA) para contrastar con SmolLM, Qwen3-0.6B o LFM2.5.
+- Prototipado educativo: permite a estudiantes experimentar con arquitecturas de atención modernas (sumideros, gating, ventanas deslizantes) en hardware asequible y con pesos abiertos.
+- Filtrado y puntuación de datos (data curation): puede ajustarse para puntuar la calidad de documentos web o matemáticos, aprovechando su entrenamiento en dclm-edu y UltraData-Math.
+- Generación de problemas matemáticos elementales: con ajuste fino, puede emplearse para crear ejercicios aritméticos o de razonamiento numérico simple, dados sus resultados en Arithmark 3.0.
 
 ## Benchmarks y rendimiento
 
@@ -54,80 +54,79 @@ Resultados publicados por el autor (0-shot, sin filtro):
 
 | Tarea | Métrica | Valor | Stderr |
 |---|---|---|---|
-| ARC-Challenge | acc | 0,2765 | ±0,0131 |
-| ARC-Challenge | acc_norm | 0,3183 | ±0,0136 |
-| ARC-Easy | acc | 0,6473 | ±0,0098 |
-| ARC-Easy | acc_norm | 0,5875 | ±0,0101 |
-| HellaSwag | acc | 0,3844 | ±0,0049 |
-| HellaSwag | acc_norm | 0,4924 | ±0,0050 |
-| PIQA | acc | 0,7095 | ±0,0106 |
-| PIQA | acc_norm | 0,7155 | ±0,0105 |
+| ARC-Challenge | acc | 0.2765 | ±0.0131 |
+| ARC-Challenge | acc_norm | 0.3183 | ±0.0136 |
+| ARC-Easy | acc | 0.6473 | ±0.0098 |
+| ARC-Easy | acc_norm | 0.5875 | ±0.0101 |
+| HellaSwag | acc | 0.3844 | ±0.0049 |
+| HellaSwag | acc_norm | 0.4924 | ±0.0050 |
+| PIQA | acc | 0.7095 | ±0.0106 |
+| PIQA | acc_norm | 0.7155 | ±0.0105 |
 
-Comparativa con modelos clásicos de ~350M (según model card):
+Comparativa con modelos clásicos de ~350M:
 
-| Métrica | Rambley-V3-350M | Rambley-V2.1-350M | GPT-2 Medium | OPT-350M | Pythia-410M | GPT-3 Medium (reportado) |
+| Métrica | Rambley-V3-350M | Rambley-V2.1-350M | GPT-2 Medium | OPT-350m | Pythia 410M | GPT-3 Medium (cerrado) |
 |---|---|---|---|---|---|---|
-| HellaSwag | 49,24 | 37,49 | 39,38 | 36,82 | 40,63 | 43,6 |
-| ARC-E | 58,75 | 49,71 | 43,60 | 40,19 | 45,92 | 46,5 |
-| ARC-C | 31,83 | 28,50 | 25,00 | 23,72 | 24,49 | 29,5 |
-| PIQA | 71,55 | 65,89 | 66,38 | 64,36 | 67,30 | 70,2 |
-| Arithmark 3.0 | 39,70% | 36,10% | 33,80% | 38,30% | 36,90% | N/A |
+| HellaSwag | 49.24 | 37.49 | 39.38 | 36.82 | 40.63 | 43.6 |
+| ARC-E | 58.75 | 49.71 | 43.60 | 40.19 | 45.92 | 46.5 |
+| ARC-C | 31.83 | 28.50 | 25.00 | 23.72 | 24.49 | 29.5 |
+| PIQA | 71.55 | 65.89 | 66.38 | 64.36 | 67.30 | 70.2 |
+| Arithmark 3.0 | 39.70% | 36.10% | 33.80% | 38.30% | 36.90% | N/A |
 | Tokens de entrenamiento | ~36B | ~16B | Desconocido (~20B) | 180B | ~300B | ~300B |
 
-Comparativa con modelos modernos de ~350M (según model card):
+Comparativa con modelos modernos de ~350M:
 
 | Métrica | Rambley-V3-350M | SmolLM-360M | SmolLM2-360M | Qwen3-0.6B-Base | LFM2.5-230M-Base | LFM2.5-350M-Base |
 |---|---|---|---|---|---|---|
-| HellaSwag | 49,24 | 53,44 | 56,33 | 53,68 | 39,29 | 45,16 |
-| ARC-E | 58,75 | 63,64 | 68,27 | 58,08 | 59,72 | 68,86 |
-| ARC-C | 31,83 | 36,26 | 38,23 | 38,74 | 34,98 | 41,13 |
-| PIQA | 71,55 | 71,38 | 71,60 | 69,80 | 63,38 | 67,63 |
-| Tokens de entrenamiento | ~36B | 600B | 4T | 36T | 28T | 28T |
+| HellaSwag | 49.24 | 53.44 | 56.33 | 53.68 | 39.29 | 45.16 |
+| ARC-E | 58.75 | 63.64 | 68.27 | 58.08 | 59.72 | 68.86 |
+| ARC-C | 31.83 | 36.26 | 38.23 | 38.74 | 34.98 | 41.13 |
+| PIQA | 71.55 | 71.38 | 71.60 | 69.80 | 63.38 | 67.63 |
+| Tokens de entrenamiento | ~36B | ~600B | 4T | 36T | 28T | 28T |
 
-Comparativa con modelos modernos de ~150M (según model card):
+Comparativa con modelos de ~150M:
 
 | Métrica | Rambley-V3-350M | Boris-2 | KLM-1.6 | GPT-X3-150M |
 |---|---|---|---|---|
-| HellaSwag | 49,24 | 50,26 | 45,28 | 46,16 |
-| ARC-E | 58,75 | 59,81 | 61,07 | 59,64 |
-| ARC-C | 31,83 | 32,00 | 33,53 | 31,31 |
-| PIQA | 71,55 | 72,91 | 70,18 | 71,33 |
-| Arithmark 3.0 | 39,70% | 45,10% | 55,90% | 50,90% |
-| Parámetros | ~350M | 144M | 99M | 149,4M |
-| Tokens de entrenamiento | ~36B | ~200B | ~308B | ~187,5B |
+| HellaSwag | 49.24 | 50.26 | 45.28 | 46.16 |
+| ARC-E | 58.75 | 59.81 | 61.07 | 59.64 |
+| ARC-C | 31.83 | 32.00 | 33.53 | 31.31 |
+| PIQA | 71.55 | 72.91 | 70.18 | 71.33 |
+| Arithmark 3.0 | 39.70% | 45.10% | 55.90% | 50.90% |
+| Parámetros | ~350M | 144M | 99M | 149.4M |
+| Tokens de entrenamiento | ~36B | ~200B | ~308B | ~187.5B |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: ~0,7 GB (343M parámetros × 2 bytes) más overhead de activaciones y KV cache; en la práctica, menos de 2 GB para contexto completo de 2048 tokens.
-- VRAM estimada en cuantización de 8 bits: ~0,35 GB; en 4 bits: ~0,2 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100, H100 son más que suficientes.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU dedicada moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: no se especifican en la model card. Al ser safetensors con custom_code, requiere cargar con `trust_remote_code=True` en transformers. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI; la conversión a GGUF no está documentada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en BF16, ~0,7 GB de pesos más KV cache y activaciones; en FP32, ~1,4 GB. Con cuantización a 8 bits o 4 bits (si se generan GGUF, no disponibles oficialmente) cabría en menos de 0,5 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; RTX 3060, RTX 4060, RTX 4090, así como A100/H100 para lotes grandes. También es viable en CPU.
+- Cabe holgadamente en GPU consumer: sí, en cualquier GPU con 2 GB o más de VRAM; incluso en iGPU y CPU con llama.cpp si se convierte a GGUF.
+- Opciones de despliegue: vLLM y TGI requerirían soporte de la arquitectura custom (no confirmado); llama.cpp/Ollama necesitarían conversión a GGUF (no disponible en el repo); PyTorch con `trust_remote_code=True` es la vía directa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por tamaño, se espera throughput muy alto en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | HellaSwag | ARC-C | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Rambley-V3-350M | 343M | 2048 | 49,24 | 31,83 | CC-BY-SA-4.0 | Hugging Face |
-| SmolLM2-360M | 360M | 2048 (típico) | 56,33 | 38,23 | Apache-2.0 (según modelo) | Hugging Face |
-| Qwen3-0.6B-Base | 0,6B | 32K (típico) | 53,68 | 38,74 | Apache-2.0 | Hugging Face |
-| Pythia-410M | 410M | 2048 | 40,63 | 24,49 | Apache-2.0 | Hugging Face |
+| Rambley-V3-350M | ~343M | 2048 | 49.24 | 31.83 | CC-BY-SA-4.0 | Hugging Face |
+| SmolLM2-360M | 360M | 8192 (típico) | 56.33 | 38.23 | Apache-2.0 | Hugging Face |
+| Qwen3-0.6B-Base | 600M | 32768 (típico) | 53.68 | 38.74 | Apache-2.0 | Hugging Face |
+| LFM2.5-350M-Base | 350M | No disponible | 45.16 | 41.13 | No disponible | Hugging Face |
 
-Rambley-V3-350M supera a Pythia-410M y a los clásicos GPT-2 Medium y OPT-350M con menos tokens de entrenamiento, pero queda por debajo de SmolLM2-360M y Qwen3-0.6B-Base en tareas de sentido común y razonamiento, a pesar de que estos últimos emplean muchos más tokens. Su ventaja principal es la licencia CC-BY-SA-4.0 (permite uso comercial con atribución y compartir igual) y su bajo coste de entrenamiento.
+Rambley-V3-350M destaca por su bajo coste de entrenamiento (~36B tokens) frente a los cientos de miles de millones o billones de SmolLM2 y Qwen3, pero queda por debajo de estos en HellaSwag y ARC-C. Su licencia CC-BY-SA-4.0 es más restrictiva que Apache-2.0 para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones (no RLHF/DPO): no sigue instrucciones de forma fiable ni está alineado para diálogo.
-- Riesgo elevado de alucinación y generación de texto incoherente en tareas complejas, propio de modelos de 350M.
-- Contexto nativo limitado a 2048 tokens; no se documenta extrapolación.
-- Idiomas soportados no confirmados; probablemente entrenado principalmente en inglés por la composición de los datasets.
-- Sesgos inherentes a los datos web filtrados (dclm-edu, libretexts, youtube) y matemáticos; no se documenta mitigación.
-- Licencia CC-BY-SA-4.0: permite uso comercial pero exige atribución y que las obras derivadas se compartan bajo la misma licencia (copyleft).
-- Requiere `trust_remote_code=True` por el uso de custom_code, lo que implica ejecutar código del autor.
-- Sin datos de benchmarks en tareas generativas (MMLU, GSM8K, HumanEval) ni evaluaciones de seguridad.
-- El repositorio tiene 0 descargas y solo 2 likes en el momento de la consulta; madurez y soporte comunitario muy limitados.
-- El texto de la model card está truncado en la sección de optimizadores, por lo que detalles finales del entrenamiento no están disponibles.
+- Es un modelo base no instruido: no sigue instrucciones de forma fiable sin ajuste fino o prompting few-shot.
+- Contexto nativo de solo 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Riesgo elevado de alucinación y de generar texto incoherente en tareas complejas, dado su tamaño y presupuesto de entrenamiento.
+- Idiomas soportados no declarados; probablemente esté sesgado hacia el inglés por la composición del corpus (dclm-edu, libretexts, youtube).
+- Sesgos heredados de los datos web filtrados; no se documentan evaluaciones de sesgo ni de seguridad.
+- Licencia CC-BY-SA-4.0: permite uso comercial pero obliga a compartir bajo la misma licencia las obras derivadas y a atribuir; puede ser incompatible con productos propietarios.
+- Arquitectura con `custom_code`: requiere `trust_remote_code=True`, lo que implica ejecutar código del autor y complica la integración con frameworks estándar (vLLM, TGI) sin adaptaciones.
+- No hay pesos GGUF ni cuantizaciones oficiales publicadas, lo que limita el despliegue inmediato en llama.cpp/Ollama.
+- La model card está truncada en la sección de optimizadores; faltan detalles de la receta completa de entrenamiento.
+- El autor advierte de posible contaminación de las fuentes de datos, aunque afirma no haber usado datos sintéticos generados por LLM.
 
 ## Enlaces
 

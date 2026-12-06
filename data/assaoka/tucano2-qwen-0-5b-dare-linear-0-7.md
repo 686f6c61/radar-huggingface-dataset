@@ -2,111 +2,109 @@
 
 ## Resumen
 
-Tucano2-qwen-0.5B-DARE-Linear-0.7 es un modelo de lenguaje pequeno (SLM) en portugues de Brasil obtenido mediante fusion de modelos (model merging) con la tecnica DARE-Linear y una densidad de poda de 0.7. Lo desarrolla el autor independiente Assaoka como parte del articulo "United Experts: Efficient Multi-Task Sentiment Analysis in Portuguese via Model Merging", presentado en ENIAC 2026. El modelo parte de Qwen3-0.5B y combina cinco especialistas de dominio entrenados por el mismo autor sobre tareas de analisis de sentimiento y clasificacion de emociones en portugues.
+Tucano2-qwen-0.5B-DARE-Linear-0.7 es un modelo de lenguaje fusionado (merged model) desarrollado por Assaoka, construido a partir de cinco especialistas de dominio derivados de la familia Tucano2 sobre la base de Qwen3-0.5B. El modelo está diseñado específicamente para tareas de análisis de sentimiento y clasificación de emociones en portugués de Brasil (PT-BR), y forma parte del trabajo de investigación presentado en el congreso ENIAC 2026 bajo el título "United Experts: Efficient Multi-Task Sentiment Analysis in Portuguese via Model Merging".
 
-El objetivo es cubrir multiples tareas de clasificacion afectiva (sentimiento financiero, emociones en redes sociales, resenas de libros, categorias emocionales BRIGHTER y GoEmotions PT-BR) con un unico conjunto de pesos de aproximadamente 491 millones de parametros, evitando mantener cinco modelos separados. La fusion DARE-Linear interpola los pesos de los especialistas tras podar el 70% de los deltas de tarea, lo que reduce interferencias entre dominios.
+La relevancia técnica del modelo radica en su método de construcción: no se trata de un entrenamiento convencional, sino de una fusión de pesos mediante la técnica DARE-Linear con densidad 0,7, aplicada sobre cinco modelos especializados (FinBERT, ReLiSA, Brighter, Phrasebank y GoEmotions). Con 490.799.104 parámetros totales y un tamaño de repositorio de 3,9 GB, el modelo busca demostrar que es posible consolidar múltiples capacidades de clasificación afectiva en un único modelo compacto sin sacrificar el rendimiento en cada tarea individual.
 
-Es relevante porque demuestra que la fusion de SLMs puede ofrecer cobertura multi-tarea con un coste de inferencia minimo, sin necesidad de un LLM grande. La evaluacion se realizo con decodificacion guiada mediante vLLM y Pydantic, lo que indica un diseno orientado a produccion con salidas estructuradas. La licencia Apache 2.0 y el tamano reducido lo hacen apto para despliegues en CPU o GPU de consumo.
+El modelo se distribuye bajo licencia Apache 2.0, emplea la librería transformers y está etiquetado para text-generation, aunque su evaluación se centra en tareas de clasificación. Es un ejemplo de "small language model" (SLM) orientado a producción en entornos con recursos limitados, y su interés actual reside en la reproducibilidad del pipeline de merging y en los resultados comparativos frente a baselines zero-shot y modelos entrenados conjuntamente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (derivada de Qwen3-0.5B) |
-| Parametros totales | 490.799.104 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF no declaradas) |
-| Idiomas soportados | Portugues (PT-BR) |
+| Parámetros totales | 490.799.104 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Portugués (PT-BR) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusion de cinco especialistas derivados de Qwen3-0.5B, cada uno ajustado por separado sobre un dataset de sentimiento o emociones en portugues: FinBERT-PT-BR (noticias financieras), ReLiSA (resenas de libros), Brighter (6 emociones multi-etiqueta), Phrasebank (frases financieras traducidas) y GoEmotions PT-BR (28 emociones, con un 50% de split de entrenamiento aleatorio). La fusion se realizo con mergekit aplicando DARE-Linear con densidad 0.7 y pesos iguales de 0.20 para cada especialista, lo que implica podar el 70% de los deltas de cada tarea antes de promediar, reduciendo el ruido y la interferencia entre dominios.
+El modelo es el resultado de una fusión de pesos, no de un entrenamiento desde cero. Se parte de cinco especialistas, cada uno de ellos un ajuste fino de Tucano2-qwen-0.5B sobre un corpus concreto: FinBERT (noticias financieras), ReLiSA (reseñas de libros), Brighter (seis emociones multi-etiqueta), Phrasebank (frases financieras) y GoEmotions (28 emociones, con un 50 % de split de entrenamiento aleatorio). Sobre estos cinco modelos se aplica la técnica DARE-Linear con densidad 0,7, que poda los deltas de pesos menos relevantes antes de la fusión y reescala los restantes, asignando pesos iguales de 0,20 a cada especialista mediante mergekit.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset agregado ni si hubo fases de RLHF o DPO. Tampoco se especifica la longitud de contexto nativa del modelo base. La innovacion principal es metodologica: la ablacion de densidad de poda (DARE-Linear) sobre SLMs multilingues para clasificacion multi-tarea, con evaluacion mediante decodificacion guiada (vLLM + Pydantic) para forzar salidas estructuradas conformes a un esquema.
+La innovación principal es metodológica: el experimento forma parte de una ablación de densidad de poda, y el modelo resultante se evalúa con decodificación guiada (Guided Decoding) implementada con vLLM y Pydantic, lo que permite forzar la salida a las etiquetas válidas de cada tarea de clasificación. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento de los especialistas, la composición exacta de los datasets más allá de su nombre, ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en portugues de Brasil con foco en tareas de clasificacion afectiva.
-- Clasificacion de sentimiento (positivo, negativo, neutro) en dominios financiero y de resenas.
-- Clasificacion de emociones multi-etiqueta (BRIGHTER: 6 categorias; GoEmotions PT-BR: 28 categorias).
-- Salidas estructuradas mediante decodificacion guiada con Pydantic y vLLM.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta orientado a clasificacion, no a razonamiento agentico.
-- Capacidades multilingues: limitadas al portugues (PT-BR); no se declaran otros idiomas.
-- Capacidades especiales: no se declaran modos de pensamiento, vision ni audio.
+- Generación de texto en portugués de Brasil, heredada de la base Qwen3-0.5B y de los especialistas.
+- Clasificación de sentimiento (positivo, negativo, neutro) en dominios financiero y de reseñas.
+- Clasificación de emociones multi-etiqueta (BRIGHTER con 6 emociones; GoEmotions con 28 emociones).
+- Análisis de sentimiento en textos financieros (Sentiments-FinBERT-PT-BR y Financial Phrasebank PT-BR).
+- Soporte de decodificación guiada para restringir la salida a un conjunto cerrado de etiquetas.
+- Capacidad conversacional declarada en las etiquetas del modelo (conversational).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Analisis de sentimiento en noticias financieras: el modelo puede clasificar titulares y comunicados en portugues como positivos, negativos o neutros, aprovechando el especialista FinBERT-PT-BR fusionado; es adecuado para monitorizacion de mercados en tiempo casi real por su bajo coste computacional.
-- Moderacion de comunidades y redes sociales: clasificacion de emociones en comentarios (alegria, tristeza, ira, etc.) con el especialista GoEmotions PT-BR, util para priorizar revision humana en foros y plataformas en portugues.
-- Analisis de resenas de productos o libros: el especialista ReLiSA permite extraer polaridad de resenas literarias y de comercio electronico, integrable en pipelines de analitica de opinion.
-- Enrutamiento de tickets de atencion al cliente: clasificar el sentimiento y la emocion de un mensaje entrante para dirigirlo al equipo adecuado o activar respuestas automatizadas, con salidas estructuradas via decodificacion guiada.
-- Investigacion academica en PLN en portugues: sirve como baseline reproducible de fusion de modelos para comparar con ajuste fino multi-tarea conjunto, con pesos y configuracion de merge publicados.
-- Despliegue en entornos con recursos limitados: al tener menos de 500M de parametros, puede ejecutarse en CPU o en GPU de consumo para tareas de clasificacion por lotes, sin depender de infraestructura de centro de datos.
-- Analisis de encuestas y feedback abierto: clasificacion masiva de respuestas de texto libre en portugues para agregar sentimiento y emociones en estudios de mercado o de experiencia de empleado.
+- Análisis de sentimiento en noticias financieras: el modelo puede clasificar titulares y cuerpos de noticia en positivo, negativo o neutro, aprovechando el especialista FinBERT y los resultados de 75,05 % de Macro F1 en Sentiments-FinBERT-PT-BR para monitorizar el tono de medios económicos en tiempo real.
+- Clasificación de emociones en redes sociales: con el especialista GoEmotions, permite etiquetar comentarios en 28 categorías emocionales, útil para moderación de comunidades y estudios de opinión a escala.
+- Análisis de reseñas de productos y libros: el especialista ReLiSA permite procesar reseñas largas y determinar su polaridad, integrándose en pipelines de reputación online o sistemas de recomendación.
+- Monitorización de satisfacción en atención al cliente: clasificación de transcripciones de chats y correos en portugués para detectar emociones negativas y priorizar escalados, con un modelo de 0,5 B que cabe en infraestructura modesta.
+- Investigación académica en procesamiento de lenguaje afectivo: el modelo sirve como referencia reproducible para estudiar técnicas de model merging (DARE-Linear) y comparar frente a baselines zero-shot y entrenamiento multi-tarea conjunto.
+- Clasificación de frases financieras para compliance: análisis de comunicaciones internas o informes en PT-BR para detectar tono negativo o riesgo reputacional, usando decodificación guiada para garantizar etiquetas válidas.
+- Despliegue en entornos con recursos limitados: al tratarse de un SLM de 0,5 B, puede ejecutarse en CPU o GPU de gama baja para tareas de clasificación por lotes, reduciendo costes frente a modelos de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index de la model card, no verificados de forma independiente), metrica Macro F1:
+Resultados declarados por el autor (no verificados) en el model-index, evaluados con decodificación guiada mediante vLLM y Pydantic. La tabla compara el modelo fusionado con el baseline zero-shot (Polygl0t/Tucano2-qwen-0.5B-Instruct) y el baseline Joint (entrenamiento multi-tarea conjunto); los datos completos de Joint solo están disponibles parcialmente en la información proporcionada.
 
-| Dataset / tarea | Metrica | Tucano2-qwen-0.5B-DARE-Linear-0.7 |
-|---|---|---|
-| ReLi-SA (sentimiento, resenas) | Macro F1 | 46.42 |
-| BRIGHTER ptbr (emociones, 6 categorias) | Macro F1 | 38.99 |
-| Sentiments-FinBERT-PT-BR (sentimiento financiero) | Macro F1 | 75.05 |
-| Financial Phrasebank PT-BR (sentimiento financiero) | Macro F1 | 73.56 |
-| GoEmotions PT-BR (emociones, 28 categorias) | Macro F1 | 14.62 |
-
-La model card menciona comparaciones frente a un baseline zero-shot (Polygl0t/Tucano2-qwen-0.5B-Instruct) y un baseline de ajuste fino multi-tarea conjunto (Joint), pero en la informacion disponible solo se incluye parcialmente la fila de ReLi-SA del baseline zero-shot (Macro F1 30.66, Micro F1 37.07, Accuracy 37.0), por lo que no se presenta la comparativa completa.
+| Dataset / tarea | Métrica | Modelo | Baseline zero-shot | Joint |
+|---|---|---|---|---|
+| ReLi-SA (sentimiento) | Macro F1 | 46,42 % | 30,66 % | 59,51 % |
+| ReLi-SA (sentimiento) | Micro F1 | 69,01 % | 37,07 % | 74,51 % |
+| ReLi-SA (sentimiento) | Accuracy | 69,01 % | 37,07 % | 74,51 % |
+| ReLi-SA (sentimiento) | Hamming Loss | 0,3099 | 0,6293 | No disponible |
+| BRIGHTER ptbr (emoción) | Macro F1 | 38,99 % | No disponible | No disponible |
+| Sentiments-FinBERT-PT-BR (sentimiento) | Macro F1 | 75,05 % | No disponible | No disponible |
+| Financial Phrasebank PT-BR (sentimiento) | Macro F1 | 73,56 % | No disponible | No disponible |
+| GoEmotions PT-BR (emoción) | Macro F1 | 14,62 % | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 1 GB para los 490.799.104 parametros (unos 0.98 GB solo en pesos, mas overhead de activaciones y cache KV).
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0.5 GB; en 4 bits: en torno a 0.25-0.3 GB (estimaciones teoricas a partir del numero de parametros; no se publican cuantizaciones oficiales).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son sobradas para el modelo, que queda limitado por latencia mas que por memoria.
-- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 3050 y superiores) y puede ejecutarse en CPU para lotes pequenos.
-- Opciones de despliegue: transformers (libreria declarada), vLLM (usado por el autor para la evaluacion con decodificacion guiada), text-generation-inference (tag presente) y endpoints compatibles. Soporte de llama.cpp/Ollama no declarado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en precisión completa (fp32) el modelo de 0,49 B requiere aproximadamente 2 GB; en fp16 unos 1 GB; en cuantización de 8 bits unos 0,5 GB y en 4 bits aproximadamente 0,3 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con holgura. Para despliegues por lotes a gran escala se recomienda A100 o H100, aunque el tamaño del modelo no las hace imprescindibles.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia por lotes.
+- Opciones de despliegue: transformers (librería declarada), vLLM (usado por el autor para la evaluación con decodificación guiada), text-generation-inference (etiqueta endpoints_compatible). No se documenta soporte explícito de llama.cpp u Ollama, aunque la conversión a GGUF sería viable por el tamaño.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Macro F1 ReLi-SA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tucano2-qwen-0.5B-DARE-Linear-0.7 | 490.799.104 | no disponible | Fusion DARE-Linear de 5 especialistas PT-BR | Apache 2.0 | Hugging Face |
-| Polygl0t/Tucano2-qwen-0.5B-Instruct (baseline zero-shot) | ~0.5B (Qwen3-0.5B) | no disponible | Instruccion general en portugues | no disponible en la informacion | Hugging Face |
-| Assaoka/Tucano2-qwen-0.5B-FinBERT (especialista padre) | ~0.5B | no disponible | Sentimiento financiero PT-BR | Apache 2.0 | Hugging Face |
-| Assaoka/Tucano2-qwen-0.5B-GoEmotions (especialista padre) | ~0.5B | no disponible | Emociones PT-BR (28 categorias) | Apache 2.0 | Hugging Face |
+| Tucano2-qwen-0.5B-DARE-Linear-0.7 | 490,8 M | No disponible | 46,42 % | Apache 2.0 | Hugging Face |
+| Polygl0t/Tucano2-qwen-0.5B-Instruct (baseline zero-shot) | ~0,5 B | No disponible | 30,66 % | No disponible | Hugging Face |
+| Baseline Joint (entrenamiento multi-tarea) | ~0,5 B | No disponible | 59,51 % | No disponible | No disponible como modelo público |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, salvo el valor parcial del baseline zero-shot en ReLi-SA (Macro F1 30.66), inferior al 46.42 del modelo fusionado en esa tarea.
+La comparativa se limita a los baselines reportados por el propio autor. El modelo fusionado supera al baseline zero-shot en todas las métricas de ReLi-SA, pero queda por debajo del baseline Joint entrenado específicamente, lo que sugiere que la fusión de pesos no alcanza el rendimiento de un entrenamiento multi-tarea dedicado en esta tarea concreta.
 
 ## Limitaciones y advertencias
 
-- Resultados de benchmarks declarados por el autor y marcados como no verificados; no han pasado una evaluacion independiente.
-- Rendimiento muy desigual entre tareas: Macro F1 de 14.62 en GoEmotions PT-BR frente a 75.05 en Sentiments-FinBERT-PT-BR, lo que sugiere que la fusion no preserva igual de bien todas las capacidades de los especialistas.
-- El modelo esta especializado en clasificacion de sentimiento y emociones; no es un modelo de proposito general ni un asistente conversacional robusto, pese al tag "conversational".
-- Idioma limitado al portugues de Brasil; no se declara soporte de otros idiomas, incluido el castellano.
-- Riesgo de alucinacion y de salidas no conformes si no se usa decodificacion guiada con un esquema Pydantic; el autor evalua con ese mecanismo, por lo que el comportamiento sin el puede degradarse.
-- Sesgos potenciales derivados de los datasets de origen (resenas de libros, noticias financieras, redes sociales), con posible desequilibrio de dominios y de registro linguistico.
-- Longitud de contexto no documentada; no se recomienda su uso en tareas que requieran ventanas largas sin verificacion previa.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (por ejemplo, Financial Phrasebank procede de Kaggle) antes de un despliegue comercial.
-- Politica de retencion: el autor garantiza el alojamiento publico durante al menos un ano tras la finalizacion de la tesis (diciembre de 2026), sin compromiso de permanencia a largo plazo.
+- El modelo está especializado exclusivamente en portugués de Brasil; su rendimiento en otros idiomas o variantes del portugués no está documentado.
+- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en el model-index).
+- El rendimiento en GoEmotions PT-BR es bajo (14,62 % de Macro F1), lo que indica una capacidad limitada para la clasificación fina de 28 emociones.
+- El modelo se presenta como text-generation, pero su evaluación se centra en clasificación; su calidad como generador de texto libre no está documentada.
+- No se dispone de información sobre la longitud de contexto soportada, lo que limita la planificación de despliegues con entradas largas.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente si se usa fuera de las tareas de clasificación para las que fue evaluado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no cubiertos por los datasets de entrenamiento.
+- La retención del modelo está garantizada durante al menos un año tras la finalización de la tesis (diciembre de 2026), según declara el autor.
+- No se documentan sesgos específicos, pero los datasets financieros y de redes sociales pueden introducir sesgos de dominio y de anotación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-DARE-Linear-0.7
-- Articulo ENIAC 2026 (SBC OpenLib): https://sol.sbc.org.br/index.php/eniac/article/view/47030
-- DOI del articulo: https://doi.org/10.5753/eniac.2026.31064
-- Coleccion de Hugging Face "United Experts": https://huggingface.co/collections/Assaoka/united-experts-merging-slms-for-multi-task-sentiment-analys-6a2007d3f6756e7f369c899f
-- Especialista FinBERT: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-FinBERT
-- Especialista ReLiSA: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-ReLiSA
-- Especialista Brighter: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-Brighter
-- Especialista Phrasebank: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-Phrasebank
-- Especialista GoEmotions: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-GoEmotions
+- Paper ENIAC 2026 (SBC OpenLib): https://sol.sbc.org.br/index.php/eniac/article/view/47030
+- DOI del paper: https://doi.org/10.5753/eniac.2026.31064
+- Colección de Hugging Face: https://huggingface.co/collections/Assaoka/united-experts-merging-slms-for-multi-task-sentiment-analys-6a2007d3f6756e7f369c899f
+- Modelo base FinBERT: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-FinBERT
+- Modelo base ReLiSA: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-ReLiSA
+- Modelo base Brighter: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-Brighter
+- Modelo base Phrasebank: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-Phrasebank
+- Modelo base GoEmotions: https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-GoEmotions
 - Dataset ReLi-SA: https://github.com/ruanchaves/reli
-- Dataset BRIGHTER (ptbr): https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories
+- Dataset BRIGHTER: https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-categories
 - Dataset Sentiments-FinBERT-PT-BR: https://huggingface.co/datasets/lucas-leme/Sentiments-FinBERT-PT-BR
-- Dataset Financial Phrasebank PT-BR: https://www.kaggle.com/datasets/mateuspicanco/financial-phrase-bank-portuguese-translation
 - Dataset GoEmotions PT-BR: https://huggingface.co/datasets/antoniomenezes/go_emotions_ptbr
+- Dataset Financial Phrasebank PT-BR: https://www.kaggle.com/datasets/mateuspicanco/financial-phrase-bank-portuguese-translation

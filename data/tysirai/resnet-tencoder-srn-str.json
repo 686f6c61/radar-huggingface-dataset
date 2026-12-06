@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/ResNet-TEncoder-SRN-STR",
   "created_at": "2026-12-02T22:24:50.000Z",
-  "updated_at": "2026-12-05T09:20:26.000Z",
+  "updated_at": "2026-12-05T18:27:11.000Z",
   "license": "unknown",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 57301994,
   "parameters_human": "57.3M",

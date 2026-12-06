@@ -2,95 +2,103 @@
 
 ## Resumen
 
-lokal-n1-18B-A3B es un modelo de lenguaje multimodal (texto e imagen) de tipo mezcla de expertos (MoE) publicado por el desarrollador independiente assetsart. Se construye como un *finetune* destilado del modelo Thinking Machines/Inkling-2-Mini (Apache 2.0) y está orientado específicamente a tool calling, generación de código, trabajo web y flujos de agentes. Su propuesta central es la eficiencia: reduce el modelo original de 19,5 GB a 6,5 GB mediante poda de expertos y cuantización agresiva, manteniendo un contexto declarado de hasta 1M de tokens.
+lokal-n1-inkling-2-mini es una destilación cuantizada y compactada del modelo Inkling 2 Mini de Thinking Machines Lab, publicada por el usuario independiente assetsart bajo licencia Apache 2.0. El modelo original es un transformer de tipo mezcla de expertos (MoE) con 24 capas, de las cuales las 12 centrales se ejecutan tres veces por token (diseño en bucle), 128 expertos por capa y 8 activos por token, con una ventana de contexto de hasta 1 millón de tokens. La aportación de lokal-n1 es reducir el peso en disco de 19,5 GB a 6,5 GB manteniendo la totalidad de los 3.072 expertos, mediante cuantización agresiva y destilación sobre datos públicos de uso de herramientas, agentes y código.
 
-La arquitectura conserva el diseño de "bucle" del modelo base: 24 capas, de las cuales las 12 centrales se ejecutan tres veces por token, con 8 expertos activos por token. El autor declara 18,4B de parámetros totales y unos 2,6B activos por token, aunque el recuento real de safetensors en el repositorio es de 6.094.975.289 parámetros, una discrepancia que conviene tener en cuenta.
+El modelo está orientado a tareas de agentes: llamadas a herramientas (tool calling), generación de código en varios lenguajes (Rust, TypeScript, Python, HTML, CSS, JavaScript), desarrollo web (React + TypeScript + Tailwind, Three.js) y flujos multi-paso. Incorpora además tres "habilidades" aprendidas durante la destilación (karpathy-guidelines, vibe-arch y bun) que el modelo original recibía inyectadas en el contexto y que lokal-n1 ha internalizado en sus pesos. Según el autor, cabe en una única GPU NVIDIA con aproximadamente 8 GB de VRAM más el contexto, o en un Mac con Apple Silicon de 16 GB mediante MLX.
 
-Es relevante ahora porque ofrece un modelo capaz de razonar, llamar herramientas y generar código en un único archivo de 6,5 GB que cabe en una GPU de consumo alta o en un Mac de 16 GB de RAM unificada, con un servidor compatible con la API de OpenAI y soporte para vLLM mediante un fork específico.
+Es relevante ahora porque demuestra que es posible destilar y cuantizar un MoE de grano fino conservando todos los expertos (no solo los más usados) y obtener un artefacto de 6,5 GB desplegable en hardware de consumo, con decodificación especulativa compatible y un servidor compatible con la API de OpenAI. No obstante, conviene señalar una discrepancia importante: la model card afirma "26,1B de parámetros en las formas de Inkling 2 Mini" y "unos 2,6B usados por token", mientras que el recuento real de safetensors del repositorio es de 6.222.355.968 parámetros; el identificador del modelo ("18B-A3B") tampoco coincide con ninguna de las dos cifras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de capas (24 capas, las 12 centrales se ejecutan 3 veces por token) |
-| Parametros totales | 18,4B declarados por el autor; 6.094.975.289 según safetensors del repo |
-| Parametros activos | Aproximadamente 2,6B por token (8 expertos por token) |
-| Longitud de contexto | Hasta 1M de tokens (según model card) |
-| Tipos de cuantizacion | Pesos ya cuantizados: expertos en 3 o 2 bits, atención, tablas de tokens y codificador visual en 4 bits; tag 8-bit |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer MoE con bucle (24 capas, las 12 centrales repetidas 3 veces por token), 128 expertos por capa, 8 activos por token; codigo de modelo propio `lokal_n1` |
+| Parametros totales | 6.222.355.968 (recuento real de safetensors); la model card declara 26,1B "en las formas de Inkling 2 Mini" y el ID sugiere 18B: cifras contradictorias |
+| Parametros activos | Aproximadamente 2,6B por token segun la model card (no verificado de forma independiente) |
+| Longitud de contexto | Hasta 1.000.000 de tokens (heredado de Inkling 2 Mini) |
+| Tipos de cuantizacion | Formato propio: 24 expertos por capa a 3 bits, 104 expertos como matrices binarias de bajo rango (~1,75 bits por peso en las 12 capas en bucle, 1,0 bits en el resto); atencion, tablas de tokens y codificador de vision a 4 bits; KV cache configurable a 4 bits (`--kv-bits 4`) |
+| Idiomas soportados | Ingles (declarado); los datos de destilacion incluyen tambien tailandes (Wikipedia), pero no se declara soporte oficial |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; requiere código de modelo propio (`lokal_n1`), no es un checkpoint de Transformers; incluye ruta MLX para Apple Silicon |
+| Formato de pesos | safetensors (layout propio, no compatible con Transformers estandar ni con el codigo de Inkling 2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Inkling-2-Mini y mantiene su diseño de bucle: 24 capas en las que las 12 intermedias se aplican tres veces por token, con enrutamiento a 8 expertos por token. Incluye además un codificador visual (pipeline image-text-to-text) y tablas de tokens propias. El autor señala que los expertos, los anchos de bit y la disposición de archivos son propios, por lo que el modelo necesita su propio código de inferencia (`lokal_n1`) y no funciona con el código de Inkling 2.
+La arquitectura sigue el diseño "loop" de Inkling 2 Mini: 24 capas en total, de las cuales las 12 intermedias se ejecutan tres veces por token, lo que multiplica la profundidad efectiva sin aumentar el numero de parametros almacenados. Cada capa es un MoE con 128 expertos y 8 activos por token, lo que da un total de 3.072 expertos en el modelo. La cuantizacion es heterogenea: los 24 expertos mas utilizados de cada capa se guardan a 3 bits, mientras que los otros 104 se representan como matrices binarias de bajo rango al estilo LittleBit (W ≈ diag(h)·sign(U)·diag(l)·sign(V)ᵀ·diag(g)), con un coste medio de aproximadamente 1,75 bits por peso en las capas en bucle y 1,0 bits en el resto. Atencion, tablas de tokens y codificador de vision se almacenan a 4 bits. El resultado pasa de 19,5 GB a 6,5 GB.
 
-El proceso de construcción tiene tres fases: poda de expertos (se conservan 2.105 de 3.072, algunos reentrenados), cuantización (expertos en 3 o 2 bits, resto en 4 bits) y destilación. Durante la destilación el modelo aprende en cada posición la distribución del siguiente token del modelo original, sobre datos públicos de tool-use, agentes y código (Rust, TypeScript, Python, HTML, CSS, JavaScript), transcripciones multiagente generadas por el modelo original y datos de trabajo web (apps React + TypeScript + Tailwind, HTML/CSS, componentes Tailwind y escenas Three.js). Además, se incorporan tres "habilidades" que el modelo original tenía en contexto: karpathy-guidelines, vibe-arch y el uso de Bun para TypeScript; los archivos están en `skills/` para agentes que cargan habilidades.
+El entrenamiento consiste en una destilacion desde el modelo original: en cada posicion el modelo aprende la distribucion del siguiente token del profesor, sobre datos publicos de uso de herramientas, agentes y codigo (Rust, TypeScript, Python, HTML, CSS, JavaScript), transcripciones multiagente generadas por el modelo original, datos de desarrollo web (aplicaciones React + TypeScript + Tailwind, HTML/CSS, preguntas de frontend, componentes Tailwind, escenas Three.js) y texto general (Wikipedia en ingles y tailandes, chat, preguntas de trivia y puzles de busqueda multi-paso). No se menciona RLHF ni DPO. La innovacion destacable es la conservacion de todos los expertos con precision mixta y la incorporacion en pesos de tres habilidades que el profesor recibia por contexto (karpathy-guidelines, vibe-arch y bun).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento configurable (`reasoning_effort` de 0 a 0,99, con presets `none`, `minimal`, `low`, `medium`, `high`, `max`).
-- Tool calling / function calling con parser dedicado (`inkling`) en vLLM y soporte en el servidor de lokal.
-- Flujos de agente y razonamiento multi-paso, con transcripciones multiagente en el entrenamiento.
-- Generación de código en Rust, TypeScript, Python, HTML, CSS y JavaScript.
-- Desarrollo web frontend: apps React + TypeScript + Tailwind, componentes Tailwind y escenas Three.js.
-- Comprensión de imágenes (image-text-to-text) mediante codificador visual.
-- Capacidades multilingües limitadas al inglés.
-- Habilidades integradas para agentes: karpathy-guidelines, vibe-arch y uso de Bun.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 1M de tokens.
+- Razonamiento con modo de "pensamiento" configurable mediante `reasoning_effort` (valores de 0 a 0,99 o etiquetas none, minimal, low, medium, high, xhigh, max); el autor recomienda medium (0,6).
+- Llamadas a herramientas (tool calling) y function calling, expuestas en el servidor compatible con OpenAI de lokal.
+- Flujos de agente y razonamiento multi-paso, incluidos dialogos multiagente.
+- Generacion de codigo en Rust, TypeScript, Python, HTML, CSS y JavaScript.
+- Desarrollo web: aplicaciones React + TypeScript + Tailwind, componentes, escenas Three.js.
+- Capacidades de vision (pipeline image-text-to-text, codificador de vision cuantizado a 4 bits).
+- Habilidades internalizadas: karpathy-guidelines (explicitar supuestos, codigo mas simple, cambios quirurgicos), vibe-arch (requisitos primero, luego stack y carpetas) y bun (TypeScript sobre Bun, no Node/npm).
+- Soporte de streaming, imagenes y razonamiento en el servidor lokal.
+- Capacidades multilingues limitadas: ingles declarado; tailandes presente en los datos de destilacion sin garantia de calidad.
 
 ## Casos de uso
 
-- Agentes de coding en terminal: el modelo puede integrarse con una herramienta bash (la ruta MLX incluye `chat.py --bash`) para leer, editar y ejecutar comandos en un repositorio, con confirmación previa de cada comando.
-- Generación de aplicaciones web frontend: a partir de requisitos en lenguaje natural puede producir apps React + TypeScript + Tailwind, al haber sido destilado sobre ese tipo de datos y con la habilidad vibe-arch integrada.
-- Asistentes con tool calling en producción: el servidor de lokal expone una API compatible con OpenAI con soporte de tool calls, razonamiento, imágenes y streaming, lo que permite integrarlo en pipelines existentes.
-- Automatización de tareas multi-paso: su entrenamiento con transcripciones multiagente y su modo de pensamiento ajustable lo hacen adecuado para orquestar cadenas de llamadas a herramientas con distinto nivel de razonamiento por petición.
-- Despliegue en hardware de consumo: con 6,5 GB de archivo y unos 7 GB de memoria en GPU, puede ejecutarse en una única GPU NVIDIA o en un Mac de 16 GB, útil para prototipado local y entornos sin clúster.
-- Procesamiento de documentación con imágenes: al aceptar entrada image-text-to-text, puede extraer información de capturas, diagramas o maquetas junto con texto en tareas de soporte técnico o revisión de interfaz.
-- Servicio de chat de alto rendimiento: con lokal o vLLM sobre RTX PRO 6000 Blackwell alcanza hasta 2.804 y 2.775 tokens/s agregados con 32 peticiones, adecuado para cargas concurrentes medias.
+- Agentes de codigo en produccion: el modelo puede integrarse en pipelines que requieran generacion y modificacion de codigo en Rust, TypeScript o Python, con soporte de tool calling para invocar compiladores, linters o tests, y con la habilidad karpathy-guidelines internalizada para producir cambios quirurgicos y explicitar supuestos.
+- Asistente de desarrollo frontend: generacion de aplicaciones React + TypeScript + Tailwind y componentes a partir de requisitos, usando la habilidad vibe-arch para estructurar primero requisitos, stack y carpetas; adecuado por el entrenamiento especifico en este dominio.
+- Automatizacion de tareas de navegacion y web work: el modelo puede gestionar flujos multi-paso con llamadas a herramientas (busqueda, extraccion, escritura de ficheros) gracias a su entrenamiento en transcripciones de agentes y a la ventana de 1M de tokens para mantener el estado de la tarea.
+- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo (hasta 1M de tokens) que permiten mantener historial extenso y documentos de referencia sin truncar; el modo de razonamiento configurable permite ajustar latencia frente a calidad.
+- Procesamiento de documentos con imagen: al ser un modelo image-text-to-text, puede extraer informacion de capturas, diagramas o interfaces y responder preguntas sobre ellas en un flujo conversacional.
+- Prototipado en hardware de consumo: desarrolladores con una unica GPU NVIDIA de 8-16 GB o un Mac de 16 GB pueden desplegar el modelo localmente con lokal o MLX para experimentar con agentes y generacion de codigo sin coste de API.
+- Evaluacion de tecnicas de cuantizacion: util como caso de estudio de destilacion con conservacion total de expertos y precision mixta para investigadores que trabajen en compresion de MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye métricas de velocidad:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo proporciona mediciones de velocidad:
 
-| Runtime | Hardware | 1 petición (tok/s) | 8 peticiones (tok/s) | 32 peticiones (tok/s) |
+| Runtime | Hardware | 1 peticion (tok/s) | 8 peticiones (tok/s) | 32 peticiones (tok/s) |
 |---|---|---|---|---|
-| lokal | RTX PRO 6000 Blackwell | 200 | 1.159 | 2.804 |
-| vLLM (fork) | RTX PRO 6000 Blackwell | 179 | 999 | 2.775 |
+| lokal | GPU Colab G4 | 182 | 882 | 2.085 |
+| lokal `--draft` (DFlash2) | GPU Colab G4 | 597 | 1.910 | 3.354 |
+| vLLM (fork) | GPU Colab G4 | 133 | 819 | 2.050 |
 
-Lectura de prompt con lokal: aproximadamente 4.400 tokens/s con un prompt de 1K tokens. Medido tras calentamiento, 256 tokens por petición, media de tres ejecuciones.
+Lectura de prompts: aproximadamente 12.000 tok/s (1K tokens) y 15.700 tok/s (4K) con lokal; 12.600 y 16.200 con vLLM. En conversaciones largas con lokal y KV a 4 bits: 125 tok/s tras un prompt de 12K tokens, 111 tras 49K y 103 tras 73K. La ganancia del drafter depende de la previsibilidad del texto: en respuestas de chat una peticion pasa de 172 a 386 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 7 GB en GPU más el espacio para el contexto; 7,1 GB en Mac con MLX.
-- GPU recomendadas: NVIDIA con soporte CUDA (el autor mide sobre RTX PRO 6000 Blackwell); funciona en una única GPU NVIDIA.
-- Cabe en GPU de consumo: sí, según el tamaño declarado; también en Apple Silicon con 16 GB de memoria unificada.
-- Opciones de despliegue: lokal (binario con kernels CUDA propios y servidor compatible con OpenAI), vLLM mediante el fork `AssetsArt/vllm` (rama `lokal-n1`) y MLX en Mac.
-- Latencia y throughput: 200 tok/s con una petición y 2.804 tok/s agregados con 32 peticiones en lokal sobre RTX PRO 6000 Blackwell; lectura de prompt a unos 4.400 tok/s.
+- VRAM estimada: aproximadamente 8 GB en GPU mas el espacio para el contexto (segun el autor); 7,6 GB en Mac con MLX.
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 8-10 GB de VRAM; el autor ha medido en una GPU Colab G4 (equivalente a una NVIDIA T4/L4 de gama profesional). No se han publicado mediciones en A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060 Ti, RTX 4070 en adelante), siempre que se reserve memoria para el contexto.
+- Mac: si, en Apple Silicon con 16 GB mediante MLX.
+- Opciones de despliegue: lokal (binario con kernels CUDA propios, servidor compatible con OpenAI y chat de terminal), vLLM (requiere un fork especifico), MLX en Mac. No se menciona soporte de llama.cpp, Ollama ni TGI, y el layout de pesos propio impide usarlos directamente.
+- Latencia y throughput: ver tabla de la seccion anterior; la decodificacion especulativa con el drafter DFlash2 de Inkling 2 Mini multiplica por aproximadamente 3 el throughput en una peticion y por mas de 1,5 en regimen de muchas peticiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| lokal-n1-18B-A3B | 18,4B totales / ~2,6B activos (declarado) | Hasta 1M | Apache 2.0 | Hugging Face, código lokal y fork de vLLM | Cuantizado a 2-4 bits, 6,5 GB, multimodal, solo inglés |
-| Thinking Machines/Inkling-2-Mini | No disponible en la información proporcionada | Hasta 1M (heredado) | Apache 2.0 | Hugging Face | Modelo base; 19,5 GB según la model card de lokal-n1 |
-| Otras alternativas de tamaño y tarea similares | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+| lokal-n1-inkling-2-mini | 6,2B reales (26,1B declarados en formas del original; ~2,6B activos) | 1M | Apache 2.0 | safetensors con layout propio; lokal, vLLM (fork), MLX | Destilado y cuantizado desde Inkling 2 Mini; 6,5 GB en disco |
+| Inkling 2 Mini (thinkingmachines) | 26,1B (segun la model card) | 1M | Apache 2.0 | safetensors estandar | Modelo original; 19,5 GB en disco; requiere mas VRAM |
+| Otros MoE de ~6-8B con contexto largo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento cualitativo con alternativas de la misma categoria; la comparacion anterior se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declaran capacidades en castellano ni en otros idiomas.
-- Discrepancia entre los 18,4B declarados y los 6.094.975.289 parámetros reales en safetensors; conviene verificar el comportamiento antes de asumir el tamaño nominal.
-- No es un checkpoint de Transformers: requiere el código `lokal_n1`, el fork de vLLM o la ruta MLX; no funciona con herramientas estándar sin adaptación.
-- El autor advierte de que temperaturas muy bajas (cercanas a 0) pueden provocar bucles en respuestas largas; recomienda temperatura entre 0,6 y 1,0.
-- Riesgo de alucinación inherente a los modelos destilados y cuantizados a 2-3 bits en los expertos; la poda de 967 expertos puede degradar capacidades no cubiertas por los datos de destilación.
-- La destilación se centró en tool-use, agentes, código y web; el rendimiento en otras tareas (matemáticas avanzadas, conocimiento general, idiomas distintos del inglés) no está documentado.
-- El proyecto no está afiliado ni respaldado por Thinking Machines Lab; el soporte y mantenimiento dependen de un desarrollador independiente.
-- Licencia Apache 2.0, que permite uso comercial, pero debe revisarse `NOTICE` por las obligaciones de atribución respecto al modelo base.
+- Discrepancia de cifras: el recuento real de safetensors (6,22B) no coincide con los 26,1B declarados en la model card ni con el "18B-A3B" del identificador; conviene verificar el comportamiento real antes de confiar en las cifras de parametros activos.
+- La cuantizacion a 3 bits y a matrices binarias de bajo rango, junto con la destilacion, puede degradar la calidad respecto al modelo original; no se han publicado evaluaciones que cuantifiquen esa perdida.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la destilacion sobre datos generados por el propio profesor.
+- Idiomas: solo se declara ingles; el soporte de castellano no esta garantizado y el tailandes aparece en los datos sin declaracion oficial.
+- Temperatura 0 desaconsejada: el autor advierte que respuestas largas en modo greedy pueden entrar en bucle; se recomienda temperatura entre 0,6 y 1,0.
+- El layout de pesos es propio y requiere el codigo `lokal_n1` o un fork de vLLM; no es compatible con el ecosistema Transformers estandar, llama.cpp, Ollama ni TGI.
+- El proyecto no esta afiliado ni respaldado por Thinking Machines Lab; es un trabajo de un autor independiente con 225 descargas y 3 likes en el momento de la consulta, lo que implica poca validacion comunitaria.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un derivado conviene revisar las condiciones del modelo base (tambien Apache 2.0 segun la informacion disponible).
+- El rendimiento medido corresponde a una GPU Colab G4; el throughput en otras GPU puede variar significativamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/assetsart/lokal-n1-18B-A3B
+- Modelo en Hugging Face: https://huggingface.co/assetsart/lokal-n1-inkling-2-mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Repositorio lokal: https://github.com/AssetsArt/lokal
-- Fork de vLLM: https://github.com/AssetsArt/vllm/tree/lokal-n1
-- Habilidades karpathy-guidelines: https://github.com/multica-ai/andrej-karpathy-skills
+- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- LittleBit (tecnicas de cuantizacion binaria de bajo rango): https://github.com/mgiachetti/little-bit
+- Habilidad karpathy-guidelines: https://github.com/multica-ai/andrej-karpathy-skills
 - Habilidad vibe-arch: https://github.com/AssetsArt/vibe-arch

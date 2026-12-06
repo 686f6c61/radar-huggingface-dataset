@@ -2,89 +2,96 @@
 
 ## Resumen
 
-spot-the-bot-roberta es un modelo de la familia RoBERTa publicado por el usuario akeight en Hugging Face. Se trata de un checkpoint de 124.647.170 parametros (aproximadamente 125 millones) almacenado en formato safetensors, con un tamano de repositorio de 0,5 GB. El nombre sugiere un ajuste fino orientado a la deteccion de bots o de texto generado automaticamente, aunque la model card publicada no contiene ninguna descripcion funcional, dataset de entrenamiento ni detalles de uso.
+Spot-the-Bot RoBERTa es un modelo de clasificación de texto binaria obtenido mediante fine-tuning de `FacebookAI/roberta-base` (124,6 millones de parámetros). Lo desarrolla el usuario akeight en el marco del proyecto Break Through Tech Fall AI Studio en colaboración con Chewy, y su tarea es distinguir entre texto escrito por humanos y texto generado por IA, concretamente respuestas de ChatGPT frente a respuestas humanas del corpus HC3.
 
-El modelo se distribuye bajo licencia CC BY-SA 4.0, lo que permite uso comercial y modificacion siempre que se atribuya la autoria y las obras derivadas se compartan bajo la misma licencia. No consta pipeline declarado, ni idiomas soportados, ni resultados de evaluacion. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+El modelo resuelve un problema acotado pero de interés creciente: la detección de contenido sintético. Frente a los experimentos previos del proyecto basados en clasificadores TF-IDF, redes neuronales y embeddings de frases, este checkpoint permite comparar enfoques clásicos con un transformer afinado de extremo a extremo, con una ventana máxima de 384 tokens y un conjunto de entrenamiento de aproximadamente 58.000 ejemplos.
 
-Por su tamano y arquitectura, encaja en la categoria de clasificadores encoder-only ligeros, adecuados para inferencia en CPU o GPU de consumo. Sin embargo, la ausencia total de documentacion tecnica impide confirmar la tarea exacta, el numero de clases de salida o la composicion del corpus de entrenamiento, por lo que cualquier evaluacion practica exige inspeccionar la configuracion y los pesos del repositorio.
+Su relevancia es fundamentalmente metodológica y educativa: el propio autor documenta que el rendimiento fuerte sobre HC3 no se traslada a texto generado por modelos más recientes, lo que convierte al modelo en un caso de estudio útil sobre deriva de datos (dataset shift) y generalización en detectores de texto IA. No está pensado para decisiones de alta criticidad ni para atribuir autoría.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (encoder transformer, segun tag `roberta`) |
-| Parametros totales | 124.647.170 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32 o fp16) |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | RoBERTa para clasificación de secuencias (transformer encoder, 12 capas, 768 de dimensión oculta, 12 cabezas de atención) |
+| Parámetros totales | 124.647.170 |
+| Parámetros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 384 tokens (longitud máxima de secuencia en entrenamiento) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors de precisión completa; admite cuantización dinámica estándar de PyTorch en inferencia) |
+| Idiomas soportados | inglés (etiqueta `language: en` en la model card) |
+| Licencia | cc-by-sa-4.0 (el modelo base RoBERTa es MIT; el dataset HC3 es CC BY-SA 4.0) |
+| Formato de pesos | safetensors (tamaño del repo: 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El tag `roberta` indica que el modelo parte de la arquitectura RoBERTa, un transformer encoder-only con atencion bidireccional, normalizacion por capas previa y embeddings posicionales aprendidos. El recuento de 124,6 millones de parametros coincide con el tamano de `roberta-base` (125M), lo que sugiere un ajuste fino sobre ese checkpoint base en lugar de un preentrenamiento desde cero. No obstante, no se ha publicado informacion que confirme la inicializacion ni la configuracion exacta de capas y dimensiones ocultas.
+La arquitectura es un transformer encoder estilo RoBERTa con una cabeza de clasificación de secuencias de dos etiquetas (humano / IA). Se parte del checkpoint preentrenado `roberta-base` de Meta y se afina de forma supervisada sobre el corpus HC3 (Human ChatGPT Comparison Corpus), que empareja respuestas humanas y respuestas de ChatGPT sobre las mismas preguntas. La configuración seleccionada usa secuencias de 384 tokens y aproximadamente 58.000 ejemplos de entrenamiento; el autor indica que se probaron varios tamaños de dataset y que este checkpoint es el elegido entre esas variantes.
 
-La model card no documenta el corpus de entrenamiento, el numero de tokens procesados, la funcion de perdida, el numero de epocas ni si se aplicaron tecnicas de regularizacion o aumentado de datos. Tampoco consta el uso de RLHF, DPO ni ningun otro metodo de alineacion, algo por otra parte poco habitual en modelos encoder-only de clasificacion. No hay informacion sobre innovaciones tecnicas adicionales.
+El entrenamiento se ejecutó en Google Colab con PyTorch y Hugging Face Transformers. No se documentan en la información disponible detalles sobre hiperparámetros, número de épocas, uso de RLHF/DPO (no aplicable a un clasificador) ni composición exacta del split. La model card remite los cuadernos de entrenamiento y evaluación al repositorio GitHub del proyecto, que no se ha podido verificar aquí. La innovación técnica es limitada por diseño: se trata de un fine-tuning estándar de clasificación, y su valor está en la comparación controlada con clasificadores TF-IDF y basados en embeddings.
 
 ## Capacidades
 
-- Clasificacion de secuencias: por la arquitectura y el nombre, es probable que emita una etiqueta o una distribucion de probabilidad sobre clases, aunque el numero y la semantica de las clases no estan documentados.
-- Deteccion de texto generado o de comportamiento automatizado: el identificador "spot-the-bot" apunta a esta tarea, sin confirmacion oficial.
-- Procesamiento de texto en ingles probable: RoBERTa base se preentreno principalmente con corpus en ingles, pero el modelo no declara idiomas.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado capacidad de agentes ni razonamiento multi-paso.
-- No se ha documentado capacidad multilingue.
-- No se ha documentado modo de pensamiento, vision ni audio.
+- Clasificación binaria de texto: etiqueta una entrada como escrita por humano o generada por IA.
+- Detección de texto estilo ChatGPT en inglés, especialmente en el dominio y registro de HC3 (preguntas y respuestas).
+- Evaluación comparativa frente a clasificadores clásicos (TF-IDF, redes neuronales simples, embeddings de frases) dentro del mismo proyecto.
+- Análisis de generalización cruzada: el autor lo emplea para medir la degradación del rendimiento sobre texto generado por modelos más recientes.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
+- Capacidad multilingüe: no disponible; el modelo está entrenado y etiquetado para inglés.
+- No es un modelo generativo: no produce texto, solo una puntuación de clasificación.
 
 ## Casos de uso
 
-- Moderacion de comunidades en linea: si el modelo confirma ser un clasificador de bots, podria puntuar mensajes o perfiles y priorizar revision humana en funcion de la probabilidad estimada; su tamano de 125M permite ejecutarlo en CPU con latencia baja.
-- Filtrado de resenas generadas automaticamente: integraria en un pipeline de preprocesado que marque textos sospechosos antes de un revisor humano, siempre que se valide la calibracion de las salidas.
-- Investigacion sobre deteccion de texto sintetico: util como linea base reproducible de 125M parametros para comparar con clasificadores mayores o con detectores basados en perplexity.
-- Prototipado rapido en entornos sin GPU: el checkpoint de 0,5 GB cabe en memoria de un portatil y permite iterar sobre umbrales de decision con `transformers` y `torch`.
-- Ajuste fino adicional: al ser un encoder de tamano base, sirve como punto de partida para tareas de clasificacion binarizada propias, con coste de entrenamiento moderado en una unica GPU.
-- Analisis de foros y redes sociales a escala: el bajo coste por inferencia permite procesar volumenes altos de mensajes en lote, condicionado a que la licencia CC BY-SA 4.0 se respete en las obras derivadas.
-- Evaluacion de robustez adversarial: puede emplearse como objetivo para estudiar la evasion de detectores de bots mediante parafraseo o perturbaciones, dado su caracter ligero y abierto.
+- Investigación sobre detección de texto IA: sirve como línea base transformer frente a clasificadores TF-IDF y de embeddings en experimentos reproducibles, gracias a que el proyecto publica cuadernos de evaluación separados.
+- Estudio de deriva de datos: permite cuantificar cuánto cae la precisión cuando el texto de prueba procede de modelos más nuevos que ChatGPT, un escenario habitual al desplegar detectores en producción.
+- Filtrado preliminar en corpus de investigación: para marcar respuestas sospechosas de ser sintéticas en conjuntos de datos en inglés y revisarlas manualmente después, nunca como decisión automática.
+- Docencia en NLP: ejemplo compacto (0,5 GB, 124 M de parámetros) de fine-tuning de RoBERTa para clasificación, ejecutable en Google Colab o en una GPU de consumo.
+- Comparación de arquitecturas en trabajos académicos: punto de referencia para medir si un detector más moderno mejora realmente sobre un transformer pequeño afinado.
+- Análisis de calidad de datos en pipelines de anotación: detectar posibles respuestas generadas por IA mezcladas con anotaciones humanas en inglés, siempre con revisión humana posterior.
+- Reproducción de experimentos: replicar los resultados del proyecto Spot-the-Bot con el checkpoint de 384 tokens y 58K ejemplos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card indica que se evaluó con accuracy, F1 macro, recall de humano, recall de IA y tasa de falsos positivos sobre humano, tanto en datos reservados de HC3 como en un dataset externo con texto de varios modelos, pero no incluye las cifras. Tampoco se proporcionan resultados de MMLU, HumanEval, GSM8K ni similares, que no aplican a un clasificador de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp32: aproximadamente 0,5 GB para los pesos; en fp16, alrededor de 0,25 GB.
-- VRAM estimada en inferencia con batch pequeno: por debajo de 2 GB incluyendo activaciones y overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 4 GB, incluidas RTX 3060, RTX 4060, RTX 4090, A100 o H100; el modelo esta sobredimensionado para estas ultimas y se aprovecha mejor en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` con PyTorch, `Optimum`/ONNX Runtime, `Text Embeddings Inference` si se usa como encoder, y `llama.cpp` no aplica por no ser un modelo generativo causal. Tambien es viable servirlo con FastAPI o TorchServe.
-- Latencia y throughput estimados: no disponibles; para un encoder de 125M en CPU moderna se espera un orden de milisegundos por secuencia corta, pero no hay mediciones publicadas para este checkpoint.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 (124,6 M de parámetros, aproximadamente 0,5 GB de pesos) y en torno a 0,3 GB en FP16; el consumo real lo domina el tamaño del lote y la longitud de secuencia (máximo 384 tokens).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una NVIDIA T4, RTX 3060 o superior es más que suficiente. Para lotes grandes, A100 o H100 aportan margen pero no son necesarias.
+- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3050, RTX 4060 y prácticamente cualquier modelo con 4 GB o más.
+- También funciona en CPU con latencia aceptable para clasificación por lotes, dado el tamaño reducido del modelo.
+- Opciones de despliegue: Hugging Face Transformers (`AutoModelForSequenceClassification`), Hugging Face Text Generation Inference no aplica (no es generativo), ONNX Runtime, TorchScript, o exportación a GGUF para llama.cpp si se convierte el modelo; vLLM no es la vía natural para un clasificador de este tamaño.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño, se espera un throughput alto en GPU (miles de secuencias cortas por segundo en una T4 con lotes moderados), pero es una estimación, no un dato medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| akeight/spot-the-bot-roberta | 124,6M | no disponible | no documentada (presumible clasificacion) | CC BY-SA 4.0 | Hugging Face |
-| roberta-base (Facebook AI) | 125M | 512 tokens | encoder generalista preentrenado | MIT | Hugging Face |
-| distilbert-base-uncased | 66M | 512 tokens | encoder generalista destilado | Apache 2.0 | Hugging Face |
-| bert-base-uncased | 110M | 512 tokens | encoder generalista preentrenado | Apache 2.0 | Hugging Face |
+| akeight/spot-the-bot-roberta | 124,6 M | 384 tokens | Detección humano/IA binaria | CC BY-SA 4.0 | Hugging Face, 83 descargas |
+| Clasificadores TF-IDF del mismo proyecto | no disponible | no aplica | Detección humano/IA binaria | no disponible | Repositorio del proyecto |
+| Modelos basados en sentence embeddings del mismo proyecto | no disponible | no disponible | Detección humano/IA binaria | no disponible | Repositorio del proyecto |
+| Detectores comerciales de texto IA (p. ej. GPTZero, Originality.ai) | no disponible | no disponible | Detección de texto IA | propietaria | API de pago |
 
-La comparacion con `roberta-base` es la mas directa por arquitectura y recuento de parametros, pero este checkpoint carece de la documentacion y el respaldo de evaluacion del original. Frente a `distilbert-base-uncased` ofrece el doble de parametros a cambio de una licencia mas restrictiva (CC BY-SA frente a Apache 2.0). No se dispone de datos de rendimiento para comparar calidad en la tarea objetivo.
+No se dispone de datos de rendimiento comparativos numéricos entre estas alternativas en la información proporcionada. La comparación con detectores comerciales es cualitativa: estos últimos cubren múltiples generadores y se actualizan con frecuencia, mientras que este checkpoint está anclado a HC3 y a ChatGPT de una época concreta.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: no se especifican la tarea, las etiquetas de salida, el formato de entrada ni el preprocesado esperado.
-- Riesgo elevado de alucinacion o de clasificacion erronea al no existir evaluacion publicada ni calibracion documentada.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Idiomas no declarados: es probable que el rendimiento fuera del ingles sea deficiente, pero no hay confirmacion.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios que no quieran liberar sus adaptaciones.
-- Sin descargas ni validacion de la comunidad: no hay evidencia de que el modelo funcione segun lo que sugiere su nombre.
-- Fecha de creacion futura (2026-11-10) en los metadatos: conviene verificar la integridad del repositorio antes de usarlo en produccion.
-- Para produccion se recomienda validar el checkpoint contra un conjunto propio etiquetado y comparar con una linea base como `roberta-base` ajustada especificamente.
+- El propio autor advierte que el modelo no debe usarse como determinación definitiva de autoría; las predicciones son salidas experimentales de clasificación.
+- Deriva de datos: el entrenamiento se basa en respuestas de ChatGPT relativamente antiguas; el rendimiento cae sobre texto de modelos más recientes y dominios no vistos.
+- Falsos positivos sobre humanos: texto humano puede clasificarse erróneamente como generado por IA, con el riesgo reputacional que ello implica.
+- Sensibilidad a la longitud del texto, el estilo de escritura, la temática y la composición del dataset de entrada.
+- Ventana de contexto limitada a 384 tokens: textos más largos se truncan, lo que puede alterar la predicción.
+- Solo inglés; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
+- No validado para decisiones de alta criticidad (educación, contratación, moderación, forense).
+- Licencia CC BY-SA 4.0: impone atribución y compartir igual, lo que puede condicionar el uso comercial y la redistribución; además persisten las obligaciones del dataset HC3 (CC BY-SA 4.0) y la nota MIT del modelo base.
+- Sesgos conocidos: no documentados explícitamente en la información disponible; cabe esperar sesgos heredados de RoBERTa y de la composición de HC3.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea con alta confianza.
+- Con 83 descargas y 0 likes, la validación por parte de la comunidad es mínima; conviene tratar el checkpoint con cautela en cualquier evaluación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/akeight/spot-the-bot-roberta
-- Repositorio de RoBERTa (Facebook AI): https://github.com/facebookresearch/fairseq/tree/main/examples/roberta
-- Paper de RoBERTa: https://arxiv.org/abs/1907.11692
-- Documentacion de Transformers para RoBERTa: https://huggingface.co/docs/transformers/model_doc/roberta
+- Modelo base RoBERTa: https://huggingface.co/FacebookAI/roberta-base
+- Dataset HC3: https://huggingface.co/datasets/Hello-SimpleAI/HC3
+- Paper de HC3: https://arxiv.org/abs/2301.07597
+- Repositorio GitHub del proyecto Spot-the-Bot: no disponible en la información proporcionada (la model card lo menciona sin enlace)
+- Demo: no disponible

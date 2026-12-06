@@ -2,100 +2,103 @@
 
 ## Resumen
 
-Qwen-SEA-LION-v5-397B-A17B-Plus-SpecDecoder es un modelo borrador (draft model) disenado especificamente para decodificacion especulativa junto al modelo objetivo aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus. Lo desarrolla el AI Products Pillar de AI Singapore, con financiacion de la National Research Foundation de Singapur, dentro de la familia SEA-LION (Southeast Asian Languages In One Network) orientada a las lenguas del sudeste asiatico. No es un modelo autonomo: propone bloques de tokens que el modelo objetivo verifica, por lo que su unica funcion es acelerar la inferencia del modelo grande.
+Qwen-SEA-LION-v5-397B-A17B-Plus-SpecDecoder es un modelo borrador (draft model) disenado especificamente para decodificacion especulativa junto al modelo objetivo aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus. Lo desarrolla el AI Products Pillar de AI Singapore, con financiacion de la National Research Foundation de Singapur, dentro de la familia SEA-LION (Southeast Asian Languages In One Network) orientada a las lenguas del sudeste asiatico. No es un modelo generativo autonomo: propone bloques de tokens que el modelo objetivo verifica, de modo que solo tiene sentido desplegado en pareja con este ultimo.
 
-Tecnicamente combina un backbone de difusion por bloques DFlash, que propone un bloque completo de tokens en un unico forward pass paralelo, con un refinador causal XPress que restaura las dependencias entre los tokens del bloque antes de la verificacion. El checkpoint contiene 1.472.325.120 parametros en safetensors (2,9 GB de repositorio), muy lejos de los 397B-A17B del modelo objetivo al que acompana, lo que refleja su papel de componente ligero de aceleracion.
+Su innovacion principal es la combinacion de un backbone de difusion de bloques ligero (DFlash), que propone un bloque completo de tokens en una sola pasada paralela, con un refinador causal XPress que restaura las dependencias entre los tokens del bloque antes de que el modelo objetivo los verifique. Con 1.472.325.120 parametros reales en safetensors y un repositorio de 2,9 GB, actua como acelerador de inferencia para un modelo MoE de gran tamano (397B totales, 17B activos segun la nomenclatura del modelo objetivo).
 
-Su relevancia es practica: en las evaluaciones publicadas por el autor, el uso conjunto con el modelo objetivo eleva el throughput de 117,2 tokens/s en línea base hasta 340,3 tokens/s en gsm8k y mejora la longitud de aceptacion frente a alternativas como MTP o el drafter generico z-lab/Qwen3.5-397B-A17B-DFlash, especialmente en lenguas del sudeste asiatico donde el drafter generico se degrada notablemente.
+La relevancia actual reside en que la decodificacion especulativa se ha consolidado como la via practica para reducir la latencia en modelos de gran escala sin degradar la calidad de salida, y este borrador esta optimizado para nueve idiomas (ingles, chino, birmano, indonesio, filipino, malayo, tamil, tailandes y vietnamita) con licencia MIT, lo que facilita su adopcion en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Draft model de decodificacion especulativa: difusion por bloques DFlash con refinador causal XPress |
+| Arquitectura | Modelo borrador para decodificacion especulativa: difusion de bloques DFlash con refinador causal XPress |
 | Parametros totales | 1.472.325.120 |
-| Parametros activos | no disponible (no es un modelo MoE en si; acompana a un objetivo 397B-A17B) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh, my (birmano), id (indonesio), fil (filipino), ms (malayo), ta (tamil), th (tailandes), vi (vietnamita) |
+| Idiomas soportados | ingles, chino, birmano, indonesio, filipino, malayo, tamil, tailandes, vietnamita |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter para decodificacion especulativa que combina dos componentes. El backbone DFlash es un modelo de difusion por bloques que propone un bloque entero de tokens en un solo forward pass paralelo, en lugar de generar token a token. Sobre esa propuesta actua una cabeza XPress (refinador causal) que restaura las dependencias entre los tokens del bloque antes de que el modelo objetivo los verifique. La arquitectura sigue la propuesta de Wang et al. (arXiv:2608.02438).
+El modelo es un borrador de decodificacion especulativa que combina dos componentes. El backbone DFlash es un modelo de difusion de bloques ligero que propone un bloque entero de tokens en una unica pasada forward paralela, en lugar de generar token a token. Sobre el se aplica una cabeza XPress, un refinador causal que restaura las dependencias entre los tokens del bloque propuesto antes de que el modelo objetivo los verifique. El backbone DFlash se inicializo (warm-start) a partir de z-lab/Qwen3.5-397B-A17B-DFlash y se extendio con las convoluciones de DFlash2 de Inco-AI y la cabeza XPress, siguiendo la arquitectura descrita por Wang et al. (arXiv:2608.02438).
 
-El backbone DFlash se inicializo (warm start) a partir de z-lab/Qwen3.5-397B-A17B-DFlash y se extendio con las convoluciones de DFlash2 de Inco-AI y con la cabeza XPress. Los datos de entrenamiento provienen de tres conjuntos: aisingapore/SEA-Instruct-2602, nvidia/Nemotron-SFT-Math-v4 y nvidia/Nemotron-SFT-Competitive-Programming-v2. No se detalla en la informacion disponible el volumen de tokens, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
+Los datos de entrenamiento provienen de tres conjuntos: aisingapore/SEA-Instruct-2602, nvidia/Nemotron-SFT-Math-v4 y nvidia/Nemotron-SFT-Competitive-Programming-v2. La model card no detalla el volumen de tokens ni la composicion exacta del dataset, ni menciona fases de RLHF o DPO. La innovacion tecnica destacable es la propuesta paralela por bloques con refinado causal, que incrementa la longitud de aceptacion frente a borradores autoregresivos convencionales.
 
 ## Capacidades
 
-- Generacion de propuestas de tokens para decodificacion especulativa: propone bloques de tokens que el modelo objetivo verifica y acepta o rechaza.
-- Propuesta en paralelo por bloque: el componente DFlash genera un bloque completo en un unico forward pass, lo que reduce el coste por token propuesto.
-- Refinado causal intra-bloque: la cabeza XPress restaura las dependencias entre tokens del bloque antes de la verificacion.
-- Cobertura multilingue del sudeste asiatico: birmano, indonesio, filipino, malayo, tamil, tailandes y vietnamita, ademas de ingles y chino.
-- Aceleracion de cargas de razonamiento y codigo: los benchmarks del autor incluyen gsm8k, math500, humaneval, mbpp y mt-bench.
-- Integracion con vLLM mediante speculative-config con metodo `dflash` y `num_speculative_tokens` configurable (15 en las evaluaciones publicadas).
-- No soporta tool calling, agentes ni vision de forma autonoma: hereda las capacidades del modelo objetivo, que es quien decide la salida final.
+- Aceleracion de inferencia mediante decodificacion especulativa: propone hasta 15 tokens por paso (configuracion recomendada en la model card) que el modelo objetivo verifica.
+- Propuesta de bloques de tokens en una sola pasada paralela gracias al backbone de difusion DFlash.
+- Refinado causal intra-bloque mediante la cabeza XPress, que restaura las dependencias entre tokens propuestos.
+- Soporte de generacion con modo thinking habilitado, segun la configuracion de evaluacion del autor.
+- Cobertura multilingue en nueve idiomas del sudeste asiatico mas ingles y chino.
+- Integracion con servidores OpenAI-compatibles a traves del fork de vLLM indicado por el autor, con parsers de razonamiento y de tool calling de Qwen.
+- No soporta de forma autonoma generacion de texto, vision, audio ni tool calling: todas esas capacidades dependen del modelo objetivo.
 
 ## Casos de uso
 
-- Servicio de chat multilingue en el sudeste asiatico: desplegar el modelo objetivo con este drafter permite atender consultas en birmano, tailandes, vietnamita o tamil con mayor throughput que la linea base, algo critico cuando el trafico es alto y el modelo objetivo es de 397B parametros.
-- Razonamiento matematico en produccion: en gsm8k el conjunto objetivo+drafter alcanza 340,3 tokens/s frente a 117,2 de la linea base; util en pipelines que resuelven problemas matematicos de forma masiva con thinking habilitado.
-- Generacion de codigo asistida: con 247,0 tokens/s en humaneval y 292,9 en mbpp, el drafter acelera asistentes de codigo que sirven al modelo grande a muchos usuarios concurrentes.
-- Reduccion de coste de inferencia en GPUs: al aumentar la longitud de aceptacion (6,334 en gsm8k frente a 3,813 de MTP), se necesitan menos pasos de verificacion por token generado, lo que abarata cada peticion en un despliegue con tensor-parallel-size 8.
-- Despliegue de modelos grandes en infraestructura limitada: permite mantener la calidad del modelo objetivo de 397B-A17B con una latencia menor, sin recurrir a un modelo mas pequeno de menor calidad.
-- Evaluacion comparativa de tecnicas de aceleracion: sirve como referencia para medir MTP frente a drafters de difusion en cargas multilingues, dado que el autor publica tablas de throughput y longitud de aceptacion por idioma.
-- Sustitucion del drafter generico en despliegues existentes: en birmano, tamil o filipino, donde z-lab/Qwen3.5-397B-A17B-DFlash cae a 139,1, 138,6 y 154,6 tokens/s, este drafter mantiene 259,1, 245,0 y 235,1 tokens/s respectivamente.
+- Despliegue de produccion del modelo objetivo con baja latencia: servir aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus con este borrador en vLLM permite elevar el throughput de 117 a 340 tokens por segundo en gsm8k a concurrencia 1, lo que reduce el coste por peticion en servicios interactivos.
+- Asistentes conversacionales multilingues para el sudeste asiatico: el borrador mantiene longitudes de aceptacion de 3,4 a 4,7 tokens en birmano, filipino, malayo, tamil, tailandes y vietnamita, por lo que acelera chatbots en estos idiomas donde los borradores genericos rinden peor.
+- Generacion de codigo asistida: en humaneval y mbpp alcanza 247,0 y 292,9 tokens por segundo con longitudes de aceptacion de 4,557 y 5,440, adecuado para autocompletado en IDE y pipelines de CI/CD que invocan al modelo objetivo.
+- Razonamiento matematico en produccion: en gsm8k y math500 logra 340,3 y 327,8 tokens por segundo, util para tutoria automatica o verificacion de calculos con modo thinking.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia para medir el impacto de borradores por difusion frente a MTP o borradores autoregresivos en un mismo hardware.
+- Servicio de inferencia multi-tenant con vLLM: el fork indicado soporta tensor parallelism de 8 y expert parallelism, lo que permite desplegar el modelo objetivo en clústeres multi-GPU con el borrador como acelerador.
+- Investigacion en decodificacion especulativa para lenguas de bajos recursos: la model card publica resultados por idioma que permiten estudiar como varia la aceptacion segun la lengua y el prompt.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor con 128 prompts por idioma del sudeste asiatico de SEA-Instruct-2602 y prompts de gsm8k, math500, humaneval, mbpp y mt-bench. Se muestra throughput en tokens/s y longitud de aceptacion como throughput/aceptacion, a concurrencia 1, con 4096 tokens maximos, temperatura 1.0, top_k 20, top_p 0.95 y thinking activado. MTP usa 4 tokens especulativos; ambos drafters usan 15.
+Resultados del autor a concurrencia 1, expresados como throughput (tokens por segundo) / longitud de aceptacion. Maximo de 4096 tokens generados, temperatura 1,0, top_k 20, top_p 0,95 y thinking habilitado. Para MTP se usaron 4 tokens especulativos; para ambos borradores por difusion, 15.
 
-| Dataset | Baseline | w/ MTP | w/ drafter z-lab | w/ este SpecDecoder |
+| Dataset | Baseline | con MTP | con borrador z-lab | con este SpecDecoder |
 |---|---|---|---|---|
 | gsm8k | 117,2 | 279,1/3,813 | 287,3/5,100 | 340,3/6,334 |
 | math500 | 117,0 | 283,9/3,869 | 298,1/5,290 | 327,8/6,079 |
 | humaneval | 116,8 | 256,0/3,521 | 228,2/3,985 | 247,0/4,557 |
 | mbpp | 117,2 | 274,1/3,734 | 275,7/4,838 | 292,9/5,440 |
 | mt-bench | 116,9 | 247,9/3,349 | 201,6/3,457 | 225,8/4,099 |
-| Birmano | 116,5 | 253,4/3,465 | 139,1/2,332 | 259,1/4,742 |
-| Filipino | 116,9 | 239,5/3,222 | 154,6/2,585 | 235,1/4,219 |
-| Indonesio | 116,9 | 228,1/3,076 | 156,4/2,619 | 198,1/3,551 |
-| Malayo | 116,8 | 241,4/3,269 | 170,8/2,891 | 222,9/4,033 |
-| Tamil | 116,9 | 245,5/3,292 | 138,6/2,297 | 245,0/4,377 |
-| Tailandes | 116,8 | 229,4/3,109 | 145,7/2,442 | 196,8/3,530 |
-| Vietnamita | 117,0 | 226,2/3,031 | 148,6/2,485 | 193,1/3,444 |
+| birmano | 116,5 | 253,4/3,465 | 139,1/2,332 | 259,1/4,742 |
+| filipino | 116,9 | 239,5/3,222 | 154,6/2,585 | 235,1/4,219 |
+| indonesio | 116,9 | 228,1/3,076 | 156,4/2,619 | 198,1/3,551 |
+| malayo | 116,8 | 241,4/3,269 | 170,8/2,891 | 222,9/4,033 |
+| tamil | 116,9 | 245,5/3,292 | 138,6/2,297 | 245,0/4,377 |
+| tailandes | 116,8 | 229,4/3,109 | 145,7/2,442 | 196,8/3,530 |
+| vietnamita | 117,0 | 226,2/3,031 | 148,6/2,485 | 193,1/3,444 |
+
+El borrador propio supera al de z-lab en todos los conjuntos y a MTP en throughput en gsm8k, math500, mbpp y birmano, con longitudes de aceptacion superiores en todos los casos. En humaneval, mt-bench y varios idiomas del sudeste asiatico, MTP logra mayor throughput pese a menor aceptacion. La model card incluye ademas una seccion de concurrencia cuyo contenido no esta completo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El drafter pesa 2,9 GB en safetensors, por lo que su huella de memoria es pequena frente a los cientos de GB del modelo objetivo 397B-A17B; el requisito dominante es el del modelo objetivo.
-- El despliegue de referencia usa `--tensor-parallel-size 8` y `--enable-expert-parallel` sobre el modelo objetivo, lo que implica un nodo multi-GPU de gama alta (A100/H100/H200) para el conjunto completo.
-- El drafter por si solo cabria en una GPU consumer, pero no tiene utilidad sin el modelo objetivo.
-- Opciones de despliegue: vLLM con la rama `qwen4_exp_dflash_merge` del fork de nagarajankarthik, con `--speculative-config '{"method": "dflash", "model": "...", "num_speculative_tokens": 15}'`, `--attention-backend flash_attn`, `--enable-chunked-prefill` y `--load-format instanttensor`. El servidor es compatible con la API de OpenAI.
-- Throughput medido: 340,3 tokens/s en gsm8k y 259,1 en birmano a concurrencia 1; la latencia y el throughput a concurrencia superior no estan disponibles en la informacion proporcionada (la tabla de concurrencia aparece truncada).
-- No se documentan requisitos para llama.cpp, Ollama, TGI ni otras herramientas.
+- VRAM del borrador: 2,9 GB de pesos en safetensors, por lo que en precision nativa requiere aproximadamente 3 GB adicionales a los del modelo objetivo.
+- El modelo objetivo (397B totales, 17B activos) requiere un clúster multi-GPU; la configuracion de referencia usa tensor parallelism de 8 con expert parallelism.
+- GPU recomendadas para el conjunto: H100 o A100 en nodos multiples para el modelo objetivo; el borrador en si cabe en cualquier GPU consumer con 4 GB o mas de VRAM libre.
+- No es viable en una GPU consumer de forma aislada porque depende del modelo objetivo, que no cabe en hardware de consumo.
+- Despliegue: fork de vLLM en la rama `prod` (github.com/nagarajankarthik/vllm/tree/prod) con `--speculative-config` indicando el metodo dflash, `num_speculative_tokens` 15, backend flash_attn y parsers qwen3 y qwen3_coder.
+- Throughput medido a concurrencia 1: entre 193 y 340 tokens por segundo segun dataset, frente a los 116-117 del baseline sin decodificacion especulativa.
+- Latencia y throughput a concurrencia superior: no disponibles en la informacion proporcionada (la seccion de concurrencia de la model card esta truncada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento (gsm8k, tok/s / aceptacion) | Licencia |
+| Modelo | Tipo | Parametros | Longitud de aceptacion (gsm8k) | Throughput (gsm8k) | Licencia |
 |---|---|---|---|---|---|
-| Este SpecDecoder | Drafter DFlash + XPress | 1,47B | no disponible | 340,3/6,334 | MIT |
-| z-lab/Qwen3.5-397B-A17B-DFlash | Drafter de difusion generico | no disponible | no disponible | 287,3/5,100 | no disponible |
-| MTP del modelo objetivo | Multi-token prediction integrado | no disponible | no disponible | 279,1/3,813 | MIT (modelo objetivo) |
-| Baseline sin decodificacion especulativa | Modelo objetivo solo | 397B totales / 17B activos | no disponible | 117,2 | MIT |
+| Qwen-SEA-LION-v5-397B-A17B-Plus-SpecDecoder | Borrador DFlash + XPress | 1,47B | 6,334 | 340,3 tok/s | MIT |
+| z-lab/Qwen3.5-397B-A17B-DFlash | Borrador DFlash | no disponible | 5,100 | 287,3 tok/s | no disponible |
+| MTP del modelo objetivo | Multi-token prediction | no disponible | 3,813 | 279,1 tok/s | la del modelo objetivo |
+| Sin decodificacion especulativa (baseline) | Generacion autoregresiva | no aplica | 1,0 (sin especulacion) | 117,2 tok/s | MIT (modelo objetivo) |
 
-La ventaja de este drafter es mas acusada en lenguas del sudeste asiatico, donde el drafter generico z-lab cae por debajo de la linea base en throughput (139,1 tok/s en birmano frente a 116,5 de la linea base).
+El borrador propio ofrece la mayor longitud de aceptacion de la comparativa en todos los conjuntos evaluados. Frente a MTP, la ventaja en throughput no es uniforme: MTP supera a este borrador en humaneval, mt-bench, filipino, indonesio, tailandes y vietnamita, aunque con menor aceptacion.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo propone tokens y el modelo objetivo decide la salida; no debe usarse de forma independiente.
-- La calidad, los sesgos y la seguridad de las respuestas son los del modelo objetivo aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus.
-- La aceleracion depende del prompt, del idioma y de la concurrencia; en indonesio, tailandes y vietnamita el throughput es inferior al de MTP (198,1 frente a 228,1 en indonesio), aunque la longitud de aceptacion es mayor.
-- Requiere una rama no principal de un fork de vLLM (`qwen4_exp_dflash_merge`), lo que anade riesgo de mantenimiento y de compatibilidad con versiones futuras de vLLM.
-- No se documentan tipos de cuantizacion soportados ni longitud de contexto; conviene verificar la compatibilidad con el modelo objetivo antes de desplegar.
-- Licencia MIT, permisiva para uso comercial, pero las condiciones de uso del modelo objetivo deben consultarse por separado.
-- El repositorio tiene muy poca traccion (3 descargas, 0 likes) y fue creado en noviembre de 2026, por lo que la validacion por terceros es practicamente inexistente.
-- Los benchmarks publicados son del propio autor y a concurrencia 1; no hay datos independientes de latencia ni de throughput a mayor concurrencia.
+- No es un modelo autonomo: solo propone tokens y requiere siempre aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus como verificador.
+- La calidad, los sesgos y la seguridad de las salidas son los del modelo objetivo; deben consultarse en su model card.
+- La ganancia de velocidad depende del prompt, del idioma y de la concurrencia, y no es uniforme: en varios idiomas del sudeste asiatico MTP obtiene mayor throughput.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- No se detallan tipos de cuantizacion soportados ni el volumen exacto de datos de entrenamiento.
+- Requiere un fork especifico de vLLM (rama `prod`), lo que limita la portabilidad a otras pilas de inferencia y anade riesgo de mantenimiento.
+- El repositorio tiene 92 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es muy limitada.
+- Licencia MIT permite uso comercial, pero la del modelo objetivo debe verificarse por separado.
 
 ## Enlaces
 
@@ -103,10 +106,10 @@ La ventaja de este drafter es mas acusada en lenguas del sudeste asiatico, donde
 - Modelo objetivo: https://huggingface.co/aisingapore/Qwen-SEA-LION-v5-397B-A17B-Plus
 - Coleccion SEA-LION v5: https://huggingface.co/collections/aisingapore/sea-lion-v5
 - Sitio de SEA-LION: https://sea-lion.ai
-- Fork de vLLM con soporte dflash: https://github.com/nagarajankarthik/vllm/tree/qwen4_exp_dflash_merge
-- Backbone de partida: https://huggingface.co/z-lab/Qwen3.5-397B-A17B-DFlash
+- Fork de vLLM (rama prod): https://github.com/nagarajankarthik/vllm/tree/prod
+- Paper de referencia (Wang et al.): https://arxiv.org/abs/2608.02438
+- Backbone DFlash de origen: https://huggingface.co/z-lab/Qwen3.5-397B-A17B-DFlash
 - Blog de DFlash2 (Inco-AI): https://inco.ai/blog/dflash2/
-- Paper de referencia: https://arxiv.org/abs/2608.02438
 - Dataset SEA-Instruct-2602: https://huggingface.co/datasets/aisingapore/SEA-Instruct-2602
 - Dataset Nemotron-SFT-Math-v4: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Math-v4
 - Dataset Nemotron-SFT-Competitive-Programming-v2: https://huggingface.co/datasets/nvidia/Nemotron-SFT-Competitive-Programming-v2

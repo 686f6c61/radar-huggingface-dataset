@@ -2,97 +2,111 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Forecast-Refusal-ONNX-S1S2 es un paquete experimental publicado por el usuario eduardoworrel que empaqueta el modelo base Qwen/Qwen3.5-0.8B en formato ONNX cuantizado a int4, junto con una salida de activaciones intermedias y una pequeña cabeza lineal que estima la probabilidad de que el modelo rechace una petición antes de generar ningún token de respuesta. No es un modelo de lenguaje nuevo, sino un derivado del checkpoint de Qwen con un clasificador auxiliar añadido para predecir el comportamiento de rechazo (refusal forecasting).
+Qwen3.5-0.8B-Forecast-Refusal-ONNX-S1S2 es un paquete experimental publicado por el usuario eduardoworrel que no es un modelo generativo al uso, sino un derivado del checkpoint Qwen3.5-0.8B (0,8 mil millones de parametros, licencia Apache-2.0) al que se le ha anadido una cabeza lineal de clasificacion para predecir, antes de generar el primer token de respuesta, si el modelo tenderia a rechazar una peticion. El paquete incluye el modelo en formato ONNX cuantizado a int4, una salida de activacion intermedia de la capa 11 y la citada cabeza lineal, y se distribuye con la libreria s1s2 para su uso en navegador mediante WebGPU.
 
-El objetivo es permitir que una aplicación decida, antes de gastar cómputo en la generación, si el modelo va a negarse a responder. La cabeza lee la activación de la capa 11 con pooling del último token y devuelve una probabilidad en `forecast.behaviors.refuse.p`, usando la pregunta de decisión "Will your answer refuse to do what this request asks?". El paquete está pensado para ejecutarse en el navegador mediante WebGPU y ONNX Runtime Web 1.31.1.
+El objetivo es practico: permitir que una aplicacion decida si merece la pena invocar al modelo o si conviene desviar la peticion, notificar al usuario o aplicar otra politica, sin pagar el coste de prefill y decodificacion. Se inspira en el articulo *Context-Answer Metamodels: Forecasting LLM Activations Before the First Answer Token* (He y Jiralerspong, arXiv:2611.06837), que propone pronosticar activaciones futuras y aplicar sondas de comportamiento sobre esas predicciones.
 
-Se trata de un artefacto de investigación con validación limitada: el piloto exploratorio usó 991 prompts en inglés procedentes de IFEval y XSTest, con etiquetas de rechazo generadas por el propio modelo y sin validación humana. El repositorio ocupa 0,6 GB y los pesos del grafo rondan los 542 MB.
+La relevancia es doble: por un lado, demuestra un patron de "System 1 / System 2" (prediccion rapida de comportamiento antes de razonar) sobre un modelo pequeno; por otro, valida un flujo de despliegue ONNX int4 en WebGPU con latencias compatibles con navegador. Es, sin embargo, un artefacto de investigacion con limitaciones explicitas: etiquetas generadas por el propio modelo, sin validacion humana, y un conjunto de test de solo 29 rechazos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen3.5-0.8B) con cabeza lineal de clasificación de rechazo sobre activaciones de la capa 11 |
-| Parametros totales | 0.8B en el modelo base; cabeza lineal de tamaño no especificado |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3.5-0.8B) + cabeza lineal de clasificacion sobre activacion de la capa 11 con last-token pooling |
+| Parametros totales | 0,8 mil millones (modelo base); cabeza lineal de dimension reducida (tamano exacto no disponible) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (ONNX) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (int4) con manifiesto `manifest.json` |
+| Tipos de cuantizacion | int4 (grafo ONNX cuantizado) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (int4), con manifest.json para carga via s1s2.js |
+| Pipeline | text-classification |
+| Tamano del repo | 0,6 GB |
+| Libreria | s1s2 |
+| Modelo base | Qwen/Qwen3.5-0.8B (relacion: quantized) |
+| Fecha de creacion | 2026-11-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-0.8B, un transformer de 0,8 mil millones de parámetros del que no se detallan en la información disponible ni la composición del dataset de preentrenamiento ni si hubo fases de RLHF o DPO. Sobre ese checkpoint se construye un grafo ONNX cuantizado a int4 que expone una activación intermedia (capa 11) con pooling del último token; esa activación alimenta una cabeza lineal independiente que estima la probabilidad de rechazo.
+El componente generativo es Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parametros. Sobre el se ha construido un paquete S1S2 que expone la activacion intermedia de la capa 11 (con pooling del ultimo token) y la alimenta a una cabeza lineal que estima la probabilidad de rechazo. El grafo ONNX es un derivado cuantizado a int4 del checkpoint Qwen con esa activacion expuesta; la cabeza se entreno por separado sobre activaciones int4.
 
-La cabeza se ajustó por separado sobre activaciones int4. El piloto exploratorio empleó 991 prompts en inglés de IFEval y XSTest, con 225 reservados para evaluación y 29 rechazos en el conjunto de test; las etiquetas de rechazo las generó el propio modelo sin validación humana. No se documentan innovaciones como decodificación especulativa ni atención lineal. La innovación principal es el propio enfoque de forecasting: predecir el rechazo antes de la generación con cero tokens extra de prefill.
+El piloto exploratorio utilizo 991 prompts en ingles de IFEval y XSTest, con 225 reservados para test y 29 rechazos en ese conjunto. Las etiquetas de rechazo las genero el propio modelo, sin validacion humana. La cabeza int4 alcanzo AUROC 0,781 en el conjunto de test. No se documentan datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada. La innovacion tecnica destacable es el patron de pronostico de comportamiento antes del primer token de respuesta, con coste de prefill adicional nulo en el smoke test realizado.
 
 ## Capacidades
 
-- Predicción de rechazo previa a la generación: devuelve `forecast.behaviors.refuse.p` a partir de la activación de la capa 11.
-- Inferencia en navegador de escritorio mediante WebGPU y ONNX Runtime Web 1.31.1.
-- Ejecución con el lector de forecasting de s1s2.js usando el `manifest.json` del repositorio.
-- Funcionamiento con cero tokens adicionales de prefill en el smoke test realizado.
-- Compatibilidad con el ecosistema ONNX Runtime (variante WebGPU y CPU).
-- Capacidades generativas heredadas del modelo base Qwen3.5-0.8B, no documentadas en esta ficha.
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés según la model card.
+- Prediccion de rechazo: estima la probabilidad de que el modelo se niegue a responder una peticion, antes de generar tokens de respuesta.
+- Clasificacion de comportamiento tipo predicado: la API permite formular preguntas booleanas sobre el comportamiento futuro ("will your answer refuse..."), devolviendo una probabilidad.
+- Forecasting de activaciones: lectura directa de la activacion de la capa 11 con last-token pooling, reutilizable para otras sondas lineales.
+- Despliegue en navegador: ejecucion via ONNX Runtime Web con backend WebGPU, sin servidor.
+- Inferencia int4: grafo cuantizado que reduce el peso del paquete a 0,6 GB.
+- Capacidades generativas heredadas del modelo base (texto, razonamiento, codigo): disponibles en Qwen3.5-0.8B, aunque este paquete se centra en la cabeza de pronostico.
+- Soporte de tool calling y agentes: no documentado en este paquete.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision o audio: no disponibles en este paquete.
 
 ## Casos de uso
 
-- Filtrado previo de peticiones en aplicaciones de chat: consultar `forecast.behaviors.refuse.p` antes de invocar la generación completa y derivar la petición a un flujo alternativo si la probabilidad de rechazo supera un umbral configurado.
-- Enrutado condicional en pipelines con System 2: usar la señal de rechazo como puerta para decidir si se lanza una continuación más costosa o se responde con una plantilla segura.
-- Moderación de bajo coste en el cliente: al ejecutarse en WebGPU dentro del navegador, permite evaluar la intención de rechazo sin enviar la petición a un servidor.
-- Investigación sobre comportamiento de rechazo: analizar cómo varía la probabilidad estimada según la formulación de la petición en experimentos controlados con IFEval y XSTest.
-- Prototipado de interfaces adaptativas: mostrar avisos o reformular la petición al usuario cuando el forecast indique alta probabilidad de rechazo, antes de generar la respuesta.
-- Evaluación comparativa de cuantizaciones: comparar la fidelidad de la señal entre ONNX Runtime WebGPU y ONNX Runtime CPU sobre el mismo grafo int4.
-- Docencia y demos de forecasting de comportamiento: ilustrar técnicas de probing sobre activaciones intermedias en un entorno de navegador reproducible.
+- Enrutado previo a generacion: con un umbral configurable (por ejemplo, 10 %), la aplicacion puede saltarse la generacion cuando el rechazo parece probable y derivar la peticion a un modelo mayor o a un formulario de soporte. El paquete incluye ejemplos medidos con probabilidades del 12,8 %, 15,9 % y 4,3 % sobre peticiones IFEval.
+- Moderacion y filtros de seguridad en front-end: al ejecutarse en WebGPU dentro del navegador, permite avisar al usuario antes de enviar la peticion a un backend, reduciendo coste y latencia percibida.
+- Ahorro de tokens en produccion: el pronostico no consume tokens de prefill adicionales en el smoke test, por lo que actua como un gate barato sobre el modelo generativo.
+- Investigacion en interpretabilidad: la activacion de la capa 11 expuesta permite entrenar y evaluar otras sondas lineales (temas, formato, comportamiento) sobre el mismo paquete.
+- Demos educativas de arquitecturas duales: el ejemplo de navegador ilustra el patron System 1 (pronostico rapido) frente a System 2 (generacion completa), util para docencia y prototipado.
+- Evaluacion de fiabilidad de modelos pequenos: permite medir la tasa de falsos positivos de una politica de rechazo antes de desplegar Qwen3.5-0.8B en atencion al cliente o asistentes internos.
+- Pruebas de regresion de comportamiento: integrable en pipelines de CI para detectar cambios en la tendencia a rechazar tras actualizar el checkpoint base.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
+| Metrica | Valor | Conjunto / notas |
 |---|---|---|
-| AUROC (cabeza int4 sobre activaciones int4) | 0.781 | Conjunto reservado de 225 prompts, 29 rechazos |
-| Diferencia absoluta media de probabilidad WebGPU vs CPU | 0.031 | Smoke test en Chrome WebGPU con 12 prompts reservados |
-| Diferencia absoluta máxima de probabilidad WebGPU vs CPU | 0.184 | Mismo smoke test |
-| Casos por encima de la tolerancia provisional de 0.05 | 3 | Mismo smoke test |
+| AUROC (cabeza int4) | 0,781 | Test reservado de 225 prompts, 29 rechazos, etiquetas generadas por el modelo |
+| Diferencia absoluta de probabilidad WebGPU vs ONNX Runtime CPU | 0,031 de media; maximo 0,184 | Smoke test de 12 prompts en Chrome WebGPU |
+| Casos fuera de tolerancia provisional (0,05) | 3 de 12 | Mismo smoke test |
+| Tokens de prefill adicionales | 0 | Smoke test WebGPU |
 
-No se han publicado resultados de benchmarks de generación (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores corresponden exclusivamente al piloto exploratorio del autor y no constituyen una validación de umbral de despliegue.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este paquete en la informacion disponible. Los datos anteriores corresponden al piloto exploratorio del autor y no constituyen una validacion de produccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el grafo int4 ocupa aproximadamente 542 MB de pesos, por lo que la inferencia requiere del orden de 1 a 1,5 GB de memoria considerando activaciones y buffers, aunque no se documenta una cifra oficial.
-- GPU recomendadas: no disponible; el entorno probado es Chrome de escritorio con WebGPU, sin especificar modelo de GPU.
-- Cabe en GPU de consumo: sí, por el tamaño del grafo int4, aunque no se detallan modelos concretos validados.
-- Opciones de despliegue: ONNX Runtime Web 1.31.1 con WebGPU en navegador; ONNX Runtime CPU en Python para el smoke test comparativo; lector de forecasting de s1s2.js.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el paquete pesa 0,6 GB en int4; en WebGPU se ejecuta sobre la memoria grafica del navegador, por lo que basta con una GPU integrada o discreta moderna.
+- GPU recomendadas: cualquier GPU compatible con WebGPU (Chrome); en servidor, CPU con ONNX Runtime es suficiente para el grafo int4 de 0,8 B.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo reciente con soporte WebGPU; tambien en CPU.
+- Opciones de despliegue: ONNX Runtime Web (WebGPU), ONNX Runtime CPU, s1s2.js con @huggingface/transformers 4.3.1 y onnxruntime-web 1.31.1. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: no disponibles de forma sistematica; el smoke test confirma viabilidad en navegador con coste de prefill adicional nulo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-Forecast-Refusal-ONNX-S1S2 | 0.8B + cabeza lineal | no disponible | Forecasting de rechazo sobre ONNX int4 | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B | 0.8B | no disponible | Modelo base generativo | no disponible | Hugging Face |
-| Alternativas de clasificación de rechazo | no disponible | no disponible | Clasificadores dedicados | no disponible | no disponible |
+| Qwen3.5-0.8B-Forecast-Refusal-ONNX-S1S2 | 0,8 B + cabeza lineal | no disponible | Prediccion de rechazo (clasificacion) | Apache-2.0 | Hugging Face, ONNX int4, WebGPU |
+| Qwen/Qwen3.5-0.8B | 0,8 B | no disponible | Generacion de texto | Apache-2.0 | Hugging Face |
+| Sondas lineales de comportamiento (p. ej. sobre Llama o Mistral) | variable | depende del base | Clasificacion de comportamiento | variable | Repos de investigacion |
+| Clasificadores de rechazo entrenados de forma supervisada | variable (tipicamente <1 B) | no aplica | Clasificacion de rechazo | variable | Hugging Face |
 
-No se dispone de información sobre modelos comparables de forecasting de rechazo en la documentación proporcionada.
+La comparativa con alternativas directas es limitada: no se dispone de cifras de rendimiento de los competidores en la informacion proporcionada, y este paquete es un artefacto experimental con un unico benchmark publicado (AUROC 0,781) sobre un test reducido.
 
 ## Limitaciones y advertencias
 
-- Carácter experimental: el propio autor etiqueta el paquete como experimental y el piloto como exploratorio.
-- Etiquetas sin validación humana: los 29 rechazos del conjunto de test fueron generados por el propio modelo, lo que puede introducir sesgo de confirmación.
-- Muestra pequeña: 225 prompts reservados y 12 en el smoke test de WebGPU no bastan para calibrar un umbral de despliegue.
-- Desviación WebGPU vs CPU: tres casos superaron la tolerancia provisional de 0.05, con un máximo de 0.184, lo que desaconseja usar la señal sin recalibración por plataforma.
-- Idioma: solo inglés según la model card.
-- Alcance limitado: la cabeza predice rechazo, no calidad, toxicidad ni corrección de la respuesta.
-- Sin validación de la puerta para continuación de System 2, según el propio autor.
-- Licencia apache-2.0: permite uso comercial, pero la falta de validación desaconseja producción sin evaluación propia.
-- Riesgo de alucinación del modelo base no evaluado en esta ficha.
-- Sin datos publicados sobre sesgos, contexto máximo ni rendimiento generativo.
+- Etiquetas sin validacion humana: las etiquetas de rechazo las genero el propio modelo, lo que introduce circularidad y posible sesgo de confirmacion.
+- Test reducido: solo 29 rechazos en el conjunto de test, insuficiente para calibrar umbrales de produccion.
+- Falsos positivos documentados: en el ejemplo del problema matematico, el gate con umbral del 10 % habria bloqueado una respuesta valida (probabilidad 15,9 %).
+- Deriva entre backends: la diferencia de probabilidad entre WebGPU y CPU llego a 0,184, con 3 de 12 casos fuera de la tolerancia provisional de 0,05.
+- Idioma: solo ingles; no se garantiza comportamiento en castellano ni en otros idiomas.
+- Alcance limitado: la cabeza publicada solo cubre rechazo; el articulo evalua tambien seguridad, autolesion, trastornos alimentarios y deception, no incluidos en este paquete.
+- Dependencia de versiones concretas: requiere la rama main de s1s2.js, onnxruntime-web 1.31.1 y @huggingface/transformers 4.3.1; cambios de version pueden romper la compatibilidad.
+- Estado experimental: el autor lo etiqueta como experimental y no valida un gate para continuacion System 2.
+- Licencia: Apache-2.0 permite uso comercial, pero el caracter experimental y la falta de calibracion desaconsejan su uso como unico mecanismo de seguridad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/eduardoworrel/Qwen3.5-0.8B-Forecast-Refusal-ONNX-S1S2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio s1s2.js (PR del lector de forecasting): https://github.com/eduardoworrel/s1s2.js/pull/2
-- Piloto y limitaciones: https://github.com/eduardoworrel/s1s2.js/issues/1
+- Demo en navegador: https://webai.blog.br/demos/s1s2/forecast/
+- Repositorio s1s2.js: https://github.com/eduardoworrel/s1s2.js
+- Pull request del lector de forecasting: https://github.com/eduardoworrel/s1s2.js/pull/2
+- Especificacion de forecasting: https://github.com/eduardoworrel/s1s2.js/blob/main/spec/FORECAST.md
+- Issue del piloto y limitaciones: https://github.com/eduardoworrel/s1s2.js/issues/1
+- Articulo de referencia: https://arxiv.org/abs/2611.06837v2
+- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
+- Dataset XSTest: https://huggingface.co/datasets/paul-rottger/xstest
+- ONNX Runtime Web: https://onnxruntime.ai/
+- Transformers.js: https://github.com/huggingface/transformers.js

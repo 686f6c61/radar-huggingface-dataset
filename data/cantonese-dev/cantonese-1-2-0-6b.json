@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 91,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": 914643008,
   "parameters_human": "914.6M",
@@ -39,26 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cantonese - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Cantonese",
-      "snippet": "Cantonese is the traditional prestige variety of Yue Chinese, a Sinitic language belonging to the Sino-Tibetan language family. It …"
-    },
-    {
-      "title": "Cantonese people - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Cantonese_people",
-      "snippet": "Historically centred around Guangzhou and the surrounding Pearl River Delta, the Cantonese people established the Cantonese …"
-    },
-    {
-      "title": "Learn Cantonese",
-      "url": "https://www.learn-cantonese.com/",
-      "snippet": "Learn Cantonese with clear, structured lessons, real audio, and simple explanations. Start speaking with practical, step‑by‑step …"
-    },
-    {
-      "title": "Cantonese.hk, Learn Hong Kong Cantonese: Lessons, Dictionary, …",
-      "url": "https://cantonese.hk/",
-      "snippet": "LingQ-style transcript reading on real HK content. All on the same vocabulary spine, so what you hear today shows up in a drill …"
-    }
-  ]
+  "sources": []
 }

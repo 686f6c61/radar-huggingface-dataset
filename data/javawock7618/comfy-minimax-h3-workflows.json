@@ -5,7 +5,7 @@
   "author": "javawock7618",
   "url": "https://huggingface.co/javawock7618/comfy-MiniMax-H3-workflows",
   "created_at": "2026-08-06T06:42:09.000Z",
-  "updated_at": "2026-12-05T02:22:53.000Z",
+  "updated_at": "2026-12-05T10:43:39.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-video",
@@ -54,7 +54,7 @@
     "image-to-video",
     "region:us"
   ],
-  "likes": 176,
+  "likes": 177,
   "downloads_30d": 0,
   "trending_score": 10,
   "parameters": null,

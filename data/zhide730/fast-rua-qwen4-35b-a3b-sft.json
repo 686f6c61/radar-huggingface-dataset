@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "zhide730/Fast-RUA-Qwen4-35B-A3B-SFT",
+  "slug": "zhide730-fast-rua-qwen4-35b-a3b-sft",
+  "author": "zhide730",
+  "url": "https://huggingface.co/zhide730/Fast-RUA-Qwen4-35B-A3B-SFT",
+  "created_at": "2026-12-05T08:26:18.000Z",
+  "updated_at": "2026-12-06T11:40:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 62018169850,
+  "storage_human": "62.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

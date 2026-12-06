@@ -2,99 +2,101 @@
 
 ## Resumen
 
-`moe-expert-datainfra-4b` es un modelo de lenguaje pequeño (SLM) de 4 mil millones de parámetros, especializado en ingeniería de datos, optimización de consultas SQL analíticas y gestión de infraestructura de bases de datos. Ha sido desarrollado por el autor h3rb3rn como parte de la arquitectura compuesta "MoE Sovereign", donde actúa como experto en infraestructura de datos. El modelo se ha obtenido mediante destilación de los modelos DeepSeek-V3 y Qwen2.5-72B-Instruct, utilizando el supercomputador LUMI-G con 8 GPU AMD Instinct MI250X de 128 GB cada una.
+`moe-expert-datainfra-4b` es un ajuste fino mediante LoRA del decodificador de texto de Qwen3.5-4B, desarrollado por el usuario h3rb3rn y publicado en Hugging Face bajo licencia Apache 2.0. Forma parte del sistema compuesto de IA "MoE Sovereign", en el que este modelo actúa como el experto de dominio en infraestructura de datos, especializado en PostgreSQL, DuckDB y ClickHouse. Su objetivo es producir SQL ejecutable, diagnósticos de planes de consulta basados en EXPLAIN ANALYZE, migraciones de esquema sin tiempo de inactividad y recomendaciones precisas de índices.
 
-La arquitectura base es Qwen3.5-4B, un modelo híbrido que combina atención lineal y capas Mamba, lo que permite un procesamiento eficiente de secuencias largas. El modelo está optimizado para tareas de alta precisión en SQL, incluyendo PostgreSQL, DuckDB y ClickHouse, con capacidades como diagnóstico de planes de ejecución, recomendación de índices y migraciones de esquema sin tiempo de inactividad. Su relevancia radica en que aborda un dominio donde la verificación objetiva (validación de sintaxis, ejecución de `EXPLAIN ANALYZE`, rollback de migraciones) permite un ajuste fino orientado a resultados medibles.
+El modelo base Qwen3.5-4B no es un transformer convencional: emplea una arquitectura híbrida de atención lineal y atención completa, con 32 capas (8 de atención completa y 24 lineales de estilo Mamba), tamaño oculto de 2.560 y un vocabulario de 248.320 tokens. Mantiene la ventana de contexto nativa de 262.144 tokens del modelo base, lo que lo hace adecuado para trabajar con esquemas de bases de datos extensos y consultas de gran longitud.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y GGUF (cuantizaciones Q4_K_M y Q8_0), y soporta los idiomas inglés y alemán.
+Es relevante ahora porque demuestra un patrón de especialización de bajo coste: con solo 60,9 millones de parámetros entrenables (1,43 % del total) y 1 hora y 40 minutos en 8 GPU AMD Instinct MI250X del clúster EuroHPC LUMI-G, se obtiene un experto de dominio que conserva las capacidades generales del modelo base. No obstante, la propia model card advierte de que no supera al modelo base en las pruebas publicadas y que sus respuestas deben tratarse como borradores a verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: atención lineal + Mamba (base Qwen3.5-4B) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | en, de |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Transformer híbrido de atención lineal y atención completa (32 capas: 8 full-attention, 24 linear/Mamba-style) |
+| Parametros totales | 4.205.751.296 (4.266.699.776 segun la model card) |
+| Parametros activos | No es MoE; 60.948.480 parametros entrenables (LoRA, 1,43 %) |
+| Longitud de contexto | 262.144 tokens (nativa del modelo base) |
+| Tipos de cuantizacion | f16, Q8_0, Q4_K_M (GGUF); KV-cache q4_0 o f16 |
+| Idiomas soportados | Ingles y aleman |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5-4B, que combina atención lineal con capas Mamba, un diseño híbrido que reduce el coste computacional frente a la atención completa y permite manejar contextos largos de forma eficiente. Sobre esta base se ha aplicado un proceso de destilación desde dos modelos maestros: DeepSeek-V3 y Qwen2.5-72B-Instruct. El entrenamiento se realizó en el supercomputador LUMI-G con 8 GPU AMD Instinct MI250X de 128 GB, utilizando DeepSpeed ZeRO-2, ROCm 7.0 y PyTorch 2.6.
+El modelo parte de Qwen3.5-4B, un decodificador híbrido que combina 8 capas de atención completa con 24 capas de atención lineal de estilo Mamba, tamaño oculto de 2.560 y vocabulario de 248.320 tokens. Sobre esta base se aplicó un ajuste LoRA de rango 32, alpha 64 y dropout 0,05, dirigido a las proyecciones `q/k/v/o_proj`, `gate/up/down_proj` y a las proyecciones de atención lineal `in_proj_qkv`, `in_proj_z` y `out_proj`. La pérdida se calculó únicamente sobre la respuesta del asistente (tokens de prompt enmascarados) y en modo no-thinking, con un bloque think vacío en el prompt.
 
-El conjunto de datos de entrenamiento (SFT) contiene 33.200 trayectorias de ingeniería de bases de datos validadas mediante ejecución real contra motores PostgreSQL, DuckDB y ClickHouse. Se empleó LoRA con rango r=16 y alpha=32, aplicado a los módulos q, k, v, o, gate, up y down. El entrenamiento se realizó durante 3 épocas con un tamaño de lote efectivo de 128 (micro-lote 4 × 8 GPUs × acumulación de gradientes 4). Tras el entrenamiento, los adaptadores LoRA se fusionaron en CPU en BF16 y se exportaron a GGUF con cuantizaciones Q4_K_M y Q8_0.
+El entrenamiento consistió en 2 épocas (253 pasos de optimizador) con batch efectivo de 32, tasa de aprendizaje 1e-4 con decaimiento coseno y 3 % de warmup, longitud de secuencia de hasta 6.144 tokens y sharding con DeepSpeed ZeRO-2 en bf16. El conjunto de datos reunió 4.040 ejemplos: 3.232 pares instrucción/respuesta de infraestructura de datos (filtrados para eliminar secretos, marcadores de posición, bloques think y duplicados) y 808 ejemplos de capacidades generales (llamadas a herramientas, resistencia a inyección de prompts, salida estructurada, seguimiento de instrucciones y alemán). La pérdida de validación sobre 100 prompts reservados evolucionó de 0,696 a 0,622 al final de la época 2, y la pérdida de entrenamiento terminó en torno a 0,55.
 
 ## Capacidades
 
-- Generación de SQL analítico y relacional complejo: CTEs, funciones de ventana (LEAD, LAG, DENSE_RANK), agregaciones analíticas para PostgreSQL, DuckDB y ClickHouse.
-- Diagnóstico de planes de consulta: identifica escaneos secuenciales, derrames de hash join, cuellos de botella en bitmap heap scan y sugiere índices compuestos o de cobertura.
-- Migraciones de esquema deterministas: genera DDL compatible con versiones anteriores, como `ADD COLUMN ... DEFAULT` sin bloqueos exclusivos de tabla, y creación concurrente de índices.
-- Dimensionamiento de infraestructura de datos: calcula asignaciones de memoria para `work_mem`, `shared_buffers` y claves de particionado de almacenamiento.
-- Soporte de tool calling: no se menciona explícitamente, pero el modelo está diseñado para integrarse en pipelines de ejecución de consultas.
-- Multilingüe limitado: inglés y alemán.
-- Modo de razonamiento: no se especifica un modo de pensamiento explícito, pero la destilación de modelos grandes sugiere capacidades de razonamiento multi-paso.
+- Generación de SQL concreto y ejecutable para PostgreSQL, DuckDB y ClickHouse, con verificación de sintaxis antes de responder.
+- Diagnóstico de planes de consulta mediante EXPLAIN ANALYZE y recomendaciones de índices.
+- Diseño de migraciones de esquema seguras y sin tiempo de inactividad.
+- Llamadas a herramientas y function calling (10/12 en la prueba de capacidades).
+- Salida estructurada y seguimiento de instrucciones.
+- Resistencia a inyección de prompts.
+- Capacidad multilingüe limitada a inglés y alemán.
+- Contexto largo funcional: la model card reporta uso completo de 262.144 tokens con KV-cache q4_0 y Flash Attention.
+- Modo no-thinking: el modelo fue entrenado con un bloque think vacío, por lo que no se espera razonamiento extendido explícito.
 
 ## Casos de uso
 
-- Optimización de consultas lentas en producción: el modelo analiza el plan de ejecución de una consulta PostgreSQL mediante `EXPLAIN (ANALYZE, BUFFERS)` y sugiere reescrituras o índices que reducen el coste medido en lecturas de buffer.
-- Generación de informes analíticos en DuckDB: permite crear consultas que aprovechan el escaneo de archivos Parquet y funciones específicas de OLAP, reduciendo el tiempo de desarrollo.
-- Migraciones de esquema sin tiempo de inactividad: genera scripts DDL que utilizan `CREATE INDEX CONCURRENTLY` y `ADD CONSTRAINT ... NOT VALID` seguido de `VALIDATE CONSTRAINT`, evitando bloqueos de tabla en entornos de alta disponibilidad.
-- Recomendación de índices para cargas de trabajo mixtas: a partir de un esquema y un conjunto de consultas frecuentes, el modelo propone índices compuestos con cláusulas `INCLUDE` para cubrir consultas sin acceder a la tabla.
-- Dimensionamiento de recursos de base de datos: ayuda a calcular valores adecuados para `work_mem` y `shared_buffers` según el tamaño del dataset y el tipo de consultas, mejorando el rendimiento global.
-- Automatización de pipelines de integración continua: el modelo puede integrarse en un pipeline CI/CD para validar que los cambios de esquema son compatibles y que las consultas nuevas pasan pruebas de ejecución contra una base de datos de prueba.
-- Soporte técnico especializado: como asistente para administradores de bases de datos, proporciona respuestas concretas sobre sintaxis SQL específica de cada motor y estrategias de particionado.
+- Revisión de consultas en producción: el modelo analiza consultas SQL lentas y propone reescrituras con recomendaciones de índices basadas en el plan de ejecución, adecuado por su especialización declarada en PostgreSQL, DuckDB y ClickHouse.
+- Asistente de migraciones de esquema: genera scripts de migración por fases con estrategias de compatibilidad hacia atrás, aprovechando su entrenamiento en migraciones sin tiempo de inactividad.
+- Automatización de EXPLAIN ANALYZE en pipelines de CI: puede integrarse como paso de validación que interpreta los planes de consulta y detecta regresiones de rendimiento antes del despliegue.
+- Soporte interno para equipos de datos: responde preguntas sobre modelado, particionado y estrategias de indexación en conversaciones multi-turno gracias a su ventana de 262.144 tokens.
+- Generación de documentación técnica de bases de datos: produce resúmenes y guías de esquema, aunque la model card advierte de que los resúmenes tienden a ser demasiado largos.
+- Componente de un sistema compuesto de agentes: actúa como experto de dominio enrutado dentro de la arquitectura MoE Sovereign, recibiendo solo consultas de infraestructura de datos.
+- Asistencia bilingüe inglés-alemán para equipos europeos de ingeniería de datos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación sobre un conjunto de pruebas de 1.000 tareas de infraestructura de datos y optimización SQL, ejecutadas contra PostgreSQL 16, DuckDB 1.1 y ClickHouse 24.8, con temperatura 0.05 y 3 semillas independientes. Los resultados comparan el modelo destilado con el modelo base Qwen 3.5 4B:
+Evaluación realizada en una Tesla M60 de 8 GB con cuantización Q4_K_M, KV q4_0 y contexto de 262.144 tokens. Los verificadores son deterministas (código y SQL ejecutados, comprobaciones de esquema, valores exactos). Solo hay 6 tareas por dominio, por lo que la diferencia de una tarea es ruido.
 
-| Metrica | Qwen 3.5 4B base | moe-expert-datainfra-4b | Delta |
+| Prueba | Esta version | v1 (anterior) | Qwen3.5-4B base |
 |---|---|---|---|
-| Validez de sintaxis SQL (multi-dialecto) | 76,4 % | 99,2 % | +22,8 % |
-| Tasa de SQL ejecutable (compatible con esquema) | 69,1 % | 96,8 % | +27,7 % |
-| Tasa de victoria en optimizacion de planes | 48,3 % | 89,4 % | +41,1 % |
-| Precision en recomendacion de indices | 58,0 % | 95,2 % | +37,2 % |
-| Invariantes de migracion de esquema seguras | 54,2 % | 97,6 % | +43,4 % |
-| Correccion en funciones de ventana analiticas | 62,5 % | 93,8 % | +31,3 % |
+| Sonda de dominio (9 dominios x 6 tareas) | 43/54 = 0,80 | 34/54 = 0,63 | 44/54 = 0,81 |
+| Dominio datainfra | 6/6 | 3/6 | 6/6 |
+| Sonda de capacidades (herramientas, inyección, salida estructurada, instrucciones, thinking, alemán, contexto largo) | 29/33 = 0,88 | 14/33 = 0,42 | 33/33 = 1,00 |
+| Llamadas a herramientas | 10/12 | 0/12 | 12/12 |
 
-No se proporcionan resultados de benchmarks estándar como MMLU o HumanEval en la información disponible.
+La model card es explícita: esta versión repara el daño de la receta 1 (llamadas a herramientas, modo thinking, resistencia a inyección) y mantiene el dominio datainfra al nivel del modelo base, pero no lo supera en estas pruebas. Las tareas de datainfra ya están saturadas por el modelo base, por lo que la sonda no puede mostrar mejora en ese dominio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q4_K_M (aproximadamente 4 bits por peso), el modelo ocupa alrededor de 2,5 GB de memoria, por lo que cabe en GPUs con 4 GB o más. Con Q8_0, el uso de memoria sube a unos 4,5 GB, requiriendo al menos 6 GB de VRAM.
-- GPU recomendadas: para ejecucion local en consumer, una RTX 3060 (12 GB) o superior es suficiente. Para despliegue en servidor, una A10G o A100 (40 GB) permite ejecutar multiples instancias o lotes grandes.
-- Compatibilidad con consumer GPU: sí, el modelo puede ejecutarse en GPUs de gama media como RTX 3060, RTX 4060 Ti o similares gracias a su tamaño reducido y cuantizaciones GGUF.
-- Opciones de despliegue: al estar disponible en formato GGUF, puede usarse con llama.cpp, Ollama, LM Studio o vLLM (con adaptacion). Tambien es compatible con el ecosistema transformers de Hugging Face.
-- Latencia y throughput estimados: no se han publicado datos especificos. En una RTX 4090, se espera una generacion de 50-100 tokens/segundo con Q4_K_M, aunque depende de la longitud de la secuencia.
+- VRAM estimada: aproximadamente 2,5-3 GB para Q4_K_M, unos 4,5 GB para Q8_0 y unos 8,5 GB para f16 (solo pesos).
+- Contexto completo de 262.144 tokens viable en grupos multi-GPU con KV-cache q4_0 y Flash Attention (Ampere/Turing o superior).
+- En GPU consumer de 8 GB, limitar `num_ctx` a lo que quepa en VRAM; en GPU Maxwell sin Flash Attention, usar KV-cache f16.
+- GPU recomendadas: AMD Instinct MI250X (entrenamiento), Tesla M60 (evaluación reportada), RTX 4090, A100 y H100 para despliegues de contexto largo.
+- Cabe en GPU consumer: sí, con Q4_K_M en tarjetas de 8 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama (la model card incluye un `Modelfile`), transformers y servidores compatibles con endpoints.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-El modelo se compara directamente con su base, Qwen3.5-4B, y con los modelos maestros de los que se destila, aunque estos ultimos tienen un tamano muy superior. No se dispone de datos de otros modelos especializados en SQL del mismo tamano para una comparativa directa.
-
-| Modelo | Parametros | Contexto | Especializacion | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| moe-expert-datainfra-4b | 4,2 B | no disponible | SQL, PostgreSQL, DuckDB, ClickHouse, migraciones | Apache-2.0 |
-| Qwen3.5-4B (base) | 4,2 B | no disponible | Generico | Apache-2.0 |
-| DeepSeek-V3 (maestro) | 671 B (MoE) | 128 K | Generico y codigo | MIT |
-| Qwen2.5-72B-Instruct (maestro) | 72 B | 128 K | Generico e instructivo | Apache-2.0 |
+| moe-expert-datainfra-4b | 4,2 B (60,9 M entrenables) | 262.144 | Apache 2.0 | Especializado en infraestructura de datos; no supera al base en las pruebas publicadas |
+| Qwen3.5-4B (base) | 4,2 B | 262.144 | Apache 2.0 | Obtiene 44/54 en la sonda de dominio y 33/33 en la de capacidades |
+| v1 del mismo autor | 4,2 B | 262.144 | Apache 2.0 | Receta anterior; 34/54 y 14/33, con 0/12 en llamadas a herramientas |
 
-El modelo destilado supera claramente a su base en las tareas especializadas, como se muestra en la tabla de benchmarks. No hay alternativas de tamano similar con el mismo enfoque en la informacion disponible.
+No se dispone de datos de benchmarks frente a otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinaciones: al ser un modelo especializado, puede generar SQL sintacticamente correcto pero semanticamente incorrecto en casos limite no cubiertos por el dataset de entrenamiento. Se recomienda validar siempre las consultas generadas en un entorno de pruebas.
-- Limitaciones de idioma: solo soporta ingles y aleman. No se ha entrenado para otros idiomas, por lo que las consultas o instrucciones en espanol, frances, etc. pueden producir resultados degradados.
-- Contexto limitado: no se ha especificado la longitud de contexto soportada. Dado que la arquitectura híbrida con Mamba suele manejar contextos largos, pero sin dato oficial, se debe asumir un limite conservador.
-- Dependencia de la validacion: el modelo esta optimizado para tareas verificables, pero no garantiza que todas las sugerencias de optimizacion sean correctas en entornos de produccion con datos y cargas especificas.
-- Licencia: Apache 2.0 permite uso comercial sin restricciones, pero se debe mantener la atribucion correspondiente.
-- Despliegue: el modelo requiere un motor compatible con GGUF o transformers. No se ha probado en todos los frameworks, por lo que se recomienda verificar la compatibilidad antes de usar en produccion.
+- No supera al modelo base en las pruebas publicadas; la especialización no aporta ganancia medible en el dominio datainfra.
+- Adivina argumentos de herramienta ausentes en lugar de preguntar (2/2 tareas fallidas).
+- Los resúmenes que genera son demasiado largos.
+- Puede inventar citas y números de artículo (ámbito de investigación y gobernanza).
+- Las respuestas deben tratarse como borradores a verificar; el propio autor lo indica.
+- Solo soporta inglés y alemán.
+- Entrenado en modo no-thinking, lo que limita el razonamiento extendido explícito.
+- El tamaño de las muestras de evaluación es pequeño (6 tareas por dominio), por lo que las diferencias de una tarea no son significativas.
+- Licencia Apache 2.0: permite uso comercial, pero persisten los riesgos de alucinación en SQL y migraciones, que deben validarse en entornos de prueba antes de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/h3rb3rn/moe-expert-datainfra-4b
-- Dataset de entrenamiento: https://huggingface.co/datasets/moe-sovereign/expert-datainfra-sft (mencionado en la model card, no se proporciona URL directa)
-- Supercomputador LUMI-G: https://www.lumi-supercomputer.eu/
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B (referenciado en la model card)
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Versión anterior (etiqueta git `v1`): disponible en el mismo repositorio de Hugging Face

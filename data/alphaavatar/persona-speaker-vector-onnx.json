@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Subito - Compra e vendi gratis in sicurezza",
-      "url": "https://www.subito.it/",
-      "snippet": "Su Subito compri e vendi di tutto, a distanza e in modo sostenibile. Con il pagamento protetto fai affari sempre sicuri e spedisci in …"
-    },
-    {
-      "title": "Subito - Annunci e offerte gratis con TuttoSubito",
-      "url": "https://www.subito.it/annunci-italia/vendita/usato/",
-      "snippet": "Scopri TuttoSubito, il servizio di Subito per comprare online in Italia in sicurezza con protezione acquisti."
-    },
-    {
-      "title": "Login area riservata - Subito.it",
-      "url": "https://areariservata.subito.it/login_form",
-      "snippet": "Vendi e compra nuovo e usato online in modo semplice, rapido e sicuro. Oltre 6 milioni di annunci di auto, case, lavoro, elettronica, …"
-    },
-    {
-      "title": "Annunci privati: auto, casa, lavoro, tempo libero - Annunci usato ...",
-      "url": "https://www2.subito.it/top_searches.htm",
-      "snippet": "Annunci privati: auto, casa, lavoro, tempo libero: Naviga tra gli annunci più ricercati di Subito.it, cerca tra migliaia di offerte di case, …"
-    },
-    {
-      "title": "Compra e vendi in sicurezza con Subito",
-      "url": "https://info.subito.it/compra-e-vendi-second-hand-new-begin.htm",
-      "snippet": "Puoi scegliere tra diversi metodi di pagamento, tutti sicuri e tracciati. Il tuo pagamento verrà custodito fino alla fine della transazione …"
-    }
-  ]
+  "sources": []
 }

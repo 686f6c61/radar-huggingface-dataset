@@ -2,106 +2,125 @@
 
 ## Resumen
 
-vega-arabic-qwen3.5-0.8b es un modelo de decisión tipada (decision model) construido sobre el lector congelado Qwen3.5-0.8B mediante el framework vegaml. No genera texto libre: responde tres preguntas estructuradas sobre un tuit en árabe en una sola pasada, devolviendo en cada caso una etiqueta o probabilidad calibrada. Las preguntas son sentimiento (positivo, negativo, neutro), sarcasmo (booleano con probabilidad) y dialecto (msa, egyptian, gulf, levantine). Lo desarrolla yasserrmd y se publica bajo licencia Apache-2.0.
+vega-arabic-qwen3.5-0.8b es un modelo de decisión tipada para árabe desarrollado por el usuario yasserrmd sobre el lector congelado Qwen/Qwen3.5-0.8B. No es un modelo generativo: responde a tres preguntas tipadas sobre un tuit árabe en una sola lectura (sentimiento con opciones positivo/negativo/neutro, sarcasmo como probabilidad booleana y dialecto entre msa, egyptian, gulf y levantine). El resultado de cada pregunta incluye una probabilidad calibrada.
 
-El modelo combina un lector transformer de 0,8 mil millones de parámetros (Qwen3.5-0.8B, congelado) con un motor físico de decisión denominado vega-U, que agrega las representaciones del lector y resuelve la respuesta. Sobre esa base se aplicó un LoRA con compuerta de rango 32 que se fusionó en el checkpoint final (`engine.safetensors`), junto con la calibración térmica en `vega_config.json`. El resultado es un único artefacto sin carpeta de adaptadores separada.
+El modelo pertenece al ecosistema vegaml y se distribuye como un artefacto autónomo y fusionado: el adaptador LoRA afinado se integra en `engine.safetensors`, la calibración en `vega_config.json` y el lector Qwen3.5-0.8B (pesos, configuración y tokenizador) se empaqueta en `backbone/`. Esto permite ejecutarlo completamente offline o en entornos aislados sin descargas adicionales. El repositorio ocupa 1,9 GB.
 
-Su relevancia práctica es doble: por un lado, demuestra un patrón de despliegue de clasificación multietiqueta con probabilidades calibradas (ECE en torno al 4-6 % en el split completo) sobre un modelo pequeño; por otro, expone con transparencia las limitaciones del etiquetado dialectal del corpus de origen, lo que resulta útil para quien evalúe su uso en producción sobre árabe dialectal.
+Su relevancia radica en el enfoque de "decisiones tipadas" con calibración explícita: en lugar de generar texto libre, el motor vega-U resuelve sobre una respuesta con probabilidad calibrada, lo que facilita su integración en pipelines de clasificación y su auditoría. Está entrenado y evaluado sobre el corpus ArSarcasm-v2 y otros conjuntos de árabe dialectal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lector transformer Qwen3.5-0.8B congelado + motor de decisión vega-U (LoRA con compuerta fusionado) |
-| Parametros totales | 0,8 mil millones en el lector; 835.937 parámetros entrenables en el LoRA y la red de compuerta |
+| Arquitectura | Lector transformer congelado (Qwen3.5-0.8B) más motor de decisión vega-U; no generativo |
+| Parametros totales | 0,8 mil millones (lector base Qwen3.5-0.8B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | árabe (ar), con dialectos msa, egyptian, gulf y levantine |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`engine.safetensors`, `port.safetensors`), `stats.npz`, `vega_config.json` |
+| Idiomas soportados | árabe (ar) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`engine.safetensors` más `backbone/` con pesos, config y tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura separa lectura y decisión. El lector es Qwen3.5-0.8B, cuyos pesos permanecen congelados y no se duplican en el repositorio: vegaml los descarga desde el repositorio original de Qwen en la primera carga. Sobre las proyecciones del motor vega-U se entrena un LoRA con compuerta de rango 32 (siete proyecciones más una red de compuerta, 835.937 parámetros entrenables), que después se fusiona como W + (alpha/rank)·B·A. La compuerta entrenada quedó completamente abierta en esta tarea (media 1.000), de modo que la fusión es exacta para estas preguntas. La calibración térmica y los umbrales conformales se ajustaron sobre el split de validación.
+El sistema combina un lector transformer congelado (Qwen3.5-0.8B) con el motor de física de decisión vega-U. El lector procesa el tuit y el motor resuelve una respuesta tipada por pregunta, devolviendo en cada caso una probabilidad calibrada. El ajuste fino se realizó mediante LoRA sobre el lector, y dicho adaptador se fusiona posteriormente en `engine.safetensors`; la calibración se almacena en `vega_config.json`. El modelo se distribuye como un único artefacto fusionado con el backbone incluido.
 
-Los datos de entrenamiento proceden de ArSarcasm-v2 (MIT), 15.548 tuits, con un preprocesado específico: eliminación de URL, sustitución de menciones por `@user`, conversión de guiones bajos de hashtags en espacios, limitación de la elongación de letras a 3 y eliminación de tatweel, conservando emojis. Se descartaron 241 duplicados de entrenamiento con etiquetas en conflicto y 7 tuits que también aparecían en el test. El dialecto magrebí (43 tuits) no tiene etiqueta de dialecto, aunque sí entrena sentimiento y sarcasmo. A 47 tuits etiquetados como MSA que contenían dos o más marcadores de golfo, egipcio o levantino se les retiró la etiqueta de dialecto (sin reetiquetar). Se reservó un 10 % estratificado para validación, usado solo para calibración. Durante el entrenamiento se añadieron negativos de compuerta: enunciados ar-SA de MASSIVE y titulares ingleses de ag_news, cada uno con una pregunta no relacionada. El entrenamiento usó entropía cruzada con balanceo de clases (frecuencia inversa de raíz cuadrada), 6 épocas, AdamW con schedule one-cycle y lr 3e-4 sobre una sola A100.
+El entrenamiento se apoyó en el dataset iabufarha/ArSarcasm-v2. No se especifican en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacable es el esquema de decisión tipada con calibración (ECE reportado) y el empaquetado autónomo que permite ejecución offline. El modelo responde a las preguntas definidas en `arabic_questions.json`; el ajuste fusionado se aplica también a otras preguntas, aunque para tareas no relacionadas se recomienda el motor estándar nandakishorm/vega-U.
 
 ## Capacidades
 
-- Clasificación de sentimiento en árabe con tres clases: positive, negative, neutral.
-- Detección de sarcasmo como probabilidad booleana calibrada, con umbral ajustable por el usuario.
-- Identificación de dialecto entre msa, egyptian, gulf y levantine.
-- Respuesta a las tres preguntas en una sola lectura del texto.
-- Salida con probabilidad calibrada por respuesta (calibración térmica y umbrales conformales).
-- No genera texto libre: es un modelo de decisión tipada, no un modelo generativo de uso general.
-- Soporte de preguntas tipadas adicionales mediante `arabic_questions.json`; para tareas no relacionadas se recomienda el motor vega-U estándar.
-- Sin soporte documentado de tool calling, function calling, agentes, visión ni audio.
+- Clasificación de sentimiento en tuits árabes (positivo, negativo, neutro) con probabilidad calibrada.
+- Detección de sarcasmo como probabilidad booleana.
+- Identificación de dialecto árabe entre msa, egyptian, gulf y levantine.
+- Respuesta a múltiples preguntas tipadas en una sola lectura del texto.
+- Salida con probabilidades calibradas (ECE reportado por pregunta).
+- Ejecución completamente offline o en entornos aislados (air-gapped).
+- No genera texto libre; es un modelo de decisión, no de generación.
+- Soporte de tool calling, agentes, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Moderación y análisis de sentimiento en redes sociales árabes: el modelo clasifica tuits en positivo, negativo o neutro con probabilidad calibrada, lo que permite fijar umbrales de revisión humana según el coste del error.
-- Monitorización de reputación de marca en dialecto del golfo: aunque la precisión dialectal es limitada, el sentimiento en la porción gulf alcanza 0,583 de accuracy y 0,543 de macro-F1, suficiente para señales de alerta temprana.
-- Detección de sarcasmo en encuestas y opinión pública: la probabilidad de sarcasmo (accuracy 0,717 y macro-F1 0,680 en el split completo) permite filtrar reseñas o comentarios irónicos antes de un análisis de sentimiento más profundo.
-- Enrutamiento por dialecto en atención al cliente: la etiqueta de dialecto puede usarse como señal débil para dirigir conversaciones a agentes o plantillas específicas, siempre con revisión humana dado el ruido del etiquetado de origen.
-- Investigación en lingüística computacional árabe: el modelo sirve como línea base reproducible sobre ArSarcasm-v2 con métricas de calibración (ECE) publicadas, útil para comparar nuevas aproximaciones.
-- Clasificación por lotes en pipelines de bajo coste: al apoyarse en un lector de 0,8 B y requerir solo inferencia de decisión, encaja en entornos con GPU modesta para procesar grandes volúmenes de tuits.
-- Filtrado previo en sistemas de análisis de opinión: usar la salida de sarcasmo y dialecto como características de entrada para un clasificador posterior de mayor tamaño.
+- Moderación de contenido en redes sociales: clasificar en tiempo real el sentimiento y el dialecto de tuits árabes para enrutar contenido sensible, aprovechando la salida con probabilidad calibrada para fijar umbrales de revisión humana.
+- Análisis de opinión regional: segmentar comentarios por dialecto (gulf, egyptian, levantine, msa) y medir sentimiento por región, útil para estudios de mercado en países del Golfo y Levante.
+- Detección de sarcasmo en atención al cliente: identificar respuestas sarcásticas en canales de soporte en árabe para priorizar la revisión manual y evitar malinterpretar la intención del usuario.
+- Monitorización de reputación de marca: procesar grandes volúmenes de menciones en árabe y agregar sentimiento calibrado por dialecto para paneles de analítica.
+- Enriquecimiento de datasets: etiquetar corpus de tuits árabes con sentimiento, sarcasmo y dialecto de forma automática y auditable, gracias a las probabilidades calibradas.
+- Despliegue en entornos aislados: al ser un artefacto autónomo con backbone incluido, puede ejecutarse en infraestructura sin acceso a red, como organismos públicos o entornos de investigación restringidos.
+- Filtrado previo en pipelines de NLP: usar las decisiones tipadas como etapa de preprocesado antes de modelos generativos o de resumen, reduciendo coste computacional.
 
 ## Benchmarks y rendimiento
 
-Split de test oficial de ArSarcasm-v2 (2.988 tuits). Base = motor vega-U zero-shot con el mismo lector y preguntas. ECE = error de calibración esperado (menor es mejor).
+Resultados en el split de test oficial de ArSarcasm-v2 (2988 tuits), comparando el motor base vega-U zero-shot con el modelo fusionado:
 
-| Pregunta | n | Base acc | Base macro-F1 | Base ECE % | Fusionado acc | Fusionado macro-F1 | Fusionado ECE % |
+| Pregunta | n | base acc | base macro-F1 | base ECE % | merged acc | merged macro-F1 | merged ECE % |
 |---|---|---|---|---|---|---|---|
-| sentiment | 2988 | 0,309 | 0,281 | 33,31 | 0,648 | 0,585 | 4,34 |
-| sarcasm | 2988 | 0,725 | 0,420 | 2,57 | 0,717 | 0,680 | 5,23 |
-| dialect | 2986 | 0,771 | 0,221 | 19,09 | 0,583 | 0,334 | 5,59 |
+| sentiment | 2988 | 0.309 | 0.281 | 33.31 | 0.648 | 0.585 | 4.34 |
+| sarcasm | 2988 | 0.725 | 0.420 | 2.57 | 0.717 | 0.680 | 5.23 |
+| dialect | 2986 | 0.771 | 0.221 | 19.09 | 0.583 | 0.334 | 5.59 |
 
-Porción de dialecto del golfo del split de test (319 tuits):
+Slice de dialecto del Golfo del test (319 tuits):
 
-| Pregunta | n | Base acc | Base macro-F1 | Base ECE % | Fusionado acc | Fusionado macro-F1 | Fusionado ECE % |
+| Pregunta | n | base acc | base macro-F1 | base ECE % | merged acc | merged macro-F1 | merged ECE % |
 |---|---|---|---|---|---|---|---|
-| sentiment | 319 | 0,370 | 0,280 | 28,86 | 0,583 | 0,543 | 5,36 |
-| sarcasm | 319 | 0,821 | 0,451 | 11,31 | 0,762 | 0,688 | 5,89 |
-| dialect | 319 | 0,006 | 0,006 | 56,06 | 0,191 | 0,080 | 30,62 |
+| sentiment | 319 | 0.370 | 0.280 | 28.86 | 0.583 | 0.543 | 5.36 |
+| sarcasm | 319 | 0.821 | 0.451 | 11.31 | 0.762 | 0.688 | 5.89 |
+| dialect | 319 | 0.006 | 0.006 | 56.06 | 0.191 | 0.080 | 30.62 |
 
-La accuracy de dialecto puede caer por debajo de la base en el conjunto completo porque el motor base etiqueta casi todo como MSA (77 % del test), lo que infla la accuracy y hunde el macro-F1; el macro-F1 es la métrica más justa para dialecto.
+Comparación con otros sistemas en cinco conjuntos de test (mejor valor en negrita según la model card):
+
+| Sistema | ArSarcasm sentiment acc | ArSarcasm sarcasm F1 | ArSarcasm dialect F1 | QADI dialect F1 | QADI UAE tagged Gulf | iSarcasmEval F1 | iSarcasmEval F1-sarcastic | AJGT acc | HARD acc |
+|---|---|---|---|---|---|---|---|---|---|
+| vega-arabic Jais-3-0.9B | **0.690** | **0.712** | 0.397 | **0.371** | 0.542 | **0.688** | **0.472** | **0.922** | 0.850 |
+| vega-arabic Qwen3.5-4B | 0.685 | 0.709 | **0.399** | 0.310 | 0.349 | 0.679 | 0.448 | 0.902 | 0.840 |
+| vega-arabic Qwen3.5-0.8B (este modelo) | 0.648 | 0.679 | 0.335 | 0.264 | 0.328 | 0.645 | 0.392 | 0.825 | 0.816 |
+| laya-ara | 0.460 | 0.632 | 0.172 | 0.281 | **0.578** | 0.578 | 0.252 | 0.810 | 0.797 |
+| laya-multilingual | 0.505 | 0.524 | 0.216 | 0.239 | 0.406 | 0.496 | 0.076 | 0.790 | 0.773 |
+| Qwen3.5-4B, prompted | 0.487 | 0.428 | 0.299 | 0.251 | 0.234 | 0.323 | 0.281 | 0.771 | **0.879** |
+| Jais-3-0.9B, prompted | 0.675 | 0.515 | 0.175 | 0.091 | 0.000 | 0.501 | 0.274 | 0.900 | 0.710 |
+
+Conjuntos de test empleados: ArSarcasm-v2 (2988 tuits), QADI (2632 tuits, 14 países, sin MSA en las etiquetas oro), iSarcasmEval árabe tarea A (1400 tuits, 14 % sarcásticos), AJGT (1799 tuits jordanos) y HARD (2000 reseñas de hoteles).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con un lector de 0,8 B y pesos en safetensors, la huella es reducida y cabe previsiblemente en GPU de consumo, aunque el dato no está publicado.
-- GPU recomendadas: el entrenamiento se realizó en una única A100; para inferencia no se especifican modelos concretos.
-- Cabe en GPU de consumo: no confirmado en la información disponible.
-- Opciones de despliegue: la librería vegaml (carga mediante `vega.load` y descarga del lector desde Hugging Face); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un lector de 0,8 mil millones de parámetros en precisión completa (fp16) el peso ronda los 1,6 GB, y el repositorio completo ocupa 1,9 GB.
+- GPU recomendadas: no disponible; por tamaño, cabe en GPUs de consumo con suficiente memoria.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del lector (0,8B), aunque no se especifican modelos concretos.
+- Opciones de despliegue: la librería vegaml mediante `vegaml.load()`; compatible con ejecución offline copiando la carpeta descargada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vega-arabic-qwen3.5-0.8b | 0,8 B (lector) + 835.937 entrenables | no disponible | Clasificación tipada árabe (sentimiento, sarcasmo, dialecto) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible | Generación de texto general | no disponible | Hugging Face |
-| nandakishorm/vega-U | no disponible | no disponible | Motor de decisión tipada genérico | Apache-2.0 | Hugging Face |
+| vega-arabic-qwen3.5-0.8b (este) | 0,8B | no disponible | Decisión tipada calibrada (sentimiento, sarcasmo, dialecto) | apache-2.0 | Hugging Face |
+| vega-arabic Qwen3.5-4B | 4B | no disponible | Decisión tipada calibrada | no disponible | Hugging Face (mismo autor) |
+| vega-arabic Jais-3-0.9B | 0,9B | no disponible | Decisión tipada calibrada | no disponible | Hugging Face (mismo autor) |
+| laya-ara | no disponible | no disponible | Clasificación árabe afinada | no disponible | Hugging Face |
+| Qwen3.5-4B prompted | 4B | no disponible | Prompting directo sin ajuste | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
+En rendimiento, el modelo de 0,8B queda por debajo de las variantes de 4B y Jais-3-0.9B del mismo autor en la mayoría de métricas, pero supera a laya-ara y laya-multilingual en sentimiento y sarcasmo de ArSarcasm, y a los modelos prompteados en varias columnas.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre tuits de SemEval, ASTD y DAICT: se espera menor precisión en documentos largos, cartas formales o texto que no sea de Twitter.
-- Golfo y levantino representan cada uno en torno al 5 % de los datos de entrenamiento; el árabe emiratí no se separa de otras variedades del golfo.
-- Las etiquetas de dialecto del corpus de origen son ruidosas: 60 etiquetas MSA del test parecen coloquiales según la regla aplicada, lo que limita la accuracy alcanzable. Tratar las puntuaciones de dialecto como cota inferior.
-- El sarcasmo es difícil incluso para personas: conviene elegir un umbral propio sobre la probabilidad.
-- No genera texto: no debe emplearse para tareas generativas, resumen ni diálogo.
-- Para tareas de decisión no relacionadas debe usarse el motor vega-U estándar, ya que el ajuste fusionado se aplica a cualquier pregunta.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de calibración deficiente fuera de la distribución de tuits de entrenamiento.
-- Sesgos conocidos: no documentados explícitamente en la información disponible, más allá del sesgo hacia MSA del motor base y del desbalance de dialectos.
-- Licencia Apache-2.0: permite uso comercial, pero debe respetarse la atribución a vegaml, vega-U, Qwen3.5-0.8B y ArSarcasm-v2.
+- No es un modelo generativo: solo responde a las preguntas tipadas definidas; no produce texto libre.
+- La precisión de dialecto puede caer por debajo del motor base en el conjunto completo: el motor base etiqueta casi todo como MSA (77 % del test), lo que infla la accuracy y penaliza el macro-F1; el macro-F1 es la métrica más justa para dialecto.
+- En el slice del Golfo, la precisión de dialecto es baja (0,191 de accuracy, 0,080 de macro-F1, ECE del 30,62 %), lo que indica calibración deficiente en ese subconjunto.
+- El sentimiento en el slice del Golfo también es limitado (0,583 de accuracy).
+- Riesgo de alucinación: al no generar texto, el riesgo se traslada a decisiones mal calibradas; conviene usar umbrales sobre las probabilidades.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Limitaciones de contexto o idioma: solo árabe; longitud de contexto no disponible; el rendimiento depende del dialecto y del dominio (tuits y reseñas).
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias del lector base (Qwen3.5-0.8B) y de los datasets empleados.
+- Para preguntas no relacionadas con las tres tareas, se recomienda el motor estándar nandakishorm/vega-U, ya que el ajuste fusionado se aplica a cualquier pregunta.
+- El modelo fue creado y actualizado en noviembre de 2026; verificar la vigencia de los resultados reportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yasserrmd/vega-arabic-qwen3.5-0.8b
-- Modelo base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Motor vega-U estándar: https://huggingface.co/nandakishorm/vega-U
+- Lector base Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Motor estándar vega-U: https://huggingface.co/nandakishorm/vega-U
 - Repositorio vegaml: https://github.com/NandhaKishorM/vegaml
-- Dataset ArSarcasm-v2: https://github.com/iabufarha/ArSarcasm-v2
+- Dataset ArSarcasm-v2: https://huggingface.co/datasets/iabufarha/ArSarcasm-v2
+- QADI: https://github.com/qcri/QADI
+- iSarcasmEval: https://github.com/iabufarha/iSarcasmEval
+- AJGT: https://github.com/komari6/Arabic-twitter-corpus-AJGT
+- HARD: https://github.com/elnagara/HARD-Arabic-Dataset

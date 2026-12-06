@@ -2,96 +2,90 @@
 
 ## Resumen
 
-Sten es un modelo de síntesis de voz (text-to-speech) en sueco desarrollado por Berget AI. Se trata de un fine-tuning de openbmb/VoxCPM2, un modelo de difusión autorregresiva de 2B parámetros sin tokenizador, sobre el que se ha entrenado un adaptador LoRA posteriormente fusionado con los pesos base. El resultado es un reemplazo directo del modelo original: misma arquitectura, mismos cargadores, pero con capacidad de producir habla natural en sueco, incluyendo la R alveolar correcta, prosodia sueca y el acento de palabras compuestas que el modelo base no genera de forma fiable.
+Sten es un modelo de síntesis de voz (text-to-speech) desarrollado por Berget AI, una empresa sueca, a partir de un ajuste fino del modelo base openbmb/VoxCPM2 mediante un adaptador LoRA fusionado en los pesos originales. El modelo está entrenado sobre un audiolibro narrado profesionalmente en sueco por un único hablante, y su objetivo es producir habla natural en sueco, corrigiendo deficiencias del modelo base en aspectos como la erre alveolar, la prosodia sueca y el acento en palabras compuestas.
 
-El modelo resuelve un problema concreto: los modelos TTS multilingües de propósito general no producen sueco natural. Según el autor, la evaluación del modelo base frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco no arrojó resultados satisfactorios en ninguno de los casos. Sten cubre esa carencia para una única voz, entrenada sobre un audiolibro narrado profesionalmente por un hablante nativo.
+La relevancia de Sten radica en que el modelo base VoxCPM2, entrenado mayoritariamente con otros idiomas, no generaba habla sueca natural según la evaluación del autor frente a alternativas como Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper. Sten cubre ese hueco para una voz concreta, manteniendo la misma arquitectura y los mismos cargadores que el modelo original, por lo que funciona como reemplazo directo.
 
-Con 2.290.004.544 parámetros y un repositorio de 5 GB, Sten está pensado para inferencia en producción con salida de audio a 48 kHz mono mediante el decodificador AudioVAE V2. La licencia Apache-2.0 y la disponibilidad de una API alojada en la UE (Suecia, con GDPR y DPA) lo hacen relevante para despliegues europeos que necesiten TTS en sueco con garantías de soberanía de datos.
+El modelo tiene 2.290.004.544 parámetros (aproximadamente 2,3 mil millones), se distribuye en formato safetensors con un tamaño de repositorio de 5,0 GB, y está publicado bajo licencia Apache 2.0. Está diseñado para su uso tanto local mediante la librería voxcpm como a través de la API alojada de Berget AI en la UE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión autorregresiva sin tokenizador (VoxCPM2), con decodificador AudioVAE V2 |
+| Arquitectura | VoxCPM2 (difusión autorregresiva sin tokenizador, según la model card del modelo base) |
 | Parametros totales | 2.290.004.544 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (parametro `max_len` por defecto: 4096) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Sueco (sv) e ingles (en); otros idiomas no soportados oficialmente |
-| Licencia | Apache-2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | sueco (sv) e inglés (en); otros idiomas no soportados oficialmente |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Frecuencia de muestreo de salida | 48 kHz mono |
-| Libreria | voxcpm |
-| Modelo base | openbmb/VoxCPM2 |
-| Tamano del repositorio | 5.0 GB |
 
 ## Arquitectura y entrenamiento
 
-Sten hereda la arquitectura de openbmb/VoxCPM2: un modelo de difusión autorregresiva sin tokenizador de 2B parámetros. La generación de audio se realiza mediante un proceso de difusión controlado por los parámetros `cfg_value` (classifier-free guidance) e `inference_timesteps`, y la salida se decodifica con AudioVAE V2 a 48 kHz mono. Al no depender de un tokenizador de audio discreto, el modelo opera directamente sobre representaciones continuas.
+Sten hereda la arquitectura del modelo base openbmb/VoxCPM2, descrita en su model card como un modelo de difusión autorregresiva sin tokenizador (tokenizer-free diffusion AR) de 2B parámetros. El ajuste fino se realizó mediante un adaptador LoRA entrenado sobre un audiolibro narrado profesionalmente en sueco por un único hablante, y posteriormente fusionado en los pesos del modelo base. El resultado es un modelo con la misma arquitectura y los mismos cargadores que el original, lo que permite usarlo como reemplazo directo sin cambios en el código de carga.
 
-El entrenamiento consistió en un fine-tuning mediante adaptador LoRA sobre los pesos base, utilizando un audiolibro en sueco narrado profesionalmente por un único hablante (dataset privado). El adaptador se fusionó posteriormente en los pesos del modelo, de modo que el resultado es un checkpoint único cargable con los mismos loaders que VoxCPM2. El adaptador LoRA por separado está disponible en bergetai/sten-lora, donde se documentan los detalles de entrenamiento y notas sobre ROCm. La narración fue cedida para entrenamiento de ML sin compensación, con acuerdo en vigor con Berget AI (noviembre de 2026). No se especifican en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La decodificación de audio se realiza mediante el decodificador AudioVAE V2, que produce salida mono a 48 kHz. Los detalles concretos del dataset de entrenamiento (número de tokens, composición exacta, duración del audiolibro) no están disponibles: la model card indica únicamente que los datos de entrenamiento son un audiolibro sueco narrado profesionalmente y que se mantienen privados. No se documenta el uso de RLHF ni DPO en la información proporcionada. El adaptador LoRA por separado está publicado en bergetai/ingmar-lora, donde se indican los detalles de entrenamiento y notas sobre ROCm.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en sueco con prosodia natural, R alveolar correcta y acento correcto en palabras compuestas.
-- Síntesis de voz en inglés con calidad verificada.
-- Salida de audio a 48 kHz mono mediante el decodificador AudioVAE V2.
-- Control de la generación mediante `cfg_value` (guidance) e `inference_timesteps`.
-- Generación de pausas naturales a partir de saltos de línea a nivel de frase en el texto de entrada.
-- Disponibilidad como API alojada con metadatos de procedencia IA (RIFF `LIST`/`INFO`) y cabecera `X-Berget-AI-Generated: true`.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio de entrada ni modo de razonamiento; es un modelo exclusivamente TTS.
+- Síntesis de voz (text-to-speech) en sueco e inglés con salida mono a 48 kHz.
+- Producción de habla sueca natural: erre alveolar correcta, prosodia sueca y acento en palabras compuestas.
+- Control de la calidad de generación mediante parámetros de inferencia como `cfg_value` e `inference_timesteps`.
+- Manejo de pausas naturales a partir de saltos de línea a nivel de frase en el texto de entrada.
+- Síntesis de textos largos mediante el aumento de `max_len` (por defecto 4096) o la síntesis frase a frase.
+- Disponibilidad como API alojada en la UE (Suecia) con cumplimiento de GDPR y DPA.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento, ya que se trata de un modelo TTS.
 
 ## Casos de uso
 
-- Audiolibros y narración de contenido largo: el modelo está entrenado sobre narración profesional de audiolibro y admite síntesis por frases o elevando `max_len`, lo que permite generar capítulos completos con pausas naturales marcadas por saltos de línea.
-- Locución para medios y podcasts en sueco: la salida a 48 kHz mono y la prosodia nativa lo hacen adecuado para producción de audio broadcast sin necesidad de posprocesado intensivo.
-- Asistentes de voz y atención al cliente en sueco: al ser un reemplazo directo de VoxCPM2, puede integrarse en pipelines existentes basados en la librería voxcpm sin cambios de arquitectura.
-- Accesibilidad y lectura de textos: conversión de documentos y contenidos web a voz en sueco para lectores de pantalla y sistemas de accesibilidad.
-- E-learning y formación corporativa: generación de material didáctico narrado en sueco e inglés con una voz consistente de hablante nativo.
-- Despliegues con requisitos de soberanía de datos: la API alojada en la UE (Suecia) con GDPR y DPA permite usar TTS en sueco sin enviar datos fuera del Espacio Económico Europeo.
-- Localización de contenido audiovisual: doblaje y voice-over de material originalmente en otros idiomas hacia sueco, con la advertencia de no emplear la voz para suplantar al narrador original.
+- Audiolibros y narración: el modelo se entrenó sobre un audiolibro narrado profesionalmente, por lo que es adecuado para narrar textos largos en sueco con prosodia natural, dividiendo el texto en frases para obtener pausas correctas.
+- Asistentes de voz en sueco: integración en sistemas de atención al cliente o asistentes conversacionales que requieran una voz sueca natural, usando la API alojada de Berget AI o la inferencia local con la librería voxcpm.
+- Accesibilidad y lectura de contenido: conversión de artículos, documentos o interfaces a voz en sueco para usuarios con discapacidad visual, aprovechando la salida a 48 kHz y la naturalidad prosódica.
+- Locución para contenido multimedia: generación de voces en off para vídeos, pódcast o material formativo en sueco, con la posibilidad de sintetizar por frases para controlar las pausas.
+- Prototipado de productos de voz: uso del modelo local (2,3B parámetros, 5 GB en safetensors) para experimentar con TTS sueco antes de pasar a la API alojada, manteniendo la misma voz.
+- Aplicaciones bilingües sueco-inglés: sistemas que alternen entre ambos idiomas, ya que el modelo está probado en calidad para los dos, aunque no se garantizan otros idiomas.
+- Servicios con requisitos de soberanía de datos: despliegue mediante la API alojada en Suecia con GDPR y DPA, o inferencia local, para organizaciones que necesiten mantener los datos dentro de la UE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una evaluación cualitativa del modelo base frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco, en la que ninguno produjo habla sueca natural, pero no se aportan métricas numéricas (MOS, WER, similitud de hablante u otras).
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación cualitativa del modelo base frente a Zonos 3 Mini, KugelAudio, Qwen3-TTS y Piper en sueco, en la que ninguno producía habla sueca natural, pero no se proporcionan métricas numéricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 2.290.004.544 parámetros, en precisión completa (fp32) se requieren aproximadamente 9,2 GB solo para pesos; en fp16/bf16, unos 4,6 GB; en int8, unos 2,3 GB. Estas cifras son estimaciones a partir del recuento de parámetros y no están confirmadas por el autor.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, una GPU con 8-16 GB de VRAM (RTX 4070/4080/4090, A10, L4) debería ser suficiente en fp16, aunque no hay confirmación oficial.
-- Cabe en GPU de consumo: probablemente sí en modelos con 8 GB o más en fp16, sujeto a verificación; no confirmado por el autor.
-- Opciones de despliegue: librería `voxcpm` (Python 3.12, torch ≥ 2.5) para inferencia local; API alojada de Berget AI (`https://api.berget.ai/v1/audio/speech`) compatible con el endpoint de speech de OpenAI. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2,29 mil millones de parámetros en safetensors y un repositorio de 5,0 GB, la inferencia en precisión completa requiere del orden de 5 GB o más de memoria, y menos si se aplican cuantizaciones (no documentadas).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del modelo (unos 5 GB en safetensors) sugiere que podría caber en GPU de consumo con suficiente VRAM, pero no se aporta confirmación.
+- Opciones de despliegue: librería voxcpm (`pip install voxcpm soundfile`, Python 3.12, torch ≥ 2.5) para inferencia local, y API alojada de Berget AI (`https://api.berget.ai/v1/audio/speech`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Idiomas | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Sten (bergetai/sten) | 2,29B | sv, en | Apache-2.0 | HF + API alojada UE | Fine-tuning de VoxCPM2 para sueco |
-| VoxCPM2 (openbmb) | 2B | Multilingue (no especificado) | Apache-2.0 | HF | Modelo base; sueco no natural segun el autor |
-| Zonos 3 Mini | No disponible | No disponible | No disponible | No disponible | Evaluado por el autor; sueco no natural |
-| Qwen3-TTS | No disponible | No disponible | No disponible | No disponible | Evaluado por el autor; sueco no natural |
-| Piper | No disponible | Multilingue | No disponible | No disponible | Evaluado por el autor; sueco no natural |
-
-No se dispone de datos de parámetros, contexto ni rendimiento numérico de los modelos alternativos en la información proporcionada; la comparación se limita a lo que el autor documenta cualitativamente.
+| Sten (bergetai/sten) | 2,29B | sv, en | Apache 2.0 | Hugging Face y API Berget AI | Ajuste fino de VoxCPM2 para voz sueca |
+| openbmb/VoxCPM2 | 2B (según model card) | no disponible | Apache 2.0 | Hugging Face | Modelo base; no produce habla sueca natural según la evaluación del autor |
+| Zonos 3 Mini | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
+| KugelAudio | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
+| Qwen3-TTS | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
+| Piper | no disponible | no disponible | no disponible | no disponible | Evaluado en sueco sin resultados naturales según la model card |
 
 ## Limitaciones y advertencias
 
-- Los números deben escribirse con letras en el texto de entrada ("fyrtiotre" en lugar de "43") para una pronunciación correcta.
-- Los textos largos requieren elevar `max_len` (por defecto 4096) o sintetizar frase por frase.
-- Solo sueco e inglés están verificados en calidad; otros idiomas no están soportados oficialmente.
-- El modelo está entrenado sobre una única voz; no es un modelo multihablante.
-- Prohibido usar Sten para generar habla que suplante al narrador original.
-- Prohibido el uso para suplantación de identidad, fraude o desinformación, conforme a la model card de VoxCPM2.
-- El contenido generado por IA debe etiquetarse claramente.
-- Riesgo de alucinación y sesgos: no documentados explícitamente en la información disponible; al ser un modelo TTS, el riesgo principal es de prosodia incorrecta o artefactos acústicos más que de contenido factual.
-- La licencia Apache-2.0 permite uso comercial, pero las restricciones de uso ético del modelo base y del narrador deben respetarse.
-- El dataset de entrenamiento es privado, lo que limita la reproducibilidad del fine-tuning.
+- Los números deben escribirse con letras en el texto de entrada (por ejemplo, "fyrtiotre" en lugar de "43") para una síntesis correcta.
+- Los saltos de línea a nivel de frase en el texto producen pausas naturales; un formato inadecuado puede afectar a la prosodia.
+- Para textos largos es necesario aumentar `max_len` (por defecto 4096) o sintetizar frase a frase.
+- Solo el sueco y el inglés están probados en calidad; otros idiomas no están soportados oficialmente.
+- Riesgo de uso indebido para suplantar la voz del narrador: la model card prohíbe explícitamente el uso para suplantación de identidad, fraude o desinformación.
+- El contenido generado por IA debe etiquetarse claramente; la API añade metadatos de procedencia (RIFF LIST/INFO y cabecera `X-Berget-AI-Generated: true`).
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica de la misma forma en un modelo TTS, pero no hay datos).
+- Los datos de entrenamiento (audiolibro) son privados, lo que limita la reproducibilidad del ajuste fino.
+- Licencia Apache 2.0 permite uso comercial, pero las restricciones de la model card sobre suplantación y desinformación deben respetarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bergetai/sten
-- Adaptador LoRA: https://huggingface.co/bergetai/sten-lora
+- Adaptador LoRA: https://huggingface.co/bergetai/ingmar-lora
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- API alojada de Berget AI: https://api.berget.ai/v1/audio/speech
-- Blog de Berget AI con la evaluación completa: mencionado en la model card, URL no disponible en la información proporcionada.
+- Blog de Berget AI con la evaluación completa: no disponible (la model card lo menciona sin enlace)
+- API de Berget AI: https://api.berget.ai/v1/audio/speech

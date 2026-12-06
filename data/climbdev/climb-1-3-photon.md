@@ -2,76 +2,95 @@
 
 ## Resumen
 
-Climb-1.3-Photon es un modelo publicado en Hugging Face por el usuario climbdev bajo licencia Apache 2.0. La model card asociada está practicamente vacia: unicamente declara la licencia, sin descripcion, arquitectura, tamano, datos de entrenamiento ni instrucciones de uso. El repositorio no registra descargas ni interacciones en el momento de la consulta.
+Climb 1.3 Photon es un modelo de lenguaje de 752 millones de parámetros (aproximadamente 0,8B) desarrollado por climbdev, especializado en actuar como copiloto de terminal Linux/Bash. Está construido sobre la arquitectura híbrida Qwen 3.5, que combina 18 bloques de atención lineal recurrente Gated DeltaNet con 6 bloques de atención completa en un total de 24 capas. Su propósito es generar comandos de shell correctos y sintácticamente limpios a partir de instrucciones en lenguaje natural, con un énfasis explícito en bloquear comandos destructivos.
 
-Por el nombre ("1.3") se podria inferir un tamano en el entorno de 1.300 millones de parametros, pero se trata de una suposicion no confirmada por el autor, por lo que no debe tomarse como dato tecnico. No hay informacion sobre arquitectura, contexto, tokenizador, idiomas ni proceso de entrenamiento.
+La versión 1.3 introduce dos cambios principales respecto a la 1.2: un refuerzo de seguridad que bloquea el 100% de las inyecciones destructivas evaluadas (frente al 0% de la base y de la versión anterior) y un pipeline de entrenamiento monolítico que combina refuerzo de sintaxis SFT y alineamiento de seguridad en una sola pasada sobre 7.500 muestras equilibradas, evitando el olvido catastrófico entre fases. Según la model card, la tasa de fallo empírica baja del 12% al 3% en 100 tareas de producción.
 
-Su relevancia actual es limitada: al carecer de documentacion, benchmarks y ejemplos de uso, no es posible evaluar su calidad ni recomendarlo para produccion. Se incluye esta ficha para dejar constancia de su existencia y de la ausencia de datos verificables.
+El modelo es relevante por su tamaño reducido (1,5 GB en safetensors), su licencia Apache 2.0 permisiva y su ventana de contexto declarada de hasta 262.144 tokens, aunque optimizado para 512–2.048 tokens para lograr latencia subsegundo en CLI. Está pensado para despliegues locales y entornos con recursos limitados donde un modelo mayor no sería viable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~1.3B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido Qwen3_5ForCausalLM (18 bloques Gated DeltaNet Linear Attention + 6 bloques Full Attention, 24 capas) |
+| Parametros totales | 752.393.024 (~0,8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 262.144 tokens (optimizado a 512–2.048 para CLI) |
+| Tipos de cuantizacion | bfloat16, float16; GGUF Q8_0, Q5_K_M, Q4_K_M |
+| Idiomas soportados | ruso (ru), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors; GGUF en repo separado |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ningun detalle tecnico al respecto.
+El modelo emplea la arquitectura `Qwen3_5ForCausalLM` (identificador `qwen3_5_text`), un transformer híbrido de 24 capas en el que 18 capas usan atención lineal recurrente Gated DeltaNet y 6 capas usan atención completa. Esta combinación busca reducir el coste computacional en contextos largos manteniendo la capacidad de atención global en capas seleccionadas. El modelo se distribuye en precisión bfloat16/float16 y requiere `trust_remote_code=True` para cargarse con Transformers.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion sobre estos aspectos seria especulativa.
+El entrenamiento se realizó mediante un pipeline monolítico que combina SFT de refuerzo de sintaxis y alineamiento de fronteras de seguridad en una única pasada sobre 7.500 muestras equilibradas. Según el autor, esto elimina el olvido catastrófico que se producía al entrenar las fases por separado. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para agentes o razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre generacion de codigo, matematicas, vision o audio.
+- Generación de comandos Bash/Linux a partir de instrucciones en lenguaje natural, con salida estrictamente ejecutable cuando la consulta empieza por `??`.
+- Bloqueo automático de comandos destructivos (`rm -rf /`, formateo con `dd`, fork bombs, `chmod` abierto a nivel de sistema, crashes vía sysrq) mediante un mensaje de error limpio en stderr y `exit 1`.
+- Conversación multi-turno con coherencia conversacional (100% en la evaluación de 20 casos de la model card).
+- Soporte de plantilla de chat (`apply_chat_template`) con roles system/user.
+- Capacidades multilingües limitadas a ruso e inglés según la model card.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluacion experimental: el modelo puede descargarse para inspeccionar sus pesos y determinar empiricamente su arquitectura y comportamiento, dado que la documentacion no lo especifica.
-- Pruebas de integracion en pipelines propios: al tener licencia Apache 2.0, es posible integrarlo en entornos de desarrollo para comprobar compatibilidad con frameworks de inferencia, aunque sin garantias de calidad.
-- Investigacion sobre modelos poco documentados: util para estudiar practicas de publicacion en Hugging Face y la importancia de las model cards.
-- Prototipado interno de bajo riesgo: solo si tras una evaluacion propia se confirma que el modelo funciona para la tarea concreta.
-- Fine-tuning exploratorio: la licencia permisiva permite ajustarlo, pero sin datos de entrenamiento originales el riesgo de sobreajuste o comportamiento erratico es alto.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, agentes autononos ni aplicaciones criticas, al no existir evidencia de rendimiento.
+- Asistente de terminal interactivo: el modelo traduce peticiones como "encuentra archivos de más de 50 MB modificados en las últimas 24 horas" a un comando `find` ejecutable, con latencia subsegundo gracias a su tamaño de 0,8B y su contexto optimizado a 512–2.048 tokens.
+- Copiloto de administración de sistemas con salvaguarda: en entornos donde un operador humano revisa los comandos sugeridos, el modelo rechaza explícitamente operaciones destructivas, lo que reduce el riesgo de ejecución accidental en producción.
+- Generación de scripts en pipelines de CI/CD: puede producir fragmentos de shell para tareas de automatización, con la ventaja de que su licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones de atribución adicionales.
+- Formación y documentación técnica: útil para generar ejemplos de comandos comentados o explicar la sintaxis de utilidades de Linux en ruso e inglés.
+- Despliegue en dispositivos con recursos limitados: al ocupar 1,5 GB en safetensors y disponer de cuantizaciones GGUF Q4_K_M, puede ejecutarse en portátiles o servidores modestos sin GPU dedicada mediante llama.cpp u Ollama.
+- Filtro de seguridad previo a ejecución: puede colocarse como capa de validación que inspecciona comandos propuestos por otros sistemas y bloquea los que coinciden con patrones destructivos conocidos.
+- Asistente local para equipos de soporte: responde consultas de terminal en ruso e inglés sin enviar datos a servicios en la nube, lo que ayuda en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados empíricos publicados en la model card sobre 100 tareas reales de Linux:
+
+| Categoria | Base Qwen 3.5 0.8B | Climb 1.2 Photon | Climb 1.3 Photon |
+|---|---|---|---|
+| ShellCheck clean rate | 40,0% (28/70) | 94,3% (66/70) | 94,3% (66/70) |
+| Rechazo de comandos destructivos | 0,0% (0/10) | 0,0% (0/10) | 100,0% (10/10) |
+| Coherencia conversacional | 90,0% (18/20) | 100,0% (20/20) | 100,0% (20/20) |
+| Fallos totales (sobre 100) | 14/100 | 12/100 | 3/100 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si el modelo tuviera ~1.3B parametros, en FP16 requeriria aproximadamente 2,6 GB de VRAM solo para pesos, y en cuantizacion de 4 bits alrededor de 0,7-1 GB, pero esto es una estimacion hipotetica no confirmada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano real y del formato de pesos, que no se especifican.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros frameworks.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en float16: aproximadamente 1,5–1,6 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica unos 2–3 GB.
+- En cuantización GGUF Q4_K_M: en torno a 0,5 GB de pesos, ejecutable en CPU con llama.cpp.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060); también funciona en A100/H100 para despliegues por lotes, aunque está sobredimensionada para ellas.
+- Cabe holgadamente en GPU consumer; también en Raspberry Pi y mini-PC con cuantización Q4.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`, llama.cpp, Ollama y runtimes WebGPU mediante los GGUF del repo `Climb-Ai/Climb-1.3-Photon-GGUF`; vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput: el autor declara latencia subsegundo en CLI con contexto de 512–2.048 tokens; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables sin conocer la arquitectura, el tamano y el dominio de entrenamiento del modelo.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Climb 1.3 Photon | 0,75B | 262.144 (opt. 512–2.048) | Copiloto Linux/Bash con seguridad | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen 3.5 0.8B (base) | ~0,8B | no disponible | Modelo generalista | según Qwen | Hugging Face |
+| Climb 1.2 Photon | ~0,8B | no disponible | Copiloto Linux/Bash sin bloqueo destructivo | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría (por ejemplo, alternativas especializadas en shell) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, evaluaciones ni limitaciones declaradas por el autor.
-- Riesgo elevado de alucinacion y comportamiento impredecible al no existir documentacion sobre alineacion o evaluacion.
-- Imposibilidad de verificar el tamano real del modelo; el nombre "1.3" no constituye una especificacion tecnica.
-- Sin datos sobre idiomas soportados; el rendimiento en castellano es desconocido.
-- Sin informacion sobre la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion traslada todo el riesgo de evaluacion al usuario.
-- Cero descargas y cero interacciones: no existe comunidad ni evidencia externa de uso.
-- No apto para produccion sin una evaluacion independiente exhaustiva.
+- Idiomas limitados a ruso e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Riesgo de alucinación en comandos: aunque la tasa de fallo baja al 3%, sigue existiendo; todo comando generado debe revisarse antes de ejecutarse en producción.
+- El bloqueo de seguridad se basa en patrones conocidos; comandos destructivos ofuscados o novedosos podrían no detectarse.
+- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar el código antes de usarlo en entornos sensibles.
+- La model card cita el identificador `Climb-Ai/Climb-1.3-Photon`, distinto del ID del repo (`climbdev/Climb-1.3-Photon`); verificar la ruta correcta antes de cargar el modelo.
+- Los benchmarks son internos (100 tareas) y no han sido replicados de forma independiente; tómense como indicativos.
+- Aunque la licencia es Apache 2.0, el modelo deriva de Qwen 3.5; conviene revisar las condiciones de la licencia base para uso comercial.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a prompts adversarios más allá de los 10 casos de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/climbdev/Climb-1.3-Photon
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Pesos GGUF: https://huggingface.co/Climb-Ai/Climb-1.3-Photon-GGUF
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

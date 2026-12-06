@@ -1,88 +1,97 @@
 # nchapman/d3-W4A16-HGPTQ
 
 ## Resumen
-d3-W4A16-HGPTQ es una versión cuantizada a 4 bits del modelo vllm-sr/d3, un modelo de decisión de pase único orientado a la extracción de características y a la clasificación estructurada de estados. La cuantización la ha realizado nchapman mediante una receta GPTQ con rotación de Walsh-Hadamard y inicialización por Cholesky, reduciendo el checkpoint BF16 original de 48,59 GiB a 14,69 GiB, lo que supone una compresión de 3,31 veces.
 
-El modelo base vllm-sr/d3 emplea una arquitectura híbrida de 64 capas (hidden_size de 5120) que combina GatedDeltaNet con atención completa, e incorpora una torre visual ViT de 27 bloques para procesar entradas multimodales. La cabeza de lectura (readout) es un tensor BF16 de 255 × 5120 que produce una distribución sobre 255 códigos de decisión, lo que permite formular tareas como elección múltiple, sí/no, selección múltiple o escalas.
+d3-W4A16-HGPTQ es una version cuantizada a 4 bits del modelo vllm-sr/d3, el modelo multimodal "Decision 3.0" de 27B parametros desarrollado por el equipo de vLLM Semantic Router. No es un modelo generativo al uso: esta disenado para clasificacion zero-shot, enrutamiento (routing) y toma de decisiones estructuradas en un unico paso forward, sin decodificacion autoregresiva. La cuantizacion la ha realizado el usuario nchapman y reduce el peso en VRAM de 48,59 GiB en BF16 a 14,69 GiB en disco, un factor de 3,31x, lo que permite ejecutarlo en GPUs de consumo de 24 GB como la RTX 3090 o la RTX 4090.
 
-La relevancia de esta ficha radica en que demuestra que una cuantización agresiva W4A16 puede preservar prácticamente intacta la calidad de decisión del modelo original: el acuerdo top-1 se mantiene al 100 % y la similitud coseno de los logits de la cabeza de lectura alcanza 0,999917. Está publicada bajo licencia Apache 2.0 y usa el formato compressed-tensors, cargable con transformers y con el runtime propio d3_runtime.
+La relevancia de esta version radica en que preserva la cabeza de decision (readout) en BF16 exacto mientras cuantiza el backbone y el codificador de vision a 4 bits calibrados. Segun la model card, mantiene un 100,00% de acuerdo top-1 en decisiones y una similitud coseno de logits de 0,9999 frente al modelo base de 16 bits, lo que la hace practica para produccion sin degradar la calidad de clasificacion.
 
-## Especificaciones técnicas
+El modelo esta pensado para integrarse con warp34, un servidor de inferencia especifico que expone los endpoints `/v1/decisions` y `/v1/systemone`. La licencia es Apache 2.0 y los pesos se distribuyen en formato safetensors con compresion de tensores (compressed-tensors).
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 64 capas con GatedDeltaNet y atención completa; torre visual ViT de 27 bloques; cabeza de lectura de 255 códigos |
-| Parámetros totales | 26.085.330.160 (según safetensors) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal (backbone + codificador de vision + cabeza de decision readout), etiquetada como qwen3_5 en transformers |
+| Parametros totales | 26.085.330.160 (aproximadamente 26,1B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | W4A16 GPTQ (group_size=64, actorder estático, dampening_frac=0,01) con rotación Walsh-Hadamard 64×64; capas visuales parcialmente en GPTQ por canal |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) con GPTQ y transformada de Hadamard (HGPTQ); readout en BF16 exacto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors (quantization_status: compressed) |
+| Formato de pesos | safetensors con compressed-tensors; requiere `custom_code` en transformers |
 
 ## Arquitectura y entrenamiento
-El modelo base vllm-sr/d3 es un modelo de decisión de pase único con arquitectura híbrida: 64 capas de hidden_size 5120 que alternan bloques GatedDeltaNet (atención lineal recurrente) y bloques de atención completa. La variante cuantizada conserva esta topología y añade una torre visual compuesta por 27 bloques ViT más un merger, lo que permite procesar imágenes junto a texto. La salida no es texto generativo, sino una distribución sobre 255 códigos de decisión a través de una cabeza de lectura lineal de 255 × 5120 mantenida en BF16.
 
-La cuantización aplica una rotación de entrada Walsh-Hadamard de 64×64 (matriz de Sylvester) seguida de GPTQ con inicialización MSE y descomposición de Cholesky, calibrando capa por capa bajo atención no causal completa. Se cuantizan 400 capas lineales del lenguaje y 137 de la torre visual; se mantienen en BF16 el readout, los embeddings, las proyecciones in_proj_a e in_proj_b, las normas, los sesgos y el patch_embed. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens, ni sobre si se aplicó RLHF o DPO.
+La informacion disponible describe el modelo base como un transformer multimodal de 27B (26,1B reales en safetensors) que combina un backbone de lenguaje, un codificador de vision y una cabeza de decision separada denominada `readout.safetensors`. La innovacion central es el paradigma de "zero-decode": en lugar de generar tokens de forma autoregresiva, el modelo produce directamente una decision o clasificacion en un unico paso forward, lo que elimina la latencia de decodificacion y lo hace adecuado para enrutamiento de peticiones y clasificacion estructurada multi-opcion.
+
+El proceso de cuantizacion aplicado por nchapman usa GPTQ con transformada de Hadamard (HGPTQ) en precision W4A16, calibrado sobre el backbone y el codificador de vision, mientras que la cabeza de decision se mantiene en BF16 para conservar probabilidades calibradas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
-- Clasificación y decisión estructurada: produce distribuciones sobre 255 códigos para tareas de elección, sí/no, selección múltiple y escalas.
-- Extracción de características: pipeline declarado como feature-extraction.
-- Procesamiento multimodal: integra una torre visual ViT para incorporar imágenes en el estado de entrada.
-- Razonamiento de pase único: evalúa un estado y un conjunto de preguntas en una sola pasada, sin generación autoregresiva de texto.
-- Promediado de permutaciones: el protocolo de evaluación contempla media forward/reverse de opciones para reducir sesgo posicional.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible como capacidad explícita; el diseño es de pase único.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio: no disponible.
+
+- Clasificacion zero-shot de texto y contenido multimodal (el pipeline declarado es zero-shot-classification).
+- Toma de decisiones estructuradas entre multiples opciones en un unico forward pass.
+- Enrutamiento semantico de peticiones (semantic routing), pensado para seleccionar modelos o rutas de inferencia.
+- Procesamiento de vision: el codificador visual se cuantiza junto al backbone, por lo que acepta entradas de imagen.
+- Inferencia sin decodificacion (zero-decode), con endpoints dedicados `/v1/decisions` y `/v1/systemone` en warp34.
+- Probabilidades calibradas gracias a la preservacion del readout en BF16.
+- No se documentan capacidades de generacion de texto libre, tool calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
-- Clasificación de intención en atención al cliente: dado un estado textual (por ejemplo, un pedido o una reclamación), el modelo devuelve la distribución sobre intenciones predefinidas (factura, reembolso, etc.), tal como muestra el ejemplo de uso de la model card.
-- Enrutamiento de tickets y triaje: usar la cabeza de 255 códigos para asignar categorías y prioridades a incidencias entrantes en un sistema de soporte, con una sola inferencia por ticket.
-- Moderación y etiquetado de contenido: evaluar estados con preguntas de tipo sí/no o escala para decidir si un contenido requiere revisión, aprovechando el acuerdo top-1 del 100 % frente al BF16.
-- Evaluación multimodal de documentos: combinar la torre visual con el estado textual para clasificar capturas, formularios o imágenes adjuntas en flujos de verificación.
-- Análisis de encuestas y formularios: procesar respuestas de selección múltiple o escala con el protocolo de permutación forward/reverse para obtener distribuciones de opciones estables.
-- Despliegue en hardware limitado: al ocupar 14,69 GiB en lugar de 48,59 GiB, permite servir el modelo en GPUs de menor VRAM manteniendo la calidad de decisión del checkpoint BF16.
-- Investigación sobre cuantización: servir como referencia reproducible de la receta HGPTQ (Hadamard + Cholesky GPTQ) para estudiar la degradación de calidad en modelos de decisión.
+
+- Enrutamiento de peticiones en un gateway LLM: el modelo clasifica la consulta entrante y decide a que modelo o backend derivarla en un solo paso forward, reduciendo la latencia frente a un clasificador generativo.
+- Clasificacion zero-shot de tickets de soporte: asigna categoria y prioridad a cada mensaje sin entrenamiento especifico, aprovechando la cabeza de decision calibrada.
+- Moderacion de contenido multimodal: evalua texto e imagen conjuntamente y emite una decision binaria o multiclase con probabilidad calibrada.
+- Enrutamiento semantico en sistemas RAG: determina si una consulta requiere recuperacion, busqueda web o respuesta directa antes de invocar el modelo generativo.
+- Despliegue en estaciones de trabajo con GPU de 24 GB: al ocupar 14,69 GiB, cabe en una RTX 3090 o RTX 4090 junto con margen para el resto del pipeline, lo que permite prototipar y servir en hardware de consumo.
+- Clasificacion por lotes de alta throughput: al no requerir decodificacion autoregresiva, el coste por peticion es un unico forward, adecuado para procesar grandes volumenes de documentos o imagenes.
+- Control de calidad y enrutamiento en pipelines de CI/CD: clasifica artefactos, logs o diff de codigo para decidir la siguiente accion del pipeline.
 
 ## Benchmarks y rendimiento
-Los datos disponibles comparan la variante cuantizada con el modelo base BF16 en la evaluación code-readout-v1 (12 preguntas, con promediado de permutaciones forward y reverse):
 
-| Evaluación | BF16 base (vllm-sr/d3) | d3-W4A16-HGPTQ |
-|---|---:|---:|
-| Tamaño safetensors (incl. readout) | 48,59 GiB (52.176.025.120 B) | 14,69 GiB (15.772.221.072 B) |
-| Acuerdo top-1 de decisión (12 preguntas) | 100,00 % | 100,00 % |
-| Divergencia KL de probabilidad de opciones (media / máx, nats) | 0,000000 | 0,000009 / 0,000071 |
-| Similitud coseno de logits del readout de 255 códigos | 1,000000 | 0,999917 |
-| Torre visual (vision-probe-v2, 96 imágenes, 50.596 tokens visuales) | 1,000000 cos | 0,995219 media (0,976177 mín) |
+La model card reporta las siguientes metricas de fidelidad frente al modelo base en BF16:
 
-La KL de softmax sobre los 255 códigos es de 0,000020 nats, y la evaluación vision-guard-v2 reporta una similitud coseno media de 0,996538 (mínima 0,991070). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Resultado |
+|---|---|
+| Acuerdo top-1 en decisiones vs. BF16 | 100,00% |
+| Similitud coseno de logits del readout vs. BF16 | 0,9999 |
+| Reduccion de VRAM | 3,31x (14,69 GiB vs. 48,59 GiB) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 14,69 GiB de pesos en W4A16, más overhead de activaciones y contexto; se recomienda prever al menos 18-20 GiB de VRAM para margen operativo.
-- GPU recomendadas: A100 40 GB, H100, L40S; en consumer, RTX 4090 (24 GB) es la opción natural para alojar los pesos completos.
-- ¿Cabe en consumer GPU? Sí, en GPUs con 24 GB o más (RTX 4090, RTX 3090); en tarjetas de 16 GB requeriría reducir overhead o dividir el modelo.
-- Opciones de despliegue: transformers con compressed-tensors y el runtime propio d3_runtime (D3.from_pretrained); la model card menciona compatibilidad de carga con Qwen3_5Model.from_pretrained y warp-34. No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada: aproximadamente 14,69 GiB en disco para los pesos cuantizados; en inferencia se anade el overhead de activaciones y KV cache, por lo que se recomienda al menos 18-20 GB libres.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) segun la model card; tambien cabe en A100, H100 y L40S con holgura.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB. No se garantiza en GPUs de 16 GB o menos.
+- Opciones de despliegue: warp34 (soporte nativo y optimizado, con endpoints `/v1/decisions` y `/v1/systemone`); al ser un modelo con `custom_code` y formato compressed-tensors, requiere transformers con codigo personalizado. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; al ser zero-decode, la latencia por peticion equivale a un unico forward pass, sin coste de generacion token a token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| d3-W4A16-HGPTQ | 26,09 B | no disponible | safetensors W4A16 (compressed-tensors) | Apache 2.0 | Hugging Face (nchapman) |
-| vllm-sr/d3 (base BF16) | ~26 B (48,59 GiB) | no disponible | safetensors BF16 | Apache 2.0 (según model card) | Hugging Face (vllm-sr) |
-| Alternativas de decisión de mismo tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
+| d3-W4A16-HGPTQ | 26,1B | no disponible | W4A16 (GPTQ + Hadamard) | Apache 2.0 | Decision/clasificacion zero-decode |
+| vllm-sr/d3 (base) | 27B | no disponible | BF16 | Apache 2.0 | Decision/clasificacion zero-decode |
+| Modelos de clasificacion dedicados (p. ej. BERT-large) | 0,3B | 512 tokens | FP16/INT8 | variable | Clasificacion de texto |
 
-No se dispone de información sobre modelos comparables de la misma categoría (modelos de decisión con cabeza de lectura de códigos) en la documentación proporcionada.
+No se dispone de informacion sobre otros modelos de decision comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles en la información proporcionada; el modelo base no documenta sesgos en la model card.
-- Riesgo de alucinación: el modelo no genera texto libre, sino distribuciones sobre códigos; el riesgo se traslada a decisiones mal calibradas cuando el estado de entrada queda fuera de la distribución de calibración.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados; no se puede garantizar cobertura multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base vllm-sr/d3 antes de redistribuir.
-- Caveats para producción: la cuantización introduce una divergencia KL pequeña pero no nula (máx. 0,000071 nats) y una degradación de la torre visual (coseno mínimo 0,976177); el despliegue depende de código personalizado (custom_code, d3_runtime) y no se documenta soporte en servidores de inferencia estándar.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
+
+- No es un modelo generativo: no produce texto libre ni soporta conversacion multi-turno; su uso esta restringido a clasificacion y decision.
+- El rendimiento depende de warp34 y del codigo personalizado (`custom_code`); la portabilidad a otros motores de inferencia no esta documentada.
+- La cuantizacion W4A16 puede degradar casos limite no cubiertos por el conjunto de calibracion, aunque la model card reporta acuerdo total en su evaluacion.
+- No se documentan sesgos conocidos ni evaluaciones de robustez; al derivar de un modelo base sin informacion publica de entrenamiento, el riesgo de sesgos heredados no puede descartarse.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de calibracion erronea en decisiones fuera de distribucion.
+- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base vllm-sr/d3 y del codigo de warp34 por separado.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/nchapman/d3-W4A16-HGPTQ
 - Modelo base: https://huggingface.co/vllm-sr/d3
+- Repositorio warp34: https://github.com/nchapman/warp34
+- Laboratorio de cuantizacion: https://github.com/nchapman/warp34-quant-lab
+- Coleccion de modelos de decision: https://huggingface.co/collections/nchapman/decision-models-w4a16-hgptq-6b05056dfe6ebb9a6d419809
+- Informe tecnico: TECHNICAL.md (referenciado en la model card, sin URL directa disponible)

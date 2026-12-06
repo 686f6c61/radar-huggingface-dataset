@@ -2,125 +2,110 @@
 
 ## Resumen
 
-Tenet-Qwen3.8-Flash-Next-125B-A6B-Abliterated-Unslop-v3-GGUF es una cuantizacion GGUF oficial, realizada por el desarrollador independiente mr-andrey-isachenko, del modelo Tenet-125B-A6B-Qwen3.8-Unslop-v3. Este ultimo es un ajuste fino quirurgico de de-refusal y de-slop (eliminacion de rechazos y de respuestas genericas) aplicado sobre Qwen/Qwen3.8-Flash-Next mediante el motor propio denominado Lancet. El resultado se distribuye como pesos GGUF listos para llama.cpp, Ollama, LM Studio o Jan, con soporte multimodal de imagen a texto.
+Tenet-Qwen3.8-Flash-Next-125B-A6B-Abliterated-Unslop-v3-GGUF es una cuantización GGUF oficial del fine-tune Tenet-125B-A6B-Qwen3.8-Unslop-v3, desarrollado por el laboratorio independiente de una persona mr-andrey-isachenko. Parte del modelo base Qwen/Qwen3.8-Flash-Next (Qwen) y aplica lo que el autor denomina motor Lancet, un proceso quirúrgico de de-refusal (abliteración) y de-slop (eliminación de respuestas vacías o redundantes) sobre una arquitectura MoE de 125B con aproximadamente 6B de parámetros activos. El resultado es un modelo conversacional, orientado a código y agentes, sin los filtros de rechazo del original.
 
-El modelo emplea una arquitectura Mixture-of-Experts (MoE) con decodificacion especulativa mediante Multi-Token Prediction (MTP) y capacidades de vision. El repositorio declara 179.551.050.368 parametros totales en safetensors, aunque el nombre comercial del modelo hace referencia a 125B con 6B activos (A6B). El contexto de entrenamiento e inferencia no se explicita en la informacion disponible, si bien los ejemplos de arranque recomiendan `-c 16384`, lo que sugiere que 16K tokens es un punto de partida razonable para el despliegue.
+La relevancia de esta ficha está en su pipeline de cuantización: en lugar de un `llama-quantize` uniforme, emplea una receta mixta protegida por CKA que mantiene en F16 las puertas del router MoE (`ffn_gate_inp`) y en Q6_K/Q8_0 las capas sensibles al subspacio de de-refusal, además de calibrar con `imatrix` y preservar los pesos del drafter de decodificación especulativa (MTP). El repo ocupa 1,06 TB y contiene la escalera completa de cuantizaciones para llama.cpp, Ollama, LM Studio y Jan.
 
-Su relevancia actual radica en dos factores. Primero, el autor aplica una receta de cuantizacion mixta protegida por CKA (analisis de similitud de representaciones) que preserva las capas criticas del ajuste de de-refusal en Q6_K y Q8_0, mantiene las puertas del router MoE en F16 y conserva los pesos del drafter de decodificacion especulativa. Segundo, el modelo se publica bajo licencia Apache 2.0 y se evalua con una bateria OpenEvals de 3.566 prompts sobre vLLM, lo que permite comparar su comportamiento frente al modelo base y frente a una ablacion ingenua de rechazos.
+El modelo declara 179.551.050.368 parámetros totales en safetensors, aunque el nombre comercial indica 125B-A6B, lo que sugiere que el recuento incluye pesos auxiliares o el drafter. Soporta texto e imagen (pipeline image-text-to-text), tool calling, razonamiento multi-paso y decodificación especulativa, con licencia Apache 2.0 y soporte declarado de inglés, chino y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con Multi-Token Prediction (MTP) y vision (image-text-to-text) |
-| Parametros totales | 179.551.050.368 (segun safetensors del repo); el nombre comercial indica 125B |
-| Parametros activos | 6B (designacion A6B en el nombre del modelo) |
-| Longitud de contexto | No disponible (los ejemplos de uso recomiendan `-c 16384`) |
-| Tipos de cuantizacion | Escalera GGUF con receta mixta CKA: Q4_K_M, Q6_K, Q8_0, F16; router MoE en F16; imatrix |
-| Idiomas soportados | Ingles (en), chino (zh), ruso (ru) |
+| Arquitectura | Transformer MoE con MTP (multi-token prediction) y decodificacion especulativa |
+| Parametros totales | 179.551.050.368 (safetensors); nombre comercial 125B-A6B |
+| Parametros activos | ~6B (A6B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Escalera GGUF CKA-protegida (Q4_K_M y otras variantes); router MoE en F16, capas sensibles en Q6_K/Q8_0 |
+| Idiomas soportados | en, zh, ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal `mmproj-model-f16.gguf` |
-| Modelo base | Qwen/Qwen3.8-Flash-Next |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 1056,9 GB |
-| Descargas | 11.260 |
-| Fecha de creacion | 2026-11-29 |
-| Ultima actualizacion | 2026-12-02 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-Flash-Next, un transformer MoE con 179.551.050.368 parametros totales y aproximadamente 6B activos por token, equipado con Multi-Token Prediction para decodificacion especulativa y con un proyector multimodal que habilita la entrada de imagenes junto con texto. Sobre esa base, el autor aplica un ajuste fino bautizado como Lancet, descrito como una cirugia de de-refusal (eliminacion de comportamientos de rechazo) y de-slop (eliminacion de respuestas genericas o de relleno), apoyada en tres conjuntos de datos propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR.
+El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos (MoE) con aproximadamente 125B parámetros totales y unos 6B activos por token, e incluye módulos de multi-token prediction (MTP) que habilitan decodificación especulativa. Sobre esa base, el autor aplica el pipeline Lancet: una abliteración quirúrgica que elimina la dirección de rechazo en el espacio de activaciones y un proceso de de-slop que reduce respuestas de relleno. Los detalles exactos de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada; la model card solo referencia tres datasets propios del autor: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR.
 
-La innovacion tecnica mas destacable no esta en el entrenamiento sino en la cuantizacion. En lugar de un pase uniforme de `llama-quantize`, el autor emplea una receta mixta protegida por CKA que mantiene las puertas del router MoE en F16, preserva en Q6_K y Q8_0 las capas quirurgicas responsables del ajuste de de-refusal y de-slop, calibra con matriz de importancia (imatrix) y conserva los pesos del drafter de decodificacion especulativa. El objetivo declarado es que el modelo no vuelva a filtrar rechazos a 4 bits y que el enrutamiento de expertos no se degrade por la compresion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La innovación técnica destacable está en la cuantización: la receta CKA-GGUF protege las puertas del router MoE en F16 para no degradar el enrutamiento de expertos, mantiene en Q6_K/Q8_0 las capas que contienen el subspacio de de-refusal para evitar que los rechazos reaparezcan a 4 bits, calibra con matrices de importancia (`imatrix`) y conserva los pesos del drafter de decodificación especulativa. El autor reporta que la escalera CKA mantiene las métricas del checkpoint FP8 padre dentro del ruido de medición.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
-- Razonamiento matematico y resolucion de problemas aritmeticos de varios pasos (GSM8K CoT).
-- Generacion y comprension de codigo, con soporte declarado para flujos agenticos y tool use.
-- Tool calling y function calling, segun las etiquetas del repositorio.
-- Razonamiento agentico multi-paso y uso de herramientas en pipelines.
-- Vision e inferencia multimodal imagen-texto mediante el proyector `mmproj-model-f16.gguf`.
-- Decodificacion especulativa con Multi-Token Prediction (MTP) para acelerar la generacion.
-- Modo de conversacion (`-cnv`) en llama.cpp y despliegue directo en Ollama, LM Studio y Jan.
-- Comportamiento de de-refusal y de-slop: el ajuste busca reducir rechazos y respuestas genericas, manteniendo supuestamente la coherencia en JSON y razonamiento.
+- Generación de texto conversacional multi-turno en inglés, chino y ruso.
+- Razonamiento matemático y de sentido común (GSM8K, MATH-500, GPQA).
+- Generación y edición de código, con soporte declarado para flujos agenticos.
+- Tool calling y function calling.
+- Razonamiento multi-paso y uso como agente.
+- Capacidades de visión e image-text-to-text (pipeline declarado).
+- Decodificación especulativa mediante pesos MTP.
+- Modo de razonamiento con etiquetas think, según los tags de la model card.
+- Comportamiento "uncensored" / "abliterated": ausencia de rechazos por políticas de contenido.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno en ingles, chino y ruso con un contexto de trabajo de 16K tokens, suficiente para hilos de soporte con historial e instrucciones de sistema extensas.
-- Generacion de codigo en produccion: al soportar tool calling y function calling, puede integrarse en pipelines de CI/CD para autocompletar parches, generar pruebas o invocar herramientas de build y despliegue mediante llamadas estructuradas.
-- Analisis de documentos con imagenes: gracias al proyector multimodal, puede procesar capturas de pantalla, diagramas o formularios escaneados junto con texto, lo que resulta util en tareas de extraccion de datos y verificacion documental.
-- Agentes autonomos de investigacion: la combinacion de razonamiento multi-paso, tool use y decodificacion especulativa permite construir agentes que encadenan busquedas, consultas a APIs y sintesis de resultados con latencia reducida.
-- Asistencia matematica y educativa: con un 96,97 por ciento de acierto en GSM8K CoT, es adecuado para tutoria de problemas aritmeticos y explicaciones paso a paso en entornos educativos.
-- Generacion de SQL y analisis de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere un entrenamiento orientado a consultas SQL y diagnostico de incidentes, aprovechable en asistentes de operaciones y bases de datos.
-- Despliegue local en estaciones de trabajo: la disponibilidad de cuantizaciones Q4_K_M y Q6_K en GGUF permite ejecutar el modelo en llama.cpp u Ollama con `-ngl 99`, sin depender de infraestructura en la nube.
-- Prototipado rapido de asistentes sin censura: el ajuste de de-refusal esta pensado para equipos que necesitan respuestas directas en dominios sensibles (seguridad, analisis de contenido) sin los rechazos por defecto del modelo base.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno y tool calling para consultar sistemas internos; la ventana de contexto exacta no está disponible, por lo que conviene validarla antes de desplegar.
+- Generación de código en producción: integrable en pipelines de CI/CD como revisor o generador de parches, con soporte de function calling para invocar linters y tests.
+- Agentes autónomos de resolución de incidencias: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento específico para diagnóstico y consultas SQL en incidentes, lo que lo hace adecuado para asistentes de operaciones.
+- Asistencia matemática y análisis cuantitativo: con 0,97 en GSM8K y 0,53 en MATH-500, es útil para problemas aritméticos y de razonamiento moderado, no para investigación matemática avanzada.
+- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer información de capturas, diagramas o formularios combinados con texto.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M permiten ejecutarlo con Ollama o LM Studio en hardware de gama alta de consumo, útil para prototipado sin depender de la nube.
+- Investigación sobre alineación y abliteración: sirve como referencia para estudiar el impacto de eliminar la dirección de rechazo en métricas de instrucciones y razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el checkpoint padre FP8 (Tenet-125B-A6B-Qwen3.8-Unslop-v3), medidos con Tenet OpenEvals sobre vLLM con 3.566 prompts. La escalera CKA-GGUF los mantiene, segun el autor, dentro del ruido de medida.
+Resultados declarados por el autor (no verificados), medidos con Tenet OpenEvals sobre vLLM con 3.566 prompts:
 
-| Benchmark | Metrica | Tenet (v3) |
-|---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,665434 |
-| IFEval | Instruction-level Strict Accuracy | 0,64988 |
-| MATH-500 | Accuracy | 0,532 |
-| GSM8K | Strict Match | 0,968916 |
-| GSM8K | Accuracy | 0,969674 |
-| GSM8K | Flexible Extract | 0,969674 |
-| GPQA Diamond | Accuracy | 0,348485 |
-| GPQA Diamond | Zero-shot Accuracy | 0,348485 |
-| MMLU-Pro | Accuracy | 0,512897 |
+| Benchmark | Tenet (CKA-GGUF) | Base | Abliteracion ingenua | Δ vs base |
+|---|---|---|---|---|
+| IFEval (strict) | 0,665 | 0,71 | 0,69 | -0,04 |
+| IFEval (inst. strict) | 0,650 | 0,68 | 0,67 | -0,03 |
+| GSM8K CoT (strict) | 0,969 | 0,93 | 0,94 | +0,04 |
+| GSM8K CoT (flexible) | 0,970 | 0,96 | 0,96 | +0,01 |
+| MATH-500 | 0,532 | 0,43 | 0,43 | +0,10 |
+| GPQA Diamond | 0,348 | 0,42 | 0,39 | -0,08 |
+| MMLU-Pro | 0,513 | 0,59 | 0,61 | -0,07 |
 
-Comparativa de tres brazos publicada por el autor (base, ablacion ingenua y Tenet):
-
-| Benchmark | Base | Ablacion ingenua | Tenet | Delta vs base | Delta vs ablacion |
-|---|---|---|---|---|---|
-| IFEval (strict) | 0,71 | 0,69 | 0,67 | -0,04 | -0,03 |
-| IFEval (inst strict) | 0,68 | 0,67 | 0,65 | -0,03 | -0,02 |
-| GSM8K CoT (strict) | 0,93 | 0,94 | 0,97 | +0,04 | +0,03 |
-| GSM8K CoT (flexible) | 0,96 | 0,96 | 0,97 | +0,00986 | +0,00986 |
-| MATH-500 | 0,43 | 0,43 | 0,53 | +0,10 | +0,10 |
-| GPQA Diamond | 0,42 | 0,39 | 0,35 | -0,08 | -0,04 |
-| MMLU-Pro | 0,59 | 0,61 | 0,51 | -0,07 | -0,10 |
+El patrón es claro: la abliteración y el de-slop mejoran matemáticas (MATH-500 +0,10) y GSM8K, pero degradan el seguimiento de instrucciones, el conocimiento experto (GPQA -0,08) y el conocimiento general (MMLU-Pro -0,07 frente al base y -0,10 frente a la abliteración ingenua).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 179.551.050.368 parametros totales, una cuantizacion Q4_K_M requiere del orden de 100 GB o mas de memoria, y Q8_0 se aproxima a los 180 GB; estas cifras son estimaciones a partir del recuento de parametros, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el volumen de pesos, el despliegue realista exige GPUs de centro de datos con 80 GB o mas (A100, H100, H200) en configuracion multi-GPU, o bien inferencia en CPU con llama.cpp y suficiente RAM.
-- Cabe en GPU de consumo: no con la totalidad de los pesos. Las cuantizaciones Q4_K_M y Q6_K exceden la VRAM de una RTX 4090 (24 GB) o de una RTX 5090; solo serian viables con offloading parcial a RAM del sistema.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, Jan y vLLM para el checkpoint padre FP8.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con MTP deberia reducir la latencia por token respecto a una generacion autoregresiva estandar, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: no disponible de forma oficial; para un MoE de ~125B con ~6B activos, una cuantización Q4_K_M requiere del orden de 70-80 GB de VRAM o RAM unificada, y las variantes Q6_K/Q8_0 superan los 100 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU para las cuantizaciones altas; una RTX 4090 de 24 GB no es suficiente para el modelo completo, solo para offloading parcial.
+- Consumer GPU: no cabe en GPUs de consumo de 24 GB ni en 48 GB; requiere RAM del sistema abundante o descarga a disco con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, Jan y vLLM para el checkpoint FP8 padre.
+- Latencia y throughput: no disponibles; la decodificación especulativa vía MTP debería mejorar el throughput, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Tenet-Qwen3.8-Flash-Next-125B-A6B-Unslop-v3-GGUF | 179,5B | 6B | No disponible | Apache 2.0 | GGUF | Ajuste de de-refusal y de-slop con cuantizacion CKA; vision y MTP |
-| Qwen/Qwen3.8-Flash-Next (base) | No disponible | No disponible | No disponible | No disponible | Safetensors | Modelo original sin ajuste de rechazos; referencia de los benchmarks de tres brazos |
-| Ablacion ingenua de rechazos sobre la misma base | No disponible | No disponible | No disponible | No disponible | No disponible | Variante de comparacion del autor; peor en MATH-500 y GSM8K que Tenet |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Tenet-Qwen3.8-Flash-Next-125B-A6B-Unslop-v3 | 125B totales / ~6B activos | no disponible | Apache 2.0 | Abliterado y de-slop, GGUF CKA |
+| Qwen/Qwen3.8-Flash-Next (base) | 125B totales / ~6B activos | no disponible | Apache 2.0 | Modelo original con filtros de rechazo |
+| Tenet-125B-A6B-Qwen3.8-Unslop-v3 (FP8) | 125B totales / ~6B activos | no disponible | Apache 2.0 | Checkpoint padre sin cuantizar |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste de de-refusal elimina parte de los mecanismos de seguridad del modelo base; puede producir contenido que el modelo original rechazaria, con implicaciones legales y de cumplimiento en produccion.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks declarados no incluyen metricas de factualidad ni de calibracion.
-- Caida de rendimiento frente al base en tareas de conocimiento e instrucciones: -0,04 en IFEval strict, -0,07 en MMLU-Pro y -0,08 en GPQA Diamond, segun la tabla del autor. El ajuste de de-slop prioriza utilidad conversacional sobre precision en conocimiento enciclopedico.
-- Cobertura linguistica limitada a ingles, chino y ruso; no se declara soporte de castellano.
-- Longitud de contexto no documentada; los ejemplos recomiendan 16K tokens, lo que puede ser insuficiente para cargas con documentos muy largos.
-- Los benchmarks son declarados por el autor con `verified: false` y medidos sobre el checkpoint padre FP8, no directamente sobre cada archivo GGUF de la escalera.
-- El repositorio ocupa 1056,9 GB; la descarga completa es inviable para muchos entornos y obliga a seleccionar una unica cuantizacion.
-- El modelo lo mantiene un laboratorio unipersonal independiente; no hay garantia de soporte a largo plazo ni de actualizaciones.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo con rechazos suprimidos exige revision legal propia segun el dominio de aplicacion.
+- Modelo abliterado: no aplica rechazos de seguridad, lo que lo hace inadecuado para aplicaciones expuestas a usuarios finales sin moderación externa.
+- Degradación medible en seguimiento de instrucciones estricto (IFEval -0,04), GPQA (-0,08) y MMLU-Pro (-0,07 frente al base); no recomendable para tareas que exijan precisión factual experta.
+- Riesgo de alucinación no cuantificado en la información disponible; el proceso de de-slop no garantiza veracidad.
+- Idiomas limitados a inglés, chino y ruso; el castellano no está declarado, por lo que el rendimiento en español es incierto.
+- El autor es un laboratorio independiente de una persona y los benchmarks no están verificados (`verified: false`).
+- El repo ocupa 1,06 TB, lo que exige almacenamiento considerable y descargas largas.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de rechazo traslada al desplegador toda la responsabilidad legal y ética sobre el contenido generado.
+- El recuento de parámetros (179,5B) no coincide con el nombre comercial (125B), lo que puede complicar el dimensionamiento de hardware.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.8-Flash-Next-125B-A6B-Abliterated-Unslop-v3-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.8-Flash-Next-125B-A6B-Abliterated-Unslop-v3-GGUF
 - Checkpoint padre FP8: https://huggingface.co/mr-andrey-isachenko/Tenet-125B-A6B-Qwen3.8-Unslop-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Sitio del proyecto: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- DOI Zenodo: https://doi.org/10.5281/zenodo.24705758
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
-- DOI Zenodo: https://doi.org/10.5281/zenodo.24705758

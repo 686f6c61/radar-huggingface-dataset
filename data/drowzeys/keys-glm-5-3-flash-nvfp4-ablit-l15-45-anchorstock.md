@@ -2,87 +2,89 @@
 
 ## Resumen
 
-keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock es una variante abliterada del modelo GLM-5.3-Flash de LibertAI, publicada por el usuario drowzeys. El objetivo de esta versión es eliminar los bucles de rechazo (refuse loops) típicos de los modelos alineados, manteniendo el rendimiento del checkpoint original. Se basa en el modelo LibertAIDAI/GLM-5.3-Flash-NVFP4, que a su vez es una versión cuantizada en NVFP4 del GLM-5.3-Flash, un modelo multimodal de arquitectura MoE con atención híbrida y 165 000 millones de parámetros totales.
+keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock es un ajuste fino no oficial del modelo RedHatAI/GLM-5.3-Flash-NVFP4, publicado por el usuario drowzeys en Hugging Face. Se trata de una variante "abliterated" (es decir, con las direcciones de rechazo parcialmente eliminadas del espacio de activaciones) del GLM-5.3 Flash en formato NVFP4, un modelo multimodal de tipo image-text-to-text con arquitectura Mixture of Experts y aproximadamente 169.120 millones de parametros totales segun los pesos en safetensors.
 
-La modificación principal consiste en transplantar los pesos "Dealign o_proj" en las capas L15-45 (incluyendo el módulo MTP), mientras que las capas L0-14 permanecen intactas, siguiendo la técnica de "safety-anchor sparing" de Keys 0731. El modelo está diseñado específicamente para el despliegue en configuraciones de 2× DGX Spark con vLLM y una ventana de contexto de 1 millón de tokens, manteniendo el mismo rendimiento en tokens por segundo que el checkpoint original.
+El modelo hereda la base GLM-5.3 Flash, orientada a conversacion, razonamiento y comprension de imagenes, y anade una intervencion de abliteracion en las capas 15 a 45, junto con un mecanismo de "anchor stock" (tensores ancla) que busca preservar el comportamiento del modelo original en las capas no modificadas. El resultado es un modelo sin los filtros de rechazo habituales, empaquetado en cuantizacion NVFP4 de 4 bits mediante NVIDIA ModelOpt y compressed-tensors, pensado para despliegue en vLLM sobre hardware Blackwell como DGX Spark o GB10.
 
-Este modelo es relevante para desarrolladores que necesitan un LLM multimodal sin restricciones de rechazo, con licencia MIT y capacidad de procesamiento de imágenes y texto, aunque su acceso está restringido en Hugging Face (gated) y requiere aceptar condiciones adicionales.
+Es relevante ahora porque combina tres tendencias simultaneas: la cuantizacion de muy bajo bitwidth (NVFP4) para servir modelos de gran tamano en hardware de consumo profesional, la proliferacion de variantes abliterated para investigacion sobre alineamiento, y el interes por modelos MoE multimodales con licencia permisiva. Conviene senalar que el repositorio esta restringido (gated), requiere aceptar condiciones y cuenta con un volumen de descargas muy bajo (85 en el momento de la consulta), lo que limita la evidencia empirica disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con atencion hibrida, basada en GLM-5.3-Flash |
-| Parametros totales | 165 496 249 182 (165B) |
-| Parametros activos | no disponible (el modelo base GLM-5.3-Flash tiene 18B activos segun documentacion publica) |
-| Longitud de contexto | 1M tokens (segun documentacion del modelo base GLM-5.3-Flash) |
-| Tipos de cuantizacion | NVFP4 (formato principal), 8-bit (segun tags) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Mixture of Experts (MoE) transformer multimodal, familia GLM-5.3 Flash |
+| Parametros totales | 169.120.127.838 (aprox. 169,1 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato de punto flotante de NVIDIA), etiquetado como 8-bit en los tags del repo; pesos cuantizados con ModelOpt y compressed-tensors |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (compressed-tensors), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura MoE hibrida con atencion hibrida (hybrid-attention), disenada para combinar eficiencia computacional con capacidad de razonamiento. Segun la documentacion publica, el modelo total tiene 320B parametros, de los cuales 18B estan activos por token, aunque esta variante concreta presenta 165B parametros totales en su version cuantizada NVFP4. El checkpoint original de LibertAI fue sometido a un proceso de abliteration, una tecnica que modifica los pesos de las capas de proyeccion de salida (o_proj) para eliminar los comportamientos de rechazo aprendidos durante el alineamiento.
+La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de la familia GLM-5.3 Flash, con capacidad multimodal de entrada image-text-to-text. El tag `glm5_next` sugiere una generacion interna de la arquitectura GLM posterior a GLM-4.5, aunque no se dispone de documentacion tecnica publica en la informacion proporcionada sobre el numero de expertos, el ratio de activacion ni la dimension oculta. El modelo base es RedHatAI/GLM-5.3-Flash-NVFP4, una distribucion cuantizada en NVFP4 preparada por Red Hat AI sobre los pesos originales de GLM-5.3 Flash.
 
-En esta variante, los pesos "Dealign o_proj" se transplantaron en las capas L15-45, incluyendo el modulo MTP (multi-token prediction), mientras que las capas L0-14 se mantienen sin cambios. Esta estrategia de "safety-anchor sparing" busca preservar la estabilidad de las capas iniciales mientras se eliminan los bucles de rechazo en las capas superiores. No se dispone de informacion detallada sobre el dataset de entrenamiento ni sobre el proceso de ajuste fino especifico de esta variante, mas alla de que se trata de un ajuste sobre el checkpoint NVFP4 de LibertAI.
+El ajuste fino de drowzeys aplica abliteracion en el rango de capas 15 a 45, una tecnica que identifica la direccion de activacion asociada al rechazo y la proyecta fuera del espacio residual. La particularidad de esta variante es el uso de "anchored tensors" o tensores ancla, que segun la nomenclatura del repositorio servirian para fijar el comportamiento de referencia y reducir el dano colateral en capacidades generales. No se dispone de informacion sobre el dataset de calibracion, el numero de tokens utilizados, ni si hubo etapas de RLHF o DPO posteriores. Tampoco hay datos publicados sobre innovaciones de decodificacion o atencion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: mantiene las capacidades del modelo base GLM-5.3-Flash, incluyendo tareas de comprension lectora, razonamiento logico y generacion de respuestas extensas.
-- Procesamiento multimodal: entrada de imagen y texto, salida de texto (pipeline image-text-to-text), lo que permite analisis de imagenes, captions y respuestas basadas en contenido visual.
-- Generacion de codigo: el modelo base esta optimizado para tareas de programacion, y esta variante conserva esa capacidad, aunque no se han publicado benchmarks especificos.
-- Tool calling y function calling: el modelo base soporta invocacion de herramientas, y esta variante hereda esa funcionalidad, aunque no esta confirmado en la documentacion de la variante.
-- Soporte de agentes y razonamiento multi-paso: disenado para tareas que requieren planificacion y ejecucion de multiples pasos, especialmente en entornos de agentes.
-- Capacidades multilingues: soporta ingles y chino, con posible degradacion en otros idiomas.
-- Ausencia de bucles de rechazo: la abliteration elimina las respuestas de rechazo tipicas de modelos alineados, permitiendo respuestas mas directas y sin censura.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Comprension de imagenes y respuesta sobre contenido visual (pipeline image-text-to-text).
+- Razonamiento y resolucion de problemas de varios pasos, heredado del modelo base GLM-5.3 Flash.
+- Generacion de codigo y matematicas, segun las capacidades declaradas de la familia GLM.
+- Comportamiento sin filtros de rechazo en las capas intervenidas (abliterated, uncensored), orientado a investigacion sobre alineamiento y robustez.
+- Compatibilidad declarada con endpoints (tag `endpoints_compatible`) y con el motor vLLM.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion disponible.
+- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en servidores DGX Spark con vLLM: el modelo esta especificamente optimizado para esta configuracion, permitiendo inferencia de alto rendimiento con 1M de contexto. Se usaria en entornos de produccion que requieren baja latencia y alta concurrencia.
-- Chat sin censura para aplicaciones de investigacion: util para proyectos que necesitan explorar temas sensibles o controversiales sin restricciones de rechazo, como analisis de contenido o simulacion de dialogos.
-- Analisis de imagenes y generacion de descripciones: gracias a su capacidad multimodal, puede procesar imagenes y generar texto descriptivo, util en sistemas de accesibilidad o catalogacion automatica.
-- Asistente de programacion con contexto largo: con 1M de tokens, puede manejar repositorios completos o documentacion extensa para generar codigo, refactorizar o explicar fragmentos.
-- Agente autonomo para tareas de investigacion: al soportar tool calling y razonamiento multi-paso, puede integrarse en pipelines de agentes que buscan informacion, ejecutan codigo o interactuan con APIs.
-- Generacion de contenido creativo sin filtros: para escritura de ficcion, guiones o contenido editorial donde se requiere libertad creativa sin restricciones de contenido.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como varian las respuestas ante la eliminacion de la direccion de rechazo en las capas 15 a 45, comparando con el modelo base sin modificar y midiendo la degradacion en tareas de utilidad.
+- Evaluacion de tecnicas de abliteracion: al incluir tensores ancla, sirve como banco de pruebas para medir si el anclaje preserva capacidades generales (razonamiento, codigo) frente a abliteraciones convencionales.
+- Despliegue en hardware Blackwell de gama profesional: la cuantizacion NVFP4 y la orientacion a DGX Spark y GB10 permiten servir un MoE de 169 mil millones de parametros en un equipo de escritorio con aceleracion de 4 bits.
+- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede extraer y razonar sobre diagramas, capturas o formularios en flujos internos donde no se requieren filtros de contenido corporativos.
+- Generacion de codigo en pipelines internos: integrable via vLLM como endpoint compatible con la API de OpenAI, util para autocompletado y refactorizacion en entornos controlados.
+- Analisis de contenido sin restricciones para moderacion y red teaming: util para generar casos adversarios y calibrar clasificadores de seguridad propios, dado su comportamiento sin censura.
+- Prototipado multimodal bilingue ingles-chino: adecuado para equipos que trabajan con documentacion tecnica en ambos idiomas y necesitan un unico modelo para texto e imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks especificos para esta variante abliterada en la informacion disponible. El modelo base GLM-5.3-Flash ha sido evaluado en tareas de codificacion visual, razonamiento multimodal y comprension de contexto largo, pero no se dispone de numeros concretos para esta version. Se recomienda consultar la documentacion oficial de GLM-5.3-Flash para obtener datos de rendimiento del modelo original, aunque la abliteration puede alterar ligeramente los resultados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial, pero al ser un modelo de 165B parametros en NVFP4, se estima que requiere al menos 100-120 GB de VRAM para inferencia en precision nativa. Con cuantizacion adicional de 8-bit, podria reducirse a unos 80-90 GB.
-- GPU recomendadas: el modelo esta disenado para DGX Spark (2× DGX Spark), que integra GPUs de alta gama. En entornos de produccion, se recomiendan GPUs como A100 80GB, H100 80GB o H200, en configuraciones multi-GPU.
-- Compatibilidad con GPUs de consumo: no es viable en GPUs de consumo como RTX 4090 (24 GB) o RTX 3090 (24 GB) debido al tamano del modelo. Se requiere al menos 2-4 GPUs de 80 GB en paralelo.
-- Opciones de despliegue: vLLM (recomendado, segun la documentacion), TGI, llama.cpp (con cuantizacion adicional), y transformers con soporte de sharding.
-- Latencia y throughput: no se han publicado datos especificos, pero el modelo base GLM-5.3-Flash esta optimizado para alto throughput en vLLM, con un rendimiento de tokens por segundo similar al checkpoint original segun la documentacion de la variante.
+- VRAM estimada: con 169,1 mil millones de parametros en NVFP4 (4 bits), el peso ronda los 85-90 GB; anadiendo cache KV y overhead de ejecucion, se recomienda un minimo de 96-128 GB de memoria agregada.
+- GPU recomendadas: NVIDIA Blackwell (GB10 en DGX Spark, B200), y por capacidad de memoria H100 80 GB en configuracion multi-GPU o H200 141 GB.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en una RTX 5090 (32 GB) en su forma actual; requeriria cuantizaciones adicionales (GGUF Q4 o inferiores) y offloading, no disponibles en el repositorio.
+- Opciones de despliegue: vLLM es el motor declarado (tags `vllm`, `compressed-tensors`, `modelopt`); transformers como libreria de referencia; llama.cpp, Ollama y TGI no estan confirmados para NVFP4.
+- Latencia y throughput: no disponibles. El repo ocupa 392,6 GB, lo que sugiere la presencia de pesos adicionales o checkpoints intermedios mas alla del tensor cuantizado principal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock | 165B (total) | 1M | MIT | Gated en Hugging Face |
-| GLM-5.3-Flash (original) | 320B (total, 18B activos) | 1M | MIT | Publico en Hugging Face |
-| DeepSeek-V3 | 671B (total, 37B activos) | 128K | MIT | Publico |
-| Qwen2.5-72B-Instruct | 72B (dense) | 128K | Apache 2.0 | Publico |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock | 169,1 B (MoE) | no disponible | NVFP4 | MIT | Gated, 85 descargas |
+| RedHatAI/GLM-5.3-Flash-NVFP4 (base) | 169,1 B (MoE) | no disponible | NVFP4 | no disponible en la informacion | Publico |
+| GLM-5.3 Flash (original) | no disponible | no disponible | BF16/FP8 probablemente | no disponible en la informacion | Publico |
 
-La comparativa muestra que esta variante es un subconjunto del GLM-5.3-Flash original, con la diferencia de la abliteration y la cuantizacion NVFP4. Frente a otros modelos MoE como DeepSeek-V3, ofrece un contexto mucho mayor (1M vs 128K) y una licencia MIT, aunque con menos parametros activos. La disponibilidad esta restringida por el acceso gated.
+No se dispone de datos de rendimiento comparado ni de especificaciones completas de los modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser una variante abliterada, puede presentar sesgos no mitigados por el alineamiento original, especialmente en temas sensibles. No se ha realizado una evaluacion exhaustiva de sesgos en esta version.
-- Riesgo de alucinacion: como cualquier LLM, puede generar informacion falsa o inventada, especialmente en tareas de razonamiento complejo o con contexto largo.
-- Limitaciones de idioma: solo soporta ingles y chino de forma nativa; otros idiomas pueden tener un rendimiento degradado.
-- Restricciones de acceso: el modelo es de acceso restringido (gated) en Hugging Face, lo que requiere aceptar condiciones adicionales antes de su descarga.
-- Uso comercial: la licencia MIT permite uso comercial, pero se recomienda revisar los terminos del modelo base y las condiciones de acceso.
-- Estabilidad en produccion: la abliteration puede afectar la coherencia en tareas de largo alcance; se recomienda realizar pruebas exhaustivas antes de desplegar en entornos criticos.
-- Requisitos de hardware: el despliegue requiere hardware especializado (DGX Spark o GPUs de 80 GB), lo que limita su uso en entornos con recursos limitados.
+- La abliteracion elimina parcialmente los mecanismos de rechazo, lo que puede producir contenido danino, sesgado o legalmente problematico; no es apto para aplicaciones de cara al publico sin capas de moderacion adicionales.
+- Riesgo elevado de alucinacion en dominios especializados, agravado por la falta de benchmarks publicados que permitan cuantificar la degradacion respecto al modelo base.
+- Solo se declaran ingles y chino; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- La licencia MIT se aplica al repositorio del ajuste, pero las condiciones del modelo base GLM-5.3 Flash y de la distribucion de Red Hat AI deben verificarse por separado antes de uso comercial.
+- El repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion a la reproducibilidad y a la integracion en CI/CD.
+- El tag de cuantizacion indica "8-bit" mientras que el nombre y los tags del cuerpo indican NVFP4; esta inconsistencia debe resolverse inspeccionando los metadatos de compressed-tensors antes de desplegar.
+- Ausencia de datos sobre contexto maximo, parametros activos y composicion del dataset de entrenamiento impide estimar costes de inferencia y planificar cargas de trabajo de contexto largo.
+- El volumen de descargas (85) y la ausencia de evaluaciones independientes implican que el modelo no ha sido validado por la comunidad.
+- El soporte de tool calling y de agentes no esta confirmado, por lo que no deberia asumirse en disenos de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock
-- GitHub: https://github.com/drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock
-- Documentacion del modelo base (LibertAI): https://huggingface.co/LibertAIDAI/GLM-5.3-Flash-NVFP4
-- Guia de GLM-5.3-Flash (codepick.dev): https://codepick.dev/en/guides/glm-5-3-flash-guide/
-- GLM Coding Plan (z.ai): https://z.ai/subscribe
+- Modelo en Hugging Face: https://huggingface.co/drowzeys/keys-GLM-5.3-Flash-NVFP4-ablit-l15-45-anchorstock
+- Modelo base: https://huggingface.co/RedHatAI/GLM-5.3-Flash-NVFP4
+- Perfil del autor: https://huggingface.co/drowzeys

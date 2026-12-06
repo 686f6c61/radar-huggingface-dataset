@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": 14717339,
   "parameters_human": "14.7M",
@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ai Goddess | Tabahi #fyp #viral #explorepage - Instagram",
-      "url": "https://www.instagram.com/p/Db8m9J6FFrF/",
-      "snippet": "3,707 likes, 133 comments - ai.goddess.ig on August 12, 2026: \"Tabahi 💥💥💥 #fyp #viral #explorepage \"."
-    },
-    {
-      "title": "PolyBuzz | Talk to AI Characters & Enjoy Free AI Chat Anytime",
-      "url": "https://www.polybuzz.ai/En",
-      "snippet": "Character AI and AI chat free with 20M+ AI character on Polybuzz. Talk AI anytime, explore AI chat roleplay, and create your AI girlfriend."
-    },
-    {
-      "title": "AI TABAHI - YouTube",
-      "url": "https://www.youtube.com/channel/UCr2cdu4MzNab1RwZpebLpMQ",
-      "snippet": "Welcome to AI Tabahi 🤖🔥Enter a world of crazy AI adventures, funny characters, unexpected twists, and entertaining animated stories!🎬 AI Animated Stories?..."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?library...",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": "tabahi · GitHub",
-      "url": "https://github.com/tabahi",
-      "snippet": "Speech processing and DIY. tabahi has 45 repositories available. Follow their code on GitHub."
-    }
-  ]
+  "sources": []
 }

@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 77,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -63,16 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mlboydaisuke/Depth-Anything-3-Small-CoreML · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/Depth-Anything-3-Small-CoreML",
-      "snippet": "Relative monocular depth from a single image. DA3 Main Series, Small (0.08B params, DINOv2 ViT-S/14 + DualDPT head). First public Core ML conversion of Depth Anything 3."
-    },
-    {
-      "title": "coreml-examples/tutorials/depth-anything-coreml-guide.ipynb at main ...",
-      "url": "https://github.com/huggingface/coreml-examples/blob/main/tutorials/depth-anything-coreml-guide.ipynb",
-      "snippet": "Both depth-anything-small and depth-anything-v2-small are already available for download in Core ML format. This notebook will allow you to convert any of the other variants, including the metric models or the base and large checkpoints. You can also use it to prepare Core ML models that work at the most convenient image size for your application."
-    }
-  ]
+  "sources": []
 }

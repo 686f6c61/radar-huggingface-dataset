@@ -2,110 +2,106 @@
 
 ## Resumen
 
-RolanDorisTech/Qwen3.8-4B-Distill-MLX-8bit es una conversión cuantizada en formato MLX del modelo empero-ai/Qwen3.8-4B-Distill, un destilado de parámetros completos del modelo docente Qwen3.8 2.4T A95B (MoE) hacia la arquitectura densa Qwen3.5-4B. Según la model card del autor, este repositorio es un alias de búsqueda de RolanDorisTech/Qwen3.8-4B-Distill-MLX-oQ8e: comparte exactamente los mismos pesos y el mismo método de cuantización (oQ8e), por lo que ambos identificadores pueden usarse indistintamente en `mlx_lm.generate` o en LM Studio.
+Qwen3.8-4B-Distill-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo empero-ai/Qwen3.8-4B-Distill, un destilado comunitario de Qwen/Qwen3.8-2.4T-A95B sobre la arquitectura de Qwen3.5-4B. Lo publica el usuario RolanDorisTech y emplea la metodología propietaria oQe (oMLX Universal Dynamic Quantization con ponderación por importancia de activaciones), que asigna presupuestos de bits distintos por capa en lugar de una precisión uniforme. El resultado es un checkpoint de 4,2 GB con 4.205.751.296 parámetros en safetensors, pensado para ejecución local en hardware Apple Silicon mediante mlx-lm, oMLX, LM Studio o mlx-swift.
 
-El problema que resuelve es el despliegue local de un modelo de razonamiento de ~4B de parámetros en hardware Apple Silicon, con una ventana de contexto nativa de 262.144 tokens y un peso en disco de 4,2 GB. La cuantización empleada, denominada oQ8e, no es un 8-bit uniforme estándar: es una cuantización de precisión mixta de clase Q8 (promedio ~8 bits por peso) con ponderación por importancia de activaciones (imatrix), orientada a preservar las capas más sensibles al error de cuantización.
+El modelo hereda la ventana de contexto de 262.144 tokens nativa de la arquitectura Qwen3.5-4B y el modo de razonamiento con etiquetas think del linaje Qwen3. La licencia es Apache-2.0. Su relevancia actual reside en que permite ejecutar un modelo de 4B con contexto largo y capacidades de razonamiento en un portátil o sobremesa con Apple Silicon, con un consumo de memoria medido de 4,651 GB en pico y un throughput de 48,4 tok/s en un M1 Max de 64 GB.
 
-Es relevante ahora porque combina tres elementos poco frecuentes a la vez: destilación de un docente de gran escala, contexto de 262k tokens y un esquema de cuantización adaptativa documentado (oQ/oQe) con soporte nativo en el ecosistema MLX (mlx-lm, oMLX, LM Studio, mlx-swift) bajo licencia Apache-2.0.
+Conviene subrayar que no es un lanzamiento oficial de Alibaba/Qwen ni de Empero: es una destilación comunitaria de un modelo mayor (2,4T parámetros totales con 95B activos) destilada sobre una arquitectura menor, y posteriormente cuantizada por un tercero. No hay benchmarks de precisión publicados en la información disponible; el autor anuncia que se publicarán evaluaciones comunitarias de MMLU, GSM8K o HumanEval en futuras actualizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (arquitectura Qwen3.5-4B); el modelo docente es MoE Qwen3.8 2.4T A95B |
-| Parametros totales | 4B (segun denominacion del modelo base) |
-| Parametros activos | No aplica (el modelo destilado es denso) |
+| Arquitectura | Transformer denso (linaje Qwen3.5, derivado de Qwen3) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | oQ8e (precisión mixta de clase Q8, ~8 bits promedio, con imatrix); existe un hermano oQ4e y una conversion GGUF independiente |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | oQ8e (8 bits mixto con ponderación por importancia de activaciones, imatrix); la familia incluye variantes oQ4e, oQ5e, oQ6e y oQ8e |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (compatible con mlx-lm, oMLX, LM Studio y mlx-swift) |
+| Formato de pesos | MLX safetensors (compatible con mlx-lm, oMLX, LM Studio y mlx-swift); incluye chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, empero-ai/Qwen3.8-4B-Distill, es un destilado de parámetros completos de Qwen3.8 2.4T A95B (un modelo MoE de gran escala) hacia la arquitectura densa Qwen3.5-4B. Según la información del autor, el estudiante se entrenó sobre aproximadamente 45.000 trazas docentes curadas procedentes de conjuntos internos de destilación de Qwen3.8: cadenas de razonamiento densas que abarcan matemáticas, razonamiento general y seguimiento de instrucciones, filtradas por calidad antes del entrenamiento. No se especifica en la información disponible si hubo fases adicionales de RLHF o DPO.
+La arquitectura subyacente es la de Qwen3.5-4B, un transformer denso de la familia Qwen3, sobre el que se ha realizado una destilación desde Qwen/Qwen3.8-2.4T-A95B, un modelo MoE de 2,4 billones de parámetros totales y 95.000 millones activos. El proceso de destilación generó aproximadamente 45.000 trazas para la variante de 4B (frente a ~30.000 en las variantes de 2B y ~70.000 en las de 9B), según la tabla de familia de la model card. No se detalla la composición del dataset de destilación, el número de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO.
 
-La innovación de este repositorio concreto está en la cuantización. El método oQ mide la sensibilidad real de cada capa al error de cuantización y asigna un presupuesto de bits no uniforme: capas como `lm_head`, los embeddings de tokens y los primeros y últimos bloques del transformer son desproporcionadamente sensibles y reciben más bits, mientras que otras toleran una compresión más agresiva. La variante oQe añade sobre esa base una pasada de calibración de importancia de activaciones, usando estadísticas por canal (imatrix) para ponderar el error de cuantización en aquellas canales relevantes durante la calibración. La salida es safetensors MLX estándar, por lo que la compatibilidad de runtime debe verificarse contra la versión concreta de cada aplicación.
+La innovación técnica destacable de este checkpoint no está en el entrenamiento sino en la cuantización: oQe combina la medición de sensibilidad por capa con una pasada de calibración de importancia de activaciones (imatrix). Las capas más sensibles (lm_head, embeddings de tokens y los primeros y últimos bloques) reciben más bits, mientras que las capas tolerantes se comprimen más. El autor documenta la metodología con referencias a SqueezeLLM (arXiv:2306.07629) y al observador imatrix_mse de LLM Compressor de vLLM, aunque el benchmark comparativo que publica (MMLU sobre Qwen3.5-35B-A3B) evalúa oQ, no oQe, y no constituye una medida de calidad de este modelo concreto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo incorpora cadena de pensamiento densa procedente del destilado, con plantilla de chat basada en Qwen3 y etiquetas `<think>`.
-- Razonamiento matemático: el conjunto de destilación incluye cadenas de razonamiento matemáticas, según la descripción del modelo base.
-- Seguimiento de instrucciones: el entrenamiento del estudiante cubrió explícitamente tareas de instruction following.
-- Contexto largo: ventana nativa de 262.144 tokens, apta para documentos extensos y conversaciones multi-turno prolongadas.
-- Modo de razonamiento explícito: la plantilla de chat con `<think>` separa el razonamiento previo de la respuesta final.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible de forma explícita; el razonamiento multi-paso es esperable por las etiquetas `reasoning` y el formato de pensamiento, pero no está documentado formalmente.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto y razonamiento multi-paso en modo thinking, con etiquetas think integradas en la plantilla de chat de Qwen3.
+- Razonamiento destilado de un modelo de escala 2,4T, orientado a tareas de lógica y resolución de problemas.
+- Generación de código y matemáticas: capacidades heredadas del linaje Qwen3, aunque sin benchmarks publicados que las cuantifiquen en esta variante.
+- Contexto largo de hasta 262.144 tokens, apto para documentos extensos y conversaciones multi-turno prolongadas.
+- Ejecución nativa en Apple Silicon mediante MLX, con integración en mlx-lm, LM Studio y mlx-swift.
+- Soporte de tool calling y function calling: no confirmado en la información disponible; la model card no lo menciona explícitamente.
+- Capacidades de agente y multi-step reasoning: no confirmadas explícitamente en la información disponible.
+- Capacidades multilingües: no disponibles; la model card no enumera idiomas.
+- Capacidades de visión o audio: no disponibles; el modelo es solo de texto.
 
 ## Casos de uso
 
-- Razonamiento local en Apple Silicon: el modelo se ejecuta íntegramente en memoria unificada de un Mac con mlx-lm o LM Studio, permitiendo razonamiento con cadena de pensamiento sin conexión a servicios externos ni coste de API.
-- Análisis de documentos largos: con 262.144 tokens de contexto nativo, puede procesar informes, expedientes o bases de código extensas en una sola pasada sin troceado previo, manteniendo coherencia entre secciones distantes.
-- Prototipado de asistentes conversacionales multi-turno: el contexto amplio y el formato de chat Qwen3 permiten mantener conversaciones largas con memoria de turnos previos en aplicaciones de escritorio macOS.
-- Generación y revisión de código asistida: la combinación de razonamiento denso e instruction following lo hace utilizable como asistente local de programación integrado en editores, sin enviar código a la nube.
-- Investigación en destilación de modelos: sirve como caso de estudio para analizar cómo se comporta un destilado denso de 4B frente al docente MoE de 2,4T en tareas de razonamiento.
-- Estudio de métodos de cuantización: al existir variantes oQ8e y oQ4e del mismo modelo base, permite comparar empíricamente el efecto de distintos presupuestos de bits sobre la calidad de razonamiento en un mismo modelo.
-- Despliegue en aplicaciones nativas macOS: los pesos MLX safetensors son compatibles con mlx-swift, lo que habilita su integración en apps Swift distribuidas fuera de la App Store como modelos locales embebidos.
-- Evaluación offline en entornos restringidos: al ejecutarse localmente y bajo Apache-2.0, es adecuado para escenarios con requisitos de privacidad o sin acceso a internet.
+- Asistente de código en local sobre Mac: con 4,2 GB de pesos y 48,4 tok/s en M1 Max, se puede integrar en editores o terminales mediante mlx-lm para autocompletado y explicación de fragmentos sin enviar código a la nube.
+- Análisis de documentos largos: los 262.144 tokens de contexto permiten cargar contratos, informes o bases de código completas en una sola pasada para resumen, extracción de cláusulas o preguntas y respuestas sobre el contenido.
+- Razonamiento asistido en cuadernos y scripting: el modo thinking con etiquetas think resulta adecuado para descomponer problemas matemáticos o lógicos paso a paso en entornos de investigación con hardware Apple.
+- Prototipado rápido de aplicaciones LLM en macOS: al ser safetensors MLX estándar, se puede cargar directamente en LM Studio u oMLX para validar prompts y plantillas de chat antes de migrar a un despliegue mayor.
+- Chat multi-turno con memoria extensa: conversaciones de atención al cliente o tutoría donde el historial crece mucho se benefician del contexto nativo de 262K sin truncamiento agresivo.
+- Evaluación comparativa de técnicas de cuantización: investigadores que estudian oQe frente a cuantización uniforme pueden usar este checkpoint como referencia reproducible en Apple Silicon, dado que el autor publica la metodología y las mediciones de memoria y velocidad.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, encaja en flujos donde los datos no pueden salir del dispositivo, como análisis de documentación interna o datos personales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para este modelo en la información disponible. La model card incluye una tabla de rendimiento del método de cuantización oQ medida sobre Qwen3.5-35B-A3B (MMLU, 300 muestras), que el propio autor advierte explícitamente que documenta la metodología oQ y no constituye un benchmark de calidad de los modelos oQe Qwen3.8 Distill:
+No se han publicado resultados de benchmarks de precisión (MMLU, GSM8K, HumanEval u otros) en la información disponible. El autor indica que las evaluaciones comunitarias se publicarán en una futura actualización.
 
-| Bits | Uniform Q (mlx-lm) | oQ |
-|---:|---:|---:|
-| 2-bit | 14,0% | 64,0% |
-| 3-bit | 76,3% | 85,0% |
-| 4-bit | 79,7% | 83,3% |
+Las únicas mediciones disponibles son de rendimiento de inferencia, tomadas por RolanDorisTech en un M1 Max de 64 GB:
 
-Como referencia adicional citada en la model card, SqueezeLLM (arXiv:2306.07629) reporta para LLaMA-7B en C4 una perplejidad de 28,26 con RTN uniforme, 18,08 con cuantización no uniforme agnóstica a la sensibilidad y 7,75 con cuantización no uniforme basada en sensibilidad. Del mismo modo, LLM Compressor de vLLM reduce la perplejidad en WikiText-2 de Llama-3.1-8B (W4A16) de 6,96 a 6,85 con su observador `imatrix_mse`, y a 6,83 con GPTQ. Ninguno de estos datos corresponde a este modelo concreto.
+| Metrica | Valor |
+|---|---|
+| Throughput | 48,4 tok/s |
+| Memoria pico | 4,651 GB |
+| Tamano del checkpoint | 4,2 GB |
+| Hardware de medida | M1 Max 64 GB |
+
+El benchmark de metodología oQ que aparece en la model card (MMLU, 300 muestras, Qwen3.5-35B-A3B) no evalúa este modelo y no debe interpretarse como una medida de su calidad.
 
 ## Requisitos de hardware
 
-- Tamaño en disco de los pesos: 4,2 GB (cuantización oQ8e, ~8 bits promedio).
-- VRAM/memoria unificada estimada para inferencia: en torno a 4,2 GB para los pesos más el caché KV, cuyo tamaño crece con la longitud de contexto. Con la ventana completa de 262.144 tokens el caché KV puede superar ampliamente el tamaño de los propios pesos, por lo que se recomienda dimensionar la memoria según la longitud real de contexto utilizada.
-- Hardware objetivo declarado: Apple Silicon (etiquetas `apple-silicon` y `mlx`). El formato MLX no está pensado para GPUs NVIDIA o AMD.
-- ¿Cabe en hardware de consumo? Sí, dentro del ecosistema Apple Silicon. Con 4,2 GB de pesos, un Mac con 16 GB de memoria unificada puede ejecutarlo en contextos moderados; para contextos muy largos conviene disponer de 32 GB o más.
-- Opciones de despliegue: mlx-lm (línea de comandos `mlx_lm.generate`), oMLX, LM Studio y mlx-swift. No es compatible directamente con vLLM, llama.cpp, Ollama o TGI, que requieren otros formatos de pesos; para llama.cpp existe una conversión GGUF independiente publicada por Empero.
-- Latencia y throughput: no disponibles.
-- Parámetros de generación sugeridos en la model card: `--max-tokens 250 --temp 0.6 --top-p 0.95 --top-k 20`.
+- VRAM/memoria unificada estimada: 4,651 GB en pico medidos en M1 Max con esta cuantización de 8 bits; conviene reservar al menos 6 GB para el contexto y el runtime.
+- Hardware objetivo: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El formato MLX no está pensado para GPU NVIDIA o AMD.
+- GPU consumer: cabe holgadamente en cualquier Mac con 8 GB o más de memoria unificada; en un M1 Max de 64 GB las mediciones del autor confirman 48,4 tok/s.
+- Opciones de despliegue: mlx-lm (CLI y API de Python), oMLX, LM Studio y mlx-swift. No es compatible con vLLM, llama.cpp ni TGI sin conversión previa a otro formato.
+- Latencia y throughput: 48,4 tok/s medidos en M1 Max 64 GB; no hay datos para otros chips.
+- Contexto largo: con 262.144 tokens, la memoria de la caché KV crece de forma significativa y puede superar ampliamente los 4,651 GB del modelo en sesiones largas; no se han publicado mediciones de memoria con contexto completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RolanDorisTech/Qwen3.8-4B-Distill-MLX-8bit (este) | 4B denso | 262.144 tokens | oQ8e (~8 bits mixto, imatrix) | Apache-2.0 | MLX safetensors; 4,2 GB |
-| RolanDorisTech/Qwen3.8-4B-Distill-MLX-oQ4e | 4B denso | 262.144 tokens | oQ4e (~4 bits mixto) | Apache-2.0 | MLX safetensors; repositorio hermano |
-| empero-ai/Qwen3.8-4B-Distill-GGUF | 4B denso | 262.144 tokens | Varias (GGUF, p. ej. Q4_K_M de 2,59 GiB) | Apache-2.0 | GGUF para llama.cpp |
-| empero-ai/Qwen3.8-4B-Distill (base sin cuantizar) | 4B denso | 262.144 tokens | Sin cuantizar | Apache-2.0 | Safetensors originales |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen3.8-4B-Distill-MLX-8bit (este) | 4,2B | 262.144 | oQ8e 8 bits | Apache-2.0 | MLX safetensors | 48,4 tok/s y 4,651 GB pico en M1 Max |
+| empero-ai/Qwen3.8-4B-Distill | 4,2B (aprox.) | 262.144 (heredado) | sin cuantizar (base) | no disponible | safetensors | Modelo base del que deriva este checkpoint |
+| RolanDorisTech 4B-oQ4e (misma familia) | 4,2B | 262.144 | oQ4e 4 bits | Apache-2.0 | MLX safetensors | 2,3 GB, menor huella y presumiblemente mayor pérdida de precisión |
+| RolanDorisTech 9B-oQ8e (misma familia) | ~9B | no disponible | oQ8e 8 bits | Apache-2.0 | MLX safetensors | 8,9 GB, más capacidad a costa de memoria |
 
-Los datos de contexto y licencia de los modelos hermanos y del base proceden de la información disponible; los detalles exactos de las cuantizaciones GGUF pueden variar y conviene consultarlos en el repositorio correspondiente.
+No se dispone de datos de benchmarks que permitan comparar la calidad de estos modelos entre sí ni con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada. Al ser un destilado entrenado sobre trazas docentes filtradas, puede heredar sesgos presentes en dichos datos.
-- Riesgo de alucinación: no cuantificado en la información disponible; es un riesgo inherente a los modelos generativos de este tamaño, especialmente en contextos muy largos.
-- Limitaciones de idioma: los idiomas soportados no están documentados en la información disponible, por lo que no puede garantizarse un rendimiento multilingüe homogéneo.
-- Contexto: aunque la ventana nativa es de 262.144 tokens, el coste de memoria del caché KV crece con la longitud de contexto y puede degradar la calidad en los extremos de la ventana si no se valida empíricamente.
-- Licencia: Apache-2.0 permite uso comercial, pero la model card indica que la licencia se hereda del modelo base; conviene verificar las condiciones del upstream Qwen3.8 y del destilado de Empero antes de un despliegue comercial.
-- Compatibilidad de runtime: la model card advierte que la compatibilidad debe verificarse contra la aplicación y versión concretas, ya que se trata de una cuantización no uniforme.
-- Naturaleza del repositorio: este ID es un alias del repositorio canónico oQ8e; el repositorio canónico contiene la documentación completa.
-- Benchmarks: no hay métricas de calidad publicadas para este modelo concreto; las cifras de la model card pertenecen a otro modelo y solo documentan la metodología de cuantización.
-- Plataforma: al ser formato MLX, está restringido a hardware Apple Silicon y no puede desplegarse en GPUs NVIDIA o AMD sin reconvertir los pesos.
+- Es una destilación comunitaria, no un lanzamiento oficial de Alibaba/Qwen ni de Empero; la calidad depende del proceso de destilación de terceros y no está respaldada por el equipo original.
+- No hay benchmarks de precisión publicados: no se puede afirmar su rendimiento en MMLU, GSM8G, HumanEval ni tareas similares sin evaluarlo por cuenta propia.
+- La cuantización de 8 bits con oQe introduce pérdida de precisión respecto al modelo base sin cuantizar; el grado exacto de degradación no está medido en esta variante.
+- Riesgo de alucinación inherente a los modelos de 4B destilados: la capacidad de razonamiento es inferior a la del modelo profesor de 2,4T y puede fallar en tareas de lógica compleja.
+- Idiomas soportados no documentados: no se puede garantizar un rendimiento adecuado fuera del inglés o el chino sin validación previa.
+- Compatibilidad limitada a Apple Silicon: el formato MLX no se ejecuta en GPU NVIDIA, AMD ni en CPU x86 convencional sin conversión.
+- El contexto de 262.144 tokens es nativo de la arquitectura, pero no se han publicado mediciones de memoria ni de calidad con contextos muy largos en esta cuantización.
+- Soporte de tool calling y de agentes no confirmado en la model card; conviene verificarlo empíricamente antes de diseñar flujos de producción que dependan de ello.
+- La licencia Apache-2.0 permite uso comercial, pero al tratarse de un destilado conviene revisar las condiciones del modelo base empero-ai/Qwen3.8-4B-Distill y del linaje Qwen subyacente.
+- Las mediciones de rendimiento provienen de un único equipo (M1 Max 64 GB) y de un solo autor; no son extrapolables a otros chips sin verificación.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/RolanDorisTech/Qwen3.8-4B-Distill-MLX-8bit
-- Repositorio canónico oQ8e: https://huggingface.co/RolanDorisTech/Qwen3.8-4B-Distill-MLX-oQ8e
-- Repositorio hermano oQ4e: https://huggingface.co/RolanDorisTech/Qwen3.8-4B-Distill-MLX-oQ4e
-- Modelo base destilado: https://huggingface.co/empero-ai/Qwen3.8-4B-Distill
-- Conversión GGUF del modelo base: https://huggingface.co/empero-ai/Qwen3.8-4B-Distill-GGUF
-- Repositorio oficial Qwen3.8: https://github.com/QwenLM/Qwen3.8
+- Modelo en Hugging Face: https://huggingface.co/RolanDorisTech/Qwen3.8-4B-Distill-MLX-8bit
+- Modelo base: https://huggingface.co/empero-ai/Qwen3.8-4B-Distill
 - Documentación de la metodología oQ: https://github.com/jundot/omlx/blob/main/docs/oQ_Quantization.md
 - Paper SqueezeLLM: https://arxiv.org/abs/2306.07629
-- Documentación del observador imatrix de vLLM LLM Compressor: https://docs.vllm.ai/projects/llm-compressor/en/latest/examples/imatrix/
-- Canal de YouTube del autor (tutoriales y benchmarks de IA local en Apple Silicon): https://www.youtube.com/@RolanDorisTech
-- Ficha del modelo GGUF en local-ai-zone: https://local-ai-zone.github.io/models/qwen3-8-4b-distill.html
-- Requisitos de VRAM y tamaños de cuantización en ossmodeldb: https://www.ossmodeldb.com/models/qwen3-8-4b-distill
+- Documentación de imatrix en LLM Compressor (vLLM): https://docs.vllm.ai/projects/llm-compressor/en/latest/examples/imatrix/
+- Canal del autor: https://www.youtube.com/@RolanDorisTech

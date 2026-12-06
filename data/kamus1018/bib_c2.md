@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`kamus1018/bib_c2` es una política de robótica entrenada con el método Action Chunking with Transformers (ACT), un algoritmo de aprendizaje por imitación presentado en el paper arXiv:2304.13705 que predice secuencias cortas de acciones (chunks) en lugar de pasos individuales. El modelo ha sido entrenado y publicado en Hugging Face mediante LeRobot, la librería de aprendizaje por imitación para robótica de Hugging Face, y está asociado al dataset `kamus1018/bib`.
+`kamus1018/bib_c2` es una política de robótica entrenada con LeRobot que implementa el método Action Chunking with Transformers (ACT), publicado en el paper arXiv:2304.13705. No es un modelo de lenguaje: es un modelo de aprendizaje por imitación que, a partir de observaciones visuales y del estado del robot, predice secuencias cortas de acciones (chunks) en lugar de pasos individuales, lo que reduce el error acumulado y mejora la estabilidad en tareas de manipulación.
 
-Se trata de un modelo de tamaño reducido (51.596.934 parámetros, aproximadamente 0,2 GB en el repositorio) orientado exclusivamente a control robótico, no a generación de texto. El pipeline declarado es `robotics` y los pesos están en formato safetensors. La licencia es Apache 2.0.
+El modelo lo publica el usuario kamus1018 y se ha entrenado sobre el dataset `kamus1018/bib`, presumiblemente con teleoperación de un brazo robótico tipo SO-100 (la documentación de LeRobot usa `so100_follower` como ejemplo de evaluación). Cuenta con 51.596.934 parámetros en formato safetensors y un repositorio de 0,4 GB, un tamaño típico para políticas ACT con encoder visual ResNet y un transformer encoder-decoder compacto.
 
-Su relevancia es acotada: es un checkpoint de política entrenado sobre un dataset concreto y publicado sin métricas de evaluación ni documentación adicional. Resulta útil como referencia para flujos de trabajo de LeRobot y ACT, pero no dispone de benchmarks publicados ni de información sobre el hardware objetivo, los idiomas o el rendimiento en tareas.
+Su relevancia es práctica: permite reproducir un pipeline completo de entrenamiento y evaluación de políticas robóticas con la CLI de LeRobot, bajo licencia Apache 2.0, y sirve como punto de partida para quien quiera adaptar ACT a su propio robot o dataset. Al ser un modelo de robótica y no de texto, muchas de las secciones habituales de una ficha de LLM (idiomas, contexto, benchmarks de lenguaje) no aplican y se indican como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con action chunking (ACT, Action Chunking with Transformers) |
-| Parámetros totales | 51.596.934 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de control robótico, no lingüístico) |
+| Arquitectura | ACT (Action Chunking with Transformers): transformer encoder-decoder con encoder visual, aprendizaje por imitación |
+| Parametros totales | 51.596.934 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; procesa observaciones por paso) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión de entrenamiento) |
+| Idiomas soportados | no aplica (modelo de robótica, sin entrada/salida de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT (Action Chunking with Transformers) es un método de aprendizaje por imitación que, en lugar de predecir una única acción por paso de tiempo, predice un chunk de acciones futuras. Esto reduce el error de compounding y permite alcanzar tasas de éxito elevadas en tareas de manipulación a partir de datos de teleoperación. La arquitectura subyacente es un transformer que procesa observaciones (típicamente imágenes de cámara y estado del robot) y emite secuencias de acciones.
+ACT combina un encoder visual (típicamente ResNet preentrenado) que procesa las imágenes de las cámaras del robot con un transformer encoder-decoder que fusiona la observación visual, el estado de las articulaciones y una representación latente de la variable de estilo (z). La salida es un chunk de acciones de longitud fija, lo que mitiga el problema de la predicción de un solo paso y el consiguiente error compuesto. El paper original introduce además el *temporal ensembling*, que promedia predicciones solapadas entre chunks consecutivos para suavizar la trayectoria.
 
-El modelo se ha entrenado con LeRobot sobre el dataset `kamus1018/bib`. No se dispone de información sobre el número de episodios, la composición del dataset, el tipo de robot empleado, la resolución de las cámaras ni si se aplicaron técnicas adicionales de aumento de datos o regularización. Tampoco se documenta el proceso de entrenamiento (hiperparámetros, número de pasos, hardware utilizado).
+El entrenamiento es de imitación supervisada sobre datos de teleoperación: el dataset `kamus1018/bib` contiene episodios demostrados por un operador humano, y la política aprende a reproducir la distribución de acciones condicionada a las observaciones. No se documenta en la información disponible el número de episodios, la composición exacta del dataset, el número de pasos de entrenamiento ni si se aplicaron técnicas de aumento de datos o regularización específicas. Tampoco se indica el robot objetivo ni la configuración de cámaras.
 
 ## Capacidades
 
-- Control robótico por imitación: predice chunks de acciones a partir de observaciones, orientado a tareas de manipulación.
-- Aprendizaje a partir de datos de teleoperación, sin necesidad de recompensas explícitas.
-- Integración nativa con el ecosistema LeRobot (entrenamiento con `lerobot-train`, evaluación con `lerobot-record`).
-- Compatible con robots tipo `so100_follower` según el ejemplo de la model card.
-- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas ni visión general.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
+- Predicción de chunks de acciones para control de robots manipuladores (aprendizaje por imitación).
+- Procesamiento de observaciones multimodales: imágenes de cámara y estado de articulaciones del robot.
+- Ejecución de tareas de manipulación aprendidas de demostraciones humanas (teleoperación).
+- Integración nativa con el ecosistema LeRobot: entrenamiento con `lerobot-train` y evaluación con `lerobot-record`.
+- Soporte de evaluación sobre robot real mediante la CLI de LeRobot y el tipo de robot `so100_follower`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: no es un LLM.
 
 ## Casos de uso
 
-- Replicación de experimentos con ACT: sirve como checkpoint de referencia para comparar el comportamiento de ACT en un dataset concreto frente a otros métodos de imitación dentro de LeRobot.
-- Evaluación de políticas en simulación o en robot real: mediante `lerobot-record` con `--policy.path` apuntando a este checkpoint, se pueden ejecutar episodios de evaluación sobre el robot `so100_follower`.
-- Base para fine-tuning: al estar en formato safetensors y con licencia Apache 2.0, puede reutilizarse como punto de partida para reentrenar sobre un dataset propio de manipulación.
-- Docencia y prototipado en robótica de imitación: el tamaño reducido (51,6 M de parámetros) permite experimentar en hardware modesto.
-- Integración en pipelines de LeRobot: útil para validar el flujo completo de entrenamiento, publicación en el Hub y evaluación.
-- Estudio de action chunking: permite analizar empíricamente el efecto de predecir chunks frente a acciones individuales en una tarea concreta.
+- Manipulación robótica de precisión en laboratorio: la política predice chunks de acciones que reducen el error acumulado, adecuada para tareas de pick-and-place con un brazo SO-100 y cámaras cenitales.
+- Reproducción de tareas demostradas por teleoperación: un operador graba episodios y el modelo aprende a replicarlos, útil para prototipado rápido de nuevas habilidades sin programación explícita.
+- Investigación en aprendizaje por imitación: sirve como baseline reproducible de ACT para comparar con otros métodos (Diffusion Policy, VQ-BeT) sobre el mismo dataset.
+- Docencia y formación en robótica: el pipeline de LeRobot permite entrenar y evaluar la política en pocas horas con hardware asequible, lo que facilita prácticas de laboratorio.
+- Automatización de tareas repetitivas en entornos controlados: una vez validada la política, puede desplegarse en una celda de trabajo para tareas de ensamblaje sencillas.
+- Generación de datos sintéticos de trayectorias: las predicciones del modelo pueden usarse para aumentar datasets de teleoperación con variaciones de estilo (muestreando la variable latente z).
+- Evaluación comparativa de hardware: al ser un modelo pequeño (51,6 M de parámetros), permite medir latencia y éxito en distintas GPUs y configuraciones de cámara.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tasas de éxito, número de episodios de evaluación ni comparaciones con otras políticas sobre el dataset `kamus1018/bib`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 51,6 M de parámetros, el peso en fp32 ronda los 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU con al menos unos pocos GB de VRAM es suficiente (por ejemplo, RTX 3060 o superior).
-- Cabe en GPU consumer: sí, por el reducido número de parámetros.
-- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`), con soporte de ejecución en CUDA según la documentación de entrenamiento.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (51,6 M de parámetros), por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con CUDA, incluidas RTX 3060, RTX 4090, A100 o H100; para entrenamiento se recomienda al menos 8-12 GB de VRAM por el encoder visual y el batch de imágenes.
+- Cabe en GPU consumer: sí, en todas las NVIDIA modernas e incluso en iGPU con suficiente memoria compartida para inferencia.
+- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`), con soporte de dispositivo CUDA; no se documentan exportaciones a ONNX, TensorRT ni llama.cpp (no aplica).
+- Latencia y throughput: no disponibles en la información proporcionada; dependerá de la resolución de las cámaras y de la frecuencia de control del robot.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kamus1018/bib_c2 (ACT) | 51,6 M | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Otras políticas ACT en LeRobot | no disponible | no disponible | no disponible | variable | Hugging Face |
-| Diffusion Policy (referencia) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kamus1018/bib_c2 (ACT) | 51,6 M | no aplica | no disponible | Apache 2.0 | Hugging Face (58 descargas) |
+| ACT original (paper 2304.13705) | ~80 M (referencia) | no aplica | tasas de éxito reportadas en el paper | MIT (código de referencia) | GitHub / paper |
+| Diffusion Policy | no disponible | no aplica | no disponible | MIT | GitHub / paper |
+| VQ-BeT | no disponible | no disponible | no disponible | no disponible | GitHub |
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la información proporcionada.
+La comparación se limita a la categoría de políticas de imitación para manipulación; no se dispone de métricas comparables publicadas para este checkpoint concreto.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de éxito, benchmarks ni curvas de aprendizaje; se desconoce su rendimiento real.
-- Entrenado sobre un dataset concreto (`kamus1018/bib`); su generalización a otras tareas, robots o entornos no está documentada.
-- Sin información sobre sesgos, aunque al ser un modelo de control robótico los sesgos se manifestarían como comportamientos indeseados en el robot.
-- Riesgo de fallos en ejecución física: al ser una política de imitación sin evaluación publicada, su uso en robots reales requiere supervisión y medidas de seguridad.
-- No se documentan limitaciones de contexto ni de idioma porque el modelo no procesa lenguaje.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
-- No se especifican requisitos de hardware, versiones de LeRobot compatibles ni el robot exacto de entrenamiento.
+- Modelo específico para el robot y la configuración de cámaras del dataset `kamus1018/bib`; no generaliza a otros robots sin reentrenamiento.
+- Riesgo de sobreajuste a las condiciones de iluminación, posiciones de objetos y fondo presentes en las demostraciones.
+- No es un modelo de lenguaje: no procesa texto, no responde preguntas y no tiene capacidades de razonamiento simbólico.
+- Sin datos publicados de tasa de éxito ni de robustez ante perturbaciones, por lo que no se recomienda su despliegue en producción sin una evaluación propia.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El dataset de entrenamiento no está documentado en detalle (número de episodios, diversidad de objetos), lo que dificulta estimar su cobertura.
+- La evaluación con `lerobot-record` requiere hardware físico o un simulador compatible; no se incluyen entornos simulados en el repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kamus1018/bib_c2
-- Paper de ACT: https://huggingface.co/papers/2304.13705
+- Dataset de entrenamiento: https://huggingface.co/datasets/kamus1018/bib
+- Paper ACT: https://huggingface.co/papers/2304.13705
 - Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de entrenamiento de LeRobot: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
-- Repositorio de LeRobot: https://github.com/huggingface/lerobot
-- Dataset asociado: https://huggingface.co/datasets/kamus1018/bib
+- Guía de entrenamiento de políticas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
+- Repositorio LeRobot: https://github.com/huggingface/lerobot

@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 75,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 1235000832,
   "parameters_human": "1.24B",
@@ -59,16 +59,5 @@
   "renamed_to": "cpral/HomeIMG-1.2B-PL-EN-epoch22",
   "renamed_at": "2026-11-11T04:51:51.037Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cpral (cpral) - Hugging Face",
-      "url": "https://huggingface.co/cpral/datasets",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 8 hours ago ... published a model about 8 hours ago"
-    },
-    {
-      "title": "cpral (cpral) - Hugging Face",
-      "url": "https://huggingface.co/cpral",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 13 hours ago ... new activity 3 days ago ... published a model 5 days ago"
-    }
-  ]
+  "sources": []
 }

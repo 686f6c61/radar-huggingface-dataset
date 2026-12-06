@@ -2,115 +2,110 @@
 
 ## Resumen
 
-gp-extrusion es un modelo de proceso gaussiano (Gaussian Process, GP) desarrollado por carbon-lab que actúa como motor de diseño experimental y optimización bayesiana para un proceso de extrusión de materiales. No es un modelo de lenguaje: es un modelo probabilístico supervisado que mapea tres parámetros de proceso (CD.T., RPM y B.T.) a doce salidas estructurales medidas mediante SAXS y corte, y propone qué combinaciones de parámetros ejecutar a continuación para reducir la incertidumbre sobre todo el espacio de proceso.
+`gp-extrusion` es un modelo de proceso gaussiano (Gaussian process, GP) desarrollado por carbon-lab para el diseño experimental activo de un proceso de extrusión. No es un modelo de lenguaje: es un modelo de regresión bayesiana que mapea tres ajustes de proceso (CD.T., RPM y B.T.) a 12 salidas estructurales medidas mediante SAXS (radio de nanopartículas, dimensión fractal, orden nemático) y un indicador de corte, cada una en tres posiciones del extruido (Mid, Side, Top). El modelo incorpora incertidumbre calibrada y propone los siguientes ajustes donde conoce menos, con el objetivo de comprender el espacio de parámetros en lugar de maximizar una propiedad concreta.
 
-El modelo se distribuye como un checkpoint PyTorch (`model.pt`) con código de inferencia y propuesta de nuevos experimentos en el repositorio. Su valor diferencial no está en predecir con precisión un punto concreto, sino en cuantificar de forma calibrada dónde el conocimiento es escaso y seleccionar los siguientes experimentos en consecuencia. En el benchmark simulado incluido por el autor, tras 24 ejecuciones adicionales el error sobre todo el espacio cae a 0,16 σ frente a 0,24 σ de muestreo aleatorio y 0,77 σ de un barrido one-factor-at-a-time.
+La relevancia de esta ficha es acotada: se trata de un artefacto de investigación de nicho (80 descargas, 0 likes), no de un modelo fundacional. Su interés reside en la metodología: combina BoTorch, un GP por salida con kernel RBF y lengthscales ARD, y una regla de adquisición voraz por lotes que pondera cada candidato por su probabilidad de extrusión exitosa. En un benchmark simulado, tras 24 ejecuciones exitosas adicionales, el GP alcanza un error de 0,16 σ frente a 0,25 σ del muestreo aleatorio y 0,30 σ del barrido un-factor-a-la-vez, con solo 10,6 extrusiones fallidas de media frente a 279 si se ignora el riesgo de fallo.
 
-Es relevante para grupos de investigación experimental que necesitan optimizar el uso de recursos limitados (cada extrusión consume material, tiempo de máquina y presupuesto) y quieren sustituir barridos sistemáticos por campañas de aprendizaje activo con incertidumbre explícita. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el checkpoint está ajustado únicamente a 8 configuraciones, la mitad sintéticas.
+El modelo está pensado para integrarse en un bucle experimental real: predecir, extruir, añadir filas, reajustar y volver a proponer. Su utilidad práctica está limitada por el hecho de que la verdad de referencia del benchmark es un marcador de posición y la mitad de los datos de entrenamiento son sintéticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proceso gaussiano por salida (12 GPs independientes), kernel RBF con lengthscales ARD, ruido fijo 1e-6, salidas z-scored |
-| Parametros totales | no disponible (hiperparámetros de GP, no pesos de red neuronal) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija de 3 variables de proceso) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch `model.pt`, sin versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | no disponible |
-| Formato de pesos | `model.pt` (PyTorch), más `config.json` con los límites de las variables de entrada |
-
-Entradas: CD.T. (40–90, paso 5), RPM (150–500, paso 25), B.T. en °C (120–150, paso 5). Salidas: `saxs_np_radius`, `saxs_fractal_dim`, `saxs_nematic_order` y `cutting_ai`, cada una en tres posiciones (Mid, Side, Top), total 12 salidas.
+| Arquitectura | Proceso gaussiano por salida (12 GPs independientes), kernel RBF con lengthscales ARD, ruido fijo 1e-6, salidas z-scoreadas |
+| Parametros totales | No disponible (modelo no paramétrico; los hiperparámetros se ajustan por verosimilitud marginal) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de 3 dimensiones) |
+| Tipos de cuantizacion | No disponible (no aplica a GP) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | Checkpoint PyTorch (`model.pt`), librería pytorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un conjunto de 12 procesos gaussianos independientes, uno por cada salida. Cada GP usa un kernel de base radial (RBF) con lengthscales por dimensión (ARD), ruido fijo de 1e-6 y salidas estandarizadas (z-score). Las entradas se escalan al cubo unitario usando los límites definidos en `config.json`. La adquisición de nuevos puntos es un batch greedy: se toma la configuración no medida de la rejilla con mayor varianza posterior media, se condiciona el modelo sobre ella y se repite hasta completar el lote de tamaño q. Como la varianza posterior no depende de los valores medidos, un lote de q configuraciones puede elegirse exactamente sin ejecutar nada entre medias.
+El modelo implementa 12 procesos gaussianos independientes, uno por cada salida (cuatro medidas estructurales en tres posiciones). Las entradas (CD.T., RPM, B.T.) se escalan al cubo unitario usando los límites de `config.json`; las salidas se estandarizan (z-score). Cada GP usa un kernel RBF con lengthscales ARD (una por dimensión de entrada), lo que permite distinta sensibilidad a cada ajuste de proceso, y un ruido fijo de 1e-6. El checkpoint distribuido está ajustado a los 8 ajustes del dataset `carbon-lab/extrusion-saxs`.
 
-El checkpoint distribuido está ajustado a las 8 configuraciones del dataset `carbon-lab/extrusion-saxs` (4 reales y 4 sintéticas, estas últimas con RPM = 300). No hay información sobre un proceso de entrenamiento adicional, regularización, validación cruzada ni búsqueda de hiperparámetros más allá de la configuración descrita. El autor indica explícitamente que las lengthscales apenas están identificadas con 8 puntos y que la dimensión B.T. no está identificada en absoluto.
+La innovación principal no está en el modelo sino en el bucle de adquisición. La varianza posterior no depende de los valores medidos, de modo que un lote de q ajustes puede elegirse de forma exacta sin ejecutar nada intermedio: se toma el ajuste no medido de la rejilla con mayor varianza posterior media, se condiciona sobre él y se repite. Además, cada candidato se pondera por su probabilidad de extrusión exitosa, que es 0 para CD.T. ≥ 60 y B.T. ≤ 140 y crece linealmente hasta 1 en CD.T. = 40 y B.T. = 150. No se reporta entrenamiento con RLHF ni DPO (no aplica). El benchmark de evaluación usa 8 ajustes iniciales (4 reales, 4 sintéticos) y 6 rondas de 4 ejecuciones, reajustando el mismo GP tras cada ronda.
 
 ## Capacidades
 
-- Predicción de 12 salidas estructurales (radio de nanopartículas, dimensión fractal, orden nemático y corte AI, cada una en Mid, Side y Top) a partir de tres parámetros de proceso.
-- Cuantificación de incertidumbre calibrada: `predict` devuelve media y varianza, con la varianza expresada en unidades de la varianza previa (0 = totalmente conocido, 1 = nada conocido).
-- Selección de los siguientes experimentos por máxima varianza posterior media sobre una rejilla de configuraciones ejecutables.
-- Generación de lotes de tamaño q mediante condicionamiento secuencial greedy, sin necesidad de ejecutar experimentos intermedios.
-- Bucle de refinamiento: proponer lote, ejecutar extrusiones, añadir filas y reajustar el modelo.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües; no es un modelo generativo de texto.
+- Predicción de 12 salidas estructurales con incertidumbre calibrada a partir de tres ajustes de proceso (CD.T., RPM, B.T.).
+- Cuantificación de incertidumbre en unidades de varianza previa: 0 significa totalmente conocido, 1 significa nada conocido.
+- Selección activa del siguiente experimento mediante máxima varianza posterior (regla de adquisición voraz por lotes).
+- Ponderación por probabilidad de éxito: evita proponer ajustes en las zonas de riesgo de fallo (bordes del espacio).
+- Propuesta de lotes de q ajustes sin necesidad de ejecuciones intermedias.
+- Reajuste incremental del GP al añadir nuevas mediciones al dataset.
+- Exploración interactiva en navegador mediante el Space asociado (ajuste de kernel y priors, mezcla de reglas de siguiente ejecución, comparación de estrategias).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- Planificación de campañas experimentales de extrusión: dado un conjunto inicial de 8 configuraciones medidas, el modelo propone el siguiente lote de 4 experimentos en las zonas del espacio CD.T. × RPM × B.T. con mayor incertidumbre, reduciendo el número de extrusiones necesarias para caracterizar el proceso.
-- Sustitución de barridos one-factor-at-a-time: en el benchmark del autor, el GP alcanza 0,52 σ de error tras 4 ejecuciones adicionales frente a 0,88 σ del barrido, lo que permite justificar ante un comité científico el cambio de metodología experimental.
-- Exploración de regiones no muestreadas: la figura del modelo muestra que con datos solo en la rebanada B.T. = 130 °C, el GP propone puntos en B.T. = 120 y 150 °C, donde no ha visto nada, para identificar el efecto de esa variable.
-- Control de presupuesto de material y máquina: al priorizar configuraciones de alta varianza, se evita gastar extrusiones en zonas ya bien caracterizadas, algo crítico cuando cada ejecución consume material escaso.
-- Integración en un pipeline de laboratorio automatizado: el comando `python -m gp_extrusion.propose -q 4` devuelve las siguientes configuraciones en formato consumible por un sistema de control de la extrusora.
-- Docencia y prototipado de aprendizaje activo: el repositorio incluye la verdad simulada (`truth.py`) y las figuras de comparación, lo que permite reproducir el benchmark de estrategias (barrido, aleatorio, GP) con fines formativos o para validar variantes del algoritmo de adquisición.
-- Análisis de sensibilidad por salida: al disponer de 12 GPs independientes con lengthscales ARD, se puede inspeccionar qué parámetro de proceso domina cada salida estructural, aunque con las limitaciones de identificación señaladas por el autor.
+- Optimización del diseño experimental en extrusión: dado un conjunto pequeño de extrusiones realizadas, el modelo propone los siguientes ajustes que maximizan la información ganada sobre el espacio CD.T. × RPM × B.T., reduciendo el número de experimentos necesarios frente a un barrido sistemático.
+- Planificación de campañas con presupuesto limitado: con 24 ejecuciones exitosas adicionales, el GP reduce el error global a 0,16 σ, lo que permite decidir cuántas extrusiones merece la pena financiar para alcanzar un umbral de conocimiento dado.
+- Evitación de experimentos fallidos: la ponderación por probabilidad de extrusión reduce las extrusiones desperdiciadas de 279 a 10,6 de media en el benchmark, lo que se traduce en ahorro de material y tiempo de máquina.
+- Caracterización de superficies de respuesta: el modelo permite reconstruir el mapa completo de las 12 salidas (radio SAXS, dimensión fractal, orden nemático, corte) en las tres posiciones del extruido, útil para identificar regiones de comportamiento estructural diferenciado.
+- Docencia y formación en diseño bayesiano de experimentos: el playground interactivo permite comparar visualmente estrategias (un-factor-a-la-vez, aleatoria, GP guiado) y entender el valor de la incertidumbre en la planificación experimental.
+- Integración en pipelines de laboratorio automatizado: el comando `python -m gp_extrusion.propose -q 4` puede ejecutarse tras cada ronda de extrusión para generar el siguiente lote de ajustes, encajando en un bucle cerrado de experimentación autónoma.
+- Validación de metodología de adquisición: sirve como referencia para evaluar reglas de adquisición alternativas (máxima varianza frente a varianza ponderada por éxito) en problemas con restricciones de factibilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark simulado del autor. Error RMSE sobre todas las configuraciones extruibles de la rejilla, en desviaciones estándar de la verdad simulada (placeholder), promediado sobre las 12 salidas. Menor es mejor.
+Resultados del benchmark simulado (mediana sobre 10 semillas; error RMSE sobre la rejilla, ponderado por probabilidad de extrusión, en desviaciones estándar de la verdad de referencia; menor es mejor):
 
-| Ejecuciones añadidas | One factor at a time | Aleatorio, mediana (10 semillas, rango) | GP-guided |
-|---|---|---|---|
-| 0 | 1,02 | 1,02 (1,02 a 1,02) | 1,02 |
-| 4 | 0,88 | 0,76 (0,62 a 0,98) | 0,52 |
-| 8 | 0,91 | 0,53 (0,42 a 0,66) | 0,39 |
-| 12 | 0,91 | 0,38 (0,32 a 0,51) | 0,25 |
-| 16 | 0,89 | 0,31 (0,25 a 0,46) | 0,22 |
-| 20 | 0,88 | 0,28 (0,21 a 0,39) | 0,21 |
-| 24 | 0,77 | 0,24 (0,19 a 0,29) | 0,16 |
+| Ejecuciones exitosas añadidas | Un factor a la vez | Aleatorio | GP guiado | GP ignorando riesgo de fallo |
+|---|---|---|---|---|
+| 0 | 0,73 | 0,73 | 0,73 | 0,73 |
+| 4 | 0,65 | 0,63 | 0,49 | 0,49 |
+| 8 | 0,59 | 0,46 | 0,35 | 0,34 |
+| 12 | 0,53 | 0,38 | 0,29 | 0,25 |
+| 16 | 0,50 | 0,26 | 0,24 | 0,22 |
+| 20 | 0,36 | 0,26 | 0,18 | 0,19 |
+| 24 | 0,30 | 0,25 | 0,16 | 0,16 |
 
-Extrusiones fallidas (configuraciones que no extruyen): 4 con one-factor-at-a-time, 0,9 de media con aleatorio y 0 con GP-guided. El autor advierte que el GP no modela la viabilidad, por lo que esa diferencia es en parte suerte.
+Extrusiones fallidas mientras se añaden 24 ejecuciones exitosas (media sobre semillas):
 
-Primer lote propuesto por el GP:
+| Estrategia | Fallos |
+|---|---|
+| Un factor a la vez | 0,0 |
+| Aleatorio | 13,7 |
+| GP guiado | 10,6 |
+| GP ignorando riesgo de fallo | 279,0 |
 
-| CD.T. | RPM | B.T. |
-|---|---|---|
-| 40 | 500 | 150 |
-| 90 | 500 | 150 |
-| 65 | 200 | 150 |
-| 40 | 500 | 120 |
-
-No se han publicado resultados de benchmarks sobre datos reales ni comparaciones con otros modelos de GP o de optimización bayesiana en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- El modelo es un conjunto de 12 GPs con 8 puntos de entrenamiento; la inferencia y la propuesta de lotes se ejecutan en CPU sin problema.
-- VRAM estimada: no disponible; no requiere GPU. Cabe en cualquier equipo con Python y PyTorch instalado.
-- GPU recomendadas: no aplica. Cualquier GPU compatible con PyTorch funcionaría, pero no aporta ventaja significativa para este tamaño de modelo.
-- Cabe en cualquier consumer GPU y en CPU.
-- Opciones de despliegue: ejecución directa con PyTorch (`GPModel.load("model.pt")`) y el módulo `gp_extrusion.propose`; el autor documenta el uso con `uv` y `requirements.txt`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma explícita. Por la naturaleza del modelo (12 GPs con 8 puntos y una rejilla de configuraciones de tamaño moderado), se espera latencia de milisegundos a pocos segundos por propuesta de lote en CPU, aunque el autor no publica mediciones.
+- VRAM estimada para inferencia: mínima. El checkpoint es un GP con 8 puntos de entrenamiento y 12 salidas; cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no requiere GPU dedicada; una RTX 4090 o incluso una GPU integrada es suficiente. Para lotes grandes o reajustes frecuentes, cualquier GPU con soporte CUDA acelera el álgebra lineal.
+- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1060 en adelante); también funciona en CPU.
+- Opciones de despliegue: ejecución directa con PyTorch y BoTorch (`python -m gp_extrusion.propose`), o carga del checkpoint con `GPModel.load("model.pt")` desde Python. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la información proporcionada; por la naturaleza del modelo (12 GPs con 8 puntos y kernel RBF), la predicción es del orden de milisegundos en CPU y el coste dominante es el reajuste tras cada ronda.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información proporcionada modelos comparables de la misma categoría (GP para diseño experimental en extrusión o SAXS) con parámetros, contexto y licencia verificables. La comparación relevante que aporta el autor es frente a estrategias de muestreo, no frente a otros modelos:
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia metodológica, el propio benchmark interno compara la estrategia GP guiada con dos alternativas de muestreo (aleatorio y un-factor-a-la-vez) y con una variante del mismo GP sin ponderación por riesgo de fallo, pero no se comparan modelos de terceros.
 
-| Estrategia | Error tras 24 ejecuciones (σ) | Modela incertidumbre | Modela viabilidad | Requiere checkpoint |
-|---|---|---|---|---|
-| One factor at a time | 0,77 | No | No | No |
-| Muestreo aleatorio | 0,24 (mediana) | No | No | No |
-| GP-guided (este modelo) | 0,16 | Sí | No | Sí |
+| Criterio | gp-extrusion | Muestreo aleatorio | Un factor a la vez |
+|---|---|---|---|
+| Tipo | GP bayesiano con adquisición activa | Estrategia de muestreo | Barrido sistemático |
+| Error tras 24 ejecuciones | 0,16 σ | 0,25 σ | 0,30 σ |
+| Fallos medios | 10,6 | 13,7 | 0,0 |
+| Licencia | No disponible | No aplica | No aplica |
 
 ## Limitaciones y advertencias
 
-- La verdad simulada del benchmark es un placeholder: está anclada a la hoja de cálculo en B.T. = 130 y diseñada a mano en el resto (`truth.py`). Los resultados muestran la eficiencia de la estrategia, no el comportamiento real del material.
+- La verdad de referencia del benchmark es un marcador de posición: está anclada a la hoja de cálculo en B.T. = 130 y diseñada a mano en el resto. Los resultados muestran la eficiencia de la estrategia, no el comportamiento real del material.
 - La mitad de los datos de entrenamiento son sintéticos (RPM = 300). El checkpoint distribuido es para validar el pipeline, no para afirmaciones científicas.
-- Con 8 configuraciones, las lengthscales apenas están identificadas y la dimensión B.T. no está identificada en absoluto.
-- No hay modelo de viabilidad: las extrusiones fallidas solo cuestan presupuesto y el GP no aprende la bandera de extrusión.
-- El modelo asume ausencia de ruido; las mediciones reales son ruidosas y requieren repeticiones para estimar la varianza.
-- La adquisición por máxima varianza favorece los bordes de la caja, por lo que los primeros lotes se sitúan en los límites y pueden agruparse.
-- XRD no está modelado (solo hay 3 mediciones reales de esa técnica).
-- Las salidas se modelan de forma independiente; no se explota la correlación entre posiciones ni entre salidas.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Sin datos de sesgo, alucinación o comportamiento multilingüe por no ser un modelo de lenguaje; los riesgos relevantes son los de extrapolación del GP fuera del dominio muestreado.
+- Con solo 8 ajustes, las lengthscales están apenas identificadas; B.T. no está identificada. Las predicciones en regiones sin datos (por ejemplo, B.T. = 150 °C) son esencialmente extrapolación de la prior.
+- La varianza posterior no depende de los valores medidos, lo que simplifica la selección por lotes pero limita la adaptación a información observada durante la campaña.
+- La licencia no está especificada, por lo que no puede confirmarse el uso comercial; debe consultarse con el autor antes de cualquier despliegue en producción.
+- No es un modelo de lenguaje: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
+- El modelo está especializado en un único proceso de extrusión con rangos de entrada fijos (CD.T. 40-90, RPM 150-500, B.T. 120-150 °C); fuera de esos rangos no hay garantía de validez.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones confiadas en zonas sin cobertura experimental, atenuado por la incertidumbre calibrada que reporta el modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/carbon-lab/gp-extrusion
-- Dataset de entrenamiento: https://huggingface.co/datasets/carbon-lab/extrusion-saxs
-- Repositorio de código: incluido en el propio repositorio de Hugging Face (módulo `gp_extrusion`, `src/gp_extrusion/truth.py`, `config.json`, `model.pt`)
-- Figuras de referencia en el repo: `figures/hero.png`, `figures/truth.png`, `figures/fit.png`, `figures/feasibility.png`, `figures/uncertainty.png`, `figures/campaign.gif`
-- Paper, blog o demo adicionales: no disponible
+- Dataset asociado: https://huggingface.co/datasets/carbon-lab/extrusion-saxs
+- Playground interactivo: https://huggingface.co/spaces/carbon-lab/gp-extrusion-explorer
+- Repositorio BoTorch (dependencia): https://github.com/pytorch/botorch

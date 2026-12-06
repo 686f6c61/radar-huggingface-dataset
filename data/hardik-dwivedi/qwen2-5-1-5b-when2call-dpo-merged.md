@@ -2,49 +2,52 @@
 
 ## Resumen
 
-El modelo `hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged` es un ajuste fino (fine-tuning) del modelo base Qwen2.5-1.5B, publicado en Hugging Face por el usuario hardik-dwivedi. Por el nombre del repositorio se deduce que se ha aplicado una fase de DPO (Direct Preference Optimization) orientada a una tarea denominada "when2call", presumiblemente relacionada con la decisión de cuándo invocar una herramienta o función (tool calling) en un flujo de agente. El sufijo "merged" indica que los pesos del adaptador se han fusionado con los del modelo base, de modo que el checkpoint resultante es autocontenido y no requiere cargar un adaptador PEFT por separado.
+`hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged` es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario Hardik Dwivedi en Hugging Face. El nombre del repositorio sugiere un entrenamiento orientado a la decisión de cuándo invocar una herramienta o función ("when to call"), seguido de una fase de optimización por preferencias directas (DPO) y una fusión de pesos ("merged") con el modelo base. El resultado es un checkpoint de 1.543.714.304 parámetros en formato safetensors, listo para usarse con la librería `transformers`.
 
-El modelo cuenta con 1.543.714.304 parámetros (aproximadamente 1,54 mil millones), según los metadatos de safetensors, y el repositorio ocupa 3,1 GB. Es, por tanto, un modelo pequeño y ligero, adecuado para inferencia en hardware de consumo y para tareas de generación de texto con latencia baja. La arquitectura subyacente es la de Qwen2.5, un transformer decoder-only con atención de tipo causal y soporte nativo de tool calling en su versión original.
+El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5, con un tamaño de 1,5 mil millones de parámetros, lo que lo sitúa en la gama de modelos pequeños aptos para inferencia en hardware de consumo. Su propósito declarado, deducido del identificador, es mejorar la fiabilidad en escenarios de tool calling y function calling, un área donde los modelos pequeños suelen fallar al decidir si deben responder directamente o delegar en una herramienta externa.
 
-La relevancia de esta ficha es limitada pero real: se trata de un experimento de ajuste fino con DPO sobre un modelo pequeño, y la información pública es muy escasa. La model card es la plantilla automática de Hugging Face sin rellenar, no se declaran idiomas ni licencia, y no hay benchmarks publicados. Cualquier evaluación debe hacerse con cautela y verificando el comportamiento real del modelo.
+La relevancia de esta ficha radica en que la model card publicada es la plantilla automática de Hugging Face, sin información sustantiva sobre datos de entrenamiento, licencia, idiomas o evaluación. Por tanto, la mayor parte de las especificaciones técnicas se infieren del modelo base Qwen2.5-1.5B y del nombre del repositorio, y se indican explícitamente como no disponibles cuando no hay confirmación. El repositorio tiene 91 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
-| Parametros totales | 1.543.714.304 (aprox. 1,54 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B soporta 32.768 tokens, pero no se confirma para este checkpoint) |
-| Tipos de cuantizacion | no disponible (no se publican variantes GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (transformers) |
+| Arquitectura | Transformer decoder-only (familia Qwen2), inferida del modelo base |
+| Parametros totales | 1.543.714.304 (dato real de safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card; el modelo base Qwen2.5-1.5B soporta 32.768 tokens nativos (hasta 131.072 con YaRN) |
+| Tipos de cuantizacion | No disponible en el repositorio; al ser compatible con transformers se pueden generar GGUF/AWQ/GPTQ externamente |
+| Idiomas soportados | No disponible en la model card; el modelo base Qwen2.5 es multilingüe (ingles, chino, y otros) |
+| Licencia | No disponible en la model card (el modelo base Qwen2.5 usa Apache 2.0, pero la licencia de este ajuste no se declara) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 3,1 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-11-15 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia Qwen2.5, un transformer decoder-only con atención causal estándar, normalización RMSNorm y activación SwiGLU, tal como se define en el modelo base Qwen2.5-1.5B. El checkpoint tiene 1.543.714.304 parámetros, coherente con el tamaño del modelo base. No se dispone de información sobre la configuración exacta de capas, dimensiones ocultas o número de cabezas de atención en la información proporcionada, aunque se corresponden con las del modelo base Qwen2.5-1.5B.
+La arquitectura corresponde a un transformer decoder-only de la familia Qwen2, con 1,5 mil millones de parámetros. El identificador del repositorio indica que se partió de Qwen2.5-1.5B-Instruct, se aplicó un ajuste fino supervisado orientado a la tarea de "when to call" (decidir cuándo invocar una función), se realizó una fase de DPO (Direct Preference Optimization) y finalmente se fusionaron los pesos resultantes con el modelo base ("merged"). Esta técnica de fusión suele emplearse para mitigar el olvido catastrófico y preservar las capacidades generales del modelo original mientras se incorpora el comportamiento aprendido.
 
-Respecto al entrenamiento, el nombre del repositorio sugiere una fase de DPO (Direct Preference Optimization) sobre el modelo base, probablemente con un dataset de preferencias centrado en la decisión de invocar o no una herramienta ("when2call"). No se especifican el número de tokens de entrenamiento, la composición del dataset, los hiperparámetros de DPO (beta, learning rate, épocas) ni si hubo fases previas de SFT. La model card no aporta ningún detalle técnico: es la plantilla automática de Hugging Face sin completar. Tampoco se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, los hiperparámetros, el régimen de precisión (fp16, bf16, etc.) ni el hardware utilizado. La model card no documenta ninguna innovación técnica adicional más allá de la combinación de SFT, DPO y fusión de pesos. No hay evidencia de decodificación especulativa, atención lineal ni mecanismos híbridos SSM en este checkpoint.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base Qwen2.5-1.5B.
-- Razonamiento básico y respuesta a instrucciones, presumiblemente reforzado mediante DPO.
-- Tool calling / function calling: el nombre "when2call" sugiere un ajuste específico para decidir cuándo invocar una herramienta, aunque no se documenta el formato exacto de las llamadas ni el esquema soportado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, pero plausible dado el enfoque del ajuste.
-- Capacidades multilingües: no disponibles; el modelo base Qwen2.5 soporta múltiples idiomas, pero no se confirma para este checkpoint.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Visión o audio: no soportado (modelo puramente de texto).
+- Generación de texto conversacional en formato chat, heredada de Qwen2.5-1.5B-Instruct.
+- Razonamiento básico y respuesta a instrucciones de complejidad media, limitado por el tamaño de 1,5B parámetros.
+- Tool calling / function calling: el ajuste "when2call" sugiere una mejora específica en la decisión de invocar o no una herramienta, aunque no hay evaluación publicada que lo confirme.
+- Soporte de conversaciones multi-turno, sujeto a la ventana de contexto del modelo base.
+- Capacidades multilingües heredadas del modelo base (no confirmadas para este checkpoint concreto).
+- No se ha documentado soporte de visión, audio, modo thinking ni agentes multi-paso autónomos en la información disponible.
 
 ## Casos de uso
 
-- Decisión de invocación de herramientas en agentes: el modelo puede emplearse como clasificador o generador de decisiones sobre si una consulta requiere llamar a una función externa, gracias al ajuste DPO orientado a "when2call". Es adecuado por su tamaño reducido y su especialización presumible en esta tarea.
-- Enrutamiento de consultas en pipelines RAG: dado un prompt y un conjunto de herramientas disponibles, el modelo puede decidir si responder directamente o derivar a una búsqueda o API, integrándose como primer paso de un pipeline de recuperación.
-- Prototipado rápido de asistentes con tool calling: al ser un modelo de 1,5 B, se puede desplegar en una GPU de consumo para iterar sobre esquemas de herramientas y prompts sin coste elevado.
-- Filtrado y preprocesado de conversaciones: el modelo puede clasificar turnos de usuario según si requieren acción externa, útil para sistemas de atención al cliente que derivan a humanos o a APIs.
-- Evaluación de políticas de invocación: sirve como baseline para comparar estrategias de "cuándo llamar" frente a modelos mayores, en experimentos de investigación sobre agentes.
-- Generación de texto general de baja latencia: para tareas de resumen, reescritura o respuesta breve en entornos con recursos limitados, siempre que se valide la calidad tras el ajuste DPO.
+- Enrutamiento de consultas en asistentes: el modelo puede decidir si una pregunta del usuario requiere llamar a una API externa (clima, búsqueda, calculadora) o si puede responderse directamente, gracias al ajuste específico sobre la decisión de invocación.
+- Agentes ligeros en el borde (edge): con 1,5B parámetros y 3,1 GB en safetensors, puede desplegarse en dispositivos con recursos limitados para tareas de clasificación de intención y selección de herramientas.
+- Prototipado rápido de pipelines de function calling: sirve como banco de pruebas económico antes de escalar a modelos mayores, validando esquemas de herramientas y prompts.
+- Automatización de soporte técnico de primer nivel: puede gestionar turnos conversacionales y derivar a herramientas de consulta de estado o base de conocimiento cuando detecta que la respuesta requiere datos externos.
+- Filtrado y preprocesado en pipelines RAG: puede clasificar si una consulta necesita recuperación documental o puede contestarse con conocimiento paramétrico.
+- Investigación sobre DPO y fusión de pesos: el checkpoint es útil para estudiar el efecto de DPO y model merging en modelos pequeños orientados a tool calling, comparándolo con el base sin ajustar.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 4-6 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,6-2 GB para pesos.
-- VRAM estimada en cuantización de 4 bits: alrededor de 0,8-1,2 GB para pesos.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100; cualquier GPU con al menos 6-8 GB de VRAM puede ejecutarlo en precisión completa con contextos cortos.
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas con 6 GB o más; también en GPUs integradas con cuantización agresiva.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (TGI, etiqueta `endpoints_compatible`), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama solo si se genera una conversión GGUF, que no se publica en el repositorio.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica unos 4-5 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6-2 GB; en 4 bits: alrededor de 1-1,5 GB.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo en fp16; en cuantización 4 bits cabe en GPUs con 4 GB o incluso en CPU.
+- Cabe en GPU consumer: sí, ampliamente, en toda la gama RTX y en muchas iGPU con cuantización agresiva.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (tag presente), vLLM, llama.cpp/Ollama (requiere conversión a GGUF), TGI endpoints compatibles.
+- Latencia y throughput: no disponibles; para un modelo de 1,5B en una RTX 4090 se espera un throughput alto (cientos de tokens por segundo), pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged | 1,54 B | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen2.5-1.5B (base) | 1,54 B | 32.768 tokens | Apache 2.0 (modelo base) | Hugging Face, ampliamente disponible |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente disponible |
-| SmolLM2-1.7B-Instruct | 1,7 B | 8.192 tokens | Apache 2.0 | Hugging Face |
+| qwen2.5-1.5b-when2call-dpo-merged (este) | 1,54B | No disponible (base: 32K) | No disponible | Tool calling con DPO + merge |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Instrucciones generales |
+| Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | Instrucciones generales |
+| SmolLM2-1.7B-Instruct | 1,71B | 8.192 tokens | Apache 2.0 | Instrucciones generales |
 
-La comparación con el modelo base y con la versión Instruct es la más directa: este checkpoint parte de Qwen2.5-1.5B y añade un ajuste DPO específico, pero no documenta mejoras medibles ni garantiza paridad con la versión Instruct en tareas generales. Frente a SmolLM2-1.7B, el tamaño es similar, pero la licencia y el contexto de este checkpoint no están confirmados.
+La comparativa se basa en datos públicos de los modelos alternativos; no hay benchmarks de este checkpoint que permitan comparar rendimiento real. La ventaja diferencial declarada es la especialización en la decisión de invocación de herramientas, pero carece de validación publicada.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automática de Hugging Face sin completar: no hay información sobre datos de entrenamiento, hiperparámetros ni evaluación.
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; hay que contactar con el autor o asumir la licencia del modelo base (Apache 2.0) con cautela.
-- Idiomas no declarados: no se confirma el soporte multilingüe, aunque el modelo base lo tenga.
-- Longitud de contexto no confirmada para este checkpoint; no asumir los 32.768 tokens del modelo base sin verificación.
-- Riesgo de alucinación inherente a modelos de 1,5 B, especialmente en tareas de razonamiento complejo o matemáticas.
-- El ajuste DPO puede haber degradado capacidades generales del modelo base (olvido catastrófico) al especializarlo en "when2call"; es necesario evaluar antes de usarlo en producción.
-- Sin benchmarks publicados ni descargas: no hay evidencia de calidad ni de reproducibilidad.
-- No se publican cuantizaciones GGUF ni adaptadores separados; el despliegue en llama.cpp/Ollama requiere conversión manual.
-- Sesgos conocidos: no documentados; se heredan los del modelo base y los del dataset de preferencias, que no se especifica.
+- La model card es la plantilla automática de Hugging Face: no documenta sesgos, datos de entrenamiento, evaluación ni uso previsto.
+- Licencia no declarada: no se puede asumir uso comercial libre sin verificar la licencia del modelo base Qwen2.5 (Apache 2.0) y la del ajuste, que el autor no especifica.
+- Riesgo de alucinación inherente a un modelo de 1,5B parámetros, especialmente en razonamiento complejo y matemáticas.
+- El ajuste "when2call" no está validado con benchmarks públicos; la mejora en tool calling es una inferencia del nombre, no un hecho confirmado.
+- Idiomas no declarados: el comportamiento multilingüe puede degradarse respecto al base tras el ajuste fino y la fusión.
+- Contexto efectivo no confirmado para este checkpoint; asumir el del base (32K) es una suposición.
+- Adopción muy baja (91 descargas, 0 likes) y fecha de creación futura (2026-11-15), lo que sugiere un repositorio reciente o posiblemente de prueba; no recomendable para producción sin evaluación propia.
+- Sin garantías de mantenimiento ni soporte por parte del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged
-- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
+- Repositorio Hugging Face: https://huggingface.co/hardik-dwivedi/qwen2.5-1.5b-when2call-dpo-merged
 - Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Paper de DPO (Direct Preference Optimization): https://arxiv.org/abs/2305.18290
-- Paper citado en la model card (Machine Learning Impact calculator): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact
+- Paper de Qwen2.5 (referencia del base): https://arxiv.org/abs/2412.15115
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact
+- Paper de Lacoste et al. (2019) citado en la model card: https://arxiv.org/abs/1910.09700

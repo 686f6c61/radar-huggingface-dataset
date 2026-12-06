@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 62,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",
@@ -54,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Recherche dans messagerie laposte.net - Laposte",
-      "url": "https://forums.commentcamarche.net/forum/affich-36709465-recherche-dans-messagerie-laposte-net",
-      "snippet": "Bonjour, Depuis quelques jours la recherche (loupe) dans la messagerie ne fonctionne plus. Je saisis plus de 3 caractères mais …"
-    },
-    {
-      "title": "Comment récupérer un mail laposte.net supprimé dans la corbeille",
-      "url": "https://forums.commentcamarche.net/forum/affich-35670397-comment-recuperer-un-mail-laposte-net-supprime-dans-la-corbeille",
-      "snippet": "Nov 1, 2018 · Bonjour, Je voudrais récupérer un mail laposte.net supprimé dans la corbeille. Merci pour votre réponse."
-    },
-    {
-      "title": "Forum Laposte - Mail - CommentCaMarche",
-      "url": "https://forums.commentcamarche.net/forum/laposte-334",
-      "snippet": "Genemariez le 26 janv. Laposte Installer mail laposte.net sur un ipad 11 Bonjour, Je tente en vain d'installer un compte mail laposte …"
-    },
-    {
-      "title": "Laposte.net - problème envoi message - Forum Laposte",
-      "url": "https://forums.commentcamarche.net/forum/affich-35351780-laposte-net-probleme-envoi-message",
-      "snippet": "May 7, 2018 · Bonsoir, Rencontré moi ce problème d'expédition de mails de ma boîte laposte.net (jeudi 24). Je recevais aussitôt le …"
-    },
-    {
-      "title": "Comment bloquer des mail - Laposte",
-      "url": "https://forums.commentcamarche.net/forum/affich-37706773-comment-bloquer-des-mail",
-      "snippet": "Oct 12, 2022 · Comment bloquer un mail sur laposte.net Comment télécharger un mail- Guide Comment bloquer quelqu'un sur …"
-    }
-  ]
+  "sources": []
 }

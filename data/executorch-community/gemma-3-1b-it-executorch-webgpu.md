@@ -2,106 +2,93 @@
 
 ## Resumen
 
-Gemma-3-1B-IT-ExecuTorch-WebGPU es una conversión del modelo google/gemma-3-1b-it (Google DeepMind) al formato ExecuTorch, delegada al backend WebGPU, de modo que la inferencia se ejecuta íntegramente en el navegador del visitante sobre su propia GPU. No es un modelo nuevo: es un artefacto de despliegue que empaqueta los pesos del Gemma 3 de 1B en un programa `.pte` de 610,6 MB, cuantizado a 4 bits por grupos (q4gsw, grupo de 64) en todas las capas lineales y en la cabeza de salida atada a los embeddings, con activaciones y caché KV en fp32.
+Gemma-3-1B-IT-ExecuTorch-WebGPU es una conversion del modelo google/gemma-3-1b-it (Google DeepMind) al formato ExecuTorch, delegado al backend WebGPU, de forma que el modelo se ejecuta integramente en el navegador del visitante sobre su propia GPU. Lo publica la organizacion executorch-community y sirve como motor del demo del ExecuTorch WebGPU Playground. No es un modelo nuevo: es un artefacto de despliegue que empaqueta los pesos del Gemma 3 1B instruct en un programa `.pte` de 610,6 MB (643,6 MB de repositorio) con cuantizacion de 4 bits.
 
-El interés es de tipo práctico: elimina la necesidad de servidor de inferencia para un LLM de 1B, con privacidad por diseño (los datos no salen del cliente), coste marginal nulo y funcionamiento sin conexión una vez cacheado el programa en el navegador. El precio es una reducción de contexto: de los 32K tokens del modelo original a 8.960 tokens, con un máximo de 512 tokens nuevos por llamada.
+El modelo base es un transformer decoder de 1.000 millones de parametros (302M en embeddings y 698M no-embedding), entrenado sobre 2 billones de tokens en mas de 140 idiomas, con contexto original de 32.000 tokens y vocabulario de 262.144 tokens. Esta version recorta el contexto a 8.960 tokens y limita cada llamada a 512 tokens nuevos, un compromiso necesario para mantener el KV cache dentro del programa y el consumo de memoria dentro de los limites de un navegador.
 
-El repositorio lo publica la comunidad executorch-community, no Google. La conversión y la cuantización las firma Meta Platforms, Inc., y la distribución se acoge a la licencia `gemma`. No hay resultados de benchmarks publicados ni lista explícita de idiomas en la metadata de este repo.
+Su relevancia actual es practica: demuestra que un LLM de 1B puede distribuirse como un unico fichero verificable por SHA-256, cachearse en el navegador y ejecutarse sin servidor, sin enviar datos del usuario a ninguna infraestructura. Es una pieza util para prototipos de IA on-device, demos educativos y aplicaciones con requisitos estrictos de privacidad, no para produccion de alta calidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Gemma 3) con capas de atención de ventana deslizante y global; exportado a ExecuTorch para el backend WebGPU |
-| Parámetros totales | 1,0 B (302 M en embeddings + 698 M no-embedding) |
-| Longitud de contexto | 8.960 tokens en esta conversión (el modelo original soporta 32K); máximo de 512 tokens nuevos por llamada |
-| Tipos de cuantización | Pesos 4-bit groupwise (q4gsw, tamaño de grupo 64) en capas lineales y cabeza de salida/embeddings atados; activaciones y caché KV en fp32 |
-| Idiomas soportados | El modelo base se entrena sobre documentos web en más de 140 idiomas; la metadata de este repositorio no declara lista de idiomas (no disponible) |
-| Licencia | `gemma` (Gemma Terms of Use y Gemma Prohibited Use Policy) |
-| Formato de pesos | ExecuTorch `.pte` (610,6 MB); tokenizer en JSON. No incluye safetensors ni GGUF |
-| Tamaño total del repositorio | 0,7 GB (643,6 MB según la model card) |
-| Vocabulario | 262.144 tokens |
-| Interfaz de inferencia | `forward(tokens int64 [1, 1..512], input_pos int64 [1]) -> logits float32 [1, 262144]` (solo última posición) |
-| Runtime requerido | ExecuTorch con backend WebGPU sobre WebAssembly; navegador con WebGPU habilitado |
-| Versión del modelo base | `google/gemma-3-1b-it`, revisión `dcc83ea841ab6100d6b47a070329e1ba4cf78752` |
-| Herramientas de exportación | executorch 1.5.1+cpu, torch 2.14.1+cpu, torchao 0.18.0+cpu, transformers 5.19.0 |
+| Arquitectura | Transformer decoder (Gemma 3), atencion deslizante y global; exportado a ExecuTorch con backend WebGPU |
+| Parametros totales | 1.000 millones (302M embedding + 698M no-embedding) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.960 tokens en esta conversion (32K en el modelo original); maximo 512 tokens nuevos por llamada |
+| Tipos de cuantizacion | Pesos 4-bit groupwise (q4gsw, tamano de grupo 64) en todas las capas lineales y en la cabeza de embedding/salida atada; activaciones y KV cache en fp32 |
+| Idiomas soportados | Mas de 140 idiomas segun el modelo base; lista concreta no disponible |
+| Licencia | gemma (Gemma Terms of Use y Gemma Prohibited Use Policy) |
+| Formato de pesos | ExecuTorch `.pte` (gemma3_1b_it_q4gsw.pte, 610,6 MB) mas tokenizer en JSON |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del Gemma 3 de 1B: un transformer decoder-only denso con atención de ventana deslizante combinada con capas de atención global. En esta conversión, la model card indica que ambas capas de atención se exportan de forma exacta, sin aproximaciones en el grafo. No hay mezcla de expertos: los 1.000 millones de parámetros se activan en cada token, de los cuales 302 M corresponden a embeddings y 698 M a pesos no-embedding.
+La arquitectura subyacente es la del Gemma 3 1B instruct: un transformer decoder con atencion deslizante y global, vocabulario de 262.144 tokens y cabeza de salida atada a los embeddings. El entrenamiento original cubre 2 billones de tokens de documentos web, codigo y matematicas en mas de 140 idiomas; el modelo es instruction-tuned, aunque la model card de esta conversion no detalla el pipeline de alineamiento (RLHF, DPO u otros). Para datos de entrenamiento, evaluacion y detalles completos se remite al informe tecnico de Gemma 3 y a la model card original.
 
-El entrenamiento es el del modelo original de Google DeepMind: 2 billones de tokens de documentos web en más de 140 idiomas, además de código y matemáticas, con un vocabulario de 262.144 tokens. La model card de esta conversión no detalla la composición exacta del dataset ni las etapas de alineación (RLHF/DPO); esa información se remite a la ficha de `google/gemma-3-1b-it` y al informe técnico de Gemma 3 (arXiv:2503.19786).
-
-La innovación de este artefacto es el pipeline de despliegue, no el modelo. Los embeddings y la cabeza de salida están atados, de modo que sus datos se almacenan una sola vez. La exportación es reproducible: el autor indica que volver a ejecutar la receta (`python recipes/gemma-3-1b-it.py --out out/gemma-3-1b-it`, en `export/`) produce ficheros idénticos byte a byte, y publica sumas SHA-256 en `manifest.json`, que el playground verifica tras la descarga. La verificación se hizo en Chromium headless con WebGPU sobre SwiftShader, comprobando que los logits de prefill y la salida greedy coinciden token a token con la referencia en CPU.
+Lo especifico de esta conversion es el proceso de exportacion: se reescribio el decoder de Gemma 3 para ExecuTorch, se mantuvieron exactas las capas de atencion deslizante y global, y se cuantizaron a 4 bits groupwise (grupo 64) todas las capas lineales y la cabeza de embedding/salida atada, almacenando los datos de embedding una sola vez. Las activaciones y el KV cache permanecen en fp32, y el KV cache vive dentro del programa. La exportacion se realizo con executorch 1.5.1, torch 2.14.1, torchao 0.18.0 y transformers 5.19.0 sobre la revision oficial `dcc83ea841ab6100d6b47a070329e1ba4cf78752` del modelo base; la receta de exportacion es reproducible y genera ficheros identicos byte a byte. La interfaz es `forward(tokens int64 [1, 1..512], input_pos int64 [1]) -> logits float32 [1, 262144]`, devolviendo solo la ultima posicion.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno mediante la plantilla de chat oficial de Gemma, incluida en `tokenizer/`.
-- Resumen, reescritura y reformulación de textos, con mejor comportamiento en tareas bien delimitadas que en peticiones abiertas.
-- Soporte multilingüe heredado del modelo base (más de 140 idiomas en el entrenamiento), sin lista de idiomas verificada en este repositorio.
-- Manejo de código y matemáticas a nivel básico, limitado por el tamaño de 1B parámetros.
-- Inferencia completamente local en el navegador: sin llamadas a servidor y con funcionamiento sin conexión tras cachear los ficheros.
-- Control de parada explícito en los tokens 1 (`<eos>`) y 106 (`<end_of_turn>`).
-- No dispone de tool calling, function calling, modo thinking, visión ni audio: es un modelo de texto y la conversión no declara soporte de agentes ni razonamiento multi-paso.
-- No se puede cargar con `transformers` (`inference: false`); requiere el runtime de ExecuTorch para WebGPU.
+- Generacion de texto y conversacion multi-turno en el navegador, con plantilla de chat oficial de Gemma y parada en los tokens 1 (`<eos>`) y 106 (`<end_of_turn>`).
+- Razonamiento basico, resumen, respuesta a preguntas y tareas de codigo y matematicas sencillas, heredadas del modelo base.
+- Capacidad multilingue amplia (mas de 140 idiomas en el entrenamiento original), aunque el rendimiento por idioma no esta documentado en esta conversion.
+- Ejecucion 100% local en el cliente: sin llamadas a servidor, con los pesos cacheados en el navegador y verificados por SHA-256.
+- Interfaz de inferencia por pasos: prefill de hasta 512 tokens y despues un token por paso, con KV cache persistente dentro del programa.
+- No incluye tool calling, function calling, modo thinking, vision ni audio: es un modelo de texto puro y la conversion no anade capacidades de agente.
 
 ## Casos de uso
 
-- Asistente conversacional en el cliente: un chat embebido en una web que nunca envía el texto del usuario a un servidor. La ventana de 8.960 tokens cubre conversaciones de varias decenas de turnos y el límite de 512 tokens por llamada encaja con turnos típicos.
-- Cumplimiento y privacidad: despliegue en sectores con requisitos estrictos de residencia de datos (sanidad, legal, administración), donde enviar documentos a una API externa no es viable y el procesamiento local elimina la transferencia.
-- Resumen y reescritura de textos pegados por el usuario: correos, actas o informes de hasta ~8K tokens con instrucciones explícitas de longitud y formato, que es el régimen donde un modelo de 1B rinde de forma aceptable.
-- Extracción de información en formularios y reseñas: clasificación y extracción de campos con una plantilla de chat fija; la tarea es acotada y no requiere conocimiento factual, lo que mitiga el riesgo de alucinación.
-- Prototipado de producto y UX: validar flujos de IA generativa en el navegador sin coste de inferencia ni infraestructura, antes de decidir si se migra a un modelo mayor en servidor.
-- Demos y material docente: el playground de ExecuTorch permite mostrar cuantización 4-bit, ejecución WebGPU y comparación de logits contra referencia CPU sin instalar nada.
-- Aplicaciones web progresivas (PWA) sin conexión: el programa se descarga una vez y se cachea; a partir de ahí el asistente funciona en entornos con red intermitente o inexistente.
-- Evaluación de la cadena ExecuTorch/WebGPU: investigación sobre exportación de transformers, delegación de operadores y comportamiento de kernels WebGPU en hardware muy diverso.
+- Demo interactiva de IA en el navegador: el escenario natural del artefacto; el playground descarga los ficheros una vez, los cachea y ejecuta el modelo en la GPU del visitante, lo que permite mostrar un LLM funcional sin backend ni coste de inferencia por servidor.
+- Asistentes con privacidad estricta: al no salir los datos del dispositivo, encaja en aplicaciones donde el texto del usuario no puede enviarse a terceros (entornos sanitarios, legal, RRHH interno) para tareas de resumen o reescritura de borradores.
+- Procesamiento de texto en portatiles sin GPU dedicada: con cuantizacion 4-bit y 643,6 MB de artefacto, el modelo puede cargarse en memoria del navegador y ejecutarse sobre WebGPU en equipos de gama media, util para herramientas internas de clasificacion o extraccion ligera.
+- Educacion e investigacion: sirve para estudiar el pipeline completo de exportacion ExecuTorch (receta reproducible, checksums, comparacion con la referencia CPU token a token) y para ensenar inferencia on-device con un caso real.
+- Prototipado rapido de UX conversacional: permite validar flujos de chat, plantillas y limites de contexto (8.960 tokens) antes de invertir en un despliegue con vLLM o TGI sobre el modelo completo de 32K.
+- Autocompletado y generacion de texto en formularios web: con llamadas de hasta 512 tokens nuevos y KV cache persistente, se puede implementar sugerencia de respuestas o redaccion asistida dentro de una pagina sin infraestructura adicional.
+- Filtrado y resumen offline en aplicaciones de escritorio basadas en web (Electron, Tauri): el mismo `.pte` puede empaquetarse para resumir documentos locales manteniendo la confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni evaluaciones equivalentes, y tampoco cifras de latencia o throughput. El único dato de validación cualitativa aportado es que los logits de prefill y la salida greedy coinciden token a token con la referencia en CPU en la prueba del autor.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que los logits de prefill y la salida greedy coincidieron token a token con la referencia CPU en Chromium headless con WebGPU sobre SwiftShader, lo que valida la correccion de la conversion, no su calidad.
 
 ## Requisitos de hardware
 
-- Peso de los pesos: 610,6 MB para el `.pte` (643,6 MB el total del repositorio). Presupuesto de memoria estimado en 1,5-2 GB de memoria de GPU para pesos, overhead del runtime y caché KV fp32 a 8.960 tokens; el desglose exacto de la caché KV no está disponible.
-- GPU: cualquier GPU expuesta a través de WebGPU, incluidas integradas de portátil. El autor verificó el funcionamiento con WebGPU sobre SwiftShader (implementación por CPU) en Chromium headless, lo que sitúa el suelo de requisitos muy bajo.
-- Cabe en GPU de consumo: sí, en iGPU y en GPUs discretas de portátil o de sobremesa de gama media. No se han publicado cifras por modelo concreto (A100, H100, RTX 4090), por lo que no hay datos de rendimiento comparables.
-- Navegador: se requiere WebGPU habilitado. Las versiones mínimas por navegador no están detalladas en la información disponible.
-- Despliegue: runtime de ExecuTorch para WebGPU compilado a WebAssembly, publicado en `executorch-community/ExecuTorch-WebGPU-Runtime`; la vía más sencilla es el playground de executorch.ai, que descarga, cachea y ejecuta en local. No es compatible con vLLM, TGI, llama.cpp ni Ollama, y no se puede ejecutar con el pipeline de `transformers`.
-- Latencia y throughput: no disponibles. La estructura de ejecución es prefill de hasta 512 tokens por llamada y decodificación de un token por paso, con la caché KV residente en el programa.
+- VRAM estimada: el artefacto pesa 610,6 MB en disco; en ejecucion hay que sumar activaciones y KV cache en fp32 para hasta 8.960 tokens, por lo que conviene reservar del orden de 1,5-2 GB de memoria de GPU, aunque la cifra exacta no esta publicada.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en el navegador (Chrome/Chromium con WebGPU habilitado). Para uso comodo, GPU integradas modernas o dedicadas de gama media; el demo de referencia se valido sobre SwiftShader (implementacion software), lo que indica que funciona incluso sin aceleracion real, a costa de latencia.
+- Cabe en GPU de consumo: si, siempre que el navegador exponga WebGPU; no requiere CUDA ni drivers propietarios.
+- Opciones de despliegue: runtime WebAssembly de ExecuTorch WebGPU publicado en executorch-community/ExecuTorch-WebGPU-Runtime, o el propio ExecuTorch WebGPU Playground. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que esperan formatos distintos (safetensors, GGUF).
+- Latencia y throughput: no disponibles de forma cuantificada; dependen del navegador, de la GPU y de si WebGPU cae a SwiftShader. El diseno de una llamada por token tras el prefill implica que la generacion es secuencial y sensible a la latencia por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-3-1B-IT-ExecuTorch-WebGPU (esta ficha) | 1,0 B denso | 8.960 tokens (512 por llamada) | ExecuTorch `.pte`, pesos 4-bit q4gsw | `gemma` | Repositorio público, 0 descargas y 0 likes en el momento de la consulta |
-| google/gemma-3-1b-it (modelo base) | 1,0 B denso | 32K tokens | no disponible en la información (repo original de transformers) | `gemma` | Repositorio oficial de Google DeepMind |
-| Otras conversiones on-device de Gemma 3 1B (GGUF para llama.cpp, ONNX Runtime Web, MLX) | 1,0 B (por el modelo base) | no disponible | GGUF / ONNX / otros | `gemma` (derivadas) | no disponible: no se han consultado sus fichas en esta búsqueda |
-| LLM de bolsillo alternativos en navegador (familias tipo Qwen o Llama de <2B) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia |
+|---|---|---|---|---|
+| Gemma-3-1B-IT-ExecuTorch-WebGPU | 1.000M | 8.960 (512 por llamada) | ExecuTorch `.pte`, WebGPU en navegador | gemma |
+| google/gemma-3-1b-it | 1.000M | 32K | safetensors, vLLM/TGI/transformers | gemma |
+| Gemma 3 4B IT | 4.000M (aprox.) | 128K (segun modelo original) | safetensors, GGUF, etc. | gemma |
+| Llama 3.2 1B Instruct | 1.240M (aprox.) | 128K (segun modelo original) | safetensors, GGUF, Ollama | Llama 3.2 Community License |
 
-La comparación relevante es contra el modelo base: misma arquitectura y mismos parámetros, pero esta conversión recorta el contexto de 32K a 8.960 tokens, limita cada llamada a 512 tokens y altera la formulación de las respuestas por efecto de la cuantización 4-bit. A cambio, permite ejecución en navegador sin servidor. No se dispone de datos de benchmarks de ninguna de las alternativas en la información proporcionada, por lo que no es posible comparar calidad de forma cuantitativa.
+La comparativa se limita a parametros, contexto y licencia: no hay datos de benchmarks de esta conversion que permitan comparar calidad. Frente al Gemma 3 1B original, esta version pierde contexto (8.960 frente a 32K) y fidelidad de salida por la cuantizacion 4-bit, pero gana despliegue sin servidor. Frente a Llama 3.2 1B, la diferencia clave es el ecosistema de ejecucion (ExecuTorch/WebGPU frente a GGUF/Ollama) y la licencia. Los datos de contexto de los modelos alternativos proceden de sus model cards originales y deben verificarse antes de usarlos en produccion.
 
 ## Limitaciones y advertencias
 
-- Contexto recortado: 8.960 tokens frente a los 32K del modelo original, con un máximo de 512 tokens nuevos por llamada. Los prompts o conversaciones más largos deben truncarse o dividirse.
-- La cuantización 4-bit modifica las salidas: la model card advierte que las respuestas son fluidas pero pueden formularse de manera distinta a las del modelo original.
-- Modelo de 1B parámetros: rinde bien en tareas claramente formuladas y falla en razonamiento abierto o complejo, matices, sarcasmo y lenguaje figurado.
-- No es una base de conocimiento: puede afirmar hechos incorrectos o desactualizados. Cualquier uso informativo requiere verificación externa o anclaje a fuentes (RAG).
-- Sesgos y lagunas heredados de los datos de entrenamiento (documentos web en más de 140 idiomas); la model card remite a la sección de consideraciones éticas del modelo original, sin cuantificar los sesgos.
-- Idiomas: aunque el modelo base cubre más de 140 idiomas, este repositorio no declara lista de idiomas ni evaluaciones por idioma; el rendimiento fuera del inglés no está verificado.
-- Licencia: uso sujeto a los Gemma Terms of Use, incluidas las restricciones de la sección 3.2, y a la Gemma Prohibited Use Policy. Es una obra derivada distribuida bajo los mismos términos; la conversión y cuantización están atribuidas a Meta Platforms, Inc.
-- Empaquetado no estándar: al ser un `.pte` con `inference: false`, no funciona con el pipeline de `transformers` ni con servidores de inferencia convencionales; requiere el runtime de ExecuTorch WebGPU y un navegador con WebGPU.
-- Dependencia del navegador y del hardware del visitante: el rendimiento y la disponibilidad de WebGPU varían de forma notable entre equipos y sistemas; no hay cifras publicadas de latencia ni de tokens por segundo.
-- Madurez: 0 descargas y 0 likes, publicada el 2026-10-18, y el playground asociado figura como "launching soon". No hay histórico de uso en producción.
-- Sin benchmarks: no se pueden comparar sus capacidades de forma cuantitativa con otras alternativas.
+- La cuantizacion 4-bit altera las salidas: las respuestas son fluidas pero pueden formularse de manera distinta al modelo original, lo que complica la reproducibilidad exacta de resultados.
+- Contexto reducido a 8.960 tokens y maximo 512 tokens nuevos por llamada; no apto para documentos largos ni conversaciones muy extensas sin estrategias de troceado.
+- Es un modelo de 1B: falla en tareas abiertas o muy complejas, puede perder matices, ironia y lenguaje figurado, y no es una base de conocimiento; puede afirmar hechos incorrectos o desactualizados.
+- Sesgos y lagunas heredados de los datos de entrenamiento web; la model card remite a las consideraciones eticas del modelo original y no documenta evaluaciones de sesgo propias.
+- Riesgo de alucinacion relevante en resumenes y respuestas factuales; requiere verificacion en cualquier uso con consecuencias.
+- Restricciones de licencia: uso sujeto a los Gemma Terms of Use, incluida la seccion 3.2, y a la Gemma Prohibited Use Policy; es un derivado y se distribuye bajo los mismos terminos.
+- Dependencia del navegador: requiere WebGPU habilitado; sin el, el rendimiento cae a SwiftShader y la latencia puede ser prohibitiva para uso interactivo.
+- El KV cache reside dentro del programa, lo que limita la gestion concurrente de sesiones y obliga a un uso secuencial por instancia.
+- No soporta tool calling ni modo agente; cualquier orquestacion debe implementarse fuera del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/executorch-community/Gemma-3-1B-IT-ExecuTorch-WebGPU
+- Repositorio del modelo: https://huggingface.co/executorch-community/Gemma-3-1B-IT-ExecuTorch-WebGPU
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Runtime de ExecuTorch WebGPU: https://huggingface.co/executorch-community/ExecuTorch-WebGPU-Runtime
-- Repositorio ExecuTorch: https://github.com/pytorch/executorch
-- Backend WebGPU: https://github.com/pytorch/executorch/tree/main/backends/webgpu
-- Playground: https://executorch.ai
-- Informe técnico de Gemma 3: https://arxiv.org/abs/2503.19786
-- Citación del informe: https://goo.gle/Gemma3Report
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Paper de Gemma 3: https://arxiv.org/abs/2503.19786
+- Informe tecnico (Google): https://goo.gle/Gemma3Report
+- ExecuTorch: https://github.com/pytorch/executorch
+- Backend WebGPU de ExecuTorch: https://github.com/pytorch/executorch/tree/main/backends/webgpu
+- Runtime WebGPU publicado: https://huggingface.co/executorch-community/ExecuTorch-WebGPU-Runtime
+- Playground: https://executorch.ai/playground/
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Este repositorio empaqueta el codificador de visión (Tower) y el "learned merger" del modelo Qwen3.8-27B de Qwen, extraídos y publicados de forma independiente por el usuario immanuelpeter. No se trata del modelo completo de lenguaje y visión, sino únicamente del componente de extracción de características de imagen, listo para usarse con la librería `transformers` mediante el pipeline `image-feature-extraction`.
+Qwen3.8-27B Vision es un repositorio derivado de Qwen/Qwen3.8-27B que extrae y empaqueta unicamente el componente de vision del modelo original: la torre visual (Tower) y el merger aprendido. Lo publica el usuario immanuelpeter y no constituye un modelo generativo completo, sino un extractor de caracteristicas de imagen. Su proposito es permitir reutilizar el encoder visual de Qwen3.8-27B de forma aislada, sin cargar los pesos del modelo de lenguaje.
 
-El modelo resuelve un problema práctico: poder obtener representaciones visuales de alta calidad del encoder de Qwen3.8-27B sin necesidad de cargar los 27B parámetros del LLM completo. Esto permite integrar el extractor en pipelines de visión por computador, sistemas de búsqueda multimodal o como base para fine-tuning de cabezas específicas, con un coste computacional muy reducido (460M parámetros, 0,9 GB en BF16).
+El repositorio contiene un unico fichero de pesos safetensors con 333 tensores y 460.730.096 parametros (aproximadamente 0,46 mil millones), lo que ocupa 0,9 GB en BF16. La torre consta de 27 capas con 1152 dimensiones ocultas, 16 cabezas de atencion, tamano de parche 16 y compresion espacial 2x2. El merger aprendido proyecta de 4608 a 5120 dimensiones, que es la anchura del modelo de lenguaje de origen.
 
-La relevancia actual radica en que Qwen3.8-27B es la generación más reciente de modelos densos de visión-lenguaje de Qwen, con mejoras en codificación y productividad de oficina. Este paquete facilita el acceso a su encoder de visión de forma aislada, algo que no ofrecen los checkpoints oficiales directamente.
+Su relevancia es acotada pero practica: sirve para tareas de extraccion de caracteristicas visuales, recuperacion multimodal o como bloque congelado en pipelines propios, con la ventaja de que la paridad bit a bit con el checkpoint original esta verificada. La licencia Apache 2.0 facilita su integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Tower (ViT) de 27 capas + learned merger (config `Qwen3_5VisionConfig`) |
-| Parametros totales | 460.730.096 (~460M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (extractor de vision, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (solo pesos BF16 en safetensors) |
-| Idiomas soportados | no aplica (no genera texto) |
+| Arquitectura | Transformer de vision (Qwen3_5VisionModel), 27 capas, patch size 16 |
+| Parametros totales | 460.730.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible (el componente no procesa texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene dos componentes extraídos del shard 1 del checkpoint `Qwen/Qwen3.8-27B`:
+El modelo es un transformer de vision puro. La torre tiene 27 capas con 1152 dimensiones ocultas, 16 cabezas de atencion y 4304 dimensiones intermedias en el feed-forward, con parches de 16x16 pixeles. Aplica compresion de tokens mediante agrupacion espacial 2x2, lo que reduce a la cuarta parte el numero de tokens visuales antes del merger. El merger aprendido integra LayerNorm(1152), una capa Linear(4608, 4608), activacion GELU y una Linear(4608, 5120); la salida queda a 5120 dimensiones, la anchura del modelo de lenguaje de Qwen3.8-27B. Qwen implementa este merger dentro de Qwen3_5VisionModel, por lo que no se distribuye un fichero Projector separado.
 
-- **Tower**: un Vision Transformer de 27 capas, con 1152 dimensiones ocultas, 16 cabezas de atención, 4304 de dimensión intermedia y patch size de 16 píxeles. Produce los tokens visuales crudos en `last_hidden_state`.
-- **Learned merger**: un módulo que comprime espacialmente los tokens con agrupación 2x2 y los proyecta al ancho del modelo de lenguaje (5120 dimensiones) mediante una secuencia `LayerNorm(1152)`, `Linear(4608, 4608)`, GELU y `Linear(4608, 5120)`. El resultado se expone en `pooler_output`.
-
-El modelo base Qwen3.8-27B es un modelo denso de 27B parámetros entrenado por Qwen con capacidades nativas de imagen, vídeo y texto, con mejoras sobre la versión 3.6-27B en tareas de codificación y productividad de oficina. Este paquete no incluye el LLM ni los datos de entrenamiento; es una extracción directa de los pesos del encoder, validada bit-for-bit contra el checkpoint padre en CPU y en BF16 sobre NVIDIA A100.
+No se ha realizado entrenamiento adicional: los pesos se extraen del shard 1 del checkpoint original Qwen/Qwen3.8-27B, se elimina el prefijo `model.visual.*` y se escriben los tensores BF16 originales. El autor documenta una comprobacion de paridad que compara los 333 tensores con el checkpoint padre fijado mediante `torch.equal`, y verifica que las salidas de la torre y del merger coinciden bit a bit en CPU y en BF16 sobre una NVIDIA A100. La salida `last_hidden_state` contiene los tokens crudos de la torre y `pooler_output` las caracteristicas fusionadas a la anchura del modelo de lenguaje. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre fases de RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de características de imagen: produce embeddings visuales de alta dimensión (5120) listos para consumir por un modelo de lenguaje.
-- Salida dual: `last_hidden_state` con los tokens crudos de la torre (para tareas que requieren atención espacial) y `pooler_output` con las características fusionadas al ancho del LM.
-- Compatible con el ecosistema `transformers` mediante `Qwen3_5VisionModel`.
-- Preprocesamiento de imagen incluido en `preprocessor_config.json`.
-- No genera texto, no responde preguntas ni realiza razonamiento multimodal por sí mismo.
+- Extraccion de caracteristicas de imagen: genera embeddings visuales a partir de imagenes de entrada.
+- Salida dual: tokens crudos de la torre (`last_hidden_state`) y caracteristicas fusionadas a 5120 dimensiones (`pooler_output`).
+- Compresion espacial 2x2 para reducir el coste computacional en etapas posteriores.
+- Compatible con la libreria transformers y con el pipeline `image-feature-extraction`.
+- No incluye generacion de texto, razonamiento, codigo ni matematicas: carece de modelo de lenguaje.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No procesa audio ni texto; su unica modalidad de entrada es la imagen.
+- Capacidades multilingues no aplicables.
 
 ## Casos de uso
 
-- **Búsqueda semántica de imágenes**: extraer embeddings de un catálogo de imágenes y compararlos por similitud coseno para recuperación visual.
-- **Fine-tuning de clasificadores visuales**: congelar la torre y entrenar una cabeza lineal o MLP sobre `pooler_output` para clasificación de imágenes en dominios específicos.
-- **Preprocesamiento para modelos multimodales**: generar features visuales offline y alimentar un LLM separado que las consuma como entrada, reduciendo el coste de inferencia en producción.
-- **Evaluación de encoders de visión**: comparar la calidad de las representaciones de Qwen3.8-27B frente a otros ViT (CLIP, SigLIP, DINOv2) en tareas de retrieval o few-shot.
-- **Sistemas RAG multimodales**: indexar documentos con imágenes y recuperar fragmentos relevantes combinando embeddings de texto y visión.
-- **Investigación en interpretabilidad visual**: analizar los tokens de la torre (`last_hidden_state`) para estudiar qué regiones de la imagen activan determinados canales.
+- Recuperacion de imagenes por similitud: usar `pooler_output` como embedding de imagen en un indice vectorial para busqueda semantica o deduplicacion de un catalogo visual.
+- Clasificacion y etiquetado de imagenes: alimentar las caracteristicas fusionadas a un clasificador ligero entrenado sobre ellas, aprovechando que la torre ya esta entrenada.
+- Bloque congelado en pipelines multimodales propios: conectar la salida de 5120 dimensiones a un modelo de lenguaje compatible con la anchura de Qwen3.8-27B para reconstruir un pipeline vision-lenguaje.
+- Moderacion de contenido visual: extraer caracteristicas de imagenes subidas por usuarios y pasarlas a un detector entrenado para filtrar contenido no permitido.
+- Analisis de documentos escaneados: generar embeddings de paginas o recortes para tareas de agrupacion, indexacion o extraccion de regiones relevantes.
+- Investigacion en representaciones visuales: comparar activaciones de la torre con las del checkpoint original, ya que la paridad bit a bit esta verificada y permite reproducibilidad exacta.
+- Preprocesado en sistemas de recomendacion visual: calcular embeddings de productos para similitud entre articulos con un coste de 0,46 mil millones de parametros, muy inferior al del modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única validación documentada es interna: los 333 tensores coinciden bit-for-bit con el checkpoint padre mediante `torch.equal`, tanto en CPU como en BF16 sobre NVIDIA A100, para imágenes fijas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta la comprobacion de paridad bit a bit frente al checkpoint padre en CPU y en BF16 sobre A100, sin metricas de calidad en tareas como clasificacion, recuperacion o VQA.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 2 GB en BF16 (0,9 GB de pesos), por lo que cabe en cualquier GPU moderna e incluso en CPU con suficiente RAM.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, etc.). No requiere GPU de datacenter.
-- Inferencia en CPU viable: 460M parámetros permiten extraer features de una imagen en pocos segundos en un procesador moderno.
-- Opciones de despliegue: `transformers` estándar con `Qwen3_5VisionModel`; no hay soporte nativo para vLLM, llama.cpp u Ollama al ser un extractor, no un LLM generativo.
-- Latencia estimada: no disponible, pero al ser un ViT de 27 capas con 460M parámetros, se espera una latencia de decenas de milisegundos por imagen en GPU consumer.
+- VRAM estimada: aproximadamente 1 GB en BF16 para los pesos (0,9 GB de repositorio), mas memoria de activaciones segun resolucion y tamano de lote.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en BF16 con lotes pequenos; A100 o H100 para lotes grandes y maxima velocidad.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: transformers con el pipeline `image-feature-extraction`; el repositorio incluye `examples/inference.py`. Para servir en produccion puede envolverse en un servidor propio o en TGI si el soporte de la arquitectura `qwen3_5_vision` esta disponible.
+- Latencia y throughput: no disponibles. Al tratarse de un encoder de 27 capas y 0,46 mil millones de parametros, se espera una latencia baja por imagen, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.8-27B Vision (este repo) | 460M | 5120 dims | Apache 2.0 | Hugging Face |
-| CLIP ViT-L/14 | 428M | 768 dims | MIT | Hugging Face |
-| SigLIP ViT-L | 428M | 1024 dims | Apache 2.0 | Hugging Face |
-| DINOv2 ViT-L | 307M | 1024 dims | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B Vision (este) | 460,7 M (solo vision) | no disponible | Extraccion de caracteristicas de imagen | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (padre) | no disponible en la informacion | no disponible | Modelo multimodal completo | Apache 2.0 | Hugging Face |
+| Otros encoders visuales de la familia Qwen | no disponible | no disponible | Extraccion de caracteristicas | no disponible | no disponible |
 
-La comparativa es orientativa: este extractor produce embeddings de mayor dimensión (5120) que los ViT estándar, pero no hay benchmarks públicos que permitan comparar calidad de representación. Su ventaja principal es la compatibilidad directa con el ecosistema Qwen3.8.
+No se dispone de datos de benchmarks ni de especificaciones de alternativas comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no mantiene conversaciones ni realiza razonamiento multimodal por sí solo.
-- Requiere el LLM completo de Qwen3.8-27B para tareas de visión-lenguaje integradas; este paquete solo proporciona el encoder.
-- No hay información sobre sesgos o alucinaciones, al no ser un modelo generativo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un paquete reciente (agosto de 2026) con adopción limitada.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero se recomienda verificar la licencia del modelo base Qwen3.8-27B para usos que impliquen redistribución.
-- No se proporcionan cuantizaciones alternativas (GGUF, INT8, etc.); solo pesos BF16 originales.
+- No es un modelo generativo: no produce texto ni respuestas; solo devuelve caracteristicas visuales.
+- Depende de la calidad y de los sesgos del encoder original de Qwen3.8-27B, que no se documentan en esta ficha.
+- No hay informacion sobre el dataset de entrenamiento, por lo que no pueden evaluarse sesgos demograficos o culturales.
+- Riesgo de alucinacion no aplicable al no generar texto, pero las caracteristicas pueden no ser representativas para dominios alejados de la distribucion de entrenamiento.
+- No se documentan limitaciones de resolucion de imagen ni de idioma; el preprocesador sigue la configuracion de Qwen.
+- El repositorio tiene 85 descargas y 0 likes, con validacion limitada a la paridad de pesos; no hay evaluacion independiente de calidad.
+- Uso comercial permitido por la licencia Apache 2.0, con las obligaciones habituales de atribucion y conservacion del aviso de licencia.
+- Para produccion, conviene fijar la revision del repositorio y verificar la compatibilidad de la arquitectura `qwen3_5_vision` con la version de transformers instalada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/immanuelpeter/Qwen3.8-27B-Vision
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Script de exportación: https://github.com/immanuel-peter/vision-tower-bench/blob/main/scripts/export_qwen3_8_vision.py
-- Artículo en dev.to: https://dev.to/mayu2008/qwen38-27b-a-deep-dive-into-qwens-newest-vision-language-powerhouse-2e7
-- Guía en aimadetools: https://www.aimadetools.com/blog/qwen-3-8-27b-complete-guide/
-- Página oficial en QwenCloud: https://www.qwencloud.com/models/qwen3.8-27b
-- Guía local en Substack: https://linas.substack.com/p/qwen3-8-27b-local-guide
-- Imagen Docker para Vast.ai: https://github.com/gvonbergen/qwen3.8-27b
+- Repositorio en Hugging Face: https://huggingface.co/immanuelpeter/Qwen3.8-27B-Vision
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Script de paridad: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/parity/qwen3_5.py
+- Script de exportacion: https://github.com/immanuel-peter/vision-tower-bench/blob/main/vtb/adapters/qwen3_5.py
+- Ejemplo de inferencia: https://huggingface.co/immanuelpeter/Qwen3.8-27B-Vision/blob/main/examples/inference.py
+- Licencia Apache 2.0: https://huggingface.co/immanuelpeter/Qwen3.8-27B-Vision/blob/main/LICENSE

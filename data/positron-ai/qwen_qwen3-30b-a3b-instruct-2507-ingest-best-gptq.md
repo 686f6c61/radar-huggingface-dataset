@@ -2,78 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion GPTQ de 4 bits del modelo Qwen/Qwen3-30B-A3B-Instruct-2507, realizada por Positron AI. El modelo original es una version actualizada del Qwen3-30B-A3B en modo no-thinking, con mejoras en instrucciones, razonamiento logico, comprension de texto, matematicas, ciencia, codigo y uso de herramientas. Es un modelo de arquitectura MoE (Mixture of Experts) con 30.5 mil millones de parametros totales y 3 mil millones de parametros activos por token, lo que permite un equilibrio entre calidad y eficiencia computacional.
+Este repositorio contiene una compilacion cuantizada de Qwen3-30B-A3B-Instruct-2507, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado originalmente por Alibaba Qwen. La version aqui descrita ha sido producida por Positron AI mediante cuantizacion GPTQ de 4 bits, con el objetivo de reducir el espacio en disco (17,5 GB frente a los aproximadamente 61 GB en BF16 del modelo original) y hacer viable su despliegue en GPUs de menor capacidad. El modelo base es la revision instruct de julio de 2025, sin modo de razonamiento explicito, optimizada para conversacion y generacion directa.
 
-La cuantizacion GPTQ reduce el peso de los parametros a 4 bits con un group size de 64, lo que reduce el tamano del repositorio a 17.5 GB y facilita su despliegue en GPUs con menos VRAM. Esta version esta pensada para inferencia en produccion, aunque la evaluacion de calidad (MMLU) aun esta pendiente. La licencia es "other", heredada del modelo base, y se recomienda revisar las restricciones de uso comercial.
+El modelo original emplea una arquitectura transformer MoE con 30.532.122.624 parametros totales, de los cuales solo una fraccion se activa por token (la designacion A3B indica aproximadamente 3 mil millones de parametros activos). Esta caracteristica lo situa en un punto interesante: mantiene la calidad de un modelo de 30B mientras su coste computacional por token se aproxima al de un modelo de 3B, lo que se traduce en mayor throughput y menor latencia en inferencia.
+
+La relevancia de esta build concreta reside en su formato: GPTQ 4-bit con group size 64, cuantizacion simetrica, sin desc_act y con un conjunto de calibracion mixto de 256 muestras de 2048 tokens. Es una opcion practica para quienes necesitan ejecutar Qwen3-30B-A3B en entornos con VRAM limitada, aunque el autor no publica metricas de degradacion (KL-divergence, perplejidad), por lo que la evaluacion de calidad queda del lado del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) |
-| Parametros totales | 30.532.122.624 (30.5B) |
-| Parametros activos | 3B (no disponible el dato exacto en la informacion) |
-| Longitud de contexto | no disponible (no se especifica en la informacion) |
-| Tipos de cuantizacion | GPTQ 4-bit, group size 64, simetrico, desc_act false |
-| Idiomas soportados | no disponibles |
-| Licencia | other (consulte la licencia del modelo base) |
-| Formato de pesos | safetensors (GPTQ) |
+| Arquitectura | Transformer Mixture of Experts (qwen3_moe) |
+| Parametros totales | 30.532.122.624 |
+| Parametros activos | Aproximadamente 3 mil millones (designacion A3B); valor exacto por token no disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen3-30B-A3B-Instruct-2507 soporta contexto largo, pero la cifra no se confirma en esta ficha) |
+| Tipos de cuantizacion | GPTQ 4-bit (pesos 4 bits, activaciones sin cuantizar, group size 64, simetrica, desc_act false, damp 0.05) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (cuantizados GPTQ), compatible con transformers |
+| Parametros del modelo base | 30.532.122.624 totales, MoE |
+| Herramientas de cuantizacion | GPTQModel 5.8.0, transformers 4.57.6, torch 2.9.1, CUDA 12.8 |
+| Calibracion | Conjunto mixto, 256 muestras, longitud de secuencia 2048 |
+| Tamano del repositorio | 17,5 GB |
+| Fecha de publicacion | 2026-08-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 30.5B parametros totales y 3B activos, disenado para generacion de texto en modo no-thinking (sin razonamiento explicito). La cuantizacion GPTQ se realizo con GPTQModel 5.8.0, transformers 4.57.6 y torch 2.9.1, con 256 muestras de calibracion de un dataset multidisciplinar y secuencias de longitud 2048. La cuantizacion es simetrica y con activaciones no cuantizadas (solo pesos a 4 bits).
+El modelo base Qwen3-30B-A3B-Instruct-2507 es un transformer con capas de mezcla de expertos: cada bloque feed-forward contiene multiples expertos y un router que selecciona un subconjunto por token, de modo que solo unos 3 mil millones de parametros participan en el calculo de cada token. Esta dispersion reduce el coste de inferencia frente a un denso de 30B, a costa de requerir mantener todos los pesos en memoria. La revision 2507 es una version instruct sin modo de pensamiento, afinada para respuestas directas y uso conversacional.
 
-No se han publicado detalles del entrenamiento del modelo base en esta informacion, pero el modelo original es una version actualizada del Qwen3-30B-A3B que mejora capacidades de instruccion, razonamiento, matematicas, ciencia, codigo y uso de herramientas. No se especifica si se utilizo RLHF o DPO.
+Sobre el entrenamiento del modelo original no se aportan en esta ficha detalles de numero de tokens, composicion del dataset ni etapas de RLHF o DPO, por lo que esos datos deben consultarse en la model card de Qwen. Respecto a esta build, la innovacion tecnica es la cuantizacion GPTQ: pesos a 4 bits con agrupacion de 64 elementos, cuantizacion simetrica y sin reordenacion de activaciones (desc_act false), calibrada con 256 muestras de 2048 tokens de dominios mixtos. El autor declara explicitamente que no publica metricas de calidad ni de divergencia respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto en modo no-thinking (sin razonamiento explicito).
-- Soporte de tool calling y function calling, segun las mejoras del modelo base.
-- Capacidades de razonamiento logico, matematicas, ciencia y codigo.
-- Capacidad multilingue (no se especifican idiomas concretos en la informacion).
-- Optimizado para seguir instrucciones complejas y conversaciones multiturno.
+- Generacion de texto conversacional multi-turno, orientada a instrucciones.
+- Razonamiento y resolucion de problemas de complejidad media sin cadena de pensamiento explicita (la variante 2507 es instruct pura).
+- Generacion y explicacion de codigo, aunque sin datos de benchmarks que lo cuantifiquen en esta build.
+- Matematicas y calculo paso a paso a nivel de modelo de 30B.
+- Soporte multilingue heredado del modelo base; los idiomas concretos no se detallan en la informacion disponible.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su integracion en servicios de inferencia tipo API.
+- No se confirma en esta ficha soporte de tool calling, function calling, agentes multi-paso, vision ni audio; debe verificarse en la documentacion del modelo base.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: puede gestionar conversaciones multiturno con contexto largo (si se confirma la ventana de contexto del modelo base) y soporte de herramientas para consultar bases de conocimiento.
-- Generacion de codigo en produccion: con tool calling puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar tests.
-- Asistentes de razonamiento para analisis de datos: capaz de resolver problemas matematicos y logicos en entornos de analisis.
-- Chatbots con personalidad y conocimiento cientifico: para aplicaciones educativas o de divulgacion.
-- Sistemas de agentes autonomos: al ser MoE con 3B activos, permite ejecutar multiples instancias en paralelo en una misma GPU, ideal para agentes concurrentes.
-- Despliegue en entornos con recursos limitados: la cuantizacion 4-bit permite ejecutar el modelo en GPUs de gama media (por ejemplo, RTX 4090) con un presupuesto de VRAM reducido.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto amplio y respuestas directas, y su naturaleza MoE reduce el coste por token frente a un denso de 30B en despliegues con muchas peticiones concurrentes.
+- Generacion de codigo en pipelines internos: util para autocompletado, explicacion de fragmentos y generacion de tests en herramientas de desarrollo, siempre que se valide la calidad de la version 4-bit en el dominio concreto.
+- Asistentes de documentacion tecnica: redaccion y resumen de manuales, changelogs y guias a partir de contexto largo, aprovechando la ventana de contexto del modelo base.
+- Procesamiento por lotes en GPU de gama alta para investigacion: clasificacion, extraccion y reescritura de grandes volumenes de texto con un solo modelo de 17,5 GB en disco.
+- Despliegue en servidores con una sola GPU de 24 GB: la cuantizacion 4-bit permite cargar el modelo en tarjetas como RTX 4090 o L40S, algo inviable en BF16.
+- Prototipado rapido de aplicaciones conversacionales: al ser compatible con transformers y con endpoints, se puede integrar en frameworks de servido sin conversiones adicionales.
+- Evaluacion comparativa de cuantizaciones: util como referencia GPTQ frente a otras builds (AWQ, GGUF) del mismo modelo base para medir degradacion en tareas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion de MMLU esta pendiente, y no se han medido divergencias KL ni agreement top-1. No se proporcionan datos de rendimiento comparativo con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se reportan metricas de rendimiento ni de calidad (ni KL-divergence, ni accuracy, ni perplejidad) y que las validaciones se gestionan internamente en Positron AI.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 17.5 GB, por lo que se estima un consumo de VRAM de entre 18 y 20 GB para la inferencia con cuantizacion 4-bit (incluyendo overhead de runtime).
-- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100 40GB, A6000 o superiores. No cabe en GPUs consumer de 16 GB o menos.
-- Opciones de despliegue: compatible con transformers y vLLM (por los tags "endpoints_compatible"). Tambien puede usarse con GPTQModel para inferencia.
-- Latencia y throughput: no disponible, pero al ser MoE con 3B activos, la latencia por token es menor que un modelo denso de 30B equivalente.
+- VRAM estimada para inferencia: aproximadamente 17-19 GB solo para pesos en 4-bit, mas overhead de activaciones y cache KV; con contexto largo, el consumo puede superar los 24 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S 48 GB para produccion con contexto amplio; RTX 4090 24 GB o RTX 6000 Ada para uso individual con contexto moderado.
+- Cabe en GPU de consumo: si, en RTX 4090 24 GB con contexto limitado y batch pequeno; en tarjetas de 16 GB no es viable sin offloading a CPU.
+- Opciones de despliegue: transformers con kernels GPTQ, vLLM (soporte GPTQ), TGI y Text Generation WebUI; llama.cpp y Ollama no aplican directamente a este formato GPTQ, requeririan una build GGUF equivalente.
+- Latencia y throughput: no disponibles; al ser MoE con unos 3B parametros activos, se espera un throughput por token notablemente superior al de un denso de 30B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-30B-A3B-Instruct-2507 (original) | 30.5B | 3B | no disponible | other | Hugging Face |
-| positron-ai/Qwen3-30B-A3B-Instruct-2507-gptq (este) | 30.5B | 3B | no disponible | other | Hugging Face |
-| Qwen3-32B (denso, referencia) | 32.7B | 32.7B | no disponible | other | Hugging Face |
-
-La diferencia principal con el modelo original es la cuantizacion 4-bit, que reduce el tamano de 60+ GB a 17.5 GB, con una perdida de calidad no cuantificada (pendiente de evaluacion). Comparado con un modelo denso de 30B, este MoE ofrece menor coste computacional por token al activar solo 3B parametros.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| positron-ai/Qwen_Qwen3-30B-A3B-Instruct-2507-ingest-best-gptq | 30,5B | ~3B | No disponible | Apache 2.0 | GPTQ 4-bit | Sin metricas publicadas |
+| Qwen/Qwen3-30B-A3B-Instruct-2507 (original) | 30,5B | ~3B | No disponible | Apache 2.0 | BF16 safetensors | Referencia de calidad; ~61 GB en disco |
+| Otras builds cuantizadas del mismo base (AWQ, GGUF) | 30,5B | ~3B | No disponible | Apache 2.0 | AWQ / GGUF | Alternativas de formato; comparar degradacion |
+| Modelos densos de ~30B (familia Qwen3-32B) | ~32B | 32B | No disponible | Apache 2.0 | safetensors | Mayor coste por token, sin dispersion MoE |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion GPTQ puede introducir una degradacion en la calidad de generacion respecto al modelo original; la evaluacion de MMLU esta pendiente.
-- La licencia es "other"; el modelo base de Qwen tiene restricciones de uso comercial que se mantienen en esta version.
-- No se especifican los idiomas soportados; puede tener un rendimiento inferior en idiomas poco representados.
-- No se ha medido la divergencia KL ni la perdida de perplexidad, por lo que no hay garantia de que la cuantizacion mantenga la fidelidad completa.
-- El modelo es de tipo no-thinking; para tareas que requieren razonamiento explicito puede ser necesario el modo thinking del modelo original (no disponible en esta cuantizacion).
+- No se publican metricas de degradacion por cuantizacion; la calidad real de esta build 4-bit frente al BF16 debe validarse en el caso de uso concreto.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en dominios especializados sin datos de evaluacion disponibles.
+- Idiomas soportados no documentados en esta ficha; verificar en la model card del modelo base antes de desplegar en produccion multilingue.
+- La licencia Apache 2.0 del modelo base se mantiene, pero el autor recuerda que las restricciones de uso originales siguen aplicandose; revisar el LICENSE del repositorio de Qwen.
+- El formato GPTQ limita las opciones de despliegue: no es directamente compatible con llama.cpp u Ollama, que requieren GGUF.
+- El consumo de VRAM con contexto largo puede exceder los 24 GB aunque los pesos ocupen unos 17,5 GB, por la cache KV y las activaciones.
+- Modelo con 0 likes y 79 descargas en el momento de la consulta: comunidad de validacion muy reducida, sin retroalimentacion publica sobre su comportamiento.
+- La fecha de creacion indicada (2026) debe tratarse con cautela; verificar la procedencia del artefacto antes de usarlo en entornos criticos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/positron-ai/Qwen_Qwen3-30B-A3B-Instruct-2507-ingest-best-gptq
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Modelo base en ModelScope: https://www.modelscope.cn/models/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Referencia de benchmarks (no oficial): https://benchable.ai/models/qwen/qwen3-30b-a3b-04-28
+- Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/blob/main/LICENSE
+- GPTQModel (herramienta de cuantizacion): https://github.com/ModelCloud/GPTQModel

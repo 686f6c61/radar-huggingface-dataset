@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Esper 3.1 es un ajuste fino (fine-tune) del modelo Qwen3.6-35B-A3B de Alibaba, especializado en programación, arquitectura de software y operaciones DevOps. Lo desarrolla Valiant Labs, y esta versión concreta (`fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny`) es un reempaquetado del original `ValiantLabs/Qwen3.6-35B-A3B-Esper3.1` realizado con la herramienta tiiny-forge para que la plataforma Tiiny Pocket acepte la importación desde Hugging Face. Los pesos son idénticos al modelo original; solo se sustituyó el `config.json` por el del modelo base para que el esquema de transformers fuese compatible.
+Qwen3.6-35B-A3B-Esper3.1-tiiny es un fine-tune del modelo Qwen3.6-35B-A3B, un transformer de arquitectura Mixture of Experts (MoE) con 35.951.822.704 parámetros totales, publicado por Valiant Labs y reempaquetado por el usuario fjolsvin para su importación en el dispositivo Tiiny Pocket. El modelo original, Esper 3.1, está especializado en razonamiento de código, arquitectura de software y DevOps, y se distribuye bajo licencia Apache 2.0.
 
-El modelo parte de una arquitectura MoE (mixture of experts) de Qwen con 35.951.822.704 parámetros totales y 3B activos por token, lo que permite inferencia rápida en servidor y ejecución local en equipos de escritorio. El entrenamiento se centró en tres frentes: datos de alta dificultad de DevOps y arquitectura generados con DeepSeek-V3.1-Terminus, datasets de razonamiento de código generados con DeepSeek-V3.1-Terminus y DeepSeek-V3.2, y datos de experiencia en IA generados con DeepSeek-R1-0528.
+La relevancia de esta variante concreta es doble: por un lado, conserva las capacidades del fine-tune de Valiant Labs (entrenado con datasets de alta dificultad generados con DeepSeek-V3.1-Terminus, DeepSeek-V3.2 y DeepSeek-R1-0528); por otro, el reempaquetado modifica únicamente el `config.json` para que la plataforma de importación de Hugging Face del dispositivo Tiiny lo acepte como fine-tune del modelo de tienda Qwen/Qwen3.6-35B-A3B, sin alterar los pesos.
 
-La relevancia actual del modelo radica en su orientación práctica hacia tareas de ingeniería: Terraform, Ansible, Kubernetes, Helm, Jenkins, Docker, observabilidad (Grafana, Prometheus), scripting en shell y PowerShell, y despliegues en Azure, AWS y GCP. Mantiene el modo de razonamiento (thinking mode) del modelo base y hereda su pipeline multimodal `image-text-to-text`, aunque la model card no detalla capacidades de visión específicas del ajuste.
+El pipeline declarado es `image-text-to-text`, aunque la model card no documenta capacidades de visión específicas. El modelo está orientado a inglés (`en`) y su caso de uso principal es la asistencia técnica en entornos de infraestructura y desarrollo de software.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe), derivada de Qwen3.6-35B-A3B |
+| Arquitectura | Transformer Mixture of Experts (MoE), familia Qwen3.6 (`qwen3_5_moe`) |
 | Parametros totales | 35.951.822.704 |
-| Parametros activos | 3B (aproximado, segun nomenclatura A3B del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en precision original) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo ocupa 71,9 GB) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Qwen3.6-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.951.822.704 parámetros totales y aproximadamente 3B activos por token. Esta configuración permite un coste de cómputo por token similar al de un modelo denso de 3B, manteniendo la capacidad representacional de un modelo mucho mayor. El pipeline declarado es `image-text-to-text`, lo que sugiere que el modelo base incorpora un codificador visual, aunque la model card del ajuste no aporta detalles sobre el entrenamiento multimodal.
+El modelo hereda la arquitectura MoE de Qwen3.6-35B-A3B, con 35.951.822.704 parámetros totales y activación dispersa (el sufijo A3B sugiere aproximadamente 3.000 millones de parámetros activos por token, aunque el dato exacto no se detalla en la información disponible). El pipeline declarado es `image-text-to-text`, lo que sugiere soporte multimodal en la arquitectura base, si bien la model card no describe el codificador visual ni el entrenamiento multimodal.
 
-El ajuste se realizó sobre cuatro datasets publicados por sequelbox: `Titanium3-DeepSeek-V3.1-Terminus` (datos de alta dificultad de DevOps y arquitectura), `Tachibana3-Part1-DeepSeek-V3.1-Terminus` y `Tachibana3-Part2-DeepSeek-V3.2` (razonamiento de código desafiante) y `Mitakihara-DeepSeek-R1-0528` (experiencia en IA, MLOps, arquitectura de IA e investigación). No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El prompt format es el de Qwen3.6-35B-A3B, con soporte para modo thinking mediante `enable_thinking=True` y el token especial `</think>` (id 248069).
+El fine-tune Esper 3.1 fue entrenado por Valiant Labs sobre cuatro datasets publicados por sequelbox: Titanium3-DeepSeek-V3.1-Terminus (datos de alta dificultad de DevOps y arquitectura), Tachibana3-Part1-DeepSeek-V3.1-Terminus y Tachibana3-Part2-DeepSeek-V3.2 (razonamiento de código desafiante) y Mitakihara-DeepSeek-R1-0528 (experiencia en IA, MLOps, arquitectura de IA e investigación). No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El reempaquetado `tiiny` no modifica los pesos: solo sustituye el `config.json` por el del modelo base para que la importación en TiinyOS lo reconozca.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general con modo thinking activable o desactivable.
-- Programación en Python, JavaScript, shell, bash y PowerShell.
-- DevOps: Jenkins, Terraform, Ansible, Docker, Kubernetes, Helm.
-- Observabilidad: configuración de Grafana y Prometheus.
-- Cloud: despliegues y configuración en Azure, AWS y GCP.
-- Arquitectura de software y diseño de sistemas.
-- MLOps, arquitectura de IA e investigación aplicada en IA.
-- Razonamiento multi-paso y resolución de problemas de ingeniería.
-- Conversación multi-turno en formato chat/instruct.
-- Capacidad multimodal declarada por el pipeline (`image-text-to-text`), si bien no se detalla en la model card.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con modo thinking activable mediante `enable_thinking` en la plantilla de chat (etiquetas think en la salida).
+- Generación y razonamiento de código en Python, JavaScript, shell/bash, PowerShell y otros lenguajes.
+- Especialización en DevOps e infraestructura: Jenkins, Terraform, Ansible, Docker, Kubernetes, Helm, Grafana, Prometheus.
+- Conocimiento de cloud: Azure, AWS y GCP.
+- Razonamiento de arquitectura de software y resolución de problemas de ingeniería.
+- MLOps, arquitectura de IA e investigación aplicada (según los datasets de entrenamiento).
+- Conversación multi-turno y modo instruct/chat.
+- Pipeline declarado `image-text-to-text` (capacidad multimodal no documentada en la model card).
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- **Infraestructura como código con Terraform**: el modelo puede generar configuraciones completas con data sources dinámicos (por ejemplo, `aws_ami` para localizar la última AMI de Amazon Linux 2) y aprovisionar instancias EC2, tal como se muestra en el ejemplo oficial de la model card.
-- **Automatización de pipelines CI/CD con Jenkins**: generación y revisión de Jenkinsfiles, etapas de build/test/deploy y gestión de credenciales, aprovechando los datos de entrenamiento específicos de Jenkins.
-- **Orquestación de contenedores**: redacción de manifiestos de Kubernetes, charts de Helm y Dockerfiles multi-stage, con razonamiento sobre dependencias entre servicios.
-- **Gestión de configuración con Ansible**: creación de playbooks y roles idempotentes para aprovisionamiento de servidores y despliegue de aplicaciones.
-- **Observabilidad y monitorización**: definición de dashboards de Grafana, reglas de alerta de Prometheus y consultas PromQL para métricas de infraestructura.
-- **Scripting multiplataforma**: generación de scripts en bash, shell y PowerShell para tareas de administración de sistemas en entornos Linux y Windows.
-- **Arquitectura cloud multi-proveedor**: diseño de topologías en AWS, Azure y GCP, con comparación de servicios equivalentes y estimación de costes.
-- **Asistencia en MLOps**: diseño de pipelines de entrenamiento, despliegue de modelos y monitorización de drift, apoyado en el dataset de experiencia en IA.
+- Generación de infraestructura como código: el modelo puede producir configuraciones de Terraform, manifiestos de Kubernetes y playbooks de Ansible; su entrenamiento con datos de alta dificultad de DevOps lo hace adecuado para tareas de aprovisionamiento y orquestación.
+- Automatización de pipelines CI/CD: generación y revisión de scripts de Jenkins, GitHub Actions o similares, aprovechando su especialización en herramientas de integración continua.
+- Asistencia en operaciones cloud: redacción de políticas IAM, definiciones de infraestructura en AWS, GCP o Azure y scripts de automatización con PowerShell o bash.
+- Revisión y depuración de código en producción: el modelo puede analizar fragmentos de código, proponer correcciones y explicar errores en Python o JavaScript, con razonamiento paso a paso en modo thinking.
+- Monitorización y observabilidad: generación de dashboards de Grafana, consultas PromQL y reglas de alerta para Prometheus.
+- Formación técnica y documentación: explicación de conceptos de arquitectura de software y DevOps, con capacidad de razonamiento extendido para temas complejos.
+- Despliegue en dispositivo Tiiny Pocket: el reempaquetado está verificado para importación en TiinyOS 0.1.39, con 5/5 pruebas de humo superadas, lo que permite inferencia local en un dispositivo de escritorio o móvil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card incluye únicamente datos de verificación en dispositivo Tiiny Pocket (TiinyOS 0.1.39, 2026-11-17):
+
+| Metrica | Valor |
+|---|---|
+| Pruebas de humo superadas | 5/5 |
+| Cuota de NPU | 47% |
+| Tamano listado por el dispositivo | 72,1 GB |
+| TTFT (3719 tokens de prompt) | 4,83 s |
+| Prefill | 770,1 tok/s |
+| Decode | 26,8 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión original (BF16/FP16): aproximadamente 72 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un nodo con al menos 80 GB.
-- GPU recomendadas para precisión completa: A100 80GB, H100 80GB, o múltiples GPU de 24-48 GB con tensor parallelism.
-- Al ser un MoE con ~3B parámetros activos, el throughput por token es notablemente superior al de un denso de 36B, aunque el requisito de memoria viene dominado por los parámetros totales.
-- En GPU de consumo: no cabe en una RTX 4090 (24 GB) en precisión original; requeriría cuantización a 4 bits (no publicada en este repo) para aproximarse a los ~18-20 GB.
-- Opciones de despliegue: transformers (soporte nativo declarado), y por compatibilidad con el modelo base cabría esperar vLLM, TGI y llama.cpp/Ollama previa conversión a GGUF, aunque no se confirma en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- El repo ocupa 71,9 GB en safetensors, por lo que la inferencia en precisión completa requiere al menos ~72 GB de VRAM (o descarga en CPU con memoria suficiente).
+- No cabe en GPUs de consumo como RTX 4090 (24 GB) sin cuantización; no se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ) en la información disponible.
+- GPU recomendadas para precisión completa: A100 80 GB, H100 80 GB o configuraciones multi-GPU.
+- Despliegue verificado en dispositivo Tiiny Pocket con aceleración NPU (47% de cuota), TTFT de 4,83 s y decode de 26,8 tok/s para 3719 tokens de prompt.
+- Opciones de despliegue: transformers (librería declarada). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput en servidor: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny | 35,95B totales / ~3B activos | no disponible | apache-2.0 | DevOps, arquitectura, código |
-| ValiantLabs/Qwen3.6-35B-A3B-Esper3.1 | 35,95B totales / ~3B activos | no disponible | apache-2.0 | DevOps, arquitectura, código (original) |
-| Qwen/Qwen3.6-35B-A3B | 35,95B totales / ~3B activos | no disponible | no disponible en la información | Modelo base generalista |
-| ValiantLabs/Qwen3.6-27B-Esper3.1 | 27B (denso, presumiblemente) | no disponible | apache-2.0 | DevOps, arquitectura, código |
+| Qwen3.6-35B-A3B-Esper3.1-tiiny | 35.951.822.704 | no disponible | apache-2.0 | Hugging Face (fjolsvin) |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B (A3B) | no disponible | no disponible | Hugging Face (Qwen) |
+| ValiantLabs/Qwen3.6-35B-A3B-Esper3.1 | 35B (A3B) | no disponible | apache-2.0 | Hugging Face (ValiantLabs) |
+| ValiantLabs/Qwen3.6-27B-Esper3.1 | 27B | no disponible | no disponible | Hugging Face (ValiantLabs) |
 
-La diferencia principal frente al original de ValiantLabs es únicamente el reempaquetado del `config.json`; los pesos son idénticos. Frente al modelo base Qwen, Esper 3.1 añade especialización en DevOps y arquitectura a costa de posible regresión en tareas generales no cubiertas por los datasets de ajuste.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está declarado únicamente para inglés (`en`); el rendimiento en castellano no está garantizado ni documentado.
-- Al ser un fine-tune especializado, puede presentar regresión en capacidades generales respecto al Qwen3.6-35B-A3B original.
-- Riesgo de alucinación en configuraciones de infraestructura: los ejemplos de Terraform, Kubernetes o Ansible generados deben revisarse antes de aplicarse en producción.
-- No se documentan sesgos conocidos, pero al entrenarse sobre datos sintéticos generados por DeepSeek-V3.1-Terminus, V3.2 y R1-0528, puede heredar sesgos de esos generadores.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.6-35B-A3B, que no se detallan en la información proporcionada.
-- El repo ocupa 71,9 GB y no incluye cuantizaciones GGUF ni AWQ/GPTQ; desplegarlo requiere hardware de gama alta o conversión manual.
-- El modelo fue creado y actualizado el 17 de noviembre de 2026, con 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria todavía.
-- La longitud de contexto no está especificada en la model card; no debe asumirse la del modelo base sin verificación.
+- Sesgos conocidos: no documentados en la model card; al ser un fine-tune sobre datos generados por modelos DeepSeek, puede heredar sesgos de esos datasets.
+- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir configuraciones de infraestructura o código incorrectos, lo que en entornos de producción requiere revisión humana.
+- Idioma: solo se declara inglés (`en`); el rendimiento en castellano no está garantizado.
+- Contexto: la longitud de contexto no se especifica en la información disponible, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- Licencia Apache 2.0: permite uso comercial, pero el reempaquetado `tiiny` es una copia no oficial del modelo de ValiantLabs, por lo que conviene verificar la procedencia de los pesos antes de usarlo en producción.
+- El pipeline `image-text-to-text` no está respaldado por documentación sobre capacidades de visión; no se debe asumir soporte multimodal sin validación.
+- El modelo está pensado para importación en TiinyOS; su uso fuera de ese ecosistema requiere cargar el `config.json` del modelo base manualmente.
+- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
-- [Hugging Face: fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny](https://huggingface.co/fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny)
-- [Modelo original: ValiantLabs/Qwen3.6-35B-A3B-Esper3.1](https://huggingface.co/ValiantLabs/Qwen3.6-35B-A3B-Esper3.1)
-- [Modelo base: Qwen/Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B)
-- [Dataset: sequelbox/Titanium3-DeepSeek-V3.1-Terminus](https://huggingface.co/datasets/sequelbox/Titanium3-DeepSeek-V3.1-Terminus)
-- [Dataset: sequelbox/Tachibana3-Part1-DeepSeek-V3.1-Terminus](https://huggingface.co/datasets/sequelbox/Tachibana3-Part1-DeepSeek-V3.1-Terminus)
-- [Dataset: sequelbox/Tachibana3-Part2-DeepSeek-V3.2](https://huggingface.co/datasets/sequelbox/Tachibana3-Part2-DeepSeek-V3.2)
-- [Dataset: sequelbox/Mitakihara-DeepSeek-R1-0528](https://huggingface.co/datasets/sequelbox/Mitakihara-DeepSeek-R1-0528)
-- [Valiant Labs](http://valiantlabs.ca/)
-- [Hugging Face: ValiantLabs](https://huggingface.co/ValiantLabs)
-- [Space de apoyo: sequelbox/SupportOpenSource](https://huggingface.co/spaces/sequelbox/SupportOpenSource)
+- Modelo en Hugging Face: https://huggingface.co/fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny
+- Modelo original de Valiant Labs: https://huggingface.co/ValiantLabs/Qwen3.6-35B-A3B-Esper3.1
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Página de Valiant Labs en Hugging Face: https://huggingface.co/ValiantLabs
+- Web de Valiant Labs: http://valiantlabs.ca/
+- Dataset Titanium3-DeepSeek-V3.1-Terminus: https://huggingface.co/datasets/sequelbox/Titanium3-DeepSeek-V3.1-Terminus
+- Dataset Tachibana3-Part1-DeepSeek-V3.1-Terminus: https://huggingface.co/datasets/sequelbox/Tachibana3-Part1-DeepSeek-V3.1-Terminus
+- Dataset Tachibana3-Part2-DeepSeek-V3.2: https://huggingface.co/datasets/sequelbox/Tachibana3-Part2-DeepSeek-V3.2
+- Dataset Mitakihara-DeepSeek-R1-0528: https://huggingface.co/datasets/sequelbox/Mitakihara-DeepSeek-R1-0528
+- Espacio de apoyo al proyecto: https://huggingface.co/spaces/sequelbox/SupportOpenSource
+- Informe de verificación Tiiny: https://huggingface.co/fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny/blob/main/tiiny-verification.md
+- Datos crudos de verificación: https://huggingface.co/fjolsvin/Qwen3.6-35B-A3B-Esper3.1-tiiny/blob/main/tiiny-verification.json

@@ -2,115 +2,94 @@
 
 ## Resumen
 
-Deplyze-Mini es un modelo de lenguaje causal de tipo decoder-only, desarrollado por el equipo Deplyze Core ML, especializado en razonamiento sobre dependencias de software y seguridad de la cadena de suministro. No es un chatbot de proposito general: parte de Qwen2.5-0.5B-Instruct y se afina mediante LoRA (PEFT) para interpretar hallazgos estructurados producidos por escaneres deterministas (Deplyze, OSV, lockfiles, registros de paquetes) y emitir veredictos de puerta (`ALLOW`, `WARN`, `BLOCK`, `REVIEW`) con puntuaciones de confianza basadas en la completitud de la evidencia.
+Deplyze-Mini es un modelo de lenguaje compacto y especializado, desarrollado por el equipo Deplyze Core ML (organización Deployxa), orientado al razonamiento sobre dependencias de software y seguridad de la cadena de suministro. Se construye mediante un ajuste fino con LoRA sobre el modelo base Qwen2.5-0.5B-Instruct, por lo que hereda su arquitectura transformer causal y añade un adaptador de aproximadamente 4,2 millones de parámetros sobre los 0,49 mil millones del modelo base.
 
-El problema que aborda es concreto: los asistentes genericos alucinan identificadores de vulnerabilidad (CVE/GHSA) o confunden la ausencia de evidencia con seguridad. Deplyze-Mini se entrena bajo axiomas de seguridad defensiva explicitos («desconocido no es seguro», «antiguo no es vulnerable», «popular no es seguro») y trata los metadatos de paquetes no confiables como frontera aislada frente a inyeccion de prompts.
+El problema que aborda es concreto: los asistentes generalistas tienden a inventar identificadores de vulnerabilidades (CVE, GHSA) o a interpretar la ausencia de evidencia como señal de seguridad. Deplyze-Mini se diseña para interpretar hallazgos estructurados producidos por escáneres deterministas (Deplyze, OSV, lockfiles, registros de paquetes) y emitir decisiones de compuerta tipadas (`ALLOW`, `WARN`, `BLOCK`, `REVIEW`), explicaciones fundamentadas en evidencia y pasos de remediación accionables.
 
-Con aproximadamente 0,49 mil millones de parametros de base mas unos 4,2 millones de parametros del adaptador LoRA, una ventana de contexto de 2048 a 4096 tokens y licencia Apache 2.0, es un modelo muy ligero, pensado para integrarse en pipelines de CI/CD y agentes de auditoria mas que para uso conversacional. Su relevancia ahora radica en que la seguridad de la cadena de suministro de software exige decisiones deterministas y auditables que un modelo generalista no puede garantizar.
+Su relevancia actual reside en la creciente exposición a ataques en la cadena de suministro de software y en la necesidad de automatizar políticas de compuerta en pipelines CI/CD sin introducir alucinaciones. Con un tamaño reducido (0,5B), un contexto declarado de 2048 a 4096 tokens y licencia Apache 2.0, está pensado para despliegues ligeros dentro de herramientas de análisis de composición de software (SCA).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (causal LM) con ajuste fino parametro-eficiente (LoRA/PEFT) sobre proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) |
-| Parametros totales | ~0,49 mil millones (modelo base) + ~4,2 millones (adaptador LoRA) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer causal (Qwen2.5-0.5B-Instruct) con adaptador LoRA/PEFT |
+| Parametros totales | ~0,49 mil millones (base) + ~4,2 millones (adaptador LoRA) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 a 4096 tokens |
 | Tipos de cuantizacion | bfloat16, int8, int4 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 (base y adaptador) |
-| Formato de pesos | safetensors (adaptador LoRA compatible con transformers/PEFT) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); adaptador LoRA/PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only heredado de Qwen2.5-0.5B-Instruct, sobre el que se aplica un adaptador LoRA de rango r = 16, alpha = 32 y dropout 0,05 en las cuatro proyecciones de atencion. La perdida es entropia cruzada de LM causal con enmascaramiento de los tokens de instruccion, optimizada con AdamW y un schedule de learning rate coseno con pico de 2,0 x 10^-4. La model card indica que la configuracion es extensible a variantes de 1,5B y 3B sobre la misma receta.
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer causal decoder-only, y se ajusta mediante Parameter-Efficient Fine-Tuning con LoRA sobre las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`). Los hiperparámetros declarados son rango r = 16, alpha = 32 y dropout de 0,05. La model card indica que la configuración es extensible a variantes de 1,5B y 3B del mismo modelo base.
 
-Los datos de entrenamiento combinan fuentes deterministas y generadas: la base de datos OSV (avisos normalizados de npm, PyPI, Go, Maven, Cargo y NuGet, CC-BY 4.0), la GitHub Advisory Database (metricas CVSS normalizadas, versiones afectadas y rangos parcheados, CC-BY 4.0), la lista de licencias SPDX (CC0-1.0) y un generador de escenarios determinista que produce arboles de dependencias multinivel, permutaciones de versiones, candidatos de typosquatting e inyecciones de prompt adversarias. Se declara cero fuga de datos entre entrenamiento y evaluacion mediante hashing de huellas (0,0% de solapamiento).
+Los datos de entrenamiento combinan fuentes abiertas y generación sintética: la base de vulnerabilidades OSV normalizada para npm, PyPI, Go, Maven, Cargo y NuGet (CC-BY 4.0); la GitHub Advisory Database con métricas CVSS, versiones afectadas y rangos parcheados (CC-BY 4.0); la lista de licencias SPDX (CC0-1.0); y un generador determinista de escenarios que produce árboles de dependencias multinivel, permutaciones de versiones, candidatos de typosquatting e inyecciones de prompt adversariales. El autor declara una separación de fugas del 0,0 % entre entrenamiento y evaluación mediante hashing de huellas.
 
-La innovacion principal no es arquitectonica sino de diseno de comportamiento: el modelo opera bajo axiomas de seguridad defensiva y una frontera explicita de metadatos no confiables, de modo que descripciones de paquetes, READMEs y textos de scripts quedan aislados para defenderse de la inyeccion de prompts. El ajuste se centra en producir salidas fuertemente tipadas y fundamentadas en hechos de escaneo, en lugar de conocimiento parametrico de vulnerabilidades.
+La innovación destacable no es arquitectónica sino de diseño de comportamiento: el modelo se entrena con axiomas de seguridad defensiva explícitos (desconocido no equivale a seguro, sospechoso no equivale a malicioso, popular no equivale a seguro) y con un límite estricto de metadatos no confiables, aislando descripciones de paquetes, READMEs y scripts para resistir inyección de prompt.
 
 ## Capacidades
 
-- Decisiones de puerta en CI/CD y agentes: emite veredictos tipados `ALLOW`, `WARN`, `BLOCK` y `REVIEW` con puntuacion de confianza derivada de la completitud de la evidencia.
-- Explicacion y triaje de vulnerabilidades: traduce avisos CVE/GHSA a explicaciones accionables para desarrolladores sin fabricar contexto ausente.
-- Razonamiento de actualizacion y compatibilidad SemVer: evalua riesgo de cambios disruptivos entre saltos de version y recomienda versiones objetivo parcheadas.
-- Auditoria de cadena de suministro y scripts: detecta anomalias en scripts de ciclo de vida (`postinstall`), paquetes de edad reciente y senales de typosquatting.
-- Cumplimiento de licencias: verifica licencias de paquetes frente a politicas de cumplimiento del proyecto y restricciones de copyleft reciproco.
-- Razonamiento multi-paso sobre arboles de dependencias: el caso de uso de triaje implica cadenas de decision encadenadas sobre evidencia estructurada.
-- Frontera defensiva frente a inyeccion de prompts en metadatos de paquetes.
-- No soporta tool calling ni function calling segun la informacion disponible.
-- No soporta vision, audio ni otras modalidades; es exclusivamente texto.
-- No debe usarse como chatbot de proposito general ni como motor de consulta ad hoc de CVE.
+- Generación de decisiones de compuerta tipadas (`ALLOW`, `WARN`, `BLOCK`, `REVIEW`) con puntuaciones de confianza basadas en la completitud de la evidencia.
+- Explicación y triaje de vulnerabilidades: traducción de avisos CVE/GHSA a explicaciones accionables sin fabricar contexto ausente.
+- Razonamiento sobre compatibilidad SemVer y riesgo de cambios disruptivos entre saltos de versión.
+- Auditoría de cadena de suministro: detección de anomalías en scripts de ciclo de vida (`postinstall`), paquetes recién publicados y señales de typosquatting.
+- Cumplimiento de licencias: verificación de licencias de paquetes frente a políticas del proyecto y restricciones de copyleft recíproco.
+- Distinción entre scripts de compilación estándar y patrones de exfiltración peligrosos.
+- Resistencia a inyección de prompt mediante aislamiento de metadatos no confiables.
+- No soporta tool calling general, agentes autónomos ni razonamiento multilingüe; el idioma de trabajo es únicamente inglés.
 
 ## Casos de uso
 
-- Veredicto automatizado en pipelines de CI/CD: el modelo recibe el JSON de hallazgos de un escaner determinista y devuelve una decision tipada (`ALLOW`/`WARN`/`BLOCK`/`REVIEW`); es adecuado porque su salida es estructurada y su axioma «desconocido no es seguro» convierte feeds no consultados en `REVIEW` en lugar de aprobaciones silenciosas.
-- Triaje de avisos de seguridad para equipos de desarrollo: a partir de un aviso de OSV o GitHub Advisory, genera una explicacion en lenguaje natural de la exposicion real y del rango de versiones afectadas, sin inventar identificadores ni contexto que no este en la evidencia.
-- Revision de actualizaciones de dependencias en pull requests: dado un salto de version mayor, razona sobre el riesgo de ruptura y propone la version parcheada objetivo, integrándose como comentario automatico en la revision.
-- Auditoria de scripts de ciclo de vida en el registro npm: distingue scripts de compilacion estandar (`node-gyp rebuild`) de patrones de exfiltracion (`curl | sh`), generando alertas de cuarentena en lugar de acusaciones de malware.
-- Deteccion de typosquatting y paquetes sospechosos: ante candidatos generados por similitud de nombre y edad de paquete muy baja, clasifica el caso como revision cuarentenaria con la evidencia disponible.
-- Cumplimiento de licencias en proyectos comerciales: contrasta la licencia declarada de cada dependencia con la politica del proyecto y senala conflictos de copyleft reciproco antes de la fusion de una rama.
-- Filtro de admision en agentes autonomos de gestion de dependencias: actua como capa de decision previa a cualquier instalacion, bloqueando la ejecucion no supervisada cuando la evidencia es incompleta.
-- Enriquecimiento de informes de composicion de software (SBOM): convierte listados planos de dependencias en informes priorizados por severidad y accion recomendada.
+- Compuertas automáticas en CI/CD: el modelo recibe el informe estructurado de un escáner SCA y emite un veredicto tipado con confianza, permitiendo bloquear fusiones o despliegues de forma determinista y auditable dentro del pipeline.
+- Triaje de vulnerabilidades en tickets: convierte un aviso CVE/GHSA crudo en una explicación para el desarrollador, indicando versiones afectadas y parcheadas, sin inventar datos cuando el feed no está disponible.
+- Planificación de actualizaciones de dependencias: evalúa el riesgo de ruptura de un salto de versión mayor y recomienda la versión objetivo parcheada, útil en herramientas de renovación automatizada.
+- Auditoría de scripts de instalación: analiza el contenido de `postinstall` y otros scripts de ciclo de vida para distinguir compilaciones legítimas de intentos de exfiltración, con revisión en cuarentena ante señales sospechosas.
+- Revisión de cumplimiento de licencias: contrasta la licencia declarada de cada paquete con la política del proyecto y señala conflictos de copyleft recíproco antes de la incorporación.
+- Detección de typosquatting en revisiones de dependencias: con señales de antigüedad del paquete, popularidad y similitud de nombres, marca candidatos para revisión humana sin acusar de malicia.
+- Asistente interno de seguridad para equipos de plataforma: responde consultas acotadas sobre hallazgos de dependencias cuando se le proporcionan los hechos del escáner, manteniendo el límite de metadatos no confiables.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion sobre un conjunto retenido de 100 escenarios (`datasets/eval.json`). La tabla mostrada en la informacion disponible aparece truncada, por lo que solo se reproducen las filas completas:
-
-| Metrica de evaluacion | Valor medido | Significado declarado |
-|---|---|---|
-| Decision Accuracy | 98,0% | Triaje correcto en escenarios seguros, vulnerables, obsoletos y de caso limite |
-| Risk Level Accuracy | 100,0% | Alineacion exacta con los niveles de severidad de referencia |
-| Security Precision | 100,0% | Cero falsas alarmas en dependencias verificadas como seguras |
-| Security Recall | 100,0% | Cero vulnerabilidades omitidas en dependencias afectadas |
-| False Negative Rate (FNR) | 0,00% | Garantia de seguridad declarada: ningun paquete peligroso permitido |
-| Metricas adicionales | no disponibles | La tabla original continuaba mas alla del punto de corte de la informacion recuperada |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar independientes (MMLU, HumanEval, GSM8K ni equivalentes), ni evaluaciones por terceros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en bfloat16 (0,49B parametros mas overhead de activaciones y KV cache), cerca de 0,5 GB en int8 y en torno a 0,3-0,4 GB en int4, para contextos de 2048-4096 tokens.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen amplio. No se requiere A100 ni H100 para inferencia.
-- Cabe sin problema en GPU de consumo: RTX 4090, RTX 3090, RTX 3060, GTX 1660 (6 GB) e incluso iGPU con memoria compartida suficiente. Tambien es viable en CPU y en dispositivos de borde.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador LoRA, vLLM, TGI, llama.cpp y Ollama previa conversion del adaptador al formato GGUF correspondiente. La model card declara `inference: false` en el frontmatter, por lo que la inferencia gestionada en Hugging Face no esta habilitada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dado el tamano (0,5B) y una ventana de 2048-4096 tokens, cabe esperar latencias de decenas de milisegundos por respuesta en GPU de consumo, pero no hay cifras publicadas que lo confirmen.
-- El tamano del repositorio figura como 0,0 GB, lo que sugiere que los pesos pueden no estar materializados en el repositorio en el momento de la consulta; conviene verificarlo antes de planificar un despliegue.
+- VRAM estimada para inferencia: en bfloat16, en torno a 1 GB para los pesos del modelo base más el adaptador; en int8, aproximadamente 0,5-0,6 GB; en int4, por debajo de 0,5 GB (estimaciones a partir del recuento de parámetros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para bfloat16; tarjetas de consumo como RTX 3060, RTX 4060 o superiores son suficientes. Para lotes grandes, A100 o H100 aportan margen, aunque el tamaño del modelo no las requiere.
+- Cabe holgadamente en GPU de consumo; incluso en CPU la inferencia es viable por el tamaño reducido.
+- Opciones de despliegue: transformers con PEFT para cargar el adaptador LoRA; vLLM, TGI o llama.cpp/Ollama tras fusionar y convertir los pesos. La model card marca `inference: false` en el Hub, por lo que conviene verificar la carga del adaptador.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deplyze-Mini | ~0,49B + 4,2M (LoRA) | 2048-4096 tokens | Especializado en dependencias y cadena de suministro | Apache 2.0 | Hugging Face, 0 descargas y 0 likes en la fecha de consulta |
-| Qwen2.5-0.5B-Instruct (modelo base) | ~0,49B | No disponible en la informacion proporcionada | Asistente generalista y multilingue | Apache 2.0 | Ampliamente disponible |
-| Deplyze-Mini 1.5B (variante declarada) | ~1,5B + adaptador | 2048-4096 tokens segun receta | Especializado en dependencias y cadena de suministro | Apache 2.0 | Declarada como configurable; no confirmada como publicacion independiente |
-| Deplyze-Mini 3B (variante declarada) | ~3B + adaptador | 2048-4096 tokens segun receta | Especializado en dependencias y cadena de suministro | Apache 2.0 | Declarada como configurable; no confirmada como publicacion independiente |
+| Deplyze-Mini | ~0,49B + 4,2M LoRA | 2048-4096 | Dependencias y cadena de suministro | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct | ~0,49B | 32K (según modelo base) | Propósito general | Apache 2.0 | Hugging Face |
+| Qwen2.5-1.5B-Instruct | ~1,5B | 32K (según modelo base) | Propósito general | Apache 2.0 | Hugging Face |
 
-No se han identificado en la informacion disponible otros modelos especializados en razonamiento de dependencias y cadena de suministro con los que establecer una comparacion directa.
+La comparación directa con alternativas especializadas en seguridad de dependencias no está disponible en la información proporcionada. Frente a su modelo base, Deplyze-Mini sacrifica generalidad y contexto (reduce la ventana a 2048-4096 tokens) a cambio de comportamiento disciplinado en el dominio y resistencia a inyección de prompt.
 
 ## Limitaciones y advertencias
 
-- El modelo no debe emplearse como chatbot de proposito general: la model card excluye explicitamente conocimiento general, trivia y preguntas de programacion no relacionadas con dependencias.
-- Dependencia obligatoria de hechos de escaneo deterministas: sin la salida de un escaner (Deplyze, OSV, lockfiles), el modelo carece de base factual y su axioma «desconocido no es seguro» lo lleva a `REVIEW` en lugar de a una respuesta util.
-- Riesgo de alucinacion en identificadores CVE/GHSA si se le pide actuar como motor de consulta de vulnerabilidades; ese uso esta prohibido por el autor.
-- No puede declarar un paquete «100% seguro»: la ausencia de evidencia nunca se trata como evidencia de ausencia, lo que limita su utilidad como certificador.
-- Prohibido el uso para ejecutar scripts de paquetes no confiables o instalar paquetes de forma autonoma sin supervision humana o de politicas.
-- Cobertura linguistica limitada al ingles; no se declara soporte de castellano ni de otros idiomas.
-- Ventana de contexto corta (2048-4096 tokens), lo que restringe el tamano de los arboles de dependencias o informes que puede procesar en una sola pasada.
-- Las cifras de evaluacion provienen del propio autor sobre un conjunto retenido de 100 escenarios generados proceduralmente; no hay validacion independiente y el conjunto puede compartir sesgos de distribucion con el generador de escenarios.
-- La tabla de benchmarks de la model card esta truncada en la informacion disponible, por lo que podria haber metricas adicionales no verificadas.
-- La model card incluye una declaracion de cero fuga de datos (0,0% de solapamiento entrenamiento/evaluacion) basada en hashing de huellas, no verificable de forma externa.
-- El repositorio muestra 0 descargas, 0 likes y un tamano de 0,0 GB, lo que indica un modelo recien publicado y posiblemente sin pesos subidos; la ausencia de adopcion implica ausencia de validacion por la comunidad.
-- El frontmatter declara `inference: false`, por lo que no hay endpoint de inferencia gestionado disponible en Hugging Face.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion, con las obligaciones habituales de atribucion y conservacion de avisos.
+- El modelo solo trabaja en inglés; no se declara soporte multilingüe.
+- Ventana de contexto reducida (2048-4096 tokens) frente a los 32K del modelo base, lo que limita el tamaño de los informes de escáner que puede procesar de una vez.
+- Riesgo de alucinación en identificadores de vulnerabilidad si no se le proporcionan hechos deterministas del escáner; la model card prohíbe explícitamente su uso como motor de consulta CVE.
+- No debe declarar un paquete como "100 % seguro"; la ausencia de evidencia se clasifica como `UNKNOWN` y deriva en `REVIEW`.
+- Prohibido su uso para ejecución autónoma no supervisada de scripts o instalación de paquetes sin supervisión humana o de políticas.
+- No es un chatbot de propósito general: las preguntas de conocimiento general o de código ajenas al dominio quedan fuera de alcance.
+- Sesgos: no se documentan sesgos específicos en la información disponible; el entrenamiento con datos de OSV y GitHub Advisory puede heredar sesgos de cobertura hacia ecosistemas con más avisos publicados.
+- Licencia Apache 2.0, permisiva para uso comercial, modificación y redistribución; conviene verificar las licencias de los datasets subyacentes (CC-BY 4.0 y CC0-1.0) en caso de redistribución de datos derivados.
+- El repositorio figura con tamaño 0.0 GB y `inference: false`, lo que puede indicar que los pesos no están cargados o requieren pasos adicionales; verificar antes de integrar en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mosetireagan/deplyze-mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/mosetireagan/deplyze-mini-dataset
+- Dataset: https://huggingface.co/datasets/mosetireagan/deplyze-mini-dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Deplyze (herramienta de escaneo referenciada): https://deplyze.dev
-- Open Source Vulnerabilities (OSV): https://osv.dev
-- GitHub Advisory Database: https://github.com/advisories
-- SPDX License List: https://spdx.org/licenses/
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a articulos en aleman sobre el historial de fiabilidad de Windows, sin relacion con Deplyze-Mini.
+- Autor: https://huggingface.co/mosetireagan
+- Organización: https://huggingface.co/deployxa
+- Deplyze (herramienta): https://deplyze.dev
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

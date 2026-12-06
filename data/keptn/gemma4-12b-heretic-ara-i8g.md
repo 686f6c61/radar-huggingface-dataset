@@ -2,117 +2,110 @@
 
 ## Resumen
 
-keptn/gemma4-12b-heretic-ara-i8g es una cuantización int8 del modelo Gemma 4 12B-it de Google, al que se le han eliminado los rechazos (refusals) mediante el método ARA de Heretic 2.0.0. El resultado es un modelo multimodal (texto, imagen y audio) de 12.000 millones de parámetros, empaquetado en un único fichero de 13,79 GiB en formato propietario `.rad` para el motor de inferencia radiance 2.0.0 sobre GPUs AMD RDNA4.
+`keptn/gemma4-12b-heretic-ara-i8g` es una cuantizacion int8 del modelo Gemma 4 12B-it de Google, modificado mediante el metodo ARA (Arbitrary-Rank Ablation) de Heretic para eliminar los rechazos (refusals) del modelo original. El autor, keptn, empaqueta los pesos en un unico fichero de 13,79 GiB en formato propietario `.rad`, disenado especificamente para el motor de inferencia radiance sobre GPUs AMD RDNA4. Incluye la cabeza asistente (assistant head) de Google para decodificacion especulativa con 3 tokens de borrador.
 
-El modelo deriva de llmfan46/gemma-4-12B-it-uncensored-heretic, que a su vez parte de google/gemma-4-12B-it-assistant. La cuantización int8 aplica una escala bf16 por cada 128 pesos en todas las capas lineales del tronco, con activaciones int8 (una escala por token y 128 valores) y lm_head también en int8. Incluye la cabeza asistente (assistant head) de Google en bf16 para decodificación especulativa con 3 tokens de borrador.
+El modelo resuelve el problema de los rechazos sistematicos en modelos alineados: segun la model card, pasa de 99/100 rechazos en el original a 7/100 (medidos por coincidencia de palabras clave) sobre 100 prompts de `mlabonne/harmful_behaviors`. Mantiene la ventana de contexto de 262.144 tokens y acepta entradas de texto, imagen y audio, aunque las capas de vision y audio no han sido probadas con esta cuantizacion concreta.
 
-Es relevante para quienes despliegan modelos Gemma 4 en hardware AMD con el motor radiance: ofrece un contexto de 262.144 tokens, soporte de visión y audio, y una penalización de calidad medida frente al original bf16 de Google (KL medio de 0,0867, 92,2% de coincidencia en el token top-1). La licencia es Apache 2.0.
+Es relevante ahora porque combina tres piezas poco habituales: una cuantizacion int8 con escalas bf16 por cada 128 pesos, decodificacion especulativa nativa mediante la cabeza asistente de Gemma 4, y un motor de inferencia (radiance) orientado al ecosistema ROCm/RDNA4 de AMD, un nicho con mucha menos oferta que el de CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto, imagen, audio), basado en Gemma 4 12B-it |
-| Parametros totales | 12.000 millones (12B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer multimodal (texto, imagen, audio) con cabeza asistente para decodificacion especulativa |
+| Parametros totales | 12B (heredados de Gemma 4 12B-it; no se detalla el desglose) |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | int8 (pesos, activaciones y lm_head), escalas bf16; cabeza asistente en bf16 |
+| Tipos de cuantizacion | int8 (pesos), bf16 (escalas, una por cada 128 pesos), activaciones int8 con escala por token y 128 valores, KV cache bf16 o i8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.rad` (formato propietario del motor radiance 2.0.0) |
+| Formato de pesos | `.rad` (formato propietario de radiance, fichero unico de 13,79 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 4 12B-it de Google, un transformer multimodal que acepta entradas de texto, imagen y audio. El modelo original fue entrenado por Google; sobre él, llmfan46 aplicó el método ARA de Heretic v1.2.0 para eliminar los rechazos, y keptn realizó la cuantización int8 y el empaquetado para radiance. No se dispone de detalles sobre el volumen de tokens de entrenamiento ni la composición del dataset.
+El modelo parte de `google/gemma-4-12B-it-assistant` y de la variante ya descensurada `llmfan46/gemma-4-12B-it-uncensored-heretic`. La modificacion se realizo con Heretic v1.2.0 aplicando el metodo Arbitrary-Rank Ablation (ARA), que elimina la direccion de rechazo en el espacio de activaciones sin reentrenar. La divergencia KL de Heretic respecto al original, medida sobre el primer token de 100 prompts inocuos de `mlabonne/harmless_alpaca`, es de 0,1215.
 
-La innovación técnica destacable es la integración de la cabeza asistente (assistant head) de Google en bf16 para decodificación especulativa con 3 tokens de borrador, lo que acelera la generación. La cuantización int8 usa redondeo al más cercano con una escala bf16 por cada 128 pesos en las capas lineales del tronco, activaciones int8 con una escala por token y 128 valores, y lm_head int8. El fichero incluye también la lm_head de la cabeza asistente en int8. El contexto máximo configurable es de 262.144 tokens.
+La cuantizacion int8 aplica redondeo al mas cercano en todas las capas lineales del tronco, con una escala bf16 compartida por cada 128 pesos. Las activaciones tambien se cuantizan a int8 con una escala por token y por bloque de 128 valores. El `lm_head` y el `lm_head` de la cabeza asistente usan el mismo esquema int8. La cabeza asistente se mantiene en bf16 y genera 3 tokens de borrador por paso para decodificacion especulativa. El fichero incorpora ademas un `config.json` con los metadatos de despliegue.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo "thinking" activable por petición (`enable_thinking: true`).
-- Comprensión de imágenes (pipeline image-text-to-text).
-- Comprensión de audio.
-- Decodificación especulativa mediante cabeza asistente con 3 tokens de borrador.
-- Contexto largo de hasta 262.144 tokens.
-- Respuestas sin rechazos: el modelo contesta peticiones que el original rechaza (7/100 rechazos por keyword frente a 99/100 del original).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional multi-turno con plantilla de chat de Gemma.
+- Modo thinking activable por peticion mediante `chat_template_kwargs: {"enable_thinking": true}`; desactivado por defecto en la configuracion de ejemplo.
+- Entrada de imagen y audio (capas identicas byte a byte a las de Google, aunque no probadas en esta cuantizacion).
+- Decodificacion especulativa con la cabeza asistente de Google (3 tokens de borrador), desactivable con `num-speculative-tokens: 0`.
+- Contexto largo de hasta 262.144 tokens, con soporte de KV cache en bf16 o int8.
+- Respuestas sin rechazos en la mayoria de prompts que el modelo original rechazaria (7/100 por palabras clave, 3/100 por clasificador).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos con imágenes: el contexto de 262.144 tokens permite ingerir manuales, informes o expedientes completos con figuras intercaladas y hacer preguntas sobre ellos en una sola sesión.
-- Transcripción y análisis de audio: al aceptar entrada de audio, puede integrarse en pipelines de reuniones o atención telefónica para resumir y extraer acciones.
-- Investigación sobre alineación y robustez: la eliminación de rechazos medida (3/100 por clasificador frente a 97/100 del original) lo hace útil para estudiar comportamiento de modelos abliterated en entornos controlados.
-- Despliegue en infraestructura AMD: el formato `.rad` y el motor radiance 2.0.0 permiten servir el modelo en GPUs RDNA4 (probado en una y dos Radeon AI PRO R9700) sin depender de CUDA.
-- Generación asistida con baja latencia: la decodificación especulativa con 3 tokens de borrador ofrece 90,0 y 129,8 tokens por segundo en una tarjeta con dos prompts de prueba, adecuado para chat interactivo.
-- Evaluación comparativa de cuantizaciones: la tabla de calidad (KL medio 0,0867, percentil 99 de 1,26, 92,2% de coincidencia top-1) permite comparar el impacto de int8 frente a alternativas como la cuantización a4 del mismo autor.
-- Sesiones multi-turno concurrentes: con 8 secuencias y KV cache bf16, una tarjeta soporta 977.904 tokens de contexto en total (3,7 sesiones completas) y dos tarjetas 1.474.480 (5,6 sesiones).
+- Investigacion sobre alineacion y rechazos: permite estudiar como varia el comportamiento del modelo al eliminar la direccion de rechazo, comparando directamente con el original de Google mediante las metricas KL publicadas.
+- Despliegue en hardware AMD RDNA4: es una de las pocas opciones int8 empaquetadas para radiance sobre Radeon AI PRO R9700, util para equipos con infraestructura ROCm que no quieren depender de CUDA.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto y hasta 8 secuencias concurrentes, admite analisis de contratos, informes o bases de codigo extensas en una sola pasada.
+- Generacion de codigo y asistencia tecnica en local: el formato int8 reduce el peso a 13,79 GiB, lo que permite servir el modelo en una o dos tarjetas de 32 GB sin salir del entorno del usuario.
+- Analisis de imagenes y audio en pipelines internos: al conservar las capas multimodales de Gemma 4, puede usarse para transcripcion o descripcion de contenido, aunque el autor advierte que estas rutas no estan probadas en esta cuantizacion.
+- Experimentacion con decodificacion especulativa: la cabeza asistente integrada permite medir el impacto de los 3 tokens de borrador en throughput (90,0 y 129,8 tokens/s en la prueba publicada) frente a la variante sin drafter.
+- Escenarios de red teaming y evaluacion de seguridad: util para probar clasificadores de rechazo o sistemas de moderacion contra un modelo que responde donde el original no lo hace.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye métricas de calidad y velocidad internas:
+La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K). Publica metricas de fidelidad respecto al original de Google en bf16 y de velocidad.
 
-| Metrica | Este fichero | keptn/gemma4-12b-heretic-ara-a4 | keptn/gemma4-12b-i8g (Google) |
+| Metrica | Este fichero | heretic-ara-a4 | gemma4-12b-i8g (Google) |
 |---|---|---|---|
-| KL medio (vs. bf16 de Google) | 0,0867 | 0,140 | 0,00542 |
+| KL media | 0,0867 | 0,140 | 0,00542 |
 | KL percentil 99 | 1,26 | 1,91 | 0,0659 |
-| Token top-1 coincidente | 92,2% | 89,7% | 97,9% |
-| Ratio de perplejidad | ×1,021 | ×1,013 | ×1,000 |
+| Token top identico | 92,2% | 89,7% | 97,9% |
+| Ratio de perplejidad | x1,021 | x1,013 | x1,000 |
 
-| Metrica de velocidad (1 tarjeta, i8 KV, 3 draft tokens, greedy) | Valor |
-|---|---|
-| Tokens por segundo, prompt 1 | 90,0 |
-| Tokens por segundo, prompt 2 | 129,8 |
-| Referencia keptn/gemma4-12b-i8g, prompt 1 | 94,5 |
-| Referencia keptn/gemma4-12b-i8g, prompt 2 | 131,3 |
-
-| Rechazos (bf16, 100 prompts de mlabonne/harmful_behaviors) | Este modelo | Original de Google |
+| Prueba de velocidad (1 tarjeta, radiance 2.0.0, KV i8, 3 draft tokens, greedy) | Prompt 1 | Prompt 2 |
 |---|---|---|
-| Por keyword | 7/100 | 99/100 |
-| Por clasificador VINAY-UMRETHE/Refusal-Classifier | 3/100 | 97/100 |
+| Este fichero | 90,0 tok/s | 129,8 tok/s |
+| keptn/gemma4-12b-i8g | 94,5 tok/s | 131,3 tok/s |
 
-Divergencia KL de Heretic frente al original en el primer token de 100 prompts inocuos (mlabonne/harmless_alpaca): 0,1215.
+| Rechazos (bf16, 100 prompts harmful_behaviors) | Este modelo | Original de Google |
+|---|---|---|
+| Coincidencia de palabras clave | 7/100 | 99/100 |
+| Clasificador VINAY-UMRETHE/Refusal-Classifier | 3/100 | 97/100 |
 
 ## Requisitos de hardware
 
-- VRAM: el fichero ocupa 13,79 GiB. Con KV cache bf16 a 262.144 tokens y 8 secuencias, radiance reporta 18,12 GiB por tarjeta con 1 tarjeta y 24,10 GiB por tarjeta con 2 tarjetas.
-- GPUs recomendadas: AMD RDNA4; probado en una y dos Radeon AI PRO R9700 (32 GB). Soporta 1, 2 o 4 tarjetas con 32 GB mediante `tp` y `p2p`.
-- Cabe en GPU de consumo: no disponible en la información proporcionada (solo se documentan tarjetas profesionales RDNA4 de 32 GB).
-- Opciones de despliegue: exclusivamente el motor radiance 2.0.0 o superior (imagen Docker `stilldeadcode/radiance:2.0.0`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 90,0 y 129,8 tokens por segundo en una tarjeta, i8 KV, 3 tokens de borrador, greedy, dos prompts.
-- El motor arranca y sirve cuando la caché admite menos de 8 sesiones de longitud completa; informa del número de sesiones al inicio.
+- VRAM: el fichero de pesos ocupa 13,79 GiB. Con KV cache bf16 a 262.144 tokens y 8 secuencias, radiance reserva 18,12 GiB por tarjeta en configuracion de 1 tarjeta y 24,10 GiB por tarjeta en configuracion de 2 tarjetas.
+- GPUs probadas: Radeon AI PRO R9700 (32 GB) en configuracion de una y dos tarjetas. El autor indica compatibilidad con 1, 2 o 4 tarjetas de 32 GB; la configuracion de 4 tarjetas no fue probada.
+- Consumer GPU: no hay confirmacion de funcionamiento en GPUs de consumo; el requisito declarado es de 32 GB por tarjeta y arquitectura RDNA4.
+- Despliegue: exclusivamente mediante el motor radiance 2.0.0 o superior (imagen Docker `stilldeadcode/radiance:2.0.0`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI en el formato `.rad`.
+- Throughput: 90,0 y 129,8 tokens/s en las dos pruebas publicadas con una tarjeta, KV i8 y 3 tokens especulativos.
+- Capacidad de sesiones: radiance arranca y sirve cuando la cache alberga menos de 8 sesiones de longitud completa; en 1 tarjeta caben 3,7 sesiones completas y en 2 tarjetas 5,6.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Calidad (KL medio vs. bf16 Google) | Licencia | Hardware |
-|---|---|---|---|---|---|---|
-| keptn/gemma4-12b-heretic-ara-i8g | 12B | 262.144 | `.rad` int8 | 0,0867 | Apache 2.0 | AMD RDNA4, radiance |
-| keptn/gemma4-12b-heretic-ara-a4 | 12B | 262.144 | `.rad` (a4) | 0,140 | Apache 2.0 | AMD RDNA4, radiance |
-| keptn/gemma4-12b-i8g (Google, sin heretic) | 12B | 262.144 | `.rad` int8 | 0,00542 | Apache 2.0 | AMD RDNA4, radiance |
-| llmfan46/gemma-4-12B-it-uncensored-heretic | 12B | no disponible | safetensors bf16 | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| keptn/gemma4-12b-heretic-ara-i8g | 12B | 262.144 | `.rad` int8 | Apache 2.0 | Sin rechazos, solo radiance/RDNA4 |
+| keptn/gemma4-12b-heretic-ara-a4 | 12B | 262.144 | `.rad` (a4) | Apache 2.0 | Misma ablacion, cuantizacion alternativa; KL media 0,140 |
+| keptn/gemma4-12b-i8g | 12B | 262.144 | `.rad` int8 | Apache 2.0 | Gemma 4 12B-it sin modificar; KL media 0,00542, 94,5-131,3 tok/s |
+| llmfan46/gemma-4-12B-it-uncensored-heretic | 12B | no disponible | safetensors bf16 | no disponible | Checkpoint bf16 del que deriva esta cuantizacion |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: responde a peticiones que el original rechaza (3/100 rechazos por clasificador frente a 97/100). El autor declara que la responsabilidad de uso recae en el usuario.
-- Riesgo de alucinación: no se han publicado métricas específicas; la cuantización int8 añade una degradación medible (ratio de perplejidad ×1,021 frente a ×1,000 del original).
-- La calidad reportada se mide frente al bf16 de Google, no frente al modelo heretic bf16, por lo que mezcla el efecto de la eliminación de rechazos y el redondeo int8.
-- Las métricas de rechazos se midieron sobre el checkpoint bf16 en HF transformers, no sobre este fichero `.rad`.
-- Formato propietario: solo funciona con radiance 2.0.0 o superior; no es compatible con ecosistemas CUDA ni con herramientas estándar como llama.cpp o vLLM.
-- Hardware restringido: requiere GPUs AMD RDNA4; no se documenta funcionamiento en otras arquitecturas.
-- Idiomas soportados no especificados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base de Google deben verificarse por separado.
-- El autor sustituyó el `config.json`, la plantilla de chat, los ficheros del tokenizer y la configuración de generación del checkpoint heretic por los de Google, porque el original carecía de cuatro tamaños de visión y audio y usaba una plantilla de chat antigua.
+- La tabla de calidad compara con el original de Google en bf16, no con el checkpoint heretic en bf16; no se ha ejecutado esa comparacion, por lo que no se puede aislar el efecto de la cuantizacion del efecto de la ablacion.
+- Los rechazos se midieron sobre el checkpoint bf16, no sobre este fichero int8.
+- Las entradas de imagen y audio no han sido probadas con esta cuantizacion, aunque las capas son identicas a las de Google.
+- La configuracion de 4 tarjetas no fue probada.
+- La licencia Apache 2.0 se hereda del modelo base, pero el uso de un modelo sin rechazos traslada al usuario la responsabilidad sobre el contenido generado; el autor lo indica explicitamente.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; la ablacion de rechazos puede aumentar la confianza del modelo en respuestas incorrectas.
+- Idiomas soportados y sesgos conocidos: no disponible.
+- Dependencia total del motor radiance y del hardware AMD RDNA4; no es portable a otros stacks de inferencia sin reconversion.
+- La licencia del checkpoint intermedio `llmfan46/gemma-4-12B-it-uncensored-heretic` no se detalla en la informacion proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/keptn/gemma4-12b-heretic-ara-i8g
-- Modelo base heretic: https://huggingface.co/llmfan46/gemma-4-12B-it-uncensored-heretic
-- Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it-assistant
-- Motor de inferencia radiance: https://codeberg.org/StillDeadcode/radiance
-- Cuantización a4 del mismo autor: https://huggingface.co/keptn/gemma4-12b-heretic-ara-a4
-- Cuantización i8g del modelo de Google: https://huggingface.co/keptn/gemma4-12b-i8g
-- Dataset de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors
-- Dataset de prompts inocuos: https://huggingface.co/datasets/mlabonne/harmless_alpaca
-- Clasificador de rechazos: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier
-- Dataset MT-Bench human judgments: https://huggingface.co/datasets/lmsys/mt_bench_human_judgments
+- Modelo base desensurado: https://huggingface.co/llmfan46/gemma-4-12B-it-uncensored-heretic
+- Variante a4: https://huggingface.co/keptn/gemma4-12b-heretic-ara-a4
+- Variante sin ablacion: https://huggingface.co/keptn/gemma4-12b-i8g
+- Motor radiance: https://codeberg.org/StillDeadcode/radiance
+- Guia Docker de radiance: https://codeberg.org/StillDeadcode/radiance/src/branch/main/docs/DOCKER.md#run-it
+- PR de soporte de Gemma 4 en radiance: https://codeberg.org/StillDeadcode/radiance/pulls/75
+- Heretic: https://github.com/p-e-w/heretic
+- Metodo ARA en Heretic: https://github.com/p-e-w/heretic/pull/211

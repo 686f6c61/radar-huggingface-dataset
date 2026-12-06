@@ -2,90 +2,96 @@
 
 ## Resumen
 
-El modelo `vits-hf_community_PravalX_piper-voices_hi_IN-pratham-medium` es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, publicado por el usuario Phoonnx en Hugging Face. Se trata de una extracción de un único modelo del repositorio agregador `Phoonnx/phoonnx-vits`, concretamente de la carpeta `hf_community__PravalX__piper-voices__hi_IN-pratham-medium`, que a su vez proviene de las voces Piper del proyecto comunitario de PravalX para hindi (código de idioma `hi_IN`, variante de voz "pratham", calidad "medium").
+Este repositorio no contiene un modelo de lenguaje, sino un modelo de síntesis de voz (text-to-speech) de arquitectura VITS, empaquetado por Phoonnx para su uso con su librería ONNX de TTS. El modelo original procede del proyecto Piper, concretamente de la voz `hi_IN/pratham/medium` del repositorio `PravalX/piper-voices`, y está orientado a la síntesis de voz en hindi (hi-IN). Phoonnx se limita a reempaquetar los pesos en formato ONNX y a integrarlos en su ecosistema de voces, que incluye el plugin `ovos-tts-plugin-phoonnx` para asistentes OVOS.
 
-El modelo está empaquetado en formato ONNX y está pensado para su uso con la librería `phoonnx`, un runtime de inferencia de TTS del proyecto TigreGotico. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un sintetizador de voz concreto, de tamaño reducido (el repositorio ocupa aproximadamente 0,1 GB), orientado a la generación de audio a partir de texto en hindi.
+La relevancia de este artefacto es práctica: ofrece una voz en hindi lista para desplegar en pipelines de TTS basados en ONNX, con un tamaño de repositorio de aproximadamente 0,1 GB, lo que facilita su ejecución en entornos con recursos limitados. No es un modelo generativo de texto ni un LLM, por lo que no dispone de ventana de contexto, parámetros en el sentido habitual de transformers ni capacidades de razonamiento.
 
-Su relevancia es limitada y muy específica: sirve como pieza de un ecosistema de voces Piper reempaquetadas para `phoonnx`, con licencia MIT declarada. No dispone de descargas ni interacciones registradas, y la model card no aporta información sobre arquitectura interna, datos de entrenamiento ni métricas de calidad.
+La ficha se ha elaborado exclusivamente a partir de la model card y los metadatos del repositorio. Cualquier dato no documentado se marca como no disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech, extremo a extremo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a TTS) |
-| Tipos de cuantización | no disponible (pesos en ONNX) |
-| Idiomas soportados | hindi (`hi_IN`, según el identificador de la carpeta de origen) |
-| Licencia | MIT |
+| Arquitectura | VITS (text-to-speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no LLM) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo indica formato ONNX) |
+| Idiomas soportados | hindi (hi-IN) |
+| Licencia | other (la model card upstream declara "cc") |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | 0,1 GB |
-| Librería de inferencia | phoonnx |
+| Entrada de texto | fonemas espeak, alfabeto IPA |
+| Autor original | PravalX |
+| Empaquetador | Phoonnx |
+| Libreria | phoonnx |
+| Tamano del repositorio | 0,1 GB |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que combina un codificador de texto, un prior variacional, un decodificador basado en normalizing flows y un discriminador adversarial entrenado de forma conjunta, con salida de audio mediante un vocoder integrado. Es la arquitectura estándar de las voces Piper, optimizada para inferencia ligera y despliegue en CPU.
+El modelo sigue la arquitectura VITS, un sistema de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo y un discriminador adversarial durante el entrenamiento. VITS produce audio de forma directa a partir de fonemas, sin necesidad de un vocoder separado en la inferencia. En este repositorio, los pesos se distribuyen en formato ONNX para su ejecución con la librería phoonnx.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el corpus de audio utilizado para la voz "pratham" en hindi, ni sobre si se aplicaron técnicas de fine-tuning o adaptación específicas. La model card únicamente indica que el modelo se ha extraído del repositorio `Phoonnx/phoonnx-vits` conservando las rutas de archivo originales, y que la licencia es la que registra el repositorio de origen (MIT en este caso).
+No se dispone de información sobre el corpus de entrenamiento, el número de horas de audio, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables habitualmente en TTS). La model card indica que la entrada de texto se convierte a fonemas mediante espeak-ng y que la normalización y conversión de texto la realiza la librería scriptconv a través del fonemizador `EspeakPhonemizer`. No se documentan innovaciones técnicas adicionales más allá del empaquetado para phoonnx y su integración con OVOS.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en hindi.
-- Generación de audio de voz de calidad "medium" (según la nomenclatura Piper).
-- Inferencia mediante ONNX, lo que permite ejecución sin dependencias de frameworks de deep learning pesados.
-- Integración con la librería y el runtime `phoonnx`.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No es un modelo multilingüe: está orientado a hindi.
-- No dispone de modo de razonamiento (thinking), visión ni audio de entrada.
+- Síntesis de voz en hindi (hi-IN) a partir de texto escrito.
+- Conversión de texto a fonemas IPA mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`).
+- Generación de audio WAV mediante la API `synthesize_wav` de phoonnx.
+- Integración con el ecosistema OVOS a través del plugin `ovos-tts-plugin-phoonnx`.
+- Ejecución en navegador mediante phoonnx.js (según la documentación del proyecto).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-step (no es un LLM).
+- No dispone de modo thinking, visión ni audio de entrada.
+- Capacidades multilingües: únicamente hindi; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Síntesis de voz para aplicaciones de lectura en hindi: el modelo puede convertir texto hindi en audio para lectores de pantalla, audiolibros o sistemas de accesibilidad, aprovechando su formato ONNX para despliegue ligero.
-- Generación de avisos y notificaciones habladas en hindi: integrable en sistemas de megafonía, asistentes de voz o aplicaciones móviles que necesiten locuciones pregrabadas de forma dinámica.
-- Doblaje automatizado de contenido corto en hindi: útil para vídeos, tutoriales o pódcasts donde se requiera una voz sintética consistente y de bajo coste computacional.
-- Integración en pipelines de TTS con `phoonnx`: al estar empaquetado para ese runtime, encaja en flujos de generación de audio por lotes o en servicios de síntesis bajo demanda.
-- Prototipado de asistentes conversacionales en hindi: como componente de salida de voz en sistemas de atención al cliente o interfaces de voz, dado su reducido tamaño (0,1 GB) y su licencia permisiva.
-- Investigación y evaluación de voces Piper: sirve como referencia para comparar calidad y comportamiento de distintas voces del ecosistema Piper reempaquetadas en `phoonnx`.
+- Asistentes de voz en hindi: el modelo puede integrarse en OVOS configurando el plugin `ovos-tts-plugin-phoonnx` con la voz `piper_community/PravalX/hi-IN_pratham`, lo que permite respuestas habladas en hindi en asistentes domésticos o de escritorio.
+- Lectura de contenido en hindi: conversión de artículos, noticias o documentación a audio mediante la API `synthesize_wav`, adecuada por el tamaño reducido del modelo (0,1 GB) y su formato ONNX.
+- Accesibilidad: generación de audio para personas con discapacidad visual que consuman contenido en hindi, ejecutando el modelo en local sin dependencia de servicios en la nube.
+- Sistemas de anuncios o avisos automatizados: síntesis de mensajes cortos en hindi en aplicaciones de transporte, comercio o atención al público, donde la latencia de un modelo VITS es baja.
+- Integración en aplicaciones web: mediante phoonnx.js, el modelo puede ejecutarse en el navegador para interfaces de lectura en voz alta en hindi, con la demo disponible en tigregotico.pt/demo.
+- Prototipado de pipelines TTS: al estar empaquetado para phoonnx y scriptconv, sirve como base para experimentar con normalización de texto y fonemización en hindi antes de escalar a otras voces o idiomas.
+- Generación de audiolibros o pódcasts en hindi a pequeña escala: el modelo permite sintetizar texto por lotes con la API de Python, aunque la calidad y naturalidad dependerán de la voz original de Piper.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo VITS de aproximadamente 0,1 GB en ONNX, es previsible que pueda ejecutarse en CPU sin GPU dedicada, aunque no se confirma en la documentación.
+- VRAM estimada para inferencia: no disponible en la documentación; por el tamaño del repositorio (0,1 GB) es previsible que quepa en GPUs de gama baja, pero no se confirma.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamaño, cabría esperar que sí, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: runtime `phoonnx` (librería declarada); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada; el formato ONNX y el tamaño reducido sugieren que podría ejecutarse en CPU y en GPUs de consumo, pero no se documenta.
+- Opciones de despliegue: phoonnx (Python), phoonnx.js (navegador), plugin `ovos-tts-plugin-phoonnx` para OVOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamaño | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-hf_community_PravalX_piper-voices_hi_IN-pratham-medium (este) | VITS | Hindi | ONNX | MIT | ~0,1 GB | Hugging Face (Phoonnx) |
-| Otras voces Piper `hi_IN` del repositorio `phoonnx-vits` | VITS | Hindi | ONNX | Según origen | Variable | Hugging Face (Phoonnx) |
-| Voces Piper originales de PravalX | VITS | Hindi | ONNX | Según origen | Variable | Repositorio de origen PravalX |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-hf_community_PravalX_piper-voices_hi_IN-pratham-medium (este) | VITS | hi-IN | ONNX (phoonnx) | other (upstream "cc") | Hugging Face, 91 descargas |
+| Otras voces Piper hi_IN | VITS | hi-IN | ONNX | variable según voz | Repositorio Piper / PravalX |
+| Otras voces empaquetadas por Phoonnx | VITS | varios | ONNX | other | Colección VITS de Phoonnx |
 
-No se dispone de datos de rendimiento ni de parámetros para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo ni del corpus de entrenamiento original.
-- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí existe riesgo de pronunciación incorrecta o artefactos de audio en entradas fuera de dominio.
-- Limitación de idioma: el modelo está orientado a hindi (`hi_IN`); no se garantiza un comportamiento correcto en otros idiomas.
-- La licencia MIT se hereda del repositorio de origen, pero la model card advierte que las licencias siguen a los originales por subcarpeta y que algunas voces del repositorio agregador carecen de licencia declarada; conviene verificar el README de la carpeta antes de un uso comercial.
-- El modelo no tiene descargas ni validación comunitaria registrada, por lo que su calidad no está contrastada públicamente.
-- No se documentan requisitos de hardware, latencia ni métricas de calidad, lo que dificulta su evaluación para producción.
-- Es una extracción de un repositorio agregador; los archivos conservan las rutas originales y no se ofrece un voice id propio en `phoonnx`.
+- Modelo exclusivamente de texto a voz en hindi; no procesa otros idiomas ni tareas de lenguaje natural.
+- La calidad de la síntesis depende de la fonemización con espeak-ng; la model card advierte que el port espyak puede pronunciar mal algunas palabras por diferencias en los fonemas.
+- Requiere instalar espeak-ng en el sistema o el extra `phoonnx[espeak]`; sin ello, el modelo no funciona correctamente.
+- Licencia declarada como "other" en este repositorio y "cc" en la model card upstream; es necesario verificar los términos exactos antes de un uso comercial, ya que no se especifica la variante concreta de Creative Commons.
+- No se documentan sesgos, riesgos de alucinación (no aplica a TTS) ni limitaciones de contexto.
+- El repositorio tiene un número muy bajo de descargas (91) y ningún "like", lo que sugiere poca validación por parte de la comunidad.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en producción sin pruebas previas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_PravalX_piper-voices_hi_IN-pratham-medium
-- Repositorio agregador de origen: https://huggingface.co/Phoonnx/phoonnx-vits
-- Runtime phoonnx: https://github.com/TigreGotico/phoonnx
-- Voces Piper de PravalX (origen de la voz): no disponible como enlace directo en la información proporcionada
-- Proyecto Piper (referencia de la arquitectura de voces): no disponible como enlace en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/Phoonnx/vits-hf_community_PravalX_piper-voices_hi_IN-pratham-medium
+- Modelo upstream: https://huggingface.co/PravalX/piper-voices/tree/main/hi/hi_IN/pratham/medium
+- Colección VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65
+- Librería phoonnx: https://github.com/TigreGotico/phoonnx
+- Librería scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo

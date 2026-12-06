@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Qwen3.8-Flash-CIRU-STRIX-IU4-Hybrid",
+  "renamed_at": "2026-12-06T08:37:21.541Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Supernova-Photon-1-V5 es un componente de resolución de ecuaciones matemáticas y científicas publicado por el desarrollador Supernova11c bajo el paraguas del proyecto Supernova TeraiLLM Photon-1. A pesar de estar etiquetado como `moe` en Hugging Face y de presentarse como "modelo", la propia model card aclara que no es un modelo de lenguaje: no genera texto, no tiene modelos preentrenados y su núcleo aritmético es una implementación exacta en Python. El checkpoint almacena únicamente metadatos y un parámetro entrenable de calibración escalar.
+Supernova TeraiLLM Photon-1 V5 es una herramienta de resolución de ecuaciones matemáticas y científicas publicada por el desarrollador independiente Supernova11c bajo la licencia propietaria "supernova-horizon". A pesar de estar alojada en Hugging Face con la etiqueta `moe`, la propia model card aclara que no se trata de un modelo de lenguaje: no genera texto, no tiene modelos preentrenados y su núcleo aritmético es una implementación en Python. El checkpoint almacenado únicamente contiene metadatos y un parámetro de calibración escalar.
 
-El alcance funcional es muy acotado: resuelve seis ecuaciones físicas clásicas (Einstein, velocidad, densidad, Newton, trabajo y potencia) en 18 direcciones de despeje, con selección automática de ecuación, reconocimiento de variables, conversión de unidades SI y validación de compatibilidad. Su relevancia actual es limitada para el ecosistema de IA open source, ya que se trata más de una utilidad determinista empaquetada como artefacto tipo modelo que de un sistema neuronal.
+El sistema cubre seis ecuaciones físicas (Einstein, velocidad, densidad, Newton, trabajo y potencia) con tres direcciones de resolución cada una, sumando 18 modos de resolución. Incluye selección automática de ecuación, reconocimiento de variables, conversión de unidades SI, validación de compatibilidad de unidades y rechazo de entradas inválidas.
 
-El repositorio tiene un tamaño de 0.0 GB, cero descargas y cero likes en el momento de la consulta, y la licencia es propietaria (`supernova-horizon`), lo que condiciona cualquier uso comercial o redistribución.
+Su relevancia es limitada para el ecosistema de IA open source: el repositorio ocupa 0.0 GB, no contiene pesos de red neuronal y las capacidades descritas son las de una librería determinista de física, no las de un modelo generativo. Resulta útil como utilidad de cálculo con validación de unidades, pero no debe evaluarse como un LLM ni como un modelo MoE en el sentido habitual del término.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Resolutor multi-ecuación (6 ecuaciones, 18 direcciones); núcleo aritmético en Python, no red neuronal |
-| Parametros totales | 1 parámetro entrenable (componente de calibración escalar) |
-| Parametros activos | no disponible (la etiqueta `moe` no se corresponde con una arquitectura Mixture-of-Experts real) |
-| Longitud de contexto | no disponible (no aplica; no hay generación de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch de calibración, no pesos de red) |
+| Arquitectura | Solucionador matemático multi-ecuación (núcleo Python exacto, no red neuronal) |
+| Parametros totales | 1 parámetro entrenable (calibración escalar); sin pesos de red neuronal |
+| Parametros activos | no disponible (la etiqueta MoE no se corresponde con una arquitectura MoE real) |
+| Longitud de contexto | no disponible (no aplica, no procesa texto) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en |
-| Licencia | supernova-horizon (propietaria, `license: other`) |
-| Formato de pesos | PyTorch checkpoint (`photon1_v5.pt`) + `config.json` |
+| Licencia | supernova-horizon (propietaria, ver LICENSE) |
+| Formato de pesos | PyTorch checkpoint (`photon1_v5.pt`) con metadatos y calibración |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un transformer, MoE, SSM ni arquitectura híbrida. Según la model card, Photon-1 V5 utiliza "an exact Python mathematical core": la aritmética la ejecuta una implementación en Python y el checkpoint únicamente guarda metadatos y la calibración escalar. El único parámetro entrenable pertenece al componente de calibración escalar, y no se declaran modelos preentrenados ni datos de entrenamiento en tokens.
+La arquitectura no es un transformer ni un MoE en el sentido convencional. La model card describe un "solucionador matemático multi-ecuación" con 6 ecuaciones y 18 direcciones de resolución, implementado sobre un núcleo Python exacto. El único parámetro entrenable pertenece al componente de calibración escalar; el checkpoint `photon1_v5.pt` almacena metadatos y dicha calibración, mientras que la aritmética la ejecuta la implementación Python del paquete `supernova-photon`.
 
-La etiqueta `moe` presente en los tags de Hugging Face no está respaldada por la documentación del autor, que describe un sistema determinista de resolución de ecuaciones. No se documenta RLHF, DPO, decodificación especulativa ni ninguna innovación de atención. Las cifras de "benchmarks de desarrollo" que reporta el autor (18.000/18.000 en direccionamiento, 11/11 en entradas inválidas, 6/6 en conversión de unidades, 7/7 en pruebas funcionales) son, en palabras del propio autor, benchmarks sintéticos de desarrollo y no una certificación científica independiente.
+No se documenta ningún proceso de entrenamiento con corpus de texto, tokens, RLHF ni DPO. Los benchmarks reportados (18.000/18.000 en dirección y enrutamiento automático, 11/11 en entradas inválidas, 6/6 en conversión de unidades, 7/7 en pruebas funcionales, error relativo medio de 8.57e-16 %) son pruebas sintéticas de desarrollo, tal y como reconoce el propio autor, y no una certificación científica independiente.
 
 ## Capacidades
 
-- Resolución de seis ecuaciones físicas: Einstein (E = mc²), velocidad (v = d/t), densidad (ρ = m/V), Newton (F = ma), trabajo (W = Fd) y potencia (P = W/t).
-- Despeje en 18 direcciones (tres por ecuación).
-- Selección automática de ecuación a partir de los datos de entrada.
-- Reconocimiento de variables.
+- Resolución de seis ecuaciones físicas: E = mc², v = d/t, ρ = m/V, F = ma, W = Fd y P = W/t.
+- Tres direcciones de resolución por ecuación (18 en total), despejando cada variable.
+- Selección automática de la ecuación a partir de la consulta.
+- Reconocimiento de variables en la entrada.
 - Conversión de unidades SI.
 - Validación de compatibilidad de unidades.
 - Rechazo de entradas inválidas.
 - Comprobación de consistencia numérica.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso general ni capacidades multilingües (solo inglés).
+- No soporta generación de texto, tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Cálculo de energía relativista en ejercicios docentes: dada una masa y una velocidad, el modelo despeja E en julios aplicando E = mc² con conversión automática de unidades, útil en material educativo de física.
-- Verificación de cálculos de cinemática: a partir de distancia y tiempo, obtiene velocidad con validación de compatibilidad de unidades, adecuado para corregir automáticamente ejercicios.
-- Cálculo de densidad en laboratorio: con masa y volumen en unidades SI, devuelve ρ y rechaza entradas con unidades incompatibles, útil en scripts de prácticas.
-- Resolución de problemas de dinámica: dada masa y aceleración, calcula fuerza mediante F = ma, apropiado para cuadernos de ejercicios interactivos.
-- Cálculo de trabajo y potencia en problemas de mecánica: encadena W = Fd y P = W/t con conversión de unidades, útil en herramientas de autoaprendizaje.
-- Validación determinista en pipelines de datos científicos: al ser aritmética exacta en Python, puede usarse como comprobador de resultados en flujos donde se requiere reproducibilidad estricta y no tolerancia a alucinaciones.
+- Cálculo de energía relativista en docencia: dado un valor de masa, el sistema devuelve E = mc² con unidades SI validadas, útil para ejercicios de física introductoria.
+- Resolución de problemas de cinemática: a partir de distancia y tiempo, calcula velocidad, o despeja cualquiera de las tres variables según la entrada.
+- Cálculo de densidad de materiales: con masa y volumen en unidades compatibles, obtiene ρ y rechaza combinaciones incoherentes (por ejemplo, gramos con litros sin conversión).
+- Segunda ley de Newton en laboratorio: obtención de fuerza, masa o aceleración con validación de unidades, integrable en scripts de prácticas.
+- Cálculo de trabajo y potencia en ingeniería básica: resuelve W = Fd y P = W/t encadenando resultados con conversión de unidades.
+- Validación de pipelines de cálculo: el rechazo de entradas inválidas y la comprobación de consistencia permiten usarlo como capa de verificación en scripts de simulación sencillos.
+- Automatización de hojas de cálculo físicas: la selección automática de ecuación y el enrutamiento permiten procesar lotes de problemas estandarizados sin intervención manual.
 
 ## Benchmarks y rendimiento
 
-| Benchmark (desarrollo, reportado por el autor) | Resultado |
-|---|---|
-| Direction benchmark | 18.000/18.000 |
-| Automatic routing | 18.000/18.000 |
-| Invalid-input tests | 11/11 |
-| Unit conversion tests | 6/6 |
-| Functional tests | 7/7 |
-| Error relativo medio reportado | 8,57e-16 % |
+Los únicos datos disponibles son las pruebas sintéticas de desarrollo reportadas por el autor, que no son comparables con benchmarks estándar de LLM (MMLU, HumanEval, GSM8K).
 
-El autor advierte explícitamente que son benchmarks sintéticos de desarrollo, no una certificación científica independiente. No se han publicado comparaciones con MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+| Prueba | Resultado |
+|---|---|
+| Benchmark de direcciones | 18.000/18.000 |
+| Enrutamiento automático | 18.000/18.000 |
+| Pruebas de entrada inválida | 11/11 |
+| Pruebas de conversión de unidades | 6/6 |
+| Pruebas funcionales | 7/7 |
+| Error relativo medio reportado | 8.57e-16 % |
+
+No se han publicado resultados de benchmarks independientes en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el checkpoint contiene metadatos y calibración, no pesos de red, por lo que la inferencia no requiere GPU.
-- GPU recomendadas: no aplica; el cálculo se ejecuta en CPU mediante Python.
-- Cabe en cualquier equipo con Python y PyTorch instalados (dependencias en `requirements.txt`).
-- Opciones de despliegue: ejecución directa del checkpoint PyTorch con el código del autor; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles; al ser aritmética determinista, la latencia depende del intérprete Python y no de aceleración por hardware.
+- VRAM estimada: no aplica; el sistema no ejecuta inferencia de red neuronal y el checkpoint es de tamaño despreciable (repo de 0.0 GB).
+- GPU recomendadas: no aplica; el cálculo lo realiza Python en CPU.
+- Cabe en cualquier equipo con Python instalado; no requiere GPU de consumo.
+- Despliegue: instalación del paquete `supernova-photon` vía pip; no es compatible con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles; al ser aritmética determinista en Python, la latencia vendrá dominada por el intérprete y no por hardware especializado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Supernova-Photon-1-V5 | Resolutor de ecuaciones en Python | 1 (calibración) | no aplica | supernova-horizon (propietaria) | Hugging Face |
-| SymPy | Librería simbólica en Python | no aplica | no aplica | BSD | PyPI |
-| Wolfram Alpha API | Servicio de cálculo | no aplica | no aplica | propietaria | API comercial |
-| Modelos LLM con razonamiento matemático (p. ej., series tipo Qwen-Math) | Red neuronal | miles de millones | miles de tokens | variable | Hugging Face |
-
-No se dispone de comparaciones publicadas por el autor con alternativas. La comparación anterior es orientativa por categoría funcional, no por rendimiento medido.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (solucionadores deterministas de ecuaciones físicas empaquetados como checkpoints de Hugging Face), ni alternativas de IA open source con las que establecer una comparación significativa de parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona de forma general y no soporta tool calling ni agentes.
-- Alcance restringido a seis ecuaciones físicas y 18 direcciones de despeje.
-- La etiqueta `moe` de Hugging Face no se corresponde con la arquitectura descrita por el autor; conviene no asumir capacidades de Mixture-of-Experts.
+- No es un modelo de lenguaje: no genera texto, no razona y no procesa lenguaje natural más allá del reconocimiento de variables.
+- La etiqueta `moe` de Hugging Face no refleja una arquitectura MoE real; puede inducir a error en búsquedas y filtros.
+- Cobertura limitada a seis ecuaciones y 18 direcciones; no admite ecuaciones fuera de ese conjunto.
 - Solo soporta inglés como idioma declarado.
-- Licencia propietaria `supernova-horizon`: es necesario revisar el archivo `LICENSE` antes de cualquier uso comercial o redistribución.
-- Los benchmarks reportados son sintéticos y de desarrollo, no validación independiente.
-- Repositorio con cero descargas y cero likes: sin comunidad ni soporte contrastado.
-- Riesgo de confusión en producción si se integra como si fuera un LLM; su naturaleza determinista exige integrarlo como utilidad aritmética, no como generador.
+- Los benchmarks son sintéticos y autoinformados; no hay validación independiente.
+- Licencia propietaria "supernova-horizon": es necesario revisar el archivo LICENSE antes de cualquier uso comercial; no es una licencia open source reconocida.
+- Riesgo de confusión en producción si se integra esperando capacidades de LLM; debe tratarse como una librería de cálculo.
+- El proyecto tiene 78 descargas y 0 likes, sin pipeline declarado ni comunidad de validación; madurez y mantenimiento inciertos.
+- El autor reconoce que la aritmética la realiza la implementación Python y no el checkpoint, por lo que el valor del artefacto subido a Hugging Face es principalmente de metadatos y calibración.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Supernova11c/Supernova-Photon-1-V5
-- Licencia (referenciada en la model card): LICENSE del repositorio
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Supernova11c/Supernova-Photon-1-V5
+- Contacto del autor indicado en la model card: Supernova11c.np@gmail.com
+- Paquete de instalación: `pip install supernova-photon` (índice PyPI, sin URL directa en la información disponible)
+- Paper, blog, repositorio o demo: no disponibles en la información proporcionada

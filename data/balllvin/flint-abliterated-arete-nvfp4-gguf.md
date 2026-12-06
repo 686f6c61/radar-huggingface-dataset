@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Flint-abliterated-Arete-NVFP4-GGUF es una cuantizacion en formato GGUF de 4 bits (concreta­mente NVFP4) del modelo Flint, publicado por el usuario balllvin. El modelo base es RecursiveSI/flint, un transformer de tipo Mixture of Experts (MoE) con aproximadamente 39.785 millones de parametros totales, segun los datos de safetensors del repositorio. La variante "abliterated" indica que se ha aplicado una tecnica de eliminacion de direcciones de rechazo (abliteration) sobre el modelo original, y "Arete" hace referencia al dataset NousResearch/arete-data-pairs empleado en el ajuste.
+Flint-abliterated-Arete-NVFP4-GGUF es una cuantizacion en formato GGUF de 4 bits del modelo Flint-abliterated-Arete-NVFP4, publicado por el usuario balllvin en Hugging Face. Se trata de un modelo de generacion de texto de arquitectura Mixture of Experts (MoE) con aproximadamente 39.800 millones de parametros totales, derivado de una cadena de ajustes que incluye una variante "abliterated" (con los mecanismos de rechazo atenuados) afinada sobre el dataset NousResearch/arete-data-pairs. El repositorio pesa 22,9 GB y esta pensado para inferencia local y despliegue en entornos compatibles con endpoints.
 
-El interes de esta publicacion es doble: por un lado, ofrece una version cuantizada a 4 bits pensada para inferencia eficiente en hardware con recursos limitados; por otro, el formato NVFP4 (un formato de coma flotante de 4 bits con bloque de escala) es poco habitual en el ecosistema GGUF, lo que la convierte en una referencia tecnica para quienes experimentan con cuantizaciones de muy baja precision. El repositorio ocupa 22,9 GB y esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE de gran tamano, una cuantizacion NVFP4 (formato de 4 bits orientado a hardware NVIDIA Blackwell) y una licencia Apache 2.0 que facilita el uso comercial. Al estar empaquetado en GGUF, puede ejecutarse con herramientas del ecosistema llama.cpp y Ollama, lo que amplia su alcance mas alla de GPUs de centro de datos. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-La licencia declarada es Apache 2.0 y el unico idioma indicado en las etiquetas es el ingles. No se han publicado resultados de benchmarks ni detalles del proceso de entrenamiento en la informacion disponible, por lo que buena parte de las especificaciones tecnicas quedan marcadas como no disponibles.
+No se dispone de informacion publica sobre el modelo original del que deriva la cadena, el numero de tokens de entrenamiento ni los detalles del proceso de alineamiento mas alla del dataset citado. Esta ficha refleja unicamente los datos verificables en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), segun etiquetas del repositorio |
-| Parametros totales | 39.785.323.896 (aprox. 39,8 mil millones) |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parametros totales | 39.785.323.896 (~39,8 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato de coma flotante con bloque de escala) en GGUF |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | 4 bits NVFP4 (GGUF) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (cuantizacion NVFP4 de 4 bits) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base RecursiveSI/flint es, segun las etiquetas del repositorio, un transformer de tipo Mixture of Experts con unos 39,8 mil millones de parametros totales. La variante publicada aqui aplica dos transformaciones sobre ese modelo: por un lado, un proceso de abliteration, que consiste en identificar y eliminar las direcciones del espacio de activaciones asociadas al rechazo de peticiones, de modo que el modelo deja de negarse a responder a ciertos tipos de contenido; por otro, un ajuste con el dataset NousResearch/arete-data-pairs, que da nombre a la variante.
+El modelo emplea una arquitectura de tipo Mixture of Experts con aproximadamente 39.800 millones de parametros totales, segun los datos de safetensors del modelo base. La variante aqui publicada es una cuantizacion a 4 bits en formato NVFP4, un esquema de cuantizacion de punto flotante de 4 bits disenado para aprovechar las unidades de computo de las GPU NVIDIA de arquitectura Blackwell. El resultado se empaqueta en GGUF, el formato habitual del ecosistema llama.cpp, lo que permite su ejecucion en CPU y GPU con distintas estrategias de offload.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset original de Flint, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones arquitectonicas especificas mas alla de la naturaleza MoE. La contribucion tecnica principal de esta publicacion es la cuantizacion NVFP4 en contenedor GGUF, un formato de 4 bits que agrupa valores en bloques con escalas compartidas para reducir el error de cuantizacion respecto a formatos enteros de 4 bits convencionales.
+La cadena de derivacion incluye el modelo base balllvin/Flint-abliterated-Arete-NVFP4, que a su vez procede de un ajuste fino sobre el dataset NousResearch/arete-data-pairs. El termino "abliterated" indica que se han atenuado o eliminado las direcciones de rechazo del modelo mediante tecnicas de ablation, de modo que el modelo responde con menos negativas ante ciertas peticiones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset mas alla del citado, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el pipeline text-generation y la etiqueta conversational.
-- Razonamiento y respuesta a instrucciones, heredados del modelo base y del ajuste con arete-data-pairs.
-- Comportamiento sin rechazo (uncensored) en las categorias afectadas por la abliteration.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- Capacidades de Mixture of Experts: activacion selectiva de subconjuntos de expertos por token, lo que en teoria reduce el coste computacional por token respecto a un modelo denso del mismo tamano.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Generacion de texto conversacional en ingles, con soporte de dialogos multi-turno segun la etiqueta "conversational".
+- Razonamiento y respuesta a instrucciones derivadas del ajuste sobre el dataset Arete.
+- Comportamiento "abliterated": menor tendencia a rechazar peticiones, lo que puede ser util para investigacion sobre alineamiento y seguridad, pero tambien incrementa el riesgo de contenido no deseado.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su integracion en servicios de inferencia.
+- Ejecucion local mediante el formato GGUF, con soporte para cuantizacion de 4 bits.
+- Capacidades de tool calling, agentes o vision: no disponibles segun la informacion proporcionada.
+- Soporte multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Experimentacion con cuantizaciones de muy baja precision: el formato NVFP4 en GGUF permite evaluar la perdida de calidad frente a Q4_K_M o Q5_K_M en un modelo MoE de casi 40 mil millones de parametros, util para investigacion sobre compresion.
-- Despliegue en hardware con VRAM limitada: con 22,9 GB de pesos en disco, el modelo puede cargarse en GPUs de 24 GB o en configuraciones con offloading parcial a CPU mediante llama.cpp, algo inviable con el modelo en precision completa.
-- Generacion de texto creativo sin restricciones: la abliteration elimina los rechazos en temas sensibles, lo que resulta util para escritura de ficcion, guiones o narrativa que aborde contenidos adultos o controvertidos.
-- Investigacion sobre alineacion y seguridad: disponer de una variante abliterated del mismo modelo base permite comparar comportamientos y medir el efecto de la eliminacion de direcciones de rechazo en un entorno controlado.
-- Servicio de inferencia en ingles para prototipos: la compatibilidad con endpoints y el formato GGUF permiten montar un servidor de generacion de texto con llama.cpp o un runtime compatible con GGUF y NVFP4.
-- Evaluacion comparativa de modelos MoE: sirve como punto de referencia para estudiar el rendimiento de arquitecturas MoE de ~40B en tareas de lenguaje natural en ingles, siempre que se disponga de una linea base con el modelo sin cuantizar.
+- Investigacion sobre alineamiento y seguridad: el caracter "abliterated" permite estudiar como varian las respuestas del modelo al eliminar los mecanismos de rechazo, comparando con la version no ablacionada.
+- Despliegue local en estaciones de trabajo: al estar en GGUF de 4 bits y pesar 22,9 GB, puede ejecutarse con llama.cpp u Ollama en equipos con suficiente memoria, sin depender de servicios en la nube.
+- Prototipado de asistentes conversacionales en ingles: el modelo esta etiquetado como conversacional y puede integrarse en aplicaciones de chat para pruebas de concepto.
+- Evaluacion de cuantizacion NVFP4: sirve como banco de pruebas para medir la perdida de calidad de la cuantizacion de 4 bits frente al modelo en precision completa, util para equipos que investigan tecnicas de compresion.
+- Generacion de contenido controlado en entornos cerrados: en escenarios donde se requiere un modelo con pocas restricciones de rechazo y se dispone de supervision humana, puede emplearse para generar borradores o variaciones de texto.
+- Integracion en pipelines de inferencia compatibles con endpoints: la etiqueta "endpoints_compatible" permite conectarlo a infraestructuras de serving existentes para pruebas de carga y latencia.
+- Experimentacion con arquitecturas MoE: investigadores interesados en el comportamiento de modelos MoE de ~40.000 millones de parametros pueden usar esta version cuantizada para estudiar eficiencia y calidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en NVFP4 ocupan aproximadamente 22,9 GB en disco, por lo que se necesita un minimo de unos 24 GB de VRAM para cargar el modelo completo en GPU sin offloading. Con offloading parcial a CPU, el requisito de VRAM puede reducirse a costa de latencia.
-- GPU recomendadas: NVIDIA A100 (40 GB o 80 GB), H100, L40S o RTX 4090 (24 GB) para carga completa; RTX 3090 (24 GB) tambien es viable en el limite. GPUs con menos de 24 GB requieren offloading.
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 de 24 GB, siempre que el runtime soporte NVFP4 en GGUF y el contexto no consuma demasiada memoria adicional.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) si soportan NVFP4; runtimes compatibles con endpoints. vLLM y TGI no estan confirmados para este formato concreto en la informacion disponible.
-- Latencia y throughput: no disponibles. Al tratarse de un MoE de ~40B con cuantizacion de 4 bits, se espera un throughput superior al de un modelo denso equivalente, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: al tratarse de una cuantizacion de 4 bits con un repositorio de 22,9 GB, se necesita aproximadamente esa cantidad de memoria para cargar los pesos, mas overhead para el contexto y las estructuras de inferencia. En la practica, se recomienda un minimo de 24 GB de VRAM o memoria unificada.
+- GPU recomendadas: GPU NVIDIA con soporte para NVFP4 (arquitectura Blackwell, como B200) para aprovechar plenamente el formato; tambien puede ejecutarse en GPU Ampere o Ada (A100, RTX 4090) mediante de-cuantizacion, con menor eficiencia.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM (RTX 3090, RTX 4090) usando offload parcial o llama.cpp; en configuraciones con menos memoria sera necesario offload a RAM del sistema.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints; vLLM y TGI no estan confirmados para este formato GGUF NVFP4 en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Flint-abliterated-Arete-NVFP4-GGUF | ~39,8B (MoE) | no disponible | NVFP4 4 bits (GGUF) | Apache 2.0 | Gated en Hugging Face |
-| RecursiveSI/flint (base) | ~39,8B (MoE) | no disponible | Completa (safetensors) | no disponible | Hugging Face |
-| Alternativas MoE de ~40B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada, por lo que la comparativa cuantitativa queda limitada a los parametros y el formato.
+No se dispone de informacion suficiente para establecer una comparativa fiable con modelos de la misma categoria, ya que no se conocen los parametros activos, el contexto ni los resultados de benchmarks del modelo. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo, lo que puede producir contenido ofensivo, inseguro o inapropiado sin filtro; no es recomendable para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que cuantifiquen su fiabilidad.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion al despliegue automatizado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base RecursiveSI/flint no tiene licencia documentada en la informacion disponible; conviene verificar los terminos del modelo original antes de un uso en produccion.
-- El soporte de NVFP4 en GGUF es limitado en el ecosistema; muchos runtimes pueden no cargar este formato, lo que reduce la portabilidad frente a cuantizaciones GGUF convencionales.
-- No hay informacion sobre la longitud de contexto, los parametros activos del MoE ni el proceso de entrenamiento, lo que dificulta evaluar su idoneidad para tareas de contexto largo o de razonamiento complejo.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin validacion comunitaria de su calidad.
+- El modelo solo soporta ingles, lo que limita su uso en aplicaciones en castellano u otros idiomas.
+- La naturaleza "abliterated" implica que se han atenuado los mecanismos de rechazo; esto puede producir respuestas inapropiadas, ofensivas o peligrosas sin las salvaguardas habituales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de datos de evaluacion publicados.
+- La cuantizacion NVFP4 de 4 bits puede degradar la calidad respecto al modelo en precision completa; no se han publicado mediciones de esta perdida.
+- El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Aunque la licencia es Apache 2.0, el uso comercial debe evaluarse con cautela dado el caracter ablacionado y la ausencia de garantias sobre el comportamiento del modelo.
+- No se dispone de informacion sobre la longitud de contexto, los parametros activos ni el proceso de entrenamiento, lo que dificulta planificar su uso en produccion.
 
 ## Enlaces
 
-- [Hugging Face: balllvin/Flint-abliterated-Arete-NVFP4-GGUF](https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4-GGUF)
-- [Modelo base: RecursiveSI/flint](https://huggingface.co/RecursiveSI/flint)
-- [Dataset: NousResearch/arete-data-pairs](https://huggingface.co/datasets/NousResearch/arete-data-pairs)
+- Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4-GGUF
+- Modelo base: https://huggingface.co/balllvin/Flint-abliterated-Arete-NVFP4
+- Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs

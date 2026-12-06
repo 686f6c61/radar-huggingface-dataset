@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Underdog Bark 3.0 Pro for Glade es una conversión de los pesos de ConwayResearch/Underdog-Bark-3.0-Pro a grafos Core AI ejecutables con el runtime Glade sobre silicio de Apple. No es un modelo nuevo ni un reentrenamiento: es un artefacto de despliegue que empaqueta el mismo reconocedor de voz en un bundle autocontenido de 1.329,8 MB, frente a los 1.254,2 MB de descarga del checkpoint original. La conversión la firma el usuario coder543 y no está avalada por Conway Research, Moondream ni NVIDIA.
+Underdog Bark 3.0 Pro para Glade es una conversión del checkpoint de reconocimiento automático del habla (ASR) Underdog-Bark-3.0-Pro de Conway Research, empaquetada por el usuario coder543 como grafos Core AI ejecutables en hardware Apple. El modelo original desciende de Parakeet Ultra y emplea una arquitectura FastConformer/TDT en inglés con 627.008.134 parámetros exactos, pensada para transcripción con marcas de tiempo a nivel de palabra. Esta conversión no es un modelo nuevo: es un artefacto de despliegue que transforma el contenedor BF16 original en grafos FP16 optimizados para el runtime Glade sobre Neural Engine de Apple.
 
-El modelo subyacente es un FastConformer/TDT en inglés, descendiente de Parakeet Ultra, con 24 capas de encoder, 1.024 canales, ocho cabezas de atención y un predictor LSTM de dos capas y 640 canales. El recuento exacto de parámetros es 627.008.134 y no publica cabecera VAD. La arquitectura es la misma en las variantes Plus y Pro; lo que cambia entre ellas es la representación de los pesos y la precisión reportada.
+La relevancia de esta ficha es doble. Por un lado, documenta un caso real de portabilidad de un modelo ASR de tamaño medio (unos 627 M de parámetros) a un formato propietario de Apple, con requisitos estrictos de sistema operativo (iOS 27 o macOS 27) y silicio físico de Apple. Por otro, ofrece datos de rendimiento medidos en dispositivos concretos: RTFx de 58,4× en audio de 20 segundos y 263,5× en una grabación de 18 minutos en un MacBook Air M3, y 424,4× en un iPhone Duo con A20 Pro. El bundle ocupa 1.329,8 MB y el repo 1,3 GB.
 
-Su relevancia es acotada pero concreta: permite ejecutar un ASR de clase 0,6 B íntegramente en la Neural Engine de un Mac o un iPhone, sin GPU dedicada, con velocidades de 58x a 424x tiempo real y un WER normalizado del 2,25 % en una grabación de referencia. El precio es una dependencia total de Glade y de iOS 27 o macOS 27 sobre hardware Apple Silicon físico.
+Conviene subrayar que se trata de un modelo solo para inglés, con licencia CC-BY-4.0 y sin cabecera VAD publicada, lo que condiciona su uso en producción. No hay resultados de benchmarks amplios publicados en la información disponible más allá de un WER del 2,25% sobre una única grabación de referencia.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer/TDT (encoder Conformer rápido con decodificador *token-and-duration transducer*), descendiente de Parakeet Ultra |
-| Parámetros totales | 627.008.134 |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Un chunk de hasta 60 s por paso; forma de encoder de 768 posiciones dividida en seis activos de cuatro capas; atención bidireccional completa dentro de cada chunk |
-| Tipos de cuantización | FP16 en los grafos convertidos; BF16 en las matrices del sidecar del decodificador alojado en el host. No se distribuyen variantes INT8, INT4 ni GGUF |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | FastConformer/TDT (encoder Conformer rápido + predictor LSTM TDT) |
+| Parámetros totales | 627.008.134 (exacto) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | fragmentos contiguos de hasta 60 segundos; forma de encoder de 768 posiciones |
+| Tipos de cuantización | conversión de BF16 a grafos FP16; sidecar del decodificador de host conserva BF16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Grafos Core AI (FP16) más sidecar BF16 del decodificador, con `metadata.json` y `runtime.json`; no se incluyen safetensors ni GGUF |
+| Formato de pesos | grafos Core AI (no safetensors ni GGUF); bundle de 1.329,8 MB con metadata.json y runtime.json |
 
 ## Arquitectura y entrenamiento
 
-El encoder es un FastConformer de 24 capas y 1.024 canales con ocho cabezas de atención, alimentado por un frontend log-mel de 128 bins sobre audio mono a 16 kHz. El decodificador es un TDT con predictor LSTM de dos capas y 640 canales, decodificación voraz con duraciones de 0 a 4 y un máximo de diez símbolos por frame acústico, siguiendo los valores por defecto del modelo original. No hay cabecera VAD: la segmentación depende del planificador de chunks del host, que corta en fronteras silenciosas contiguas de hasta 60 segundos conservando todas las muestras, incluido el silencio.
+El modelo base es un FastConformer/TDT con 24 capas de encoder, 1.024 canales y ocho cabezas de atención, más un predictor LSTM de dos capas y 640 canales. La conversión mantiene la forma de encoder de 768 posiciones dividida en seis activos de cuatro capas, conservando atención bidireccional completa y la base finita de posiciones relativas dentro de cada fragmento; el staging no parte el contexto de atención. La entrada es mono a 16 kHz con frontend log-mel de 128 bins y 250 ms de silencio inicial por fragmento independiente, que se eliminan de las marcas de tiempo devueltas. La decodificación es TDT voraz con duraciones de 0 a 4 y como máximo diez símbolos por frame acústico, siguiendo los valores por defecto del modelo original.
 
-La conversión no reentrena nada. El checkpoint BF16 original se traduce a grafos FP16, mientras el sidecar compacto del decodificador conserva los bits BF16 de sus matrices originales. Las convoluciones depthwise de nueve taps se reescriben como productos desplazados explícitos con sumas balanceadas, preservando pesos, relleno a cero y campo receptivo. La SiLU se implementa con matemática equivalente de exponencial y división, las máscaras de convolución preceden a la proyección GLU sin sesgo, y cada reescritura de grafo pasa una comprobación contra la fuente en FP32 antes de las pruebas nativas. La forma de encoder de 768 posiciones se reparte en seis activos de cuatro capas sin fragmentar el contexto de atención, y el decoder ANE en FP16 admite lotes de capacidad 16 y 32 con dos peticiones de encoder concurrentes. El autor no documenta en esta ficha el volumen de tokens, la composición del dataset ni las etapas de RLHF o DPO del modelo original: esa información corresponde al checkpoint de Conway Research y aquí figura como no disponible.
+La conversión aplica reescrituras de grafo verificadas contra una fuente FP32 antes de las pruebas nativas: SiLU con matemática equivalente exp/división, máscaras de convolución antes de la proyección GLU sin sesgo, y convoluciones depthwise de nueve taps con productos desplazados explícitos y sumas balanceadas. El host se encarga del audio en bruto, la planificación de fragmentos, la decodificación TDT voraz, la tokenización y las marcas de tiempo nativas a nivel de palabra (paso de frame de 80 ms, sin alineamiento forzado). No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Reconocimiento de voz en inglés sobre audio mono a 16 kHz, con frontend log-mel de 128 bins y 250 ms de silencio inicial por chunk que se descuentan de las marcas temporales devueltas.
-- Segmentación de grabaciones largas en chunks de frontera silenciosa de hasta 60 segundos, lo que acota la memoria en registros extensos; el comportamiento difiere de pasar la grabación completa en un único contexto.
-- Marcas temporales nativas a nivel de palabra con paso de frame de 80 ms, generadas por el decodificador TDT y no por alineamiento forzado.
-- Coincidencia exacta de IDs de token con la fuente en las 21 divisiones idénticas de chunk probadas, cada una con su propio silencio inicial.
-- Ejecución en la Neural Engine con predicciones ANE observadas en todas las llamadas de encoder y submuestreo y en la decodificación por lotes, sin intervalos de GPU.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, visión, audio generativo ni generación de texto libre: es exclusivamente un transductor voz-a-texto.
-- No incluye detección de actividad de voz ni diarización de hablantes.
+- Reconocimiento automático del habla en inglés con salida de texto y marcas de tiempo a nivel de palabra.
+- Procesamiento por fragmentos contiguos de hasta 60 segundos en fronteras silenciosas, conservando todas las muestras de audio, incluido el silencio.
+- Dos peticiones de encoder concurrentes y decodificador ANE FP16 por lotes con capacidades 16 y 32.
+- Frontend log-mel de 128 bins integrado en el pipeline de conversión.
+- Sin cabecera VAD publicada: la detección de actividad de voz debe resolverse fuera del modelo.
+- Sin soporte de tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente ASR.
+- Sin capacidades de visión, audio generativo ni modo de pensamiento.
+- Multilingüismo limitado al inglés.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas largas en Mac: el planificador corta en fronteras silenciosas de hasta 60 s y mantiene todas las muestras, con 263,5x de tiempo real medido en un audio de 18 min 15 s, de modo que una hora de reunión se procesa en decenas de segundos.
-- Subtitulado y etiquetado temporal: las marcas de palabra con paso de 80 ms permiten generar subtítulos alineados de forma aproximada; al no ser alineamiento forzado, conviene revisar los bordes antes de publicar.
-- Notas de voz en aplicaciones iOS: en un iPhone Duo (A20 Pro) el discurso completo se transcribe en 2,581 s (424,4x tiempo real) con un pico de 1,99 GB, adecuado para dictado y transcripción de mensajes en primer plano.
-- Procesamiento por lotes de archivo sonoro: al ejecutarse sobre ANE con dos peticiones de encoder concurrentes y decodificación por lotes de capacidad 16 y 32, encaja en pipelines de digitalización de fondos de audio con requisitos de idioma inglés.
-- Escenarios sin conectividad o con requisitos de privacidad: al ser un bundle autocontenido que corre en local sobre silicio Apple, el audio no necesita salir del dispositivo, lo que sirve para entornos clínicos, legales o industriales con datos sensibles.
-- Control de calidad de atención al cliente: transcripción masiva de grabaciones en inglés para auditar guiones y calcular métricas sobre texto, siempre que la latencia de preparación inicial (84,5 s en Mac, 154,4 s en iPhone) se amortice con caché (0,131 s en preparaciones posteriores).
-- Indexación y búsqueda de contenido hablado: la transcripción con tiempos permite construir índices por palabra para podcasts o videotecas, aunque el modelo solo cubre inglés.
+- Transcripción de reuniones y notas de voz en macOS: el modelo procesa grabaciones largas en fragmentos de hasta 60 segundos con marcas de tiempo por palabra, adecuado para generar actas con referencias temporales en un Mac con silicio Apple.
+- Subtitulado y alineamiento aproximado de vídeo en inglés: las marcas de tiempo nativas con paso de 80 ms permiten generar subtítulos sincronizados, aunque no sustituyen a un alineamiento forzado.
+- Dictado en aplicaciones iOS: con 1,99 GB de huella pico en un iPhone Duo y 424,4× de velocidad en tiempo real, encaja en flujos de dictado en primer plano con procesamiento local.
+- Transcripción por lotes en servidores Mac: el RTFx de 263,5× en una grabación de 18 minutos permite procesar archivos de audio en minutos en un MacBook Air M3.
+- Indexación y búsqueda de archivos de audio: la salida con timestamps facilita la creación de índices temporales para búsqueda sobre grabaciones de llamadas o podcasts en inglés.
+- Preprocesado de datasets de voz para investigación: la conversión verifica la coincidencia de IDs de token con el modelo original en los 21 cortes idénticos de fragmento, lo que permite usarla como paso de transcripción reproducible en pipelines de datos.
+- Evaluación comparativa de runtimes: sirve como banco de pruebas para medir el rendimiento del Neural Engine frente a GPU en tareas ASR, con capturas de Instruments que confirman predicciones ANE sin intervalos de GPU.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Entorno | Resultado |
-|---|---|---|
-| RTFx, audio de 20 s | M3 MacBook Air, 16 GB, macOS 27.0.1 | 0,342 s; 58,4x |
-| RTFx, audio de 18 min 15 s | M3 MacBook Air, 16 GB, macOS 27.0.1 | 4,157 s; 263,5x |
-| WER normalizado estilo Whisper, grabación JFK | M3 MacBook Air | 2,25 % (50/2.220 errores) |
-| Discurso completo | iPhone Duo (A20 Pro), iOS 27.1, app Glade Benchmark | 2,581 s; 424,4x tiempo real (mediana de tres ejecuciones) |
-| `prepare()` inicial | Mac / iPhone | 84,5 s / 154,4 s |
-| `prepare()` con caché | Mac | 0,131 s |
-| Pico de memoria muestreada | Mac / iPhone | 2,11 GB / 1,99 GB |
+Los datos disponibles son mediciones de velocidad y un único resultado de precisión, no una batería de benchmarks estándar.
 
-Los tiempos de Mac son medianas en caliente de tres ejecuciones e incluyen extracción de características, encoder, decodificación, tokenización y marcas temporales nativas; excluyen lectura de fichero, planificación de chunks, inicialización, preparación del modelo y calentamiento. Los datos de iPhone incluyen lectura acotada del WAV y planificación de chunks. El WER procede de una única grabación en inglés y el propio autor lo describe como una comprobación limitada de la conversión, no como una clasificación amplia de precisión ni una verificación independiente de las cifras del publicador. No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras tareas, que además no aplican a este tipo de modelo.
+| Prueba | Plataforma | Resultado |
+|---|---|---|
+| Audio de 20 s | MacBook Air M3, 16 GB, macOS 27.0.1 | 0,342 s, RTFx 58,4× |
+| Audio de 18 min 15 s | MacBook Air M3, 16 GB, macOS 27.0.1 | 4,157 s, RTFx 263,5× |
+| Grabación completa (CLI) | MacBook Pro M5 Max, 64 GB, macOS 27.2.1 | 3,334 s, RTFx 328,6× |
+| Grabación completa | iPhone Duo (A20 Pro), iOS 27.1 | 2,581 s, RTFx 424,4× |
+| WER normalizado Whisper | MacBook Air M3, grabación JFK | 2,25% (50/2220 errores) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni equivalentes ASR como LibriSpeech) en la información disponible. El WER de 2,25% corresponde a una única grabación en inglés y no constituye una clasificación amplia de precisión.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Apple Silicon físico con Neural Engine. Requiere Glade sobre iOS 27 o macOS 27; no hay ruta de ejecución en NVIDIA, AMD ni CPU x86 documentada.
-- Mac de referencia: M3 MacBook Air con 16 GB, macOS 27.0.1, con pico muestreado de cliente más ANE de 2,11 GB.
-- Móvil de referencia: iPhone Duo (A20 Pro), iOS 27.1, con pico de cliente de 1,99 GB excluyendo asignaciones no contabilizadas de acelerador y driver.
-- VRAM estimada: no aplica en el sentido habitual; el consumo medido es de 2,11 GB en Mac y 1,99 GB en iPhone, sin intervalos de GPU.
-- Coste de preparación: 84,5 s la primera vez en Mac y 154,4 s en iPhone; con caché baja a 0,131 s en Mac. El autor no vació la caché para estimar una compilación limpia en dispositivo.
-- Opciones de despliegue: únicamente el runtime Glade con los grafos Core AI de este bundle. No hay soporte de vLLM, llama.cpp, Ollama ni TGI, y el bundle no es un contenedor de almacenamiento upstream.
-- Latencia y throughput: 58,4x en audio de 20 s y 263,5x en audio de 18 min 15 s en Mac; 424,4x en iPhone. La concurrencia de encoder es de dos para las pruebas de throughput y de uno para las capturas de atribución por etapa.
+- VRAM: no aplica en el sentido tradicional; la huella pico muestreada fue de 2,11 GB en Mac (cliente más ANE) y 1,99 GB en iPhone, excluyendo asignaciones de driver no contabilizadas.
+- GPU recomendadas: no se usa GPU; el runtime solicita ejecución en Neural Engine. Las capturas de Instruments observaron predicciones ANE en todas las llamadas al encoder y al decodificador por lotes, sin intervalos de GPU.
+- Consumer GPU: no compatible con GPU NVIDIA o AMD; requiere silicio Apple físico.
+- Sistemas operativos: iOS 27 o macOS 27 como mínimo.
+- Opciones de despliegue: exclusivamente el runtime Glade; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Preparación inicial: 84,5 s en el primer `prepare()` observado en M3 y 154,4 s en iPhone; la preparación en caché posterior fue de 0,131 s.
+- Throughput: RTFx entre 58,4× y 424,4× según dispositivo y duración del audio, con concurrencia de encoder dos en las pruebas de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / chunk | Formato y runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| Underdog Bark 3.0 Pro for Glade (este) | 627.008.134 | Hasta 60 s por chunk; encoder de 768 posiciones | Grafos Core AI FP16 + sidecar BF16; Glade en iOS 27 / macOS 27 | CC-BY-4.0 | Bundle de 1.329,8 MB; 0 descargas y 0 likes en el momento de la consulta |
-| ConwayResearch/Underdog-Bark-3.0-Pro (fuente) | 627.008.134 | Igual arquitectura; contexto completo del original | Checkpoint BF16 de 1.254,2 MB; runtime upstream (Transformers) | CC-BY-4.0 | Público en Hugging Face, revisión `4b5c51e04aa8d16dda9ecdff71bc29f7360149e4` |
-| Familia Parakeet Ultra (antecesora) | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-| Otras variantes Plus/Pro de la misma arquitectura | 627.008.134 (misma arquitectura) | No disponible | Representación de pesos y precisión reportada distintas | CC-BY-4.0 (según la fuente) | No disponible |
+| Underdog Bark 3.0 Pro (Glade) | 627.008.134 | fragmentos de hasta 60 s | en | CC-BY-4.0 | Glade, Apple silicon, iOS/macOS 27 |
+| Underdog-Bark-3.0-Pro (original) | no disponible | no disponible | en | CC-BY-4.0 | checkpoint BF16 original |
+| Alternativas ASR de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es contra el checkpoint original: misma arquitectura y mismos parámetros, pero distinto contenedor, distinta precisión (FP16 en grafos frente a BF16) y distinta dependencia de ejecución. No se dispone de datos de benchmarks de las alternativas en la información proporcionada, por lo que no se puede establecer una comparación de precisión frente a otros ASR.
+No se dispone en la información proporcionada de datos de otros modelos ASR comparables (por ejemplo, variantes de Whisper o Parakeet) con parámetros, contexto y rendimiento verificables, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no hay soporte multilingüe declarado, y el rendimiento en otros idiomas no está documentado.
-- Dependencia total del ecosistema: requiere Glade y iOS 27 o macOS 27 sobre Apple Silicon físico; no es portable a CUDA ni a servidores x86.
-- Sin cabecera VAD ni diarización: la calidad de la segmentación recae en el planificador de chunks del host y en las fronteras silenciosas.
-- Límite de 60 segundos por chunk: acota la memoria, pero impide reproducir el comportamiento de pasar una grabación completa en un único contexto, lo que puede afectar a la coherencia en audios muy largos.
-- Las marcas temporales tienen paso de 80 ms y no son alineamiento forzado; no son adecuadas para tareas que exijan alineación exacta a nivel de fonema.
-- El WER de 2,25 % proviene de una sola grabación en inglés y el autor lo califica explícitamente como comprobación limitada de la conversión, no como verificación independiente de las cifras del publicador.
-- No se han publicado métricas de sesgo, robustez ante acentos, ruido o audio telefónico en la información disponible; el riesgo de alucinación y de texto espurio en tramos de silencio o ruido no está cuantificado.
-- La conversión no está avalada por Conway Research, Moondream ni NVIDIA; para producción conviene validar contra el checkpoint original.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero obliga a conservar y citar LICENSE y NOTICE del bundle.
-- El modelo tiene 0 descargas y 0 likes, y el artefacto se publicó y actualizó en el mismo minuto; no hay evidencia de uso en producción ni de mantenimiento posterior.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Sin cabecera VAD: la segmentación por actividad de voz debe implementarse externamente.
+- Las marcas de tiempo nativas TDT tienen paso de 80 ms y no son alineamiento forzado; pueden desviarse en habla rápida o solapada.
+- El WER de 2,25% procede de una única grabación en inglés; no hay verificación independiente de las afirmaciones de precisión del publicador.
+- La conversión no está respaldada por Conway Research, Moondream ni NVIDIA, según la propia model card.
+- Requiere hardware Apple físico y versiones de sistema muy recientes (iOS 27 o macOS 27), lo que limita el despliegue en flotas heterogéneas.
+- La preparación inicial puede tardar entre 84,5 y 154,4 segundos; no se estableció una estimación limpia de compilación en dispositivo sin caché.
+- Las métricas de memoria usan contadores de VM de tareas no solapadas y no demuestran residencia física ni capturan todas las asignaciones compartidas del driver.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero obliga a conservar avisos de licencia y NOTICE.
+- Riesgo de alucinación en audio ruidoso o con acentos no representados en el entrenamiento original, aunque no se documentan sesgos específicos en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/coder543/underdog-bark-3.0-pro-glade
 - Modelo base: https://huggingface.co/ConwayResearch/Underdog-Bark-3.0-Pro
-- Revisión de origen citada: `4b5c51e04aa8d16dda9ecdff71bc29f7360149e4`
-- Repositorio del benchmark STT y muestra JFK: https://github.com/coder543/stt-bench-matrix/tree/main/samples
-- Ficheros de configuración incluidos en el bundle: `metadata.json`, `runtime.json`, `LICENSE`, `NOTICE`
+- Grabación de referencia JFK y banco de pruebas: https://github.com/coder543/stt-bench-matrix/tree/main/samples
+- Repositorio de referencia del modelo base en Hugging Face (LoyalAI/Underdog-Bark-3.0-Pro): https://huggingface.co/LoyalAI/Underdog-Bark-3.0-Pro

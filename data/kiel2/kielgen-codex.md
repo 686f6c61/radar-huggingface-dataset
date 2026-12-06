@@ -2,88 +2,92 @@
 
 ## Resumen
 
-KielGen-Codex es un modelo publicado en Hugging Face bajo el identificador kiel2/KielGen-Codex por el usuario kiel2. En el momento de redactar esta ficha, la informacion disponible en la pagina del repositorio es practicamente inexistente: no se declara pipeline de inferencia, licencia, idiomas soportados, arquitectura ni tamano de parametros. El repositorio registra 0 descargas y 1 "like", y fue creado y actualizado en la misma marca temporal (2026-09-14T01:26:00.000Z), lo que sugiere una publicacion reciente y sin mantenimiento posterior documentado.
+KielGen-Codex (publicado en la model card como Kiel-2-Codex) es un ajuste fino multimodal de tipo vision-lenguaje construido sobre Qwen/Qwen3-VL-4B-Instruct. Lo desarrolla el usuario kiel2 y su objetivo declarado es combinar percepcion visual con generacion de codigo, traduccion de layouts y seguimiento de instrucciones tecnicas. Se distribuye como adaptador LoRA (PEFT) junto con dos carpetas de pesos ya fusionados y cuantizados: una en 4 bits y otra en 16 bits.
 
-El unico tag presente es "region:us", un metadato geografico de Hugging Face sin valor tecnico sobre el comportamiento del modelo. El nombre "KielGen-Codex" apunta, por convencion de nomenclatura, a un modelo orientado a generacion (probablemente de codigo, dado el sufijo "Codex"), pero no hay ningun dato en la informacion proporcionada que confirme esa orientacion, su arquitectura ni su procedencia de entrenamiento.
+El modelo hereda la arquitectura del Qwen3-VL-4B-Instruct, con aproximadamente 4.440 millones de parametros, y anade un entrenamiento especifico orientado a tareas de codigo a partir de imagenes, como capturas de interfaz, diagramas o maquetas. El repositorio ocupa 34,3 GB e incluye el adaptador original, el tokenizer y la plantilla de chat.
 
-La busqueda web asociada no devolvio ningun resultado relevante: todas las entradas recuperadas corresponden a paginas comerciales de la cadena de moda H&M, sin relacion alguna con el modelo. Por tanto, esta ficha se limita a documentar la ausencia de informacion verificable y a advertir explicitamente de que cualquier dato tecnico no figure aqui debe considerarse no confirmado.
+Es relevante para quien necesite un modelo pequeno (4B) que quepa en GPU de consumo o en una Tesla T4 y que resuelva tareas de "imagen a codigo" sin depender de APIs externas. La informacion publicada es escasa: no hay benchmarks, no se detalla el dataset de entrenamiento y la unica descarga registrada ronda el centenar, por lo que conviene tratarlo como un experimento comunitario mas que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer multimodal vision-lenguaje (heredada de Qwen3-VL-4B-Instruct); ajuste fino con LoRA/PEFT |
+| Parametros totales | 4.437.815.808 (~4,44 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no especificada en la model card; depende del modelo base) |
+| Tipos de cuantizacion | 4 bits (carpeta `4bit/`) y 16 bits bf16/fp16 (carpeta `16bit/`); adaptador LoRA sin cuantizar en la raiz |
+| Idiomas soportados | en (ingles declarado); resto no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT + pesos fusionados en subcarpetas) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco hay datos sobre el numero de parametros, la longitud de contexto nativa, el mecanismo de atencion ni cualquier otra caracteristica estructural.
+El modelo parte de Qwen3-VL-4B-Instruct, un transformer multimodal que procesa imagenes y texto en una unica secuencia. Sobre esa base se aplico un ajuste fino con LoRA mediante Unsloth y el stack TRL/PEFT de Hugging Face. La model card no especifica la arquitectura interna del modelo base (numero de capas, dimension oculta, mecanismo de atencion ni encoder visual), por lo que esos detalles deben consultarse en la ficha de Qwen.
 
-Respecto al entrenamiento, no se dispone de informacion sobre el volumen de tokens utilizados, la composicion del dataset, la posible aplicacion de tecnicas de ajuste como RLHF, DPO o SFT, ni sobre innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, destilacion, etc.). El repositorio no incluye model card descriptiva ni documentos adjuntos en la informacion proporcionada.
+El entrenamiento se centra, segun el autor, en generacion de codigo multimodal y analisis de estructura de layouts. No se publican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste LoRA. El repositorio incluye tanto el adaptador crudo como los pesos ya fusionados en 4 y 16 bits, lo que simplifica el despliegue pero impide auditar la receta de cuantizacion.
 
 ## Capacidades
 
-- No se dispone de informacion verificable sobre las capacidades del modelo.
-- Soporte de generacion de texto: no disponible.
-- Soporte de generacion de codigo: no disponible (el sufijo "Codex" del nombre es sugestivo, pero no confirmado).
-- Soporte de razonamiento matematico: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modos especiales (thinking mode, decodificacion extendida): no disponible.
+- Generacion de codigo a partir de imagenes: capturas de interfaz, maquetas, diagramas o tablas convertidas a HTML, CSS, componentes o scripts.
+- Comprension visual general heredada del modelo base: descripcion de imagenes, lectura de texto en pantalla y respuesta a preguntas sobre contenido visual.
+- Generacion de texto e instrucciones tecnicas en ingles.
+- Analisis de estructura de layouts, orientado a tareas de reconstruccion de interfaces.
+- Seguimiento de instrucciones multimodales (imagen + texto en el mismo prompt).
+- Soporte de tool calling y function calling: no documentado en la model card; probablemente heredado del modelo base, pero no confirmado.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Modo thinking explicito: no documentado (las etiquetas think no se mencionan en la model card).
+- Idiomas: solo ingles declarado; el multilingue no esta verificado.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer el tamano, la licencia, el contexto soportado ni las capacidades reales del modelo. Cualquier escenario de aplicacion seria especulativo. Como referencia general, un modelo publicado sin documentacion y sin licencia explicita no deberia integrarse en entornos de produccion hasta que el autor aclare estos extremos.
-
-- Atencion al cliente automatizada: no evaluable, se desconoce la longitud de contexto y la calidad conversacional.
-- Generacion de codigo en produccion: no evaluable, se desconoce el rendimiento en benchmarks de codigo como HumanEval o MBPP.
-- Analisis de documentos largos: no evaluable, se desconoce la ventana de contexto.
-- Traduccion y procesamiento multilingue: no evaluable, no se declaran idiomas soportados.
-- Agentes autonomos con tool calling: no evaluable, no se confirma soporte de function calling.
-- Despliegue en edge o消费 hardware: no evaluable, se desconoce el numero de parametros.
-- Fine-tuning sobre dominio especifico: no evaluable, no se declara licencia que permita derivados.
+- Conversion de capturas de interfaz a codigo: se envia una imagen de una pantalla o maqueta y el modelo genera HTML/CSS o componentes de framework; encaja por su entrenamiento especifico en layout y codigo.
+- Reconstruccion de dashboards a partir de mockups: util para equipos de front-end que reciben disenos en imagen y necesitan un primer esqueleto de codigo revisable.
+- Extraccion de datos de tablas o formularios en imagen: el modelo puede transcribir tablas a estructuras de texto o codigo, aprovechando la percepcion visual del base.
+- Documentacion tecnica asistida: a partir de una captura de error o de una traza en pantalla, generar una explicacion o un snippet de correccion.
+- Prototipado en GPU de consumo: con la version 4 bits puede ejecutarse en una Tesla T4 o en GPUs domesticas, lo que permite iterar localmente sin coste de API.
+- Automatizacion de QA visual basica: comparar una captura de la aplicacion con el codigo generado y pedir al modelo que detecte discrepancias de estructura.
+- Educacion y demos de vision-lenguaje: como ejemplo practico de ajuste LoRA multimodal sobre Qwen3-VL para talleres o experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No consta ninguna evaluacion en MMLU, HumanEval, GSM8K, MBPP, ARC, HellaSwag ni en cualquier otro conjunto de referencia. Tampoco se dispone de comparaciones frente a modelos de la misma categoria.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones especificas de imagen a codigo, y tampoco se aportan comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del numero de parametros, que no se declara).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Sin conocer el tamano del modelo no puede determinarse si cabria en una RTX 4090, RTX 3090, RTX 4060 Ti u otras.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM ni ningun otro runtime.
-- Latencia y throughput estimados: no disponible.
-- Formatos de pesos publicados (safetensors, GGUF, ONNX): no disponible, lo que impide planificar un pipeline de cuantizacion.
+- VRAM estimada en 4 bits: en torno a 3-4 GB para los pesos, mas overhead de activaciones y cache KV; viable en GPUs de 8 GB.
+- VRAM estimada en 16 bits: aproximadamente 9-10 GB solo para pesos; se recomienda 16 GB o mas para margen de contexto y batch.
+- GPU recomendadas: Tesla T4 (mencionada explicitamente por el autor para la version 4 bits), RTX 3060/4060 de 12-16 GB, RTX 4090, A100 y H100 para la version 16 bits.
+- Cabe en GPU de consumo: si, en la variante 4 bits y en la 16 bits con GPUs de 16 GB o mas.
+- Opciones de despliegue: transformers con `AutoModelForVision2Seq` y `AutoProcessor` (metodo documentado por el autor); vLLM, llama.cpp, Ollama o TGI no estan documentados para este modelo y su compatibilidad no esta verificada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos sobre parametros, contexto, licencia o rendimiento, no es posible identificar modelos comparables de forma fundamentada. Cualquier comparacion seria una invencion.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KielGen-Codex | ~4,44 B | no disponible | Vision + generacion de codigo (LoRA) | apache-2.0 | Hugging Face, 103 descargas |
+| Qwen/Qwen3-VL-4B-Instruct (base) | ~4 B | no disponible en esta ficha | Vision-lenguaje general | apache-2.0 | Hugging Face, ampliamente usado |
+| Modelos imagen-a-codigo especializados de mayor tamano | no disponible | no disponible | Imagen a codigo | variable | no disponible |
+
+La comparacion cuantitativa con alternativas no es posible: no hay benchmarks publicados de KielGen-Codex ni datos de rendimiento frente a su modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion tecnica, lo que impide auditar el modelo.
-- Licencia no declarada: no puede asumirse permiso de uso comercial, modificacion ni redistribucion. En ausencia de licencia explicita, el uso queda en una zona legal ambigua.
-- Idiomas no declarados: riesgo de comportamiento degradado en castellano u otros idiomas distintos del que se haya usado en el entrenamiento, si existe.
-- Riesgo de sesgos: no evaluable, no se documenta la composicion del dataset.
-- Riesgo de alucinacion: no evaluable, no hay benchmarks de veracidad ni de adherencia a instrucciones.
-- Sin resultados de benchmarks: no hay evidencia de calidad frente a alternativas consolidadas.
-- Repositorio sin adopcion: 0 descargas y 1 "like" indican ausencia de validacion por parte de la comunidad. No hay issues, discusiones ni derivados conocidos.
-- Fecha de publicacion reciente y sin actualizaciones posteriores registradas, lo que sugiere un proyecto posiblemente abandonado o en fase muy temprana.
-- No se debe desplegar en produccion sin antes verificar la licencia, inspeccionar los pesos e incorporar evaluaciones propias.
+- Ausencia total de benchmarks: no hay evidencia publicada de que el ajuste fino mejore al modelo base en tareas de codigo o vision.
+- Dataset de entrenamiento no documentado: se desconoce la composicion, el volumen y la procedencia de los datos, lo que impide evaluar sesgos y calidad.
+- Riesgo de alucinacion: como todo modelo generativo pequeno, puede inventar APIs, selectores CSS o estructuras inexistentes, especialmente con imagenes ambiguas o de baja resolucion.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Contexto: la longitud de contexto no se especifica; no se debe asumir la del modelo base sin comprobarla.
+- Licencia: apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar tambien la licencia del modelo base Qwen3-VL-4B-Instruct.
+- Madurez: 103 descargas y 1 like indican un proyecto comunitario temprano; no hay historial de mantenimiento ni issues documentados.
+- Tool calling y modo agente: no confirmados en la model card; no disenar pipelines de produccion que dependan de ellos sin probarlos.
+- Cuantizacion 4 bits: puede degradar la precision en tareas de codigo y lectura de texto en imagen; validar antes de usar en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kiel2/KielGen-Codex
-- Resultados de busqueda web: no se encontro ningun enlace relevante. Todas las entradas devueltas correspondian a paginas comerciales de H&M (https://www2.hm.com/fr_fr/index.html, https://www2.hm.com/fr_ca/index.html, https://www2.hm.com/fr_be/index.html, https://www2.hm.com/fr_ch/index.html, https://www2.hm.com/fr_ca/femme/catalogue-par-produit/pantalons.html), sin relacion con el modelo.
-- Paper, blog tecnico, repositorio de codigo o demo: no disponibles.
+- Modelo en Hugging Face: https://huggingface.co/kiel2/KielGen-Codex
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Unsloth: https://github.com/unslothai/unsloth
+- TRL (Hugging Face): https://github.com/huggingface/trl
+- PEFT (Hugging Face): https://github.com/huggingface/peft

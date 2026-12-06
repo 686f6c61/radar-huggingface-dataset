@@ -2,81 +2,90 @@
 
 ## Resumen
 
-ESO-LLM (publicado en Hugging Face como `Egroove/EGS-llm-b`) es un proyecto en fase temprana de Elite Site Optimizer orientado al seguimiento de auditorias web. Su proposito declarado es ayudar a especialistas en SEO, desarrolladores y equipos de contenido a convertir hallazgos de auditoria en explicaciones claras, correcciones priorizadas y comprobaciones verificables tras aplicar un cambio. La model card lo presenta explicitamente como una vista previa del proyecto.
+EGS-LLM-1B es un modelo de lenguaje de 1.543.714.304 parámetros (aproximadamente 1,54 mil millones) desarrollado por Egrove bajo la marca Elite Site Optimizer. Está especializado en tareas de SEO técnico, accesibilidad web, datos estructurados y auditorías de sitios web. El modelo se distribuye con licencia Apache 2.0 y está construido sobre la arquitectura Qwen2, según indican las etiquetas del repositorio.
 
-La informacion disponible es muy limitada: no se publican detalles de arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento. La model card indica de forma explicita que no hay un modelo descargable ni inferencia alojada disponibles en esa pagina, por lo que se trata de un anuncio de proyecto mas que de un artefacto utilizable.
+El modelo resuelve un problema concreto: convertir los hallazgos de una auditoría web en explicaciones claras, correcciones priorizadas y comprobaciones de verificación posteriores. Está pensado para especialistas en SEO, desarrolladores y equipos de contenido que necesitan interpretar problemas técnicos (indexación, canonicalización, texto alternativo, JSON-LD) y traducirlos en acciones concretas.
 
-Los metadatos de Hugging Face lo etiquetan con los dominios de SEO, accesibilidad, datos estructurados y auditorias de sitios web, y restringen el idioma a ingles. La licencia declarada es Apache 2.0. Su relevancia actual es, por tanto, la de una iniciativa incipiente en el nicho de herramientas LLM para auditoria web, sin pesos ni benchmarks publicados.
+Es relevante por su enfoque vertical: en lugar de competir como modelo generalista, se posiciona como un asistente especializado de pequeño tamaño que puede ejecutarse localmente en CPU o GPU de consumo. Su ventana de contexto y sus datos de entrenamiento no están documentados en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen2 (transformer decoder-only, según etiquetas del repositorio) |
+| Parámetros totales | 1.543.714.304 (~1,54 B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (segun metadatos y model card) |
+| Tipos de cuantización | no disponible (pesos en safetensors; el ejemplo usa float16 en GPU y float32 en CPU) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no hay pesos descargables) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no incluye ninguna seccion tecnica al respecto.
+El modelo emplea una arquitectura transformer decoder-only basada en Qwen2, según las etiquetas del repositorio de Hugging Face. El tamaño del repositorio es de 3,1 GB, coherente con pesos en precisión de 16 bits para ~1,54 mil millones de parámetros. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado.
 
-El unico contenido sustantivo de la model card son los casos de uso previstos y ejemplos de prompts orientados a tareas de auditoria web: explicacion de problemas de rastreo e indexacion, revision de HTML para accesibilidad, redaccion de JSON-LD y conversion de hallazgos en tickets para desarrolladores. No se documenta ninguna innovacion tecnica.
+La model card no documenta innovaciones técnicas específicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. El modelo se presenta como un asistente conversacional con plantilla de chat (apply_chat_template) y generación determinista en el ejemplo oficial (do_sample=False).
 
 ## Capacidades
 
-- Generacion de explicaciones sobre hallazgos de auditoria SEO tecnica (problemas de rastreo, indexacion, canonicas).
-- Revision de fragmentos HTML para accesibilidad, con sugerencias de texto alternativo y cambios de marcado para revision humana.
-- Redaccion de datos estructurados JSON-LD a partir de hechos verificados de la pagina, listando campos pendientes de confirmacion.
-- Conversion de multiples hallazgos de auditoria en tickets para desarrolladores con prioridades y criterios de aceptacion.
+- Generación de texto conversacional en inglés con plantilla de chat.
+- Explicación de problemas técnicos de SEO: rastreo, indexación, etiquetas canonical, sitemaps.
+- Revisión de accesibilidad web: sugerencias de texto alternativo y cambios de marcado para revisión humana.
+- Redacción de datos estructurados JSON-LD a partir de hechos verificados, señalando campos pendientes de confirmación.
+- Conversión de hallazgos de auditoría en tickets para desarrolladores con prioridades y criterios de aceptación.
+- Generación de listas de verificación posteriores a la implementación de correcciones.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas a ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidades especiales (visión, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Seguimiento de auditorias SEO tecnicas: dado un hallazgo de rastreo o indexacion con la URL afectada y el HTML relevante, el modelo explicaria el impacto potencial y propondria una correccion con comprobaciones posteriores al despliegue.
-- Revision de accesibilidad asistida: introducir un fragmento HTML en contexto para obtener sugerencias de texto alternativo o cambios de marcado que un revisor humano valida antes de publicar.
-- Generacion de JSON-LD para datos estructurados: redactar marcado `Product`, `Article` u otros tipos a partir de hechos verificados, marcando explicitamente los campos que requieren confirmacion.
-- Handoff de auditoria a desarrollo: transformar una lista de hallazgos en tickets con prioridad y criterios de aceptacion, reduciendo la friccion entre equipos de SEO y de ingenieria.
-- Formacion de equipos de contenido: usar el modelo para explicar por que un problema concreto afecta al indexado o a la accesibilidad, como material didactico interno.
-- Pre-validacion de cambios: solicitar checklists de verificacion tras aplicar una correccion, para ejecutar antes de pasar por validadores oficiales de datos estructurados o pruebas de accesibilidad.
-- Nota: todos estos casos son los declarados como intencion de uso en la model card; no hay modelo descargable ni inferencia alojada para ejecutarlos actualmente.
+- **Auditoría de indexación SEO**: el modelo explica el impacto de un canonical mal configurado y propone una corrección con tres comprobaciones posteriores al despliegue, usando el contexto de la URL y el hallazgo de auditoría proporcionados.
+- **Revisión de texto alternativo**: dado un fragmento HTML con una imagen dentro de un enlace, el modelo sugiere texto alternativo que aclara el propósito del enlace, adecuado para revisión humana posterior.
+- **Redacción de JSON-LD**: a partir de hechos verificados (nombre de producto, precio, disponibilidad), el modelo genera el marcado estructurado y enumera los campos que requieren confirmación antes de publicar.
+- **Handoff de auditoría a desarrollo**: transforma varios hallazgos en tickets con prioridad y criterios de aceptación, reduciendo la fricción entre equipos de SEO y desarrollo.
+- **Soporte a equipos de contenido**: explica por qué prácticas como el texto alternativo descriptivo importan para la accesibilidad, útil para formación interna y documentación.
+- **Asistente local de bajo coste**: al ser un modelo de ~1,54 B parámetros, puede ejecutarse en CPU o en GPU de consumo para consultas internas sin enviar datos de auditoría a servicios externos.
+- **Verificación post-cambio**: genera listas de comprobaciones que el equipo puede ejecutar tras aplicar una corrección, integrables en flujos de control de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos publicados).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en float16: aproximadamente 3,1 GB de pesos, más overhead de activaciones y caché KV; en la práctica, unos 4-5 GB en GPU.
+- En CPU con float32: aproximadamente 6,2 GB de pesos, más memoria para activaciones.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para float16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). El modelo cabe holgadamente en GPU de consumo.
+- Despliegue: transformers (ejemplo oficial con `AutoModelForCausalLM`), text-generation-inference (etiqueta `text-generation-inference` presente), endpoints compatibles. No se documentan opciones con vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han publicado especificaciones tecnicas (parametros, contexto, arquitectura) que permitan una comparacion fundamentada con otros modelos orientados a SEO, accesibilidad o auditoria web.
+| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| EGS-LLM-1B | ~1,54 B | no disponible | Apache 2.0 | SEO, accesibilidad, datos estructurados |
+| Qwen2-1.5B | ~1,54 B | 32.768 tokens (según la familia Qwen2) | Apache 2.0 | Generalista multilingüe |
+| SmolLM2-1.7B | ~1,7 B | 8.192 tokens | Apache 2.0 | Generalista en inglés |
+| TinyLlama-1.1B | ~1,1 B | 2.048 tokens | Apache 2.0 | Generalista en inglés |
+
+La comparación con la familia Qwen2 es la más directa por base arquitectónica, pero los datos de contexto y benchmarks de EGS-LLM-1B no están publicados, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No hay modelo descargable ni inferencia alojada: la propia model card indica que la pagina es una vista previa del proyecto.
-- Ausencia total de especificaciones tecnicas: no se puede evaluar tamano, contexto, calidad ni coste de inferencia.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas de SEO, accesibilidad o datos estructurados.
-- Idioma limitado al ingles segun los metadatos, lo que restringe su uso en entornos en castellano.
-- Riesgo de alucinacion inherente a cualquier LLM en tareas de datos estructurados: la model card ya recomienda verificar con validadores oficiales antes de publicar.
-- Las sugerencias de accesibilidad y SEO requieren revision humana; el modelo se presenta como asistente, no como sustituto de pruebas de accesibilidad ni de datos de rastreo actuales.
-- Licencia Apache 2.0 permite uso comercial, pero al no existir artefacto publicable no hay implicaciones practicas de despliegue por ahora.
-- Fecha de creacion del repositorio en metadatos: 2026-11-27, sin actividad posterior registrada (0 descargas, 0 likes).
+- Solo soporta inglés; no se declaran capacidades en castellano ni otros idiomas.
+- La longitud de contexto no está documentada, lo que impide planificar el tamaño de los fragmentos HTML o de los informes de auditoría que se le pueden pasar.
+- Riesgo de alucinación en la generación de JSON-LD y en la interpretación de hallazgos: la model card recomienda explícitamente validar con rastreadores actuales, herramientas de accesibilidad y validadores de datos estructurados antes de publicar.
+- No se documentan datos de entrenamiento, sesgos conocidos ni evaluaciones de seguridad.
+- No se declaran capacidades de tool calling ni de razonamiento multi-paso, lo que limita su uso en pipelines agénticos.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de benchmarks y de documentación de entrenamiento dificulta evaluar su calidad frente a alternativas generalistas del mismo tamaño.
+- El repositorio tiene 90 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Egrove/EGS-llm-b
-- Licencia Apache 2.0 referenciada en el repositorio: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/Egrove/EGS-llm-b
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio de Qwen2 (arquitectura base): https://huggingface.co/Qwen/Qwen2-1.5B
+- Documentación de transformers: https://huggingface.co/docs/transformers

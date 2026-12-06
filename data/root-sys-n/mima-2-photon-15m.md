@@ -2,82 +2,99 @@
 
 ## Resumen
 
-Mima 2 Photon es un modelo de lenguaje de tipo "small language model" desarrollado por el usuario root-sys-n, disenado especificamente para el idioma turco y pensado para ejecutarse de forma nativa en el navegador. Con 17,40 millones de parametros totales (15,77 millones sin contar los embeddings), es un modelo extremadamente compacto que se distribuye como un unico archivo ONNX en FP16 de aproximadamente 34 MB, lo que permite su ejecucion en cliente mediante `onnxruntime-web` sin necesidad de infraestructura de servidor.
+Mima 2 Photon es un modelo de lenguaje de muy pequeno tamano (15,77 millones de parametros no de embedding, 17,40 millones totales) desarrollado por root-sys-n y disenado especificamente para el turco desde cero. Su caracteristica principal es que se distribuye como un unico archivo ONNX en FP16 de aproximadamente 34 MB que se ejecuta de forma nativa en el navegador mediante `onnxruntime-web`, lo que lo convierte en una propuesta orientada a inferencia local sin servidor.
 
-El modelo aborda un problema concreto: la ausencia de modelos de lenguaje turcos ligeros que quepan en un navegador y que, a la vez, mantengan un comportamiento fiable en tareas de llamada a herramientas y en la evitacion de alucinaciones. Para ello incorpora un modo de razonamiento explicito delimitado por los tokens `<think>` y `</think>`, que el autor presenta como un mecanismo que mejora la seleccion correcta de herramientas y la honestidad ante preguntas sin respuesta en el corpus de entrenamiento.
+El modelo emplea una arquitectura transformer de 16 capas con `d_model = 320` y `d_ff = 768` con SwiGLU, atencion de consultas agrupadas (GQA 5:1), QK-Norm, RoPE y logit soft-cap de 30,0. Incorpora una convolucion causal 1D corta (kernel 4) antes de QKV para capturar morfologia turca local, y usa embeddings ligados de dimension 96 con un vocabulario BPE turco de 16.384 tokens.
 
-Su relevancia actual radica en la combinacion de tres factores poco habituales en modelos de este tamano: arquitectura transformer moderna con Grouped-Query Attention y QK-Norm, soporte nativo de tool calling mediante una sintaxis propia (`@arac:`), y despliegue en el navegador como un unico artefacto ONNX. Esta orientado a aplicaciones de asistencia local, demos interactivas y entornos con requisitos estrictos de privacidad o de ausencia de backend.
+Es relevante por dos motivos: demuestra que un modelo de 15M puede aprender a emitir etiquetas think breves para mejorar el enrutamiento de herramientas y reducir alucinaciones, y valida un flujo de despliegue completamente en navegador con un peso inferior a 40 MB. Su licencia Apache 2.0 facilita la experimentacion y la integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA 5:1, QK-Norm, RoPE, Logit Soft-Cap (30.0) y ShortConv causal 1D (kernel=4) antes de QKV |
+| Arquitectura | Transformer decoder-only con GQA 5:1, QK-Norm, RoPE, logit soft-cap 30,0 y ShortConv causal 1D (kernel 4) antes de QKV |
 | Parametros totales | 17,40 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (ONNX y PyTorch); no se documentan otras |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP16 (ONNX y PyTorch); variante Ternary publicada en benchmarks |
 | Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP16, ~34 MB) y PyTorch `.pt` (FP16); tokenizer en `tokenizer.json` |
+| Formato de pesos | ONNX (FP16, ~34 MB), PyTorch FP16 (.pt) y tokenizer.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 16 capas con `d_model = 320` y `d_ff = 768` con activacion SwiGLU. Emplea Grouped-Query Attention con una relacion 5:1, QK-Norm, embeddings rotatorios (RoPE) y un logit soft-cap de 30.0. Antes de las proyecciones QKV incorpora una convolucion causal 1D de kernel 4 (`ShortConv`) orientada a capturar morfologia turca local, un detalle relevante en una lengua aglutinante con alta productividad de sufijos. El vocabulario es un BPE turco de 16.384 tokens con `emb_dim = 96` y embeddings factorizados y atados (`tied factorized embedding`), lo que explica la diferencia entre parametros totales y no-embedding. Define tokens especiales explicitos: `<|bos|>` (0), `<|user|>` (1), `<|assistant|>` (2), `<|end|>` (3), `<|pad|>` (4), `<think>` (5) y `</think>` (6).
+El modelo es un transformer decoder-only de 16 capas con `d_model = 320` y `d_ff = 768` en la MLP con activacion SwiGLU. La atencion usa Grouped-Query Attention con ratio 5:1, QK-Norm para estabilizar los productos escalares y RoPE para la codificacion posicional. Antes de las proyecciones QKV se aplica una convolucion causal 1D corta (kernel 4) pensada para modelar la morfologia aglutinante del turco a nivel local. El vocabulario es un BPE turco de 16.384 tokens con embeddings ligados de dimension 96 (tied factorized embedding), lo que reduce drasticamente el numero de parametros dedicados a la tabla de embeddings. Se anade un logit soft-cap de 30,0.
 
-No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. El autor documenta un analisis de "logit lens" sobre las 16 capas que situa el procesamiento morfologico turco en las capas L00-L03 y la cristalizacion de las decisiones de llamada a herramienta (`@arac:`) y de caracter factual en L10-L15. Tambien reporta evaluaciones controladas en las que un paso breve de `<think>` mejora la seleccion de herramientas (clima, hora, aritmetica) y reduce la invencion de respuestas ante preguntas con premisas falsas o sobre eventos futuros.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Si se documenta un conjunto de tokens especiales (`<|bos|>`, `<|user|>`, `<|assistant|>`, `<|end|>`, `<|pad|>`, etiquetas think) y una evaluacion de autopsia por logit lens que situa el procesamiento morfologico en las capas L00-L03 y la cristalizacion de llamadas a herramientas y decisiones facticas en L10-L15. Tambien se publica una variante Ternary, lo que sugiere experimentacion con cuantizacion de muy baja precision.
 
 ## Capacidades
 
-- Generacion de texto en turco con soporte de conversacion multi-turno mediante tokens de rol.
-- Modo de razonamiento explicito (`<think>...</think>`) activable para tareas que requieren un paso intermedio antes de responder.
-- Tool calling nativo con sintaxis propia `@arac:`; el autor documenta llamadas a `hava` (clima, con parametro `sehir`), `saat` (hora) y `hesap` (aritmetica, con parametro `ifade`).
-- Aritmetica de varios digitos derivada a herramienta en lugar de resolverse de memoria (ejemplos reportados: `312 * 14 = 4368`, `78 * 19 = 1482`).
-- Comportamiento de rechazo ante preguntas sin respuesta en el corpus o con premisas incorrectas (por ejemplo, "cual es la provincia numero 99 de Turquia" o el ganador del Nobel de Fisica de 2035).
-- Respuesta directa sin abrir `<think>` en saludos y consultas simples, segun el autor.
-- Ejecucion nativa en navegador mediante `onnxruntime-web` con un unico archivo ONNX.
-- Capacidades multilingues: limitadas al turco segun la metadata del modelo.
-- No se documentan capacidades de vision, audio ni agentes multi-paso complejos.
+- Generacion de texto en turco con registro conversacional y respuestas directas en saludos y preguntas simples.
+- Modo de razonamiento breve mediante etiquetas think, que el modelo abre solo cuando la tarea lo requiere.
+- Llamada a herramientas con sintaxis propia `@arac:` para clima (`@arac: hava | sehir=...`), hora (`@arac: saat`) y aritmetica multioperando (`@arac: hesap | ifade=...`).
+- Aritmetica de varios digitos derivada a herramienta externa, con ejemplos verificados como `312 * 14 = 4368` y `78 * 19 = 1482`.
+- Comportamiento de honestidad: rechaza preguntas con premisas falsas o sobre eventos futuros fuera de su distribucion de entrenamiento.
+- Ejecucion nativa en navegador mediante ONNX Runtime Web, sin backend adicional.
+- Capacidades multilingues limitadas al turco; no se declaran otros idiomas.
+- No se declaran capacidades de vision, audio ni agentes multi-paso complejos.
 
 ## Casos de uso
 
-- Asistente conversacional embebido en una web turca: el modelo se carga como un ONNX de ~34 MB en el navegador y gestiona dialogos de saludo, preguntas simples y respuestas directas sin backend, lo que reduce costes de servidor y mantiene la conversacion en el cliente.
-- Demo interactiva de un modelo de lenguaje sin infraestructura: util para talleres, articulos o prototipos donde se quiere mostrar generacion de texto en turco en tiempo real sin GPU ni API, aprovechando el formato ONNX y `onnxruntime-web`.
-- Enrutado de herramientas en un panel de clima o de hora: el modelo interpreta la consulta del usuario y emite `@arac: hava | sehir=...` o `@arac: saat` para que el frontend ejecute la llamada real y devuelva el dato, evitando que el modelo invente cifras.
-- Calculadora conversacional: para expresiones aritmeticas de varios digitos, el modelo deriva a `@arac: hesap | ifade=...` en lugar de calcular de memoria, lo que segun el autor elimina errores en operaciones como `312 * 14`.
-- Filtro de honestidad en formularios o chatbots de atencion: el modo `<think>` permite que el modelo rechace preguntas con premisas falsas o sobre datos no disponibles, reduciendo respuestas inventadas en entornos donde la exactitud es critica.
-- Prototipado de modelos turcos en investigacion: por su tamano (17,40 M) y su licencia Apache 2.0, sirve como banco de pruebas para estudiar morfologia turca, efectos del razonamiento explicito en modelos pequenos o tecnicas de logit lens capa a capa.
-- Despliegue en entornos con privacidad estricta: al ejecutarse en el navegador y no requerir envio de datos a un servidor, encaja en aplicaciones donde la conversacion no puede salir del dispositivo del usuario.
+- Demos interactivas en navegador: el modelo se carga como un unico ONNX de ~34 MB y se ejecuta con `onnxruntime-web`, lo que permite ofrecer una demo de chat turco sin servidor ni coste de GPU.
+- Asistente de clima y hora en widgets web: el enrutamiento `@arac: hava` y `@arac: saat` permite que el modelo delegue en APIs externas en lugar de inventar datos, adecuado para integraciones ligeras en paginas estaticas.
+- Calculadora conversacional: las llamadas `@arac: hesap` con expresiones aritmeticas permiten resolver operaciones de varios digitos sin que el modelo tenga que calcularlas internamente, reduciendo errores.
+- Filtro de honestidad en formularios o chatbots: el modelo rechaza premisas falsas, lo que sirve como capa de validacion en asistentes de atencion basica en turco.
+- Prototipado de investigacion en modelos pequenos: su tamano y licencia permiten experimentar con tecnicas de razonamiento breve, embeddings ligados y morfologia turca en hardware de consumo.
+- Educacion y ensenanza de NLP: la publicacion de logit lens por capas y del MicroBench facilita usar el modelo como caso de estudio en cursos sobre interpretabilidad y modelos de lenguaje.
+- Inferencia en dispositivos con recursos muy limitados: al caber en menos de 40 MB, puede desplegarse en entornos edge o en navegadores de moviles sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor presenta unicamente una comparativa propia denominada "Mima-TR-MicroBench" y un analisis de logit lens por capas, sin cifras numericas reproducibles en el texto proporcionado.
+Resultados publicados en Mima-TR-MicroBench v2.0 (ocho dimensiones):
+
+| Modelo | General | Reading | Knowledge | Reasoning | Instructions | Conversation | Honesty | Consistency | Generation |
+|---|---|---|---|---|---|---|---|---|---|
+| Cortex 0.70M | 26,4% | 26,0% | 35,0% | 22,0% | 17,0% | 0,0% | 20,0% | 68,0% | 23,0% |
+| Quark-Loop 3.99M | 39,6% | 40,0% | 27,0% | 20,0% | 18,0% | 4,0% | 100,0% | 79,0% | 29,0% |
+| Mima 2 Photon Base 15M | 25,0% | 38,0% | 43,0% | 20,0% | 56,0% | 0,0% | 0,0% | 4,0% | 39,0% |
+| Mima 2 Photon 15M | 46,1% | 51,0% | 38,0% | 30,0% | 13,0% | 100,0% | 100,0% | 3,0% | 34,0% |
+| Mima 2 Photon Ternary | 31,4% | 47,0% | 22,0% | 20,0% | 10,0% | 6,0% | 100,0% | 26,0% | 20,0% |
+
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP16 (pesos de ~34 MB mas activaciones y cache de atencion, no cuantificados en la informacion disponible).
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer moderna es sobradamente suficiente, e incluso la ejecucion en CPU resulta viable.
-- Cabe en GPU consumer: si, en cualquier GPU consumer actual; tambien en CPU y en el propio navegador.
-- Opciones de despliegue: `onnxruntime-web` (navegador, formato nativo del modelo), ONNX Runtime en servidor o escritorio, y PyTorch con los pesos `.pt` en FP16. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP16; el archivo ONNX ocupa ~34 MB y el modelo completo en FP16 ronda los 35 MB de pesos.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en navegador. Cualquier GPU consumer (integrada o RTX de gama baja) es mas que suficiente.
+- Cabe en cualquier GPU consumer, incluida la mayoria de iGPU y telefonos moviles modernos.
+- Opciones de despliegue: `onnxruntime-web` en navegador, ONNX Runtime en CPU, y PyTorch con los pesos FP16. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (small language models turcos o modelos de menos de 50 M de parametros con despliegue en navegador), por lo que no es posible establecer una comparativa con datos verificables.
+| Modelo | Parametros | Contexto | General (MicroBench v2.0) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mima 2 Photon 15M | 17,40 M totales | No disponible | 46,1% | Apache 2.0 | ONNX y PyTorch en HF |
+| Mima 2 Photon Base 15M | 17,40 M totales | No disponible | 25,0% | Apache 2.0 | HF |
+| Quark-Loop 3.99M | 3,99 M | No disponible | 39,6% | No disponible | HF |
+| Cortex 0.70M | 0,70 M | No disponible | 26,4% | No disponible | HF |
+
+Los tres modelos comparables pertenecen al mismo ecosistema de modelos diminutos evaluados en el mismo MicroBench, por lo que la comparacion es internamente coherente pero no equivale a benchmarks academicos estandar.
 
 ## Limitaciones y advertencias
 
-- Modelo disenado exclusivamente para turco; no se documenta soporte de otros idiomas y la metadata solo declara `tr`.
-- Con 17,40 M de parametros, la capacidad de conocimiento general y de razonamiento es muy limitada; el propio autor enfatiza el uso de herramientas para aritmetica y datos actuales.
-- Riesgo de alucinacion: el autor reporta que el modo `<think>` mitiga la invencion de respuestas, pero no se documentan tasas de error ni evaluaciones independientes.
-- Longitud de contexto no disponible: no se puede garantizar el comportamiento en conversaciones largas ni en documentos extensos.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni proceso de alineacion, lo que dificulta evaluar riesgos de sesgo.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero el modelo se distribuye sin garantias y sin datos de entrenamiento publicados.
-- Ausencia de benchmarks estandar y de evaluaciones de terceros: las afirmaciones de rendimiento provienen unicamente del autor.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El soporte de tool calling depende de una sintaxis propietaria (`@arac:`) que el integrador debe parsear y ejecutar; no sigue el esquema estandar de function calling de OpenAI.
+- Modelo de 15M de parametros: la cobertura de conocimiento factual es muy limitada y el benchmark de conocimiento cae del 43,0% (Base) al 38,0% tras el ajuste conversacional.
+- Consistencia muy baja en la version ajustada (3,0% frente a 68,0% de Cortex 0.70M), lo que sugiere respuestas poco estables ante reformulaciones.
+- Instrucciones en la version final bajan al 13,0% frente al 56,0% de la Base, indicando perdida de adherencia a instrucciones tras el ajuste.
+- Solo soporta turco; no se declaran capacidades multilingues.
+- Longitud de contexto no documentada, lo que impide planificar conversaciones largas.
+- Riesgo de alucinacion mitigado parcialmente por el modo think y el rechazo, pero no eliminado en un modelo de este tamano.
+- La decodificacion requiere ajustes especificos (min-p, temperatura 0,22, repetition penalty 1,12, umbral de entropia p1 >= 0,40) para evitar derivas; el muestreo Top-K clasico es menos fiable.
+- No se documentan sesgos especificos ni evaluaciones de seguridad.
+- Licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia ni soporte.
+- No hay datos publicados sobre tokens de entrenamiento ni composicion del dataset, lo que dificulta auditar sesgos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/root-sys-n/Mima-2-Photon-15m
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.
+- Demo oficial en Spaces: https://huggingface.co/spaces/root-sys-n/Mima-2-Photon

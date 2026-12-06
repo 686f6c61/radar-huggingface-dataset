@@ -5,7 +5,7 @@
   "author": "nightmedia",
   "url": "https://huggingface.co/nightmedia/LAR-9B-mxfp8-mlx",
   "created_at": "2026-12-04T23:00:52.000Z",
-  "updated_at": "2026-12-05T00:21:07.000Z",
+  "updated_at": "2026-12-05T22:35:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

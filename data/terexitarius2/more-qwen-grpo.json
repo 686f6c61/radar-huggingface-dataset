@@ -17,8 +17,6 @@
     "white-circle",
     "grpo",
     "lora",
-    "base_model:Terexitarius2/more-qwen-sft-merged",
-    "base_model:adapter:Terexitarius2/more-qwen-sft-merged",
     "license:apache-2.0",
     "region:us"
   ],

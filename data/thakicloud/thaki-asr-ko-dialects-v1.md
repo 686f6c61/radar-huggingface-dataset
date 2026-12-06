@@ -2,130 +2,124 @@
 
 ## Resumen
 
-Thaki-ASR-KO-Dialects-v1 es un ajuste fino completo de Qwen/Qwen3-ASR-1.7B (Apache-2.0) orientado a reconocimiento automatico del habla en coreano, con enfasis en cinco dialectos regionales: Gangwon, Gyeongsang, Jeolla, Jeju y Chungcheong. Lo desarrolla ThakiCloud y se distribuye como un checkpoint unico capaz de sustituir directamente al modelo base sin cambios de codigo. El problema que aborda es concreto: el modelo original reconoce bien el coreano estandar leido, pero su tasa de error de caracteres (CER) se dispara con habla dialectal, hasta el 31,55 % en Jeju.
+Thaki-ASR-KO-Dialects-v1 es un ajuste fino (fine-tune) de Qwen3-ASR-1.7B, publicado por ThakiCloud, especializado en reconocimiento automatico del habla (ASR) para cinco dialectos regionales del coreano: Gangwon, Gyeongsang, Jeolla, Jeju y Chungcheong, manteniendo intacto el coreano estandar. El modelo parte del checkpoint base Qwen/Qwen3-ASR-1.7B (licencia Apache-2.0) y se entrena con ajuste completo de parametros, incluido el codificador de audio, con pesos maestros en FP32 y una sola epoca.
 
-La contribucion principales es medible: sobre conjuntos de test dialectales sellados antes del entrenamiento, el CER agrupado baja del 13,52 % al 10,81 % (mejora relativa del 20,1 %), con mejora en las cinco regiones y sin degradar el coreano estandar (Zeroth-Korean pasa del 3,83 % al 3,66 %). El entrenamiento combina 289,6 horas de audio dialectal de AI Hub con 19.233 enunciados de Zeroth-Korean, en una sola epoca y con ajuste de todos los parametros, incluido el encoder de audio.
+El problema que aborda es la degradacion del reconocimiento en variedades dialectales del coreano, especialmente el jeju (제주어), donde el modelo base presenta tasas de error muy elevadas. Segun las mediciones del autor, la tasa de error de caracteres (CER) agrupada en los conjuntos de prueba sellados de dialectos baja del 13,52% al 10,81% (una mejora relativa del 20,1%), con mejora en las cinco regiones y sin degradacion en coreano estandar (Zeroth-Korean pasa de 3,83% a 3,66%).
 
-El modelo tiene 2.038.052.480 parametros (unos 2,04 mil millones) y un repositorio de 8,2 GB. Es relevante ahora porque los dialectos coreanos, y en particular el jejuano, carecen de cobertura decente en los ASR multilingues genericos, y esta es una de las pocas liberaciones con evaluacion pre-registrada y comparativa explicita contra su modelo base. Conviene subrayar que el autor la describe como una release de investigacion con puertas de validacion, no como un modelo validado en produccion.
+Es relevante porque demuestra que un fine-tune relativamente economico (289,6 horas de audio dialectal de AI Hub mas el conjunto de entrenamiento Zeroth-Korean) puede mejorar de forma sustancial el rendimiento en dialectos sin sacrificar el dominio estandar. No obstante, el propio autor lo describe como una "research-gate release", no como un modelo validado para produccion. El checkpoint tiene 2.038.052.480 parametros y un tamano de repositorio de 8,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (modelo base Qwen/Qwen3-ASR-1.7B) con encoder de audio; la informacion disponible no detalla capas, tipo de atencion ni composicion interna |
-| Parametros totales | 2.038.052.480 (~2,04 B) |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Qwen3-ASR (transformer multimodal audio-texto, herencia de Qwen3-ASR-1.7B) |
+| Parametros totales | 2.038.052.480 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el checkpoint se publica cargable en bf16 y la model card no documenta variantes GGUF, AWQ, GPTQ ni int8 |
-| Idiomas soportados | coreano (entrenado y evaluado); acepta los otros 51 idiomas del modelo base, pero no fueron evaluados |
-| Licencia | Apache-2.0 para los pesos; no se incluye audio ni transcripciones de AI Hub |
-| Formato de pesos | safetensors (checkpoint unico cargable en bf16, con configuraciones de tokenizer y processor) |
-| Tarea / pipeline | automatic-speech-recognition (ASR) |
-| Tamano del repositorio | 8,2 GB |
-| Fecha de publicacion | 23 de octubre de 2026 |
+| Tipos de cuantizacion | no disponible (checkpoint bf16 cargable; el autor no documenta cuantizaciones) |
+| Idiomas soportados | coreano (ko); acepta los otros 51 idiomas del modelo base, no evaluados |
+| Licencia | Apache-2.0 (pesos); sin audio ni transcripciones de AI Hub incluidos |
+| Formato de pesos | safetensors (checkpoint unico cargable en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-ASR-1.7B y aplica un ajuste fino de parametros completos que incluye el encoder de audio, con pesos maestros en FP32 y una sola epoca de entrenamiento. No se documentan en la informacion disponible ni la composicion exacta del encoder, ni el numero de capas del decodificador, ni la longitud de contexto soportada. Tampoco se menciona el uso de RLHF, DPO u otra fase de alineacion posterior al ajuste supervisado.
+El modelo hereda la arquitectura de Qwen3-ASR-1.7B, un modelo de reconocimiento automatico del habla que combina un codificador de audio con un decodificador de lenguaje de tipo transformer. El ajuste fino es de parametros completos, incluyendo el codificador de audio, con pesos maestros en FP32 y una sola epoca de entrenamiento. No se documentan innovaciones arquitectonicas propias; el checkpoint es un reemplazo directo (drop-in replacement) del modelo base y se usa con el paquete oficial `qwen-asr`.
 
-Los datos de entrenamiento son 289,6 horas de habla dialectal coreana procedente de AI Hub, repartidas entre las cinco regiones con un maximo de 60 horas por region, mas el conjunto de entrenamiento de Zeroth-Korean (19.233 enunciados) para preservar el rendimiento en coreano estandar. La innovacion metodologica destacable no esta en la arquitectura, sino en el protocolo de evaluacion: los conjuntos de test dialectales se sellaron antes del entrenamiento y se definieron dos puertas pre-registradas. La GD1 exige una reduccion del CER dialectal agrupado de al menos el 15 % sin regresion en ninguna region; la GD2 exige que Zeroth-Korean no empeore mas de 0,3 puntos porcentuales respecto al modelo base. Ambas se cumplieron. La decodificacion usada en todas las cifras es greedy (`do_sample=False`), con `language="Korean"` forzado, `max_new_tokens=256` e inferencia en bf16 sobre una H100.
+Los datos de entrenamiento consisten en 289,6 horas de audio dialectal coreano de AI Hub (cinco regiones, con un maximo de 60 horas por region) mas el conjunto de entrenamiento Zeroth-Korean (19.233 enunciados). El autor define puertas de evaluacion pre-registradas: GD1 exige una mejora agrupada de CER dialectal de al menos el 15% sin regresion regional, y GD2 exige que Zeroth-Korean no empeore mas de 0,3 puntos porcentuales respecto al base. Ambas se superaron. La decodificacion empleada en todas las cifras es greedy (`do_sample=False`), con `language="Korean"` forzado, `max_new_tokens=256` e inferencia en bf16 sobre una H100.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en coreano estandar y en cinco dialectos regionales (Gangwon, Gyeongsang, Jeolla, Jeju, Chungcheong), con especial mejora en jejuano.
-- Discriminacion efectiva entre enunciados con formas dialectales y enunciados en coreano estandar dentro de una misma region, segun la particion publicada por el autor.
-- Forzado explicito de idioma mediante el parametro `language="Korean"` en la API de `qwen-asr`.
-- Procesamiento por lotes: la configuracion de referencia usa `max_inference_batch_size=16`.
-- Entrada de audio flexible: ruta local, URL o tupla `(numpy array, sample_rate)`, con WAV mono a 16 kHz como formato de referencia.
-- Salida con numerales escritos en coreano con mayor frecuencia que el modelo base, herencia de las etiquetas de Zeroth-Korean (por ejemplo, 이천 십 일 년).
-- Compatibilidad con los otros 51 idiomas del modelo base a nivel de arquitectura, aunque sin evaluacion publicada.
-- No se documentan capacidades de tool calling, function calling, uso como agente, razonamiento multi-paso, vision ni generacion de audio.
+- Reconocimiento automatico del habla en coreano, con mejora especifica en cinco dialectos regionales (Gangwon, Gyeongsang, Jeolla, Jeju, Chungcheong).
+- Transcripcion de audio de 16 kHz mono en formato WAV, ya sea desde ruta local, URL o tupla (array numpy, frecuencia de muestreo).
+- Mantenimiento del rendimiento en coreano estandar de lectura (Zeroth-Korean).
+- Soporte de los otros 51 idiomas del modelo base, aunque no evaluados por el autor.
+- Salida con convenciones de transcripcion heredadas de las etiquetas de entrenamiento: forma hablada sin normalizacion de puntuacion (AI Hub) y numeros escritos en coreano (Zeroth-Korean), con mayor frecuencia de numerales coreanos que el modelo base.
+- Procesamiento por lotes con `max_inference_batch_size=16`.
+- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla del propio ASR.
 
 ## Casos de uso
 
-- Subtitulado y transcripcion de contenido audiovisual regional: el modelo reduce el CER en Gyeongsang del 5,94 % al 4,97 % y en Gangwon del 10,62 % al 8,29 %, lo que lo hace util para subtitular programas con habla regional donde un ASR generico obliga a una correccion manual intensiva.
-- Documentacion de patrimonio oral y entrevistas en jejuano: la particion dialectal de Jeju baja del 39,07 % al 28,44 % de CER. Sigue siendo un error alto en terminos absolutos, por lo que el flujo realista es transcripcion asistida con revision humana, no transcripcion automatica sin supervision.
-- Investigacion linguistica y construccion de corpus: la separacion entre enunciados dialectales y estandar publicada por el autor permite usar el modelo para pre-etiquetar grabaciones de campo y priorizar la revision donde el modelo concentra el error.
-- Pre-etiquetado para entrenar otros ASR coreanos: con licencia Apache-2.0 y pesos abiertos, sirve como generador de transcripciones iniciales sobre grandes volumenes de audio dialectal, que despues se corrigen manualmente.
-- Sustitucion directa del modelo base en pipelines existentes: al mantener arquitectura y numero de parametros, se puede cambiar el checkpoint sin tocar el codigo, lo que simplifica las pruebas A/B frente a Qwen3-ASR-1.7B en un sistema ya desplegado.
-- Dictado y notas de reunion en coreano estandar: con un CER del 3,66 % en Zeroth-Korean, es adecuado para voz limpia de un solo canal, que es exactamente el dominio evaluado.
-- Evaluacion comparativa de tecnicas de adaptacion al dialecto: las puertas pre-registradas y las tablas por region y por particion lo convierten en una linea base reproducible para medir otros ajustes finos.
+- Transcripcion de archivos de audio dialectal coreano: el modelo reduce la CER agrupada del 13,52% al 10,81% en los conjuntos de prueba sellados, por lo que es adecuado para digitalizar grabaciones de hablantes de Gangwon, Gyeongsang, Jeolla, Jeju y Chungcheong.
+- Investigacion linguistica sobre el jeju (제주어): la mejora mas pronunciada se da en el split dialectal de Jeju (CER del 39,07% al 28,44%), lo que lo hace util para corpus y estudios de esta variedad.
+- Archivado y preservacion de patrimonio oral: la mejora en dialectos permite transcribir entrevistas y grabaciones historicas con menor tasa de error que el modelo base.
+- Generacion de subtitulos para contenido regional coreano: con decodificacion greedy determinista y salida en forma hablada, encaja en pipelines de subtitulado de material dialectal.
+- Punto de partida para fine-tunes posteriores: al ser un checkpoint compatible con `qwen-asr` y licencia Apache-2.0, sirve como base para adaptaciones a dominios o regiones adicionales.
+- Evaluacion comparativa de ASR en coreano: sus conjuntos de prueba sellados y sus puertas pre-registradas permiten reproducir la comparacion frente al modelo base con la misma decodificacion y hardware.
+- Prototipado en investigacion: el autor lo presenta como research-gate release, adecuado para experimentos controlados con audio limpio de un solo canal.
 
 ## Benchmarks y rendimiento
 
-Conjuntos de test dialectales sellados antes del entrenamiento. CER por caracter, decodificacion greedy, bf16, una H100 NVL. Dos repeticiones con salida identica a nivel de caracter.
+Resultados de CER medidos por el autor sobre conjuntos de prueba sellados, misma decodificacion y hardware (1x H100 NVL), comparando el modelo base con este checkpoint:
 
-| Region | Enunciados | CER base | CER v1 | Cambio relativo |
+| Region | n utts | CER base | CER v1 | Cambio relativo |
 |---|---|---|---|---|
-| Gangwon (강원) | 300 | 10,62 % | 8,29 % | −21,9 % |
-| Gyeongsang (경상) | 300 | 5,94 % | 4,97 % | −16,4 % |
-| Jeolla (전라) | 300 | 13,43 % | 11,94 % | −11,1 % |
-| Jeju (제주) | 300 | 31,55 % | 23,62 % | −25,1 % |
-| Chungcheong (충청) | 195 | 8,51 % | 6,63 % | −22,1 % |
-| Agrupado (1.395 en., 25.332 caracteres de referencia) | 1.395 | 13,52 % | 10,81 % | −20,1 % |
-| Media ponderada por enunciados | 1.395 | 14,42 % | 11,43 % | −20,7 % |
+| Gangwon (강원) | 300 | 10,62% | 8,29% | −21,9% |
+| Gyeongsang (경상) | 300 | 5,94% | 4,97% | −16,4% |
+| Jeolla (전라) | 300 | 13,43% | 11,94% | −11,1% |
+| Jeju (제주) | 300 | 31,55% | 23,62% | −25,1% |
+| Chungcheong (충청) | 195 | 8,51% | 6,63% | −22,1% |
+| Agrupado (1.395 utts / 25.332 caracteres) | 1.395 | 13,52% | 10,81% | −20,1% |
+| Media ponderada por enunciado | 1.395 | 14,42% | 11,43% | −20,7% |
 
-Particion por presencia de formas dialectales en la transcripcion de referencia:
+Desglose dialectal frente a estandar en los conjuntos de prueba:
 
-| Particion | Enunciados | CER base | CER v1 | Cambio relativo |
+| Split | n | CER base | CER v1 | Cambio relativo |
 |---|---|---|---|---|
-| Jeju · dialectal (제주어) | 134 | 39,07 % | 28,44 % | −27,2 % |
-| Jeju · estandar | 166 | 24,15 % | 18,88 % | −21,8 % |
-| Gangwon · dialectal | 63 | 11,71 % | 10,69 % | −8,7 % |
-| Gangwon · estandar | 237 | 10,31 % | 7,62 % | −26,1 % |
-| Gyeongsang · estandar | 293 | 5,87 % | 4,74 % | −19,2 % |
-| Jeolla · dialectal | 27 | 16,88 % | 11,56 % | −31,5 % |
-| Jeolla · estandar | 273 | 13,04 % | 11,98 % | −8,1 % |
-| Chungcheong · dialectal | 51 | 11,66 % | 8,33 % | −28,6 % |
-| Chungcheong · estandar | 144 | 7,43 % | 6,05 % | −18,6 % |
+| Jeju · dialectal | 134 | 39,07% | 28,44% | −27,2% |
+| Jeju · estandar | 166 | 24,15% | 18,88% | −21,8% |
+| Gangwon · dialectal | 63 | 11,71% | 10,69% | −8,7% |
+| Gangwon · estandar | 237 | 10,31% | 7,62% | −26,1% |
+| Gyeongsang · estandar | 293 | 5,87% | 4,74% | −19,2% |
+| Jeolla · dialectal | 27 | 16,88% | 11,56% | −31,5% |
+| Jeolla · estandar | 273 | 13,04% | 11,98% | −8,1% |
+| Chungcheong · dialectal | 51 | 11,66% | 8,33% | −28,6% |
+| Chungcheong · estandar | 144 | 7,43% | 6,05% | −18,6% |
 
 Guardarrail de coreano estandar:
 
-| Conjunto | Enunciados | CER base | CER v1 | Puerta |
+| Conjunto | n | CER base | CER v1 | Puerta |
 |---|---|---|---|---|
-| Zeroth-Korean (muestra sellada de 200 enunciados) | 200 | 3,83 % | 3,66 % | ≤ 4,13 % → cumple |
+| Zeroth-Korean test (muestra sellada de 200 utts) | 200 | 3,83% | 3,66% | ≤ 4,13% → superada |
 
-No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks de texto, por no ser un modelo de lenguaje general. En latencia, el autor indica que arquitectura y numero de parametros son identicos al modelo base y que el throughput es el mismo; la informacion disponible se interrumpe en ese punto y no incluye cifras completas de latencia ni de throughput.
+El autor advierte que los splits con menos de 150 enunciados (Jeolla dialectal n=27, Chungcheong dialectal n=51, Gangwon dialectal n=63) deben leerse solo como orientacion; un unico enunciado en el split Jeolla dialectal equivale a unos 3,7 puntos porcentuales de CER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculo a partir de los 2,04 B de parametros, no publicada por el autor): unos 4,1 GB solo para pesos en bf16 y unos 8,2 GB en FP32; con activaciones y lotes de hasta 16 enunciados, el consumo realista se situa en la franja de 6 a 10 GB.
-- GPU de referencia usada por el autor: 1× H100 NVL, con `device_map="cuda:0"`, bf16 y `max_inference_batch_size=16`.
-- Cabe en GPU de consumo: por debajo de los 10 GB estimados, es viable en RTX 3060 de 12 GB, RTX 4070, RTX 4080 y RTX 4090; en tarjetas de 8 GB requeriria reducir el tamano de lote.
-- Opciones de despliegue: paquete oficial `qwen-asr` (`pip install -U qwen-asr`) con `Qwen3ASRModel.from_pretrained`, o carga via `transformers` (libreria declarada en el repositorio). El repositorio incluye el tag `endpoints_compatible`.
-- Soporte en vLLM, llama.cpp, Ollama o TGI: no disponible en la informacion proporcionada. No hay variantes GGUF publicadas.
-- Latencia y throughput: no disponible. El autor afirma que son identicos al modelo base por no haber cambios de arquitectura ni de parametros, pero no publica cifras completas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 2.038.052.480 parametros en bf16 el peso de los parametros ronda los 4 GB, a lo que hay que sumar el codificador de audio y las activaciones.
+- GPU empleada por el autor para todas las mediciones: 1x H100 NVL, con inferencia en bf16.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el autor solo documenta H100.
+- Encaje en GPU de consumo: no documentado; el tamano de parametros sugiere que podria caber en GPU de consumo de gama alta, pero no hay confirmacion del autor.
+- Opciones de despliegue: paquete oficial `qwen-asr` con `Qwen3ASRModel.from_pretrained` y `device_map`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
+- Latencia y throughput: la model card afirma que la arquitectura y el numero de parametros no cambian respecto al modelo base, por lo que el throughput es el mismo, pero la seccion de latencia aparece truncada en la informacion disponible; no se ofrecen cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER dialectal coreano | CER coreano estandar | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Thaki-ASR-KO-Dialects-v1 | 2,04 B | no disponible | 10,81 % (agrupado, 1.395 en.) | 3,66 % (Zeroth, 200 en.) | Apache-2.0 | pesos en Hugging Face |
-| Qwen3-ASR-1.7B (base) | 2,04 B | no disponible | 13,52 % (mismos conjuntos) | 3,83 % (mismos conjuntos) | Apache-2.0 | pesos publicos |
-| Whisper large-v3 | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada | pesos publicos |
-| Otros ASR especificos para dialectos coreanos | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Idiomas | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Thaki-ASR-KO-Dialects-v1 | 2.038.052.480 | coreano (51 adicionales no evaluados) | ASR con fine-tune en dialectos coreanos | Apache-2.0 | Hugging Face (76 descargas) |
+| Qwen/Qwen3-ASR-1.7B (base) | no disponible en la informacion | 52 idiomas | ASR multilingue | Apache-2.0 | Hugging Face |
+| Otras alternativas de ASR coreano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion con datos verificables en la informacion disponible es contra el modelo base, sobre los mismos conjuntos sellados y la misma decodificacion. No se han publicado en esta informacion resultados de terceros sobre los mismos conjuntos de test dialectales, por lo que cualquier comparacion con Whisper u otros ASR coreanos queda pendiente de evaluacion directa.
+La informacion proporcionada solo permite comparar con el modelo base. No se dispone de datos de benchmarks de terceros para establecer una comparativa con otros sistemas de ASR en coreano.
 
 ## Limitaciones y advertencias
 
-- Release de investigacion: el propio autor la describe como "research-gate release", no validada en produccion. Las puertas GD1 y GD2 se cumplieron, pero no equivalen a una validacion operativa.
-- Dominio de evaluacion muy acotado: solo grabaciones limpias, monocanal, de AI Hub, con una poblacion de hablantes sesgada hacia voces femeninas.
-- No evaluado en audio con ruido, audio de campo lejano (far-field), hablantes masculinos, voces infantiles ni en idiomas distintos del coreano. El rendimiento en esos escenarios es desconocido.
-- Jeju sigue teniendo un CER absoluto alto: 23,62 % global y 28,44 % en la particion dialectal. No es apto para transcripcion automatica sin revision en ese dominio.
-- Jeolla es la region con menor mejora (−11,1 %) y no habria superado por si sola el umbral del 15 % de la puerta GD1.
-- Particiones pequenas (Jeolla dialectal n=27, Chungcheong dialectal n=51, Gangwon dialectal n=63) deben leerse solo como orientacion: un unico enunciado en la particion de Jeolla dialectal equivale a unos 3,7 puntos porcentuales de CER.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. Como todo modelo de la familia, puede generar salidas fluidas pero incorrectas en audio dificil; se recomienda validacion con tasa de confianza o revision humana en dominios de alto riesgo.
-- Convencion de salida no normalizada: las transcripciones siguen el formato hablado sin normalizacion de puntuacion y favorecen los numerales escritos en coreano, lo que exige posprocesado si se necesita texto con cifras o puntuacion estandar.
-- Sesgo de hablante: la sobrerrepresentacion de voces femeninas en el corpus de entrenamiento puede degradar el rendimiento con voces masculinas; no se han publicado mediciones por genero.
-- Licencia: los pesos son Apache-2.0, pero el corpus AI Hub subyacente tiene sus propias condiciones de uso, no detalladas en la model card. El audio y las transcripciones no se redistribuyen. Antes de un uso comercial conviene revisar los terminos de AI Hub y de Zeroth-Korean.
-- Modelo reciente y sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente por terceros.
+- El autor lo califica explicitamente como research-gate release, no como modelo validado para produccion.
+- Evaluado solo con grabaciones limpias, de un solo canal, de AI Hub, con un conjunto de hablantes sesgado hacia voces femeninas.
+- No evaluado con audio ruidoso o de campo lejano, hablantes masculinos, ninos ni idiomas distintos del coreano.
+- Los otros 51 idiomas del modelo base son aceptados pero no fueron evaluados; su rendimiento es desconocido.
+- El jeju sigue presentando una CER elevada (23,62% agrupada; 28,44% en el split dialectal), por lo que la transcripcion de esta variedad sigue siendo propensa a errores.
+- Los splits dialectales pequenos (n < 150) tienen alta varianza y no deben interpretarse como estimaciones fiables.
+- El guardarrail de coreano estandar solo acredita que no empeoro en habla de lectura; no implica una mejora general del ASR en coreano.
+- Mayor frecuencia de numerales coreanos en la salida que el modelo base, y ausencia de normalizacion de puntuacion en las transcripciones de estilo AI Hub.
+- La licencia Apache-2.0 cubre los pesos, pero no se incluyen audio ni transcripciones de AI Hub; su uso queda sujeto a las condiciones de dicho corpus.
+- No se documentan sesgos especificos mas alla del sesgo de genero en el conjunto de evaluacion.
+- Riesgo de alucinacion y de errores de sustitucion, insercion y borrado de caracteres inherente al ASR; el autor no cuantifica este riesgo fuera de los conjuntos evaluados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/Thaki-ASR-KO-Dialects-v1
+- Hugging Face: https://huggingface.co/ThakiCloud/Thaki-ASR-KO-Dialects-v1
 - Model card en coreano: https://huggingface.co/ThakiCloud/Thaki-ASR-KO-Dialects-v1/blob/main/MODEL_CARD.ko.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 - Dataset Zeroth-Korean: https://huggingface.co/datasets/Bingsu/zeroth-korean
-- Paper referenciado en los tags (arXiv:2601.21337): https://arxiv.org/abs/2601.21337
-- Paquete de inferencia: `qwen-asr` via pip (`pip install -U qwen-asr`)
+- Paper referenciado (arXiv:2601.21337): https://arxiv.org/abs/2601.21337

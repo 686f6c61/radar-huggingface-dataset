@@ -2,95 +2,98 @@
 
 ## Resumen
 
-MIST-QG-1.1-GGUF es la distribucion en formato GGUF de MIST-QG-1.1, un modelo de generacion de preguntas desarrollado por Olaverse. Su tarea es concreta: recibe un pasaje de texto y produce las preguntas que ese pasaje responde, con control explicito sobre el idioma de salida y, opcionalmente, sobre el numero de preguntas. El modelo base declara cobertura de 324 idiomas y capacidad de direccionamiento cruzado entre idiomas (pasaje en un idioma, preguntas en otro).
+MIST-QG-1.1 es un modelo especializado en generacion de preguntas (question generation) a partir de un pasaje de texto. Desarrollado por Olaverse Lab, lee un fragmento y produce las preguntas que ese pasaje responde, con control explicito del idioma de salida y, opcionalmente, del numero de preguntas. Segun la model card, cubre 324 idiomas y admite direcciones cross-lingual (pasaje en un idioma, preguntas en otro).
 
-El modelo base tiene 4.205.751.296 parametros, lo que lo situa en la categoria de modelos de aproximadamente 4B, adecuados para ejecucion local. Esta variante GGUF esta pensada para llama.cpp y todo lo construido sobre el (Ollama, LM Studio, llama-cpp-python), con cuantizaciones generadas mediante una importance matrix calculada a partir de prompts y respuestas de MIST-QG en unos 300 idiomas, de modo que la perdida por cuantizacion se concentre fuera de las capacidades relevantes para la tarea.
+La version aqui descrita es la cuantizacion GGUF de MIST-QG-1.1, pensada para llama.cpp y todo lo construido sobre el (Ollama, LM Studio). Los pesos originales suman 4.205.751.296 parametros (aproximadamente 4,2 mil millones), un tamano que permite ejecucion local en CPU y en GPUs de consumo. El repositorio GGUF ocupa 26,9 GB e incluye multiples niveles de cuantizacion, desde BF16 hasta Q3_K_M.
 
-La relevancia practica del modelo esta en la generacion de datos sinteticos para recuperacion de informacion: producir pares pregunta-respuesta a partir de corpus para entrenar o evaluar sistemas RAG, y hacerlo de forma multilingue con un modelo pequeno, con licencia Apache-2.0 y ejecutable en CPU. El repositorio GGUF ocupa 26,9 GB e incluye siete cuantizaciones mas la matriz de importancia.
+Su relevancia practica esta en la generacion de datos sinteticos para recuperacion (retrieval) y evaluacion: genera pares pregunta-respuesta multilingues de forma masiva sin depender de APIs externas. La licencia Apache-2.0 facilita su integracion en productos y pipelines comerciales. La model card advierte de que para generacion a gran escala en GPU conviene usar los pesos originales con vLLM, ya que los GGUF estan orientados a portatiles, CPUs y aplicaciones locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 4.205.751.296 parametros; la model card no detalla la arquitectura) |
-| Parametros totales | 4.205.751.296 |
+| Arquitectura | no disponible (modelo transformer de la familia base MIST-QG-1.1; la model card no detalla la arquitectura) |
+| Parametros totales | 4.205.751.296 (unos 4,2 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.096 tokens recomendados por el autor para un pasaje de ~2.000 caracteres y sus preguntas |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, BF16 (mas fichero imatrix) |
-| Idiomas soportados | 324 idiomas (segun la model card); etiqueta `multilingual` |
+| Longitud de contexto | 4.096 tokens recomendados (suficiente para un pasaje de unos 2.000 caracteres y sus preguntas) |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M (con importance matrix multilingue) |
+| Idiomas soportados | 324 idiomas (multilingue y cross-lingual) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
-
-Tabla de ficheros publicados:
-
-| Fichero | Cuantizacion | Tamano | Uso indicado por el autor |
-|---|---|---|---|
-| `MIST-QG-1.1-Q8_0.gguf` | Q8_0 | 4,5 GB | Mejor calidad, practicamente identico a los pesos originales |
-| `MIST-QG-1.1-Q6_K.gguf` | Q6_K | 3,5 GB | Muy cercano a Q8_0 con menor tamano |
-| `MIST-QG-1.1-Q5_K_M.gguf` | Q5_K_M | 3,1 GB | Calidad alta |
-| `MIST-QG-1.1-Q4_K_M.gguf` | Q4_K_M | 2,7 GB | Opcion por defecto recomendada para portatiles y CPU |
-| `MIST-QG-1.1-IQ4_XS.gguf` | IQ4_XS | 2,5 GB | 4 bits mas pequeno, para memoria ajustada |
-| `MIST-QG-1.1-Q3_K_M.gguf` | Q3_K_M | 2,3 GB | El mas pequeno; mas repeticion, para borradores rapidos |
-| `MIST-QG-1.1-BF16.gguf` | BF16 | 8,4 GB | Precision completa, para crear cuantizaciones propias |
-| `MIST-QG-1.1.imatrix.gguf` | - | no disponible | Matriz de importancia para generar otras cuantizaciones |
+| Formato de pesos | GGUF (llama.cpp); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio GGUF no describe la arquitectura interna del modelo base: no se indica si es un transformer denso, un MoE ni detalles de atencion. Lo unico verificable es el recuento de parametros (4.205.751.296) y la naturaleza del modelo como generador de texto con formato de prompt en texto plano, sin plantilla de chat.
+La model card no detalla la arquitectura interna del modelo base MIST-QG-1.1 (tipo de transformer, atencion, composicion del dataset o numero de tokens de entrenamiento). Lo que si se documenta es la funcion: el modelo recibe un pasaje etiquetado con su idioma y una instruccion que especifica el idioma de las preguntas y, opcionalmente, su cantidad, y responde con una pregunta por linea precedida de "- ". No usa plantilla de chat; el prompt es texto plano con nombres de idioma escritos completos en ingles.
 
-El dato tecnico destacable de esta publicacion es el proceso de cuantizacion. Todas las versiones cuantizadas se generaron con una importance matrix calculada a partir de prompts y respuestas de MIST-QG en aproximadamente 300 idiomas, mas ejemplos cruzados entre idiomas. Esto implica que la calibracion de la cuantizacion no se hizo con texto generico, sino con la distribucion real de la tarea, incluyendo su componente multilingue. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni uso de RLHF o DPO en el modelo base.
+El aspecto tecnico mas destacable de esta release es el proceso de cuantizacion: todas las versiones GGUF se generaron con una importance matrix (imatrix) calculada a partir de prompts y respuestas de MIST-QG en unos 300 idiomas, ademas de ejemplos cross-lingual. Esto preserva los pesos relevantes para la tarea en todos los idiomas cubiertos, en lugar de optimizar solo para ingles. El repositorio incluye el propio fichero imatrix para quien quiera generar cuantizaciones adicionales.
 
 ## Capacidades
 
-- Generacion de preguntas a partir de un pasaje: el modelo escribe las preguntas que el texto responde, reformuladas con sus propias palabras.
-- Control del idioma de salida: el usuario especifica el idioma de las preguntas de forma explicita en el prompt (nombre del idioma escrito completo, en ingles).
-- Direccionamiento cruzado entre idiomas: pasaje en un idioma y preguntas en otro, segun el ejemplo de la model card (pasaje en yoruba o hausa, preguntas en ingles).
-- Cobertura declarada de 324 idiomas.
-- Control del numero de preguntas: se puede pedir un numero concreto sustituyendo la linea final del prompt (por ejemplo, `3 questions in <idioma>...`).
-- Salida estructurada sencilla: una pregunta por linea, cada una precedida de `- `, y parada automatica tras la ultima.
-- Generacion de texto de proposito general limitada: la etiqueta `text-generation` aplica, pero el modelo esta especializado en la tarea de generacion de preguntas.
-- No se documenta soporte de tool calling, function calling, modo agente, vision ni audio.
+- Generacion de preguntas a partir de un pasaje: produce las preguntas que el texto responde, redactadas "con tus propias palabras" segun la instruccion del prompt.
+- Control del numero de preguntas: se puede pedir un numero concreto (por ejemplo, "3 questions in English...").
+- Control del idioma de salida: se especifica el idioma de las preguntas de forma explicita.
+- Soporte multilingue amplio: 324 idiomas declarados.
+- Generacion cross-lingual: pasaje en un idioma y preguntas en otro distinto.
+- Generacion de datos sinteticos para retrieval y evaluacion de sistemas de busqueda.
+- Salida estructurada simple: una pregunta por linea con prefijo "- ", y parada automatica tras la ultima.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Generacion de datos sinteticos para RAG: dado un corpus de documentos, el modelo produce preguntas que cada fragmento responde; esos pares pregunta-pasaje sirven para entrenar retrievers o para construir conjuntos de evaluacion de recuperacion. La ventana de 4.096 tokens cubre pasajes de hasta ~2.000 caracteres con margen para las preguntas.
-- Evaluacion multilingue de sistemas de recuperacion: con soporte declarado de 324 idiomas y direccionamiento cruzado, se pueden generar preguntas en un idioma sobre pasajes en otro y medir si el retriever encuentra el fragmento correcto en escenarios cross-lingual.
-- Aumento de datasets de QA existentes: a partir de pasajes ya anotados se generan preguntas adicionales con distinta formulacion, ampliando la cobertura lexica del conjunto de entrenamiento sin anotacion manual.
-- Ejecucion local en portatiles y CPU: con `Q4_K_M` (2,7 GB) el modelo cabe en equipos sin GPU dedicada, lo que permite generar preguntas en local sin enviar el corpus a un servicio externo, relevante para datos sensibles.
-- Integracion en aplicaciones de escritorio: al ser GGUF compatible con Ollama y LM Studio, se puede incorporar a herramientas de escritorio que necesiten proponer preguntas sobre un texto pegado por el usuario (por ejemplo, generacion de tarjetas de estudio o de preguntas de autoevaluacion).
-- Preprocesado por lotes en pipelines de datos: para volumenes moderados, llama.cpp o llama-cpp-python permiten procesar lotes de pasajes con el prompt en texto plano y parsear la salida linea a linea; el autor advierte que para millones de pasajes en GPU conviene usar los pesos originales con vLLM por throughput.
-- Generacion de consultas de busqueda a partir de documentacion tecnica: el modelo puede producir formulaciones de consulta que un fragmento de manual responde, utiles para construir conjuntos de consultas de prueba en buscadores internos.
+- Generacion de datos sinteticos para entrenar retrievers: dado un corpus de documentos, el modelo produce preguntas que cada pasaje responde, generando pares pregunta-pasaje para fine-tuning de modelos de embedding y reranking. Su cobertura de 324 idiomas permite construir datasets multilingues con un solo modelo.
+- Evaluacion de sistemas RAG: generar preguntas a partir de los documentos indexados permite crear conjuntos de evaluacion automatizados y comprobar si el sistema recupera el pasaje correcto para cada pregunta.
+- Busqueda cross-lingual: con un corpus en un idioma (por ejemplo, yoruba o hausa) se pueden generar preguntas en ingles para construir indices o evaluar la recuperacion entre idiomas, como ilustra la propia model card.
+- Ampliacion de FAQs y bases de conocimiento: a partir de articulos o documentacion interna se generan preguntas frecuentes candidatas que luego se revisan y publican.
+- Generacion de quizzes y material educativo: a partir de apuntes o textos de estudio se obtienen preguntas sobre el contenido, ajustando el numero y el idioma al alumnado.
+- Ejecucion local en portatiles y aplicaciones de escritorio: con Q4_K_M (2,7 GB) el modelo cabe en equipos sin GPU dedicada y se integra via llama.cpp, Ollama o LM Studio para herramientas de anotacion o generacion de preguntas offline.
+- Preprocesado en pipelines de datos: integrado en scripts de Python con llama-cpp-python para enriquecer datasets con preguntas derivadas antes de indexar o entrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de esta variante GGUF remite a la model card del modelo base (`olaverse/MIST-QG-1.1`) para los benchmarks y detalles completos, pero esos datos no forman parte de la informacion proporcionada.
+La model card de la version GGUF remite a la model card del modelo base (olaverse/MIST-QG-1.1) para los benchmarks y detalles completos, pero no incluye cifras en el texto proporcionado.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: BF16 8,4 GB; Q8_0 4,5 GB; Q6_K 3,5 GB; Q5_K_M 3,1 GB; Q4_K_M 2,7 GB; IQ4_XS 2,5 GB; Q3_K_M 2,3 GB. A estas cifras hay que sumar el contexto (4.096 tokens) y el overhead de llama.cpp.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cualquier GPU consumer con 6-8 GB o mas de VRAM puede alojar las cuantizaciones de 4 a 6 bits con contexto completo; una RTX 4090 o similar permite ademas las versiones Q8_0 y BF16 con holgura. A100 y H100 no son necesarias para esta variante; el autor recomienda vLLM con los pesos originales para generacion a gran escala en GPU.
-- Cabida en GPU consumer: si. Las cuantizaciones Q4_K_M, IQ4_XS y Q3_K_M (2,3-2,7 GB) caben en practicamente cualquier GPU consumer moderna e incluso en equipos integrados; Q8_0 y BF16 requieren GPU de gama media-alta o mas VRAM.
-- Despliegue: llama.cpp (`llama-completion`), llama-cpp-python, Ollama, LM Studio y cualquier runtime basado en llama.cpp. Para alto throughput en GPU, el autor remite a los pesos originales con vLLM.
-- Latencia y throughput: no disponibles. El autor solo indica cualitativamente que los pesos originales con vLLM ofrecen un throughput muy superior para millones de pasajes.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero mas overhead. Q4_K_M (2,7 GB) requiere unos 3-4 GB; Q8_0 (4,5 GB) unos 5-6 GB; BF16 (8,4 GB) unos 9-10 GB.
+- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060/4060, RTX 4070, RTX 4090) para las cuantizaciones de 4 a 8 bits; A100/H100 solo tienen sentido para despliegues masivos, y en ese caso la model card recomienda los pesos originales con vLLM en lugar de GGUF.
+- Cabe en GPU de consumo: si, en todas las cuantizaciones; Q4_K_M e IQ4_XS caben incluso en GPUs de 4-6 GB.
+- CPU: el modelo esta pensado explicitamente para CPU y portatiles; Q4_K_M (2,7 GB) es el valor por defecto recomendado para estos entornos.
+- Opciones de despliegue: llama.cpp (llama-completion), llama-cpp-python, Ollama y LM Studio. Para alto throughput en GPU, los pesos originales con vLLM o Transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card solo indica que los pesos originales con vLLM ofrecen un throughput muy superior para generacion a gran escala.
+- Configuracion de inferencia: temperatura 0,3 y top-p 0,9; evitar decodificacion greedy (temperatura 0) porque puede provocar repeticiones, sobre todo con los ficheros mas pequenos. Contexto de 4.096 tokens y stop string opcional de linea en blanco.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de generacion de preguntas ni datos de rendimiento que permitan una comparacion fundamentada. Como referencia estructural, el propio autor distingue entre esta variante GGUF (orientada a portatiles, CPU y aplicaciones locales) y los pesos originales de MIST-QG-1.1 con vLLM (orientados a generacion masiva en GPU), pero no se aportan cifras comparativas.
+No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de generacion de preguntas. Como referencia de categoria, se trata de un modelo especializado de unos 4,2 mil millones de parametros, licencia Apache-2.0 y despliegue local via GGUF, frente a alternativas genericas de proposito general de tamano similar que requeririan prompting especifico y no ofrecen control nativo de idioma de salida ni de numero de preguntas.
+
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato local |
+|---|---|---|---|---|---|
+| MIST-QG-1.1-GGUF | 4,2 mil millones | 4.096 tokens | Generacion de preguntas multilingue (324 idiomas) | Apache-2.0 | GGUF |
+| Alternativas de proposito general de tamano similar | no disponible | no disponible | Generica | variable | variable |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no es un asistente general. Su uso previsto es la generacion de preguntas a partir de pasajes; fuera de esa tarea el rendimiento no esta documentado.
-- Prompt sin plantilla de chat: hay que escribir el prompt exactamente en el formato indicado, con los nombres de idioma completos y en ingles. Un formato distinto puede degradar la salida.
-- Decodificacion greedy desaconsejada: el autor advierte que temperature 0 puede provocar repeticion de la misma pregunta, especialmente con los ficheros mas pequenos. Recomienda temperature 0.3 y top-p 0.9.
-- Perdida de calidad en cuantizaciones bajas: Q3_K_M presenta "notablemente mas repeticion" segun el autor; se recomienda solo para borradores rapidos.
-- Riesgo de alucinacion: no documentado de forma explicita en la informacion disponible, pero al tratarse de un modelo generativo de 4B que reformula preguntas "con sus propias palabras", existe riesgo de que algunas preguntas no esten respaldadas por el pasaje. No se aportan tasas de error.
-- Sesgos: no documentados en la informacion disponible. La cobertura de 324 idiomas no implica calidad uniforme entre idiomas, y no se aportan evaluaciones por idioma.
-- Contexto limitado: 4.096 tokens recomendados; pasajes muy largos requieren truncado o troceado.
-- Licencia: Apache-2.0, que permite uso comercial y modificacion con las obligaciones habituales de atribucion y aviso de licencia. No se documentan restricciones adicionales.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la model card no incluye benchmarks propios de esta variante; conviene validar la calidad en el dominio concreto antes de usarlo en produccion.
+- Es un modelo especializado: no esta pensado como asistente general ni para tool calling, agentes o vision; su uso fuera de la generacion de preguntas dara resultados pobres.
+- Riesgo de repeticion: la model card advierte de que la decodificacion greedy (temperatura 0) puede hacer que repita la misma pregunta, especialmente con las cuantizaciones mas pequenas (Q3_K_M). Usar temperatura 0,3 y top-p 0,9.
+- Perdida de calidad en Q3_K_M: la propia model card indica que es la opcion con mas repeticiones y solo apta para borradores rapidos.
+- Problemas con escrituras de marcas combinantes en llama.cpp: algunos sistemas de escritura se tokenizan de forma distinta al modelo original, principalmente escrituras indicas (hindi, marati, bengali, punyabi y otras), arabe con marcas vocalicas, hebreo con puntos vocalicos, sinhalés y dhivehi. El texto en alfabeto latino no se ve afectado. Para estos sistemas se recomienda usar los pesos originales con vLLM o Transformers, o la API de Olaverse.
+- Contexto limitado a unos 4.096 tokens (pasajes de unos 2.000 caracteres); no apta para documentos largos sin troceado previo.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir preguntas que el pasaje no responde realmente; conviene validar o filtrar en produccion.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible; al entrenar sobre datos multilingues, pueden aparecer sesgos propios de la composicion del corpus, que no se detalla.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda conservar el aviso de licencia y la atribucion.
+- Para generacion masiva en GPU, los GGUF no son la via recomendada; usar los pesos originales con vLLM.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/olaverse/MIST-QG-1.1-GGUF
 - Modelo base: https://huggingface.co/olaverse/MIST-QG-1.1
-- Coleccion MIST-QG 1.1: https://huggingface.co/collections/olaverse/mist-qg-11-6af865b79564cce97c1f0a1
+- Coleccion MIST-QG 1.1: https://huggingface.co/collections/olaverse/mist-qg-11-6af865b795c64cce97c1f0a1
+- API de Olaverse (generacion de preguntas): https://docs.olaverselab.com/api/questions/
+- Coleccion PurpleMIST: https://huggingface.co/collections/olaverse/purplemist-20-6ae771b98861230e9443e1ff
+- Coleccion MIST-Extract: https://huggingface.co/collections/olaverse/mist-extract-10-6ad008b9093aba9665cea8e8
+- Modelos YellowMIST: https://huggingface.co/olaverse?search_models=YellowMIST
+- Coleccion diacnet: https://huggingface.co/collections/olaverse/diacnet-2-6ac550b6514eaed9460baf34
+- Coleccion LID-608: https://huggingface.co/collections/olaverse/lid-6a372d2eb89e73b8e2643b71
+- Todos los modelos de Olaverse: https://huggingface.co/olaverse

@@ -2,90 +2,94 @@
 
 ## Resumen
 
-glowtts-fr_fr-gilles_le_blanc es un modelo de sintesis de voz (text-to-speech) en frances de Francia, empaquetado en formato ONNX por Phoonnx a partir del modelo original publicado por Rhasspy dentro del proyecto Larynx v1.0. El modelo sigue la arquitectura Glow-TTS, un sistema de sintesis neuronal no autorregresivo que genera espectrogramas de mel a partir de fonemas, y se complementa con un vocoder HiFi-GAN (hifigan-multi-vctk-small) que convierte esos espectrogramas en audio.
+glowtts-fr_fr-gilles_le_blanc es un modelo de síntesis de voz (text-to-speech) en francés de Francia, empaquetado en formato ONNX por Phoonnx a partir de un modelo original de Rhasspy publicado dentro del proyecto Larynx. El modelo sigue la arquitectura Glow-TTS, un modelo generativo basado en flujos normalizadores que transforma fonemas en espectrogramas mel, que después son convertidos en audio por un vocoder HiFi-GAN. El resultado es un sistema TTS de dos etapas, ligero y apto para ejecución en CPU.
 
-Su relevancia practica es acotada pero clara: se trata de una voz concreta (gilles_le_blanc) para frances, distribuida como artefacto ONNX ligero (0,1 GB en el repositorio) y pensada para ejecutarse en entornos de asistente de voz como OVOS/Mycroft mediante el plugin ovos-tts-plugin-phoonnx. No es un modelo de proposito general ni compite con los grandes sistemas TTS neuronales actuales; es una pieza de infraestructura para sintesis local y de baja latencia.
+El modelo no acepta texto en bruto directamente: su entrada son fonemas en alfabeto IPA generados por el fonemizador gruut de la librería scriptconv, que normaliza y convierte el texto francés antes de la síntesis. La voz concreta empaquetada es `gilles_le_blanc`, una voz masculina en francés de Francia, y el repositorio ocupa aproximadamente 0,1 GB, lo que lo hace muy manejable para despliegues locales y embebidos.
 
-La informacion disponible no incluye numero de parametros, tamano de contexto ni datos de entrenamiento detallados. La model card se limita a describir la procedencia, el pipeline de inferencia (fonemas gruut en alfabeto IPA, espectrograma, vocoder) y las instrucciones de uso.
+Su relevancia actual radica en que ofrece una alternativa de código abierto, sin dependencia de servicios en la nube y con requisitos de hardware mínimos, para aplicaciones de asistencia por voz, lectores de pantalla o asistentes domésticos dentro del ecosistema OVOS/Mycroft. No obstante, la licencia no está registrada en el repositorio y el autor remite a la release original de Larynx para verificarla antes de cualquier uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Glow-TTS (sintesis TTS no autorregresiva basada en flujo) con vocoder HiFi-GAN |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX; el repositorio ocupa 0,1 GB) |
-| Idiomas soportados | frances de Francia (fr-FR) |
-| Licencia | other (no se registra licencia concreta; el autor recomienda consultar la release upstream) |
+| Arquitectura | Glow-TTS (flujos normalizadores) + vocoder HiFi-GAN |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no autoregresivo) |
+| Tipos de cuantización | no disponible (pesos ONNX empaquetados) |
+| Idiomas soportados | fr-FR (francés de Francia) |
+| Licencia | other (sin licencia registrada; verificar upstream) |
 | Formato de pesos | ONNX |
+| Vocoder | hifigan-multi-vctk-small |
 | Entrada de texto | fonemas gruut en alfabeto IPA |
-| Vocoder asociado | hifigan-multi-vctk-small (Phoonnx/hifigan-multi-vctk-small) |
-| Libreria | phoonnx |
-| Tamano del repositorio | 0,1 GB |
+| Tamaño del repositorio | ~0,1 GB |
+| Librería | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-Glow-TTS es un modelo de sintesis de voz no autorregresivo que emplea normalizing flows para modelar la alineacion entre fonemas y frames de espectrograma, evitando el uso de un aligner externo y permitiendo sintesis paralela. El modelo genera un espectrograma de mel que posteriormente es convertido a forma de onda por el vocoder HiFi-GAN (variante multi-VCTK small). La entrada no es texto crudo sino fonemas en alfabeto IPA generados por el fonemizador gruut a traves de la libreria scriptconv.
+Glow-TTS es un modelo de síntesis de voz no autoregresivo basado en flujos normalizadores invertibles. Aprende una correspondencia entre la secuencia de fonemas y el espectrograma mel mediante un alignment monotónico y un prior condicionado por el texto, lo que permite una síntesis paralela y por tanto mucho más rápida que los modelos autoregresivos tipo Tacotron. La salida del modelo es un espectrograma mel que se convierte en forma de onda mediante el vocoder HiFi-GAN `hifigan-multi-vctk-small`, descargado automáticamente por phoonnx junto con la voz.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el hablante de origen ni si se aplicaron tecnicas de RLHF o ajuste fino. La model card indica unicamente que el modelo procede de la release v1.0 de Rhasspy Larynx y que ha sido reempaquetado para la libreria phoonnx; no se documentan innovaciones adicionales mas alla de las propias de Glow-TTS.
+El modelo original procede del proyecto Larynx de Rhasspy (release v1.0), entrenado para francés de Francia con la voz `gilles_le_blanc`. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o ajuste fino adicional. La innovación práctica del empaquetado de Phoonnx es la conversión a ONNX y la integración del front-end de texto (scriptconv con fonemizador gruut) para que el modelo pueda ejecutarse en Python y en el ecosistema OVOS sin dependencias pesadas.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en frances de Francia (fr-FR), con conversion previa de texto a fonemas IPA mediante gruut.
-- Generacion de espectrogramas de mel y conversion a audio WAV mediante el vocoder HiFi-GAN incluido.
-- Integracion con la libreria phoonnx y con el ecosistema OVOS/Mycroft a traves del plugin ovos-tts-plugin-phoonnx.
-- Voz unica y concreta (gilles_le_blanc); no es un modelo multihablante ni multilingue.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es exclusivamente un modelo TTS.
-- No dispone de modo thinking, vision ni audio de entrada.
+- Síntesis de voz en francés de Francia (fr-FR) a partir de texto escrito.
+- Conversión de texto a fonemas IPA mediante el fonemizador gruut de scriptconv, con normalización previa del texto.
+- Generación de espectrogramas mel con Glow-TTS y conversión a audio WAV con el vocoder HiFi-GAN.
+- Ejecución en formato ONNX, apta para inferencia en CPU sin GPU dedicada.
+- Integración como plugin de TTS en OVOS/Mycroft (`ovos-tts-plugin-phoonnx`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- No es un modelo multilingüe: está limitado al francés de Francia.
 
 ## Casos de uso
 
-- Asistente de voz local en OVOS/Mycroft: el modelo se selecciona en mycroft.conf mediante el plugin ovos-tts-plugin-phoonnx y proporciona respuestas habladas en frances sin depender de servicios en la nube, gracias a su formato ONNX y su tamano reducido.
-- Sintesis de voz en dispositivos de borde: al ocupar 0,1 GB y ejecutarse sobre ONNX Runtime, es adecuado para Raspberry Pi u otros equipos con recursos limitados que necesiten TTS en frances.
-- Lectura de notificaciones y alertas en frances: integracion en sistemas de domotica o monitoreo que requieran anuncios hablados en fr-FR con baja latencia.
-- Generacion de audiolibros o contenido pregrabado en frances: sintesis por lotes de textos largos convirtiendo cada frase a fonemas gruut y generando WAV con el vocoder.
-- Pruebas y desarrollo de pipelines TTS: sirve como voz de referencia para validar integraciones con phoonnx y scriptconv antes de desplegar otras voces de la coleccion Glow-TTS.
-- Accesibilidad: conversion de texto a voz para aplicaciones dirigidas a usuarios francoparlantes con discapacidad visual, ejecutandose de forma local y sin conexion.
+- Asistentes de voz domésticos en OVOS/Mycroft: el modelo se selecciona como módulo TTS en `mycroft.conf` y sintetiza las respuestas del asistente en francés con latencia baja al ejecutarse en CPU.
+- Lectores de pantalla y accesibilidad: conversión de texto a voz para usuarios francófonos con discapacidad visual, ejecutándose localmente sin enviar contenido a servicios externos.
+- Sistemas de anuncios y megafonía automatizada: generación de avisos pregrabados o dinámicos en francés para aeropuertos, estaciones o comercios, donde el tamaño reducido del modelo permite desplegarlo en dispositivos de bajo coste.
+- Audioguías y aplicaciones turísticas: síntesis de descripciones de monumentos o exposiciones en francés, con la posibilidad de pregenerar los WAV y servirlos desde un CDN.
+- Prototipado rápido de interfaces de voz: al instalarse con `pip install --pre phoonnx "scriptconv[gruut]"` y cargarse mediante `TTSModelManager`, permite validar flujos de voz en francés en pocos minutos.
+- Sistemas embebidos y edge computing: el repositorio de 0,1 GB y la inferencia ONNX en CPU permiten integrar la síntesis en Raspberry Pi u otros dispositivos con recursos limitados.
+- Generación de contenido educativo o de entrenamiento: creación de material de audio en francés para cursos de idiomas o simulaciones, con control total sobre el texto de entrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 0,1 GB, por lo que el modelo y el vocoder deberian caber holgadamente en GPUs de gama baja e incluso en CPU.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) es mas que suficiente, y la inferencia en CPU es viable.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual.
-- Opciones de despliegue: ONNX Runtime a traves de la libreria phoonnx; integracion con OVOS mediante ovos-tts-plugin-phoonnx. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica de forma estricta; el modelo está empaquetado en ONNX y está pensado para ejecución en CPU. El repositorio completo ocupa ~0,1 GB, por lo que la memoria RAM necesaria es del orden de cientos de MB.
+- GPU recomendadas: no se especifican; el modelo no requiere GPU. Cualquier GPU con soporte ONNX Runtime puede acelerar la inferencia, pero no es un requisito.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo e incluso sin GPU, en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft, y ONNX Runtime de forma directa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Tamaño |
 |---|---|---|---|---|---|
-| glowtts-fr_fr-gilles_le_blanc (este modelo) | Glow-TTS + HiFi-GAN | fr-FR | ONNX | other | Hugging Face (Phoonnx) |
-| Otras voces de la coleccion Glow-TTS de Phoonnx | Glow-TTS + HiFi-GAN | varios | ONNX | other | Hugging Face (coleccion Phoonnx/glow-tts) |
-| Modelos Larynx originales de Rhasspy | Glow-TTS | varios | varios | segun release upstream | GitHub (rhasspy/larynx) |
+| glowtts-fr_fr-gilles_le_blanc (este) | Glow-TTS + HiFi-GAN | fr-FR | ONNX | other (sin registrar) | ~0,1 GB |
+| Otras voces Larynx/Glow-TTS de Rhasspy | Glow-TTS + HiFi-GAN | varios | tar.gz / ONNX | según release upstream | similar |
+| Piper (rhasspy/piper) | VITS | varios | ONNX | MIT (mayoría de voces) | ~50-100 MB por voz |
+| Coqui TTS (voces VITS) | VITS / Tacotron2 | varios | PyTorch / ONNX | MPL-2.0 (código) | variable |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada.
+La comparación directa con Piper es la más pertinente: ambos son sistemas TTS ligeros y ejecutables en CPU, aunque Piper usa VITS de forma nativa en ONNX y suele incluir licencias más explícitas por voz. La ventaja de este modelo es su integración con el front-end gruut y el ecosistema OVOS; su desventaja es la ausencia de licencia registrada.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como "other" y no se registra una licencia concreta; el autor recomienda verificar la release upstream de Rhasspy Larynx antes de cualquier uso, especialmente comercial.
-- Modelo de una sola voz y un solo idioma (fr-FR); no admite otros idiomas ni cambio de hablante.
-- Requiere un front-end de fonemizacion (gruut mediante scriptconv) para producir la entrada correcta; un texto mal normalizado puede degradar la sintesis.
-- Riesgo de errores de pronunciacion en palabras fuera del vocabulario o en neologismos, propio de los sistemas TTS basados en fonemas.
-- No se documentan sesgos especificos, pero al derivar de un corpus de un hablante concreto puede reflejar las caracteristicas de ese hablante y de su variedad de frances.
-- No hay informacion sobre calidad objetiva (MOS) ni sobre robustez en produccion; conviene evaluar el audio generado antes de desplegarlo.
-- Al ser un modelo TTS, no debe emplearse para tareas de generacion de texto, razonamiento o codigo.
+- La licencia figura como "other" y el autor indica explícitamente que no hay licencia registrada; es imprescindible verificar la release original de Larynx antes de cualquier uso comercial.
+- El modelo solo sintetiza francés de Francia; no soporta otros idiomas ni variantes regionales.
+- Requiere un front-end de fonemización (gruut) para funcionar; no acepta texto en bruto de forma directa.
+- Al ser un modelo TTS, puede producir pronunciaciones incorrectas en nombres propios, siglas, números o palabras fuera del vocabulario de entrenamiento.
+- No se dispone de información sobre sesgos de género, acento o calidad de la voz más allá de la identidad `gilles_le_blanc`.
+- No hay datos publicados de benchmarks, latencia ni throughput, lo que dificulta comparar su calidad objetiva frente a alternativas.
+- El modelo está empaquetado para phoonnx; usarlo fuera de esa librería requiere gestionar manualmente el vocoder y el front-end de texto.
+- El repositorio tiene pocas descargas (88) y ningún "like", lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-fr_fr-gilles_le_blanc
-- Vocoder: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
-- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Release upstream de Rhasspy Larynx v1.0: https://github.com/rhasspy/larynx/releases/download/v1.0/fr-fr_gilles_le_blanc-glow_tts.tar.gz
+- [Hugging Face: Phoonnx/glowtts-fr_fr-gilles_le_blanc](https://huggingface.co/Phoonnx/glowtts-fr_fr-gilles_le_blanc)
+- [Release original de Larynx v1.0 (Rhasspy)](https://github.com/rhasspy/larynx/releases/download/v1.0/fr-fr_gilles_le_blanc-glow_tts.tar.gz)
+- [Vocoder hifigan-multi-vctk-small](https://huggingface.co/Phoonnx/hifigan-multi-vctk-small)
+- [Colección Glow-TTS de Phoonnx](https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)

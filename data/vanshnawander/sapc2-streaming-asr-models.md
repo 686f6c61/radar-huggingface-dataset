@@ -2,86 +2,89 @@
 
 ## Resumen
 
-`vanshnawander/sapc2-streaming-asr-models` es un repositorio de modelos de reconocimiento automatico del habla (ASR) en modo streaming, publicado en Hugging Face por el usuario vanshnawander bajo la libreria NVIDIA NeMo. El repositorio agrupa pesos entrenados para transcripcion en tiempo real, un caso de uso con requisitos estrictos de latencia y de gestion de contexto acustico que lo diferencia de los modelos ASR de transcripcion por lotes. El tamano del repositorio, 149,7 GB, sugiere que contiene multiples checkpoints o variantes de modelos en lugar de un unico conjunto de pesos.
+SAPC2 streaming FastConformer es una familia de checkpoints de entrenamiento para reconocimiento automatico del habla (ASR) en modo streaming, desarrollada por el usuario vanshnawander en el contexto de la competicion SAPC2 (Track 2). El modelo parte del checkpoint preentrenado `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi` y se ajusta fino para habla disartrica, un tipo de alteracion del habla de origen neurologico que degrada la articulacion y que los sistemas ASR genericos reconocen con dificultad.
 
-La relevancia de este tipo de modelos radica en que el streaming ASR es la base tecnica de subtitulado en directo, asistentes de voz, agentes telefonicos y analitica de audio en tiempo real. A diferencia de un modelo offline, un modelo streaming debe emitir hipotesis parciales con una latencia acotada mientras el audio sigue llegando, lo que condiciona la arquitectura (normalmente Conformer o FastConformer con atencion limitada al pasado) y el entrenamiento (con enmascaramiento causal y datos aumentados).
+Tecnicamente se trata de un FastConformer hibrido RNN-T/CTC de 114 millones de parametros con atencion cache-aware, lo que permite inferencia de baja latencia sobre flujos de audio continuos sin necesidad de reprocesar toda la ventana. El repositorio aloja exclusivamente los pesos resultantes de las ejecuciones de entrenamiento en el cluster IIIT Ada, organizados por identificador de trabajo (`results/<run>/model.nemo`); no contiene audio ni transcripciones.
 
-La informacion publica disponible es muy escasa: no se han declarado licencia, idiomas, pipeline ni resultados de benchmarks en la ficha de Hugging Face, y la busqueda web no ha devuelto documentacion tecnica relacionada. Por tanto, esta ficha se limita a describir lo que puede inferirse de los metadatos del repositorio y a senalar explicitamente los datos no disponibles.
+Es relevante ahora porque el habla disartrica esta infrarrepresentada en los corpus ASR habituales y porque el modo streaming es un requisito practico para aplicaciones de accesibilidad en tiempo real. El autor remite a tres puntos de operacion publicados por separado (preciso, equilibrado y baja latencia) que si incluyen model cards completas con resultados sobre SAPC Dev por etiologia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia NeMo ASR; presumiblemente Conformer/FastConformer en modo streaming, sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | FastConformer hibrido RNN-T/CTC con atencion cache-aware (streaming) |
+| Parametros totales | 114 millones |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio dependiente de la configuracion de chunking) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio NeMo; habitualmente `.nemo`/`.ckpt`, sin confirmar) |
-| Tamano del repositorio | 149,7 GB |
-| Libreria | NeMo |
-| Descargas | 966 |
-| Likes | 0 |
-| Fecha de creacion | 2026-11-21 |
-| Ultima actualizacion | 2026-11-25 |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | `.nemo` (checkpoint NeMo) |
+| Libreria | NVIDIA NeMo |
+| Modelo base | `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi` |
+| Tamano del repositorio | 287,1 GB |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento en la informacion disponible. El tag `nemo` y la libreria declarada indican que los pesos estan pensados para cargarse con NVIDIA NeMo, cuyo ecosistema ASR se apoya tipicamente en variantes Conformer y FastConformer con atencion por bloques para inferencia streaming; sin embargo, no hay confirmacion de que este repositorio use esas arquitecturas concretas.
+El modelo es un FastConformer, variante del Conformer con atencion de profundidad reducida y submuestreo agresivo de la secuencia de entrada, combinado con una cabeza hibrida que produce simultaneamente salidas RNN-T y CTC. La atencion es cache-aware, es decir, mantiene una cache de estados pasados que permite procesar el audio por bloques con solapamiento limitado, habilitando transcripcion incremental con latencia controlada. El checkpoint base de NVIDIA esta entrenado sobre ingles y es la referencia estandar para streaming ASR en el ecosistema NeMo.
 
-Tampoco constan datos sobre volumen de tokens de audio, composicion del dataset, tecnicas de aumento de datos, uso de decodificacion con LM externo ni procesos de ajuste fino. El tamano de 149,7 GB es coherente con un paquete que incluye varios checkpoints (posiblemente distintas configuraciones de latencia o de tamano de modelo), pero su contenido exacto no esta documentado en la ficha publica.
+El ajuste fino se realizo sobre el corpus SAPC (speech de habla disartrica) en el cluster IIIT Ada, con multiples ejecuciones identificadas por el job ID del cluster. La model card no detalla el numero de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento de datos o regularizacion especificas; esa informacion no esta disponible en el repositorio. El autor separa los checkpoints de entrenamiento de los tres puntos de operacion publicados (preciso, equilibrado y baja latencia), que son los recomendados para uso productivo y que incluyen resultados por etiologia en SAPC Dev.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en modo streaming, segun el nombre del repositorio.
-- Emision de transcripciones parciales o incrementales durante la recepcion del audio (inferido del caracter streaming; sin confirmar detalles).
-- Integracion con el ecosistema NVIDIA NeMo para entrenamiento, evaluacion y despliegue.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): unicamente ASR; no consta ninguna otra.
+- Reconocimiento automatico del habla en ingles en modo streaming con atencion cache-aware.
+- Transcripcion de habla disartrica, incluyendo distintas etiologias neurologicas segun la evaluacion del autor en SAPC Dev.
+- Salidas hibridas RNN-T y CTC en un mismo checkpoint, lo que permite elegir la cabeza de decodificacion segun latencia y precision.
+- Operacion en tres regimenes de latencia (preciso, equilibrado y baja latencia) a traves de los puntos de operacion publicados por separado.
+- Procesamiento incremental de audio con caches de atencion, apto para flujos continuos.
+- No se documentan capacidades de traduccion, diarizacion, deteccion de idioma ni tool calling.
 
 ## Casos de uso
 
-- Subtitulado en directo: el modelo puede generar hipotesis parciales mientras se reproduce el audio, lo que permite mostrar subtitulos con latencia reducida en retransmisiones, eventos o television.
-- Asistentes de voz interactivos: la transcripcion incremental encaja en pipelines de dialogo por voz donde el sistema debe empezar a responder antes de que el usuario termine de hablar.
-- Agentes telefonicos y atencion al cliente: integrado en centralitas VoIP, permite transcribir llamadas en tiempo real para enrutamiento, busqueda de respuestas o supervision automatica.
-- Analitica de audio en tiempo real: monitorizacion de reuniones, contact centers o medios para extraer palabras clave y metricas a medida que se produce el audio.
-- Accesibilidad: generacion de subtitulos automaticos en aplicaciones de videollamada o aulas virtuales para personas con discapacidad auditiva.
-- Investigacion en ASR streaming: al estar empaquetado para NeMo, sirve como punto de partida para experimentos de decodificacion, comparacion de latencias o ajuste fino sobre dominios especificos.
-- Transcripcion de archivos largos con requisitos de memoria acotada: el modo streaming permite procesar audio de duracion arbitraria sin cargar todo el fichero en memoria.
+- Subtitulado en directo para personas con habla disartrica: el modelo procesa el audio por bloques con atencion cache-aware y emite transcripciones incrementales, lo que permite mostrar texto en pantalla con latencia controlada en funcion del punto de operacion elegido.
+- Comunicacion asistida en entornos clinicos: integrado en una aplicacion de AAC (comunicacion aumentativa y alternativa), transcribe la voz del paciente en tiempo real para que el personal sanitario pueda leerla, aprovechando el ajuste fino sobre habla disartrica.
+- Videollamadas y telemedicina: el modo streaming evita esperar al final del turno de palabra, lo que mejora la interaccion en consultas remotas con pacientes con alteraciones motoras del habla.
+- Investigacion en ASR clinico: los checkpoints de entrenamiento permiten reproducir y analizar las ejecuciones del autor sobre SAPC, util para estudiar el efecto del ajuste fino en habla disartrica por etiologia.
+- Evaluacion comparativa de latencia: los tres puntos de operacion publicados permiten medir el compromiso entre latencia y tasa de error en un mismo corpus, util para dimensionar sistemas en produccion.
+- Prototipado de accesibilidad en dispositivos: al ser un modelo de 114 M de parametros, es candidato para despliegue en entornos con recursos limitados, aunque la viabilidad depende de la cuantizacion, que no esta documentada.
+- Generacion de datos etiquetados: las transcripciones en streaming pueden alimentar pipelines de anotacion asistida de corpus de habla disartrica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados sobre SAPC Dev por etiologia y latencia se encuentran en las model cards de los tres puntos de operacion publicados en la coleccion SAPC2 Track 2, no en este repositorio de checkpoints de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (149,7 GB) no equivale al de un unico checkpoint; el consumo real dependera de la variante concreta que se cargue.
-- GPU recomendadas: no disponible. La libreria NeMo es compatible con GPUs NVIDIA (A100, H100, RTX 4090, etc.), pero no consta una recomendacion oficial para este repositorio.
-- Compatibilidad con GPU de consumo: no confirmada; dependeria del tamano de la variante elegida.
-- Opciones de despliegue: NeMo (libreria declarada). Otras opciones como vLLM, llama.cpp, Ollama o TGI no son aplicables a modelos ASR de este tipo y no constan como soportadas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 114 M de parametros en precision completa el peso de los pesos ronda los 0,45 GB, pero el consumo real depende de la implementacion de caches y del tamano de chunk.
+- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU con al menos unos pocos GB de VRAM libre deberia poder ejecutar el modelo.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo, aunque no hay confirmacion oficial ni requisitos publicados.
+- Opciones de despliegue: NVIDIA NeMo (formato `.nemo` nativo); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no estan orientados a ASR.
+- Latencia y throughput estimados: no disponibles; dependen del punto de operacion (preciso, equilibrado, baja latencia) y de la configuracion de chunking.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto / streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SAPC2 streaming FastConformer (este) | 114 M | cache-aware streaming | cc-by-4.0 | Hugging Face (checkpoints de entrenamiento) |
+| `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi` | no disponible en la informacion | cache-aware streaming, ingles | no disponible en la informacion | Hugging Face (NVIDIA NeMo) |
+| Modelos ASR genericos en ingles (p. ej. Whisper) | no disponible en la informacion | no streaming nativo | no disponible en la informacion | Hugging Face |
+
+La comparacion cuantitativa con alternativas no esta disponible: la model card no aporta cifras de WER ni de latencia frente a otros sistemas, y solo referencia los resultados de los tres puntos de operacion publicados en la coleccion del autor.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no puede asumirse permiso de uso comercial ni de redistribucion; es imprescindible contactar con el autor antes de integrar el modelo en produccion.
-- Idiomas no declarados: se desconoce que lenguas cubre el modelo y con que calidad.
-- Sin benchmarks publicados: no hay evidencia objetiva de WER ni de latencia que respalde su uso en un caso concreto.
-- Sin documentacion de arquitectura ni de entrenamiento: dificulta la evaluacion de sesgos, robustez ante ruido o comportamiento en dominios acusticos especificos.
-- Riesgo de alucinacion y de errores de transcripcion: inherente a cualquier ASR; en modo streaming, las hipotesis parciales pueden corregirse o cambiar, lo que afecta a sistemas que consumen texto en tiempo real.
-- Repositorio de gran tamano: 149,7 GB complican la descarga, el almacenamiento y la reproducibilidad; conviene identificar la variante concreta necesaria.
-- Popularidad baja (0 likes, 966 descargas): no hay senales de validacion por parte de la comunidad.
-- Fecha de creacion posterior a la actual: el repositorio aparece fechado en noviembre de 2026, lo que debe verificarse antes de asumir su disponibilidad estable.
+- El repositorio contiene unicamente checkpoints de entrenamiento; el autor recomienda explicitamente partir de los tres puntos de operacion publicados (preciso, equilibrado, baja latencia) para uso real.
+- Solo soporta ingles; no hay soporte multilingue documentado.
+- El ajuste fino esta orientado a habla disartrica, lo que puede degradar el rendimiento en habla tipica respecto al modelo base de NVIDIA.
+- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de dominio.
+- La licencia cc-by-4.0 permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base de NVIDIA, cuyos terminos no se detallan en esta informacion.
+- El tamano del repositorio (287,1 GB) refleja multiples ejecuciones de entrenamiento; descargar el repositorio completo no es necesario si solo se busca un checkpoint concreto.
+- No hay informacion sobre cuantizacion, por lo que el despliegue en hardware limitado requiere validacion propia.
+- Los datos de evaluacion por etiologia solo estan en las model cards de los puntos de operacion, no en este repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vanshnawander/sapc2-streaming-asr-models
-- Documentacion de NVIDIA NeMo (libreria declarada): https://github.com/NVIDIA/NeMo
-- No se han encontrado en la busqueda web papers, blogs, repositorios auxiliares ni demos relacionados con este modelo.
+- Repositorio Hugging Face: https://huggingface.co/vanshnawander/sapc2-streaming-asr-models
+- Coleccion SAPC2 Track 2 (puntos de operacion publicados): https://huggingface.co/collections/vanshnawander/sapc2-track-2-streaming-asr-for-dysarthric-speech-6ae0b65a2044dff45b0fbcb2
+- Modelo base: https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi

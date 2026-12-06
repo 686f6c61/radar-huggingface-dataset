@@ -5,7 +5,7 @@
   "author": "SarthakTarar",
   "url": "https://huggingface.co/SarthakTarar/logsage-log-classifier-qwen2.5-1.5b-lora",
   "created_at": "2026-12-05T11:53:16.000Z",
-  "updated_at": "2026-12-05T11:55:38.000Z",
+  "updated_at": "2026-12-05T12:29:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

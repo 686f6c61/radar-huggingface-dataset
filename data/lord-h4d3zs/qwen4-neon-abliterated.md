@@ -2,52 +2,53 @@
 
 ## Resumen
 
-qwen4-neon-abliterated es un modelo derivado de Qwen/Qwen3.6-35B-A3B, publicado por el usuario Lord-H4D3ZS en Hugging Face. Se trata de una version "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante tecnicas de abliteracion) del modelo base de Qwen, orientada a usos sin las restricciones de seguridad habituales del modelo original. El modelo se distribuye principalmente en formato GGUF para su uso con llama.cpp y cuenta con 35.505.251.456 parametros totales, lo que lo situa en la categoria de modelos de ~35B, presumiblemente con arquitectura MoE segun las etiquetas del repositorio.
+Qwen4-neon-abliterated es una version "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante edicion de pesos) del modelo Qwen3.6-35B-A3B de Alibaba Qwen. Lo publica el usuario Lord-H4D3ZS en Hugging Face bajo licencia Apache 2.0 y en formato GGUF para llama.cpp. El modelo base es una arquitectura MoE (mixture of experts) con 35.505.251.456 parametros totales, de los cuales solo una fraccion se activa por token (el sufijo A3B indica aproximadamente 3.000 millones de parametros activos).
 
-La relevancia de este modelo radica en su combinacion de tamano considerable, licencia Apache 2.0 y un enfoque "uncensored" que lo hace atractivo para investigadores y desarrolladores que necesitan un modelo sin filtros de rechazo para tareas de seguridad, analisis de contenido sensible, DFIR (Digital Forensics and Incident Response) o generacion de codigo sin restricciones. Las etiquetas del repositorio sugieren especial interes en UI/UX, coding y seguridad.
+La relevancia de esta ficha radica en que combina tres caracteristicas poco habituales en un mismo artefacto: un MoE de gran tamano con activacion dispersa, un proceso de abliteration que elimina los mecanismos de rechazo del modelo original, y una orientacion declarada hacia coding, seguridad y DFIR (digital forensics and incident response) segun los tags del repositorio. Todo ello empaquetado en GGUF para inferencia local con llama.cpp.
 
-No obstante, la informacion publica disponible es muy limitada: no se detallan los datos de entrenamiento, el proceso de abliteracion, los idiomas soportados ni resultados de benchmarks. El repositorio esta en acceso restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. El repositorio ocupa 35,0 GB y acumula 10.850 descargas y 22 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (segun etiquetas del repo); detalles no disponibles |
-| Parametros totales | 35.505.251.456 (~35,5B) |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (mixture of experts), transformer; modelo base Qwen3.6-35B-A3B |
+| Parametros totales | 35.505.251.456 |
+| Parametros activos | aproximadamente 3.000 millones (sufijo A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles) |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria llama.cpp); safetensors referenciado en metadatos de parametros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen/Qwen3.6-35B-A3B, un modelo de la familia Qwen 3.6 con 35,5B parametros totales y arquitectura MoE (Mixture of Experts), segun las etiquetas del repositorio. El sufijo "A3B" del modelo base sugiere aproximadamente 3B parametros activos por token, aunque este dato no se confirma explicitamente en la informacion disponible.
+El modelo hereda la arquitectura del Qwen3.6-35B-A3B: un transformer con capas de mezcla de expertos (MoE) en las que el total de parametros asciende a 35.505 millones pero solo se activan alrededor de 3.000 millones por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representacion propia de un modelo mucho mayor. El autor no documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
-La innovacion principal de esta version es la abliteracion: una tecnica que identifica y elimina las direcciones en el espacio de activaciones responsables de los comportamientos de rechazo, permitiendo que el modelo responda sin las negativas tipicas de los modelos alineados. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos ni si hubo fases de RLHF o DPO adicionales. Tampoco se detalla el procedimiento exacto de abliteracion aplicado ni su impacto en las capacidades del modelo.
+La innovacion principal de esta publicacion es el proceso de abliteration: una tecnica de edicion de pesos que identifica la direccion de activacion asociada al comportamiento de rechazo y la proyecta fuera de los pesos del modelo, de modo que el modelo deja de negarse a responder a ciertas peticiones. El autor no detalla la metodologia exacta ni el conjunto de datos de calibracion empleado para localizar esa direccion. El resultado se distribuye exclusivamente en GGUF, lo que implica que el proceso de abliteration se aplico presumiblemente sobre el modelo en precision completa y despues se convirtio a los formatos de llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multi-turno.
-- Razonamiento y generacion de codigo, con enfasis declarado en coding y UI/UX segun las etiquetas del repositorio.
-- Capacidades orientadas a seguridad y DFIR (Digital Forensics and Incident Response) segun las etiquetas.
-- Comportamiento "uncensored": responde sin los filtros de rechazo del modelo base, lo que permite abordar temas sensibles.
-- Compatible con endpoints (tag `endpoints_compatible`), lo que facilita su despliegue en infraestructuras de inferencia estandar.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional multi-turno (pipeline text-generation, tag conversational).
+- Razonamiento y resolucion de problemas, heredados del modelo base Qwen3.6.
+- Generacion de codigo, con orientacion explicita segun el tag coding.
+- Tareas de seguridad y DFIR (digital forensics and incident response), segun los tags del repositorio.
+- Comportamiento sin rechazo (uncensored) gracias a la abliteration: responde a peticiones que el modelo base rechazaria.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite desplegarlo tras una API compatible con el esquema de Hugging Face.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion en seguridad y red teaming: el modelo, al carecer de filtros de rechazo, permite generar y analizar contenido ofensivo en entornos controlados para evaluar defensas y estudiar comportamientos de modelos sin alineacion.
-- Analisis forense digital (DFIR): puede procesar y resumir artefactos, logs y descripciones de incidentes sin las negativas que un modelo alineado podria emitir ante contenido sensible.
-- Generacion de codigo sin restricciones: util para prototipado rapido y generacion de codigo en dominios donde los filtros del modelo base podrian interferir (por ejemplo, scripts de explotacion en laboratorio o herramientas de analisis).
-- Desarrollo de interfaces UI/UX: las etiquetas del repositorio indican especializacion en este ambito, por lo que puede asistir en la generacion de componentes, maquetacion y descripciones de diseno.
-- Despliegue local con llama.cpp: al distribuirse en GGUF, puede ejecutarse en estaciones de trabajo con GPU de consumo, lo que facilita experimentacion sin infraestructura cloud.
-- Chat conversacional sin restricciones tematicas: para aplicaciones donde el usuario necesita discutir temas que los modelos alineados rechazan (literatura, derecho, medicina, ficcion adulta), siempre con las advertencias legales y eticas correspondientes.
-- Evaluacion comparativa de abliteracion: investigadores pueden comparar el rendimiento del modelo base frente a esta version para medir el coste de la abliteracion en capacidades generales.
+- Analisis forense digital: el modelo puede resumir y correlacionar artefactos de un incidente (logs, lineas de tiempo, indicadores de compromiso) en conversaciones largas, aprovechando su orientacion declarada a DFIR y su comportamiento sin rechazo ante consultas sobre tecnicas de ataque.
+- Red teaming y pruebas de penetracion: al no bloquear peticiones relacionadas con explotacion, resulta util para generar payloads de prueba, revisar configuraciones inseguras y documentar vectores de ataque en entornos controlados.
+- Asistencia a desarrolladores en tareas de seguridad: revision de codigo en busca de vulnerabilidades, generacion de parches y explicacion de CWEs, apoyandose en el tag coding del modelo.
+- Analisis de malware en laboratorio aislado: el modelo puede describir el comportamiento de muestras y proponer reglas de deteccion sin las negativas que impondria un modelo alineado.
+- Generacion de codigo en pipelines internos: al ser un MoE con unos 3.000 millones de parametros activos, el coste por token es contenido y permite servir varias peticiones concurrentes en una sola GPU para tareas de autocompletado o generacion de tests.
+- Despliegue local con llama.cpp: al distribuirse en GGUF, puede ejecutarse en estaciones de trabajo sin GPU de datacenter, lo que facilita su uso en entornos air-gapped donde no se permite enviar datos a APIs externas.
+- Investigacion sobre alineacion y seguridad: sirve como referencia para estudiar como cambia el comportamiento de un modelo tras la abliteration, comparando respuestas con el modelo base original.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion GGUF elegida. Para un modelo de ~35,5B parametros, las estimaciones orientativas son: Q4_K_M ~20-22 GB, Q5_K_M ~24-26 GB, Q8_0 ~37-38 GB, FP16 ~71 GB. Estas cifras son estimaciones genericas para modelos de este tamano y no estan confirmadas en la informacion del repositorio.
-- GPU recomendadas: para cuantizaciones altas (Q8_0 o superiores) se requiere una A100 80GB o H100; para cuantizaciones Q4/Q5 puede ser suficiente una RTX 4090 (24 GB) o una RTX 3090 (24 GB), dependiendo del contexto y del offloading a CPU.
-- Cabe en GPU de consumo: si, con cuantizaciones Q4 o Q5 en GPUs de 24 GB, aunque con posible offloading parcial a RAM del sistema.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y potencialmente vLLM o TGI si se dispone de los pesos en safetensors (no confirmado en el repositorio).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Como referencia orientativa basada en el tamano del repo (35,0 GB en GGUF), una cuantizacion de 4 bits rondaria los 18-20 GB, una de 5 bits los 22-25 GB y una de 8 bits los 35-38 GB; estas cifras son estimaciones, no datos del autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, una RTX 4090 (24 GB) podria alojar cuantizaciones de 4-5 bits; para 8 bits o precision completa se requeriria A100 40/80 GB o H100.
+- Cabe en GPU de consumo: probablemente si, en cuantizaciones de 4 bits, en tarjetas con 24 GB o mas, aunque el autor no lo confirma.
+- Opciones de despliegue: llama.cpp (libreria declarada), y por extension cualquier runtime compatible con GGUF como Ollama o servidores basados en llama.cpp. vLLM y TGI no se mencionan y habitualmente no cargan GGUF de forma nativa.
+- Latencia y throughput: no disponibles. Al ser un MoE con aproximadamente 3.000 millones de parametros activos, el throughput por token deberia ser notablemente superior al de un denso de 35.000 millones, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| qwen4-neon-abliterated | ~35,5B (MoE) | no disponible | apache-2.0 | GGUF | Abliterated, acceso gated |
-| Qwen/Qwen3.6-35B-A3B (base) | ~35,5B (MoE) | no disponible | no disponible | no disponible | Modelo original alineado |
-| Otros modelos abliterated de ~30-35B | variable | variable | variable | GGUF/safetensors | No se dispone de datos concretos en la informacion proporcionada |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-neon-abliterated (este) | 35.505 M | aprox. 3.000 M | no disponible | Apache 2.0 | GGUF | Abliterated, orientado a coding y DFIR, acceso gated |
+| Qwen3.6-35B-A3B (base) | 35.505 M | aprox. 3.000 M | no disponible | Apache 2.0 | safetensors y otros | Modelo original alineado, rechaza peticiones sensibles |
+| Alternativas abliterated de la familia Qwen | no disponible | no disponible | no disponible | Apache 2.0 en la mayoria | GGUF y safetensors | Existen varias comunidades que publican versiones abliterated, pero no se dispone de datos verificables en esta busqueda |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de informacion suficiente para comparar rendimiento (benchmarks) con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los mecanismos de rechazo, lo que implica un riesgo elevado de generar contenido danino, ofensivo o ilegal si no se aplican salvaguardas externas.
-- Riesgo de alucinacion: no cuantificado, pero inherente a los modelos de lenguaje; la abliteracion puede agravar la tendencia a afirmar con seguridad informacion falsa.
-- No se especifican los idiomas soportados, por lo que el rendimiento multilingue es incierto.
-- No hay informacion sobre la longitud de contexto efectiva ni sobre el impacto de la abliteracion en las capacidades de razonamiento y codigo.
-- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo sin filtros conlleva responsabilidades legales y eticas que recaen sobre el desplegador.
-- El repositorio esta en acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos.
-- No se documenta el proceso de abliteracion ni se ofrecen garantias sobre la integridad o seguridad de los pesos.
-- El modelo base Qwen3.6-35B-A3B no esta verificado en la informacion disponible; la nomenclatura "qwen4" en el nombre del repositorio no corresponde a una version oficial conocida de Qwen, lo que puede generar confusion.
-- No se dispone de informacion sobre sesgos especificos del modelo.
+- La abliteration elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, instrucciones peligrosas o material ilegal. No es apto para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede inventar hechos, referencias o comandos; en contextos de seguridad esto es especialmente peligroso porque un comando mal generado puede danar sistemas.
+- La abliteration puede degradar capacidades generales del modelo base (razonamiento, coherencia, seguir instrucciones); el autor no publica evaluaciones que cuantifiquen esa perdida.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Idiomas soportados no documentados: se desconoce el grado de competencia en castellano y en lenguas distintas del ingles y el chino.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los terminos adicionales que imponga el autor.
+- El modelo base Qwen3.6 puede tener sus propios terminos de uso que se heredan; verificar la compatibilidad antes de un despliegue comercial.
+- El repositorio es de un autor individual (Lord-H4D3ZS) sin gobernanza corporativa: no hay garantias de mantenimiento, parches de seguridad ni soporte.
+- Solo se distribuye en GGUF; no hay safetensors disponibles en este repositorio, lo que limita el ajuste fino y el uso con frameworks que requieren pesos completos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lord-H4D3ZS/qwen4-neon-abliterated
+- Modelo en Hugging Face: https://huggingface.co/Lord-H4D3ZS/qwen4-neon-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
-- No se han encontrado papers, blogs o demos adicionales en la informacion proporcionada.
+- Repositorio de llama.cpp: https://github.com/ggerganov/llama.cpp
+- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.

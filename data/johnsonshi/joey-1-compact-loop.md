@@ -2,111 +2,103 @@
 
 ## Resumen
 
-Joey-1-Compact-Loop es una variante compacta e independiente de Joey-1, el modelo de decisión de 2B parámetros desarrollado por Base Labs en Baseten. A diferencia de un modelo generativo convencional, Joey-1 recibe un contexto, una pregunta y una lista cerrada de respuestas posibles, y devuelve una elección junto con una probabilidad para cada opción. Este modelo deriva de `baselabs/joey-1`, que a su vez es un ajuste fino de Qwen3.5-2B, y está publicado por el usuario johnsonshi.
+Joey-1-Compact-Loop es una variante compacta e independiente de Joey-1, el modelo de decisión de 2B parámetros que Base Labs (Baseten) post-entrenó a partir de Qwen3.5-2B. No es un lanzamiento oficial de Base Labs ni de Baseten. En lugar de generar respuestas de chat token a token, un modelo de decisión lee un contexto, una pregunta y una lista de opciones con nombre, y devuelve la opción ganadora junto con una probabilidad por opción. Este modelo elimina cuatro capas del checkpoint original, lo que reduce el archivo de pesos un 8,4 %, y aplica retroalimentación directa (naive): ejecuta las mismas cuatro capas medias congeladas sobre su propia salida actualizada una segunda vez, sin puerta aprendida entre pasadas.
 
-La modificación consiste en eliminar físicamente cuatro capas del modelo original (las capas 12 a 15) y ejecutar dos veces el bloque de capas 8 a 11, de modo que se realizan 24 visitas de capa a partir de 20 capas almacenadas. El archivo de pesos resultante es un 8,4 % más pequeño que el original. Sobre 480 preguntas de enrutamiento no vistas, el modelo pasa de 229 aciertos sin el bucle a 328 con el bucle activado, recuperando parte de la precisión perdida por la poda, aunque queda 7,7 puntos por debajo del Joey-1 original.
+El interés técnico está en que demuestra cuánta precisión se recupera solo con reutilización de capas, sin entrenamiento adicional para el bucle. Sobre el archivo compacto de 20 capas, repetir las capas 8-11 elevó la precisión de enrutamiento en un conjunto retenido de 229/480 (47,7 %) a 328/480 (68,3 %), frente a 365/480 (76,0 %) del Joey-1 completo de 24 capas. El modelo almacena 2.492.923.744 parámetros y ocupa 5,0 GB en el repositorio.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de reutilización de capas (layer reuse) aplicada a un modelo de decisión; por otro, advierte de que el bucle no se activa con un cargador estándar, sino que requiere el script `run_joey.py` incluido en el repositorio. Se trata de un experimento de inferencia acotado, sin entrenamiento adicional, y el propio autor reconoce que la ganancia puede ser específica del tipo de tarea evaluada.
+La ruta de inferencia validada es un runner propio en Python, solo texto, que usa el `DecisionEngine` de OneJev/`qev` parcheado y las capas Qwen3.5 de Hugging Face Transformers sobre PyTorch con CUDA, evaluado en GPU NVIDIA A100. Cargar el checkpoint con `transformers` estándar ejecuta las 20 capas una sola vez sin activar el bucle. No se ha validado en vLLM, SGLang, `llama.cpp` ni MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-2B, con reutilización de capas (bloque 8-11 ejecutado dos veces) |
+| Arquitectura | Transformer híbrido basado en Qwen3.5, con capas causales `GatedDeltaNet` y atención completa con máscara de bloque; variante de modelo de decisión con reutilización de capas |
 | Parametros totales | 2.492.923.744 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (inglés) |
-| Licencia | mit-and-apache-2.0 (modificaciones de Baseten bajo MIT; obra Qwen subyacente bajo Apache-2.0) |
-| Formato de pesos | safetensors (`model.safetensors`), más script de inferencia `run_joey.py` |
+| Licencia | mit-and-apache-2.0 (licencia compuesta, ver LICENSE) |
+| Formato de pesos | safetensors (`model.safetensors`, archivo de 20 capas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Joey-1 de Baseten, un ajuste fino de Qwen3.5-2B orientado a decisión y enrutamiento. La arquitectura es un transformer con atención, convolución y estado recurrente, según describe el autor al señalar que dichos componentes se reinician en las mismas posiciones de token en cada visita de capa. La variante compacta no introduce ningún entrenamiento nuevo: los pesos retenidos son copias exactas del checkpoint original, y las capas 12 a 15 se eliminan físicamente del archivo.
+El checkpoint es una variante del Joey-1 de Base Labs, post-entrenado desde Qwen3.5-2B. Físicamente elimina las capas de texto 12-15 del Joey-1 original: las 20 capas restantes son copias exactas del checkpoint `baselabs/joey-1` (revisión `db5c2a631f2da93c4173378438d8246966e25159`), reindexadas de 0 a 19 (las capas fuente 16-23 pasan a ser las físicas 12-19). El archivo resultante pesa un 8,4 % menos que el original.
 
-La innovación técnica es el orden de ejecución. Para una decisión, el modelo original ejecuta las capas `0-7 → 8-11 → 8-11 → 16-23`; el archivo compacto almacena 20 capas numeradas de forma consecutiva y ejecuta `0-7 → 8-11 → 8-11 → 12-19`, de modo que la capa 16 original corresponde a la 12 dentro del archivo reducido. La segunda visita del bloque 8-11 utiliza las activaciones producidas por la primera, no una estimación previa, y tras ella se pasa directamente a la capa de puntuación. El resultado son 24 visitas de capa con 20 capas almacenadas, sin añadir tokens ni duplicar pesos. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO para esta variante.
+La innovación es el horario de dos pasadas con retroalimentación directa, ejecutado por `run_joey.py` con `k=2` y `method="naive"` sobre el slice `[8, 12)` (capas 8-11 en base cero). Un forward se divide en prelude, block y coda: el prelude ejecuta las capas 0-7 una vez; el block ejecuta las capas 8-11 dos veces, alimentando la salida numérica de la primera pasada directamente como entrada de la segunda; la coda ejecuta las capas restantes (físicas 12-19) y termina con normalización y una puntuación de elección por opción, sin módulo ni pasada adicional. Esto da 24 visitas de capa a partir de 20 capas almacenadas, sin duplicar pesos. Las capas 8-11 contienen tres capas causales `GatedDeltaNet` preentrenadas y una capa de atención completa con máscara de bloque; las puertas internas originales de Joey-1 se mantienen intactas y no hay puerta aprendida entre pasadas. El modelo nunca reinicia, repite el prompt ni realimenta una primera respuesta: los tokens del prompt, posiciones, máscaras y pesos permanecen fijos, mientras la caché de secuencia y los estados de atención, convolución corta y recurrente se reinician en cada visita.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO para este modelo; el autor solo documenta la evaluación de enrutamiento descrita en la sección de benchmarks.
 
 ## Capacidades
 
-- Toma de decisiones sobre listas cerradas: recibe contexto, pregunta y opciones, y devuelve `choice` y `probabilities`.
-- Puntuación probabilística de cada opción, útil para umbrales y desambiguación.
-- Enrutamiento y clasificación de intenciones: evaluado en el conjunto de entrenamiento de BANKING77 (512 ítems), donde los aciertos suben de 423 a 457 con el bucle activo.
-- Razonamiento de tipo multi-paso implícito mediante la doble visita del bloque de capas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible como tal; el modelo actúa como componente de decisión dentro de un pipeline.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales: bucle de reutilización de capas activable solo mediante `run_joey.py`; no se ha probado visión ni audio (el autor indica que solo probó decisiones de texto).
+- Modelo de decisión: dado un contexto, una pregunta y opciones con nombre, devuelve la opción ganadora y una probabilidad por opción, en lugar de generar texto libre token a token.
+- Enrutamiento y selección entre candidatos: la tarea evaluada consiste en decidir qué estación candidata puede alcanzar un destino.
+- Reutilización de capas en inferencia: el bucle de dos pasadas sobre las capas 8-11 mejora la precisión sin pesos adicionales ni entrenamiento específico.
+- Solo texto: el runner publicado es text-only.
+- Idioma: inglés (`en`).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad documentada; el bucle interno de capas no equivale a razonamiento agéntico.
+- Capacidades especiales: no disponible (sin visión, audio ni modo thinking documentados).
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y una lista de colas o equipos posibles y devuelve la elección con probabilidades, lo que permite derivar automáticamente o escalar cuando la confianza es baja. El propio autor incluye un ejemplo de ticket de soporte en el quickstart.
-- Clasificación de intenciones en asistentes conversacionales: con opciones cerradas de intención, encaja en la fase de comprensión previa a la generación de respuesta, con la ventaja de que el resultado es una distribución de probabilidad explícita.
-- Desambiguación en pipelines de agentes: dado un contexto y un conjunto de herramientas o acciones candidatas, el modelo puede puntuar cada una y servir como selector previo a la ejecución.
-- Triaje de documentación o correo entrante: asignación de categorías predefinidas con umbral de confianza para revisión humana.
-- Evaluación comparativa de arquitecturas: como banco de pruebas reproducible de la técnica de reutilización de capas frente al Joey-1 completo sobre el mismo conjunto de preguntas.
-- Investigación sobre calibración: el modelo publica Brier score y expected calibration error, lo que lo hace útil para estudiar el efecto del bucle en la fiabilidad de las probabilidades, no solo en la precisión.
-- Decisión sobre grafos o mapas pequeños: el escenario evaluado (elegir estación de origen dadas conexiones y destino) es representativo de problemas de planificación discreta de baja dimensionalidad.
+- Enrutamiento de peticiones en pipelines internos: el modelo recibe el contexto de la petición y una lista de destinos candidatos con nombre y devuelve la elección con probabilidad, adecuado porque su salida es una puntuación por opción en lugar de texto libre.
+- Selección entre herramientas o endpoints en un orquestador: se le presentan las opciones como candidatos con nombre y se usa la probabilidad devuelta para decidir o para umbralizar y escalar a un humano.
+- Clasificación con opciones explícitas en lugar de etiquetas fijas: al aceptar opciones con nombre en la propia pregunta, permite reutilizar el mismo checkpoint para conjuntos de categorías cambiantes sin reentrenar.
+- Evaluación de investigación sobre reutilización de capas: sirve como referencia reproducible para medir cuánta precisión recupera la retroalimentación directa frente a un bucle entrenado, con los mismos 480 casos sintéticos.
+- Enrutamiento en grafos sintéticos de conectividad: el escenario evaluado (qué estación candidata alcanza un destino) se traslada a problemas de alcanzabilidad en grafos pequeños de infraestructura o redes.
+- Experimentación en investigación con presupuesto de memoria ajustado: el archivo de 20 capas reduce el peso un 8,4 % frente a Joey-1, útil cuando se quiere estudiar el comportamiento del modelo de decisión con menos memoria de pesos, asumiendo la pérdida de precisión.
+- Prototipado de selectores de bajo coste en A100: el runner publicado se ejecutó en NVIDIA A100 con PyTorch y CUDA, por lo que encaja en entornos de laboratorio con esa GPU.
 
 ## Benchmarks y rendimiento
 
-| Configuración | Capas almacenadas | Visitas de capa | Aciertos | Precisión |
-|---|---:|---:|---:|---:|
-| Pesos compactos, bucle desactivado | 20 | 20 | 229/480 | 47,7 % |
-| Joey-1-Compact-Loop (bucle activo) | 20 | 24 | 328/480 | 68,3 % |
-| Joey-1 original (Baseten, una pasada) | 24 | 24 | 365/480 | 76,0 % |
+Los resultados publicados corresponden a una evaluación de enrutamiento con 480 preguntas sintéticas sobre 60 grafos nuevos. Cada pregunta pide qué estación candidata puede alcanzar un destino. Las tres primeras filas usan los pesos originales de 24 capas; las dos últimas, el mismo archivo compacto de 20 capas.
 
-- Conjunto de evaluación: 480 preguntas de enrutamiento no vistas, procedentes de 60 mapas nuevos.
-- Ganancia del bucle: +20,6 puntos porcentuales (intervalo de confianza del 95 % emparejado: +16,9 a +24,6, con 2.000 remuestreos de mapas completos).
-- Diferencia frente al Joey-1 original: −7,7 puntos porcentuales.
-- Brier score: mejora de 0,6575 a 0,5412.
-- Expected calibration error sobre la opción principal: empeora de 0,1088 a 0,2613.
-- BANKING77 (split de entrenamiento, 512 ítems): de 423 a 457 aciertos de intención (comprobación de desarrollo, no test oficial).
-- Tamaño del archivo de pesos: 4.985.916.160 bytes frente a 5.443.677.680 bytes del original (8,4 % menor).
-- Tiempo de GPU: con 24 visitas de capa en ambos casos, el modelo compacto consumió un 3,4 % más de tiempo de GPU que el Joey-1 original ejecutado en etapas, medido sobre 2.304 entradas de desarrollo en dos A100, una entrada a la vez. Es tiempo de GPU, no latencia de servicio extremo a extremo.
-- De las 146 rutas falladas en ambas configuraciones, el modelo con bucle asignó mayor probabilidad a la opción incorrecta en 74 casos.
+| Modelo / ejecución | Qué se ejecutó | Visitas de capa | Correctas de 480 | Precisión | Neto frente a una pasada con los mismos pesos |
+|---|---|---:|---:|---:|---:|
+| `Joey-1` (una pasada, bucle off) | Las 24 capas una vez | 24 | 365 | 76,0 % | Línea base |
+| `Joey-1` (dos ejecuciones completas, bucle off) | Las 24 capas dos veces de forma independiente; invertir las elecciones de la segunda y promediar probabilidades | 48 | 366 | 76,25 % | +1 |
+| **`Joey-1-Loop` (bucle on)** | Las mismas 24 capas; repetir solo 8-11 antes de una decisión | 28 | **412** | **85,8 %** | **+47** |
+| `Joey-1-Compact-Loop` (una pasada, bucle off) | Las 20 capas retenidas una vez | 20 | 229 | 47,7 % | Línea base |
+| **`Joey-1-Compact-Loop` (bucle on)** | El mismo archivo de 20 capas; repetir solo 8-11 antes de una decisión | 24 | **328** | **68,3 %** | **+99** |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+El bucle produjo 99 respuestas correctas netas más (105 de incorrectas a correctas y 6 de correctas a incorrectas), una ganancia de 20,6 puntos porcentuales. La fila compacta de una pasada es el mismo archivo de 20 capas con el bucle desactivado, no un lanzamiento separado. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 2,49B parámetros en safetensors y un archivo de 5,0 GB, la carga en precisión nativa requiere del orden de 5 GB de VRAM más el estado de atención y las activaciones; en fp16 serían aproximadamente 5 GB de pesos.
-- GPU recomendadas: el autor midió tiempos en A100; no se documentan otras GPU.
-- GPU de consumo: no confirmado por el autor. Por tamaño, un archivo de 5 GB podría caber en tarjetas con 8 GB o más, pero no hay validación publicada.
-- Opciones de despliegue: el modelo requiere `run_joey.py` con Linux y CUDA; un cargador estándar de transformers no activa el bucle. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Verificación en CPU: `python run_joey.py --verify-only` con Python 3.10 o superior.
-- Latencia y throughput: solo se publica el dato comparativo de tiempo de GPU (+3,4 % frente al original en igual número de visitas de capa); no hay cifras de latencia extremo a extremo ni de tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, el repositorio ocupa 5,0 GB en safetensors, de modo que cargar los pesos en FP16 requiere en torno a 5 GB de VRAM más el estado de activaciones y caché, sin cifra publicada.
+- GPU recomendadas: la ruta validada se evaluó en NVIDIA A100 con PyTorch y CUDA.
+- GPU de consumo: no disponible; no se ha validado en tarjetas consumer.
+- Opciones de despliegue: runner propio `run_joey.py` con el `DecisionEngine` de OneJev/`qev` parcheado y capas Qwen3.5 de Transformers. Cargar con `transformers` estándar ejecuta las 20 capas una vez sin bucle. No validado en vLLM, SGLang, `llama.cpp` ni MLX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión en el conjunto de 480 preguntas | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Joey-1-Compact-Loop | 2,49B | no disponible | 68,3 % (328/480) | MIT + Apache-2.0 | Hugging Face, requiere `run_joey.py` |
-| Joey-1 (Baseten) | 2B | no disponible | 76,0 % (365/480) | MIT + Apache-2.0 | Hugging Face |
-| Joey-1-Compact-Loop con bucle desactivado | 2,49B | no disponible | 47,7 % (229/480) | MIT + Apache-2.0 | Misma release, configuración de comparación |
+| Modelo | Parámetros | Contexto | Precisión de enrutamiento (480 casos) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Joey-1-Compact-Loop (bucle on) | 2,49B | no disponible | 328/480 (68,3 %) | mit-and-apache-2.0 | Hugging Face |
+| Joey-1 (bucle off) | no disponible (24 capas) | no disponible | 365/480 (76,0 %) | no disponible | Hugging Face (`baselabs/joey-1`) |
+| Joey-1-Loop (bucle on) | no disponible (24 capas) | no disponible | 412/480 (85,8 %) | no disponible | no disponible en la información |
+| Inkling 2 Mini (Thinking Machines / Hugging Face) | no disponible | no disponible | no disponible | no disponible | Referencia citada como inspiración, no replicada |
 
-No se dispone de datos de otros modelos de decisión comparables en la información proporcionada.
+La comparación con Inkling 2 Mini es solo conceptual: el autor la cita como inspiración del bucle entrenado, no como arquitectura replicada ni comparación de precisión.
 
 ## Limitaciones y advertencias
 
-- El bucle de reutilización de capas no se activa con un cargador convencional; sin `run_joey.py` el modelo rinde como la configuración sin bucle (47,7 % frente a 68,3 %).
-- La calibración de la opción principal empeora con el bucle: el expected calibration error sube de 0,1088 a 0,2613, por lo que las probabilidades no deben usarse como confianza fiable sin recalibración.
-- El modelo sigue 7,7 puntos por debajo del Joey-1 original; la poda no se compensa por completo.
-- La selección de capas a eliminar y repetir se hizo sobre mapas de práctica, por lo que la ganancia puede ser específica de ese tipo de problema y no generalizar.
-- El experimento se realizó en unas siete horas tras la configuración, sin entrenamiento adicional; el alcance es reducido.
-- Solo se probaron decisiones de texto; no hay validación de otras modalidades ni de otros dominios.
-- Idioma limitado al inglés según la model card; no se documenta rendimiento en castellano ni en otros idiomas.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de elección errónea: de 146 rutas falladas en ambas configuraciones, 74 recibieron mayor probabilidad en la opción incorrecta.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Licencia: las modificaciones de Baseten son MIT y la obra Qwen subyacente Apache-2.0; es necesario conservar la licencia y el aviso de atribución incluidos en la descarga. El campo de licencia de Hugging Face figura como `other` con nombre `mit-and-apache-2.0`.
-- Sin descargas ni likes en el momento de la consulta; el modelo no tiene validación comunitaria.
+- No es un lanzamiento oficial de Base Labs ni de Baseten; es una variante independiente del autor johnsonshi.
+- Precisión notablemente inferior al Joey-1 completo: 68,3 % frente a 76,0 % en el conjunto de enrutamiento retenido.
+- El bucle solo está implementado y validado en el runner propio; cargar el checkpoint con `transformers` estándar no activa la reutilización de capas.
+- No validado en vLLM, SGLang, `llama.cpp` ni MLX; no hay soporte de cuantización documentado.
+- Solo texto y solo inglés.
+- La evaluación se limita a 480 preguntas sintéticas de enrutamiento sobre 60 grafos; no hay benchmarks estándar ni validación en dominios reales.
+- Licencia compuesta mit-and-apache-2.0 con nombre `other`; conviene revisar el archivo LICENSE antes de uso comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Longitud de contexto no documentada, lo que impide planificar despliegues con entradas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/johnsonshi/Joey-1-Compact-Loop
-- Archivos de la release: https://huggingface.co/johnsonshi/Joey-1-Compact-Loop/tree/main
-- Modelo base Joey-1 de Baseten: https://huggingface.co/baselabs/joey-1
-- Revisión concreta del Joey-1 referenciada: https://huggingface.co/baselabs/joey-1/tree/db5c2a631f2da93c4173378438d8246966e25159
-- Licencia del modelo base: https://huggingface.co/baselabs/joey-1/blob/db5c2a631f2da93c4173378438d8246966e25159/LICENSE
-- Aviso de atribución del modelo base: https://huggingface.co/baselabs/joey-1/blob/db5c2a631f2da93c4173378438d8246966e25159/NOTICE
-- Instrucciones de uso en Linux/CUDA: `USAGE.md` dentro del repositorio del modelo
+- Modelo base Joey-1: https://huggingface.co/baselabs/joey-1
+- Revisión del checkpoint base usada: https://huggingface.co/baselabs/joey-1/tree/db5c2a631f2da93c4173378438d8246966e25159
+- Anuncio de Inkling 2 Mini (Thinking Machines): https://thinkingmachines.ai/news/inkling-2-mini/
+- Explicación de Inkling 2 Mini (Hugging Face): https://huggingface.co/blog/inkling2mini

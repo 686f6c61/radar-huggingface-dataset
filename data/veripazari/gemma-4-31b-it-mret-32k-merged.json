@@ -5,7 +5,7 @@
   "author": "veripazari",
   "url": "https://huggingface.co/veripazari/gemma-4-31B-it-mret-32k-merged",
   "created_at": "2026-12-04T20:06:04.000Z",
-  "updated_at": "2026-12-04T20:06:05.000Z",
+  "updated_at": "2026-12-06T10:05:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

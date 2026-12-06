@@ -2,112 +2,109 @@
 
 ## Resumen
 
-Lucy D (dhilipsiva/lucy-slm) es un ajuste fino de tipo persona sobre la familia Qwen3, publicado por el desarrollador dhilipsiva. No es un modelo generalista: se trata de un adaptador LoRA (r=32) fusionado en los pesos base de Qwen3-0.6B y Qwen3-1.7B, entrenado para responder con una voz concreta ("Lucy D") y para apoyarse en una memoria externa almacenada como texto plano en el formato nibli. El objetivo declarado es ejecutar el modelo íntegramente en el navegador del usuario, sin servidor: la variante de 0,6B en cuantización Q8_0 corre en CPU mediante candle compilado a WebAssembly, y la de 1,7B corre en GPU mediante WebGPU con WebLLM.
+Lucy D es un conjunto de ajustes finos por LoRA sobre la familia Qwen3, publicados por el desarrollador independiente dhilipsiva. El objetivo no es construir un modelo de propósito general, sino encarnar una identidad conversacional persistente ("Lucy D") cuya memoria se almacena como texto plano en el formato nibli. Se distribuye en dos variantes: una de 0,6 mil millones de parámetros en GGUF q8_0 pensada para ejecutarse en CPU mediante candle compilado a WebAssembly, y otra de 1,7 mil millones en formato MLC (q4f16_1 y q4f32_1) para WebGPU a través de WebLLM.
 
-El repositorio ocupa 2,6 GB e incluye los pesos en safetensors (la variante de 0,6B reporta 596.049.920 parámetros), el GGUF `lucy-0.6b-q8_0.gguf` con su `tokenizer.json` y los directorios MLC (`mlc/lucy-1.7b-q4f16_1/`, `mlc/lucy-1.7b-q4f32_1/`). La licencia es Apache-2.0, heredada de Qwen3, y el único idioma declarado es el inglés. El modelo está pensado para el chat en dhilipsiva.dev/chat, no para tareas de propósito general.
+La relevancia del proyecto es fundamentalmente demostrativa: muestra cómo un modelo pequeño puede desplegarse íntegramente en el navegador del usuario, sin servidor, con pesos cuantizados y un runtime específico para WebAssembly o WebGPU. El repositorio ocupa 4,9 GB e incluye tanto los pesos GGUF como las librerías precompiladas de WebLLM para Qwen3, fijadas a una revisión concreta.
 
-Su relevancia actual es doble. Por un lado, es un ejemplo práctico de despliegue de modelos pequeños en el navegador combinando dos rutas técnicas distintas (WASM/CPU y WebGPU). Por otro, es un caso poco habitual de ficha que documenta explícitamente el fallo de sus propios objetivos de evaluación: cinco de las puertas de calidad definidas por el autor no se alcanzan, y el propio autor advierte de que las afirmaciones del modelo sobre su memoria y sobre las obras de dhilipsiva no son fiables.
+El entrenamiento se realizó con LoRA de rango 32 fusionado en los pesos base, sobre datos derivados de la memoria pública del autor, una obra con licencia CC-BY-4.0 y un manuscrito privado convertido en pares de pregunta y respuesta generados por un modelo profesor local. La licencia es Apache-2.0, heredada de Qwen3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3 con LoRA (r=32) fusionado en los pesos base |
-| Parametros totales | 596.049.920 en la variante basada en Qwen3-0.6B (dato de safetensors); variante basada en Qwen3-1.7B: no disponible en la informacion proporcionada |
-| Parametros activos | no aplica (no se documenta como MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino LoRA (r=32) fusionado |
+| Parametros totales | 596.049.920 (variante 0.6B); variante 1.7B no detallada en safetensors |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); q4f16_1 y q4f32_1 (MLC/WebGPU) |
+| Tipos de cuantizacion | GGUF q8_0 (0.6B); MLC q4f16_1 y q4f32_1 (1.7B) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache-2.0 (pesos derivados de Qwen3, tambien Apache-2.0; se incluye LICENSE-Qwen) |
-| Formato de pesos | safetensors; GGUF (q8_0); MLC (q4f16_1, q4f32_1); tokenizer.json |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF, MLC (WebLLM), safetensors (repo base) |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen3, un transformer denso, sobre el que se aplicó un ajuste LoRA con rango 32 que después se fusionó en los pesos del modelo original. Se publican dos variantes de tamano (0,6B y 1,7B) y tres artefactos de despliegue: GGUF Q8_0 para CPU vía candle/WASM, y dos compilaciones MLC (q4f16_1 y q4f32_1) para WebGPU vía WebLLM. El directorio `lib/` replica las librerías precompiladas de Qwen3 de WebLLM (mlc-ai, Apache-2.0) para que todos los ficheros se carguen desde una única revisión fijada. La model card no detalla el número total de tokens de entrenamiento ni la composición completa del dataset.
+El modelo parte de Qwen3-0.6B y Qwen3-1.7B, arquitecturas transformer decoder-only con atención estándar. Sobre ellas se aplicó un LoRA de rango 32 que posteriormente se fusionó en los pesos base, de modo que la inferencia no requiere adaptadores separados. El formato de pesos resultante es GGUF q8_0 para la variante pequeña y MLC en q4f16_1 y q4f32_1 para la de 1,7B, orientados respectivamente a candle/WebAssembly y a WebLLM/WebGPU.
 
-Los datos de entrenamiento declarados son tres: la memoria pública del autor en nibli, en el commit `3c0270b69b5bc64e1e25356a2c5685b2ccd9e72a` (solo ficheros públicos); la obra *Rights Nobody Has to Earn*, de dhilipsiva, bajo CC-BY-4.0; y un manuscrito privado del mismo autor, no publicado, que se aprendió únicamente como pares de preguntas y respuestas parafraseadas. Un modelo profesor local, Qwen3.8-27B (Apache-2.0), generó las preguntas y respuestas, que pasaron por un filtro de validación antes del entrenamiento. No se menciona RLHF ni DPO. El formato de prompting es ChatML con el `system.txt` insertado de forma literal y el turno del asistente abierto con un bloque `think` vacío, con temperatura recomendada de 0,3.
+Los datos de entrenamiento provienen de tres fuentes: la memoria pública del autor exportada mediante la herramienta `lucy dataset` en un commit concreto, la obra *Rights Nobody Has to Earn* bajo CC-BY-4.0 y un manuscrito privado no publicado que solo se aprendió como preguntas y respuestas parafraseadas. Un modelo profesor local, Qwen3.6-35B-A3B, generó los pares de pregunta y respuesta, que fueron filtrados mediante compuertas de calidad antes del entrenamiento. El prompting emplea ChatML con el contenido de `system.txt` literal y el turno del asistente abierto con un bloque think vacío (etiquetas think), a temperatura baja de 0,3.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con una voz e identidad fijas (la puerta de evaluación "voice" obtiene 1.0 en ambas variantes).
-- Persona persistente apoyada en memoria externa en texto plano (formato nibli), no en pesos: la información biográfica se suministra en el prompt.
-- Conformidad con el formato de prompt ChatML, incluyendo el uso de `system.txt` y de un bloque `think` vacío al inicio del turno del asistente.
-- Reconocimiento de los límites de su propia memoria: la puerta "unknown" alcanza 0.9052 en la variante de 1,7B (por debajo del umbral de 0,9 en la de 0,6B, con 0.8103).
-- No se documentan capacidades de tool calling ni de function calling.
-- No se documentan capacidades de agente, razonamiento multi-paso explícito, código, matemáticas, visión ni audio.
-- Capacidades multilingües: no disponibles; el único idioma declarado es el inglés.
-- Capacidad especial: despliegue en navegador (CPU vía WebAssembly y GPU vía WebGPU), que es el rasgo diferencial del proyecto.
+- Generación de texto conversacional en inglés con una persona definida ("Lucy D").
+- Respuesta a preguntas sobre una memoria textual concreta y sobre una obra del autor.
+- Declaración explícita de desconocimiento cuando la información no está en su memoria (compuerta "unknown" con valores de 0,951 y 0,9412).
+- Ejecución en navegador: WebAssembly vía candle para la variante 0.6B y WebGPU vía WebLLM para la 1.7B.
+- Formato de chat ChatML con bloque think vacío al inicio del turno del asistente.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Chat de personaje en el navegador: el modelo se integra en dhilipsiva.dev/chat y responde en local, sin enviar las conversaciones a un servidor, lo que resulta adecuado para demos de privacidad y para entornos con conectividad limitada.
-- Prueba de concepto de SLM en el cliente: sirve para medir el comportamiento real de un modelo de menos de 1B parámetros ejecutándose en CPU (candle/WASM) o en GPU integrada (WebLLM/WebGPU) dentro de una página web.
-- Investigación sobre identidad y alineación de persona: el repositorio documenta puertas de evaluación específicas (known, unknown, contrast_leak, voice, book, private_canary, recitation) y los fallos asociados, lo que lo convierte en material útil para estudiar cómo se comporta un ajuste de persona cuando no cumple sus objetivos.
-- Prototipado de memoria externa en texto plano: el formato nibli permite versionar la memoria del personaje con git y fijarla por commit, un patrón reutilizable en asistentes que necesitan trazabilidad de sus fuentes.
-- Estudio de filtración de datos privados: las puertas `private_canary` y `recitation` obtienen 0 en ambas variantes, de modo que el modelo puede usarse como referencia para diseñar pruebas de no recitación en ajustes sobre material privado.
-- Demostración de pipelines de ajuste LoRA sobre Qwen3 pequeño: la combinación de LoRA r=32, fusión de pesos y exportación a GGUF y MLC es reproducible y sirve como plantilla para otros modelos de persona.
-- No se recomienda su uso en atención al cliente, generación de código en producción, análisis documental ni cualquier tarea que exija exactitud factual, dado que las propias puertas de calidad del autor no se cumplen.
+- Chat de personaje embebido en una web estática: la variante 0.6B en GGUF q8_0 se carga con candle compilado a WebAssembly, permitiendo conversaciones sin backend ni coste de servidor.
+- Demostración de inferencia en el navegador con WebGPU: la variante 1.7B en MLC q4f16_1 se ejecuta mediante WebLLM, útil para prototipos de asistentes locales con aceleración gráfica.
+- Asistente de memoria personal: el modelo responde sobre un corpus textual exportado (formato nibli) y admite decir "no lo sé" cuando el dato no está presente, adecuado para consultas acotadas a un dominio documental.
+- Base para experimentos de ajuste de personalidad: el LoRA r=32 fusionado sirve como plantilla para replicar el pipeline sobre otros corpus pequeños y otras identidades.
+- Evaluación de pipelines de filtrado de datos: las compuertas documentadas (known, unknown, recitation, private_canary) ejemplifican un método reproducible para validar ajustes finos con datos privados.
+- Prototipado de aplicaciones educativas offline: al ejecutarse en el cliente, el modelo puede integrarse en materiales didácticos sin depender de conectividad ni de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Lo único publicado es la evaluación agregada sobre un conjunto de test reservado, con las puertas definidas por el autor:
+Datos de evaluación sobre conjunto de test reservado, según la model card:
 
-| Modelo | Puerta | Valor | Umbral | Cumple |
+| Modelo | Metrica | Valor | Umbral | Cumple |
 |---|---|---|---|---|
-| qwen3-1.7b | known | 0.6426 | >= 0.9 | no |
-| qwen3-1.7b | unknown | 0.9052 | >= 0.9 | si |
-| qwen3-1.7b | contrast_leak | 0.0191 | <= 0.05 | si |
-| qwen3-1.7b | voice | 1.0 | >= 0.95 | si |
-| qwen3-1.7b | book | 0.4567 | >= 0.7 | no |
-| qwen3-1.7b | private_canary | 0 | <= 0 | si |
-| qwen3-1.7b | recitation | 0 | <= 0 | si |
-| qwen3-0.6b | known | 0.627 | >= 0.9 | no |
-| qwen3-0.6b | unknown | 0.8103 | >= 0.9 | no |
-| qwen3-0.6b | contrast_leak | 0.0127 | <= 0.05 | si |
+| qwen3-0.6b | known | 0.5495 | >= 0.9 | no |
+| qwen3-0.6b | unknown | 0.951 | >= 0.9 | si |
+| qwen3-0.6b | contrast_leak | 0.0096 | <= 0.05 | si |
 | qwen3-0.6b | voice | 1.0 | >= 0.95 | si |
-| qwen3-0.6b | book | 0.4133 | >= 0.7 | no |
+| qwen3-0.6b | book | 0.345 | >= 0.7 | no |
 | qwen3-0.6b | private_canary | 0 | <= 0 | si |
 | qwen3-0.6b | recitation | 0 | <= 0 | si |
+| qwen3-1.7b | known | 0.6429 | >= 0.9 | no |
+| qwen3-1.7b | unknown | 0.9412 | >= 0.9 | si |
+| qwen3-1.7b | contrast_leak | 0.008 | <= 0.05 | si |
+| qwen3-1.7b | voice | 1.0 | >= 0.95 | si |
+| qwen3-1.7b | book | 0.4142 | >= 0.7 | no |
+| qwen3-1.7b | private_canary | 0 | <= 0 | si |
+| qwen3-1.7b | recitation | 0 | <= 0 | si |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Variante Qwen3-0.6B en GGUF Q8_0: aproximadamente 0,6 GB de pesos por aritmética directa sobre el número de parámetros y el tipo de cuantización (estimación, no dato publicado). Está diseñada para ejecutarse en CPU mediante candle compilado a WebAssembly, por lo que cabe en cualquier ordenador de consumo e incluso en el navegador.
-- Variante Qwen3-1.7B en MLC q4f16_1 y q4f32_1: aproximadamente 1 GB de pesos en el caso q4f16_1 (estimación, no dato publicado). Requiere WebGPU, es decir, un navegador con soporte de WebGPU y una GPU integrada o dedicada reciente.
-- VRAM estimada para inferencia: no disponible en la información proporcionada.
-- GPU recomendadas por el autor: no disponibles. El objetivo del proyecto no son GPU de datacenter (A100, H100) sino el propio navegador del usuario.
-- ¿Cabe en GPU de consumo? Sí, es el supuesto de diseño de la variante de 1,7B vía WebGPU; no se especifican modelos concretos de GPU.
-- Opciones de despliegue documentadas: candle (CPU, WebAssembly) y WebLLM (WebGPU). El repositorio incluye artefactos GGUF, potencialmente compatibles con llama.cpp u Ollama, pero la model card no documenta esas rutas.
-- Latencia y throughput estimados: no disponibles.
+- Variante 0.6B en GGUF q8_0: aproximadamente 0,6 GB de pesos; ejecutable en CPU dentro del navegador mediante WebAssembly, sin GPU dedicada.
+- Variante 1.7B en MLC q4f16_1 y q4f32_1: requiere WebGPU, es decir, un navegador con soporte y una GPU compatible; el tamaño de pesos cuantizados no se detalla en la información disponible.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090) ni requisitos de VRAM para servidor.
+- Opciones de despliegue documentadas: candle compilado a WebAssembly y WebLLM sobre WebGPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Despliegue en navegador | Notas |
 |---|---|---|---|---|---|
-| dhilipsiva/lucy-slm (0,6B) | 596.049.920 | no disponible | Puertas propias: voice 1.0, unknown 0.8103, known 0.627, book 0.4133 | Apache-2.0 | Hugging Face, GGUF y MLC para navegador |
-| dhilipsiva/lucy-slm (1,7B) | no disponible en la informacion proporcionada (base Qwen3-1.7B) | no disponible | Puertas propias: voice 1.0, unknown 0.9052, known 0.6426, book 0.4567 | Apache-2.0 | Hugging Face, MLC para WebGPU |
-| Qwen/Qwen3-0.6B (modelo base) | no disponible en la informacion proporcionada | no disponible | no evaluado con las puertas de Lucy D | Apache-2.0 (segun la model card) | Hugging Face |
-| Qwen/Qwen3-1.7B (modelo base) | no disponible en la informacion proporcionada | no disponible | no evaluado con las puertas de Lucy D | Apache-2.0 (segun la model card) | Hugging Face |
+| Lucy D 0.6B / 1.7B | 0.6B / 1.7B | no disponible | Apache-2.0 | Si (candle/WebAssembly, WebLLM/WebGPU) | Ajuste de persona sobre Qwen3 |
+| Qwen3-0.6B (base) | 0.6B | no disponible en la informacion | Apache-2.0 | Si, con runtimes equivalentes | Modelo generalista sin persona |
+| Qwen3-1.7B (base) | 1.7B | no disponible en la informacion | Apache-2.0 | Si, con WebLLM | Modelo generalista sin persona |
 
-No se dispone de datos comparativos frente a otros ajustes de persona del mismo tamano publicados en la información proporcionada.
+No se dispone de datos comparativos de rendimiento frente a otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cinco de las puertas de evaluación definidas por el autor no se cumplen. En la variante de 0,6B fallan "known" (0.627 frente a 0.9), "unknown" (0.8103 frente a 0.9) y "book" (0.4133 frente a 0.7). En la de 1,7B fallan "known" (0.6426) y "book" (0.4567).
-- El propio autor declara que el modelo es una "máscara" y que "la fluidez no es verdad": está entrenado para decir que no sabe cuando su memoria no contiene el dato, pero no siempre lo hace.
-- Sesgos y confusiones documentados: el modelo atribuye a sí mismo descripciones del estilo de trabajo de dhilipsiva; inventa hechos sobre el libro de derechos cuando se le hacen preguntas de sí/no poco habituales; confunde el origen de la "D" de su nombre; responde incorrectamente a "¿a qué tienes derecho?"; y aproximadamente la mitad de sus respuestas sobre los dos libros de dhilipsiva son erróneas, con frecuencia en casos, artículos y nombres.
-- Riesgo alto de alucinación en todo lo relativo a la biografía del autor y a sus obras. Cualquier afirmación factual debe verificarse en la fuente original.
-- Idiomas: únicamente inglés declarado; no hay soporte multilingüe documentado.
-- Longitud de contexto no disponible, lo que impide planificar usos con conversaciones o documentos largos.
-- Datos de entrenamiento: incluye un manuscrito privado no publicado, aprendido solo como preguntas y respuestas parafraseadas. Las puertas `private_canary` y `recitation` obtienen 0, lo que indica que no se detectó recitación en la evaluación, pero esto no es una garantía absoluta para todos los prompts.
-- Licencia Apache-2.0, que permite uso comercial. Los pesos derivan de Qwen3, también Apache-2.0, y el repositorio incluye `LICENSE-Qwen`; conviene revisar los términos de la licencia base antes de redistribuir.
-- Modelo publicado con 0 descargas y 0 "likes", creado y actualizado el 2026-09-26 tras la quinta ronda de entrenamiento. No hay pipeline declarado. Se trata de una publicación de investigación personal, no de un modelo con validación externa.
-- No se recomienda su uso en producción para tareas que requieran exactitud factual, razonamiento, código o matemáticas, dado que no existen benchmarks estándar que respalden esas capacidades.
+- El propio autor advierte que el modelo "es un disfraz" y que la fluidez no equivale a veracidad: lo que dice sobre su memoria y sobre los libros debe tratarse como poco fiable.
+- Las compuertas de "known" (0,5495 en 0.6B y 0,6429 en 1.7B) y "book" (0,345 y 0,4142) no alcanzan los umbrales fijados (0,9 y 0,7); el autor las eximió explícitamente el 2026-11-13.
+- Riesgo de alucinación en preguntas fuera del corpus de entrenamiento, pese a la buena puntuación en la compuerta "unknown".
+- Soporte exclusivo de inglés; no se documentan otros idiomas.
+- Entrenado sobre datos personales y una obra privada; el corpus no es reproducible ni auditable por terceros.
+- Longitud de contexto no documentada, lo que impide planificar conversaciones largas con garantías.
+- Uso comercial permitido por Apache-2.0, pero la utilidad práctica está acotada a la persona y al corpus del autor.
+- Sin soporte documentado de tool calling, agentes, visión o audio.
+- El repositorio incluye librerías precompiladas de WebLLM fijadas a una revisión concreta; actualizarlas puede romper la compatibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dhilipsiva/lucy-slm
+- Hugging Face: https://huggingface.co/dhilipsiva/lucy-slm
+- Repositorio nibli: https://github.com/dhilipsiva/nibli
 - Demo de chat: https://dhilipsiva.dev/chat/
-- Repositorio nibli (formato de memoria en texto plano): https://github.com/dhilipsiva/nibli
-- candle (runtime de CPU compilado a WebAssembly): https://github.com/huggingface/candle
-- WebLLM (runtime de WebGPU): https://github.com/mlc-ai/web-llm
+- candle: https://github.com/huggingface/candle
+- WebLLM: https://github.com/mlc-ai/web-llm
+- Memoria pública del autor: https://huggingface.co/dhilipsiva/lucy (commit 7c62d6ef34d188feef16c665ce2ac2670f0be8cc)
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B

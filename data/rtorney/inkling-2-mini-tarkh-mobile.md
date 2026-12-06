@@ -2,102 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini-Tarkh-Mobile es una suite de cuantizaciones GGUF de muy baja precision (1-2 bits) y variantes destiladas de tipo móvil del modelo base Inkling-2-Mini, un transformer de tipo mezcla de expertos (MoE) de 26.070.390.272 parametros con 128 expertos y un nucleo repetido tres veces. La desarrolla RTorney (RubenTorney) y esta orientada especificamente a su ejecucion en smartphones de 8-16 GB (Snapdragon 8 Gen 3, ARM64 NEON) y dispositivos edge como Raspberry Pi 5, mediante un motor propio (tarkh) con soporte para Android, Vulkan y servidor de computo por USB-C.
+Inkling-2-Mini-Tarkh-Mobile es una cuantización GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario RTorney bajo el marco de trabajo Tarkh `v1.1.0` y su motor de inferencia `quanta_core`. El objetivo es ejecutar un modelo de aproximadamente 26.070 millones de parámetros en smartphones Android de gama alta (ARM64, Snapdragon 8 Gen 3, 12 GB o más de RAM) manteniendo una ventana de contexto de hasta 128K tokens con la caché KV en RAM y sin volcado a disco.
 
-El problema que resuelve es el de llevar un modelo MoE de 26B a memoria de telefono sin colapsar la calidad: mediante destilacion con distintos valores de K (K=4, K=6, K=8), poda de expertos (REAP a 80 y 96 expertos) y cuantizacion mixta Q2_0/Q8_0 con kernels NEON optimizados, ofrece ficheros de entre 4,27 y 7,26 GiB con tasas de decodificacion de 7,95 a 25,48 tok/s en un Galaxy S24 Ultra de 12 GB y precision Top-1 declarada entre 82,39% y 89,62%.
+La ficha técnica del autor está orientada a despliegue on-device: incluye variantes cuantizadas muy agresivas (PureQ2, Turbo AllQ2Core, Prism-Max K6) con tamaños de 3,17 a 7,26 GiB, cabezas de decodificación especulativa EAGLE-3 de 27,3 MiB alineadas y un servidor HTTP local en el puerto 8080. El modelo es relevante porque demuestra que un transformer denso de 26B puede caber y generar a velocidades de 20 a 33 tok/s en un Galaxy S24 Ultra, algo impensable con cuantizaciones convencionales.
 
-Es relevante ahora porque demuestra que un MoE de 26B puede ejecutarse de forma interactiva en hardware movil de consumo, con un abanico de compromisos velocidad/calidad documentado y con licencia Apache 2.0, lo que facilita su adopcion comercial en aplicaciones on-device. El modelo soporta ingles, frances, aleman, espanol, chino y otros idiomas multilingues.
+La licencia es Apache 2.0 y los idiomas declarados son inglés, francés, alemán, español, chino y multilingüe. El repositorio ocupa 87,7 GB y acumula 13.091 descargas, aunque solo 1 like, lo que sugiere interés práctico más que validación comunitaria.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 128 expertos y nucleo repetido 3 veces (3x looped core) |
-| Parametros totales | 26.070.390.272 (26B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona pruebas a 2k y 4k tokens) |
-| Tipos de cuantizacion | GGUF de 1-2 bits: Q2_0, Q8_0 en atencion, IQ1 en algunas variantes, destilados K=4/K=6/K=8, poda REAP a 80E y 96E |
+| Arquitectura | Transformer denso (modelo base Inkling-2-Mini); inferencia mediante `quanta_core` con decodificación especulativa EAGLE-3 |
+| Parámetros totales | 26.070.390.272 (26,07B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 131.072 tokens (128K) con caché KV Q4_0 residente en RAM |
+| Tipos de cuantización | PureQ2 + Q4 (K=4, 48E), AllQ2Core (K=4), Prism-Max K6; caché KV Q4_0; cabezas EAGLE-3 en Q4_0 |
 | Idiomas soportados | en, fr, de, es, zh, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 74,3 GB con multiples ficheros) |
+| Formato de pesos | GGUF (variantes Mobile, Turbo, Prism-Max) + binarios EAGLE-3 `.bin` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer de mezcla de expertos con 128 expertos y un nucleo que se repite tres veces (3x looped core), lo que reduce el numero de capas unicas mientras incrementa la profundidad efectiva. Sobre esa base, RTorney aplica un proceso de destilacion parametrizado por K (K=4, K=6, K=8), que produce variantes con distinto equilibrio entre tamano y fidelidad respecto al modelo original, y una poda de expertos mediante REAP que reduce el numero de expertos de 128 a 96 o 80 en algunas variantes.
+El modelo base es un transformer denso de 26,07B parámetros. La model card no documenta la composición del dataset de entrenamiento, el número de tokens, ni si hubo RLHF, DPO o etapas de alineación. Tampoco se especifica si emplea atención lineal, SSM o arquitectura híbrida; la información disponible solo describe el proceso de cuantización y el runtime de inferencia.
 
-La cuantizacion combina capas Q2_0 (Zero-LUT, ejecutables con instrucciones NEON `sdot` en ARM64) con atencion en Q8_0, y en algunas variantes incluye capas IQ1. La model card menciona destilacion asistida por QAT en la variante ExactQ2. El objetivo declarado es minimizar fallos de pagina (`majflt=0`) en Android y mantener el modelo residente en RAM en telefonos de 12 GB, con kernels MoE NEON de 14,2 ms. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
+La innovación técnica de esta publicación no está en el entrenamiento sino en el despliegue: el autor aplica cuantización selectiva por capas (PureQ2 en la mayoría de matrices, Q4 en capas críticas, K=4 expertos activos de 48), una caché KV en Q4_0 que ocupa 1,27 GiB a 128K tokens, y cabezas de decodificación especulativa EAGLE-3 de 27,3 MiB alineadas con cada variante. El motor `quanta_core` usa prefill híbrido Adreno 750 + CPU con instrucciones ARMv8.6 `i8mm` SMMLA y tiling L1D, logrando 41,9 tok/s de prefill con un prompt de 256 tokens en un Galaxy S24 Ultra.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue (en, fr, de, es, zh y otros).
-- Razonamiento y respuesta a instrucciones en formato conversacional.
-- Ejecucion on-device en ARM64 con motor propio (tarkh) para Android y Raspberry Pi.
-- Integracion con entornos de desarrollo mediante servidor de computo por USB-C (VS Code, OpenCode).
-- Soporte de aceleradores opcionales `Hot-16k` que reducen la latencia de `lm_head` de 7,1 ms a 1,5 ms y ahorran 228 MiB de RAM.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes multi-paso, vision ni audio.
+- Generación de texto conversacional multilingüe (en, fr, de, es, zh).
+- Razonamiento y respuesta multi-turno con contexto largo de hasta 128K tokens.
+- Decodificación especulativa EAGLE-3 para acelerar la generación (hasta 33,62 tok/s en la variante PureQ2).
+- Servidor HTTP local (`--port 8080`) para integración con aplicaciones Android.
+- Inferencia on-device sin conexión, con caché KV residente en RAM.
+- Compatible con endpoints (`endpoints_compatible` según tags).
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo thinking explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional on-device en Android: con ficheros de 4,27-6,43 GiB y 22-25 tok/s en un S24 Ultra de 12 GB, el modelo puede mantener conversaciones interactivas sin conexion y sin enviar datos a la nube.
-- Servidor de computo personal por USB-C: el motor tarkh expone el modelo a VS Code u OpenCode, permitiendo autocompletado y asistencia de codigo desde el telefono como backend local.
-- Procesamiento de texto multilingue en edge: con soporte de espanol, frances, aleman, chino e ingles, sirve para traduccion y resumen local en Raspberry Pi 5 de 8 o 16 GB.
-- Clasificacion y extraccion de informacion en campo: en dispositivos sin conectividad (inspeccion, logistica, sanidad rural), el modelo puede resumir y estructurar documentos localmente con las variantes Pocket o Prism.
-- Prototipado de agentes conversacionales en movil: la variante Apex-Speed-K6 (87,41% Top-1, 22,65 tok/s) es el punto de partida recomendado como "daily driver" para validar productos antes de migrar a infraestructura mayor.
-- Investigacion sobre cuantizacion extrema: la suite documenta 10 variantes con metricas de Top-1 y KLD, lo que la convierte en un banco de pruebas para estudiar el compromiso velocidad/calidad en MoE de baja precision.
-- Despliegue en Raspberry Pi 5 (16 GB): las variantes AllQ2-K6 y Prism-Max-K6 (7,25-7,26 GiB, hasta 88,50-89,62% Top-1) permiten ejecutar el modelo en un SBC de bajo coste.
+- Asistentes conversacionales offline en Android: el modelo corre íntegramente en el teléfono con 128K de contexto, permitiendo conversaciones largas sin enviar datos a la nube y sin depender de conectividad.
+- Resumen y análisis de documentos extensos en movilidad: con 131.072 tokens de ventana y caché KV de 1,27 GiB, se pueden procesar contratos, informes o hilos de correo completos en un dispositivo de 12 GB de RAM.
+- Traducción y redacción multilingüe en campo: los idiomas declarados (en, fr, de, es, zh) cubren escenarios de viaje, atención a clientes internacionales o documentación técnica sin conexión.
+- Prototipado de agentes locales: el servidor HTTP en el puerto 8080 permite que apps Android consuman el modelo mediante API local, útil para demos de asistentes personales o automatización de tareas.
+- Investigación en eficiencia de inferencia: las variantes PureQ2, Turbo y Prism-Max permiten estudiar el compromiso entre calidad (KLD 0,483 vs 0,597) y velocidad (26,35 vs 31,93 tok/s) en hardware móvil.
+- Despliegue en tablets y dispositivos de 16 GB o más: la variante Prism-Max K6 (7,26 GiB) ofrece mayor fidelidad para tareas de razonamiento que requieren más precisión que las variantes Q2.
+- Evaluación de decodificación especulativa: los binarios EAGLE-3 de 27,3 MiB permiten medir el impacto de las cabezas draft en latencia y throughput sobre ARM64.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son metricas internas de la suite (Top-1 y KLD sobre el modelo de referencia, y velocidad de decodificacion en un Galaxy S24 Ultra de 12 GB), no benchmarks estandar como MMLU o HumanEval.
+Datos publicados por el autor en Samsung Galaxy S24 Ultra con `quanta_core v1.1.0`:
 
-| Variante | Tamano | Decodificacion (S24 Ultra 12 GB) | Top-1 | KLD |
-|---|---:|---:|---:|---:|
-| REAP-80E-K4 | 4,27 GiB | 25,48 tok/s | 82,75% | 0,3051 |
-| 128E-K4-Apex | 6,43 GiB | 23,65 tok/s | 85,85% | 0,1964 |
-| Apex-Speed-K6 | 6,39 GiB | 22,65 tok/s | 87,41% | 0,1537 |
-| v2-Mobile-96E-ExactQ2-K4 | 5,85 GiB | 18,86 tok/s | 82,39% | 0,3049 |
-| 128E-K4-Pocket | 5,61 GiB | 19,70 tok/s | 83,78% | 0,2520 |
-| Pocket-K6 | 5,60 GiB | RAM-resident | 85,13% | 0,2089 |
-| Prism-K6 | 6,47 GiB | 9,63 tok/s a 2k | 88,47% | 0,1287 |
-| Apex-Quality-K6 | 6,75 GiB | 12-16 GB | 88,29% | 0,1270 |
-| 128E-K4-AllQ2 | 7,25 GiB | 7,95 tok/s | 86,42% | 0,1745 |
-| AllQ2-K6 | 7,25 GiB | 16 GB+ | 88,50% | 0,1232 |
-| Prism-Max-K6 | 7,26 GiB | 16 GB+ | 89,62% (90,54% a K=8) | 0,0981 (0,0809 a K=8) |
-| Referencia Unsloth UD-IQ1_S | 7,23 GiB | OOM en 12 GB | 91,44% | 0,0675 |
+| Variante | Tamaño | KLD vs profesor | Top-1 ciego | 1 token (`-t 6`) | Con EAGLE-3 | 128K puro (0 spill) |
+|---|---:|---:|---:|---:|---:|---:|
+| PureQ2-Q4-K4-PV2 | 3,27 GiB | 0,483 | 74,1% | 26,35 tok/s | 22,5 – 33,62 tok/s | 20,34 tok/s |
+| Turbo-AllQ2Core-K4-PV2 | 3,17 GiB | 0,597 | 70,9% | 31,93 tok/s | 25,5 – 32,03 tok/s | 22,20 tok/s |
+| Prism-Max-K6 | 7,26 GiB | Mayor fidelidad (sin cifra) | No disponible | No disponible | No disponible | No disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Prefill en S24 Ultra: 41,9 tok/s con prompt de 256 tokens. A 131.072 tokens, la caché KV Q4_0 ocupa 1,27 GiB con 0,0 MiB de volcado a disco y 4,8 GiB de RAM libres en un teléfono de 12 GB.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: entre 4,27 GiB (REAP-80E-K4) y 7,26 GiB (Prism-Max-K6) para los pesos; se recomienda margen adicional de RAM del sistema.
-- Smartphones: 8-12 GB para las variantes Pocket y K4; 12 GB para Apex-Speed-K6 y Prism-K6; 12-16 GB para Apex-Quality-K6; 16 GB o mas para las variantes AllQ2 y Prism-Max.
-- Dispositivos edge: Raspberry Pi 5 de 8 GB (Pocket-K6) y de 16 GB (AllQ2-K6, Prism-Max-K6).
-- GPU de escritorio: la model card cita comparaciones con cuantizaciones Unsloth para desktop/GPU, pero no especifica modelos de GPU concretos (A100, H100, RTX 4090) en la informacion disponible.
-- Opciones de despliegue: motor tarkh propio (Android, ARM64/Vulkan, servidor USB-C); no se menciona soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Throughput medido: de 7,95 a 25,48 tok/s en Galaxy S24 Ultra segun variante; latencia MoE NEON de 14,2 ms en la variante ExactQ2.
+- VRAM/RAM estimada: 3,17 a 3,27 GiB para variantes Q2 en teléfonos de 12 GB; 7,26 GiB para Prism-Max en dispositivos de 16 GB o más.
+- Caché KV a 128K: 1,27 GiB adicionales en Q4_0 residente en RAM.
+- GPU/dispositivo recomendado: Snapdragon 8 Gen 3 (Adreno 750) con 12 GB o más de RAM; el benchmark de referencia es un Samsung Galaxy S24 Ultra.
+- ¿Cabe en GPU de consumo? No aplica: el despliegue objetivo es ARM64 móvil, no GPU de escritorio. No se documenta compatibilidad con RTX 4090, A100 o H100.
+- Opciones de despliegue: `quanta_core` / Tarkh `v1.1.0` (APK Android ARM64 y servidor USB-C); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 20,34 a 33,62 tok/s de generación según variante y uso de EAGLE-3; 41,9 tok/s de prefill con prompt de 256 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Top-1 (referencia interna) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Tarkh (suite) | 26B MoE (128E) | no disponible | 82,39-89,62% | Apache 2.0 | GGUF en Hugging Face |
-| Unsloth UD-IQ1_S de Inkling-2-Mini | 26B MoE (128E) | no disponible | 91,44% | Apache 2.0 | GGUF en Hugging Face |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| Inkling-2-Mini-Tarkh-Mobile | 26,07B | 128K | Apache 2.0 | GGUF en HF | Optimizado para ARM64 móvil con EAGLE-3 |
+| Inkling-2-Mini (base) | 26,07B | No disponible | No disponible | HF (`thinkingmachines/Inkling-2-Mini`) | Pesos originales sin cuantizar |
+| Qwen4-35B-A3B-Tarkh-Mobile-GGUF | 35B (A3B) | No disponible | No disponible | GGUF en HF (`RTorney/...`) | Alternativa del mismo autor, 57,99 tok/s prefill en S24 Ultra |
 
-La unica alternativa documentada en la informacion proporcionada es la cuantizacion Unsloth UD-IQ1_S del mismo modelo base, que ofrece mayor fidelidad (91,44% Top-1, KLD 0,0675) pero no cabe en telefonos de 12 GB (OOM/LMK) y decodifica a 4,50 tok/s en prompt processing en ese entorno.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 1-2 bits introduce perdida de calidad medible: el KLD de las variantes moviles (0,0981-0,3051) es muy superior al de la referencia Unsloth (0,0675).
-- Las variantes de mayor calidad (AllQ2, Prism-Max) superan el limite de RAM de telefonos de 12 GB y provocan fallos de pagina o OOM.
-- El rendimiento se ha medido en un Galaxy S24 Ultra; en otros dispositivos ARM64 los tok/s pueden diferir sustancialmente.
-- No se documentan evaluaciones de sesgo, alucinacion ni seguridad en la informacion disponible.
-- El contexto maximo no esta especificado; las pruebas citadas se limitan a 2k y 4k tokens, por lo que no se debe asumir una ventana larga.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y su procedencia deben verificarse de forma independiente.
-- El ecosistema de ejecucion depende del motor tarkh del autor; no se documenta compatibilidad con llama.cpp, Ollama u otros runners estandar.
-- El modelo tiene un unico like y 6500 descargas, lo que sugiere validacion comunitaria limitada.
+- Las cuantizaciones Q2 introducen pérdida de calidad medible: KLD de 0,483 (PureQ2) y 0,597 (Turbo) frente al profesor, con Top-1 ciego de 74,1% y 70,9% respectivamente.
+- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de factualidad.
+- El rendimiento está medido exclusivamente en un Galaxy S24 Ultra; en otros dispositivos ARM64 los valores pueden diferir sustancialmente.
+- La variante Prism-Max no publica métricas de velocidad ni calidad, solo "mayor fidelidad".
+- No se documenta soporte de tool calling, agentes multi-paso, visión ni audio; no asumir estas capacidades en producción.
+- La model card no describe sesgos conocidos ni composición del dataset de entrenamiento del modelo base.
+- El repositorio tiene 1 like frente a 13.091 descargas: validación comunitaria muy limitada.
+- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base `thinkingmachines/Inkling-2-Mini` antes de uso comercial.
+- El despliegue requiere el runtime propietario `quanta_core` / Tarkh, no compatible con ecosistemas estándar como llama.cpp u Ollama.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RTorney/Inkling-2-Mini-Tarkh-Mobile
-- Repositorio del motor tarkh (Android, ARM64/Vulkan, servidor USB-C): https://github.com/RubenTorney/tarkh
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio Tarkh: https://github.com/RubenTorney/tarkh
+- Última release Tarkh (APK Android): https://github.com/RubenTorney/tarkh/releases/latest
+- Modelo hermano Qwen4-35B-A3B-Tarkh-Mobile-GGUF: https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-Mobile-GGUF
+- Perfil del autor: https://huggingface.co/RTorney

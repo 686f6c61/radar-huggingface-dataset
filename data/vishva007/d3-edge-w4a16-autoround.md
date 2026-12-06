@@ -2,91 +2,91 @@
 
 ## Resumen
 
-`Vishva007/d3-edge-W4A16-AutoRound` es una versión cuantizada a 4 bits (W4A16) del modelo multimodal `vllm-sr/d3-edge`, publicado por el usuario Vishva007. El modelo base es un "decision model" de Decision 3.0 (vLLM Semantic Router): no genera texto token a token, sino que evalúa una entrada (texto, JSON, imágenes o vídeos) contra una serie de preguntas de decisión con formato Choice, Yes/No o Score, y devuelve probabilidades directas en un único forward pass. Esto lo convierte en un componente de enrutamiento y clasificación, no en un LLM conversacional.
+d3-edge-W4A16-AutoRound es una version cuantizada a 4 bits (W4A16) del modelo multimodal d3-edge, desarrollado por vLLM Semantic Router como parte de Decision 3.0. No es un modelo generativo al uso: se trata de un "decision model" de 393 millones de parametros (0,59B segun la model card) que evalua entradas multimodales (texto, JSON, imagenes y fragmentos de video) contra preguntas de decision y devuelve probabilidades directamente en un unico paso hacia delante, sin generar tokens. Resuelve el problema del enrutamiento semantico y la clasificacion zero-shot en pipelines de agentes y sistemas RAG.
 
-La arquitectura subyacente se etiqueta como `qwen3_5` en los metadatos de Hugging Face, con un total de 393.535.680 parámetros (aproximadamente 0,39B, aunque la model card del autor menciona 0,59B para el modelo base). La cuantización se ha realizado con Intel AutoRound en configuración de producción (grupo 32, simétrica, 1200 iteraciones, 512 muestras de calibración), manteniendo el codificador visual sin cuantizar para preservar la fidelidad en tareas de visión.
+La cuantizacion la ha realizado el usuario Vishva007 (repositorio publicado bajo el espacio OpenTensorLab) usando Intel AutoRound con una configuracion orientada a produccion: W4A16, grupo de tamano 32, simetrica, 1200 iteraciones y 512 muestras de calibracion. Un detalle tecnico relevante es que el encoder de vision se mantiene sin cuantizar (FP16/BF16) para preservar la fidelidad en tareas de grounding visual y video.
 
-Su relevancia práctica está en el despliegue en entornos de borde y GPUs de baja VRAM: reduce la huella del backbone de lenguaje entre 3 y 3,5 veces respecto a BF16, lo que permite ejecutar enrutamiento semántico multimodal en hardware modesto con licencia Apache 2.0.
+Es relevante ahora porque reduce la huella de pesos del backbone de lenguaje entre 3 y 3,5 veces respecto a BF16, lo que permite desplegar un modelo de decision multimodal en aceleradores de baja memoria, GPUs de estacion de trabajo o hardware embebido, manteniendo supuestamente cero degradacion en benchmarks de QA visual segun el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (etiqueta `qwen3_5`), con codificador visual y atención lineal opcional |
-| Parametros totales | 393.535.680 (safetensors); la model card del modelo base indica 0,59B |
+| Arquitectura | Transformer multimodal con encoder de vision (no cuantizado) y backbone de lenguaje con atencion lineal; libreria qwen3_5 |
+| Parametros totales | 393.535.680 (0,59B segun model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens usados en calibración; contexto máximo no disponible |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), grupo 32, simétrica |
+| Longitud de contexto | no disponible (la calibracion uso seqlen 4096) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), grupo 32, simetrica; encoder de vision en FP16/BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `custom_code`, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors (custom_code, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `d3-edge` es un modelo de decisión multimodal que combina un backbone de lenguaje tipo Qwen 3.5 con un codificador visual. En lugar de decodificar tokens, ejecuta una cabeza de clasificación sobre preguntas estructuradas: cada pregunta se define con un tipo (`choice`, `noul` —Yes/No—, `score`) y criterios, y el modelo devuelve probabilidades por opción en un solo paso. La model card menciona soporte opcional de `flash-linear-attention` para acelerar capas de atención lineal, lo que sugiere un diseño híbrido con atención lineal en parte de la red.
+El modelo base d3-edge se describe como un modelo de decision multimodal de 0,59B construido sobre la arquitectura qwen3_5, con un encoder de vision que procesa imagenes y video ademas de texto y JSON. Su particularidad es que no genera tokens: recibe un "state" (la entrada a evaluar) y un conjunto de "questions" tipadas (choice, noul —equivalente a yes/no—, score) y emite probabilidades por respuesta en una sola pasada. La model card menciona soporte de atencion lineal y una dependencia opcional de flash-linear-attention para acelerar ese componente.
 
-Esta variante concreta no ha sido reentrenada: es una cuantización post-entrenamiento con Intel AutoRound. La configuración usada incluye 1200 iteraciones de optimización, 512 muestras de calibración, batch 4, longitud de secuencia 4096 y `enable_torch_compile=True`. El parámetro clave es `quant_nontext_module=False`, que deja el codificador visual en FP16/BF16 para evitar deriva en tareas de percepción visual y vídeo. No se dispone de información sobre el dataset de preentrenamiento del modelo base, ni sobre si hubo RLHF o DPO.
+Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO). Lo que si se detalla es el proceso de cuantizacion post-entrenamiento con AutoRound: calibracion con 512 muestras, batch 4, secuencia 4096, 1200 iteraciones y torch.compile activado; se excluye explicitamente el modulo no textual de la cuantizacion para evitar deriva visual.
 
 ## Capacidades
 
-- Clasificación zero-shot multimodal: evalúa texto, JSON, imágenes y fragmentos de vídeo contra preguntas de decisión definidas en tiempo de inferencia.
-- Tres tipos de pregunta: `choice` (selección entre criterios), `noul` (sí/no) y `score` (puntuación ordinal sobre una lista de criterios).
-- Salida de probabilidades directas en un único forward pass, sin generación autoregresiva de tokens.
-- Entrada de imágenes en múltiples formatos: rutas locales, URLs, objetos PIL y cadenas base64.
-- Enrutamiento semántico para sistemas multiagente o pipelines con múltiples ramas.
-- API `system_one` con `state` (contexto) y `questions` (diccionario de preguntas), devolviendo `answers`.
-- Compatibilidad declarada con endpoints y con `vllm-semantic-router`.
-- No se documentan capacidades de generación de texto libre, código ni matemáticas; el modelo está especializado en decisión.
+- Clasificacion zero-shot multimodal: evalua texto, JSON, imagenes y clips de video contra preguntas de decision definidas por el usuario.
+- Tipos de pregunta soportados: choice (seleccion entre criterios), noul (si/no) y score (puntuacion ordinal sobre una escala de criterios).
+- Salida de probabilidades directas en un unico forward pass, sin decodificacion autoregresiva de tokens.
+- Procesamiento de imagenes en multiples formatos de entrada: rutas locales, URLs, objetos PIL y cadenas base64.
+- Procesamiento de video para tareas de grounding visual.
+- API de decision `system_one(state, questions, images=...)` que devuelve un diccionario de respuestas.
+- Integracion con vLLM Semantic Router para enrutamiento de peticiones.
+- Capacidades multilingues: no disponible.
+- Tool calling y razonamiento multi-paso: no disponible (el modelo no genera texto ni ejecuta agentes; su funcion es clasificar y enrutar).
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: clasificar una reclamación entrante en equipos como devoluciones, facturación o técnico usando preguntas `choice` con criterios, tal como muestra el ejemplo de la model card.
-- Verificación documental multimodal: comprobar si un recibo adjunto contiene un producto concreto mediante preguntas `noul` sobre la imagen, aprovechando que el codificador visual se mantiene sin cuantizar.
-- Triaje de urgencia: asignar un nivel de urgencia (rutina, pronto, hoy) con preguntas `score`, útil en colas de atención con SLA diferenciados.
-- Moderación y filtrado previo: decidir si una entrada cumple políticas antes de pasarla a un LLM generativo, reduciendo coste y latencia del pipeline completo.
-- Router de modelos en producción: seleccionar qué LLM (pequeño, grande, especializado) debe atender cada consulta según su contenido, integrado vía `vllm-semantic-router`.
-- Clasificación de vídeo corto: etiquetar clips según criterios predefinidos para indexación o alertas, con la ventaja de la huella reducida en VRAM.
-- Despliegue en borde: ejecutar decisiones de clasificación en GPUs de baja memoria o aceleradores embebidos donde un modelo BF16 no cabría.
+- Enrutamiento de tickets de soporte: clasificar una consulta entrante en equipos (devoluciones, facturacion, tecnico) combinando preguntas de tipo choice y yes/no en una sola llamada, con probabilidades calibradas para umbrales de derivacion.
+- Triaje de urgencia: usar preguntas de tipo score para asignar niveles de prioridad (rutina, pronto, hoy) sobre el texto de la incidencia, alimentando colas de atencion con orden de prioridad.
+- Verificacion documental con vision: comprobar si una imagen adjunta (recibo, albaran, captura) contiene la informacion declarada por el usuario mediante preguntas yes/no, manteniendo el encoder visual sin cuantizar para no perder detalle.
+- Routing semantico en pipelines de agentes LLM: decidir que modelo o herramienta debe atender cada peticion antes de invocar un LLM grande, reduciendo coste y latencia al resolver la decision con un modelo de 0,4B.
+- Moderacion y clasificacion de contenido: evaluar politicas de aceptacion sobre texto e imagenes con preguntas de criterios multiples, devolviendo probabilidad por categoria.
+- Grounding de video en revision de incidencias: analizar clips cortos para determinar si muestran un defecto o evento concreto, util en soporte postventa o control de calidad.
+- Despliegue en edge: ejecutar el clasificador en GPUs de baja VRAM o dispositivos embebidos gracias a la reduccion de pesos 3-3,5x frente a BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma "zero degradation in visual QA benchmarks (CV-Bench, Perception Test)" respecto al modelo base, pero no aporta cifras concretas que permitan verificarlo.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card afirma cero degradacion en CV-Bench y Perception Test respecto al modelo base gracias al encoder de vision sin cuantizar, pero no aporta cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 0,9 GB; con overhead de activaciones y codificador visual en FP16, se puede estimar un consumo de inferencia en torno a 1,5-3 GB, aunque no se proporciona una cifra oficial.
-- Reducción de huella del backbone de lenguaje de 3 a 3,5 veces frente a BF16, según el autor.
-- Cabe holgadamente en GPUs de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, así como en GPUs de estación de trabajo y aceleradores de borde.
-- Para el modelo base sin cuantizar se recomendarían GPUs con más memoria (A100, H100) solo si se busca throughput alto; para esta variante no es necesario.
-- Opciones de despliegue: `transformers` (versión 5.17.0 indicada en la model card) con `trust_remote_code=True`, `device_map="auto"`; `auto-round` para reproducir la cuantización; `flash-linear-attention` opcional para acelerar atención lineal; compatibilidad declarada con `vllm-semantic-router`.
+- VRAM estimada: el repositorio ocupa 0,9 GB; con pesos W4A16 el backbone de lenguaje se reduce aproximadamente 3-3,5x respecto a BF16, por lo que la inferencia completa (incluido encoder visual en FP16/BF16) deberia caber holgadamente en GPUs de 8 GB o menos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060/4060 en adelante) es suficiente; tambien aceleradores edge de baja memoria y GPUs de estacion de trabajo (A100/H100 no son necesarias).
+- Cabe en GPU consumer: si, con margen amplio.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `device_map="auto"`; dependencias torch, torchvision, pillow, opencv-python-headless, safetensors, accelerate y auto-round; flash-linear-attention opcional para acelerar la atencion lineal. No se documenta soporte de llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vishva007/d3-edge-W4A16-AutoRound | 0,39B (4-bit) | 4096 en calibración | Decisión multimodal cuantizado | Apache 2.0 | Hugging Face |
-| vllm-sr/d3-edge | ~0,59B | no disponible | Decisión multimodal BF16 | no disponible | Hugging Face |
-| Vishva007/d3-nano-W4A16-AutoRound | no disponible | no disponible | Decisión multimodal cuantizado | no disponible | Hugging Face |
+| d3-edge-W4A16-AutoRound (este) | 0,39B | no disponible | Decision multimodal cuantizado 4 bits | Apache 2.0 | Hugging Face |
+| vllm-sr/d3-edge (base) | 0,59B | no disponible | Decision multimodal BF16 | Apache 2.0 | Hugging Face |
+| Clasificadores zero-shot tipo CLIP/BGE | variable | variable | Clasificacion texto/imagen | variable | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes; la comparación se limita a parámetros, formato y licencia.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, código ni respuestas conversacionales; solo probabilidades sobre preguntas predefinidas.
-- Requiere `trust_remote_code=True` y código personalizado (`custom_code`), lo que implica revisar el código remoto antes de usarlo en producción.
-- Dependencia de una versión específica de `transformers` (5.17.0 según la model card); otras versiones pueden no ser compatibles.
-- Los idiomas soportados no están documentados; el rendimiento fuera del inglés es incierto.
-- El contexto máximo real no está documentado; la calibración se hizo a 4096 tokens, por lo que secuencias más largas pueden degradar la precisión.
-- La cuantización W4A16 puede introducir pérdida de precisión en el backbone de lenguaje, aunque el codificador visual se mantiene en FP16/BF16.
-- Riesgo de sesgo y alucinación heredado del modelo base, sin evaluación publicada que lo cuantifique.
-- La model card incluye enlaces de afiliado a RunPod y plantillas de despliegue; no son requisitos técnicos del modelo.
-- El modelo tiene muy poca tracción (44 descargas, 0 likes) y no hay validación independiente de su calidad.
+- No es un modelo generativo: no produce texto libre ni admite conversacion; solo responde a preguntas de decision predefinidas.
+- Requiere `trust_remote_code=True` y codigo custom (qwen3_5), lo que implica revisar el codigo remoto antes de usarlo en produccion.
+- La model card exige transformers 5.17.0; versiones distintas pueden no cargar el modelo correctamente.
+- No hay informacion sobre sesgos del modelo base ni sobre la composicion de sus datos de entrenamiento.
+- Riesgo de alucinacion: aunque emite probabilidades, la fiabilidad de esas probabilidades como calibracion no esta documentada; conviene validar umbrales con datos propios.
+- Idiomas soportados no disponibles: no se puede asumir buen rendimiento en castellano sin evaluacion previa.
+- La cuantizacion W4A16 puede introducir degradacion no medida en tareas de texto; solo se afirma preservacion en vision.
+- El README incluye enlaces de afiliado a RunPod y promociones; no son parte tecnica del modelo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el codigo custom deben verificarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Vishva007/d3-edge-W4A16-AutoRound
+- Modelo en Hugging Face: https://huggingface.co/Vishva007/d3-edge-W4A16-AutoRound
 - Modelo base: https://huggingface.co/vllm-sr/d3-edge
-- Variante relacionada: https://huggingface.co/Vishva007/d3-nano-W4A16-AutoRound
-- Intel AutoRound: https://github.com/intel/auto-round
-- Flash Linear Attention: https://github.com/fla-org/flash-linear-attention
+- Intel AutoRound (repositorio): https://github.com/intel/auto-round
+- RunPod (enlace promocional incluido en la model card): https://runpod.io?ref=iabrlp7z
+- Papers, blogs o demos adicionales: no disponibles

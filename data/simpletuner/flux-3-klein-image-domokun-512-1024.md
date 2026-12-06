@@ -2,106 +2,99 @@
 
 ## Resumen
 
-SimpleTuner/flux-3-klein-image-domokun-512-1024 es un adaptador LoRA (Low-Rank Adaptation) de tipo PEFT entrenado por el proyecto SimpleTuner sobre el modelo base black-forest-labs/flux-3-image-klein-base. No se trata de un modelo generativo completo, sino de un ajuste fino de bajo rango (rank 32, alpha 32) pensado para personalizar la generacion texto-a-imagen del modelo base hacia un concepto concreto: el personaje Domokun, a dos resoluciones cuadradas, 512x512 y 1024x1024. El repositorio pesa 1,9 GB y se distribuye a traves de la libreria diffusers, con pipeline declarado text-to-image e inferencia habilitada por el autor.
+SimpleTuner/flux-3-klein-image-domokun-512-1024 es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base black-forest-labs/flux-3-image-klein-base, un modelo de difusion texto-a-imagen de la familia FLUX 3. El adaptador ha sido producido por SimpleTuner, el conjunto de herramientas de entrenamiento fine-tuning del mismo nombre, y su proposito es especializar el modelo base en la generacion de la mascota Domo-kun (la figura marron cuadrada de la cadena NHK) en distintos contextos y escenarios descritos por prompt.
 
-El interes practico del modelo reside en dos aspectos. Primero, demuestra el flujo de entrenamiento de SimpleTuner para modelos de difusion de la familia Flux 3 en su variante "klein", un caso poco documentado publicamente. Segundo, es un ejemplo extremo de personalizacion con muy pocos datos: el entrenamiento uso dos datasets de 27 imagenes cada uno (uno a 512 px y otro a 1024 px, con recorte aleatorio cuadrado), 185 epocas y 10 000 pasos, sin prompts de validacion durante el entrenamiento. Esto lo convierte en un caso de estudio de sobreajuste controlado y de aprendizaje de identidad visual con poquisimos ejemplos.
+Se trata de un LoRA estandar de rango 32 y alpha 32, entrenado durante 185 epocas y 10.000 pasos sobre un dataset muy reducido de 27 imagenes duplicadas en dos resoluciones (512 px y 1024 px). El text encoder no fue entrenado, por lo que en inferencia se reutiliza el del modelo base. El adaptador se distribuye en formato diffusers y esta pensado para cargarse junto al pipeline Flux3ImagePipeline.
 
-El modelo se publica con licencia "other" y con la etiqueta not-for-all-audiences, lo que aconseja revisar las condiciones del autor antes de cualquier uso comercial o publico. En el momento de redactar esta ficha, el repositorio registra 0 descargas y 0 "likes", y su fecha de creacion registrada en Hugging Face es el 16 de octubre de 2026, con ultima actualizacion el mismo dia.
+Su relevancia es acotada: no es un modelo fundacional sino un ejemplo de personalizacion ligera de un modelo de difusion moderno con muy pocos datos. Resulta util para estudiar como se comporta un LoRA de bajo rango sobre FLUX 3 con un dataset minimo y para reproducir el flujo de entrenamiento de SimpleTuner con prediccion flow matching.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer de difusion (modelo base: black-forest-labs/flux-3-image-klein-base); detalles arquitectonicos del modelo base no disponibles en la informacion proporcionada |
-| Parametros totales | no disponible (el repositorio contiene unicamente el adaptador LoRA, no los pesos completos del modelo base) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Rango de LoRA | 32 |
-| Alpha de LoRA | 32.0 |
-| Dropout de LoRA | 0.0 |
-| Modo de LoRA | Standard, inicializacion por defecto |
-| Longitud de contexto | no aplicable (modelo de difusion texto-a-imagen; no procesa contexto autoregresivo) |
-| Tipos de cuantizacion | bf16 en entrenamiento e inferencia por defecto (Pure BF16 en pesos entrenables); el codigo de ejemplo contempla cuantizacion qint8 del transformer con optimum.quanto. No se publican pesos GGUF |
-| Idiomas soportados | no disponible (la model card no lo especifica; las validaciones de ejemplo usan prompts en ingles) |
+| Arquitectura | LoRA (PEFT) sobre modelo de difusion FLUX 3 image (flow matching) |
+| Parametros totales | no disponible (el LoRA tiene rango 32; el modelo base no reporta cifra en la informacion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; sin ventana de contexto textual declarada) |
+| Tipos de cuantizacion | bf16 nativo; cuantizacion opcional qint8 via optimum.quanto (no usada en entrenamiento) |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
 | Licencia | other |
-| Formato de pesos | no especificado en la model card; adaptador LoRA cargable mediante load_lora_weights de diffusers |
-| Pipeline | text-to-image (con soporte declarado de image-to-image por etiqueta) |
-| Resoluciones de entrenamiento | 512x512 y 1024x1024 (buckets cuadrados, recorte aleatorio) |
-| Tamano del repositorio | 1,9 GB |
+| Formato de pesos | diffusers (PEFT LoRA), compatible con safetensors en el repo |
+| Modelo base | black-forest-labs/flux-3-image-klein-base |
+| Rango LoRA / alpha | 32 / 32.0 |
+| Dropout LoRA | 0.0 |
+| Tamano del repo | 1.9 GB |
+| Resoluciones de entrenamiento | 512x512 y 1024x1024 |
+| Pasos de inferencia recomendados | 50 |
+| CFG recomendado | 3.5 |
+| Sampler recomendado | FlowMatchEulerDiscreteScheduler |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador PEFT de bajo rango sobre un modelo de difusion de la familia Flux 3 en su variante klein. El entrenamiento empleo prediccion de tipo flow_matching, coherente con los modelos Flux recientes, y el sampler declarado para validacion es FlowMatchEulerDiscreteScheduler. El codigo de inferencia del autor importa Flux3ImagePipeline desde simpletuner.helpers.models.flux3_image.pipeline, lo que confirma que la integracion con el modelo base se hace a traves de las utilidades propias de SimpleTuner en lugar del pipeline estandar de diffusers.
+El adaptador es un LoRA estandar (modo Standard, inicializacion default) inyectado sobre el transformer del modelo base FLUX 3 image klein, que emplea prediccion flow matching. El entrenamiento se realizo con SimpleTuner en una sola GPU, con micro-batch de 1 y acumulacion de gradientes de 1 (batch efectivo 1), gradient checkpointing activado, optimizador adamw_bf16 y precision BF16 pura en los parametros entrenables, manteniendo el modelo base en su precision original (no_change). La tasa de aprendizaje fue 0.0001 con schedule constant_with_warmup y 25 pasos de calentamiento; el max grad norm se fijo en 1.0.
 
-La configuracion de entrenamiento esta completamente documentada en la model card: 185 epocas, 10 000 pasos, learning rate de 1e-4 con planificador constant_with_warmup y 25 pasos de calentamiento, max grad norm de 1.0, batch efectivo de 1 (micro-batch 1, sin acumulacion de gradientes) sobre una unica GPU, gradient checkpointing activado, optimizador adamw_bf16 y precision bf16 tanto en pesos entrenables como en el modelo base (no_change). El dropout de captions fue del 0 %. El text encoder no se entreno, por lo que se puede reutilizar el del modelo base para inferencia.
-
-Los datos de entrenamiento son dos datasets con el mismo contenido a distinta resolucion: domokun-512 (27 imagenes, 1 bucket de aspecto, 512 px, recorte aleatorio cuadrado) y domokun-1024 (27 imagenes, 1 bucket de aspecto, 1024 px, mismo esquema de recorte). En ambos casos los "repeats" son 0 y no se uso ningun dato de regularizacion. No se empleo ningun prompt de validacion durante el entrenamiento. Los hiperparametros de validacion publicados son CFG 3.5, CFG Rescale 0.0, 50 pasos, sampler FlowMatchEulerDiscreteScheduler, semilla 42 y resoluciones 512x512 y 1024x1024, y el autor advierte explicitamente de que no tienen por que coincidir con los de entrenamiento.
+El dataset, denominado domokun, consta de 27 imagenes repetidas en dos configuraciones (domokun-512 y domokun-1024), con recorte aleatorio cuadrado y un unico aspect bucket por resolucion. No se uso prompt de validacion durante el entrenamiento, la probabilidad de caption dropout fue del 0.0 % y el text encoder no se entreno. La innovacion tecnica destacable es minima: se trata de un caso de personalizacion con muy pocos datos, sin tecnicas de decodificacion especulativa ni atencion lineal propias.
 
 ## Capacidades
 
-- Generacion texto-a-imagen: produce imagenes cuadradas a 512x512 y 1024x1024 a partir de prompts en lenguaje natural, con la identidad visual del concepto Domokun aprendida por el adaptador.
-- Personalizacion de identidad de personaje: el LoRA fija un concepto concreto y lo reproduce en escenas variadas, segun los ejemplos de la model card (personaje en una playa soleada, con bufanda roja en un parque nevado).
-- Generacion incondicional: la model card incluye ejemplos con prompt en blanco ("unconditional (blank prompt)"), lo que documenta el comportamiento del adaptador sin condicionamiento textual.
-- Imagen-a-imagen: la etiqueta image-to-image aparece entre las del repositorio, si bien la model card no detalla la configuracion recomendada para ese modo.
-- Prompt negativo: el pipeline de ejemplo acepta negative_prompt como parametro, aunque en las validaciones publicadas se deja vacio.
-- Reproducibilidad: soporta semilla manual en el generador (se documenta la semilla 42), lo que permite repetir exactamente una generacion con los mismos parametros.
-- Cuantizacion opcional en inferencia: el ejemplo del autor muestra como cuantizar el transformer a qint8 con optimum.quanto para reducir el consumo de VRAM, aunque advierte de que no es necesario porque el modelo no se entreno cuantizado.
-- Ejecucion en multiples dispositivos: el codigo de ejemplo contempla cuda, mps (Apple Silicon) y cpu como destinos.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni multilingueismo, ya que no es un modelo de lenguaje.
+- Generacion texto-a-imagen condicionada por prompt, heredada del modelo base FLUX 3 image klein.
+- Generacion imagen-a-imagen (el pipeline y los tags incluyen image-to-image).
+- Especializacion en la mascota Domo-kun: el adaptador aprende a representar la figura marron cuadrada en escenarios como playa, parque nevado, retrato de estudio o ilustracion.
+- Soporte de prompt negativo (negative_prompt), aunque los ejemplos usan cadena vacia.
+- Compatibilidad con el pipeline Flux3ImagePipeline de SimpleTuner y con diffusers.
+- Cuantizacion opcional a qint8 con optimum.quanto para reducir VRAM en inferencia.
+- No entrena el text encoder, por lo que las capacidades linguisticas dependen integramente del modelo base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking: es un modelo de generacion de imagenes.
 
 ## Casos de uso
 
-- Generacion de material grafico de marca o mascota: el adaptador mantiene la identidad del personaje Domokun en escenas nuevas (playa, nieve, interiores), de modo que un equipo de diseno puede producir ilustraciones consistentes de su mascota sin reentrenar el modelo base.
-- Creacion de sets de stickers y avatares: a 512x512, con 50 pasos, CFG 3.5 y semilla fija, se pueden generar variaciones reproducibles por lotes para empaquetar como set, manteniendo el encuadre cuadrado que el LoRA aprendio.
-- Storyboards y previsualizacion conceptual: a 1024x1024 el adaptador permite bocetar escenas narrativas con el personaje en contextos concretos antes de encargar arte final, acelerando la iteracion de guion grafico.
-- Variaciones controladas con imagen-a-imagen: partiendo de un boceto o una composicion existente, el modo image-to-image (declarado en las etiquetas del repositorio) permite reestilizar o completar la imagen manteniendo el concepto aprendido.
-- Canal de contenido para redes sociales: la generacion incondicional y las escenas tematicas documentadas (bufanda roja, parque nevado) permiten producir ilustraciones de temporada con esfuerzo minimo de prompting y coste de inferencia bajo, ya que solo se carga un adaptador de bajo rango sobre el modelo base.
-- Investigacion en personalizacion con pocos datos: con 27 imagenes por resolucion, este LoRA es un caso util para estudiar el equilibrio entre sobreajuste y generalizacion en adaptadores de bajo rango entrenados con SimpleTuner.
-- Reentrenamiento de variantes del personaje: el repositorio sirve como referencia reproducible para lanzar nuevos entrenamientos con SimpleTuner cambiando el dataset, dado que la model card publica todos los hiperparametros, incluidos rank, alpha, optimizador y planificador.
-- Prototipado de pipelines de generacion por lotes: la semilla fija y los parametros de validacion documentados permiten integrar el adaptador en un script automatizado de generacion de assets con resultados repetibles.
+- Generacion de imagenes de marca o mascota: el LoRA reproduce Domo-kun de forma consistente en distintos escenarios (playa, nieve, estudio), util para material promocional o fan art controlado.
+- Prototipado de personalizacion con pocos datos: sirve como referencia para evaluar como responde FLUX 3 a un LoRA de rango 32 entrenado con solo 27 imagenes, antes de invertir en datasets mayores.
+- Pruebas de pipelines de difusion: permite validar la integracion de Flux3ImagePipeline y la carga de adaptadores PEFT en entornos de investigacion.
+- Generacion de ilustraciones tematicas: con prompts como el zorro antropomorfo o el retrato de estudio, se pueden producir variaciones estilizadas para maquetas o presentaciones.
+- Experimentos de cuantizacion: al documentarse qint8 via optimum.quanto, es un banco de pruebas para medir el impacto de la cuantizacion en la calidad de imagen con un LoRA concreto.
+- Educacion y divulgacion: ejemplo reproducible de entrenamiento LoRA con SimpleTuner (learning rate, schedule, grad checkpointing) para talleres o tutoriales.
+- Generacion de assets a resolucion 512 y 1024: el adaptador fue entrenado en ambas resoluciones, lo que permite producir imagenes cuadradas en esos dos tamanos sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas cuantitativas (FID, CLIP score, similitud de imagen, etc.) ni comparaciones numericas con otros adaptadores o con el modelo base. Los unicos datos de evaluacion disponibles son ajustes cualitativos de validacion: CFG 3.5, CFG Rescale 0.0, 50 pasos, FlowMatchEulerDiscreteScheduler y semilla 42.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor no publica requisitos de memoria para el adaptador ni para el modelo base.
-- Nota sobre cuantizacion: el codigo de ejemplo permite cuantizar el transformer a qint8 con optimum.quanto para reducir el consumo de VRAM, aunque la model card indica que no es necesario porque el entrenamiento no se hizo con cuantizacion.
-- GPU recomendadas: no disponible. No se especifica ninguna GPU concreta en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada. El ejemplo usa torch.cuda si esta disponible, con alternativa en mps (Apple Silicon) y cpu, pero no se indican requisitos minimos de VRAM.
-- Despliegue: la via documentada es diffusers con SimpleTuner (Flux3ImagePipeline mas load_lora_weights). No se mencionan vLLM, llama.cpp, Ollama, TGI ni formatos GGUF, que ademas no aplican a un adaptador de difusion de este tipo.
-- Precision: el ejemplo carga el pipeline directamente en bf16 y advierte de que el pipeline ya esta en su nivel de precision objetivo.
-- Latencia y throughput: no disponibles. No se publican mediciones de tiempo por imagen ni de imagenes por segundo.
-- Almacenamiento: el repositorio del adaptador ocupa 1,9 GB, a lo que hay que sumar el espacio de los pesos del modelo base, que no se detalla en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; el repo pesa 1.9 GB y el entrenamiento se hizo en una sola GPU con gradient checkpointing y BF16.
+- El codigo de inferencia permite ejecutar en CUDA, MPS o CPU; en CPU la latencia sera muy alta.
+- Cuantizacion opcional a qint8 con optimum.quanto para reducir el consumo de VRAM del transformer.
+- GPU recomendadas: no disponible en la informacion; por el tamano del adaptador y el uso de BF16, se requiere una GPU con memoria suficiente para el modelo base completo, no solo para el LoRA.
+- Cabe en GPU de consumo: no confirmado; depende del modelo base FLUX 3 image klein, cuyas necesidades de VRAM no se detallan.
+- Opciones de despliegue: diffusers con Flux3ImagePipeline (via simpletuner) y carga de pesos LoRA con load_lora_weights; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion en este caso).
+- Latencia y throughput: no disponibles; los ajustes de referencia son 50 pasos de inferencia, CFG 3.5, sampler FlowMatchEulerDiscreteScheduler y semilla 42.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables sobre otros adaptadores LoRA entrenados sobre el mismo modelo base, por lo que la comparativa cuantitativa no esta disponible. A continuacion se recoge la unica comparacion que puede establecerse con la informacion proporcionada: el adaptador frente al modelo base sin adaptador.
-
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SimpleTuner/flux-3-klein-image-domokun-512-1024 | Adaptador LoRA (rank 32, alpha 32) sobre Flux 3 klein | no disponible (adaptador) | no aplicable | other | Hugging Face, 0 descargas, 0 likes |
-| black-forest-labs/flux-3-image-klein-base | Modelo base de difusion texto-a-imagen | no disponible | no aplicable | no disponible | Hugging Face |
-| Otros adaptadores LoRA de la familia | no disponible | no disponible | no aplicable | no disponible | no disponible |
+| SimpleTuner/flux-3-klein-image-domokun-512-1024 | LoRA sobre FLUX 3 image | rango 32 (base no disponible) | no aplica | other | Hugging Face, 104 descargas |
+| black-forest-labs/flux-3-image-klein-base | Modelo base de difusion texto-a-imagen | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| Otros LoRA de SimpleTuner sobre FLUX | LoRA PEFT | variable | no aplica | other | Hugging Face |
+
+No se dispone de datos de benchmarks ni de especificaciones del modelo base en la informacion proporcionada, por lo que la comparativa cuantitativa con alternativas no es posible.
 
 ## Limitaciones y advertencias
 
-- Dataset extremadamente reducido: 27 imagenes por resolucion (512 y 1024), sin datos de regularizacion y con 185 epocas sobre 10 000 pasos, una combinacion con riesgo alto de sobreajuste al concepto entrenado y baja diversidad de salida.
-- Sin prompt de validacion durante el entrenamiento: el autor indica explicitamente que no se uso ningun prompt de validacion, lo que limita la trazabilidad de como evoluciono el modelo epoca a epoca.
-- Text encoder no entrenado: el adaptador no modifica la comprension del lenguaje del modelo base, de modo que la interpretacion de prompts depende por completo de flux-3-image-klein-base.
-- Etiqueta not-for-all-audiences: el repositorio esta marcado como no apto para todas las audiencias, lo que desaconseja su uso en entornos no controlados o con publico general.
-- Licencia "other": no es una licencia estandar tipo Apache 2.0 o MIT. Antes de cualquier uso comercial es imprescindible revisar los terminos exactos del repositorio y, en su caso, los del modelo base black-forest-labs/flux-3-image-klein-base.
-- Idiomas no especificados: la model card no declara idiomas soportados y todos los ejemplos de validacion emplean prompts en ingles, por lo que el comportamiento con prompts en castellano no esta documentado.
-- Resoluciones acotadas: el adaptador se entreno en buckets cuadrados de 512 y 1024 px, de modo que no hay evidencia de buen comportamiento en formatos panoramicos o verticales.
-- Parametros de validacion no equivalentes a los de entrenamiento: el propio autor advierte de que los ajustes de validacion (CFG 3.5, 50 pasos) no tienen por que coincidir con los de entrenamiento, lo que complica reproducir el resultado optimo.
-- Adopcion nula y sin validacion externa: 0 descargas y 0 likes en el momento de redactar esta ficha, y sin benchmarks publicos, por lo que no existe evidencia independiente de calidad.
-- Fecha de creacion registrada poco habitual: Hugging Face registra la creacion el 16 de octubre de 2026, dato que conviene verificar si se necesita para trazabilidad.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomia, texto o detalles incoherentes, especialmente con pocos datos de entrenamiento y fuera de las escenas vistas en los ejemplos.
+- Dataset de entrenamiento muy reducido (27 imagenes), lo que limita la generalizacion y favorece el sobreajuste al estilo y composicion de esas imagenes.
+- No se uso prompt de validacion durante el entrenamiento, por lo que no hay evidencia publicada de calidad fuera de la galeria de ejemplos.
+- El text encoder no fue entrenado: cualquier limitacion linguistica o de comprension de prompts proviene del modelo base.
+- Riesgo de alucinacion visual y de artefactos en composiciones no vistas, especialmente fuera de las resoluciones 512x512 y 1024x1024.
+- Sesgos: no documentados; al especializarse en una mascota concreta, puede reproducir de forma no deseada rasgos de las imagenes de entrenamiento.
+- Licencia "other": es necesario revisar los terminos exactos antes de uso comercial; la licencia del adaptador puede heredar restricciones del modelo base.
+- El modelo base FLUX 3 image klein tiene su propia licencia y condiciones de uso que deben respetarse.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso, pese a que la ficha generica de modelos de texto pudiera sugerirlo.
+- Los ejemplos de la model card usan un caracter especial (cuadrado marron) como placeholder del sujeto, lo que puede requerir adaptacion del prompt en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SimpleTuner/flux-3-klein-image-domokun-512-1024
+- Hugging Face del adaptador: https://huggingface.co/SimpleTuner/flux-3-klein-image-domokun-512-1024
 - Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein-base
-- Repositorio del framework de entrenamiento: no disponible en la informacion proporcionada (la model card referencia el paquete simpletuner y su modulo simpletuner.helpers.models.flux3_image.pipeline, pero no incluye URL)
-- Paper, blog tecnico o demo del adaptador: no disponible
-- Resultados de la busqueda web: las consultas realizadas devolvieron unicamente paginas generales sobre ChatGPT y GPT-4 (chatgpt.com, openai.com, Wikipedia), sin ninguna relacion con este adaptador ni con Flux 3. No se han encontrado enlaces adicionales relevantes.
+- Repositorio de SimpleTuner: no disponible en la informacion proporcionada
+- Paper, blog o demo oficiales: no disponibles en la informacion proporcionada

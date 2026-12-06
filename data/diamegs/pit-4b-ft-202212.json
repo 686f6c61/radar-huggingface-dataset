@@ -53,31 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Diamegs/PIT-4B-FT-201312 · Hugging Face",
-      "url": "https://huggingface.co/Diamegs/PIT-4B-FT-201312",
-      "snippet": "Diamegs / PIT-4B-FT-201312 like 0 Safetensors English pit causal-lm point-in-time temporal-llm instruction-tuned custom_code License:apache-2.0 Model card FilesFiles and versions xet Community PIT-4B-FT — Point-In-Time GPT (Fine-tuned, unknown) Model details Requirements Quick start Text generation Instruction following (fine-tuned variant ..."
-    },
-    {
-      "title": "Dapinsky/PIT-4B-FT-202212-math-finance-reasoning-sft · Hugging Face",
-      "url": "https://huggingface.co/Dapinsky/PIT-4B-FT-202212-math-finance-reasoning-sft",
-      "snippet": "This repo contains a full merged model produced from Diamegs/PIT-4B-FT-202212 and a PEFT LoRA adapter. It is intended to be loadable with the same Transformers API used for the base Diamegs PIT model:"
-    },
-    {
-      "title": "GitHub - jia-shan/financial-llm",
-      "url": "https://github.com/jia-shan/financial-llm",
-      "snippet": "The project starts from Diamegs/PIT-4B-FT-202212 and compares math-reasoning, finance-reasoning, earnings-call, and RLVR-style variants. We evaluate the models both as language models and as embedding models for an earnings-call portfolio experiment."
-    },
-    {
-      "title": "financial-llm/README.md at main · jia-shan/financial-llm · GitHub",
-      "url": "https://github.com/jia-shan/financial-llm/blob/main/README.md",
-      "snippet": "The project starts from Diamegs/PIT-4B-FT-202212 and compares math-reasoning, finance-reasoning, earnings-call, and RLVR-style variants. We evaluate the models both as language models and as embedding models for an earnings-call portfolio experiment."
-    },
-    {
-      "title": "ModelFitCheck — will this LLM fit your GPU?",
-      "url": "https://modelfitcheck.com/",
-      "snippet": "Free browser-based tool that detects your hardware and instantly tells you which local LLMs and GGUF quantizations will fit in your VRAM. No signup, no data sent."
-    }
-  ]
+  "sources": []
 }

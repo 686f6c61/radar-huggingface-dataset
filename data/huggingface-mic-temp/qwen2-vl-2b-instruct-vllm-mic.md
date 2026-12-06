@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Qwen2-VL-2B-Instruct-vllm-mic es un artefacto de prueba (fixture) publicado por el espacio de Hugging Face `huggingface-mic-temp`, no un modelo entrenado ni utilizable. Se construye a partir de Qwen/Qwen2-VL-2B-Instruct mediante un proceso de "encogimiento" (shrink) que reduce la configuracion del modelo (2 capas ocultas en el decodificador de texto) y rellena los pesos con valores aleatorios (semilla 17), conservando los nombres de tensor del checkpoint original. El resultado son 10.055.808 parametros frente a los aproximadamente 2.200 millones del modelo base.
+Qwen2-VL-2B-Instruct-vllm-mic es un artefacto de prueba publicado por la cuenta `huggingface-mic-temp` dentro del proyecto transformers-mic. No es un modelo usable: se trata de un fixture "slim" de 10.055.808 parametros que reproduce la arquitectura, los nombres de tensores y los ficheros de procesador del checkpoint real `Qwen/Qwen2-VL-2B-Instruct`, pero con pesos aleatorios (semilla 17). Su proposito es servir como banco de pruebas reproducible para validar contratos de integracion de frameworks de inferencia, en este caso vLLM, sin necesidad de descargar ni ejecutar el modelo completo.
 
-Su proposito es servir como fixture reproducible para validar contratos de integracion con frameworks (en este caso, vLLM y Transformers): incluye un manifiesto de integracion, ejemplos de uso y directorios de expectativas de framework. La model card lo etiqueta explicitamente como `test-artifact` para excluirlo de busquedas de modelos candidatos. No debe emplearse para inferencia real, generacion de texto, vision ni ninguna tarea productiva.
+El repositorio incluye el manifiesto de contrato (`integration.json`), documentacion de uso y expectativas para el backend Transformers y para el codigo de modelo propio de vLLM, y la procedencia del fixture (`build.json`). El modelo se ha reducido aplicando la regla generica de `sweep.py` del repositorio transformers-mic, dejando `num_hidden_layers` en 2 en la torre de texto. Los ficheros de procesador (tokenizer, chat template, configuracion de generacion, preprocessor config) se copian byte a byte del checkpoint original.
 
-Es relevante unicamente en el contexto de ingenieria de software de infraestructura de IA: pruebas de CI, validacion de pipelines de carga de pesos, verificacion de compatibilidad de procesadores y comprobaciones de sensibilidad de entradas. No aporta capacidades de modelo y no debe confundirse con el modelo base real.
+La relevancia de este artefacto es exclusivamente de ingenieria: permite a los mantenedores de vLLM y de Transformers verificar que la carga, el forward, las perdidas y los gradientes se comportan de forma finita en float32, bfloat16 y float16, y que las perturbaciones de las entradas mueven los logits por encima de un umbral minimo (0,001). Esta etiquetado como `test-artifact` para mantenerlo fuera de las busquedas de modelos candidatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2VLForConditionalGeneration (transformer multimodal imagen+texto, configuracion encogida a 2 capas ocultas de texto) |
-| Parametros totales | 10.055.808 (fixture); modelo base Qwen2-VL-2B-Instruct: no disponible en la informacion proporcionada |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos guardados en bfloat16) |
+| Arquitectura | Qwen2VLForConditionalGeneration (transformer multimodal texto + vision) |
+| Parametros totales | 10.055.808 (fixture slim; el modelo base real tiene ~2.200 millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2-VL-2B-Instruct soporta contexto largo, pero el fixture no documenta un valor propio) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16; el fixture declara finitud en float32, bfloat16 y float16) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (se copia el fichero LICENSE del modelo base, pero no se especifica su contenido) |
+| Licencia | no disponible (el fichero `LICENSE` se copia del modelo base, pero no se especifica el tipo) |
 | Formato de pesos | safetensors (bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El fixture replica la arquitectura `Qwen2VLForConditionalGeneration` del modelo base, pero con una configuracion reducida: el decodificador de texto queda en 2 capas ocultas, aplicando la regla generica de `sweep.py` del repositorio `transformers-mic`. Los ficheros del procesador (`tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `chat_template.json`, `generation_config.json`, `preprocessor_config.json` y `LICENSE`) se copian byte a byte desde Qwen/Qwen2-VL-2B-Instruct, de modo que el pipeline de tokenizacion y preprocesado es identico al del modelo original.
+El fixture conserva la clase `Qwen2VLForConditionalGeneration` del modelo base, es decir, un transformer multimodal con torre de vision y torre de texto, pero con la torre de texto reducida a 2 capas (`text num_hidden_layers 2`) mediante la regla generica de reduccion de `sweep.py`. Los nombres de tensores coinciden exactamente con los del checkpoint real, de modo que cualquier codigo de carga que funcione con el original deberia funcionar con el fixture. Los pesos son aleatorios (semilla 17) y no ha habido entrenamiento: el fixture supero una puerta de sensibilidad a la entrada en la que cada perturbacion de las entradas del contrato movia los logits al menos 0,001 (la mas debil, `pixel_values:halve`, produjo 0,0537).
 
-No hay entrenamiento. Los pesos son aleatorios (semilla 17) y se generaron tras superar una puerta de sensibilidad de entradas: cada perturbacion de las entradas del contrato desplaza los logits al menos 0,001 (la mas debil, `pixel_values:halve`, produce 0,0537). El fixture conserva los mismos nombres de tensor que el checkpoint real y es finito en float32, bfloat16 y float16 tanto en forward como en loss y gradientes. El proceso de construccion esta documentado en `build_fixtures.py` y los hashes, fuentes fijadas y resultados de la puerta se registran en `build.json`.
+Los ficheros de procesador se copiaron byte a byte del checkpoint `Qwen/Qwen2-VL-2B-Instruct`: `LICENSE`, `chat_template.json`, `generation_config.json`, `merges.txt`, `preprocessor_config.json`, `tokenizer.json`, `tokenizer_config.json` y `vocab.json`. El fixture se guardo en bfloat16, el dtype con el que carga por defecto el modelo base, y se verifico que el forward, la perdida y los gradientes son finitos en float32, bfloat16 y float16. La clave de fixture es `1f9abfa93ec7` y cubre todos los checkpoints cuyos ficheros de procesador son identicos byte a byte y cuya config coincide tras la reduccion.
 
 ## Capacidades
 
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision: los pesos son aleatorios y la configuracion esta truncada.
-- Sirve como fixture de contrato para validar la carga de pesos y la compatibilidad de procesadores en frameworks como vLLM y Transformers.
-- Permite verificar la sensibilidad de las entradas del contrato (perturbaciones de `pixel_values`, `input_ids`, etc.) mediante la puerta de sensibilidad documentada.
-- Conserva los nombres de tensor del checkpoint real, lo que permite probar rutas de carga, mapeo de pesos y validacion de shapes sin descargar el modelo completo.
-- Incluye expectativas de framework en `integrations/transformers/expectations` para pruebas automatizadas.
-- No soporta tool calling, agentes, multi-step reasoning ni capacidades multilingues reales.
+- No es un modelo funcional: los pesos son aleatorios y no producen texto, codigo ni respuestas coherentes.
+- Verificacion de contratos de carga en vLLM con backend Transformers y con el codigo de modelo propio de vLLM.
+- Comprobacion de que los nombres de tensores y la configuracion reducida son compatibles con el checkpoint real.
+- Pruebas de forward, perdida y gradientes en float32, bfloat16 y float16.
+- Pruebas de sensibilidad de entradas multimodales (perturbaciones de `pixel_values` y entradas de texto) mediante el umbral de 0,001 sobre los logits.
+- Reutilizacion de los ficheros de procesador y del chat template del modelo base para pruebas de tokenizacion y plantillas de conversacion.
+- No soporta tool calling, agentes, razonamiento multilingue ni ninguna capacidad generativa real, porque no ha sido entrenado.
 
 ## Casos de uso
 
-- Pruebas de integracion en CI para vLLM: el fixture permite ejecutar la ruta de carga de un modelo multimodal Qwen2-VL sin descargar los aproximadamente 2 GB del checkpoint real, validando que el pipeline de vLLM acepta la configuracion y los nombres de tensor.
-- Validacion de contratos de Transformers: los directorios de expectativas permiten comprobar que la version de `transformers` carga el modelo, el procesador y el tokenizador con los mismos resultados esperados.
-- Pruebas de sensibilidad de entradas: util para verificar que perturbaciones en `pixel_values` o `input_ids` producen cambios medibles en los logits, como parte de la validacion de pipelines de preprocesado.
-- Desarrollo de herramientas de "shrink" de checkpoints: sirve como caso de referencia para probar `sweep.py` y `build_fixtures.py` en la generacion de fixtures de otros modelos.
-- Pruebas de compatibilidad de dtypes: al ser finito en float32, bfloat16 y float16, permite validar rutas de carga y forward en distintas precisiones sin coste de memoria.
-- Verificacion de mapeo de pesos: al conservar los nombres de tensor del checkpoint real, se puede probar el mapeo de pesos y la deteccion de tensores faltantes o sobrantes en herramientas de conversion.
-- Pruebas de regresion de tokenizador: al copiar byte a byte los ficheros del procesador, se puede validar que el tokenizador y el chat template se comportan igual que en el modelo base.
+- Integracion continua de vLLM: el fixture se descarga en pipelines de CI para ejecutar pruebas de carga y forward sin necesidad de descargar los ~4,4 GB del checkpoint real, reduciendo tiempo y ancho de banda.
+- Validacion de contratos de framework: los mantenedores comparan `integration.json` y el directorio de expectativas para detectar regresiones cuando cambia el codigo de carga de modelos multimodales.
+- Pruebas de compatibilidad de nombres de tensores: al coincidir exactamente con el checkpoint real, sirve para verificar que una refactorizacion del cargador sigue mapeando cada parametro correctamente.
+- Pruebas de precision numerica: se ejecuta el forward en float32, bfloat16 y float16 para comprobar que no aparecen NaN ni infinitos en ninguna de las tres precisiones.
+- Pruebas de sensibilidad a entradas: se perturban `pixel_values` y las entradas de texto para confirmar que los logits responden por encima del umbral, lo que valida que el pipeline multimodal esta conectado correctamente.
+- Pruebas de tokenizer y chat template: al copiarse byte a byte del modelo base, permite validar plantillas de conversacion y tokenizacion sin cargar los pesos reales.
+- Reproducibilidad de experimentos: `build.json` registra fuentes fijadas, resultados de las puertas y hashes de ficheros, de modo que cualquier tercero puede reconstruir el fixture con `python example/build_fixtures.py --fixture Qwen2-VL-2B-Instruct-vllm-mic`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El artefacto es un fixture de prueba sin capacidades funcionales, por lo que los benchmarks no aplican.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un fixture con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K, etc.) carece de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 10,1 millones de parametros del fixture (los pesos ocupan aproximadamente 20 MB en bfloat16, mas overhead de activaciones y del procesador).
-- GPU recomendadas: cualquier GPU con soporte de bfloat16 o float16; el fixture cabe en GPUs consumer muy basicas.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1-2 GB de VRAM; tambien en CPU.
-- Opciones de despliegue: vLLM (objetivo del contrato), Transformers; no se documentan opciones para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, la inferencia seria trivial pero sin valor funcional.
+- VRAM estimada para inferencia: inferior a 1 GB en bfloat16 para los 10,1 millones de parametros del fixture; el modelo base real requiere del orden de 4-5 GB en bfloat16.
+- GPU recomendadas: cualquier GPU consumer moderna sirve para el fixture; para el modelo base se recomienda una GPU con al menos 8 GB de VRAM.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con soporte de bfloat16 o float16 (por ejemplo, RTX 3060 en adelante).
+- Opciones de despliegue: vLLM (backend Transformers y codigo de modelo propio), y por extension cualquier cargador compatible con safetensors y la clase `Qwen2VLForConditionalGeneration`.
+- Latencia y throughput: no disponibles; al ser un fixture de 2 capas, los tiempos no son representativos del modelo base.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Proposito |
 |---|---|---|---|---|
-| Qwen2-VL-2B-Instruct-vllm-mic (este) | 10.055.808 | no disponible | no disponible | Fixture de prueba para contratos de integracion |
-| Qwen/Qwen2-VL-2B-Instruct | no disponible en la informacion proporcionada | no disponible | no disponible | Modelo multimodal real imagen+texto |
-| Otros fixtures de `huggingface-mic-temp` | no disponible | no disponible | no disponible | Artefactos de prueba similares |
+| Qwen2-VL-2B-Instruct-vllm-mic (este) | 10,1 M (fixture) | no disponible | no disponible | Artefacto de prueba para contratos de vLLM |
+| Qwen/Qwen2-VL-2B-Instruct | ~2,2 B | contexto largo (valor no disponible en esta ficha) | no disponible en la informacion proporcionada | Modelo multimodal real para inferencia |
+| Otros fixtures de transformers-mic | variable (reducidos) | no disponible | no disponible | Pruebas de integracion de otros modelos |
 
-La comparativa con alternativas funcionales de la misma categoria (modelos multimodales de ~2B) no esta disponible en la informacion proporcionada. El unico comparable directo es el modelo base del que deriva, que si es funcional pero cuyas especificaciones completas no se detallan en esta ficha.
+La comparacion relevante es con el checkpoint original: el fixture no sustituye al modelo base en produccion, solo reproduce su estructura para pruebas. Frente a otros fixtures del mismo proyecto, la diferencia esta en el modelo cubierto y en la clave de fixture.
 
 ## Limitaciones y advertencias
 
-- No es un modelo utilizable: los pesos son aleatorios y la configuracion esta truncada a 2 capas; cualquier salida carece de sentido.
-- Etiquetado como `test-artifact` para excluirlo de busquedas de modelos candidatos; no debe promocionarse ni emplearse en produccion.
-- La licencia no esta disponible de forma explicita; el fichero LICENSE se copia del modelo base, pero su contenido no se detalla en la informacion proporcionada. Verificar antes de cualquier redistribucion.
-- Riesgo de confusion con el modelo base Qwen/Qwen2-VL-2B-Instruct: el nombre y la estructura de ficheros pueden llevar a un uso erroneo.
-- No soporta inferencia multimodal real, tool calling, agentes ni capacidades multilingues.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado como artefacto temporal en el espacio `huggingface-mic-temp`; su disponibilidad a largo plazo no esta garantizada.
-- Los datos de benchmarks, contexto, idiomas y cuantizacion no estan disponibles; no deben inferirse del modelo base sin verificacion.
+- Pesos aleatorios: las salidas no tienen significado; no debe usarse para generar texto, responder preguntas ni ninguna tarea real.
+- Etiquetado como `test-artifact`: esta excluido deliberadamente de las busquedas de modelos candidatos y no debe promocionarse como modelo.
+- Licencia no disponible: el fichero `LICENSE` se copia del modelo base, pero la ficha no especifica su contenido; verificar antes de cualquier uso.
+- Contexto e idiomas no documentados para el fixture; no asumir los valores del modelo base sin comprobarlos.
+- El fixture solo cubre checkpoints con ficheros de procesador identicos byte a byte y config coincidente tras la reduccion; no es un sustituto general del modelo base.
+- No apto para produccion: no hay garantia de calidad, sesgos ni alucinaciones medibles, porque no ha habido entrenamiento.
+- La reduccion a 2 capas en la torre de texto cambia el comportamiento numerico respecto al modelo completo, por lo que los resultados de las pruebas no son extrapolables en rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic
+- Repositorio Hugging Face: https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic
 - Modelo base: https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct
 - Manifiesto de contrato: https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/blob/main/integration.json
-- Uso con Transformers: https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/blob/main/integrations/transformers/usage.md
-- Expectativas de Transformers: https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/tree/main/integrations/transformers/expectations
+- Uso en vLLM (backend Transformers): https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/blob/main/integrations/vllm/transformers/usage.md
+- Expectativas en vLLM (backend Transformers): https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/tree/main/integrations/vllm/transformers/expectations
+- Uso en vLLM (codigo de modelo propio): https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/blob/main/integrations/vllm/vllm/usage.md
+- Expectativas en vLLM (codigo de modelo propio): https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/tree/main/integrations/vllm/vllm/expectations
 - Procedencia del fixture: https://huggingface.co/huggingface-mic-temp/Qwen2-VL-2B-Instruct-vllm-mic/blob/main/build.json
-- Documentacion del proceso de shrink: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Qwen2-VL-2B-Instruct-vllm-mic.html
-- Repositorio transformers-mic (sweep.py): https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
-- Repositorio transformers-mic (build_fixtures.py): https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py
+- Como se redujo el fixture: https://huggingface-mic-mic-coverage.static.hf.space/shrink/Qwen2-VL-2B-Instruct-vllm-mic.html
+- Repositorio transformers-mic: https://github.com/huggingface/transformers-mic
+- Script de reduccion: https://github.com/huggingface/transformers-mic/blob/main/experiments/sweep.py
+- Script de construccion de fixtures: https://github.com/huggingface/transformers-mic/blob/main/example/build_fixtures.py

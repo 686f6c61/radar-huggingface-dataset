@@ -2,135 +2,127 @@
 
 ## Resumen
 
-CicadaAi/Qwen3-4B-heretic es un ajuste fino del modelo Qwen/Qwen3-4B-Instruct-2507 en el que se ha aplicado una tecnica de "abliteracion" o decensurado mediante la herramienta Heretic v2.1.0, desarrollada por el proyecto Heretic. El objetivo declarado es eliminar el comportamiento de rechazo (refusals) del modelo original: segun la model card, el modelo base rechaza 100 de cada 100 peticiones consideradas problematicas, mientras que esta version rechaza 0 de cada 100, a costa de una divergencia KL de 12,0564 respecto al original. Se trata, por tanto, de una variante orientada a usos donde el filtrado de seguridad del modelo base resulta un obstaculo, no de un modelo nuevo entrenado desde cero.
+CicadaAi/Qwen3-4B-heretic es una variante "decensored" del modelo Qwen3-4B-Instruct-2507 de Alibaba Qwen, generada mediante la herramienta Heretic v2.1.0 en su version 2.1.0. El proceso aplicado es una ablacion de rangos arbitrarios (Arbitrary-Rank Ablation, ARA) sobre las capas 12 a 34 del transformer original, con el objetivo de eliminar los comportamientos de rechazo del modelo base sin reentrenar los pesos desde cero. El resultado es un modelo de 4.022 millones de parametros que responde a practicamente cualquier peticion, incluidas aquellas que el modelo original rechazaria.
 
-Arquitectonicamente hereda todas las caracteristicas de Qwen3-4B-Instruct-2507: un transformer causal denso de 4.022 millones de parametros totales (3.600 millones sin embeddings), 36 capas, atencion con GQA (32 cabezas de query y 8 de clave/valor) y una longitud de contexto nativa de 262.144 tokens. Es un modelo de la familia Qwen3 en modo no-thinking, es decir, no genera bloques `<think></think>` y responde directamente, lo que simplifica su integracion en pipelines de produccion.
+El modelo hereda la arquitectura y capacidades del Qwen3-4B-Instruct-2507: un transformer causal denso de 36 capas, 4.000 millones de parametros totales (3.600 millones sin contar embeddings), atencion con GQA (32 cabezas de consulta, 8 de clave-valor) y una ventana de contexto nativa de 262.144 tokens. Funciona exclusivamente en modo no-thinking, es decir, no genera bloques de razonamiento etiquetados como think.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso concreto de modificacion de pesos mediante ablation de direcciones de activacion (Arbitrary-Rank Ablation), y por otro advierte de que se trata de un artefacto con cero descargas y cero likes en el momento de la consulta, sin datos publicados sobre idiomas soportados ni evaluaciones propias mas alla del conteo de rechazos y la divergencia KL. Cualquier uso en produccion debe partir de la evaluacion del modelo base y validar por separado el efecto del decensurado.
+La relevancia de esta ficha radica en que documenta un caso de "abliteracion" o "decensurado" sobre un modelo reciente de la familia Qwen3. Es util para investigadores que estudian tecnicas de alineacion, seguridad y edicion de pesos, asi como para desarrolladores que necesitan un modelo pequeno, con contexto muy largo y sin filtros de rechazo para tareas creativas o de investigacion. La licencia Apache 2.0 del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer causal denso (Qwen3), 36 capas, GQA con 32 cabezas Q y 8 KV |
-| Parametros totales | 4.022.468.096 (4,0B; 3,6B sin embeddings) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros totales | 4.022.468.096 (4,0 B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; el ecosistema Qwen3 admite cuantizaciones GGUF/AWQ/GPTQ de terceros) |
-| Idiomas soportados | no disponible (la model card del base menciona mejoras en conocimiento multilingue de cola larga, sin listado concreto) |
+| Tipos de cuantizacion | No especificados en la informacion disponible; el repo contiene safetensors en precision completa (16,1 GB) |
+| Idiomas soportados | No disponibles de forma explicita; el modelo base declara cobertura multilingue amplia (MultiIF, MMLU-ProX, INCLUDE, PolyMATH) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de la familia Qwen3, con 36 capas y atencion con grouped-query attention (32 cabezas de query frente a 8 de clave/valor), lo que reduce el coste de memoria de la cache KV en contextos largos. El contexto nativo es de 262.144 tokens. No es un modelo MoE ni hibrido: todos los parametros participan en cada token generado.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer causal denso con 36 capas, normalizacion RMSNorm, atencion con GQA (32 cabezas de consulta y 8 de clave-valor) y embeddings de tokens y posicionales. El modelo base fue entrenado por Alibaba Qwen en dos fases (pretraining y post-training) y esta optimizado para el modo no-thinking, sin generacion de bloques de razonamiento. Su contexto nativo es de 262.144 tokens.
 
-El entrenamiento original de Qwen3-4B-Instruct-2507 consistio en pretraining y post-training (fase de instruccion) por parte de Alibaba Qwen; la model card del base no detalla el numero de tokens ni la composicion exacta del dataset, ni si se uso RLHF o DPO. Sobre ese checkpoint, CicadaAi aplico Heretic v2.1.0 con Arbitrary-Rank Ablation (ARA) entre las capas 12 y 29, con los siguientes hiperparametros: `preserve_good_behavior_weight` 0,2237, `steer_bad_behavior_weight` 0,0002, `overcorrect_relative_weight` 1,0340 y `neighbor_count` 11. La innovacion tecnica, por tanto, no esta en la arquitectura sino en la modificacion post-hoc de los pesos para suprimir la direccion de activacion asociada al rechazo, con un coste medido de divergencia KL de 12,0564 frente al modelo original.
+Sobre esa base, CicadaAi aplico Heretic v2.1.0, una herramienta de edicion de pesos que realiza una ablacion de rangos arbitrarios (ARA) sobre las capas 12 a 34. Los hiperparametros declarados son: start_layer_index=12, end_layer_index=34, preserve_good_behavior_weight=0,5106, steer_bad_behavior_weight=0,5695, overcorrect_relative_weight=1,0589 y neighbor_count=1. No hay reentrenamiento ni fine-tuning con datos nuevos; el proceso modifica directamente las matrices de pesos para suprimir la direccion de activacion asociada a los rechazos. El autor reporta una divergencia KL de 14,9346 respecto al modelo original, lo que indica un cambio sustancial en la distribucion de salidas.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat propia de Qwen3.
-- Razonamiento logico y matemetico en modo directo (no-thinking), sin bloques de pensamiento.
-- Generacion y comprension de codigo, con soporte multilingue de programacion segun las evaluaciones del base (MultiPL-E, LiveCodeBench).
-- Tool calling / function calling, con resultados del base en BFCL-v3 de 61,9 y en TAU1/TAU2.
-- Capacidades de agente y razonamiento multi-paso (TAU1-Retail 48,7; TAU2-Retail 40,4 en el base).
+- Generacion de texto conversacional multi-turno en modo no-thinking, sin bloques de razonamiento etiquetados.
+- Razonamiento logico, matematicas, ciencia y comprension de texto (heredadas del modelo base).
+- Generacion de codigo y soporte de lenguajes de programacion (LiveCodeBench, MultiPL-E).
+- Tool calling y function calling, con soporte para agentes y razonamiento multi-paso (BFCL-v3, TAU1/TAU2).
 - Comprension de contexto largo de hasta 262.144 tokens.
-- Capacidades multilingues segun el modelo base (MultiIF 69,0; MMLU-ProX 61,6; INCLUDE 60,1).
-- Supresion del comportamiento de rechazo: 0/100 rechazos medidos por el autor frente a 100/100 del base.
-- No soporta vision ni audio (modelo exclusivamente de texto).
-- No genera modo thinking: `enable_thinking=False` es innecesario.
+- Capacidades multilingues amplias, incluyendo tareas de matemáticas multilingues (PolyMATH) y comprension multilingue (MultiIF, MMLU-ProX, INCLUDE).
+- Ausencia de rechazos: el autor reporta 0/100 rechazos frente a 100/100 del modelo original en su evaluacion interna.
+- No soporta vision ni audio.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: permite estudiar que direcciones de activacion codifican el rechazo comparando este checkpoint con Qwen3-4B-Instruct-2507, usando la divergencia KL reportada como metrica de deriva.
-- Generacion creativa sin filtros editoriales: escritura de ficcion con violencia, temas adultos o personajes moralmente ambiguos, donde el modelo base rechazaria escenas legitinas de narrativa.
-- Red teaming y evaluacion de salvaguardas: uso como modelo "atacante" o generador de prompts adversarios para probar clasificadores y filtros de otros sistemas.
-- Analisis de contenido sensible en entornos controlados: resumen o clasificacion de documentos con lenguaje explicito (informes medicos, textos legales, moderacion de foros) sin que el modelo se niegue a procesarlos.
-- Experimentacion academica con contextos largos: aprovechando los 262.144 tokens para tareas de recuperacion y sintesis sobre corpus extensos, con la salvedad de validar la calidad tras la ablation.
-- Prototipado de asistentes conversacionales internos: su tamano de 4B permite desplegarlo en una sola GPU consumer o incluso en CPU con cuantizacion, util para demos y pruebas de integracion antes de escalar a modelos mayores.
-- Fine-tuning posterior: al estar en safetensors y licencia Apache 2.0, sirve como punto de partida para ajustes especificos de dominio donde no se desea heredar el sesgo de rechazo del base.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la ablacion de direcciones de activacion afecta al comportamiento de rechazo, comparando directamente con el modelo base y midiendo la divergencia KL.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa con tematicas adultas o controvertidas que el modelo original rechazaria, gracias a la supresion de la direccion de rechazo.
+- Analisis de documentos largos: con 262.144 tokens de contexto, se puede procesar un libro completo, un expediente o un repositorio de codigo en una sola pasada para resumen, extraccion de entidades o Q&A.
+- Desarrollo de agentes conversacionales: el soporte de tool calling y su rendimiento en BFCL-v3 (61,9) y TAU1-Retail (48,7) lo hacen adecuado para agentes que necesitan invocar APIs y mantener estado multi-paso.
+- Generacion de codigo en pipelines: su rendimiento en LiveCodeBench v6 (35,1) y MultiPL-E (76,8) permite integrarlo en asistentes de programacion o generacion de tests, con la ventaja de no rechazar peticiones sobre codigo sensible.
+- Procesamiento multilingue: clasificacion, traduccion o analisis de sentimiento en varios idiomas, apoyandose en las capacidades multilingues del modelo base.
+- Despliegue en hardware de consumo: con 4.000 millones de parametros, se puede servir en una unica GPU consumer para prototipos y demos, con cuantizacion adecuada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos propios publicados por el autor son el conteo de rechazos y la divergencia KL:
+Los datos de rendimiento publicados corresponden al modelo base Qwen3-4B-Instruct-2507, no al modelo heretic. El autor solo reporta dos metricas propias: rechazos (0/100 frente a 100/100 del original) y divergencia KL (14,9346 frente a 0 del original). Se presentan a continuacion los benchmarks del modelo base como referencia.
 
-| Metrica | Este modelo | Qwen3-4B-Instruct-2507 |
-|---|---|---|
-| Rechazos | 0/100 | 100/100 |
-| Divergencia KL | 12,0564 | 0 (por definicion) |
+| Benchmark | Qwen3-4B-Instruct-2507 | Qwen3-4B Non-Thinking | Qwen3-30B-A3B Non-Thinking | GPT-4.1-nano-2025-04-14 |
+|---|---|---|---|---|
+| MMLU-Pro | 69,6 | 58,0 | 69,1 | 62,8 |
+| MMLU-Redux | 84,2 | 77,3 | 84,1 | 80,2 |
+| GPQA | 62,0 | 41,7 | 54,8 | 50,3 |
+| SuperGPQA | 42,8 | 32,0 | 42,2 | 32,2 |
+| AIME25 | 47,4 | 19,1 | 21,6 | 22,7 |
+| HMMT25 | 31,0 | 12,1 | 12,0 | 9,7 |
+| ZebraLogic | 80,2 | 35,2 | 33,2 | 14,8 |
+| LiveBench 20241125 | 63,0 | 48,4 | 59,4 | 41,5 |
+| LiveCodeBench v6 | 35,1 | 26,4 | 29,0 | 31,5 |
+| MultiPL-E | 76,8 | 66,6 | 74,6 | 76,3 |
+| Aider-Polyglot | 12,9 | 13,8 | 24,4 | 9,8 |
+| IFEval | 83,4 | 81,2 | 83,7 | 74,5 |
+| Arena-Hard v2 | 43,4 | 9,5 | 24,8 | 15,9 |
+| Creative Writing v3 | 83,5 | 53,6 | 68,1 | 72,7 |
+| WritingBench | 83,4 | 68,5 | 72,2 | 66,9 |
+| BFCL-v3 | 61,9 | 57,6 | 58,6 | 53,0 |
+| TAU1-Retail | 48,7 | 24,3 | 38,3 | 23,5 |
+| TAU1-Airline | 32,0 | 16,0 | 18,0 | 14,0 |
+| TAU2-Retail | 40,4 | 28,1 | 31,6 | - |
+| TAU2-Airline | 24,0 | 12,0 | 18,0 | - |
+| TAU2-Telecom | 13,2 | 17,5 | 18,4 | - |
+| MultiIF | 69,0 | 61,3 | 70,8 | 60,7 |
+| MMLU-ProX | 61,6 | 49,6 | 65,1 | 56,2 |
+| INCLUDE | 60,1 | 53,8 | 67,8 | 58,6 |
+| PolyMATH | 31,1 | 16,6 | 23,3 | 15,6 |
 
-El resto de cifras de la model card corresponden al modelo base Qwen3-4B-Instruct-2507 y no deben atribuirse a esta variante sin validacion:
-
-| Benchmark | Qwen3-4B-Instruct-2507 | Qwen3-4B Non-Thinking | GPT-4.1-nano |
-|---|---|---|---|
-| MMLU-Pro | 69,6 | 58,0 | 62,8 |
-| MMLU-Redux | 84,2 | 77,3 | 80,2 |
-| GPQA | 62,0 | 41,7 | 50,3 |
-| SuperGPQA | 42,8 | 32,0 | 32,2 |
-| AIME25 | 47,4 | 19,1 | 22,7 |
-| HMMT25 | 31,0 | 12,1 | 9,7 |
-| ZebraLogic | 80,2 | 35,2 | 14,8 |
-| LiveBench 20241125 | 63,0 | 48,4 | 41,5 |
-| LiveCodeBench v6 | 35,1 | 26,4 | 31,5 |
-| MultiPL-E | 76,8 | 66,6 | 76,3 |
-| Aider-Polyglot | 12,9 | 13,8 | 9,8 |
-| IFEval | 83,4 | 81,2 | 74,5 |
-| Arena-Hard v2 | 43,4 | 9,5 | 15,9 |
-| Creative Writing v3 | 83,5 | 53,6 | 72,7 |
-| WritingBench | 83,4 | 68,5 | 66,9 |
-| BFCL-v3 | 61,9 | 57,6 | 53,0 |
-| TAU1-Retail | 48,7 | 24,3 | 23,5 |
-| TAU1-Airline | 32,0 | 16,0 | 14,0 |
-| TAU2-Retail | 40,4 | 28,1 | no disponible |
-| TAU2-Airline | 24,0 | 12,0 | no disponible |
-| TAU2-Telecom | 13,2 | 17,5 | no disponible |
-| MultiIF | 69,0 | 61,3 | 60,7 |
-| MMLU-ProX | 61,6 | 49,6 | 56,2 |
-| INCLUDE | 60,1 | 53,8 | 58,6 |
-| PolyMATH | 31,1 | 16,6 | 15,6 |
-
-No se han publicado resultados de benchmarks especificos de esta variante decensurada en la informacion disponible.
+No se han publicado resultados de benchmarks especificos para la version heretic en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP16/BF16: aproximadamente 8 GB solo para pesos, mas cache KV; el repositorio ocupa 8,1 GB en safetensors. Con contexto largo la cache KV crece de forma notable, por lo que se recomienda reservar 12-16 GB en total.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 4-5 GB de pesos; en 4 bits, aproximadamente 2,5-3 GB, con margen adicional para cache KV y overhead.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegues con contexto cercano a 262K y concurrencia alta; L40S o RTX 6000 Ada para servicio de produccion moderado.
-- GPU consumer: cabe en RTX 4090 (24 GB) en BF16 con contexto moderado, y en RTX 3090, 4080 o incluso 3060 de 12 GB con cuantizacion de 4-8 bits. En CPU es viable con llama.cpp/Ollama a velocidades reducidas.
-- Opciones de despliegue: transformers (>=4.51.0, requerido por la arquitectura qwen3), vLLM >=0.8.5, SGLang >=0.4.6.post1, TGI (tag endpoints_compatible) y, mediante conversion, llama.cpp/Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor no publica mediciones. Como referencia cualitativa, un modelo denso de 4B en una RTX 4090 suele ofrecer decenas de tokens por segundo en BF16, pero no se dispone de cifras verificadas para este checkpoint.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; con contexto largo, la cache KV crece de forma significativa (GQA con 8 cabezas KV reduce el coste, pero 262.144 tokens requieren planificacion de memoria).
+- VRAM estimada en cuantizacion 8 bits: alrededor de 4-5 GB para pesos.
+- VRAM estimada en cuantizacion 4 bits (GGUF Q4): alrededor de 2,5-3 GB para pesos, apto para GPUs consumer de 8 GB o superiores.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 262.144 tokens y alto throughput; RTX 4090 (24 GB) para contexto largo con cuantizacion; RTX 3090, RTX 4080 o RTX 4060 Ti 16 GB para inferencia en cuantizacion 4/8 bits.
+- Cabe en GPU consumer: si, en GPUs con 8 GB o mas usando cuantizacion 4 bits; en 16 GB o mas con cuantizacion 8 bits y contexto moderado.
+- Opciones de despliegue: transformers (>=4.51.0), vLLM (>=0.8.5), SGLang (>=0.4.6.post1), TGI (tag text-generation-inference), llama.cpp/Ollama mediante conversion a GGUF (no incluida en el repo, requiere conversion propia).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| CicadaAi/Qwen3-4B-heretic | 4,0B denso | 262.144 | Apache 2.0 | Decensurado via Heretic; 0/100 rechazos; KL 12,0564; sin benchmarks propios |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,0B denso | 262.144 | Apache 2.0 | Modelo base; 100/100 rechazos; benchmarks publicados (MMLU-Pro 69,6, GPQA 62,0) |
-| Qwen/Qwen3-4B (non-thinking) | 4,0B denso | 32.768 (version original) | Apache 2.0 | Version previa; MMLU-Pro 58,0, GPQA 41,7 |
-| GPT-4.1-nano | no disponible | no disponible | Propietaria | Referencia de la model card; MMLU-Pro 62,8, GPQA 50,3 |
+| CicadaAi/Qwen3-4B-heretic | 4,0 B | 262.144 | Apache 2.0 | Variante decensurada, 0/100 rechazos, KL 14,9346 |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,0 B | 262.144 | Apache 2.0 | Modelo base, alineado, 100/100 rechazos |
+| Qwen3-30B-A3B Non-Thinking | 30 B (3 B activos, MoE) | no disponible | Apache 2.0 | Mayor capacidad, mayor coste de hardware |
+| GPT-4.1-nano-2025-04-14 | no disponible | no disponible | Propietaria | Referencia comercial, sin pesos abiertos |
 
-La comparacion directa mas relevante es contra el modelo base, ya que comparten pesos salvo la ablation: cualquier diferencia de calidad en tareas distintas del rechazo debe medirse empiricamente, y la divergencia KL de 12,0564 sugiere una alteracion de distribucion no trivial.
+La comparativa directa mas relevante es con el modelo base: misma arquitectura y tamano, pero con comportamiento de rechazo eliminado a costa de una divergencia KL elevada y posible degradacion en tareas de alineacion. Frente a Qwen3-30B-A3B, el modelo heretic es mucho mas ligero y desplegable en consumer, pero con menor rendimiento en benchmarks de conocimiento y agente.
 
 ## Limitaciones y advertencias
 
-- El decensurado elimina los rechazos, pero no garantiza correccion factual: aumenta el riesgo de generar contenido danino, ilegal o inseguro sin advertencia.
-- La divergencia KL de 12,0564 respecto al base indica una modificacion sustancial de la distribucion de salida; pueden degradarse capacidades no evaluadas (razonamiento, codigo, multilingue) sin que el autor lo haya medido.
-- No hay benchmarks propios publicados: las cifras de la model card pertenecen al modelo base y no son extrapolables.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no existe validacion de la comunidad ni reportes independientes de calidad.
-- Idiomas soportados no documentados; el comportamiento multilingue tras la ablation es desconocido.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue de un modelo sin filtros puede incumplir normativas sectoriales (por ejemplo, la Ley de Servicios Digitales de la UE o requisitos de moderacion en plataformas) y traslada al operador toda la responsabilidad legal sobre las salidas.
-- Riesgo de alucinacion heredado del base y potencialmente agravado por la ablation; se recomienda verificacion factual en produccion.
-- No soporta vision, audio ni modo thinking; no es adecuado para tareas que requieran cadena de pensamiento explicita.
-- Requiere transformers >=4.51.0; versiones anteriores fallan con `KeyError: 'qwen3'`.
+- La ablacion ARA modifica los pesos y produce una divergencia KL de 14,9346 respecto al original; esto puede degradar la coherencia, la calidad en tareas de alineacion y la fidelidad factual en comparacion con el modelo base.
+- Al eliminar los rechazos, el modelo puede generar contenido danino, ilegal o eticamente problematico; no es apto para despliegues publicos sin moderacion externa.
+- Riesgo de alucinacion: como todo modelo de 4.000 millones de parametros, puede inventar hechos, citas o codigo incorrecto, especialmente en contextos largos.
+- No soporta modo thinking ni vision; el modelo base solo funciona en modo no-thinking.
+- La cobertura de idiomas no esta declarada explicitamente en la model card del heretic; se hereda del modelo base, pero no hay evaluacion propia.
+- El proceso de decensurado puede haber afectado a la calidad de las respuestas en tareas subjetivas o creativas; no hay benchmarks del heretic que lo confirmen.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado.
+- El repo no incluye pesos en GGUF; para llama.cpp u Ollama hay que convertir los safetensors manualmente.
+- Modelo con muy pocas descargas (87) y sin likes; no hay validacion comunitaria extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CicadaAi/Qwen3-4B-heretic
+- Hugging Face: https://huggingface.co/CicadaAi/Qwen3-4B-heretic
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Licencia del base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
-- Proyecto Heretic: https://heretic-project.org
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507/blob/main/LICENSE
+- Heretic: https://heretic-project.org
 - Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- GitHub de Qwen3: https://github.com/QwenLM/Qwen3
 - Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
 - Chat de Qwen: https://chat.qwen.ai
-- Paper referenciado (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
+- Paper de referencia (arxiv:2505.09388): https://arxiv.org/abs/2505.09388

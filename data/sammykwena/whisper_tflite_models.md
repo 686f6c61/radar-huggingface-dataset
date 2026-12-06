@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`Sammykwena/whisper_tflite_models` es un repositorio de Hugging Face publicado por el usuario Sammykwena que, por su nombre y estructura, contiene conversiones a formato TensorFlow Lite (TFLite) de modelos de la familia Whisper de OpenAI, orientadas a reconocimiento automatico del habla (ASR) en entornos con recursos limitados. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue derivado: pesos de Whisper exportados y optimizados para inferencia en movil, microcontroladores o dispositivos edge mediante el runtime de TFLite.
+Whisper TFLite models es un repositorio de espejo (mirror) que redistribuye conversiones a TensorFlow Lite y ONNX de los modelos de reconocimiento automatico del habla (ASR) de OpenAI Whisper. Lo mantiene el usuario Sammykwena para alimentar la aplicacion WhisperGhost, y su contenido original procede del repositorio DocWolle/whisper_tflite_models, con conversiones basadas en el trabajo de nyadla-sys. No se trata de un modelo entrenado desde cero, sino de artefactos de despliegue optimizados para inferencia en entornos con recursos limitados.
 
-La relevancia de este tipo de repositorios radica en que Whisper, en sus variantes originales, esta pensado para ejecutarse en GPUs o CPUs convencionales con frameworks como PyTorch o ONNX Runtime. La conversion a TFLite permite llevar la transcripcion de voz a telefonos Android, Raspberry Pi o sistemas embebidos sin dependencias pesadas. Sin embargo, la informacion publica del repositorio es extremadamente escasa: no se especifica que variantes de Whisper estan incluidas, ni el proceso de conversion, ni metricas de calidad tras la cuantizacion.
+La relevancia de este repositorio es practica: Whisper original se distribuye en formato PyTorch (safetensors/bin), lo que complica su ejecucion en dispositivos moviles, navegadores o hardware sin aceleracion GPU. Las variantes TFLite permiten ejecutar transcripcion de audio en Android, iOS o microcontroladores con delegados de hardware, mientras que las variantes ONNX habilitan despliegue con ONNX Runtime en servidores y equipos de escritorio. El repositorio ocupa aproximadamente 0,5 GB, lo que sugiere que contiene varias tallas del modelo (tiny, base, small o similares) en formato cuantizado.
 
-El repositorio tiene acceso restringido (gated), cero descargas y un unico like en el momento de la consulta, lo que sugiere un artefacto personal o experimental mas que un recurso mantenido y validado por la comunidad. Cualquier evaluacion tecnica debe hacerse con cautela y verificando los ficheros tras aceptar las condiciones de acceso.
+La informacion publicada es muy escasa: la model card es un simple aviso de espejo que remite a un README_upstream.md no incluido en la informacion disponible. No se detallan arquitectura, parametros, contexto ni idiomas de forma explicita, por lo que muchos campos de esta ficha deben marcarse como no disponibles. Se asume la arquitectura transformer encoder-decoder propia de Whisper, pero no hay confirmacion documental en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (familia Whisper, presumiblemente; no confirmado en la ficha) |
+| Arquitectura | Transformer encoder-decoder (heredada de OpenAI Whisper; no detallada en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper trabaja con ventanas de audio de 30 s, pero no confirmado para este artefacto) |
-| Tipos de cuantizacion | no disponible (TFLite admite float16, int8 y dynamic range, pero no se especifica cuales se incluyen) |
+| Longitud de contexto | no disponible (Whisper opera sobre ventanas de audio de 30 segundos, dato no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene artefactos TFLite y ONNX; el nivel exacto de cuantizacion no se especifica) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | TFLite (presumible por el nombre del repositorio; no verificado) |
+| Formato de pesos | TFLite y ONNX |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada en la ficha del repositorio sobre la arquitectura concreta, el proceso de entrenamiento ni los datos utilizados. Por el nombre del repositorio cabe inferir que se trata de conversiones de modelos Whisper de OpenAI a TensorFlow Lite, lo que implicaria una arquitectura transformer encoder-decoder con atencion multitesta y procesamiento de espectrogramas Mel de 80 canales sobre ventanas de 30 segundos. Whisper fue entrenado con aproximadamente 680.000 horas de audio etiquetado y sin etiquetar, con supervision debil a gran escala, pero no se puede confirmar que este repositorio reproduzca esas variantes ni con que tamano (tiny, base, small, medium, large).
+El repositorio no documenta un proceso de entrenamiento propio. Los pesos derivan de OpenAI Whisper, un modelo ASR de arquitectura transformer encoder-decoder entrenado por OpenAI sobre audio y texto emparejados a gran escala, con capacidad multilingue y de traduccion de voz. La model card indica explicitamente que los modelos estan basados en OpenAI Whisper bajo licencia MIT y que la conversion a TFLite se apoya en el trabajo de nyadla-sys.
 
-Tampoco se documenta si la conversion incluye cuantizacion post-entrenamiento (PTQ), cuantizacion consciente del entrenamiento (QAT), destilacion ni ninguna tecnica de compresion adicional. La ausencia de scripts de conversion, configuraciones de calibracion o informes de evaluacion impide verificar la fidelidad del artefacto respecto al modelo original.
+La innovacion tecnica de este repositorio no reside en el entrenamiento, sino en el proceso de conversion y empaquetado: transformar los pesos PyTorch de Whisper a TensorFlow Lite (para inferencia en movil y edge) y a ONNX (para inferencia portable con ONNX Runtime). No se proporcionan detalles sobre el dataset de entrenamiento original, el numero de tokens, ni sobre si hubo etapas de RLHF o ajuste fino. Tampoco se especifica que tallas de Whisper estan incluidas ni si se aplicaron técnicas de destilacion o pruning durante la conversion.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto), presumiblemente heredado de Whisper.
-- Deteccion de idioma y transcripcion multilingue, si las variantes incluidas lo soportan (no confirmado).
-- Traduccion de voz a texto en ingles, si se incluye la tarea de traduccion de Whisper (no confirmado).
-- Inferencia en dispositivos edge mediante TensorFlow Lite.
-- No hay evidencia de soporte de tool calling, function calling, agentes, vision, audio generativo ni modos de razonamiento extendido.
-- No se documentan capacidades de diarizacion, timestamps a nivel de palabra ni alineacion forzada.
+- Reconocimiento automatico del habla (transcripcion de audio a texto), segun el pipeline declarado `automatic-speech-recognition`.
+- Ejecucion en dispositivos con recursos limitados gracias a los formatos TFLite y ONNX.
+- Despliegue en aplicaciones moviles mediante TensorFlow Lite (Android, iOS) y en entornos de escritorio o servidor mediante ONNX Runtime.
+- Integracion en la aplicacion WhisperGhost, segun indica la model card.
+- Capacidades multilingues, traduccion de voz y deteccion de idioma: no confirmadas en la informacion disponible, aunque son propias de la familia Whisper.
+- Soporte de tool calling, function calling, agentes o modos de razonamiento: no aplica (modelo ASR).
 
 ## Casos de uso
 
-- Transcripcion offline en Android: integracion del modelo TFLite en una aplicacion movil mediante el interprete de TensorFlow Lite para transcribir notas de voz sin conexion, aprovechando el bajo consumo del formato.
-- Subtitulado en dispositivos embebidos: despliegue en Raspberry Pi o placas similares para generar subtitulos en tiempo casi real de contenido audiovisual local.
-- Asistentes de voz en el borde: uso como modulo ASR en asistentes domesticos que requieren privacidad, procesando el audio localmente sin enviarlo a la nube.
-- Prototipado rapido en entornos IoT: validacion de pipelines de voz en microcontroladores con aceleracion NPU o DSP compatible con TFLite Micro.
-- Investigacion en compresion de modelos: analisis comparativo del impacto de la cuantizacion TFLite sobre la calidad de transcripcion frente al Whisper original en PyTorch.
-- Educacion y demos: ejemplo didactico de conversion de un modelo transformer de audio a un formato de despliegue ligero para cursos de machine learning embebido.
+- Transcripcion de audio en aplicaciones moviles: los artefactos TFLite permiten ejecutar Whisper en Android o iOS sin conexion a un servidor, usando delegados de GPU o NNAPI para acelerar la inferencia.
+- Subtitulado automatico en tiempo casi real: integrado en pipelines de video, el modelo ONNX puede generar transcripciones por segmentos de audio y alimentar un generador de subtitulos.
+- Asistentes de voz embebidos: en dispositivos IoT o edge con poca memoria, la variante TFLite cuantizada reduce el consumo de RAM y permite reconocimiento de comandos o dictado local.
+- Aplicaciones de accesibilidad: conversion de voz a texto en herramientas para personas con discapacidad auditiva, ejecutandose localmente para preservar la privacidad del audio.
+- Procesamiento por lotes en servidor sin GPU: ONNX Runtime en CPU permite transcribir grandes volumenes de grabaciones (reuniones, llamadas) en infraestructura sin aceleradores dedicados.
+- Prototipado rapido en navegador o escritorio: la variante ONNX se puede cargar con onnxruntime-web u onnxruntime para validar flujos de ASR antes de invertir en infraestructura GPU.
+- Integracion en la app WhisperGhost: caso de uso explicito del repositorio, que actua como fuente de modelos para esa aplicacion.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser TFLite, la inferencia suele ejecutarse en CPU, GPU movil o NPU, no en VRAM de GPU de escritorio.
-- GPU recomendadas: no aplica para el artefacto TFLite; el modelo original Whisper se beneficia de A100, H100 o RTX 4090, pero este repositorio esta orientado a aceleradores moviles.
-- Compatibilidad con GPU consumer: no disponible; depende del tamano de la variante Whisper incluida (tiny ~39 M parametros, large ~1.550 M), dato no confirmado.
-- Opciones de despliegue: TensorFlow Lite Interpreter (Python, C++, Java/Kotlin, Swift), TFLite Micro para microcontroladores, y potencialmente LiteRT. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no soportan TFLite.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al tratarse de artefactos TFLite y ONNX, el consumo depende de la talla de Whisper incluida y del nivel de cuantizacion, datos no especificados.
+- GPU recomendadas: no disponible. Las variantes TFLite estan pensadas para aceleracion movil (GPU integrada, NNAPI, Core ML) y las ONNX para CPU o GPU via ONNX Runtime.
+- Compatibilidad con GPU de consumo: no confirmada. El formato TFLite y el tamano del repositorio (0,5 GB) sugieren que al menos parte de los modelos cabe en dispositivos de gama media, pero no hay datos verificables.
+- Opciones de despliegue: TensorFlow Lite (interprete TFLite, delegados GPU/NNAPI), ONNX Runtime (CPU, CUDA, DirectML), y potencialmente LiteRT. No se mencionan vLLM, llama.cpp ni Ollama, que no aplican a modelos ASR de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sammykwena/whisper_tflite_models | no disponible | no disponible | TFLite (presumible) | MIT | Gated, 0 descargas |
-| openai/whisper-large-v3 | 1.550 M | 30 s de audio | Safetensors, PyTorch | MIT | Publico, ampliamente usado |
-| openai/whisper-small | 244 M | 30 s de audio | Safetensors, PyTorch | MIT | Publico, ampliamente usado |
-| usm (Google) | no disponible | no disponible | varios | no disponible | no disponible |
+| Whisper TFLite models (este repo) | no disponible | no disponible | TFLite, ONNX | MIT | Hugging Face (espejo) |
+| OpenAI Whisper (original) | 39M a 1550M segun talla | ventanas de 30 s de audio | PyTorch (safetensors/bin) | MIT | GitHub de OpenAI, Hugging Face |
+| faster-whisper | mismos pesos que Whisper | ventanas de 30 s de audio | CTranslate2 | MIT | GitHub, Hugging Face |
+| whisper.cpp | mismos pesos que Whisper | ventanas de 30 s de audio | GGML/GGUF | MIT | GitHub |
 
-La comparativa directa es dificil porque el repositorio no especifica que variante de Whisper contiene ni el proceso de conversion. Frente a los pesos oficiales de OpenAI, la ventaja teorica es el despliegue en edge; la desventaja es la falta de documentacion, evaluacion y mantenimiento.
+La comparativa se limita a la familia Whisper porque la informacion disponible no identifica otras alternativas ASR empaquetadas en TFLite. Los datos de parametros y contexto de las alternativas son los publicos de la familia Whisper; los de este repositorio no se detallan en su model card.
 
 ## Limitaciones y advertencias
 
-- Informacion tecnica practicamente inexistente: no se documentan variantes, tamanos, proceso de conversion ni metricas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion y puede implicar terminos adicionales no visibles en la ficha.
-- Cero descargas y un unico like: sin validacion por parte de la comunidad, riesgo alto de artefacto defectuoso o incompleto.
-- La cuantizacion a TFLite (especialmente int8) puede degradar la calidad de transcripcion de forma notable respecto al modelo original; no hay datos que lo cuantifiquen.
-- Licencia MIT declarada, pero al derivar de Whisper (tambien MIT) conviene verificar que los pesos incluidos respeten esa licencia y no incorporen componentes con restricciones adicionales.
-- Riesgo de alucinacion inherente a Whisper en segmentos de silencio o audio ruidoso; no se documenta ningun mitigante.
-- Sin informacion sobre idiomas soportados ni sesgos; no recomendable para produccion sin evaluacion previa.
-- Fecha de creacion futura (2026-11-12) en los metadatos, lo que sugiere posible error de catalogacion o cuenta automatizada; conviene tratarlo con escepticismo.
+- La model card es un aviso de espejo; no documenta tallas, cuantizacion, idiomas ni metricas, lo que dificulta evaluar su idoneidad en produccion.
+- Al ser un espejo de DocWolle/whisper_tflite_models, la trazabilidad y el mantenimiento dependen de terceros; el repositorio original puede cambiar sin que este se actualice.
+- Riesgo de alucinacion inherente a Whisper en audio con ruido, silencios largos o habla no vista durante el entrenamiento; no hay documentacion especifica sobre mitigaciones en estas conversiones.
+- Sesgos de genero, acento y dialecto heredados del entrenamiento original de Whisper; no se detallan evaluaciones de equidad.
+- Idiomas soportados no confirmados: no se puede garantizar cobertura multilingue sin consultar el README_upstream.md, no incluido en la informacion disponible.
+- Licencia MIT permite uso comercial, pero conviene verificar las condiciones de los pesos originales de OpenAI Whisper y de las herramientas de conversion (nyadla-sys) antes de redistribuir.
+- Las conversiones TFLite pueden degradar la precision respecto al modelo original, especialmente si se aplico cuantizacion post-entrenamiento; no se documenta el impacto.
+- No apto para tareas de generacion de texto, razonamiento o agentes; es exclusivamente un modelo ASR.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Sammykwena/whisper_tflite_models
-- Modelos oficiales de Whisper en Hugging Face: https://huggingface.co/openai/whisper-large-v3
-- Repositorio original de Whisper en GitHub: https://github.com/openai/whisper
-- Documentacion de TensorFlow Lite: https://ai.google.dev/edge/litert
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio upstream citado: https://huggingface.co/DocWolle/whisper_tflite_models (referencia textual de la model card; no verificado en la busqueda)
+- OpenAI Whisper (modelo base): https://github.com/openai/whisper
+- Conversiones TFLite de nyadla-sys: no disponible (no se proporciona URL en la informacion)
+- Aplicacion WhisperGhost: no disponible (no se proporciona URL en la informacion)

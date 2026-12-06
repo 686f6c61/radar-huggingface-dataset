@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/PhigRange-2.7B-slerp-GGUF",
+  "slug": "mradermacher-phigrange-2-7b-slerp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/PhigRange-2.7B-slerp-GGUF",
+  "created_at": "2024-12-29T13:10:09.000Z",
+  "updated_at": "2026-12-06T09:47:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "lazymergekit",
+    "liminerity/Phigments12",
+    "rhysjones/phi-2-orange-v2",
+    "en",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 255,
+  "trending_score": 0,
+  "parameters": 2779683840,
+  "parameters_human": "2.78B",
+  "storage_bytes": 24997215104,
+  "storage_human": "25.0 GB",
+  "context_length": 2048,
+  "base_model": "johnsnowlabs/PhigRange-2.7B-slerp",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

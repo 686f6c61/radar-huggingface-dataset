@@ -2,55 +2,56 @@
 
 ## Resumen
 
-FLoRaQA-Llama-3-8B es un adaptador LoRA (Low-Rank Adaptation) sobre el modelo base `meta-llama/Meta-Llama-3-8B`, desarrollado por Ayoub Nainia y colaboradores (Vignes-Lebbe, Mousannif, Zahir) en el marco del proyecto F-LoRA-QA, presentado en RANLP 2025. El adaptador resuelve una tarea muy específica: la respuesta a preguntas sobre descripciones botánicas en francés, extrayendo relaciones carácter-especie (por ejemplo, número de foliolos, textura de la lámina, dimensiones de la inflorescencia) a partir de texto descriptivo.
+FLoRaQA-Llama-3-8B es un adaptador LoRA sobre Meta-Llama-3-8B entrenado para responder preguntas sobre descripciones botanicas en frances. Forma parte del sistema F-LoRA-QA, una arquitectura de dos etapas que primero genera preguntas a partir de una descripcion y despues las responde, reformulando la extraccion de relaciones caracter-especie como un problema de question generation seguido de question answering. Lo desarrolla Ayoub Nainia y colaboradores (Vignes-Lebbe, Mousannif, Zahir) en el marco de un trabajo presentado en RANLP 2025.
 
-Forma parte de un sistema de dos etapas junto con el adaptador complementario de generación de preguntas (`nainiayoub/FLoRaQA-Q-Generation-Llama-3-8B`). La tarea se reformula como generación de preguntas seguida de respuesta, lo que permite extraer información estructurada de descripciones no estructuradas. El adaptador se entrena sobre 16.962 pares pregunta-respuesta extraídos de 2.913 descripciones de cuatro floras francesas, con verificación manual.
+El adaptador resuelve un problema muy concreto: extraer de texto botanico descriptivo el estado de un caracter morfologico (numero de foliolos, textura de la lamina, dimensiones de la inflorescencia) tal y como aparece en la descripcion original. El modelo base permanece congelado y solo se entrenan las proyecciones de atencion y feed-forward mediante LoRA con rango 64 y alpha 16, lo que da un repositorio de apenas 0,7 GB sobre los pesos originales de 8B parametros.
 
-Es relevante porque demuestra que un ajuste fino paramétricamente eficiente (LoRA con r=64, alpha=16) sobre un modelo generalista de 8B puede llevar el rendimiento en una tarea de dominio muy especializado de BLEU 2,18 (modelo base) a 46,94, y de ROUGE-1 F1 5,78 a 78,23, con una valoración experta de 4,74 sobre 5 en precisión. El adaptador ocupa solo 0,7 GB, lo que lo hace desplegable sobre el modelo base sin duplicar sus pesos.
+Es relevante para equipos que trabajan en biodiversidad, taxonomia asistida o extraccion de informacion en dominios cientificos especializados y de bajos recursos, donde los modelos generalistas rinden mal por falta de terminologia y de estructura discursiva. El adaptador demuestra que un ajuste LoRA pequeno sobre un modelo de 8B puede multiplicar por veinte la calidad de las respuestas en un dominio estrecho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3) con adaptador LoRA sobre proyecciones de atención (q, k, v, o) y feed-forward (gate, up, down) |
-| Parametros totales | 8B (modelo base); el adaptador LoRA añade un conjunto reducido de parámetros entrenables (r=64, alpha=16) |
+| Arquitectura | Transformer decoder-only (LLaMA 3-8B) con adaptador LoRA |
+| Parametros totales | 8B (modelo base) + adaptador LoRA (rango 64) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Llama 3-8B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
-| Idiomas soportados | francés (fr) |
-| Licencia | llama3 (Llama 3 Community License, heredada del modelo base) |
+| Longitud de contexto | 8192 tokens (heredada de LLaMA 3-8B) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | frances (entrenamiento y evaluacion) |
+| Licencia | llama3 (Llama 3 Community License) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `meta-llama/Meta-Llama-3-8B`, un transformer decoder-only de 8B parámetros. El ajuste se realiza mediante LoRA con rango r=64 y alpha=16, dropout 0,1, sobre las proyecciones de atención (q, k, v, o) y las proyecciones feed-forward (gate, up, down), manteniendo congelados los pesos del modelo base. El entrenamiento usa AdamW con gradientes fusionados y gradient checkpointing sobre una única NVIDIA A100 (Google Colab).
+El adaptador se aplica sobre LLaMA 3-8B, un transformer decoder-only con atencion causal y RoPE. La adaptacion LoRA usa rango r = 64, alpha = 16 y dropout 0,1, con modulos objetivo en las proyecciones de atencion (q, k, v, o) y en las proyecciones feed-forward (gate, up, down). Los pesos del modelo base estan congelados durante el entrenamiento, que se realizo con AdamW con gradientes fusionados y gradient checkpointing en una unica NVIDIA A100 (Google Colab).
 
-Los datos de entrenamiento son el dataset de instrucciones F-LoRA-QA, compuesto por registros `context` / `question` / `answer`: 16.962 pares pregunta-respuesta extraídos de 2.913 descripciones de cuatro floras francesas, redactados por un modelo generalista y verificados manualmente. Se reservan 1.697 pares adicionales de una flora no vista en entrenamiento para evaluación. La innovación principal es el enfoque de dos etapas (generación de pregunta y respuesta posterior) para reformular la extracción de relaciones carácter-especie como una tarea de question answering. No se menciona uso de RLHF o DPO.
+Los datos provienen del dataset de instrucciones F-LoRA-QA: 16.962 pares pregunta-respuesta extraidos de 2.913 descripciones de cuatro floras francesas, redactados inicialmente por un modelo general y verificados manualmente. Se reservan 1.697 pares adicionales de una flora no vista para evaluacion. El formato de entrada sigue la plantilla de instrucciones con secciones `Context`, `Question` y `Response` en frances. El adaptador acompanante para la etapa de generacion de preguntas es `nainiayoub/FLoRaQA-Q-Generation-Llama-3-8B`.
 
 ## Capacidades
 
-- Generación de respuestas a preguntas sobre descripciones botánicas en francés, devolviendo el estado de un carácter tal como aparece en el texto (número de foliolos, textura de la lámina, dimensiones de inflorescencias, etc.).
-- Extracción de información estructurada (relaciones carácter-especie) a partir de texto descriptivo no estructurado.
-- Generación de texto en francés dentro del dominio botánico.
-- Integración en un pipeline de dos etapas junto con el adaptador de generación de preguntas del mismo proyecto.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio en la información proporcionada.
-- Capacidad multilingüe limitada al francés según la model card.
+- Respuesta a preguntas sobre descripciones botanicas en frances, devolviendo el estado de un caracter tal y como aparece en el texto fuente.
+- Extraccion de informacion morfologica: numero de foliolos, textura de la lamina, dimensiones de inflorescencias y otros caracteres descriptivos.
+- Generacion de texto en frances dentro del dominio botanico, con terminologia tecnica precisa.
+- Funciona como segunda etapa de un pipeline de dos pasos (generacion de pregunta + respuesta).
+- No dispone de tool calling ni function calling entrenados especificamente.
+- No soporta vision, audio ni modo de razonamiento extendido.
+- Capacidad multilingue limitada al frances en la practica; el modelo base soporta mas idiomas, pero el adaptador esta especializado.
 
 ## Casos de uso
 
-- Extracción de caracteres morfológicos en floras digitalizadas: dado un párrafo descriptivo de una especie y una pregunta sobre un carácter concreto, el modelo devuelve el valor textual para poblar bases de datos taxonómicas.
-- Asistencia a botánicos en la revisión de descripciones: el modelo responde preguntas de verificación sobre un texto, reduciendo el tiempo de lectura y extracción manual.
-- Construcción de matrices de caracteres para análisis filogenéticos: el pipeline de dos etapas (generación de preguntas + respuesta) permite generar automáticamente preguntas relevantes por descripción y extraer sus respuestas.
-- Enriquecimiento de catálogos de biodiversidad: integración en flujos de digitalización de herbarios y publicaciones para convertir texto descriptivo en registros estructurados.
-- Sistemas de consulta sobre corpus botánicos en francés: un asistente que responde preguntas sobre una descripción concreta proporcionada como contexto.
-- Investigación en NLP de dominio especializado: servir como referencia reproducible para estudiar extracción de información con LoRA en dominios científicos de bajo recursos, dado el bajo coste del adaptador (0,7 GB) sobre el modelo base.
-- Docencia y formación en botánica descriptiva: herramienta de apoyo que responde preguntas sobre descripciones de especies a partir del texto fuente.
+- Digitalizacion de floras historicas: procesar descripciones escaneadas y extraer automaticamente caracteres morfologicos para alimentar bases de datos de biodiversidad, usando el adaptador como etapa de respuesta sobre preguntas generadas por el adaptador companero.
+- Construccion de claves dicotomicas asistidas: dado un caracter y una descripcion, obtener el estado del caracter para poblar matrices de datos taxonomicos.
+- Enriquecimiento de catalogos botanicos: completar campos estructurados (filotaxia, indumento, dimensiones) a partir de texto libre en frances.
+- Asistencia a taxonomos: herramienta de consulta que responde preguntas concretas sobre una descripcion concreta, reduciendo el tiempo de lectura manual.
+- Control de calidad de descripciones: comparar la respuesta del modelo con el campo estructurado esperado para detectar inconsistencias o descripciones incompletas.
+- Investigacion en NLP de dominio cientifico: el adaptador sirve como baseline reproducible para experimentos de extraccion de informacion en frances botanico y para comparar metricas de solapamiento frente a metricas semanticas.
+- Educacion botanica: demo interactiva (disponible en Hugging Face Spaces) que permite a estudiantes practicar la lectura de descripciones y contrastar respuestas.
 
 ## Benchmarks y rendimiento
 
-Evaluación automática sobre el conjunto de retención de F-LoRA-QA (1.697 pares de una flora no vista en entrenamiento), en porcentaje, modelo base frente al adaptador. Cifras del paper.
+Evaluacion automatica sobre el conjunto reservado de F-LoRA-QA (1.697 pares de una flora no vista), en porcentaje, modelo base frente al adaptador:
 
-| Métrica | Base | Fine-tuned |
+| Metrica | Base | Fine-tuned |
 |---|---|---|
 | BLEU | 2,18 | 46,94 |
 | ROUGE-1 F1 | 5,78 | 78,23 |
@@ -58,42 +59,44 @@ Evaluación automática sobre el conjunto de retención de F-LoRA-QA (1.697 pare
 | BERTScore F1 | 63,18 | 92,54 |
 | Exact match | 0,24 | 25,04 |
 
-Evaluación humana: un experto en biodiversidad valoró 100 salidas aleatorias del modelo en una escala de cinco puntos, con precisión 4,74 y terminología 4,78; completitud, relevancia y fluidez también por encima de 4. El exact match es bajo en términos absolutos porque un mismo estado de carácter admite varias paráfrasis correctas en francés; BERTScore refleja la proximidad semántica a las referencias.
+Evaluacion humana por un experto en biodiversidad sobre 100 salidas aleatorias (escala de 5 puntos): precision 4,74, terminologia 4,78, con completitud, relevancia y fluidez tambien por encima de 4. El exact match bajo en terminos absolutos se explica porque un mismo estado de caracter admite varias parafrasis correctas en frances; BERTScore refleja mejor la cercania semantica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en safetensors ocupa 0,7 GB; el modelo base Llama 3-8B requiere aproximadamente 16 GB en fp16 y en torno a 5-6 GB en cuantización de 4 bits (estimación estándar para un modelo de 8B, no confirmada en la información proporcionada).
-- GPU recomendadas: NVIDIA A100 (usada en el entrenamiento); para inferencia, GPU con al menos 16 GB de VRAM en fp16 (A100, H100, RTX 4090, RTX A6000).
-- Cabe en GPU de consumo: sí, en modelos con 16 GB o más en fp16 (RTX 4090, RTX 4080) o en GPUs con 8 GB mediante cuantización de 4 bits del modelo base.
-- Opciones de despliegue: `transformers` + `peft` (carga del adaptador sobre el modelo base), tal como se documenta en la model card. No se confirman otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información proporcionada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16: aproximadamente 16 GB para el modelo base de 8B mas el adaptador (0,7 GB adicionales).
+- En cuantizacion de 8 bits: alrededor de 8-9 GB; en 4 bits: alrededor de 5-6 GB (estimaciones estandar para LLaMA 3-8B, no publicadas por los autores).
+- GPU recomendadas: NVIDIA A100 o H100 para produccion con throughput alto; RTX 4090 (24 GB) suficiente para fp16; RTX 3090 o 4080 validas en 8 bits.
+- Cabe en GPUs de consumo con cuantizacion: RTX 3060 de 12 GB en 4 bits, RTX 4070 Ti en 8 bits.
+- Opciones de despliegue: transformers + PEFT (referencia oficial), vLLM con soporte LoRA, llama.cpp y Ollama tras fusionar o convertir el adaptador, TGI con adaptadores PEFT.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada. La comparativa más directa disponible es frente al modelo base sin ajustar, recogida en la tabla de benchmarks:
-
-| Modelo | Parámetros | Contexto | BLEU (held-out) | ROUGE-1 F1 | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FLoRaQA-Llama-3-8B (adaptador) | 8B (base) + LoRA | no disponible | 46,94 | 78,23 | llama3 |
-| meta-llama/Meta-Llama-3-8B (base) | 8B | no disponible | 2,18 | 5,78 | llama3 |
+| FLoRaQA-Llama-3-8B | 8B + LoRA | 8192 | QA botanico en frances | llama3 | Hugging Face |
+| FLoRaQA-Q-Generation-Llama-3-8B | 8B + LoRA | 8192 | Generacion de preguntas botanicas | llama3 | Hugging Face |
+| Meta-Llama-3-8B (base) | 8B | 8192 | Proposito general | llama3 | Hugging Face |
+| Modelos genericos multilingues tipo Mistral-7B-Instruct | 7B | 32k | Proposito general | Apache 2.0 | Hugging Face |
 
-No se han publicado comparaciones con otros adaptadores o modelos especializados en botánica francesa en la información disponible.
+La comparacion cuantitativa con alternativas especializadas no esta disponible: no se han identificado adaptadores publicos equivalentes para QA botanico en frances en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre botánica descriptiva en francés; su uso fuera de ese dominio o idioma no está validado.
-- Las respuestas son texto generado, no consultas a una base de datos: deben verificarse contra la descripción fuente, tal como hicieron los autores mediante revisión experta.
-- Riesgo de alucinación en caracteres no presentes en el contexto o en descripciones atípicas; el modelo puede generar estados plausibles pero incorrectos.
-- Las métricas basadas en solapamiento de cadenas subestiman la corrección en este dominio, según los propios autores (véase *Beyond BLEU*, R2LM 2025).
-- La licencia llama3 se hereda del modelo base: el acceso al modelo base está sujeto a los términos de Meta y el adaptador hereda esas restricciones para uso comercial.
-- El adaptador requiere cargar el modelo base completo; no es autónomo.
-- No se documentan sesgos específicos más allá de los inherentes al modelo base y al corpus botánico francés.
+- Entrenado exclusivamente sobre botanica descriptiva en frances; su uso fuera de ese dominio producira respuestas poco fiables.
+- Las respuestas son texto generado, no consultas a una base de datos: deben verificarse contra la descripcion fuente, como hicieron los autores con revision experta.
+- Riesgo de alucinacion en caracteres no presentes en el contexto o en descripciones ambiguas.
+- Las metricas de solapamiento (BLEU, ROUGE, exact match) subestiman la correccion en este dominio por la variabilidad parafrastica; conviene complementarlas con evaluacion semantica o humana.
+- La licencia Llama 3 impone restricciones de uso comercial y requiere aceptar los terminos de Meta; el adaptador hereda esas condiciones.
+- El acceso al modelo base esta gobernado por la licencia de Meta y puede requerir solicitud previa.
+- No dispone de entrenamiento especifico para tool calling, agentes ni razonamiento multi-paso.
+- El pipeline completo requiere ambos adaptadores (generacion y respuesta); usar solo este limita la funcionalidad al escenario de pregunta ya formulada.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/nainiayoub/FLoRaQA-Llama-3-8B
-- Adaptador de generación de preguntas: https://huggingface.co/nainiayoub/FLoRaQA-Q-Generation-Llama-3-8B
+- Modelo en Hugging Face: https://huggingface.co/nainiayoub/FLoRaQA-Llama-3-8B
+- Adaptador de generacion de preguntas: https://huggingface.co/nainiayoub/FLoRaQA-Q-Generation-Llama-3-8B
 - Demo en vivo: https://huggingface.co/spaces/nainiayoub/flora-qa
-- Paper (ACL Anthology): https://aclanthology.org/2025.ranlp-1.91/
-- Paper (PDF): https://aclanthology.org/2025.ranlp-1.91.pdf
+- Paper en ACL Anthology: https://aclanthology.org/2025.ranlp-1.91/
+- PDF del paper: https://aclanthology.org/2025.ranlp-1.91.pdf
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B

@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 77,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": 311664384,
   "parameters_human": "311.7M",
@@ -71,31 +71,5 @@
       "value": 0.9995794892311096
     }
   ],
-  "sources": [
-    {
-      "title": "Cartagena wycieczki 2026 - Urlop.pl",
-      "url": "https://www.urlop.pl/wycieczki/kolumbia/cartagena/",
-      "snippet": "12 hours ago · Wycieczki do Cartageny w 2026 ☀️ Ponad 60 000 ofert! Najlepsze ceny, aktualne opinie Zarezerwuj idealne wakacje …"
-    },
-    {
-      "title": "Cartagena - Wycieczki objazdowe 2026 - zwiedzanie i wypoczynek",
-      "url": "https://www.urlop.pl/wycieczki-objazdowe/kolumbia/cartagena/",
-      "snippet": "12 hours ago · Wycieczki objazdowe 2026 w Cartagenie. Gwarancja najlepszej ceny Dołącz do tysięcy zadowolonych klientów Urlop.pl!"
-    },
-    {
-      "title": "Kolumbijski raj - Kolumbia | ITAKA",
-      "url": "https://www.itaka.pl/wycieczki/kolumbia/kolumbijski-raj,CTGKRAJ/",
-      "snippet": "Śniadanie. Wyjazd na całodzienną wycieczkę do PARKU NARODOWEGO TAYRONA. Jest to jedno z najatrakcyjniejszych miejsc w …"
-    },
-    {
-      "title": "Wycieczki objazdowe Cartagena 2026 i 2027 tanie wakacje i wczasy",
-      "url": "https://r.pl/kolumbia/cartagena/wycieczki-objazdowe?msockid=236b03879202622d27a91451932d6332",
-      "snippet": "Cartagena Wycieczki objazdowe Sprawdź nasze oferty wakacji w Kolumbii Znaleźliśmy 9 ofert Sortuj: od najniższej ceny Zapisz …"
-    },
-    {
-      "title": "Cartagena - Wakacje i wczasy 2026 i 2027 z Rainbow | R.pl",
-      "url": "https://r.pl/kolumbia/cartagena?msockid=236b03879202622d27a91451932d6332",
-      "snippet": "Wakacje w Cartagena 2026 i 2027 z Rainbow. Najlepsze oferty Last Minute, wczasy i tanie wycieczki objazdowe. Wypoczynek w …"
-    }
-  ]
+  "sources": []
 }

@@ -2,103 +2,102 @@
 
 ## Resumen
 
-distilbert-imdb es un ajuste fino (fine-tuning) del modelo DistilBERT base sin caja (uncased) sobre lo que el autor denomina el conjunto de datos IMDB, presumiblemente para clasificación binaria de sentimiento en resenas de peliculas. Lo desarrolla el usuario de Hugging Face ooichman y se publica bajo licencia Apache 2.0. El modelo se genero con la clase `Trainer` de la libreria Transformers y la model card es la plantilla automatica sin completar, por lo que la informacion sobre datos de entrenamiento, idiomas o uso previsto es practicamente inexistente.
+distilbert-imdb es un modelo de clasificación de texto obtenido mediante fine-tuning de distilbert-base-uncased, publicado por el usuario ooichman en Hugging Face. Por el nombre y la configuración de entrenamiento, está orientado a la clasificación de reseñas de cine del corpus IMDB (análisis de sentimiento binario), aunque la model card no lo confirma explícitamente: indica que el fine-tuning se realizó sobre "an unknown dataset". El modelo tiene 66.955.010 parámetros y un tamaño de repositorio de 1,1 GB.
 
-Con 66.955.010 parametros (aproximadamente 67 millones), se trata de un encoder transformer compacto derivado de la destilacion de BERT base, disenado para inferencia rapida y con bajo coste computacional en tareas de clasificacion de texto. Su longitud de contexto efectiva queda limitada a 512 tokens, el maximo posicional de la familia BERT, y no incorpora capacidades generativas, de razonamiento ni de tool calling.
+Se trata de un modelo pequeño y ligero, basado en la arquitectura DistilBERT (una versión destilada de BERT con 6 capas en lugar de 12), pensado para inferencia rápida y de bajo coste en tareas de clasificación de secuencias. Su relevancia práctica es limitada: cuenta con 85 descargas, 0 likes y una model card generada automáticamente por el Trainer de Hugging Face, sin documentación adicional sobre datos, uso previsto o evaluación.
 
-La relevancia de esta ficha es limitada: el modelo tiene cero descargas y cero likes en el momento de la consulta, no declara resultados de benchmarks (la lista `results` del model-index esta vacia) y su model card no documenta el dataset, las metricas ni las limitaciones. Debe tratarse como un experimento de ajuste fino reproducible mas que como un modelo listo para produccion.
+La información disponible es escasa y procede casi exclusivamente de los metadatos del repositorio y de la model card autogenerada. No hay resultados de benchmarks publicados, ni detalles sobre el dataset de entrenamiento, ni indicaciones de uso previsto más allá de la pérdida de validación reportada (0,3752).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT base) |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT, 6 capas) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (maximo posicional de la familia BERT; no declarado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion dinamica INT8 posible via PyTorch, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base es uncased en ingles; el autor no declara idiomas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (DistilBERT base admite hasta 512 tokens de entrada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización dinámica estándar de PyTorch) |
+| Idiomas soportados | no disponible (el modelo base es uncased en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 0.3 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder de tipo DistilBERT: 6 capas, 12 cabezas de atencion y dimension oculta de 768, con un total de 66,9 millones de parametros, incluyendo la cabeza de clasificacion sobre las dos clases de salida (`num_labels=2`, inferido de la tarea de sentimiento). DistilBERT se obtuvo originalmente mediante destilacion por conocimiento de BERT base, conservando aproximadamente el 97 % del rendimiento de este con un 40 % menos de parametros y un 60 % mas de velocidad segun la literatura original; esta ficha no verifica esos datos, que corresponden al modelo base.
+El modelo es un fine-tuning de distilbert-base-uncased, un transformer encoder de 6 capas y 66,9 millones de parámetros obtenido por destilación de conocimiento de BERT-base. La arquitectura emplea atención multi-cabeza bidireccional y está diseñada para tareas de comprensión del lenguaje, no para generación autoregresiva. Al ser un modelo uncased, el tokenizador normaliza a minúsculas y elimina acentos.
 
-El entrenamiento se realizo con `Trainer` de Transformers 5.0.0.dev0, PyTorch 2.9.0+cu126, Datasets 4.3.0 y Tokenizers 0.22.1, con optimizador AdamW fused (betas 0,9 y 0,999, epsilon 1e-8), learning rate 2e-5, scheduler lineal, batch de entrenamiento de 16, batch de evaluacion de 8, semilla 42 y 3 epocas. El registro muestra 189 pasos totales (63 por epoca), lo que implica un conjunto de entrenamiento de aproximadamente 1000 ejemplos con ese batch, un tamano muy reducido para IMDB (que tiene 25.000 ejemplos de entrenamiento en su version estandar). La perdida de validacion evoluciono de 0,3767 (epoca 1) a 0,3381 (epoca 2) y 0,3553 (epoca 3), con un minimo en la segunda epoca y un ligero sobreajuste en la tercera. No se documenta el dataset exacto, ni si hubo aumentacion de datos, ni el esquema de particion train/validation.
+El entrenamiento se realizó con el Trainer de Hugging Face durante 3 épocas, con un learning rate de 2e-05, batch de entrenamiento de 16, batch de evaluación de 8, semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, y scheduler lineal. El conjunto de datos no se especifica ("unknown dataset"). La pérdida de validación evolucionó de 0,3636 en la época 1 a 0,3457 en la época 2 y subió a 0,3752 en la época 3, lo que sugiere un posible sobreajuste en la última época. No se documenta el uso de RLHF, DPO ni ninguna innovación técnica adicional. Las versiones de framework empleadas fueron Transformers 5.0.0.dev0, PyTorch 2.9.0+cu126, Datasets 4.3.0 y Tokenizers 0.22.1.
 
 ## Capacidades
 
-- Clasificacion de texto binaria: la cabeza de salida produce dos logits, presumiblemente negativo/positivo, adecuada para analisis de sentimiento.
-- Analisis de sentimiento en resenas: es el uso implicito del nombre del modelo (IMDB), aunque el autor no lo confirma en la model card.
-- Inferencia rapida en CPU: con 67 millones de parametros, el modelo es viable en entornos sin GPU.
-- Procesamiento de secuencias de hasta 512 tokens, suficiente para resenas de una o dos paginas.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- Clasificación de texto: el pipeline declarado es text-classification, orientado a asignar una etiqueta a una secuencia de entrada.
+- Análisis de sentimiento (presumiblemente binario, por el nombre "imdb"): no confirmado en la model card.
+- Comprensión del lenguaje en inglés: el modelo base es uncased en inglés; no se declaran capacidades multilingües.
+- No soporta generación de texto, razonamiento multi-paso, código, matemáticas, visión ni audio.
 - No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues no disponibles: el tokenizador base es uncased y de vocabulario ingles (WordPiece, 30.522 tokens), sin evidencia de entrenamiento en otros idiomas.
-- No dispone de modo thinking, vision, audio ni ninguna capacidad multimodal.
+- No está diseñado para uso como agente ni para razonamiento multi-step.
+- No dispone de modo thinking ni de etiquetas think.
+- No se documentan capacidades especiales adicionales.
 
 ## Casos de uso
 
-- Clasificacion de resenas de productos o peliculas en pipelines de moderacion: el modelo puede etiquetar cada resena como positiva o negativa en una sola pasada; su tamano reducido permite procesar lotes grandes en CPU, aunque la falta de metricas publicadas obliga a validarlo antes con un conjunto propio.
-- Filtrado previo de feedback de usuarios: en una cola de soporte, clasificar rapidamente el tono de los mensajes para enrutar los negativos a agentes humanos; los 512 tokens cubren la mayoria de mensajes de soporte.
-- Etiquetado semiautomatico de corpus: usar el modelo como preetiquetador en un flujo de anotacion humana, revisando solo los casos de baja confianza; su velocidad (encoder de 6 capas) lo hace adecuado para volumentes medios.
-- Monitorizacion de reputacion de marca: analisis por lotes de menciones o resenas recopiladas de fuentes publicas, con agregacion diaria de la proporcion de sentimiento negativo.
-- Prototipado rapido de clasificadores de sentimiento: como linea base en experimentos academicos o demos, dado que se carga con `pipeline("text-classification")` de Transformers en pocas lineas.
-- Deteccion de resenas toxicas o abusivas como tarea auxiliar: si se reajusta la cabeza de clasificacion, el encoder puede servir de base para clasificacion de toxicidad, aunque el ajuste actual solo distingue dos clases de sentimiento.
-- Extraccion de caracteristicas para clustering: los embeddings del encoder (768 dimensiones) pueden alimentar modelos de topic modeling o busqueda semantica de resenas, aunque para ello es preferible el modelo base sin ajustar.
+- Clasificación de reseñas de cine: el modelo puede etiquetar reseñas como positivas o negativas en un pipeline de análisis de opinión, aprovechando su fine-tuning sobre un corpus de tipo IMDB (a confirmar por el usuario).
+- Moderación de comentarios en foros: clasificación rápida de textos cortos para detectar tono negativo, con la ventaja de su bajo coste computacional.
+- Análisis de sentimiento en encuestas: procesamiento por lotes de respuestas abiertas en inglés, con inferencia en CPU o GPU de gama baja.
+- Enrutamiento de tickets de soporte: clasificación de mensajes entrantes por polaridad o categoría simple antes de derivarlos a un agente humano.
+- Filtrado de reseñas en e-commerce: etiquetado automático de opiniones de productos en inglés para agregar métricas de satisfacción.
+- Prototipado rápido de clasificadores: como línea base en experimentos de NLP, dado su pequeño tamaño y su licencia Apache 2.0 permisiva.
+- Extracción de señal en pipelines de datos: clasificación de grandes volúmenes de texto en inglés con throughput alto gracias a sus 66,9 millones de parámetros.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor declara una lista de resultados vacia. La unica metrica publicada es la perdida de validacion durante el entrenamiento:
+La model card declara un model-index con la lista de resultados vacía. No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor |
-|---|---|
-| Validation loss (epoca 1) | 0,3767 |
-| Validation loss (epoca 2) | 0,3381 |
-| Validation loss (epoca 3) | 0,3553 |
-| Precision, recall, F1, accuracy | no disponibles |
+Los únicos datos de evaluación reportados son las pérdidas de validación durante el entrenamiento:
 
-No se han publicado resultados de benchmarks (MMLU, GLUE, SST-2, etc.) en la informacion disponible, ni comparaciones con otros modelos.
+| Epoca | Paso | Pérdida de validación |
+|---|---|---|
+| 1.0 | 63 | 0,3636 |
+| 2.0 | 126 | 0,3457 |
+| 3.0 | 189 | 0,3752 |
+
+No se reportan métricas como accuracy, F1, MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 270 MB para los pesos (67 M parametros x 4 bytes), mas activaciones; en la practica cabe en cualquier GPU con 1 GB o mas.
-- VRAM estimada en FP16: aproximadamente 135 MB para los pesos.
-- Cuantizacion INT8 dinamica: aproximadamente 67 MB, viable en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para lotes pequenos. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es sobredimensionada para este modelo.
-- Cabe en GPU consumer y en entornos sin GPU (Raspberry Pi, contenedores ligeros, funciones serverless).
-- Opciones de despliegue: `transformers` pipeline, `text-classification`; exportacion a ONNX Runtime para latencia baja en CPU; TorchServe o FastAPI para servicio HTTP. No hay pesos GGUF publicados, por lo que llama.cpp y Ollama requeririan conversion manual.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera del orden de milisegundos por secuencia corta en CPU moderna, pero no hay mediciones del autor.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (66,9 millones de parámetros, aproximadamente 268 MB de pesos), y alrededor de 70 MB en int8.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en una GTX 1650, RTX 3060, RTX 4090 o incluso en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM; también es viable en CPU para inferencia por lotes.
+- Opciones de despliegue: transformers (pipeline de text-classification), TorchServe, ONNX Runtime, y conversión a otros formatos mediante herramientas estándar. No se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles. Por el tamaño del modelo, se espera una latencia de milisegundos por secuencia en GPU y de decenas de milisegundos en CPU, aunque no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ooichman/distilbert-imdb | 66,9 M | 512 tokens | Clasificacion binaria (sentimiento) | Apache 2.0 | Hugging Face, 0 descargas |
-| distilbert-base-uncased-finetuned-sst-2-english | 66,9 M | 512 tokens | Clasificacion binaria (sentimiento) | Apache 2.0 | Hugging Face, ampliamente usado |
-| textattack/bert-base-uncased-imdb | 109 M | 512 tokens | Clasificacion binaria (sentimiento IMDB) | Apache 2.0 | Hugging Face, con metricas publicadas |
-| roberta-base | 125 M | 512 tokens | Encoder general (requiere ajuste) | MIT | Hugging Face |
+| ooichman/distilbert-imdb | 66,9 M | no disponible (hasta 512 tokens) | Clasificación de texto | Apache 2.0 | Hugging Face, 85 descargas |
+| distilbert-base-uncased-finetuned-sst-2-english | 67 M | hasta 512 tokens | Análisis de sentimiento | Apache 2.0 | Hugging Face, ampliamente usado |
+| roberta-base | 125 M | hasta 512 tokens | Clasificación de texto | MIT | Hugging Face |
+| bert-base-uncased | 110 M | hasta 512 tokens | Clasificación de texto | Apache 2.0 | Hugging Face |
 
-La comparacion directa con el checkpoint oficial de DistilBERT ajustado en SST-2 es la mas pertinente por tamano y arquitectura identicos; sin embargo, aquel declara metricas de evaluacion y este no. Frente a `textattack/bert-base-uncased-imdb`, el modelo de esta ficha tiene un 40 % menos de parametros pero carece de resultados publicados que permitan afirmar paridad de rendimiento.
+La comparación con alternativas se basa en características públicas de los modelos citados; no se dispone de métricas de rendimiento de distilbert-imdb para establecer una comparación cuantitativa. Frente a distilbert-base-uncased-finetuned-sst-2-english, este modelo carece de documentación y evaluación publicada, lo que reduce su fiabilidad para producción.
 
 ## Limitaciones y advertencias
 
-- La model card es la plantilla automatica de `Trainer` sin completar: no documenta el dataset, el uso previsto, los idiomas ni las limitaciones.
-- No se publican metricas de evaluacion (accuracy, F1, precision, recall); solo la perdida de validacion, insuficiente para estimar el rendimiento real.
-- El conjunto de entrenamiento parece muy reducido (aproximadamente 1000 ejemplos segun los 189 pasos con batch 16), lo que sugiere alto riesgo de sobreajuste y de generalizacion pobre fuera del dominio de entrenamiento.
-- El modelo base es uncased y de vocabulario ingles; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea deficiente.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificaciones erroneas con alta confianza en textos fuera de distribucion (sarcasmo, negaciones complejas, resenas largas mas alla de 512 tokens).
-- Sesgos inheridos del corpus de resenas de IMDB (predominio de ingles, dominio cinematografico) y del modelo base; no se documenta ninguna mitigacion.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validacion tecnica hace desaconsejable su despliegue en produccion sin una evaluacion propia.
-- El modelo se creo con una version de desarrollo de Transformers (5.0.0.dev0); la compatibilidad con versiones estables no esta garantizada.
-- Cero descargas y cero likes: no hay evidencia de uso por terceros ni de validacion independiente.
+- Model card autogenerada: el autor no ha completado la documentación; se desconoce el dataset exacto de entrenamiento ("unknown dataset").
+- Sin benchmarks publicados: no hay métricas de accuracy, F1 ni evaluación independiente que permitan validar su calidad.
+- Posible sobreajuste: la pérdida de validación aumenta en la época 3 (0,3752 frente a 0,3457 en la época 2).
+- Sesgos desconocidos: al derivar de distilbert-base-uncased, puede heredar sesgos del corpus original (Wikipedia y BookCorpus), pero no se han documentado.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí puede producir clasificaciones erróneas o poco calibradas en dominios distintos al de entrenamiento.
+- Limitaciones de idioma: el modelo base es uncased en inglés; no se declaran capacidades multilingües y el rendimiento en castellano es previsiblemente bajo.
+- Limitación de contexto: DistilBERT admite secuencias de hasta 512 tokens; textos más largos requieren truncamiento o segmentación.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario debe asumir la responsabilidad de validar el modelo en su dominio.
+- Escasa adopción: 85 descargas y 0 likes sugieren que no ha sido validado por la comunidad.
+- Fecha de creación inusual (2026-11-03): conviene verificar la integridad del repositorio antes de usarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ooichman/distilbert-imdb
 - Modelo base: https://huggingface.co/distilbert-base-uncased
-- Paper de DistilBERT (Sanh et al., 2019): https://arxiv.org/abs/1910.01108
-- Documentacion de DistilBERT en Transformers: https://huggingface.co/docs/transformers/model_doc/distilbert
-- Dataset IMDB en Hugging Face: https://huggingface.co/datasets/imdb
+- Documentación de DistilBERT (paper): https://arxiv.org/abs/1910.01108
+- Documentación de Transformers para text-classification: https://huggingface.co/docs/transformers/tasks/sequence_classification
+- No se han encontrado papers, blogs, repositorios ni demos adicionales asociados a este modelo en la información disponible.

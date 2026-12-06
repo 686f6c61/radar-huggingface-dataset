@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 82,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 21833706,
   "parameters_human": "21.8M",
@@ -58,52 +58,26 @@
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50 (test split)",
-      "value": 12.32
+      "value": 33.43
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "mAP@50-95 (test split)",
-      "value": 6.66
+      "value": 19.56
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Precision (test split)",
-      "value": 19.44
+      "value": 38.14
     },
     {
       "task": "Object Detection",
       "dataset": "UAVDT",
       "metric": "Recall (test split)",
-      "value": 25.83
+      "value": 39.84
     }
   ],
-  "sources": [
-    {
-      "title": "Microsoft – AI, Cloud, Productivity, Computing, Gaming & Apps",
-      "url": "https://www.microsoft.com/en-us?msockid=1c60a5a5e9a8648d3ebeb27de8f96507",
-      "snippet": "Explore Microsoft products and services and support for your home or business. Shop Microsoft 365, Copilot, Teams, Xbox, …"
-    },
-    {
-      "title": "Microsoft account | Sign In or Create Your Account Today – Microsoft",
-      "url": "https://account.microsoft.com/account",
-      "snippet": "Get access to free online versions of Outlook, Word, Excel, and PowerPoint."
-    },
-    {
-      "title": "My Account",
-      "url": "https://myaccount.microsoft.com/",
-      "snippet": "Access and manage your Microsoft account, subscriptions, and settings all in one place."
-    },
-    {
-      "title": "Microsoft 365 for Individuals: Subscription for Productivity Apps",
-      "url": "https://www.microsoft.com/en-us/microsoft-365?msockid=1c60a5a5e9a8648d3ebeb27de8f96507",
-      "snippet": "Microsoft 365 (formerly Office 365) subscriptions offer a suite of productivity tools and cloud services with world-class security and …"
-    },
-    {
-      "title": "Microsoft - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Microsoft",
-      "snippet": "Microsoft Corporation is an American multinational technology company headquartered in Redmond, Washington. The company …"
-    }
-  ]
+  "sources": []
 }

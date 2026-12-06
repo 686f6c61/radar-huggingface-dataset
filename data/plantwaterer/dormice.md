@@ -2,92 +2,90 @@
 
 ## Resumen
 
-dormice es un ajuste fino del modelo Qwen/Qwen3.8-27B, desarrollado por el usuario plantwaterer, especializado en responder preguntas de opción múltiple sobre imágenes devolviendo una probabilidad para cada opción. No es un modelo generativo al uso: en lugar de decodificar texto, utiliza una cabeza lineal de 26 salidas que lee el estado oculto del último token del prompt y emite directamente la distribución de probabilidad sobre las letras de las opciones (A-L). El repositorio no contiene los pesos completos del modelo base, sino una actualización de bajo rango (1,4 GB) más la cabeza de clasificación y un motor de inferencia denominado Decision Index vision engine.
+dormice es un adaptador de tipo LoRA (rango 16) más una cabeza lineal de 26 salidas, construido sobre el modelo multimodal Qwen/Qwen3.8-27B y publicado por el usuario plantwaterer. No es un modelo generativo al uso: su única función es responder preguntas de elección múltiple sobre imágenes devolviendo una distribución de probabilidad sobre las letras de las opciones (A hasta L en el formato del kit, con 26 salidas en la cabeza). El repositorio no contiene los pesos base, sino únicamente la actualización de bajo rango (1,4 GB) y la cabeza, que se combinan con el modelo base descargado desde el Hub de Qwen en una revisión fijada.
 
-El modelo se apoya en la arquitectura híbrida del base Qwen3.8-27B, que combina capas de atención completa con capas recurrentes Gated DeltaNet. Una particularidad crítica es que la atención no es causal en las capas de atención completa: todos los tokens del prompt se atienden entre sí, mientras que las capas recurrentes permanecen causales. Esta modificación es imprescindible para reproducir el comportamiento entrenado; usar atención causal estándar produce respuestas distintas.
+La propuesta técnica es interesante: sustituye la decodificación autoregresiva por una única pasada forward en la que la cabeza lee el estado oculto del último token del prompt y aplica softmax sobre las opciones. Además, el modelo requiere una atención no causal en las capas de atención completa del transformer (todos los tokens del prompt se atienden entre sí), mientras que las capas recurrentes Gated DeltaNet permanecen causales. Esa combinación híbrida atención completa no causal más estado recurrente es lo que da al modelo su comportamiento característico y lo que exige un motor propio (Decision Index) para reproducir los resultados.
 
-La relevancia de dormice radica en su enfoque de evaluación de decisión visual: en lugar de generar una respuesta textual y parsearla, expone directamente la distribución de probabilidad sobre las opciones, lo que facilita el análisis calibrado de la incertidumbre del modelo en tareas de razonamiento visual de opción múltiple. Está pensado para ejecutarse como motor de un benchmark (Decision Index vision 0.3) sobre una suite pública de once tareas.
+El modelo es relevante como ejemplo de especialización extrema: en lugar de un asistente general, es un clasificador visual de elección múltiple entrenado mediante la media ponderada de tres fine-tunes. Su licencia Apache-2.0 y su tamaño de adaptador lo hacen fácil de distribuir, aunque su uso está atado a un pipeline concreto y a un hardware de gama alta (54 GB en bf16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (atención completa no causal + capas recurrentes Gated DeltaNet) con cabeza lineal de clasificación de 26 salidas |
-| Parametros totales | No disponible (el repositorio solo contiene la actualización LoRA de 1,4 GB y la cabeza; los pesos base se cargan desde Qwen/Qwen3.8-27B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No especificada formalmente; la suite pública incluye prompts de hasta 3.405 tokens y el motor precalienta hasta 8.192 tokens; prompts más largos funcionan con penalización de latencia en el primer rango nuevo |
-| Tipos de cuantizacion | No disponible (la inferencia se realiza en bf16 para los pesos y fp32 para la cabeza) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`dormice_update.safetensors` de 1,4 GB y `dormice_head.safetensors`); el modelo base se descarga desde el Hub en la revisión fijada `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0` |
+| Arquitectura | Transformer híbrido (atención completa + capas recurrentes Gated DeltaNet) con cabeza lineal de clasificación |
+| Parametros totales | no disponible (el adaptador ocupa 1,4 GB; los pesos base no se detallan en la información) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 8.192 tokens con warm-up previo; prompts más largos funcionan pero con penalización inicial (el prompt más largo del suite público tiene 3.405 tokens) |
+| Tipos de cuantizacion | no disponible (la inferencia se ejecuta en bf16; la cabeza en fp32) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (dormice_update.safetensors y dormice_head.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-dormice es un ajuste fino del modelo Qwen/Qwen3.8-27B, que emplea una arquitectura híbrida: capas de atención completa combinadas con capas recurrentes Gated DeltaNet. El ajuste consiste en tres LoRA de rango 16 aplicadas a las capas lineales del modelo de lenguaje, con la torre de visión congelada, más una cabeza lineal de 26 salidas. Los tres ajustes se combinan mediante una media ponderada con pesos 0,5, 0,25 y 0,25, aplicados tanto a las actualizaciones de bajo rango como a las cabezas. El repositorio almacena las tres actualizaciones por separado, ya multiplicadas por sus pesos (tres términos de rango 16 por matriz, 496 matrices), y el motor las suma a los pesos base en fp32 al cargar.
+dormice no es un modelo independiente sino un adaptador de bajo rango (rank-16 LoRA sobre las capas lineales del modelo de lenguaje, con la torre de visión congelada) más una cabeza lineal de 26 salidas. La actualización se guarda de forma separada para cada uno de los tres fine-tunes que la componen, y en tiempo de inferencia se combinan con pesos 0,5, 0,25 y 0,25. La cabeza también se promedia con los mismos pesos. El modelo base es Qwen/Qwen3.8-27B, que aporta tanto el transformer de lenguaje como la torre de visión.
 
-El entrenamiento se realizó sobre preguntas de opción múltiple acerca de imágenes, construidas a partir de fuentes públicas, en actualizaciones de 64 preguntas. El primer ajuste se entrenó durante 3.000 actualizaciones sobre 192.000 preguntas; los otros dos, durante 1.000 actualizaciones cada uno sobre dos mezclas distintas de 64.000 preguntas, partiendo ambos de un ajuste fino previo común (1.000 actualizaciones sobre 60.632 preguntas). La innovación técnica principal es el procedimiento de inferencia: una única pasada forward en bf16, con la cabeza en fp32 leyendo el estado oculto del último token del prompt, y softmax a temperatura 1 sobre las opciones de la pregunta. No se decodifica texto ni se usan los logits de letras del modelo base. La atención no causal en las capas de atención completa se registra en la interfaz de atención de transformers y se ejecuta sobre PyTorch SDPA; las capas recurrentes usan kernels de flash-linear-attention y Triton, con precalentamiento en carga que compila y ajusta los kernels para rangos de longitud de prompt (unos 35 s la primera petición en una máquina nueva y unos 9 s la primera petición en cada rango adicional de 1.365 tokens).
+El entrenamiento se realizó sobre preguntas de elección múltiple acerca de imágenes, construidas a partir de fuentes públicas, en actualizaciones de 64 preguntas: el primer fine-tune durante 3.000 actualizaciones sobre 192.000 preguntas, y los otros dos durante 1.000 actualizaciones cada uno sobre mezclas distintas. La innovación clave es el mecanismo de lectura: no hay generación de texto ni uso de los logits de letras del modelo base; la respuesta es la salida de la cabeza sobre el estado oculto del último token del prompt. Además, las capas de atención completa del base se ejecutan con atención bidireccional (no causal), mientras que las capas Gated DeltaNet permanecen causales, y el motor registra esa función de atención en la interfaz de transformers usando PyTorch SDPA. El warm-up compila y ajusta los kernels de Triton y flash-linear-attention para rangos de longitud de prompt, con un coste de unos 35 s en la primera petición y unos 9 s por cada nuevo rango de 1.365 tokens.
 
 ## Capacidades
 
-- Respuesta a preguntas de opción múltiple sobre imágenes, con distribución de probabilidad por opción (hasta 12 opciones, letras A a L).
-- Razonamiento visual: interpretación de imágenes a resolución nativa de hasta 1.638.400 píxeles por imagen.
-- Soporte de opciones dibujadas en la propia imagen (cuando la fila lo indica, se omiten las líneas de opciones en el prompt).
+- Respuesta a preguntas de elección múltiple sobre imágenes: devuelve una probabilidad por cada opción (hasta 12 opciones etiquetadas de A a L en el formato del kit, con 26 salidas en la cabeza).
+- Procesamiento de imágenes a resolución nativa de hasta 1.638.400 píxeles por imagen; las imágenes mayores se reescalan.
+- Razonamiento visual de un solo paso: una única pasada forward en bf16, sin decodificación autoregresiva.
+- Modo de pensamiento desactivado explícitamente (`enable_thinking=False`); no se usa generación de texto.
+- Soporte de preguntas cuyas opciones están dibujadas en la propia imagen (se omiten las líneas de opciones en el prompt).
 - Soporte de prefijo de lectura (read-out prefix) añadido tras la cabecera del asistente.
-- Modo de pensamiento desactivado por defecto (`enable_thinking=False`); no se emplea decodificación generativa.
-- Una pregunta por petición, sin truncamiento ni filtrado de opciones.
-- Capacidades multilingües: no disponibles (no se documentan).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: el diseño es de clasificación cerrada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Evaluación de benchmarks de razonamiento visual: el modelo actúa como motor de la suite pública Decision Index vision 0.3 (once benchmarks, 12.210 preguntas), devolviendo probabilidades por opción que permiten analizar calibración y no solo acierto.
-- Análisis de incertidumbre en tareas de decisión visual: al exponer la distribución softmax sobre las opciones, permite estudiar cuándo el modelo duda entre alternativas concretas en lugar de obtener solo una etiqueta.
-- Sistemas de verificación visual con umbral de confianza: en un pipeline de control de calidad, se puede aceptar automáticamente la opción de mayor probabilidad cuando supera un umbral y derivar a revisión humana en caso contrario.
-- Investigación sobre atención no causal en modelos híbridos: sirve como banco de pruebas reproducible para estudiar el efecto de la atención bidireccional en capas de atención completa frente a capas recurrentes causales.
-- Clasificación visual de opción múltiple en dominios acotados: preguntas como "¿qué objeto está más cerca de la cámara?" entre opciones predefinidas, con una sola pasada forward y sin generación de texto.
-- Comparación de estrategias de ajuste fino: la combinación ponderada de tres LoRA y la cabeza de 26 salidas constituyen un caso de estudio reproducible para investigar la fusión de adaptadores en tareas de clasificación visual.
+- Evaluación automática de modelos de visión: el motor puede ejecutar un suite público de preguntas visuales de elección múltiple y producir probabilidades calibradas por opción, lo que permite comparar modelos sin depender de la generación libre.
+- Anotación asistida de datasets visuales: dado un conjunto de imágenes con opciones predefinidas, el modelo asigna probabilidades que pueden usarse para preetiquetar o priorizar la revisión humana.
+- Control de calidad en pipelines de percepción: para preguntas cerradas sobre una imagen (por ejemplo, qué objeto está más cerca de la cámara), el modelo devuelve una distribución que permite fijar umbrales de confianza y derivar casos dudosos a revisión.
+- Clasificación visual cerrada en producción: cuando el espacio de respuestas está acotado a un conjunto de opciones, la lectura por cabeza evita la variabilidad de la generación libre y reduce la latencia a una sola pasada forward.
+- Investigación sobre atención no causal en modelos híbridos: el adaptador sirve como banco de pruebas para estudiar cómo afecta la atención bidireccional en las capas completas al rendimiento en tareas visuales de elección múltiple.
+- Benchmarking de hardware: con requisitos de 54 GB en bf16 y warm-up de kernels Triton, el modelo es útil para medir rendimiento y latencia de transformers 5.12.1 con flash-linear-attention en GPUs de gama alta.
+- Filtrado previo en sistemas de búsqueda visual: el modelo puede puntuar opciones candidatas sobre una imagen y descartar las de baja probabilidad antes de un análisis más costoso.
 
 ## Benchmarks y rendimiento
 
-La model card menciona la evaluación sobre Decision Index vision 0.3, suite pública con once benchmarks y 12.210 preguntas, pero el texto proporcionado se interrumpe antes de incluir los resultados numéricos. No se han publicado resultados de benchmarks completos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 54 GB para los pesos en bf16 más la petición; la suite pública se ejecutó con unos 58 GB según nvidia-smi.
-- GPU recomendadas: 1 x RTX PRO 6000 (96 GB) y 1 x H200, ambas probadas con torch 2.14.1 (CUDA 13.0), transformers 5.12.1 y flash-linear-attention 0.5.2.
-- GPU de consumo: no cabe en GPU de consumo convencionales (la necesidad de ~54-58 GB de VRAM excede la capacidad de tarjetas como la RTX 4090 de 24 GB).
-- Opciones de despliegue: motor propio Decision Index vision engine (`python -m decision_index vision pipeline`), con soporte para `--option base=/path/to/snapshot` (carga local del base) y `--option device=cuda:1` (selección de GPU). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: precalentamiento en carga de unos 35 s la primera petición en una máquina nueva y unos 9 s la primera petición en cada rango adicional de 1.365 tokens, cacheado en `~/.triton`; `--option warmup_tokens=N` ajusta el límite y `warmup_tokens=0` omite el precalentamiento. No se proporcionan cifras de throughput sostenido.
-- Nota: los resultados en bf16 difieren ligeramente entre tipos de GPU.
+- VRAM estimada: 54 GB para los pesos en bf16; el suite público se ejecutó con unos 58 GB según nvidia-smi.
+- GPU probadas: 1 x RTX PRO 6000 (96 GB) y 1 x H200, con torch 2.14.1 (CUDA 13.0), transformers 5.12.1 y flash-linear-attention 0.5.2.
+- No cabe en GPUs de consumo convencionales (RTX 4090 de 24 GB, RTX 3090 de 24 GB) por el tamaño de los pesos base en bf16.
+- Despliegue: motor propio Decision Index (`decision_index vision pipeline`), no compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- Latencia: una única pasada forward en bf16; el warm-up añade unos 35 s en la primera petición de una máquina nueva y unos 9 s por cada nuevo rango de 1.365 tokens, cacheado en `~/.triton`.
+- Los resultados en bf16 difieren ligeramente entre tipos de GPU.
+- Opciones del motor: `--option base=/path/to/snapshot` para cargar el base desde disco y `--option device=cuda:1` para elegir GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dormice | No disponible (base Qwen3.8-27B) | No especificado (prompts de hasta 3.405 en suite; precalentado a 8.192) | Opción múltiple sobre imágenes con probabilidades | Apache 2.0 | Hugging Face (actualización + cabeza + motor) |
-| Qwen/Qwen3.8-27B | 27B (según denominación) | No disponible en la información | Modelo base multimodal generativo | No disponible en la información | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| dormice | Adaptador LoRA r16 + cabeza 26 vías sobre Qwen3.8-27B | 8.192 tokens (con warm-up) | Elección múltiple sobre imágenes | Apache-2.0 | Hugging Face (repo de 1,4 GB + base externo) |
+| Qwen/Qwen3.8-27B | no disponible en la información | no disponible | Multimodal generativo general | no disponible en la información | Hugging Face |
+| Alternativas de clasificación visual de elección múltiple | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de otros adaptadores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre fuentes públicas de preguntas visuales, puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación: el modelo no genera texto libre, por lo que el riesgo se traslada a la calibración de las probabilidades; una opción con alta probabilidad no garantiza corrección.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; los prompts largos funcionan pero la primera petición en cada rango nuevo de 1.365 tokens es más lenta.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe respetarse la licencia del modelo base Qwen/Qwen3.8-27B, que no se detalla en la información disponible.
-- La atención no causal en las capas de atención completa es obligatoria: usar atención causal estándar produce respuestas distintas, lo que invalida la integración con stacks de inferencia convencionales.
-- La cabeza de clasificación es imprescindible: no se debe usar la decodificación de letras del modelo base.
-- Dependencia de la revisión fijada del modelo base (`1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`); otra revisión puede alterar los resultados.
-- Requiere el kit Decision Index y las dependencias fijadas en `requirements.txt`; el motor no acepta opciones para ejecuciones de benchmark.
-- El repositorio no incluye los pesos completos: la primera ejecución descarga el modelo base desde el Hub.
-- Los resultados en bf16 varían ligeramente entre tipos de GPU.
-- Una pregunta por petición y un máximo de 12 opciones (A-L), aunque la cabeza tiene 26 salidas.
+- El modelo solo responde preguntas de elección múltiple con opciones predefinidas; no genera texto libre ni mantiene conversaciones.
+- Requiere obligatoriamente la atención no causal en las capas de atención completa; usar atención causal estándar produce respuestas distintas a las del entrenamiento.
+- Requiere el motor Decision Index y la revisión fijada del modelo base (`1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`); no es un checkpoint autónomo.
+- Una pregunta por petición y un máximo de 12 opciones en el formato del kit, aunque la cabeza tenga 26 salidas.
+- Los prompts superiores a 8.192 tokens funcionan pero sufren una penalización de latencia en la primera petición de cada rango.
+- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación; al ser una clasificación cerrada, el riesgo de alucinación se traslada a la calibración de las probabilidades.
+- La licencia Apache-2.0 cubre los pesos y el código del repositorio, pero el modelo base Qwen3.8-27B se descarga por separado y puede tener condiciones propias que deben verificarse antes de uso comercial.
+- El adaptador se distribuye como media ponderada de tres fine-tunes, lo que dificulta atribuir comportamientos concretos a uno de ellos.
+- El repositorio tiene 77 descargas y 0 likes en el momento de la consulta, lo que indica poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/plantwaterer/dormice
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Decision Index (repositorio): https://github.com/apolinario/decision-index
-- Documentación de la suite de visión: `docs/vision.md` del kit Decision Index
+- Kit Decision Index: https://github.com/apolinario/decision-index

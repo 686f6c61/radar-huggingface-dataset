@@ -2,49 +2,55 @@
 
 ## Resumen
 
-GlowTTS-en-us-cmu_rms es un modelo de sintesis de voz (text-to-speech) en formato ONNX publicado por el usuario Phoonnx en Hugging Face. Se trata de una exportacion de una de las voces incluidas en el repositorio agregado `Phoonnx/phoonnx-glowtts`, concretamente la carpeta `en-us-cmu_rms`, y esta pensado para su uso con la libreria `phoonnx` (implementacion en Python del proyecto TigreGotico). El modelo sigue la arquitectura GlowTTS, un modelo no autorregresivo de sintesis de voz basado en flujos normalizadores, y se distribuye como pesos ONNX listos para inferencia.
+GlowTTS en-US CMU RMS es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura Glow-TTS, desarrollado originalmente por Rhasspy como parte del proyecto Larynx y empaquetado posteriormente por Phoonnx en formato ONNX para su uso con la libreria phoonnx. El modelo convierte texto en ingles estadounidense, previamente fonemizado con gruut en alfabeto IPA, en un espectrograma que despues se transforma en audio mediante el vocoder HiFi-GAN multi-VCTK small. No es un modelo de lenguaje generativo: es un sistema TTS acustico de proposito especifico.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo fundacional nuevo ni de una propuesta de investigacion, sino de un artefacto de despliegue derivado de una voz preexistente. Su interes practico reside en que permite ejecutar TTS en ingles estadounidense sobre runtime ONNX, lo que facilita el despliegue en entornos sin PyTorch y potencialmente en CPU. La informacion publicada por el autor es minima: la model card solo identifica la voz, su origen y el identificador interno, sin especificar parametros, contexto, dataset de entrenamiento ni resultados de evaluacion.
+La relevancia de este modelo radica en su caracter ligero y su empaquetado ONNX, que permite ejecutarlo en entornos Python y en el asistente de voz OVOS sin depender de frameworks de deep learning pesados. El repositorio ocupa aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados, como asistentes de voz locales o sistemas embebidos.
 
-No se dispone de datos sobre el numero de parametros, la longitud de contexto ni los idiomas soportados mas alla de la indicacion implicita en el nombre de la voz (`en-us`). Cualquier cifra de rendimiento o tamano distinta del tamano del repositorio (0,1 GB) debe considerarse no disponible.
+Se trata de un modelo de voz concreta (en-us-cmu_rms), no de un modelo multilingue ni de un modelo de gran tamano. Su licencia figura como "other" y la model card advierte explicitamente de que no hay licencia registrada, por lo que es imprescindible verificar la licencia del release original de Larynx antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GlowTTS (flujos normalizadores, no autorregresiva) |
+| Arquitectura | Glow-TTS (modelo acustico normalizing flow) + vocoder HiFi-GAN multi-VCTK small |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (TTS por frase; no aplica ventana de contexto de LLM) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX; el autor no documenta variantes) |
-| Idiomas soportados | ingles estadounidense (`en-us`, segun el nombre de la voz) |
-| Licencia | other (la model card no especifica licencia concreta para esta carpeta) |
+| Longitud de contexto | no disponible (no aplica; entrada por frase) |
+| Tipos de cuantizacion | no disponible; pesos distribuidos en ONNX |
+| Idiomas soportados | en-US (ingles estadounidense) |
+| Licencia | other (sin licencia registrada; verificar upstream) |
 | Formato de pesos | ONNX |
+| Entrada de texto | fonemas gruut en alfabeto IPA |
+| Vocoder | hifigan-multi-vctk-small |
+| Tamano del repositorio | ~0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-GlowTTS es un modelo de sintesis de voz no autorregresivo que combina un encoder de texto con un decodificador basado en flujos normalizadores invertibles, junto con un modulo de alineamiento monotono que aprende la correspondencia entre fonemas y frames de audio sin necesidad de atencion autorregresiva. Este diseno permite sintesis paralela, lo que se traduce en latencia baja en inferencia comparado con modelos autoregresivos como Tacotron 2. El artefacto distribuido aqui es una exportacion ONNX de una voz concreta, no un modelo entrenado desde cero por el autor del repositorio.
+Glow-TTS es un modelo acustico basado en normalizing flows que modela directamente la distribucion del espectrograma mel condicionada al texto, sin necesidad de alineamientos externos ni de atencion autoregresiva. La arquitectura emplea un encoder de texto y un decoder de flujos invertibles, lo que permite una sintesis rapida y paralela. En este caso concreto, la entrada no es texto crudo sino fonemas generados por el fonemizador gruut en alfabeto IPA, y la salida es un espectrograma que el vocoder HiFi-GAN multi-VCTK small convierte en forma de onda de audio.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o horas de audio utilizadas, ni sobre si se aplicaron tecnicas de post-entrenamiento. La model card unicamente indica que los ficheros conservan las rutas del repositorio origen `Phoonnx/phoonnx-glowtts` y proporciona el identificador de voz `larynx/en-us-cmu_rms-glow_tts`. El sufijo `cmu_rms` sugiere un origen vinculado a un corpus CMU, pero el autor no lo confirma en la documentacion disponible.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino adicional. La model card indica que el modelo procede del release v1.0 de Larynx de Rhasspy (fichero en-us_cmu_rms-glow_tts.tar.gz) y que Phoonnx se limita a empaquetarlo en ONNX para su libreria. La voz concreta (cmu_rms) corresponde a un corpus de voz etiquetado como CMU RMS dentro del ecosistema Larynx.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en ingles estadounidense.
-- Inferencia mediante runtime ONNX, sin dependencia obligatoria de PyTorch.
-- Integracion con la libreria `phoonnx`, que expone la voz con el identificador `larynx/en-us-cmu_rms-glow_tts`.
-- Generacion de audio en una sola pasada (modelo no autorregresivo), adecuada para sintesis por lotes.
-- No se documenta soporte de control de prosodia, emociones, hablantes multiples ni clonacion de voz.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No se documenta soporte multilingue mas alla del ingles estadounidense.
+- Sintesis de voz a partir de texto en ingles estadounidense, mediante fonemizacion previa con gruut (IPA).
+- Generacion de espectrogramas mel que se convierten en audio con el vocoder HiFi-GAN incluido.
+- Integracion con la libreria phoonnx en Python y con el asistente de voz OVOS mediante el plugin ovos-tts-plugin-phoonnx.
+- Normalizacion y conversion de texto a traves de scriptconv.
+- No soporta tool calling, function calling ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No dispone de modo thinking, vision ni audio de entrada.
+- Capacidad multilingue: no; unicamente en-US.
+- No es un modelo conversacional: sintetiza frases de forma independiente.
 
 ## Casos de uso
 
-- Lectura de contenido web o articulos: el modelo puede convertir texto plano en audio en ingles para sistemas de accesibilidad o lectores de noticias, aprovechando la inferencia paralela de GlowTTS para procesar parrafos completos con latencia contenida.
-- Respuestas de voz en asistentes conversacionales: integrado en un pipeline de NLU mas TTS, permite generar la respuesta hablada de un asistente en ingles estadounidense; su formato ONNX facilita el despliegue en servidores sin GPU dedicada.
-- Generacion de avisos y notificaciones habladas: en sistemas de telefonia o IoT que requieran locuciones dinamicas en ingles, la voz puede sintetizar mensajes cortos con bajo coste computacional.
-- Doblaje de contenido formativo o e-learning: produccion de pistas de audio en ingles para cursos, dado que la sintesis por lotes permite procesar guiones largos de forma automatizada.
-- Pruebas de integracion en pipelines de TTS: util como voz de referencia para validar la libreria `phoonnx` y comparar latencias frente a otras voces del mismo repositorio agregado.
-- Prototipado de interfaces de voz: desarrolladores que necesiten una voz inglesa rapida de integrar en demos o pruebas de concepto sin entrenar un modelo propio.
+- Asistentes de voz locales: el modelo puede integrarse en OVOS como motor TTS para responder a comandos de voz en ingles, seleccionandolo en mycroft.conf mediante el plugin ovos-tts-plugin-phoonnx, con la ventaja de que el repositorio es ligero y el formato ONNX facilita el despliegue.
+- Lectura de notificaciones y alertas en sistemas embebidos: al ocupar aproximadamente 0,1 GB y ejecutarse sobre ONNX, es viable en dispositivos de bajos recursos que necesiten anunciar eventos por voz en ingles.
+- Accesibilidad para personas con discapacidad visual: sintesis de texto de pantalla o documentos en ingles estadounidense para lectores de pantalla que requieran un motor TTS local sin dependencia de la nube.
+- Prototipado rapido de interfaces de voz: investigadores que necesiten un TTS ligero para experimentar con pipelines de voz pueden cargarlo con phoonnx en pocas lineas de Python y obtener audio WAV de forma inmediata.
+- Generacion de audiolibros o contenido narrado en ingles: para frases y parrafos independientes, el modelo produce audio inteligible con una voz concreta (cmu_rms), aunque sin control expresivo avanzado.
+- Pruebas de integracion en pipelines de CI: al ser un modelo ONNX pequeno y determinista en su interfaz, puede usarse para validar sistemas de sintesis de voz en tests automatizados sin coste de GPU.
+- Educacion y demostraciones de TTS: util como ejemplo docente de arquitectura Glow-TTS y de integracion con fonemizadores gruut, dado su empaquetado sencillo y su tamano reducido.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +58,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el tamano del repositorio es de 0,1 GB, lo que sugiere un modelo pequeno que probablemente quepa en memoria de CPU.
-- GPU recomendadas: no documentadas por el autor. Por el tamano del artefacto, es plausible su ejecucion en CPU y en GPUs de gama consumer, pero no hay confirmacion oficial.
-- Compatibilidad con GPU consumer: no confirmada; el formato ONNX permite ejecucion en CPU mediante ONNX Runtime.
-- Opciones de despliegue: ONNX Runtime y la libreria `phoonnx`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
+- VRAM estimada para inferencia: no disponible con precision; por el tamano del repositorio (~0,1 GB) y el uso de ONNX, es previsible que quepa en CPU y en GPUs de gama baja, pero no se aportan cifras oficiales.
+- GPU recomendadas: no disponible; al ser un modelo ligero, no requiere GPU dedicada para funcionar, aunque no se documenta latencia ni throughput.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano, pero no confirmado en la informacion disponible.
+- Opciones de despliegue: libreria phoonnx (Python), plugin ovos-tts-plugin-phoonnx para OVOS, y ejecucion via ONNX Runtime. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Idiomas | Licencia | Formato |
+| Modelo | Arquitectura | Idioma | Formato | Licencia | Contexto / notas |
 |---|---|---|---|---|---|
-| GlowTTS-en-us-cmu_rms (este) | GlowTTS (flujos) | no disponible | en-us | other (sin especificar) | ONNX |
-| Piper (voces en_US) | VITS | no disponible | multiples | MIT (segun proyecto) | ONNX |
-| Coqui TTS (voces GlowTTS) | GlowTTS | no disponible | multiples | MPL-2.0 / otras segun voz | PyTorch, ONNX |
-| Kokoro | StyleTTS2-like | ~82M (segun publicaciones del proyecto) | multiples | Apache-2.0 | ONNX, PyTorch |
+| GlowTTS en-US CMU RMS (este modelo) | Glow-TTS + HiFi-GAN | en-US | ONNX | other (sin registrar) | ~0,1 GB, integrado en phoonnx/OVOS |
+| Piper (voces en-US) | VITS | en-US y otros | ONNX | MIT (segun proyecto) | Alternativa ligera muy extendida para TTS local |
+| Coqui TTS (voces VITS/Glow-TTS) | VITS / Glow-TTS | multiidioma | PyTorch / ONNX | MPL-2.0 (segun proyecto) | Ecosistema mas amplio, mayor peso |
+| Larynx (upstream) | Glow-TTS | varios | diversos | verificar upstream | Origen de este modelo; Rhasspy |
 
-La comparacion se limita a caracteristicas generales porque no hay datos de rendimiento publicados para este artefacto. Piper y Kokoro son alternativas orientadas al mismo nicho de TTS ligero en ONNX; Coqui TTS es el ecosistema de origen de muchas voces GlowTTS. No se dispone de comparaciones objetivas (MOS, latencia) para la voz `en-us-cmu_rms`.
+Los datos de licencia y formato de los modelos comparables se indican a modo orientativo y deben verificarse en sus repositorios oficiales; no se dispone de comparaciones de rendimiento (MOS, latencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es `other` y la model card no concreta los terminos; no se puede asumir uso comercial sin consultar la licencia del repositorio origen `Phoonnx/phoonnx-glowtts` y del proyecto Larynx/Coqui del que probablemente deriva la voz.
-- No hay informacion sobre sesgos acusticos, calidad percibida ni cobertura fonetica; la calidad de sintesis no esta validada en la documentacion.
-- Riesgo de pronunciacion incorrecta en palabras fuera del dominio de entrenamiento, nombres propios y siglas, comun en modelos TTS entrenados con corpus limitados.
-- Limitacion idiomatica: solo se declara ingles estadounidense; no se debe usar para otros idiomas sin verificacion previa.
-- Sin soporte documentado de SSML, control de prosodia ni seleccion de hablante.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No hay garantias de mantenimiento ni de actualizacion del artefacto.
-- Para produccion, conviene verificar la procedencia exacta de los pesos y los terminos de la licencia original antes de distribuirlo.
+- Sesgos conocidos: no documentados; al entrenarse con una voz concreta (cmu_rms), la salida queda limitada a esa identidad vocal y puede no representar diversidad de hablantes.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la sintesis puede producir pronunciaciones incorrectas ante entradas fuera del dominio o fonemizaciones erroneas de gruut.
+- Limitaciones de contexto e idioma: solo en-US; no soporta otros idiomas ni cambios de voz. La entrada debe pasar por el fonemizador gruut, por lo que texto crudo sin ese preprocesado no funcionara correctamente.
+- Restricciones de licencia: la licencia figura como "other" y la model card advierte de que no hay licencia registrada; es obligatorio revisar la licencia del release original de Larynx antes de uso comercial.
+- Caveats para produccion: el modelo depende de la version preliminar de phoonnx (pip install --pre phoonnx) y del extra scriptconv[gruut]; la estabilidad de la API no esta garantizada. El vocoder se descarga junto con la voz, lo que anade una dependencia externa.
+- Calidad de audio: no se documentan metricas MOS ni comparativas subjetivas, por lo que la calidad percibida no puede evaluarse a priori con los datos disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Phoonnx/glowtts-en-us-cmu_rms
-- Repositorio agregado de voces: https://huggingface.co/Phoonnx/phoonnx-glowtts
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-en-us-cmu_rms
+- Release original de Larynx (upstream): https://github.com/rhasspy/larynx/releases/download/v1.0/en-us_cmu_rms-glow_tts.tar.gz
 - Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3
+- Vocoder HiFi-GAN multi-VCTK small: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small

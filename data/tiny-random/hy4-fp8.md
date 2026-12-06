@@ -2,88 +2,104 @@
 
 ## Resumen
 
-`tiny-random/hy4-fp8` es un checkpoint de juguete generado aleatoriamente a partir de la arquitectura de `tencent/Hy4-FP8`, un modelo multimodal de tipo image-text-to-text. No es un modelo entrenado ni utilizable en produccion: su proposito es servir como fixture de pruebas para validar la implementacion de la arquitectura HYV4-VL y del esquema de cuantizacion block-FP8 (compressed-tensors) en stacks de inferencia como SGLang. El repositorio lo publica la organizacion `tiny-random`, habitual en checkpoints de depuracion, y segun la model card fue generado automaticamente por DeepSeek-V4.1-Flash.
+`tiny-random/hy4-fp8` es un checkpoint de juguete (tiny model) generado a partir de `tencent/Hy4-FP8`, un modelo vision-lenguaje de tipo Mixture-of-Experts (MoE) con cuantizacion FP8 por bloques. No es un modelo entrenado para producir respuestas utiles: sus pesos son inicializaciones aleatorias que reproducen la estructura del modelo original a escala reducida. Su proposito es servir como banco de pruebas para validar pipelines de carga, inferencia y despliegue (SGLang, transformers) sin necesidad de descargar los 786 GB del checkpoint completo.
 
-El checkpoint conserva la topologia del modelo original (backbone hibrido con capas densas y MoE, vision encoder, atencion MLA, capas draft DFly2 para decodificacion especulativa) pero con dimensiones reducidas: hidden width de 128 en lugar de 6.144, 10 capas de backbone en lugar de 78 y 32 expertos enrutados en lugar de 256. Los pesos son aleatorios, por lo que no existe capacidad linguistica ni de vision real.
+El modelo conserva la arquitectura del original: backbone de 10 capas (1 densa + 9 MoE), atencion MLA con LoRA de bajo rango, indexer de atencion dispersa, Hyper-Connections independientes y una torre de vision reducida. La cuantizacion tambien se replica: descriptores `compressed-tensors` block FP8 (E4M3 con escalas F32 en bloques 128x128), con matrices de tokens, ViT y atencion de la capa 0 en BF16.
 
-Su relevancia es puramente de ingenieria: permite verificar de forma barata (93,9 MB frente a los 786 GB del modelo original) que el pipeline de carga, el descriptor de cuantizacion FP8 E4M3 con bloques 128x128, el enrutado MoE top-8 con experto compartido y la integracion de placeholders `<image>`/`<video>` funcionan correctamente antes de escalar al checkpoint completo.
+Es relevante ahora porque permite a desarrolladores e investigadores probar la integracion de soporte Hy4-VL block-FP8 en SGLang (PR #51672) y en transformers con un repositorio de apenas 0,2 GB, verificando chat, imagen y video contra el endpoint compatible con OpenAI antes de escalar al modelo real de Tencent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HYV4-VL (transformer hibrido denso + MoE, atencion MLA, vision encoder, capas draft DFly2) |
-| Parametros totales | 55.419.110 |
-| Parametros activos | no disponible (MoE con 32 expertos enrutados, top-8, 1 compartido; no se publica el computo activo) |
-| Longitud de contexto | no disponible en el repo; el ejemplo de SGLang usa `--context-length 4096` |
-| Tipos de cuantizacion | block FP8 E4M3 con escalas F32 en bloques 128x128 (compressed-tensors); matrices de tokens, ViT y atencion de la capa 0 en BF16 |
+| Arquitectura | Hy4-VL (transformer MoE con atencion MLA, indexer disperso, Hyper-Connections y torre de vision) |
+| Parametros totales | 70.017.254 (segun safetensors) |
+| Parametros activos | no disponible (top-k 8 de 32 expertos enrutados + 1 compartido) |
+| Longitud de contexto | no disponible (el ejemplo de SGLang usa `--context-length 4096`) |
+| Tipos de cuantizacion | block FP8 E4M3 con escalas F32 en bloques 128x128; BF16 en matrices de tokens, ViT y atencion de capa 0 |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`, 93,9 MB) |
+| Formato de pesos | safetensors (`model.safetensors`, 108,9 MB), `compressed-tensors` |
+| Capas del backbone | 10 (1 densa + MoE) |
+| Ancho oculto | 128 |
+| Expertos enrutados / top-k / compartidos | 32 / 8 / 1 |
+| Tamano intermedio de experto | 256 |
+| Cabeceras Q; dimensiones no-RoPE / RoPE / V | 8; 32 / 64 / 32 |
+| Rango LoRA Q / KV | 64 / 512 |
+| Cabeceras / dimension / top-k del indexer | 32 / 128 / 2.048 |
+| Capas de vision / ancho / ancho de salida | 4 / 64 / 128 |
+| Filas de vocabulario / embeddings atados | 120.832 / false |
+| Capas draft DFly2 | 5 capas densas MLA con fusion y correccion oculta |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint replica la estructura de `tencent/Hy4-FP8`: un backbone de 10 capas (1 densa + 9 MoE) con hidden width 128 y MLP denso de 128, 32 expertos enrutados con top-k 8 y un experto compartido, tamano intermedio de experto 128. La atencion es de tipo MLA con 8 cabezas Q (dimensiones 32 no-RoPE / 64 RoPE / 32 V), rangos LoRA Q/KV de 64/512, gating elementwise, sinks aprendidos y clamp SwiGLU a 10. Incluye un indexador de atencion dispersa con 32 cabezas, dimension 128 y top-k 2.048, activo en las capas 0, 1 y luego cada 4 capas, ademas de 4 flujos de Hyper-Connections independientes con pre-ramas con compuerta.
+El modelo es un transformer MoE con atencion Multi-head Latent Attention (MLA) y un indexer de atencion dispersa que se ejecuta completo en las capas 0 y 1 y cada cuatro capas despues, con 32 cabeceras de dimension 128 y top-k de 2.048. Incorpora cuatro flujos de Hyper-Connections independientes con pre-ramas con compuerta, gating MLA elementwise, sinks aprendidos y clamp SwiGLU de 10. El layout MLP combina una capa densa con 9 capas MoE de 32 expertos enrutados (top-k 8) mas un experto compartido de tamano intermedio 256. Incluye ademas un modulo de decodificacion especulativa DFly2 con 5 capas densas MLA, fusion y correccion oculta.
 
-El modulo de vision tiene 4 capas, anchura 64 y salida de 128 (frente a 40/1.536/6.144 del original). Se anaden 5 capas draft densas MLA con fusion y correccion oculta para decodificacion especulativa DFly2. La cuantizacion es block-FP8 E4M3 con escalas F32 por bloques de 128x128; como el GEMM en SM90 exige `K % 128 == 0` en la dimension de reduccion, el hidden size se fija en 128. Los pesos son aleatorios: no ha habido entrenamiento, RLHF ni DPO, y no se documenta composicion de dataset.
+La cuantizacion replica el esquema del checkpoint original: block FP8 E4M3 con escalas F32 en bloques de 128x128, almacenando los expertos enrutados por experto (`experts.E.{gate,up,down}_proj.weight[_scale]`). Como el GEMM block-FP8 en SM90 exige `K % 128 == 0` en la dimension de reduccion, la variante tiny fija `hidden_size=128`. Las matrices de tokens BF16 no atadas dominan el tamano del repo (unos 62 MB con hidden 128).
+
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO: el autor indica explicitamente que los pesos son de inicializacion aleatoria y que el repo se genero con DeepSeek-V4.1-Flash para pruebas y depuracion.
 
 ## Capacidades
 
-- Ninguna capacidad funcional real: los pesos son aleatorios y no producen texto, codigo ni descripciones de imagen coherentes.
-- La interfaz expone el pipeline `image-text-to-text` con placeholders `<image>` y `<video>` en el prompt, pero sin semantica aprendida.
-- El descriptor de cuantizacion y la topologia MoE/MLA son validos para probar tooling de carga e inferencia.
-- Soporte declarado de parsers `--reasoning-parser auto` y `--tool-call-parser auto` en SGLang (heredado del modelo base, no verificado en este checkpoint).
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision y video: la arquitectura los contempla; el checkpoint no los implementa de forma util.
+- Generacion de texto conversacional multi-turno (estructura compatible con el pipeline `image-text-to-text`).
+- Entrada multimodal: texto, imagen y video mediante los marcadores `<image>` y `<video>` en el prompt.
+- Soporte de tool calling y function calling a nivel de servidor (`--tool-call-parser auto` en SGLang).
+- Soporte de razonamiento multi-paso a nivel de parser (`--reasoning-parser auto`), con etiquetas think.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: decodificacion especulativa DFly2, atencion MLA con sinks aprendidos, indexer disperso.
+- Advertencia: al ser pesos aleatorios, las salidas no son coherentes; las capacidades descritas son estructurales, no funcionales.
 
 ## Casos de uso
 
-- Pruebas de integracion de SGLang: validar que la PR #51672 carga correctamente pesos block-FP8 E4M3 con bloques 128x128 antes de desplegar el modelo de 786 GB.
-- CI de kernels CUDA: ejecutar smoke tests de GEMM FP8 en SM90 (H20, H100) comprobando la restriccion `K % 128 == 0` con un artefacto de 94 MB.
-- Validacion de tokenizer y plantillas de chat: comprobar el manejo de los 120.832 tokens de vocabulario y los placeholders multimodales sin coste de descarga.
-- Desarrollo de parsers de tool calling y reasoning: verificar el enrutado de `--reasoning-parser` y `--tool-call-parser` en el endpoint compatible con OpenAI.
-- Test de pipelines de cuantizacion: comprobar que compressed-tensors reconstruye correctamente las escalas F32 y las exclusiones BF16 (matrices de tokens, ViT, atencion de capa 0).
-- Benchmark de latencia de infraestructura: medir overhead de carga, arranque del servidor y throughput del scheduler MoE con un modelo minimo que ejercita todas las rutas de codigo.
-- Validacion de decodificacion especulativa: probar la estructura de las 5 capas draft DFly2 y su logica de fusion sin necesidad del checkpoint completo.
+- Validacion de soporte block-FP8 en SGLang: levantar el servidor con `sglang serve --model-path tiny-random/hy4-fp8 --tp 2` para comprobar que el PR #51672 carga correctamente descriptores `compressed-tensors` sin descargar el modelo completo.
+- Pruebas de integracion en transformers: cargar el checkpoint en CI para verificar que la clase `hy_v4_vl` se instancia, tokeniza y ejecuta un forward pass con entradas de texto e imagen.
+- Desarrollo de parsers de razonamiento y tool calling: usar el endpoint compatible con OpenAI para probar `--reasoning-parser auto` y `--tool-call-parser auto` con respuestas de estructura realista.
+- Benchmarking de infraestructura: medir latencia de arranque, uso de VRAM y throughput del pipeline de cuantizacion en GPUs SM90 (H20, H100) antes de migrar al checkpoint de 786 GB.
+- Pruebas de pipeline multimodal: enviar peticiones con `<image>` y `<video>` para validar el preprocesado de la torre de vision reducida (4 capas, ancho 64) y el flujo image-text-to-text.
+- Verificacion de despliegue en CUDA 13: comprobar la combinacion torch 2.14.1+cu130, flashinfer 0.7.4 y `SGLANG_SKIP_SGL_KERNEL_VERSION_CHECK=1` en entornos con driver 535 y `cuda-compat-13`.
+- Reproducibilidad de repos de prueba: servir como plantilla para generar otros checkpoints tiny con el script `.meta/create_model.py` y comparar estructuras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K, MMMU) carece de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios, cualquier metrica de calidad (MMLU, HumanEval, GSM8K) seria irrelevante.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en BF16/FP8 para el checkpoint completo (93,9 MB de pesos mas activaciones y cache KV con contexto 4.096).
-- GPU recomendadas: cualquier GPU con soporte CUDA 13 y SM90 para reproducir el path FP8 nativo (H20, H100). En GPUs anteriores el kernel block-FP8 puede no estar disponible.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 2 GB de VRAM; el cuello de botella es la toolchain (torch 2.14.1+cu130, flashinfer 0.7.4, `sgl-fa3`, `sgl-flash-mla`), no la memoria.
-- Despliegue: SGLang desde la PR #51672 (no hay wheel publicada), con `SGLANG_SKIP_SGL_KERNEL_VERSION_CHECK=1`. En H20 con driver 535 hay que anteponer `cuda-compat-13` en `LD_LIBRARY_PATH` y `LIBRARY_PATH`. Transformers puede cargar los pesos, pero no se garantiza la ejecucion de los kernels FP8.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada: inferior a 1 GB para inferencia en BF16/FP8, dado que el repo pesa 0,2 GB y el tensor principal 108,9 MB.
+- GPU recomendadas: H20 o H100 (SM90) para validar el camino block-FP8; el ejemplo verificado usa `--tp 2` en H20 con driver 535.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 1-2 GB de VRAM, aunque el soporte block-FP8 de SGLang esta orientado a SM90.
+- Opciones de despliegue: SGLang (PR #51672, no incluido en wheel publicado), transformers con `compressed-tensors`. No hay confirmacion de soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Stack requerido para SGLang: CUDA 13, torch 2.14.1+cu130, flashinfer 0.7.4, `sgl-fa3`, `sgl-flash-mla` y variable `SGLANG_SKIP_SGL_KERNEL_VERSION_CHECK=1`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Proposito |
+| Modelo | Parametros | Contexto | Licencia | Formato | Proposito |
 |---|---|---|---|---|---|
-| tiny-random/hy4-fp8 | 55,4 M | no disponible | texto, imagen, video | no disponible | Fixture de pruebas |
-| tencent/Hy4-FP8 | 11,58 B BF16 + 762,82 B F8_E4M3 (segun model card) | no disponible | texto, imagen, video | no disponible | Modelo real |
-| Otros `tiny-random/*` de Hugging Face | variable (tipicamente <1 B) | no disponible | segun base | habitualmente no disponible | Fixtures de pruebas |
+| tiny-random/hy4-fp8 | 70 M | no disponible | no disponible | safetensors FP8 | Pruebas de estructura Hy4-VL |
+| tencent/Hy4-FP8 | ~774 B (11,58 B BF16 + 762,82 B F8) | no disponible | no disponible | safetensors FP8 (786 GB) | Modelo real vision-lenguaje |
+| Otros tiny models de prueba | variable | variable | variable | safetensors | Validacion de pipelines |
 
-La comparativa con alternativas de la misma categoria (modelos multimodales de ~55 M) no esta disponible: no se han identificado en la informacion proporcionada.
+No se dispone de datos de rendimiento para establecer una comparativa funcional con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Pesos inicializados aleatoriamente: el modelo no genera salida coherente y no debe usarse en produccion ni en evaluaciones de calidad.
-- No es un modelo destilado ni una version reducida entrenada del original: solo comparte topologia y descriptor de cuantizacion.
-- La licencia no esta declarada, lo que impide determinar si el uso comercial es posible; ademas, al derivar de `tencent/Hy4-FP8`, podrian aplicar restricciones del modelo base no reflejadas en este repo.
-- El ejemplo de SGLang esta marcado como "unverified" por el propio autor; el soporte depende de una PR no fusionada en una wheel estable.
-- La restriccion `K % 128 == 0` del block-FP8 en SM90 obliga a `hidden_size=128`, por lo que este checkpoint no puede reutilizar la anchura del hermano BF16 ni validar configuraciones de dimensiones intermedias.
-- No hay informacion sobre sesgos, idiomas o riesgo de alucinacion porque no hay comportamiento aprendido que evaluar.
-- El checkpoint fue generado automaticamente por DeepSeek-V4.1-Flash; posibles errores en el script de creacion no estan auditados.
+- Pesos de inicializacion aleatoria: el modelo no genera texto, codigo ni respuestas coherentes; no debe usarse en produccion ni para evaluacion de calidad.
+- Sesgos conocidos: no aplicables por ausencia de entrenamiento; el modelo original de Tencent puede tener sesgos no documentados en esta informacion.
+- Riesgo de alucinacion: total, al no haber aprendizaje; cualquier salida es ruido estadistico.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribucion.
+- Idiomas no disponibles: no hay garantia de soporte linguistico.
+- Contexto no documentado: el ejemplo de SGLang fija 4.096 tokens, pero no se especifica el maximo real de la arquitectura.
+- Dependencia de un PR no publicado de SGLang: el soporte block-FP8 requiere instalar desde un commit concreto, no desde un wheel estable.
+- Requiere CUDA 13 y driver con compatibilidad: en H20 con driver 535 es necesario anteponer `libcuda.so.1` de `cuda-compat-13` a `LD_LIBRARY_PATH` y `LIBRARY_PATH`.
+- El checkpoint no reutiliza el ancho del hermano BF16 por la restriccion `K % 128 == 0` del GEMM block-FP8 en SM90.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tiny-random/hy4-fp8
+- Hugging Face: https://huggingface.co/tiny-random/hy4-fp8
 - Modelo base: https://huggingface.co/tencent/Hy4-FP8
-- Script de creacion: `.meta/create_model.py` (dentro del repo)
-- Log de estructura: `.meta/model.log` (dentro del repo)
-- Entorno de generacion: `.meta/env.json` (dentro del repo)
+- Script de creacion: `.meta/create_model.py` (incluido en el repo)
+- Log de estructura: `.meta/model.log` (incluido en el repo)
+- Entorno: `.meta/env.json` (incluido en el repo)
 - PR de SGLang con soporte Hy4-VL block-FP8: https://github.com/sgl-project/sglang/pull/51672
-- Commit de SGLang referenciado: https://github.com/sgl-project/sglang/commit/a0804a2f99719f5666ed2018e5d00a75645de6a8
+- Commit de SGLang verificado: https://github.com/sgl-project/sglang/commit/a0804a2f99719f5666ed2018e5d00a75645de6a8

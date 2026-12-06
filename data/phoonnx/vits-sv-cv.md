@@ -2,91 +2,87 @@
 
 ## Resumen
 
-vits-sv-cv es un modelo de síntesis de voz (text-to-speech) en sueco basado en la arquitectura VITS desarrollada por Coqui. El modelo original procede del repositorio oficial de Coqui TTS (versión 0.8.0) y ha sido empaquetado por Phoonnx en formato ONNX para su uso con su librería de TTS basada en ONNX. Está entrenado sobre el corpus Common Voice en sueco, según se desprende del identificador `sv-cv-vits` y de la tabla de licencias de la model card.
+Phoonnx/vits-sv-cv es un modelo de síntesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Coqui y empaquetado por Phoonnx para su uso con la librería ONNX phoonnx. El modelo está entrenado específicamente para sueco (`sv`) y utiliza como entrada los caracteres del texto (graphemes), sin necesidad de un front-end fonémico complejo. Su propósito es convertir texto en sueco en audio inteligible mediante un sintetizador neuronal de extremo a extremo.
 
-El modelo resuelve la conversión de texto a audio en sueco con un pipeline de extremo a extremo, tomando caracteres como entrada y generando forma de onda directamente. Su relevancia radica en que ofrece una alternativa ligera (repositorio de 0,1 GB) y con licencia permisiva BSD-3-Clause para integrar TTS en sueco dentro de aplicaciones Python y asistentes de voz basados en OVOS.
+El modelo se distribuye como un artefacto ONNX de aproximadamente 0,1 GB, lo que lo hace adecuado para despliegues ligeros en entornos con recursos limitados, como asistentes de voz embebidos o sistemas OVOS. La relevancia actual radica en su integración con el ecosistema phoonnx y OVOS, que permite su uso como plugin TTS en asistentes de voz de código abierto sin necesidad de infraestructura de GPU dedicada.
 
-Se distribuye principalmente como pesos ONNX para la librería phoonnx, con un front-end de texto que delega la normalización y la fonemización en la librería scriptconv. Es un modelo orientado a inferencia en producción y a integración en asistentes de voz, no a investigación sobre arquitecturas de TTS.
+Al tratarse de un modelo VITS clásico, no dispone de las capacidades de razonamiento o contexto de los modelos de lenguaje, sino que es un componente especializado en síntesis de voz para un único idioma. No se dispone de información sobre el número de parámetros ni la longitud de contexto en la documentación proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | VITS (Coqui TTS) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada por caracteres; sin ventana de contexto definida) |
-| Tipos de cuantizacion | no disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (se distribuye como ONNX) |
 | Idiomas soportados | sueco (`sv`) |
 | Licencia | BSD-3-Clause |
 | Formato de pesos | ONNX |
-| Entrada de texto | caracteres del texto |
-| Front-end de texto | `GraphemePhonemizer` de scriptconv |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | phoonnx |
-| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador generativo basado en flujos normalizadores y un discriminador adversarial entrenado con pérdidas GAN, junto con alineamiento monotónico aprendido. El modelo genera la forma de onda directamente a partir del texto, sin un vocoder externo separado.
+VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) es una arquitectura de síntesis de voz de extremo a extremo que combina un encoder de texto, un prior variacional, un decoder basado en normalizing flows y un discriminador adversarial entrenado con pérdidas de reconstrucción y adversariales. El modelo original fue entrenado por Coqui y publicado en la release v0.8.0 de su repositorio TTS, y posteriormente empaquetado por Phoonnx para su ejecución en ONNX.
 
-El modelo original fue entrenado por Coqui y publicado en su release de modelos v0.8.0. Según el identificador y la tabla de licencias de la model card, el corpus de entrenamiento es Common Voice en sueco. No se dispone de información sobre el número de tokens, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO. El empaquetado de Phoonnx convierte los pesos a ONNX y añade un front-end de texto basado en scriptconv que normaliza la entrada y la convierte en caracteres para el modelo.
+El modelo utiliza como entrada los caracteres del texto (graphemes) mediante el `GraphemePhonemizer` de la librería scriptconv, que normaliza el texto y lo convierte en la secuencia de entrada del modelo. El dataset de entrenamiento es Common Voice en sueco, según se indica en las notas de licencia del modelo. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que VITS no emplea estos métodos.
 
 ## Capacidades
 
-- Síntesis de voz en sueco a partir de texto, generando audio WAV mediante `voice.synthesize_wav`.
-- Entrada basada en caracteres (no en fonemas IPA en el modelo empaquetado), con normalización previa mediante `GraphemePhonemizer` de scriptconv.
-- Integración con la librería phoonnx en Python mediante `TTSModelManager`.
-- Integración con OVOS a través del plugin `ovos-tts-plugin-phoonnx`, configurable en `mycroft.conf`.
-- Ejecución de inferencia sobre pesos ONNX, lo que facilita el despliegue sin dependencia del framework original de Coqui.
-- No se documentan capacidades de clonación de voz, control de emoción, tool calling, agentes ni multimodalidad.
+- Síntesis de voz a partir de texto en sueco, con salida en formato WAV.
+- Entrada basada en grafemas (caracteres), sin necesidad de transcripción fonémica manual.
+- Integración como plugin TTS en OVOS mediante `ovos-tts-plugin-phoonnx`.
+- Ejecución en ONNX, lo que permite inferencia en CPU sin GPU dedicada.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad monolingüe: únicamente sueco.
+- No dispone de modo thinking, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Asistentes de voz en sueco con OVOS: el plugin `ovos-tts-plugin-phoonnx` permite seleccionar la voz `coqui/sv-cv-vits` en `mycroft.conf` y sintetizar respuestas del asistente en tiempo de ejecución.
-- Lectura de notificaciones y alertas en aplicaciones de escritorio o domótica: el modelo puede generar audio corto a partir de cadenas de texto en sueco con una integración Python mínima.
-- Accesibilidad para contenido en sueco: conversión de artículos, correos o mensajes a audio para usuarios con discapacidad visual, usando el pipeline de phoonnx sobre texto normalizado por scriptconv.
-- Prototipado de interfaces conversacionales en sueco: al ser un repositorio de 0,1 GB con pesos ONNX, permite iterar rápidamente en entornos de desarrollo sin grandes requisitos de almacenamiento.
-- Generación de avisos pregrabados en aplicaciones de transporte o comercio: síntesis batch de mensajes en sueco para su reproducción posterior.
-- Integración en pipelines de CI/CD para pruebas de regresión de audio: al ejecutarse sobre ONNX y con una API Python estable, se puede automatizar la generación de muestras de referencia y comparar salidas entre versiones.
+- Asistentes de voz en sueco: el modelo puede integrarse en OVOS como plugin TTS para generar respuestas habladas en sueco en asistentes domésticos de código abierto, gracias a su formato ONNX ligero y su licencia permisiva.
+- Lectura de notificaciones y alertas: en sistemas embebidos o domésticos, el modelo puede sintetizar mensajes cortos en sueco con bajo consumo de recursos, al ocupar solo 0,1 GB.
+- Accesibilidad para personas con discapacidad visual: permite convertir texto en sueco en audio para lectores de pantalla o aplicaciones de accesibilidad que requieran un TTS local sin dependencia de la nube.
+- Prototipado de interfaces de voz: desarrolladores que necesiten validar un flujo de voz en sueco pueden usar el modelo con `pip install --pre phoonnx` y el `TTSModelManager` sin entrenar un modelo propio.
+- Sistemas de información pública: kioscos o terminales que necesiten anunciar información en sueco de forma automatizada, con inferencia en CPU y sin coste por llamada a API.
+- Integración en pipelines de CI/CD para pruebas de audio: el modelo puede generar audios de referencia en pruebas automatizadas de sistemas de voz, al ser determinista y ligero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,1 GB, lo que sugiere un modelo ligero apto para CPU.
-- GPU recomendadas: no disponible; al ejecutarse sobre ONNX, puede correr en CPU y en GPU compatibles con ONNX Runtime.
-- Compatibilidad con GPU de consumo: previsiblemente sí dada la ausencia de requisitos documentados y el tamano reducido, aunque no se especifican modelos concretos.
-- Opciones de despliegue: librería phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS y ejecución de pesos ONNX mediante ONNX Runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica, el modelo se ejecuta en ONNX y puede correr en CPU; el tamaño del repo es de 0,1 GB.
+- GPU recomendadas: no disponibles; al ser un modelo ONNX ligero, no requiere GPU dedicada.
+- Cabe en cualquier GPU consumer y en CPU convencional, dado su tamaño reducido (0,1 GB).
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecución ONNX en CPU.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Contexto | Rendimiento |
+| Modelo | Arquitectura | Idioma | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Phoonnx/vits-sv-cv | VITS (Coqui) | Sueco | BSD-3-Clause | ONNX | no disponible | no disponible |
-| Coqui TTS `tts_models--sv--cv--vits` | VITS (Coqui) | Sueco | BSD-3-Clause | Checkpoint Coqui | no disponible | no disponible |
-| Otros modelos VITS empaquetados por Phoonnx (colección VITS) | VITS (Coqui) | Varios | BSD-3-Clause (segun model card) | ONNX | no disponible | no disponible |
+| Phoonnx/vits-sv-cv | VITS | sueco | no disponible | BSD-3-Clause | ONNX | Hugging Face |
+| Coqui TTS vits-sv-cv (upstream) | VITS | sueco | no disponible | BSD-3-Clause | PyTorch | GitHub Coqui |
+| Otros VITS de la colección Phoonnx | VITS | varios | no disponible | BSD-3-Clause | ONNX | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que la comparación se limita a arquitectura, idioma, licencia y formato.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta sueco (`sv`); no se documenta soporte multilingüe.
-- No se documentan sesgos específicos, pero al entrenarse sobre Common Voice puede heredar sesgos de acento, género y registro del corpus.
-- Riesgo de alucinación o artefactos de audio en entradas fuera de dominio, texto con caracteres especiales o frases muy largas; no se documentan métricas de robustez.
-- La licencia BSD-3-Clause permite uso comercial, pero se recomienda verificar la procedencia del corpus Common Voice y sus condiciones de uso asociadas.
-- El front-end de texto depende de scriptconv y de su `GraphemePhonemizer`; cambios en esa librería pueden alterar la calidad de la síntesis.
-- No se documentan parámetros de control de prosodia, velocidad ni emoción.
-- El modelo se distribuye como pesos ONNX para phoonnx; no se garantiza compatibilidad directa con el pipeline original de Coqui TTS sin conversión.
-- No se dispone de información sobre latencia, throughput ni requisitos mínimos de hardware en producción.
+- Modelo monolingüe: solo sintetiza sueco; no soporta otros idiomas.
+- Entrada basada en grafemas: puede tener dificultades con palabras extranjeras, siglas o números no normalizados, ya que no emplea un front-end fonémico complejo.
+- Riesgo de alucinación acústica: como todo TTS neuronal, puede generar pronunciaciones incorrectas o artefactos en textos fuera del dominio de entrenamiento (Common Voice).
+- Licencia BSD-3-Clause: permite uso comercial, pero requiere mantener el aviso de copyright y la cláusula de exención de responsabilidad; no se especifican restricciones adicionales.
+- Dependencia de la librería phoonnx y scriptconv: el uso requiere instalar `pip install --pre phoonnx`, lo que puede limitar la portabilidad a otros entornos.
+- No apto para tareas de razonamiento, código o matemáticas: es exclusivamente un modelo de síntesis de voz.
+- No se dispone de información sobre sesgos de género, acento o calidad en voces específicas.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Phoonnx/vits-sv-cv)
-- [Repositorio original de Coqui TTS (release v0.8.0)](https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--sv--cv--vits.zip)
-- [Colección VITS de Phoonnx en Hugging Face](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
-- [Librería phoonnx](https://github.com/TigreGotico/phoonnx)
-- [Librería scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Hugging Face: Phoonnx/vits-sv-cv](https://huggingface.co/Phoonnx/vits-sv-cv)
+- [Repositorio phoonnx](https://github.com/TigreGotico/phoonnx)
+- [Repositorio scriptconv](https://github.com/TigreGotico/scriptconv)
+- [Colección VITS de Phoonnx](https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65)
+- [Modelo upstream Coqui TTS v0.8.0](https://github.com/coqui-ai/TTS/releases/download/v0.8.0_models/tts_models--sv--cv--vits.zip)

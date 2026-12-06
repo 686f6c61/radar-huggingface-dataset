@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "marzieh-maleki/hypogen-Qwen2.5-1.5B-p · Hugging Face",
-      "url": "https://huggingface.co/marzieh-maleki/hypogen-Qwen2.5-1.5B-p",
-      "snippet": "marzieh-maleki / hypogen-Qwen2.5-1.5B-p Like 0 Text Generation Transformers Safetensors qwen2 conversational text-generation-inference arxiv:1910.09700 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "marzieh-maleki/hypogen-gpt2-p · Hugging Face",
-      "url": "https://huggingface.co/marzieh-maleki/hypogen-gpt2-p",
-      "snippet": "marzieh-maleki / hypogen-gpt2-p like 0 Text Generation Transformers Safetensors gpt2 text-generation-inference arxiv:1910.09700 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "Qwen2.5 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/pdf/2412.15115v2",
-      "snippet": "For smaller models, we observe that the Qwen2.5-0.5B model achieves performance that is on par with or even surpasses the Qwen2-1.5B model. This indicates that the Qwen2.5 series has optimized parameter usage, enabling mid-sized models to achieve similar performance levels to larger models from the previous generation."
-    },
-    {
-      "title": "[2412.15115] Qwen2.5 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/abs/2412.15115",
-      "snippet": "In this report, we introduce Qwen2.5, a comprehensive series of large language models (LLMs) designed to meet diverse needs. Compared to previous iterations, Qwen 2.5 has been significantly improved during both the pre-training and post-training stages. In terms of pre-training, we have scaled the high-quality pre-training datasets from the previous 7 trillion tokens to 18 trillion tokens ..."
-    },
-    {
-      "title": "GitHub - mx4ai/qwen2.5: Qwen2.5 is the large language model series ...",
-      "url": "https://github.com/mx4ai/qwen2.5",
-      "snippet": "Today, we are excited to introduce the latest addition to the Qwen family: Qwen2.5. Dense, easy-to-use, decoder-only language models, available in 0.5B, 1.5B, 3B, 7B, 14B, 32B, and 72B sizes, and base and instruct variants. Pretrained on our latest large-scale dataset, encompassing up to 18T tokens."
-    }
-  ]
+  "sources": []
 }

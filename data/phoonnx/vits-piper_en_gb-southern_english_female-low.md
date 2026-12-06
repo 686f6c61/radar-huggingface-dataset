@@ -2,90 +2,97 @@
 
 ## Resumen
 
-vits-piper_en_GB-southern_english_female-low es un modelo de síntesis de voz (text-to-speech) en formato ONNX, derivado del modelo Piper `en_GB-southern_english_female-low` y empaquetado para su uso con la librería phoonnx. Lo publica el usuario Phoonnx como un subconjunto extraído del repositorio agregador `Phoonnx/phoonnx-vits`, que reúne múltiples voces Piper convertidas a ONNX. La arquitectura subyacente es VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo condicional que produce formas de onda directamente a partir de fonemas, sin necesidad de un vocoder separado.
+Este repositorio contiene un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, empaquetado por Phoonnx para su uso con la libreria ONNX del mismo nombre. El modelo original procede de Rhasspy, concretamente de la coleccion piper-voices, y corresponde a una voz femenina de ingles britanico meridional (en_GB-southern_english_female) en su variante de calidad baja. Phoonnx se limita a redistribuir los pesos en formato ONNX y a proporcionar la integracion con su propia libreria de inferencia.
 
-El modelo está orientado a la síntesis de voz en inglés británico con acento del sur de Inglaterra y timbre femenino, en su variante de calidad "low", lo que implica un tamaño reducido y una latencia baja a costa de una calidad de audio inferior a las variantes medium o high de Piper. El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que se trata de un modelo ligero pensado para inferencia en CPU o en dispositivos con recursos limitados.
+El modelo resuelve el problema de la sintesis de voz local y ligera: al ser una variante "low", esta pensada para ejecutarse en hardware modesto (CPU, Raspberry Pi, dispositivos embebidos) con baja latencia, a costa de una calidad de audio inferior a las variantes medium o high de Piper. Es relevante en el ecosistema OVOS (Open Voice OS) y en asistentes de voz autoalojados, donde el coste computacional y el tamano del modelo (0,1 GB de repositorio) son factores criticos.
 
-Su relevancia radica en que permite integrar TTS de forma local y sin dependencias de servicios en la nube dentro de aplicaciones que usen phoonnx, con licencia MIT declarada. No obstante, la información publicada es mínima: la model card se limita a indicar el origen del modelo y su identificador de voz, sin especificar parámetros, contexto, composición del dataset ni métricas de evaluación.
+La entrada de texto se realiza mediante fonemas espeak (alfabeto IPA), no texto plano directo: la libreria phoonnx delega la normalizacion y fonemizacion en scriptconv, que a su vez invoca espeak-ng. Esto condiciona tanto el despliegue como la calidad de pronunciacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech end-to-end) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
-| Tipos de cuantización | no disponible (pesos en ONNX; no se documentan variantes) |
-| Idiomas soportados | inglés británico (en_GB), acento del sur de Inglaterra |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end TTS) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; variante "low" del modelo Piper original) |
+| Idiomas soportados | en-GB (ingles britanico) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Tamaño del repositorio | ~0,1 GB |
-| Pipeline | text-to-speech |
-| Librería | phoonnx |
-| Identificador de voz | `piper/en_GB-southern_english_female-low` |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Frecuencia de muestreo de salida | no disponible |
+| Tamano del repositorio | 0,1 GB |
+| Libreria de inferencia | phoonnx |
+| Autor original | Rhasspy (piper-voices) |
+| Empaquetador | Phoonnx |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de síntesis de voz end-to-end que combina un codificador de texto (típicamente basado en fonemas), un prior variacional condicionado por alineamiento monotónico, un decodificador generativo y un discriminador adversarial entrenado con pérdidas de reconstrucción y de confrontación. El resultado es un modelo que genera audio directamente desde la secuencia de fonemas, sin vocoder externo, y que en la práctica de Piper emplea el front-end fonético de eSpeak NG para convertir el texto en fonemas.
+VITS es una arquitectura end-to-end de sintesis de voz que combina un encoder de texto, un prior variacional, un decoder generativo basado en flujos normalizadores y un discriminador adversarial entrenado con perdidas de reconstruccion y de adversario. El modelo aprende a mapear secuencias de fonemas a formas de onda directamente, sin vocoder externo, lo que simplifica el despliegue. En esta variante "low", el modelo tiene un numero reducido de canales y capas respecto a las variantes medium y high de Piper, lo que explica su menor huella y su velocidad en CPU.
 
-En cuanto al entrenamiento, la información proporcionada no detalla el número de tokens, la composición del dataset, la duración del audio de entrenamiento ni si se aplicaron etapas de ajuste como RLHF o DPO (poco habituales en TTS). La model card únicamente indica que el modelo procede de la carpeta `piper__en_GB-southern_english_female-low` del repositorio `Phoonnx/phoonnx-vits` y que conserva las rutas de archivo originales. No se documentan innovaciones técnicas adicionales más allá de la propia arquitectura VITS y de la conversión a ONNX para su uso con phoonnx.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card no los detalla. El modelo original fue entrenado por Rhasspy como parte del proyecto Piper, que utiliza datos de voz de dominio publico y sintesis fonetica via espeak-ng. La innovacion practica de este empaquetado es la conversion a ONNX y la integracion con phoonnx y scriptconv, que gestionan la fonemizacion y la normalizacion de texto.
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en inglés británico con timbre femenino y acento del sur de Inglaterra.
-- Generación de audio end-to-end sin vocoder separado, gracias a la arquitectura VITS.
-- Conversión de texto a fonemas mediante el front-end de eSpeak NG (implícito en la cadena Piper).
-- Ejecución local en formato ONNX, compatible con la librería phoonnx.
-- Variante de calidad "low": menor coste computacional y menor huella de memoria.
-- No se documentan capacidades de clonación de voz, control de emociones, tool calling, agentes ni procesamiento multimodal.
-- Capacidad multilingüe: no disponible; el modelo está limitado al inglés británico.
+- Sintesis de voz a partir de texto en ingles britanico, con salida en fichero WAV.
+- Fonemizacion mediante espeak-ng (o el port espyak incluido en el extra `phoonnx[espeak]`).
+- Ejecucion local en CPU sin GPU, gracias al formato ONNX y al tamano reducido.
+- Integracion con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Uso en navegador a traves de phoonnx.js (demo en tigregotico.pt/demo).
+- No soporta tool calling, agentes, vision ni audio de entrada; es exclusivamente TTS.
+- No dispone de modo "thinking" ni razonamiento; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Lectura por voz de interfaces y aplicaciones de escritorio: el modelo puede integrarse mediante phoonnx para leer notificaciones, menús o texto de ayuda en tiempo real, aprovechando su bajo coste computacional y su formato ONNX ligero.
-- Asistentes de voz locales sin conexión: al ejecutarse en local y con licencia MIT, es adecuado para dispositivos embebidos o entornos con requisitos de privacidad donde no se desea enviar texto a servicios en la nube.
-- Accesibilidad para personas con discapacidad visual: puede emplearse como motor de lectura de pantalla para contenido en inglés británico, con una latencia baja gracias a la variante "low".
-- Generación de audiolibros o pódcasts de bajo coste: para borradores y previsualizaciones donde prima la velocidad sobre la fidelidad máxima del audio.
-- Pruebas automatizadas de sistemas de diálogo: sirve para generar respuestas habladas sintéticas en pipelines de evaluación de asistentes conversacionales en inglés británico.
-- Prototipado rápido de aplicaciones de voz: al ser un modelo pequeño (~0,1 GB) y con licencia permisiva, permite iterar en fases de desarrollo sin depender de APIs externas.
-- Sistemas de anuncios o avisos automatizados: lectura de mensajes en entornos controlados (transporte, comercio, domótica) donde se requiere una voz británica femenina concreta.
+- Asistentes de voz autoalojados en OVOS: el modelo se selecciona en `mycroft.conf` con el plugin `ovos-tts-plugin-phoonnx` y proporciona respuestas habladas en ingles britanico con baja latencia en CPU.
+- Lectura de notificaciones y alertas en dispositivos embebidos (Raspberry Pi, placas ARM): el tamano de 0,1 GB y la inferencia ONNX permiten ejecutarlo sin GPU y con consumo de memoria reducido.
+- Accesibilidad: conversion de texto a voz para personas con discapacidad visual en aplicaciones de escritorio o moviles, usando phoonnx como backend Python.
+- Sistemas de megafonia o anuncios automatizados en entornos controlados: la voz femenina en-GB es adecuada para mensajes pregrabados o generados dinamicamente en ingles britanico.
+- Pruebas y desarrollo de pipelines TTS: sirve como voz de referencia ligera para validar integraciones con phoonnx y scriptconv antes de pasar a variantes de mayor calidad.
+- Sintesis en el navegador: mediante phoonnx.js se puede generar audio en cliente sin enviar texto a servidores externos, util para demos y prototipos de privacidad.
+- Educacion y aprendizaje de idiomas: generacion de pronunciacion en ingles britanico meridional para ejercicios de escucha, siempre que se valide la calidad fonetica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad (MOS, WER, RTF) ni comparaciones numericas con otras voces.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (~0,1 GB) se trata de un modelo que cabe holgadamente en memoria de CPU y en GPUs de gama baja.
-- GPU recomendadas: no se especifican; por su tamaño, cualquier GPU consumer moderna (por ejemplo, series RTX 30/40) puede ejecutarlo, aunque probablemente esté diseñado para inferencia en CPU.
-- ¿Cabe en GPU consumer? Sí, con gran margen, dado el reducido tamaño del modelo.
-- Opciones de despliegue: phoonnx (librería indicada en la model card), con pesos en formato ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a TTS).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica en CPU; en GPU el modelo es muy pequeno (repositorio de 0,1 GB), por lo que cabe en cualquier GPU consumer con varios GB de VRAM.
+- GPU recomendadas: no es necesario GPU; funciona en CPU. Cualquier GPU moderna (RTX 3060 o superior) puede acelerar la inferencia, pero no es requisito.
+- Cabe en consumer GPU: si, en cualquier GPU con al menos 1-2 GB de VRAM; tambien en Raspberry Pi y dispositivos ARM.
+- Opciones de despliegue: phoonnx (Python), OVOS con `ovos-tts-plugin-phoonnx`, phoonnx.js en navegador. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la variante "low" esta disenada para baja latencia en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Calidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| vits-piper_en_GB-southern_english_female-low (este modelo) | VITS | en_GB (sur de Inglaterra) | low | MIT | ONNX |
-| Otras voces Piper en_GB (p. ej. variantes medium/high del mismo catálogo Piper) | VITS | en_GB | medium / high | según la voz original | ONNX / otros |
-| Repositorio agregador Phoonnx/phoonnx-vits | VITS (múltiples voces) | múltiples | variable | según subcarpeta | ONNX |
+| Modelo | Arquitectura | Idiomas | Calidad | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (piper en_GB southern_english_female low) | VITS | en-GB | baja (variante low) | MIT | ONNX | Hugging Face, phoonnx, OVOS |
+| piper-voices en_GB southern_english_female medium | VITS | en-GB | media | MIT | ONNX | Hugging Face (rhasspy/piper-voices) |
+| piper-voices en_GB southern_english_female high | VITS | en-GB | alta | MIT | ONNX | Hugging Face (rhasspy/piper-voices) |
+| Otras voces Piper en_GB (p. ej. alba, northern_english_male) | VITS | en-GB | variable | MIT | ONNX | Hugging Face (rhasspy/piper-voices) |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de las alternativas en la información proporcionada, por lo que la comparación se limita a idioma, calidad declarada, licencia y formato.
+La comparativa se limita a la familia Piper, ya que no se dispone de datos de benchmarks ni de otros modelos TTS en la informacion proporcionada. Las variantes medium y high del mismo modelo ofrecen mayor calidad a cambio de mas computo y tamano.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo entrenado con datos no especificados, pueden aparecer sesgos de pronunciación o prosodia no evaluados.
-- Riesgo de alucinación en TTS: puede producir pronunciaciones incorrectas o artefactos en palabras poco frecuentes, nombres propios o texto fuera del dominio de entrenamiento.
-- Limitación de idioma: solo inglés británico con acento del sur de Inglaterra; no soporta otros idiomas ni variantes regionales.
-- Calidad "low": la fidelidad del audio es inferior a las variantes medium o high de Piper; no es adecuada para producción de audio de alta calidad.
-- Licencia: la model card declara MIT, pero también señala que "las licencias siguen a los originales por subcarpeta" y que algunas voces del repositorio origen carecen de licencia declarada. Conviene verificar la licencia de la voz Piper original antes de un uso comercial.
-- Ausencia de documentación técnica: no hay datos sobre parámetros, dataset, métricas ni limitaciones formales, lo que dificulta la evaluación rigurosa en producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
+- Solo sintetiza voz en ingles britanico; no soporta otros idiomas ni acentos.
+- Es una variante "low": la calidad de audio es inferior a las variantes medium y high de Piper; puede presentar artefactos y pronunciacion imperfecta.
+- Depende de espeak-ng para la fonemizacion; si se usa el port espyak, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras, como advierte la model card.
+- No es un modelo de lenguaje: no razona, no genera texto, no soporta tool calling ni agentes.
+- Riesgo de alucinacion no aplica en el sentido de texto, pero la fonemizacion automatica puede producir pronunciaciones incorrectas en palabras ambiguas, siglas o nombres propios.
+- La licencia MIT permite uso comercial, pero se recomienda verificar la procedencia de los datos de entrenamiento originales de Piper y las condiciones de espeak-ng (GPL) si se redistribuye el binario.
+- El repositorio tiene pocas descargas (87) y cero likes en el momento de la consulta; no hay evidencia de validacion comunitaria extensa.
+- No se dispone de informacion sobre frecuencia de muestreo de salida ni sobre el rendimiento medido (RTF, MOS), lo que dificulta planificar capacidad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-piper_en_GB-southern_english_female-low
-- Repositorio origen de voces: https://huggingface.co/Phoonnx/phoonnx-vits
-- Librería phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio de voces Kasanoma (referenciado en la licencia): https://github.com/michsethowusu/kasanoma
+- Modelo original (Piper): https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/southern_english_female/low
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Demo en navegador: https://tigregotico.pt/demo
+- Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

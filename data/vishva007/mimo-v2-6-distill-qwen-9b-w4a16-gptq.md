@@ -2,51 +2,51 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-W4A16-GPTQ es un checkpoint cuantizado del modelo multimodal XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicado por el usuario Vishva007 en Hugging Face. Se trata de una destilación sobre la base arquitectónica Qwen (tag `qwen3_5`) orientada a tareas agénticas, generación de código, tool calling y decisión multimodal (image-text-to-text). La cuantización emplea AutoRound/SignRound en esquema W4A16 (pesos de 4 bits, activaciones de 16 bits) con grupo de 32, lo que reduce de forma notable el consumo de VRAM frente al modelo original en bfloat16.
+MiMo-V2.6-Distill-Qwen-9B-W4A16-GPTQ es una cuantizacion de 4 bits del modelo multimodal XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicado por el usuario Vishva007. Se trata de un checkpoint derivado, no de un modelo entrenado desde cero: el autor aplica AutoRound/SignRound sobre el modelo base de Xiaomi para reducir el coste de VRAM en inferencia manteniendo las capacidades de razonamiento agentico, generacion de codigo, tool calling y decision multimodal del original.
 
-El interés principal de esta ficha reside en que combina tres elementos poco habituales en un modelo de ~9B: capacidades de visión, capa de Multi-Token Prediction (MTP) para decodificación especulativa y un pipeline de razonamiento con modo thinking conmutable. El autor preserva en `bfloat16` nativo los módulos visuales y MTP, de modo que la cuantización no degrada ni la rama multimodal ni el mecanismo de predicción especulativa. Está pensado para servirse con vLLM y expone un endpoint no estándar (`/v1/systemone`) para consultas estructuradas de decisión sobre imágenes.
+El modelo base pertenece a la familia MiMo V2.6 de Xiaomi, destilada sobre una arquitectura Qwen (tag qwen3_5 en Hugging Face) y orientada a flujos agenticos y de uso de herramientas. La cuantizacion preserva en bfloat16 los modulos no textuales (codificador visual) y las capas de Multi-Token Prediction (MTP), de modo que la decodificacion especulativa y la entrada de imagen siguen operativas tras la compresion.
 
-La licencia es MIT, lo que facilita su uso comercial, y el repo ocupa 9,0 GB. No obstante, conviene señalar que el número de parámetros reportado en safetensors (2.491.309.296) no concuerda con la denominación "9B" del modelo base, probablemente porque el checkpoint cuantizado solo incluye los tensores empaquetados en 4 bits y no representa el total efectivo. Es un detalle relevante a verificar antes de dimensionar el despliegue.
+Es relevante porque permite desplegar un modelo multimodal con capacidad agentica en GPUs de gama media-alta, algo que el checkpoint original en precision completa dificulta. La licencia MIT del modelo base se mantiene en esta variante cuantizada, lo que facilita su uso comercial. El repositorio tiene un volumen de descargas bajo (81) y fue creado en octubre de 2026, por lo que debe tratarse como un artefacto reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivada de Qwen (tag `qwen3_5`), con capa MTP y codificador visual |
-| Parametros totales | 2.491.309.296 según safetensors del checkpoint cuantizado; el modelo base se denomina "9B" (no disponible el desglose exacto) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en la configuración de servicio recomendada (`--max-model-len 32768`); no disponible el máximo nativo del modelo base |
-| Tipos de cuantizacion | W4A16 (4 bits pesos, 16 bits activaciones), AutoRound/SignRound, `sym=True`, `group_size=32`, `iters=1000`; módulos `mtp`, `mtp.fc` y `visual` en bfloat16 |
+| Arquitectura | Transformer multimodal (base Qwen, tag qwen3_5) con capas MTP y codificador visual |
+| Parametros totales | 2.491.309.296 (segun safetensors del repo cuantizado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en vLLM; maximo nativo no confirmado) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), AutoRound/SignRound, group_size 32, simetrica |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 9,0 GB), compatible con transformers y vLLM |
+| Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, que por los tags (`qwen3_5`, `image-text-to-text`) se apoya en la familia arquitectónica Qwen con extensión multimodal: un codificador visual que alimenta al decoder de lenguaje. Sobre esa base se añade una capa de Multi-Token Prediction (MTP) con su proyección `mtp.fc`, empleada para decodificación especulativa en vLLM. El pipeline declarado es `image-text-to-text`, y los tags `agentic`, `code` y `tool-use` indican que la destilación está orientada a razonamiento multi-paso, generación de código y uso de herramientas.
+El checkpoint es una cuantizacion del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, que combina un transformer de lenguaje con un codificador visual para entrada image-text-to-text. Incluye capas de Multi-Token Prediction (MTP), utilizadas para decodificacion especulativa, y modulos visuales que en esta variante se mantienen en bfloat16 sin cuantizar para preservar la fidelidad multimodal y la ejecucion especulativa.
 
-El proceso de cuantización, documentado en la model card, usa AutoRound/SignRound con 1000 iteraciones, simetría activada, grupo de 32 y calibración sobre 512 muestras de longitud 2048 (batch 2, acumulación de gradiente 4). La decisión técnica destacable es mantener sin cuantizar, en bfloat16, los módulos `visual`, `mtp` y `mtp.fc`, de forma que la rama de visión y la predicción especulativa conservan precisión nativa. No se especifican en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF/DPO; tampoco se detalla el proceso de destilación más allá del nombre.
+El proceso de cuantizacion emplea AutoRound/SignRound con 1000 iteraciones, esquema simetrico y group_size 32, calibrado sobre 512 muestras de longitud 2048 (batch_size 2, acumulacion de gradientes 4). Los modulos mtp, mtp.fc y visual quedan fuera de la cuantizacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las fases de RLHF/DPO del modelo base en la informacion proporcionada; el autor de esta variante no entrena el modelo, solo lo comprime.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo thinking conmutable mediante `enable_thinking` en el chat template.
-- Generación de código, inferencia lógica y tareas de programación (tags `code`).
-- Comprensión de imágenes y texto combinados (pipeline `image-text-to-text`), incluyendo decisión estructurada sobre imágenes.
-- Tool calling / function calling, con parser dedicado `qwen3_coder` y `--enable-auto-tool-choice` en vLLM.
-- Comportamiento agéntico: resolución de problemas con herramientas y planificación (tag `agentic`).
-- Decodificación especulativa mediante MTP (`num_speculative_tokens=1`), que acelera la generación.
-- Consultas estructuradas de decisión vía endpoint `/v1/systemone`, con preguntas tipadas (`choice`) y criterios definidos.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modo thinking, con soporte de parser de razonamiento qwen3 en vLLM.
+- Generacion de codigo, con parser de tool calling qwen3_coder.
+- Tool calling y function calling, con modo auto-tool-choice habilitable en vLLM.
+- Razonamiento agentico multi-paso y resolucion de tareas con uso de herramientas.
+- Entrada multimodal image-text-to-text mediante codificador visual preservado en bfloat16.
+- Decision estructurada sobre imagenes: el autor documenta un endpoint /v1/systemone que devuelve respuestas tipo choice con criterios definidos.
+- Decodificacion especulativa mediante MTP (num_speculative_tokens configurable).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inspección visual automatizada con salida estructurada: el endpoint `/v1/systemone` permite enviar una imagen y un conjunto de preguntas tipadas con criterios, devolviendo una decisión en JSON. Adecuado para clasificación de imágenes en pipelines donde se necesita una respuesta parseable y no texto libre.
-- Agentes de código en producción: con tool calling habilitado y parser `qwen3_coder`, el modelo puede integrarse en flujos de CI/CD o asistentes de IDE que invocan funciones, ejecutan tests y aplican parches de forma iterativa.
-- Automatización de atención al cliente con contexto largo: los 32.768 tokens de ventana permiten mantener conversaciones multi-turno con historial extenso y documentación adjunta.
-- Razonamiento sobre documentos con imágenes: al combinar visión y texto, sirve para extraer y razonar sobre capturas, diagramas o formularios escaneados en procesos administrativos.
-- Despliegue en hardware limitado: la cuantización W4A16 reduce la huella de VRAM, lo que permite servir el modelo en una sola GPU de consumo o de gama media para prototipos y entornos de desarrollo.
-- Servicio de alto throughput con vLLM: la configuración recomendada (prefix caching, chunked prefill, KV cache en fp8, MTP) está pensada para atender muchas peticiones concurrentes con baja latencia en producción.
-- Evaluación comparativa de cuantizaciones: útil como referencia para medir la pérdida de calidad de W4A16 frente al modelo base en tareas agénticas y multimodales.
+- Atencion al cliente multimodal: el modelo puede recibir capturas o fotos del usuario junto con texto y responder en conversaciones multi-turno, aprovechando la ventana de hasta 32.768 tokens configurada en vLLM para mantener historial largo.
+- Clasificacion y decision sobre imagenes en produccion: el endpoint estructurado /v1/systemone permite plantear preguntas de tipo choice con criterios explicitos (por ejemplo, detectar si aparece un objeto), lo que encaja en pipelines de control de calidad o moderacion visual.
+- Generacion de codigo en CI/CD: con tool calling y parser qwen3_coder, puede integrarse en flujos que invocan herramientas externas (ejecutar tests, consultar repositorios) y devolver parches o diagnosticos.
+- Agentes autonomos de automatizacion: el modo agentico y el razonamiento multi-paso permiten orquestar tareas que requieren varias llamadas a APIs, con decodificacion especulativa MTP para reducir latencia.
+- Asistente de documentacion tecnica con soporte de imagenes: puede procesar diagramas o capturas junto a texto y generar explicaciones o resumenes en una sola pasada.
+- Despliegue en infraestructura modesta: al ser W4A16, permite servir el modelo en una unica GPU consumer o de gama media, habilitando prototipos y entornos de desarrollo sin clústeres dedicados.
+- Evaluacion de modelos y benchmarking interno: sirve como variante ligera del modelo base para comparar calidad frente a la version completa antes de decidir el despliegue definitivo.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +54,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 9,0 GB, por lo que los pesos en W4A16 ocupan en torno a esa cifra; a ello hay que sumar la caché KV (configurable en fp8) y el espacio de activaciones. Con `--max-model-len 32768` y `--gpu-memory-utilization 0.90` el autor asume un despliegue en GPU con margen suficiente para caché y batching.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible. Por tamaño de pesos, una GPU de 16-24 GB (por ejemplo, RTX 4090 o A10G) sería el mínimo razonable para contexto moderado; para contexto completo de 32K y batching alto conviene una A100 o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y posiblemente en GPUs de 16 GB con contexto reducido; no confirmado por el autor.
-- Opciones de despliegue: vLLM es la vía documentada y recomendada (con `--trust-remote-code`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder`, `--reasoning-parser qwen3` y `--speculative-config` con MTP). La librería declarada es transformers; no se documentan opciones para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. La configuración incluye decodificación especulativa con un token MTP, prefix caching y chunked prefill, orientados a mejorar throughput, pero no se aportan cifras medidas.
+- VRAM estimada: el repo ocupa 9,0 GB; en inferencia W4A16 se requiere aproximadamente esa cifra mas overhead de activaciones y cache KV. Con kv-cache en fp8 y max-model-len 32.768, el consumo adicional depende del numero de secuencias concurrentes.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegues de alta concurrencia; RTX 4090 (24 GB) para servir con margen; RTX 3090/4080 (16-24 GB) viables para cargas moderadas.
+- Cabe en GPU consumer: si, en tarjetas con 16 GB o mas, ajustando max-model-len y gpu-memory-utilization.
+- Opciones de despliegue: vLLM es la via documentada por el autor, con flags de prefix caching, chunked prefill, auto-tool-choice, reasoning-parser qwen3 y speculative-config MTP. No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor no publica mediciones. La decodificacion especulativa MTP con num_speculative_tokens 1 esta pensada para reducir latencia de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-W4A16-GPTQ (este) | ~9B (2,49B en safetensors cuantizados) | 32.768 en config. recomendada | MIT | safetensors W4A16 | Multimodal, MTP, tool calling |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (base) | "9B" | no disponible | no disponible | safetensors bf16 | Modelo original sin cuantizar; mayor VRAM |
-| Qwen3-8B (referencia de familia) | ~8B | no disponible | no disponible | safetensors, GGUF | Solo texto; sin visión ni MTP documentados |
-| Otros modelos 8-9B con visión | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| MiMo-V2.6-Distill-Qwen-9B-W4A16-GPTQ (este) | 2.491.309.296 en safetensors cuantizado | 32.768 (config vLLM) | W4A16 AutoRound | MIT | Hugging Face, 81 descargas |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (base) | no disponible en la informacion | no disponible | bfloat16 | MIT | Hugging Face (modelo base) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de resultados de benchmarks que permitan comparar rendimiento entre estas opciones.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantización W4A16 introduce pérdida de precisión frente al modelo base; el autor solo garantiza bfloat16 en visión y MTP, no en el resto de capas.
-- El endpoint `/v1/systemone` no es estándar y requiere versiones modernas o nightly de vLLM (> v0.32.0 según la model card), lo que limita la portabilidad.
-- El número de parámetros del checkpoint (2,49B) no coincide con la denominación "9B" del modelo base; conviene validar el tamaño efectivo y el consumo real antes de dimensionar infraestructura.
-- No se documentan idiomas soportados ni evaluación multilingüe; el rendimiento en castellano no está verificado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en decisiones visuales con criterios ambiguos; se recomienda validación posterior en producción.
-- No se proporcionan datos de sesgos, evaluación de seguridad ni benchmarks; el modelo no ha pasado por un proceso de auditoría documentado en esta ficha.
-- El repositorio tiene muy poca tracción (50 descargas, 0 likes) y fue creado recientemente; la fiabilidad del mantenedor no está contrastada.
-- La model card incluye enlaces de afiliado a RunPod; no afectan al modelo pero conviene tratarlos con cautela.
-- Licencia MIT: permite uso comercial, pero el modelo base podría tener condiciones adicionales no reflejadas aquí; verificar la licencia del modelo original.
+- La cuantizacion W4A16 puede degradar ligeramente la calidad respecto al modelo base en tareas de razonamiento fino; el autor no publica evaluaciones comparativas.
+- El checkpoint lo publica un tercero (Vishva007), no Xiaomi; la validacion y el mantenimiento dependen del autor de la variante.
+- El repositorio tiene muy poca traccion (81 descargas, 1 like) y fue creado recientemente, por lo que carece de validacion comunitaria extensa.
+- Riesgo de alucinacion inherente a los modelos de lenguaje destilados; no se documentan mitigaciones especificas.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento en castellano ni en otras lenguas.
+- La longitud de contexto de 32.768 tokens es la configurada en el ejemplo de vLLM, no necesariamente el maximo nativo del modelo base.
+- El endpoint /v1/systemone requiere versiones modernas o nightly de vLLM (superiores a v0.32.0), lo que limita su uso en despliegues con versiones estables.
+- La licencia MIT del modelo base se mantiene, pero conviene verificar las condiciones de los datos de entrenamiento originales antes de un uso comercial a gran escala.
 
 ## Enlaces
 
-- Hugging Face del checkpoint: https://huggingface.co/Vishva007/MiMo-V2.6-Distill-Qwen-9B-W4A16-GPTQ
+- Repositorio Hugging Face: https://huggingface.co/Vishva007/MiMo-V2.6-Distill-Qwen-9B-W4A16-GPTQ
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- RunPod (enlace de afiliado presente en la model card): https://runpod.io?ref=iabrlp7z
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- RunPod (referido por el autor): https://runpod.io?ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.15 CUDA 13.2: https://runpod.io/console/deploy?template=0rsw686010&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.15 CUDA 13.4: https://runpod.io/console/deploy?template=0s0rhdfaqy&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.14 CUDA 12.6: https://runpod.io/console/deploy?template=d7lxsa4w9m&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.14 CUDA 13.0: https://runpod.io/console/deploy?template=yk0y6j6rpg&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.14 CUDA 13.2: https://runpod.io/console/deploy?template=gsp4gwx0nw&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.13 CUDA 12.6: https://runpod.io/console/deploy?template=gmlupxnxfk&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.13 CUDA 13.0: https://runpod.io/console/deploy?template=y3j8xvk4f4&ref=iabrlp7z
+- Plantilla RunPod PyTorch 2.13 CUDA 13.2: https://runpod.io/console/deploy?template=vigpissn5w&ref=iabrlp7z

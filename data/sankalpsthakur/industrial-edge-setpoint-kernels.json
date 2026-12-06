@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Eldorado - Largest & Safest Game Items Marketplace",
-      "url": "https://www.eldorado.gg/",
-      "snippet": "Trade without fear - Eldorado guarantees that all trades are legit and keeps you safe from scammers. It's quick and easy - find the …"
-    },
-    {
-      "title": "Eldorado - Le plus grand marché sécurisé d'items de jeu",
-      "url": "https://www.eldorado.gg/fr/",
-      "snippet": "Effectuez des transactions en toute tranquillité – Eldorado garantit la légalité de toutes les transactions et vous protège contre les …"
-    },
-    {
-      "title": "Concerts et Spectacles • Eldorado & Co",
-      "url": "https://www.eldorado.fr/",
-      "snippet": "Eldorado & Co organise des concerts et spectacles sur Lyon et sa région : Saint-Étienne, Annecy, Chambéry, Bourg-en-Bresse..."
-    },
-    {
-      "title": "El Dorado - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/El_Dorado",
-      "snippet": "Although belief in El Dorado as a real place declined, the legend has had a lasting cultural impact. It became a symbol of fabulous …"
-    },
-    {
-      "title": "Eldorado — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Eldorado",
-      "snippet": "Un long métrage d'animation américain, La Route d'Eldorado, centre aussi son intrigue sur cette contrée mythique. Il met en scène …"
-    }
-  ]
+  "sources": []
 }

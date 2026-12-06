@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 76,
+  "downloads_30d": 79,
   "trending_score": 0,
   "parameters": 3349227520,
   "parameters_human": "3.35B",
@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cengiz Holding - LinkedIn",
+      "url": "https://www.linkedin.com/company/cengiz-holding",
+      "snippet": "Cengiz Holding is on an upward trajectory of success, making a name for itself with huge investments in highly competitive industries …"
+    }
+  ]
 }

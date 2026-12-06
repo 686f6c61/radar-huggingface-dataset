@@ -2,50 +2,50 @@
 
 ## Resumen
 
-PRATIBHA-2 (anteriormente MANAS-2) es un modelo fundacional para electroencefalografía (EEG) desarrollado por MannasAI y empaquetado para la librería braindecode. Se trata de un encoder transformer denso de 92,9 millones de parámetros, preentrenado con un esquema de masked autoencoding híbrido raw-band y reconstrucción restringida (Constrained Reconstruction). El modelo resuelve el problema de la escasez de datos etiquetados en EEG clínico: al preentrenarse sobre grandes volúmenes de señales sin etiquetar, produce representaciones (features) transferibles a tareas downstream como clasificación de patologías, detección de eventos o decodificación de estados cognitivos.
+PRATIBHA-2 (anteriormente MANAS-2) es un modelo fundacional de electroencefalografía (EEG) desarrollado por MannasAI y empaquetado para la librería braindecode. Se trata del codificador (encoder) de un transformer de atención densa preentrenado con una técnica de autoencoder enmascarado denominada Raw-Band Hybrid masked autoencoding, combinada con reconstrucción restringida (Constrained Reconstruction). El modelo aprende representaciones generales de señales EEG clínicas sin etiquetar, de modo que puede reutilizarse mediante ajuste fino o linear probing en tareas posteriores de clasificación.
 
-Este repositorio concreto no contiene el modelo completo original, sino únicamente el encoder convertido a los nombres de parámetros de braindecode 2.1, de modo que puede cargarse directamente con `braindecode.models.Pratibha2.from_pretrained`. La cabeza de clasificación no forma parte de la release y debe sustituirse o reentrenarse. Es relevante ahora porque estandariza el acceso a un modelo fundacional de EEG dentro del ecosistema braindecode, facilitando su uso en pipelines de investigación y en aplicaciones clínicas reproducibles.
+El problema que resuelve es la escasez de datos etiquetados en neurofisiología clínica: en lugar de entrenar desde cero para cada tarea, se parte de un codificador preentrenado sobre grandes volúmenes de EEG hospitalario (TUH EEG, I-CARE y fuentes internas de los autores). El resultado es un extractor de características de 92,8 millones de parámetros que produce un vector de 512 dimensiones por ventana de señal.
 
-El modelo opera sobre EEG muestreado a 200 Hz con ventanas de al menos 200 muestras (parches de 1 s con 0,1 s de solapamiento) y una salida de features de dimensión 512. La licencia es Apache-2.0, lo que permite uso comercial con atribución.
+Esta versión concreta, publicada por el equipo de braindecode, no es el modelo original, sino una conversión de los pesos de MannasAI/pratibha-2 a la nomenclatura de parámetros de `braindecode.models.Pratibha2` (clase añadida en braindecode 2.1). No incluye cabeza de clasificación y está pensada para integrarse en flujos de trabajo con MNE-Python y braindecode.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (encoder) con masked autoencoding híbrido raw-band |
-| Parametros totales | 92.879.746 |
+| Arquitectura | Transformer de atención densa con patch embedding (masked autoencoder) |
+| Parametros totales | 92.813.824 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; ventanas de al menos 200 muestras a 200 Hz (parches de 1 s, solapamiento 0,1 s) |
-| Tipos de cuantizacion | no disponible (pesos en float32; safetensors) |
-| Idiomas soportados | no aplica (modelo de señales EEG, no de texto) |
+| Longitud de contexto | ventanas de al menos 200 muestras a 200 Hz (parches de 1 s con 0,1 s de solapamiento); sin límite de contexto textual |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de señal EEG, no de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PyTorch; librería braindecode) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de atención densa (no MoE, no SSM) configurado como encoder de un esquema de masked autoencoding. La innovación principal es el preentrenamiento con Raw-Band Hybrid masked autoencoding combinado con Constrained Reconstruction: se enmascaran porciones de la señal EEG tanto en el dominio temporal crudo como en bandas de frecuencia, y el modelo debe reconstruirlas bajo restricciones, lo que según los autores (Kulkarni et al., 2026) mejora la calidad de las representaciones frente a un enmascarado puramente temporal.
+El modelo es un transformer de atención densa que opera sobre parches temporales de la señal EEG. La entrada se divide en parches de 1 segundo (200 muestras a 200 Hz) con un solapamiento de 0,1 s, y cada canal se normaliza mediante z-score dentro de cada ventana, de forma que la escala física (voltios o microvoltios) no afecta a la salida. Los canales se colocan por nombre en una tabla de posiciones de electrodos que combina el banco de posiciones de REVE con las posiciones propias `AFZ` e `IZ` de PRATIBHA-2; braindecode resuelve alias como `T3`, `EEG Fp1-REF` y pares bipolares `A-B`. El `config.json` incluye un montaje 10-20 de 19 canales, aunque el usuario puede aportar su propio `chs_info`.
 
-Los datos de preentrenamiento son EEG clínico sin etiquetar procedente de TUH EEG, I-CARE y fuentes internas de los autores (estas últimas privadas, no liberadas ni listadas en los metadatos del dataset). El modelo acepta canales posicionados por nombre mediante una tabla de electrodos que combina el banco de posiciones de REVE con las posiciones propias `AFZ` e `IZ`; braindecode resuelve alias como `T3`, `EEG Fp1-REF` y pares bipolares `A-B`. Cada canal se normaliza con z-score dentro de cada ventana, de modo que la escala (voltios o microvoltios) no afecta a la salida. La conversión desde los pesos originales renombra parámetros (`encoder.layers.N.ffn` → `encoder.blocks.N.mlp`, `attn.qkv_proj` → `attn.qkv`), divide la proyección fusionada `ffn.in_proj` en `mlp.fc1` y `mlp.fc_gate`, y elimina la matriz constante `pos_enc.freq_matrix`, que se reconstruye. No se modificó ningún valor: la salida es idéntica bit a bit a la de los pesos originales en CPU y float32.
+El preentrenamiento emplea Raw-Band Hybrid masked autoencoding con reconstrucción restringida, según el artículo de Kulkarni et al. (2026). Los datos son EEG clínico sin etiquetar procedente de TUH EEG, I-CARE y fuentes internas de los autores (estas últimas privadas y no liberadas). No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, la composición porcentual del dataset ni si se aplicaron etapas de RLHF o DPO (no aplicables habitualmente a modelos de señal). La conversión a braindecode renombra parámetros (`encoder.layers.N.ffn` a `blocks.N.mlp`, `attn.qkv_proj` a `attn.qkv`), separa la proyección fusionada de la feed-forward en `mlp.fc1` y `mlp.fc_gate`, y elimina la matriz constante `pos_enc.freq_matrix`, que el modelo reconstruye. Los tensores son idénticos bit a bit a los de la revisión original.
 
 ## Capacidades
 
-- Extracción de representaciones (features) de señales EEG: salida de vector de 512 dimensiones por ventana mediante `return_features=True`.
-- Generación de tokens internos del encoder para tareas de reconstrucción o análisis intermedio.
-- Adaptación a clasificación downstream mediante fine-tuning o linear probing (la cabeza de clasificación no viene incluida).
-- Procesamiento de montajes arbitrarios: acepta cualquier montaje que la tabla de posiciones pueda resolver, no solo el de 19 canales 10-20 almacenado en `config.json`.
-- Robustez a escala de entrada: la normalización z-score interna hace equivalente la entrada en voltios y microvoltios.
-- Soporte de canales bipolares y alias de nombres de electrodo resueltos por braindecode.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un modelo específico de EEG.
+- Extracción de características de EEG: genera un vector de 512 dimensiones por ventana mediante `model(x, return_features=True)["features"]`.
+- Aprendizaje autosupervisado transferible: sirve como base para ajuste fino o linear probing en clasificación de señales.
+- Manejo de montajes variables: acepta cualquier montaje cuyos electrodos estén en la tabla de posiciones, con resolución de alias y pares bipolares.
+- Invariancia a escala: la normalización interna por ventana hace que la salida sea independiente de las unidades de entrada.
+- Procesamiento de ventanas de al menos 1 segundo a 200 Hz.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de señal, no un modelo de lenguaje.
+- No incluye cabeza de clasificación en la release; `from_pretrained` construye una para el `n_outputs` indicado.
 
 ## Casos de uso
 
-- Detección de anomalías epileptiformes: el encoder preentrenado se afina con una cabeza de clasificación binaria sobre ventanas de 1 s para identificar descargas epileptiformes; el preentrenamiento sobre TUH EEG (que incluye registros con patología) proporciona representaciones sensibles a este tipo de eventos.
-- Clasificación de estados de sueño: con ventanas de 200 muestras a 200 Hz se pueden construir clasificadores de estadios (vigilia, N1, N2, N3, REM) mediante linear probing sobre los features de 512 dimensiones, reduciendo la necesidad de grandes conjuntos etiquetados.
-- Monitorización de carga cognitiva o fatiga en interfaces cerebro-computador: las representaciones del encoder sirven como entrada a clasificadores ligeros en tiempo casi real, dado el bajo coste computacional de un modelo de 92,9 M de parámetros.
-- Detección de artefactos en EEG: fine-tuning para distinguir segmentos limpios de segmentos contaminados por parpadeos, movimiento o ruido muscular, aprovechando la reconstrucción restringida aprendida en el preentrenamiento.
-- Investigación en biomarkers: extracción de features para análisis estadístico o modelos predictivos en estudios longitudinales, con la ventaja de que el encoder acepta montajes heterogéneos entre cohortes.
-- Base para modelos multimodales EEG: uso del encoder como rama de señal en arquitecturas que combinen EEG con otras modalidades (por ejemplo, vídeo o texto en experimentos de percepción), congelando el encoder y entrenando solo las cabezas.
-- Reproducibilidad de benchmarks: al ser una conversión bit a bit de los pesos originales, permite replicar resultados de MANAS-2 dentro de pipelines braindecode sin depender del código original.
+- Detección de anomalías epileptiformes: ajustar la cabeza de clasificación sobre las características del codificador para distinguir segmentos con actividad epiléptica de segmentos normales, aprovechando el preentrenamiento sobre TUH EEG, que contiene abundante patología clínica.
+- Clasificación de etapas del sueño: usar el codificador como extractor y entrenar una capa lineal sobre las características de 512 dimensiones para etiquetar épocas de 30 s (divididas en ventanas compatibles con el modelo).
+- Monitorización en UCI: procesar flujos continuos de EEG de pacientes críticos para detectar patrones de supresión o encefalopatía, con la ventaja de que el modelo acepta montajes variables y no exige una configuración fija de electrodos.
+- Investigación en neurociencia: obtener embeddings de señal para análisis de similitud entre sujetos, clustering de estados cerebrales o como entrada de modelos posteriores, evitando entrenar representaciones desde cero con datasets pequeños.
+- Detección de artefactos: entrenar un clasificador binario que distinga segmentos limpios de segmentos contaminados por movimiento ocular o muscular, reutilizando el codificador preentrenado.
+- Prototipado rápido con braindecode/MNE: integrar el modelo en un pipeline existente de MNE-Python pasando `chs_info=raw.info["chs"]`, lo que permite evaluar la viabilidad de una tarea antes de invertir en preentrenamiento propio.
+- BCI experimental: extraer características para decodificación de intención motora en ventanas de 1 s, con ajuste fino sobre datos del sujeto.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en float32 para los pesos (92,9 M de parámetros), más activaciones; en la práctica cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: cualquier GPU moderna es suficiente; para entrenamiento de fine-tuning se recomienda al menos una RTX 3090/4090 o una A100/H100 si se procesan lotes grandes o múltiples tareas en paralelo.
-- Cabe en GPU consumer: sí, en cualquier GPU con 4-8 GB de VRAM (GTX 1660, RTX 3060, RTX 4060, etc.), e incluso en CPU para inferencia en float32.
-- Opciones de despliegue: la vía nativa es braindecode con PyTorch (`braindecode.models.Pratibha2.from_pretrained`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada; el tamaño reducido del modelo sugiere latencias bajas, pero no se aportan cifras.
+- VRAM estimada para inferencia: el modelo tiene 92,8 M de parámetros; en float32 ocupa aproximadamente 0,37 GB de pesos, y en float16 unos 0,19 GB. Con activaciones y batch pequeño, cabe holgadamente en 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU moderna sirve; para entrenamiento con batches grandes se recomiendan A100, H100 o RTX 4090. Para inferencia y ajuste fino ligero basta una RTX 3060 (12 GB) o superior.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más de VRAM.
+- Opciones de despliegue: inferencia nativa con PyTorch y braindecode; exportación a ONNX no documentada en la información disponible; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de señal).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo de señal | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PRATIBHA-2 (este) | 92,9 M | ventanas ≥200 muestras a 200 Hz | EEG | Apache-2.0 | Hugging Face (encoder en braindecode) |
-| MannasAI/pratibha-2 (original) | no disponible | no disponible | EEG | Apache-2.0 | Hugging Face |
-| Otros modelos fundacionales de EEG | no disponible | no disponible | EEG | no disponible | no disponible |
+| PRATIBHA-2 (braindecode) | 92,8 M | EEG | ventanas de al menos 1 s a 200 Hz | Apache-2.0 | Hugging Face, braindecode 2.1 |
+| Modelos EEG de braindecode (p. ej. EEGNet, ShallowFBCSPNet) | del orden de 10^3 a 10^5 | EEG | ventanas configurables | BSD-3 / MIT según modelo | braindecode |
+| Modelos fundacionales EEG tipo REVE | no disponible en la información | EEG | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de la misma categoría, por lo que la comparación cuantitativa no está disponible.
+La comparación cuantitativa de rendimiento con alternativas no está disponible en la información proporcionada. La diferencia principal frente a arquitecturas convolucionales clásicas de braindecode es el preentrenamiento autosupervisado a gran escala, que aporta representaciones transferibles; frente a otros modelos fundacionales de EEG, la ventaja documentada aquí es la integración nativa con braindecode y la resolución automática de montajes.
 
 ## Limitaciones y advertencias
 
-- La cabeza de clasificación (`final_layer`, con `n_outputs=2` en `config.json`) no forma parte de la release: es una inicialización por defecto de PyTorch bajo `torch.manual_seed(0)`. Es obligatorio afinarla o hacer linear probing antes de cualquier uso predictivo.
-- El `config.json` almacena un montaje de 19 canales 10-20; para otros montajes hay que pasar `chs_info` explícitamente.
-- El modelo está entrenado para EEG a 200 Hz; otras frecuencias de muestreo requerirán remuestreo previo.
-- Los datos internos de preentrenamiento son privados y no se han liberado, lo que limita la reproducibilidad completa del preentrenamiento y la evaluación de sesgos de dominio.
-- Riesgo de sesgo hacia las poblaciones y centros clínicos presentes en TUH EEG, I-CARE y las fuentes internas; el rendimiento puede degradarse en cohortes con características distintas.
-- No es un modelo generativo de texto ni multimodal en el sentido habitual: no admite tool calling, agentes ni razonamiento multi-paso.
-- Aunque la licencia Apache-2.0 permite uso comercial, se debe citar el artículo de Kulkarni et al. (2026) y conservar el aviso de licencia.
-- No se han publicado benchmarks en la información disponible, por lo que no es posible validar empíricamente el rendimiento frente a alternativas.
+- No incluye cabeza de clasificación: es imprescindible ajustar o hacer linear probing antes de cualquier uso predictivo.
+- El preentrenamiento usó fuentes internas privadas de los autores, no liberadas; esto limita la reproducibilidad exacta del preentrenamiento.
+- La entrada debe ser EEG a 200 Hz; otras frecuencias de muestreo requieren remuestreo previo.
+- El `config.json` trae un montaje de 19 canales; para otros montajes hay que pasar `chs_info` explícitamente.
+- Riesgo de sesgo clínico: los datos provienen de entornos hospitalarios (TUH, I-CARE), lo que puede introducir sesgos hacia poblaciones y patologías específicas y reducir la generalización a otros contextos.
+- Riesgo de sobreajuste en tareas con pocos datos etiquetados si se ajustan todos los parámetros en lugar de hacer linear probing.
+- No es un modelo de lenguaje: no genera texto, no soporta instrucciones ni herramientas, y no debe evaluarse con benchmarks de NLP.
+- Licencia Apache-2.0 permite uso comercial, pero conviene citar el artículo original de Kulkarni et al. (2026) según la model card.
+- No se han publicado benchmarks en la información disponible, por lo que no hay evidencia cuantitativa de rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/braindecode/pratibha2-pretrained
+- Modelo en Hugging Face: https://huggingface.co/braindecode/pratibha2-pretrained
 - Modelo original: https://huggingface.co/MannasAI/pratibha-2
-- Documentación de braindecode para Pratibha2: https://braindecode.org/stable/generated/braindecode.models.Pratibha2.html
-- Paper: Kulkarni et al., "MANAS-2: Constrained Reconstruction for EEG Foundation Models", arXiv:2609.13717 (https://arxiv.org/abs/2609.13717)
+- Documentación de la clase en braindecode: https://braindecode.org/stable/generated/braindecode.models.Pratibha2.html
+- Artículo: Kulkarni, A. et al., "MANAS-2: Constrained Reconstruction for EEG Foundation Models", arXiv:2609.13717 (https://arxiv.org/abs/2609.13717)
+- Repositorio de braindecode: https://github.com/braindecode/braindecode
+- Dataset TUH EEG: https://www.isip.piconepress.com/projects/tuh_eeg/
+- Dataset I-CARE: no disponible en la información proporcionada

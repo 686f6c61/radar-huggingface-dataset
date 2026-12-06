@@ -2,78 +2,89 @@
 
 ## Resumen
 
-cuneiform-stoicheia es un modelo publicado en Hugging Face por el usuario Ericu950, orientado al procesamiento de escritura cuneiforme a nivel de signo (sign-level model). Con 99.401.472 parámetros y un repositorio de 0,4 GB en formato safetensors, se trata de un modelo de tamaño medio cuyo propósito declarado es trabajar con la unidad mínima de la escritura cuneiforme, lo que lo sitúa en el ámbito de la filología digital y el procesamiento de lenguas antiguas.
+cuneiform-stoicheia es un modelo de nivel de signo especializado en texto cuneiforme, desarrollado por Eric Cullhed (usuario Ericu950). Su tarea principal es la restauracion de signos perdidos en roturas de tablillas de arcilla y la recuperacion de pasajes paralelos en una biblioteca de tablillas, informando de la tablilla y la linea de las que procede cada restauracion. Se entreno sobre corpora en sumerio, acadico, hitita y otros conjuntos menores.
 
-La información pública disponible es muy limitada: la model card apenas contiene una línea descriptiva ("Sign-level model for cuneiform. Documentation to follow.") y no se especifican arquitectura, datos de entrenamiento, idiomas ni resultados de evaluación. El modelo se distribuye con licencia CC BY-SA 4.0 para pesos, vocabulario y ejemplos, mientras que el paquete Python empaquetado se licencia bajo MIT.
+El modelo tiene 174.046.720 parametros y se distribuye en formato safetensors bajo una libreria PyTorch, con un repositorio de 4,6 GB que incluye el paquete Python `cuneiform_stoicheia`, un vocabulario y ejemplos. No es un modelo de lenguaje generativo de proposito general: opera a nivel de signo sobre transliteraciones cuneiformes, lo que lo convierte en una herramienta de filologia asistida mas que en un asistente conversacional.
 
-Su relevancia actual es acotada pero específica: cubre un nicho poco atendido por los modelos generalistas, como es el tratamiento computacional de tablillas cuneiformes (sumerio, acadio, hitita, etc.), donde las herramientas de PLN convencionales no funcionan bien por la naturaleza logo-silábica del sistema de escritura y la fragmentación de los corpus.
+Su relevancia actual radica en la combinacion de restauracion automatica con recuperacion de paralelos documentada (tablilla y linea de origen), un enfoque poco habitual en el procesamiento de lenguas antiguas. La model card indica que la documentacion completa esta pendiente de publicacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 99.401.472 |
-| Parametros activos | no aplica (no se ha confirmado que sea MoE) |
+| Arquitectura | no disponible (modelo a nivel de signo; detalles no publicados) |
+| Parametros totales | 174.046.720 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | cc-by-sa-4.0 (pesos, vocabulario y ejemplos); MIT (paquete Python) |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Idiomas soportados | sumerio, acadico, hitita y corpora menores (segun model card) |
+| Licencia | CC BY-NC-SA 4.0 (pesos, vocabulario y ejemplos); paquete Python incluido: MIT |
+| Formato de pesos | safetensors (`model.safetensors`; `model_a/b/c.safetensors` para ensemble de tres semillas) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la información disponible. El nombre del repositorio y las etiquetas sugieren un modelo especializado en cuneiforme a nivel de signo, pero se desconoce si emplea un transformer estándar, una arquitectura encoder-only, un modelo secuencial o alguna variante híbrida. Tampoco se detallan el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+La model card no detalla la arquitectura interna (tipo de transformer, mecanismo de atencion ni tamano de contexto). Se describe como un modelo de nivel de signo para texto cuneiforme, con capacidad de restaurar signos en roturas y de consultar una biblioteca de paralelos para fundamentar cada restauracion. Se distribuyen tres modelos entrenados con semillas distintas (`model_a/b/c.safetensors`) que pueden cargarse en modo ensemble mediante `load_model(path, ensemble=True)`.
 
-La única indicación técnica concreta es el recuento de parámetros (99,4 M) y el formato de pesos (safetensors con PyTorch), lo que apunta a un modelo ligero, probablemente entrenable y desplegable en hardware modesto. Cualquier afirmación sobre innovaciones técnicas (atención lineal, decodificación especulativa, etc.) carecería de respaldo documental.
+Los datos de entrenamiento proceden de la Cuneiform Digital Library Initiative (CDLI), el Open Richly Annotated Cuneiform Corpus (Oracc) y sus proyectos, la electronic Babylonian Library (eBL) y el Thesaurus Linguarum Hethaeorum digitalis (TLHdig). La model card no especifica numero de tokens, composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La biblioteca de paralelos se distribuye aparte como dataset en formato Parquet (`library.parquet`).
 
 ## Capacidades
 
-- Procesamiento de escritura cuneiforme a nivel de signo, según la descripción del autor.
-- Generación o clasificación sobre secuencias de signos cuneiformes (la tarea exacta no está especificada).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; no se indica qué lenguas antiguas cubre (sumerio, acadio, hitita, etc.).
-- No se documentan capacidades especiales como modo thinking, visión o audio.
+- Restauracion de signos perdidos en roturas de tablillas cuneiformes.
+- Recuperacion de pasajes paralelos en una biblioteca de tablillas, con indicacion de tablilla y linea de origen.
+- Procesamiento de transliteraciones en sumerio, acadico e hitita.
+- Modo ensemble con tres semillas entrenadas para promediar predicciones.
+- Integracion como paquete Python (`load_model`, `Library`, `restore`).
+- Aplicacion web local para Linux, macOS y Windows que descarga el modelo y la biblioteca en el primer arranque.
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Transcripción asistida de tablillas cuneiformes: el modelo podría emplearse para convertir secuencias de signos en representaciones normalizadas o transliteraciones, apoyando el trabajo de asiriólogos sobre corpus digitalizados.
-- Anotación de signos en proyectos de filología digital: integrado en pipelines de procesamiento de colecciones como CDLI, podría ayudar a etiquetar o completar signos en tablillas fragmentadas.
-- Búsqueda y recuperación en corpus cuneiformes: al operar a nivel de signo, permitiría indexar y comparar pasajes por similitud de secuencias, útil para localizar paralelos textuales.
-- Investigación en lingüística histórica: sirve como base para experimentos sobre distribución y frecuencia de signos en distintos períodos y géneros textuales.
-- Docencia y divulgación: un modelo ligero de 99 M de parámetros puede ejecutarse en hardware de consumo para demostraciones interactivas sobre escritura cuneiforme.
-- Preprocesamiento para modelos mayores: podría actuar como componente especializado de tokenización o normalización de signos antes de pasar el texto a un modelo de lenguaje de mayor tamaño.
-
-En todos los casos, la falta de documentación obliga a validar empíricamente el comportamiento antes de usarlo en producción.
+- Restauracion asistida de tablillas danadas: dado un texto transliterado con lagunas marcadas, el modelo propone los signos faltantes y el filologo los valida; es adecuado porque se entreno especificamente sobre roturas simuladas y reales de corpora sumerios, acadicos e hititas.
+- Identificacion de paralelos textuales: al procesar una tablilla, el modelo recupera pasajes de la biblioteca y reporta tablilla y linea, lo que acelera la busqueda manual de duplicados y variantes en ediciones criticas.
+- Edicion de textos literarios y escolares: para textos de la electronic Babylonian Library, el modelo ofrece restauraciones con base documental, util en la preparacion de ediciones con aparato critico.
+- Investigacion sobre hitita: con el corpus TLHdig, sirve para proponer restauraciones en tablillas hititas y localizar paralelos dentro de ese corpus.
+- Docencia de lenguas antiguas: la aplicacion web local permite a estudiantes experimentar con restauraciones y ver de que tablilla procede cada propuesta, sin necesidad de infraestructura en la nube.
+- Creacion de pipelines filologicos reproducibles: el paquete Python y los pesos en safetensors permiten integrar la restauracion en flujos de procesamiento por lotes sobre colecciones CDLI u Oracc.
+- Evaluacion de hipotesis de restauracion: el modo ensemble de tres semillas ayuda a medir la estabilidad de una propuesta antes de aceptarla en una publicacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card sobre tablillas de test reservadas (sin texto de test ni duplicados entre los textos de entrenamiento), media de tres modelos entrenados. En las tres primeras filas, el porcentaje indica signos restaurados incorrectamente (menor es mejor):
+
+| Prueba | Modelo solo | Con la biblioteca |
+|---|---|---|
+| Sumerio y acadico, dano simulado | 36,3 % | 29,2 % |
+| Hitita (TLHdig), dano simulado | 43,0 % | 39,0 % |
+| Textos literarios y eruditos eBL, dano simulado | 47,9 % | 44,6 % |
+| Roturas reales respondidas por otro manuscrito (320 casos): restaurados exactamente, % (mayor es mejor) | 40,2 % | 62,8 % |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB solo para pesos (99,4 M × 4 bytes), más overhead de activaciones y del runtime.
-- VRAM estimada en fp16/bf16: alrededor de 0,2 GB para pesos; en cuantización de 8 bits, unos 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; cabe holgadamente en GTX 1650, RTX 3050, RTX 4060 y superiores.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: al ser un modelo PyTorch con safetensors, puede cargarse con `transformers` o PyTorch nativo si la arquitectura es compatible; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible en la model card; con 174 millones de parametros, la huella de pesos en fp32 ronda los 0,7 GB y en fp16 unos 0,35 GB, a lo que hay que sumar el vocabulario y la biblioteca de paralelos.
+- GPU recomendadas: no disponibles; por tamano, el modelo es apto para GPU de consumo, aunque no se documentan requisitos oficiales.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de parametros, aunque no hay confirmacion del autor.
+- Opciones de despliegue: paquete Python propio (`cuneiform_stoicheia`), aplicacion web local via `uv`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen en la información proporcionada modelos comparables de procesamiento de cuneiforme a nivel de signo con los que establecer una comparación rigurosa de parámetros, contexto, rendimiento y licencia.
+No disponible. La informacion proporcionada no incluye modelos comparables de restauracion de texto cuneiforme ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card no describe arquitectura, datos, tareas ni evaluación, lo que impide conocer su comportamiento real.
-- Riesgo elevado de alucinación o salidas incorrectas en cualquier tarea generativa, al no existir validación publicada.
-- Se desconoce qué lenguas y períodos cubre, así como la composición y calidad del corpus de entrenamiento.
-- Sesgos desconocidos: sin información sobre los datos, no es posible evaluar sesgos históricos, de género o de género textual.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser restrictivo para productos propietarios.
-- El paquete Python se distribuye bajo MIT, pero esa licencia no cubre los pesos ni el vocabulario.
-- Sin garantías de mantenimiento: el repositorio se creó y actualizó el mismo día (2026-11-20) y no registra descargas ni likes, lo que sugiere un proyecto incipiente.
+- La licencia CC BY-NC-SA 4.0 prohibe el uso comercial de pesos, vocabulario y ejemplos; los datos de entrenamiento incluyen ediciones de la electronic Babylonian Library, que son no comerciales.
+- El modelo opera sobre transliteraciones a nivel de signo, no sobre imagenes de tablillas; no sustituye la autopsia del original.
+- Las tasas de error en dano simulado son elevadas (29,2 % a 47,9 % de signos restaurados incorrectamente), por lo que toda propuesta requiere revision filologica.
+- En roturas reales, incluso con la biblioteca, solo se restauro exactamente el 62,8 % de los casos.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma mas alla de los corpora cubiertos.
+- La documentacion completa esta pendiente de publicacion, lo que limita la reproducibilidad de detalles de entrenamiento.
+- El repositorio incluye varios ficheros de pesos (modelo unico y tres semillas), lo que exige seleccionar el adecuado y gestionar el espacio de 4,6 GB.
 
 ## Enlaces
 
-- [Hugging Face: Ericu950/cuneiform-stoicheia](https://huggingface.co/Ericu950/cuneiform-stoicheia)
+- Modelo en Hugging Face: https://huggingface.co/Ericu950/cuneiform-stoicheia
+- Dataset de la biblioteca de paralelos: https://huggingface.co/datasets/Ericu950/cuneiform-stoicheia-library
+- Repositorio de codigo y cuaderno de demostracion: https://github.com/ericu9500/cuneiform-stoicheia
+- Aplicacion web local: https://raw.githubusercontent.com/ericu9500/cuneiform-stoicheia/main/app/app.py

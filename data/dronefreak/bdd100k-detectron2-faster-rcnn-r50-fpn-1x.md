@@ -2,95 +2,117 @@
 
 ## Resumen
 
-Faster R-CNN R50-FPN 1x sobre BDD100K es un detector de objetos de dos etapas entrenado para escenas de conduccion. El modelo original fue publicado en 2020 por el equipo de BDD100K en el servidor de descargas de Berkeley, sin documentacion asociada: el checkpoint no almacena configuracion, nombres de clase ni versiones de software. Esta ficha describe la copia espejo mantenida por el usuario dronefreak, que anade un entorno fijado (Python 3.9, torch 1.10.1, detectron2 0.6) y un script de inferencia para que los pesos sigan siendo ejecutables hoy.
+El modelo `dronefreak/bdd100k-detectron2-faster-rcnn-r50-fpn-1x` es un detector de objetos basado en Faster R-CNN con backbone ResNet-50 y FPN, entrenado sobre el conjunto de datos BDD100K para deteccion de 10 clases de escenas de conduccion. Lo publica el usuario dronefreak como espejo (mirror) verificado de un checkpoint original de 2020 sin documentacion, alojado en el servidor de Berkeley. Resuelve la tarea de deteccion de objetos en imagenes y video de trafico rodado (peatones, vehiculos, senales y semaforos), un problema central para sistemas de percepcion en conduccion autonoma y analisis de video.
 
-Arquitectonicamente es un Faster R-CNN clasico con backbone ResNet-50 y cuello FPN, con 41.447.492 parametros totales y pesos en formato safetensors (ademas del `.pth` original). El entrenamiento sigue el calendario "1x" de detectron2 sobre el conjunto de deteccion de BDD100K, orientado a clases como coche, camion, autobus, persona, bicicleta, moto, semaforo y senal de trafico.
+El checkpoint original se distribuyo sin configuracion, nombres de clase ni versiones, por lo que el autor reconstruyo la configuracion a partir del model zoo de detectron2 y la valido contra los pesos. El modelo tiene 41.447.492 parametros, un tamano de repositorio de 0,7 GB y se distribuye en formato safetensors junto con un script de inferencia (`infer.py`) y un entorno fijado con versiones concretas de dependencias.
 
-Su relevancia actual es doble: por un lado sirve como linea base reproducible para investigacion en deteccion en escenas de conduccion; por otro, es un ejemplo de preservacion de artefactos antiguos, ya que el espejo documenta y verifica el checkpoint original, cuyas predicciones no se reproducen de forma exacta (830 cajas frente a 834 en una muestra de 20 imagenes de test) por causas no determinadas.
+Es relevante ahora porque ofrece un baseline reproducible y documentado de deteccion en BDD100K, con verificacion de pesos mediante SHA-256 y comparacion de predicciones contra las salidas originales del autor, algo poco habitual en espejos de checkpoints antiguos. Su licencia restringe el uso a fines educativos, de investigacion y sin animo de lucro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Faster R-CNN con backbone ResNet-50 y FPN (dos etapas, anclas) |
+| Arquitectura | Faster R-CNN, ResNet-50 + FPN, ROIAlignV2, cabeza de cajas con 2 capas FC |
 | Parametros totales | 41.447.492 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada de imagen, tamano de test 800 px) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y `.pth` original) |
-| Idiomas soportados | no disponible (modelo de vision; las etiquetas de clase estan en ingles) |
-| Licencia | BDD100K (license: other, license_name: bdd100k) |
-| Formato de pesos | safetensors y `.pth` original |
+| Longitud de contexto | no aplica (modelo de vision; entrada redimensionada a lado corto 800, lado largo maximo 1333) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | BDD100K (uso educativo, de investigacion y sin animo de lucro) |
+| Formato de pesos | safetensors (equivalente al `.pth` original) |
 
 ## Arquitectura y entrenamiento
 
-Faster R-CNN es un detector de dos etapas: una red de propuesta de regiones (RPN) genera candidatos sobre el mapa de caracteristicas, y una segunda etapa clasifica y refina cada propuesta. El backbone es ResNet-50 y el cuello FPN agrega caracteristicas multiescala, lo que mejora la deteccion de objetos de distinto tamano tipicos de escenas de trafico (vehiculos lejanos frente a peatones cercanos). El calendario de entrenamiento es el "1x" estandar de detectron2.
+Faster R-CNN es un detector de dos etapas: una red de propuesta de regiones (RPN) genera candidatos y una cabeza de clasificacion y regresion refina cada caja. El backbone es ResNet-50 con Feature Pyramid Network (FPN) y la cabeza de cajas usa ROIAlignV2 con dos capas totalmente conectadas. La configuracion corresponde a `COCO-Detection/faster_rcnn_R_50_FPN_1x.yaml` del model zoo de detectron2, adaptada a 10 clases.
 
-El checkpoint fue entrenado sobre el conjunto de deteccion de BDD100K, un dataset de escenas de conduccion con anotaciones de cajas. No se dispone de informacion sobre el numero exacto de tokens, composicion fina del dataset, ni sobre si se aplicaron tecnicas de refinamiento posteriores. La model card del espejo no documenta hiperparametros de entrenamiento mas alla del calendario 1x, y senala que el checkpoint original no almacena configuracion ni versiones, por lo que el entorno se reconstruyo a partir del model zoo de detectron2 y se verifico contra los pesos.
+El entrenamiento se realizo sobre el split de entrenamiento de BDD100K (70.000 imagenes) durante 52.500 iteraciones con SGD (lr 0,02, momentum 0,9, weight decay 0,0001), con decaimientos en las iteraciones 36.000 y 48.000 y 1.000 iteraciones de warm-up, segun el estado del optimizador y del scheduler almacenado en el checkpoint. El tamano de lote no se conserva, aunque se estima en 16 (el valor por defecto de detectron2, equivalente a 12 epocas). La inicializacion del backbone no esta registrada, pero las estadisticas de pixeles almacenadas coinciden con los pesos ImageNet de ResNet-50 de detectron2 (estilo Caffe/MSRA).
 
-La innovacion tecnica de esta copia no esta en el modelo sino en el empaquetado: pesos en safetensors (solo tensores, sin ejecucion de codigo al cargar), entorno completamente fijado y un `infer.py` que procesa imagenes, carpetas, video o webcam, y exporta detecciones en formato BDD100K (`x1 y1 x2 y2` en pixeles).
+La innovacion principal de esta publicacion no es arquitectonica, sino de trazabilidad: el autor reconstruyo la configuracion, verifico los pesos con SHA-256 (`0b30383c...`) y comparo las predicciones del espejo contra las salidas originales del autor (795 de 834 cajas coinciden con IoU >= 0,5). Tambien documento que la exportacion original del autor resta 1 px a `x2` e `y2` y usa nombres de clase de mmdetection en orden incorrecto, detalles corregidos en `infer.py`.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de escenas de conduccion (coches, camiones, autobuses, personas, bicicletas, motos, semaforos, senales de trafico).
-- Inferencia sobre imagen individual, carpeta de imagenes, fichero de video o webcam en directo mediante `infer.py`.
-- Exportacion de detecciones a JSON en formato BDD100K (pixeles, `x1 y1 x2 y2`).
-- Umbral de score configurable (`--score-thr`, por defecto 0.3) y limite de frames en video (`--max-frames`).
-- Funcionamiento en CPU y en GPU (builds CUDA 11.3 o CPU del entorno fijado).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un detector visual.
+- Deteccion de objetos en imagenes y video de escenas de conduccion.
+- Deteccion de 10 clases: peaton, ciclista, coche, camion, autobus, tren, motocicleta, bicicleta, semaforo y senal de trafico.
+- Procesamiento de imagen individual, carpetas de imagenes, archivos de video y webcam.
+- Salida en formato BDD100K mediante la opcion `--json`.
+- Umbral de puntuacion configurable (`--score-thr`, por defecto 0,3) y NMS con IoU 0,5, hasta 100 cajas por imagen.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- No dispone de modo thinking, vision generativa ni audio.
 
 ## Casos de uso
 
-- Linea base para investigacion en deteccion en conduccion: permite comparar nuevas arquitecturas contra un Faster R-CNN R50-FPN 1x con metricas publicadas en validacion de BDD100K (mAP@50:95 de 30.9).
-- Prototipado de sistemas ADAS: el modelo puede detectar vehiculos, peatones y senales en fotogramas de video para validar pipelines de percepcion antes de invertir en modelos mas pesados.
-- Etiquetado asistido: ejecutar el detector sobre imagenes sin anotar y exportar cajas en formato BDD100K para preanotar y acelerar el trabajo de anotacion humana.
-- Analisis de trafico offline: procesar grabaciones de camaras de trafico con `--max-frames` y el modo carpeta/video para extraer conteos y posiciones de objetos por fotograma.
-- Verificacion de preservacion de modelos: el espejo documenta el proceso de comparacion contra las predicciones originales del autor (IoU mediana de 0.9907 sobre cajas emparejadas), util como caso de estudio de reproducibilidad.
-- Demostracion educativa de detectron2: el entorno fijado y el script de inferencia permiten ejecutar un detector de dos etapas clasico sin resolver manualmente incompatibilidades de versiones.
-- Pruebas de robustez dia/noche: los clips de demostracion incluidos cubren escenas diurnas y nocturnas de validacion, utiles para evaluar el comportamiento del detector en condiciones de iluminacion distintas.
+- Percepcion para conduccion autonoma en investigacion: el modelo detecta peatones, vehiculos y senales en imagenes de trafico, sirviendo como baseline para comparar detectores sobre BDD100K.
+- Analisis de video de trafico urbano: `infer.py` acepta archivos de video y procesa cada fotograma, permitiendo contar vehiculos o peatones en grabaciones de camara fija.
+- Auditoria de datasets: generar predicciones en formato BDD100K (`--json`) para comparar contra anotaciones y detectar etiquetas erroneas o imagenes dificiles.
+- Prototipado rapido en CPU: con 1,5 s por imagen en 8 hilos de CPU, permite validar pipelines sin GPU dedicada.
+- Sistemas de alerta en tiempo real en GPU consumer: con 0,05 s por imagen en una RTX 4070 SUPER, es viable en prototipos de bajo coste.
+- Investigacion academica reproducible: el entorno fijado y la verificacion de pesos permiten reproducir resultados y citar el baseline con garantias.
+- Demostraciones con webcam: el script permite ejecutar deteccion en directo desde la camara (`python infer.py 0 --show`).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) sobre el split de validacion de BDD100K:
+Resultados declarados por el autor del modelo sobre el split de validacion de BDD100K (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
-| mAP@50:95 (val) | 30.9 |
-| mAP@50 (val) | 57.2 |
-| mAP@75 (val) | 28.5 |
+| mAP@50:95 (val) | 30,9 |
+| mAP@50 (val) | 57,2 |
+| mAP@75 (val) | 28,5 |
+| AP small | 14,7 |
+| AP medium | 35,8 |
+| AP large | 51,8 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en la misma tabla.
+Rendimiento por clase (AP):
+
+| Clase | AP |
+|---|---|
+| person | 32,9 |
+| rider | 24,3 |
+| car | 50,4 |
+| bus | 45,8 |
+| truck | 44,3 |
+| bike | 24,2 |
+| motor | 23,0 |
+| traffic light | 25,8 |
+| traffic sign | 38,4 |
+| train | 0,0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 41.3 M de parametros y backbone ResNet-50, el modelo es ligero y cabe holgadamente en GPU de consumo, aunque el dato exacto no se documenta.
-- GPU recomendadas: cualquier GPU NVIDIA compatible con CUDA 11.3; el entorno tambien ofrece build de CPU.
-- Cabe en GPU de consumo: si, por el tamano del modelo (41.3 M de parametros), aunque no se especifica un modelo concreto en la documentacion.
-- Opciones de despliegue: detectron2 0.6 con torch 1.10.1 (wheel precompilado de Meta), script `infer.py` incluido; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles. La model card indica que la demostracion se genero con `infer.py` en CPU con umbral de score 0.3.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 41,4 M de parametros en precision completa el peso de los pesos ronda los 170 MB, por lo que cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: el autor verifica en una RTX 4070 SUPER (0,05 s/imagen). El entorno CUDA 11.3 funciona en GPUs hasta la serie RTX 40.
+- Cabe en GPU consumer: si, incluidas GPUs de gama media y baja con suficiente memoria para el grafo de detectron2.
+- Opciones de despliegue: detectron2 con el entorno fijado (`env/requirements-cu113.txt` para GPU o `env/requirements-cpu.txt` para CPU), Python 3.9, torch 1.10, detectron2 0.6. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia: 0,05 s/imagen en RTX 4070 SUPER; 1,5 s/imagen en CPU de 8 hilos.
+- Throughput: aproximadamente 20 imagenes/s en RTX 4070 SUPER y 0,67 imagenes/s en CPU de 8 hilos.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de otros detectores sobre BDD100K (por ejemplo, variantes de mmdetection o RetinaNet) que permitan una comparacion con numeros verificables. La model card menciona que las predicciones originales del autor usan el orden de clases de mmdetection, pero no ofrece metricas de esos modelos.
-
-| Modelo | Parametros | Contexto | mAP@50:95 (val BDD100K) | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Dataset | mAP@50:95 | Licencia |
 |---|---|---|---|---|---|
-| Este modelo (Faster R-CNN R50-FPN 1x) | 41.447.492 | no aplica | 30.9 (declarado) | BDD100K | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este modelo (Faster R-CNN R50-FPN 1x) | Faster R-CNN + ResNet-50 + FPN | 41,4 M | BDD100K (10 clases) | 30,9 | BDD100K (solo investigacion) |
+| Faster R-CNN R50-FPN 1x (COCO, detectron2) | Faster R-CNN + ResNet-50 + FPN | ~41,8 M | COCO (80 clases) | no disponible en esta ficha | Apache 2.0 (detectron2) |
+| Otros baselines de BDD100K de 2020 | no disponible | no disponible | BDD100K | no disponible | no disponible |
+
+No se dispone de datos comparativos adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Reproduccion no exacta: frente a las predicciones publicadas por el autor en 20 imagenes de test, esta copia genera 830 cajas frente a 834; ninguna caja es identica (IoU >= 0.9999) y 795 tienen correspondencia con IoU >= 0.5. La causa es desconocida; se descartaron diferencias de pesos, anclas, estadisticas de pixel y tamano de test (800 es el que mejor concuerda entre 600 y 1024).
-- Nombres de clase: la exportacion original del autor usa el orden de clases de mmdetection (las senales aparecen como "train", los camiones como "bus"); `infer.py` escribe los nombres de clase del modelo, por lo que hay que tenerlo en cuenta al comparar salidas.
-- Dependencias fragiles: detectron2 0.6 falla al importar con Pillow 10 o superior, y torch 1.10 requiere numpy 1.x y setuptools anterior a 70; los pines del entorno pueden degradar paquetes de un entorno existente, por lo que se recomienda uno nuevo.
-- Licencia: licencia BDD100K (license: other), con terminos propios en el fichero LICENSE.txt del repositorio; es imprescindible revisarlos antes de cualquier uso comercial.
-- Sesgos y alucinacion: no hay informacion sobre sesgos del dataset ni sobre tasas de falsos positivos mas alla de las metricas agregadas; como todo detector, puede producir cajas espurias, especialmente con umbrales de score bajos.
-- Ambito limitado: disenado para escenas de conduccion de BDD100K; su comportamiento fuera de ese dominio (otras camaras, paises, condiciones meteorologicas extremas) no esta documentado.
-- Sin soporte de texto ni multilingue: no es un modelo de lenguaje y no admite prompts, tool calling ni agentes.
+- Licencia BDD100K: uso exclusivamente educativo, de investigacion y sin animo de lucro; el uso comercial no esta permitido.
+- El checkpoint original no incluia configuracion ni nombres de clase; la reconstruccion es del autor del espejo y podria no coincidir exactamente con el entrenamiento original.
+- La clase `train` obtiene AP 0,0, probablemente por falta de ejemplos o por la rareza de la clase en el split de validacion.
+- Rendimiento bajo en objetos pequenos (AP small 14,7), lo que limita su uso en escenas con objetos lejanos.
+- Riesgo de falsos positivos y negativos: el umbral por defecto de 0,3 puede requerir ajuste segun la aplicacion.
+- Solo detecta 10 clases de BDD100K; no cubre otras categorias de trafico ni objetos fuera de ese vocabulario.
+- Requiere un stack antiguo y fijado (Python 3.9, torch 1.10, detectron2 0.6); no funciona con Pillow 10 ni numpy 2.
+- No se han documentado sesgos especificos, pero al entrenarse con BDD100K hereda los sesgos de ese dataset (principalmente escenas de conduccion en EE. UU. y otras regiones concretas).
+- La verificacion de predicciones muestra que 795 de 834 cajas coinciden con las del autor; la causa de las diferencias restantes es desconocida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/bdd100k-detectron2-faster-rcnn-r50-fpn-1x
-- Licencia BDD100K del repositorio: https://huggingface.co/dronefreak/bdd100k-detectron2-faster-rcnn-r50-fpn-1x/blob/main/LICENSE.txt
-- Dataset referenciado: https://huggingface.co/datasets/dronefreak/BDD100K
-- Poster de la demostracion: https://huggingface.co/dronefreak/bdd100k-detectron2-faster-rcnn-r50-fpn-1x/resolve/main/assets/demo_banner_poster.jpg
-- Video de la demostracion: https://huggingface.co/dronefreak/bdd100k-detectron2-faster-rcnn-r50-fpn-1x/resolve/main/assets/demo_banner.mp4
+- Licencia BDD100K: https://huggingface.co/dronefreak/bdd100k-detectron2-faster-rcnn-r50-fpn-1x/blob/main/LICENSE.txt
+- Dataset BDD100K en Hugging Face: https://huggingface.co/datasets/dronefreak/BDD100K
+- Servidor original del checkpoint (Berkeley): http://128.32.162.150/bdd100k/models/deprecated/detection/
+- Repositorio de detectron2: https://github.com/facebookresearch/detectron2
+- Web oficial de BDD100K: https://bdd-data.berkeley.edu/

@@ -2,89 +2,106 @@
 
 ## Resumen
 
-kural-270m es un modelo de lenguaje publicado en Hugging Face por el usuario itspigeon bajo licencia Apache 2.0. El nombre sugiere un modelo de aproximadamente 270 millones de parametros, un rango de tamano que lo situa en la categoria de modelos pequenos, adecuados para inferencia en hardware modesto o incluso en CPU. El termino "kural", que en tamil significa "regla" o "verso" (y da nombre a la obra clasica de la literatura tamil Thirukkural), podria indicar un enfasis en ese idioma, aunque la model card no lo confirma.
+Kural 270M es un ajuste fino (SFT) del modelo Gemma 3 270M-it de Google, especializado en tamil y publicado por el desarrollador independiente itspigeon. Se trata de un modelo de lenguaje de 268 millones de parámetros (167,8 M en el embedding y 100,3 M en el transformer) que hereda la arquitectura Gemma 3 y el tokenizador original de 262 000 entradas, sin modificaciones. Su objetivo es dar un primer paso hacia un modelo pequeño centrado en tamil que pueda ejecutarse en cualquier portátil sin GPU.
 
-La informacion disponible es muy limitada: la model card publicada no contiene mas que la declaracion de licencia, sin descripcion de arquitectura, datos de entrenamiento, capacidades o resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y la fecha de creacion y actualizacion es la misma, lo que apunta a una publicacion reciente y sin actividad posterior.
+El modelo parte del checkpoint instruction-tuned de Google y se entrena con instrucciones en tamil y en inglés, empleando un contexto de entrenamiento de solo 384 tokens. Es una versión experimental temprana (v0.1) que, según su propio autor, mejora de forma medible al modelo base en tamil pero sigue siendo limitada: comete errores factuales, divaga tras responder y no procesa todavía tamil romanizado (Tanglish).
 
-Por tanto, esta ficha se redacta con los escasos datos verificables disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier uso en produccion deberia ir precedido de una evaluacion directa del modelo, dado que no existe informacion publica sobre su calidad, sesgos o comportamiento.
+Su relevancia actual reside en la escasez de modelos pequeños verdaderamente orientados al tamil: la mayoría de alternativas multilingües dedican una fracción mínima de su capacidad a esta lengua. Kural 270M demuestra que un ajuste fino ligero sobre un modelo de 270 M puede mejorar la modelización del lenguaje en tamil (reducción del 9,6 % en bits por byte) a un coste de cómputo mínimo, lo que lo hace útil para experimentación, prototipado y despliegue en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 270 millones (inferido del nombre, no confirmado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Gemma 3 text) |
+| Parametros totales | 268 098 176 (167,8 M embedding + 100,3 M transformer) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 384 tokens usados en entrenamiento (contexto nativo de Gemma 3 270M no especificado en la informacion disponible) |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Tamil (principal), ingles |
+| Licencia | Gemma (terminos de licencia de Google) |
+| Formato de pesos | safetensors (model.safetensors, fp32, 1,07 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre "kural-270m" sugiere un transformer decoder-only de aproximadamente 270 millones de parametros, pero el autor no especifica ni la familia arquitectonica, ni el numero de capas, ni las dimensiones ocultas, ni si emplea tecnicas como grouped-query attention o activaciones SwiGLU.
+Kural 270M es un transformer decoder-only denso que conserva íntegramente la arquitectura del Gemma 3 270M-it: mismo tokenizador de 262 000 entradas (sin cambios), misma plantilla de chat Gemma y mismos componentes internos. El ajuste se realizó mediante supervisión de instrucciones (SFT) sobre el checkpoint instruction-tuned de Google, obtenido a través del espejo sin restricciones `unsloth/gemma-3-270m-it`. No se documenta en la información disponible el uso de RLHF, DPO ni ninguna otra etapa de alineación posterior.
 
-Tampoco hay datos sobre el corpus de entrenamiento: se desconoce el numero de tokens procesados, la composicion del dataset, si hubo fases de ajuste supervisado o de alineacion mediante RLHF o DPO, y que tokenizador utiliza. La model card se limita a declarar la licencia Apache 2.0.
+Los datos de entrenamiento provienen de cuatro conjuntos: `abhinand/tamil-alpaca-orca` (instrucciones en tamil), `CohereForAI/aya_dataset` (multilingüe, con cobertura de tamil), `RajeevanL/tamil_squad-2.0` (comprensión lectora en tamil, solo split de entrenamiento) y `yahma/alpaca-cleaned` (instrucciones en inglés). El contexto de entrenamiento se limitó a 384 tokens, lo que constituye la restricción técnica más relevante del modelo: aunque la arquitectura base soporte ventanas mayores, el ajuste se hizo con secuencias cortas. La pérdida de validación SFT sobre 58 conversaciones reservadas fue de 2,364 (perplejidad 10,6). No se especifica el número total de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Por su tamano (aproximadamente 270 millones de parametros), es previsible que pueda realizar generacion de texto basica, pero no hay confirmacion oficial.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el nombre podria sugerir relacion con el tamil, sin confirmar).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto conversacional en tamil e inglés, con plantilla de chat Gemma incluida.
+- Respuesta a instrucciones en tamil: explicaciones, resúmenes y respuestas a preguntas simples.
+- Comprensión lectora básica en tamil (entrenado con el split de entrenamiento de Tamil SQuAD 2.0).
+- Razonamiento de sentido común de elección múltiple en tamil, ligeramente por encima del azar (IndicCOPA-ta: 0,546 frente a 0,522 del base).
+- Clasificación de sentimiento cero-disparo en tamil (IndicSentiment-ta: 0,495, prácticamente equivalente al base).
+- Modelización del lenguaje en tamil: mejora del 9,6 % en bits por byte sobre texto no visto.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- No procesa tamil romanizado (Tanglish) según advierte el propio autor.
 
 ## Casos de uso
 
-Dado que no se han publicado capacidades ni evaluaciones, los siguientes casos son escenarios plausibles para un modelo de este tamano, no aplicaciones validadas por el autor:
-
-- Prototipado rapido en local: un modelo de aproximadamente 270 millones de parametros puede ejecutarse en CPU o en GPU de consumo para experimentar con pipelines de generacion de texto sin infraestructura dedicada.
-- Clasificacion y etiquetado de texto: los modelos pequenos suelen emplearse para tareas de clasificacion, analisis de sentimiento o extraccion de entidades tras un ajuste fino especifico.
-- Generacion de texto asistida en entornos con recursos limitados: util para completar plantillas, resumir fragmentos cortos o redactar respuestas breves en dispositivos de borde.
-- Filtrado y preprocesado en pipelines NLP: puede actuar como primer estadio para descartar o enrutar contenido antes de pasarlo a un modelo mayor.
-- Educacion e investigacion: util como banco de pruebas para estudiar comportamiento de modelos pequenos, tecnicas de cuantizacion o ajuste fino con presupuesto reducido.
-- Experimentacion con cuantizacion: si se publican pesos en formatos compatibles, podria servir para comparar tecnicas de cuantizacion en un modelo de baja huella de memoria.
-
-En todos los casos, la idoneidad real depende de una evaluacion empirica que el autor no ha proporcionado.
+- Prototipado de asistentes conversacionales en tamil: el modelo mantiene diálogos multi-turno con la plantilla de chat Gemma y cabe en CPU, lo que permite validar flujos de conversación antes de invertir en modelos mayores.
+- Experimentación académica con modelos pequeños para lenguas de bajos recursos: sirve como línea base reproducible para estudiar el efecto del ajuste fino en tamil con presupuesto de cómputo mínimo.
+- Generación de texto asistida en tamil en entornos sin GPU: con aproximadamente 3 tokens/s en CPU en fp32, es viable para borradores cortos, respuestas de chat o textos de relleno.
+- Clasificación y etiquetado ligero en tamil: su rendimiento en IndicSentiment-ta (0,495) permite usarlo como componente de triaje o preetiquetado dentro de un pipeline mayor, siempre con revisión humana.
+- Evaluación de técnicas de cuantización y despliegue en hardware modesto: al ser un modelo de 268 M en fp32 (1,07 GB), es un banco de pruebas ideal para medir latencia y memoria en portátiles, Raspberry Pi o contenedores pequeños.
+- Educación y demostraciones: permite mostrar en un cuaderno Colab gratuito (runtime CPU o T4) cómo funciona un ajuste fino de instrucciones para una lengua india, sin coste de infraestructura.
+- Respuestas a preguntas sobre pasajes cortos en tamil: su entrenamiento con Tamil SQuAD 2.0 lo hace adecuado para tareas extractivas de contexto breve, respetando el límite de 384 tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
+
+| Metrica | gemma-3-270m-it (base) | kural-270m |
+|---|---:|---:|
+| Bits por byte, texto tamil no visto (menor es mejor) | 0,606 | 0,548 (−9,6 %) |
+| Tamil cloze sanity set (22 items) | 0,409 | 0,455 |
+| IndicCOPA-ta (500 items, azar = 0,50) | 0,522 | 0,546 |
+| IndicSentiment-ta (998 items, azar ≈ 0,50) | 0,493 | 0,495 |
+| Prompts de chat con respuesta de referencia corta contenida (14) | 1/14 | 3/14 |
+| Perdida de validacion SFT (58 conversaciones reservadas) | no disponible | 2,364 (ppl 10,6) |
+
+La mejora más clara se produce en bits por byte sobre 200 pasajes del split de validación de Tamil SQuAD 2.0, texto que el modelo no vio durante el entrenamiento. Las ganancias en IndicCOPA-ta y en la prueba de chat son modestas pero consistentes; en IndicSentiment-ta la diferencia es marginal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de aproximadamente 270 millones de parametros, en FP16 requeriria del orden de 0,5-0,6 GB solo para los pesos, y en cuantizacion de 8 bits o 4 bits bastante menos, pero estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano, pero sin confirmacion oficial.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende de los formatos de pesos publicados, que no se especifican.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB de pesos más overhead de activaciones y caché KV; en la práctica, menos de 2 GB para contextos cortos.
+- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con memoria compartida.
+- Funciona en CPU sin GPU: el autor reporta unos 3 tokens/s en fp32 en un portátil convencional.
+- Despliegue: transformers (versión >=4.53, <5) con torch y sentencepiece; compatible con text-generation-inference y endpoints según los tags del repositorio. No se documentan pesos GGUF, por lo que llama.cpp y Ollama no están soportados de forma nativa sin conversión previa.
+- Latencia y throughput: no se publican cifras de throughput en GPU; en CPU, los 3 tokens/s en fp32 implican respuestas de 100-160 tokens en 30-55 segundos.
+- Recomendaciones de generación del autor: decodificación greedy (`do_sample=False`), `repetition_penalty` entre 1,1 y 1,2 y `max_new_tokens` de 100 a 160; salidas más largas tienden a desviarse.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen las caracteristicas tecnicas del modelo. A modo de referencia de categoria (modelos de ~270-300 millones de parametros), podrian considerarse alternativas como SmolLM2-360M (Hugging Face), Qwen2.5-0.5B (Alibaba) o Gemma-2-270M (Google), pero no se dispone de datos de kural-270m para comparar parametros efectivos, contexto, rendimiento ni calidad.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| kural-270m | 268 M | 384 tokens (entrenamiento) | Tamil, ingles | Gemma | Ajuste fino específico para tamil |
+| google/gemma-3-270m-it | 270 M | No disponible en la informacion | Multilingue | Gemma | Modelo base; peor bits por byte en tamil (0,606 frente a 0,548) |
+| Modelos pequeños especializados en lenguas indias | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Datos publicos de rendimiento |
-|---|---|---|---|---|
-| kural-270m | ~270M (inferido) | no disponible | Apache 2.0 | no disponible |
-| SmolLM2-360M | 360M | 8K (segun model card publica) | Apache 2.0 | si, publicados por el autor |
-| Qwen2.5-0.5B | 500M | 32K (segun model card publica) | Apache 2.0 | si, publicados por el autor |
-| Gemma-2-270M | 270M | 8K (segun model card publica) | Gemma license | si, publicados por el autor |
-
-Los datos de los modelos comparativos provienen de sus respectivas model cards publicas y no de una evaluacion conjunta.
+La comparación directa más fiable es contra su propio modelo base, para el que se dispone de métricas medidas con el mismo código: Kural 270M mejora en bits por byte, cloze y elección múltiple, con una diferencia mínima en sentimiento. No se han identificado en la información disponible otros modelos de tamaño y especialización comparables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay informacion sobre arquitectura, datos de entrenamiento, tokenizador ni evaluaciones, lo que impide valorar su calidad o adecuacion.
-- Riesgo de alucinacion: desconocido, pero los modelos de este tamano suelen presentar tasas elevadas de errores factuales en tareas abiertas.
-- Sesgos conocidos: no documentados; al desconocerse el corpus de entrenamiento no puede evaluarse el sesgo de genero, idioma, cultura o dominio.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el usuario debe verificar que los pesos publicados cumplen efectivamente esa licencia y que no incorporan material con restricciones adicionales.
-- Caveat para produccion: al no existir benchmarks ni evaluaciones independientes, no se recomienda su uso en produccion sin una validacion previa exhaustiva en el caso de uso concreto.
-- Actividad del repositorio: cero descargas y cero likes en la fecha de consulta, sin actualizaciones desde su creacion, lo que sugiere falta de mantenimiento o de validacion por la comunidad.
+- Estado experimental (v0.1): el autor advierte explícitamente de que el modelo afirma hechos incorrectos y no debe usarse como fuente de datos.
+- Divagación: tiende a seguir generando texto después de haber respondido; conviene limitar `max_new_tokens` y usar penalización de repetición.
+- Contexto de entrenamiento de solo 384 tokens: no es adecuado para documentos largos ni conversaciones con historial extenso.
+- No soporta tamil romanizado (Tanglish), lo que excluye buena parte del uso real en redes sociales y mensajería.
+- Rendimiento cercano al azar en clasificación de sentimiento (0,495) y muy limitado en sentido común (0,546): no es fiable para tareas de razonamiento.
+- Riesgo elevado de alucinación factual por su tamaño y por el escaso volumen de entrenamiento.
+- Sesgos: no se documentan evaluaciones de sesgo; al heredar datos de Gemma 3 y de Alpaca/Aya, puede reproducir sesgos de esos corpus.
+- Licencia Gemma: el uso comercial está sujeto a los términos de Google, que incluyen restricciones de uso aceptable y obligaciones de atribución; conviene revisarlos antes de desplegar en producción.
+- Pesos solo en fp32 y sin variantes cuantizadas publicadas: el despliegue eficiente en GPU requiere convertir el modelo a fp16/bf16 o cuantizarlo por cuenta propia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/itspigeon/kural-270m
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/google/gemma-3-270m-it
+- Espejo sin restricciones del base: https://huggingface.co/unsloth/gemma-3-270m-it
+- Dataset tamil-alpaca-orca: https://huggingface.co/datasets/abhinand/tamil-alpaca-orca
+- Dataset Aya: https://huggingface.co/datasets/CohereForAI/aya_dataset
+- Dataset Tamil SQuAD 2.0: https://huggingface.co/datasets/RajeevanL/tamil_squad-2.0
+- Dataset Alpaca cleaned: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Benchmark IndicCOPA: https://huggingface.co/datasets/ai4bharat/IndicCOPA
+- Benchmark IndicSentiment: https://huggingface.co/datasets/ai4bharat/IndicSentiment

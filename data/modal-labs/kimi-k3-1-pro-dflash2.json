@@ -33,12 +33,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": 2838679040,
   "parameters_human": "2.84B",
-  "storage_bytes": 11354737424,
-  "storage_human": "11.4 GB",
+  "storage_bytes": 5677368712,
+  "storage_human": "5.7 GB",
   "context_length": null,
   "base_model": "moonshotai/Kimi-K3.1-Pro",
   "formats": [

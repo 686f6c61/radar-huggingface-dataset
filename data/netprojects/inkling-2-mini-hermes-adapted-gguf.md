@@ -2,88 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-hermes-adapted-GGUF es una cuantización en formato GGUF del modelo multimodal Inkling 2 Mini en su variante adaptada con Hermes, publicada por el usuario netprojects. El modelo base es harness-hub/Inkling-2-Mini-hermes-adapted, un merge de un LoRA Hermes sobre Inkling 2 Mini, y esta versión concreta ofrece tres cuantizaciones (Q3_K_M, Q4_K_M y Q5_K_M) listas para su uso con llama.cpp mediante el binario llama-mtmd-cli. El pipeline declarado es image-text-to-text, lo que confirma que el modelo procesa tanto texto como imágenes.
+Inkling 2 Mini Hermes-adapted es un modelo multimodal de tipo image-text-to-text derivado del modelo base Inkling 2 Mini, publicado por el colectivo Harness Hub y adaptado mediante un LoRA de tipo "Hermes" que posteriormente se fusiona (merge) con los pesos base. Esta ficha corresponde concretamente a la cuantización GGUF publicada por el usuario netprojects, que convierte la versión Q8_0 fusionada de Harness Hub en tres variantes de menor precisión (Q3_K_M, Q4_K_M y Q5_K_M) para su uso en llama.cpp.
 
-El modelo cuenta con 26.070.385.152 parámetros (aproximadamente 26.000 millones) según los datos de safetensors del repositorio, y el repositorio GGUF ocupa 51,7 GB en total, incluyendo las tres variantes cuantizadas y el proyector visual BF16. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales más allá de la atribución indicada en los ficheros LICENSE y NOTICE.
+El modelo cuenta con 26.070.385.152 parámetros totales (aproximadamente 26.000 millones), lo que lo sitúa en la gama de modelos medianos-grandes aptos para despliegue en una sola GPU de 24-80 GB según cuantización. Mantiene capacidad de entrada de imagen y texto, e incorpora un proyector visual BF16 independiente (mmproj) que no ha sido cuantizado.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de 26B en hardware de consumo mediante cuantización Q4_K_M, con soporte para inferencia multimodal a través de llama.cpp. No obstante, el autor advierte explícitamente que las capacidades de tool calling en GGUF, el rendimiento en contexto largo y los benchmarks de agente del modelo original no han sido validados en esta cuantización.
+Su relevancia actual radica en que ofrece una vía práctica de ejecutar un modelo multimodal de 26B en hardware de consumo mediante cuantizaciones K-quant, con licencia Apache-2.0 que permite uso comercial. No obstante, la model card advierte explícitamente de que las pruebas realizadas se limitan a un fixture visual local y que el rendimiento en tool calling, contexto largo y benchmarks de agente no ha sido validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text; transformer presumiblemente, no confirmado) |
-| Parametros totales | 26.070.385.152 (~26B) |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; arquitectura interna no especificada en la informacion proporcionada) |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M (GGUF); proyector visual en BF16 |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M (GGUF); proyector visual BF16 sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector visual mmproj en BF16 |
+| Formato de pesos | GGUF (llama.cpp); proyector visual mmproj BF16 |
+| Modelo base | harness-hub/Inkling-2-Mini-hermes-adapted (merge de LoRA Hermes sobre Inkling 2 Mini) |
+| Origen del GGUF | Requantizacion del Q8_0 fusionado de Harness Hub, no de BF16 directo |
+| Tamano del repo | 51.7 GB |
+| Libreria | gguf |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base Inkling 2 Mini en la documentación proporcionada. El pipeline declarado es image-text-to-text, lo que implica una arquitectura multimodal con un codificador visual y un proyector que alimenta el modelo de lenguaje. El proyector visual se distribuye como fichero separado en BF16 (mmproj-Inkling-2-Mini-BF16.gguf) y se mantiene sin cambios respecto al repositorio original ggml-org/Inkling-2-Mini-GGUF.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Inkling 2 Mini en la documentacion proporcionada. Se sabe que se trata de un modelo multimodal que procesa imagen y texto (pipeline image-text-to-text) y que emplea un proyector visual separado en formato BF16 (mmproj-Inkling-2-Mini-BF16.gguf), lo que sugiere una arquitectura del tipo vision encoder + proyector + decoder de lenguaje, habitual en modelos multimodales.
 
-El proceso de creación de esta versión concreta es el siguiente: se parte de un merge de un LoRA Hermes sobre Inkling 2 Mini (realizado por harness-hub), se cuantiza a Q8_0, y netprojects realiza una recuantización desde ese Q8_0 a Q3_K_M, Q4_K_M y Q5_K_M. Es importante señalar que no se trata de una cuantización directa desde BF16, sino de una recuantización desde Q8_0, lo que puede introducir una pérdida adicional de precisión respecto a una cuantización directa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+El proceso de adaptacion consiste en un LoRA de tipo "Hermes" aplicado sobre el modelo base y posteriormente fusionado en los pesos (lora-merged), dando lugar al checkpoint harness-hub/Inkling-2-Mini-hermes-adapted. La cuantizacion publicada por netprojects parte del Q8_0 fusionado de Harness Hub, no del BF16 original, lo que implica una doble perdida de precision acumulada (BF16 -> Q8_0 -> Q4_K_M/Q5_K_M/Q3_K_M). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está adaptado con Hermes, lo que sugiere un ajuste orientado a instrucciones y diálogo.
-- Procesamiento de imágenes: pipeline image-text-to-text confirmado; el autor verificó localmente la descripción de una imagen de prueba con colores y formas correctos.
-- Inferencia multimodal mediante llama.cpp: requiere el binario llama-mtmd-cli y el fichero mmproj BF16.
-- Tool calling: no validado en formato GGUF según el autor; el modelo base podría soportarlo, pero no hay confirmación.
-- Razonamiento multi-step y agentes: no validado; el autor indica que los benchmarks de agente del modelo original no se han comprobado en esta cuantización.
-- Capacidades multilingües: no disponible; no se especifican idiomas soportados.
-- Contexto largo: no validado en esta cuantización.
+- Generacion de texto conversacional en formato chat (requiere `--jinja` para aplicar la plantilla de chat en llama.cpp).
+- Comprension de imagenes: identificacion de colores y formas verificada en un fixture local con las tres cuantizaciones.
+- Capacidad multimodal image-text-to-text (entrada conjunta de imagen y texto).
+- Adaptacion de estilo "Hermes", orientada a conversacion e instrucciones.
+- Soporte de tool calling en formato GGUF: no validado por el autor de la cuantizacion.
+- Razonamiento multi-paso y comportamiento de agente: no validado; los benchmarks de agente del modelo upstream no se han comprobado en esta cuantizacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Descripción y análisis de imágenes en local: el modelo puede procesar imágenes junto con prompts de texto para generar descripciones, identificar objetos, colores y formas. Es adecuado para entornos sin conexión o con requisitos de privacidad, ejecutándose con llama-mtmd-cli y el proyector visual BF16.
-- Asistente conversacional multimodal en estación de trabajo: con 26B parámetros en Q4_K_M, cabe en GPUs de consumo de gama alta (24 GB VRAM o más) y permite mantener conversaciones multi-turno con entrada de imágenes, útil para prototipado de aplicaciones de visión-lenguaje.
-- Procesamiento de documentos con imágenes: extracción de información de capturas, diagramas o formularios escaneados combinando el entendimiento visual con la generación de texto del modelo.
-- Evaluación y experimentación con modelos multimodales: investigadores que necesiten probar un modelo de 26B con capacidades de visión en hardware asequible pueden usar las variantes Q3_K_M (más compacta) o Q4_K_M (equilibrada) para comparar calidad frente a precisión.
-- Despliegue en entornos con requisitos de licencia permisiva: al ser Apache-2.0, puede integrarse en productos comerciales sin las restricciones de licencias copyleft o de uso limitado, siempre que se respete la atribución indicada en LICENSE y NOTICE.
-- Generación de código asistida por imágenes: el modelo puede recibir capturas de pantalla de código o diagramas de arquitectura y generar explicaciones o fragmentos de código, aunque el soporte de tool calling no está validado en esta cuantización.
+- Asistente conversacional multimodal en local: el modelo puede mantener dialogos de varios turnos combinando texto e imagenes, adecuado para prototipos de asistente personal que requieran privacidad y ejecucion on-premise con llama.cpp.
+- Descripcion y analisis de imagenes en pipelines internos: con el proyector visual BF16 y `llama-mtmd-cli`, se puede automatizar el etiquetado o la descripcion de imagenes en lotes sin depender de APIs externas.
+- Despliegue en hardware de consumo: la variante Q4_K_M permite ejecutar un modelo de 26B en GPUs de gama alta de consumo, util para laboratorios y desarrolladores individuales que quieran experimentar con modelos multimodales sin infraestructura de datacenter.
+- Generacion de codigo asistida: aunque no validado en esta cuantizacion, el modelo base esta orientado a instrucciones y puede emplearse en tareas de generacion y explicacion de codigo, con la cautela de verificar resultados por la falta de benchmarks.
+- Investigacion sobre cuantizacion: el repositorio ofrece tres niveles (Q3_K_M, Q4_K_M, Q5_K_M) del mismo checkpoint, lo que permite estudiar el impacto de la precision en tareas multimodales comparando salidas sobre el mismo fixture.
+- Base para fine-tuning adicional: al estar en formato GGUF y licencia Apache-2.0, sirve como punto de partida para experimentos de adaptacion o para integrarse en aplicaciones que ya usan llama.cpp como runtime.
+- Integracion en aplicaciones de escritorio o edge: el formato GGUF y la compatibilidad con llama.cpp facilitan su inclusion en herramientas locales que necesiten capacidades de vision y lenguaje sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que el rendimiento en contexto largo, el tool calling en GGUF y los benchmarks de agente del modelo original no han sido validados. La única verificación reportada es una prueba local de inferencia multimodal con una imagen de prueba, en la que el modelo devolvió correctamente los colores y formas, tanto en Q4_K_M como en Q5_K_M y Q3_K_M.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las puntuaciones de benchmarks de agente del modelo upstream no fueron validadas en esta cuantizacion, y que las pruebas realizadas se limitan a un fixture visual local (identificacion correcta de colores y formas) con Q3_K_M, Q4_K_M y Q5_K_M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para Q4_K_M, aproximadamente 15-17 GB (26B parámetros a ~4,5 bits por peso más overhead); para Q5_K_M, aproximadamente 18-20 GB; para Q3_K_M, aproximadamente 11-13 GB. Estas estimaciones son orientativas y no están confirmadas por el autor.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para Q4_K_M y Q5_K_M; GPUs con 16 GB (RTX 4080, RTX 4060 Ti 16GB) para Q3_K_M. Para Q5_K_M con contexto largo, se recomienda 24 GB o más.
-- Cabe en GPU de consumo: sí, en GPUs de 24 GB para Q4_K_M y en GPUs de 16 GB para Q3_K_M, según estimaciones.
-- Opciones de despliegue: llama.cpp con el binario llama-mtmd-cli (build 12774 verificado por el autor) y flag --jinja para aplicar la plantilla de chat. No se mencionan otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano del repo (51.7 GB para el conjunto de cuantizaciones) y en los 26B de parametros, Q4_K_M ronda los 16-18 GB de pesos, Q5_K_M los 19-21 GB y Q3_K_M los 12-14 GB, a lo que hay que sumar el proyector visual BF16 y el contexto KV cache (estimaciones no confirmadas por el autor).
+- GPU recomendadas: no especificadas en la informacion proporcionada. Por tamano, cabria esperar RTX 4090 (24 GB) para Q4_K_M y Q5_K_M, y GPUs de 16 GB para Q3_K_M, aunque no hay validacion publicada.
+- Cabe en GPU de consumo: probablemente si en RTX 4090 y GPUs de 24 GB para Q4_K_M; en GPUs de 16 GB solo Q3_K_M con margen ajustado. No confirmado.
+- Opciones de despliegue: llama.cpp (verificado con build 12774 usando `llama-mtmd-cli` y `--jinja`). Compatibilidad con vLLM, Ollama o TGI no indicada.
+- Latencia y throughput: no disponibles. El autor no publica mediciones de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-hermes-adapted-GGUF (este) | ~26B | no disponible | Apache-2.0 | GGUF (Q3/Q4/Q5) | Multimodal, recuantizado desde Q8_0 |
-| harness-hub/Inkling-2-Mini-hermes-adapted-GGUF | ~26B | no disponible | Apache-2.0 | GGUF Q8_0 | Versión de mayor precisión, upstream |
-| ggml-org/Inkling-2-Mini-GGUF | ~26B | no disponible | no disponible | GGUF | Modelo original sin adaptación Hermes |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparacion rigurosa. Como referencia estructural, el propio modelo base harness-hub/Inkling-2-Mini-hermes-adapted y el checkpoint ggml-org/Inkling-2-Mini-GGUF son las alternativas directas de mayor precision, pero no se dispone de sus especificaciones completas ni de benchmarks.
 
-No se dispone de información sobre otros modelos multimodales de tamaño similar (como Qwen2-VL-27B o similares) en la documentación proporcionada, por lo que no se puede establecer una comparativa de rendimiento con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| netprojects/Inkling-2-Mini-hermes-adapted-GGUF | 26.070.385.152 | no disponible | Apache-2.0 | GGUF (Q3/Q4/Q5) |
+| harness-hub/Inkling-2-Mini-hermes-adapted-GGUF | no disponible | no disponible | no disponible | GGUF Q8_0 |
+| ggml-org/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | GGUF |
 
 ## Limitaciones y advertencias
 
-- La cuantización es una recuantización desde Q8_0, no desde BF16, lo que puede acumular pérdida de precisión adicional respecto a una cuantización directa.
-- El tool calling en formato GGUF no ha sido validado; no se recomienda su uso en producción para function calling sin pruebas previas.
-- El rendimiento en contexto largo no ha sido validado; no se conoce la longitud de contexto efectiva del modelo.
-- Los benchmarks de agente del modelo original no se han comprobado en esta cuantización.
-- No se especifican los idiomas soportados; el rendimiento en castellano u otros idiomas distintos del inglés es desconocido.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad factual para esta cuantización.
-- Sesgos conocidos: no disponibles; no se ha publicado información sobre sesgos del modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero se debe consultar LICENSE y NOTICE para la atribución y modificaciones requeridas.
-- Requiere una build reciente de llama.cpp compatible con Inkling (verificada con build 12774) y el flag --jinja para la plantilla de chat; versiones antiguas pueden no funcionar.
-- El proyector visual debe ser el fichero mmproj-Inkling-2-Mini-BF16.gguf del repositorio ggml-org; no se incluye en el repositorio de netprojects como fichero separado descargable de forma independiente según la información disponible.
+- La cuantizacion parte de un Q8_0 ya cuantizado, no del BF16 original: se acumula perdida de precision respecto al modelo de referencia.
+- El autor no ha validado tool calling en formato GGUF, ni rendimiento en contexto largo, ni benchmarks de agente. Cualquier uso en produccion que dependa de estas capacidades requiere evaluacion propia.
+- Las pruebas de vision se limitan a un unico fixture local (colores y formas); no hay evidencia de robustez en tareas visuales complejas.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni calidad multilingue.
+- Riesgo de alucinacion no cuantificado: al no haber benchmarks, no puede estimarse su fiabilidad en dominios factuales.
+- Requiere una build reciente y compatible de llama.cpp con soporte Inkling y la flag `--jinja` para aplicar la plantilla de chat; versiones antiguas pueden fallar.
+- La licencia Apache-2.0 permite uso comercial, pero debe revisarse el archivo NOTICE para atribuciones y modificaciones del modelo base y del LoRA fusionado.
+- El modelo base es una adaptacion LoRA fusionada de origen comunitario (Harness Hub); la trazabilidad del entrenamiento original no esta documentada en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-hermes-adapted-GGUF
-- Modelo base (merge Q8_0): https://huggingface.co/harness-hub/Inkling-2-Mini-hermes-adapted-GGUF
-- Modelo original (proyector visual BF16): https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Repositorio llama.cpp: no disponible en la información proporcionada
+- Modelo base fusionado (Harness Hub, Q8_0): https://huggingface.co/harness-hub/Inkling-2-Mini-hermes-adapted-GGUF
+- Checkpoint GGUF original de ggml-org: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Vision projector BF16 referenciado: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF/tree/0bdc580634ceac4c4d921f452777bf44228de9af

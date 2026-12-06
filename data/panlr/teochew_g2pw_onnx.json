@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "teochew-gonghang/teochew_g2pW_onnx",
+  "renamed_at": "2026-12-06T10:54:33.793Z",
   "benchmarks": [],
   "sources": []
 }

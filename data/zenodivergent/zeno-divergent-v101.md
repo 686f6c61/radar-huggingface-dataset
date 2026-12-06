@@ -2,116 +2,116 @@
 
 ## Resumen
 
-Zeno v1.01 es un modelo de meta-forecasting desarrollado por ZenoDivergent que aborda un problema distinto al de los modelos de lenguaje convencionales: dado un conjunto de predicciones (forecasts) procedentes de multiples fuentes sobre una misma pregunta, el modelo aprende a detectar cuando el consenso del conjunto esta a punto de equivocarse y produce una respuesta corregida. Se distribuye como un paquete de PyTorch con un transformer compartido que opera sobre "forecasters tipados", agrupa fuentes relacionadas en familias y aplica adaptadores especificos por campo.
+Zeno v1.01 es un modelo de "modelo de modelos" (model-of-models) desarrollado por ZenoDivergent para meta-forecasting: recibe un panel de predicciones heterogéneas sobre una misma pregunta (procedentes de modelos estadísticos, mercados de predicción, encuestas de expertos o ensembles meteorológicos) y emite una predicción agregada junto con una decisión explícita sobre si conviene confiar en ella. No es un modelo de lenguaje: es una red neuronal de regresión tabular de 2.742.330 parámetros entrenada de forma conjunta sobre 12 dominios distintos, desde hospitalizaciones por gripe hasta precios de criptomonedas.
 
-La version 1.01 sustituye a la 0.98 como preview publicada y se entrena de forma conjunta sobre 12 dominios: estado del mar, demanda energetica (NESO), gripe (CDC FluSight), mercados cross-venue, cripto (BTC/ETH horario), meteorologia por ensembles, mercados de prediccion, RSV, ForecastBench, COVID-19, encuesta de la Reserva Federal de Filadelfia y encuesta del BCE a analistas profesionales. El modelo no solo emite una respuesta corregida: tambien puede "abstenerse" (devolver la respuesta del consenso) y genera cabeceras de alerta temprana a nivel de miembro, familia y panel.
+La relevancia del modelo reside en su enfoque de calibración y selección dinámica de expertos: en lugar de promediar el panel ciegamente, aprende cuándo la multitud acierta y cuándo está a punto de equivocarse de forma confiada, devolviendo además una puntuación de alerta temprana (AUC de hasta 0,80 en hospitalizaciones por gripe y mercados de predicción). El modelo respeta estrictamente la información disponible en el momento de la decisión, descartando predicciones publicadas con posterioridad y agrupando forecasters relacionados en familias para evitar doble conteo.
 
-Es relevante porque propone un enfoque de "modelo de modelos" evaluado con un protocolo estricto por campo (semanas no vistas, intervalos de confianza, veredicto explicito de ganancia, empate o perdida). El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo es de 0.0 GB, por lo que los pesos no parecen estar publicados en el hub.
+Se distribuye en PyTorch, safetensors y ONNX, con una API alojada gratuita y un endpoint MCP para agentes. La licencia es Apache 2.0 y el repositorio ocupa aproximadamente 0,1 GB. Es un research preview, no una señal de trading, y varios dominios aún no tienen veredicto medido por falta de semanas de examen suficientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer compartido sobre forecasters tipados, con pooling por familia y adaptadores por campo |
-| Parametros totales | no disponible (la model card solo indica que se eligio el tamano "S" entre S/M/L) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Red neuronal de regresion tabular (no transformer); entrada de panel con mascara, one-hot de familia, tipo de forecast, fuente y probabilidad de referencia |
+| Parametros totales | 2.742.330 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; el modelo procesa un panel de forecasters por consulta, sin ventana de tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo numerico, no linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | paquete PyTorch (`zeno_v101.package`, carga via `load`) |
+| Formato de pesos | PyTorch, safetensors y ONNX (un fichero por dominio en `onnx/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer compartido que consume forecasters "tipados" (cada fuente de prediccion con su tipo), agrega los forecasters relacionados en una misma familia mediante pooling y aplica adaptadores especificos por campo. Las salidas del modelo son cuatro: respuesta corregida, decision de abstenerse (sit-out), y alertas tempranas a nivel de miembro, familia y panel. El tamano "S" se selecciono en dias de seleccion reservados entre las variantes S/M/L, promediando tres semillas.
+La arquitectura es una red neuronal feed-forward para regresion tabular que consume un tensor de entrada compuesto por `x`, `mask`, `family_onehot`, `kind`, `src` y `ref_p`, y produce como salidas `p`, `quantiles_z`, `panel_warning` y `abstain`. El diseño trata cada panel de forecasters como un conjunto con máscara: las predicciones publicadas después del instante de decisión se enmascaran y los forecasters relacionados se agrupan en familias mediante el one-hot de familia, de modo que el modelo aprende a ponderar fuentes correlacionadas como una sola señal. La salida `abstain` actúa como mecanismo de abstención calibrada que alimenta la decisión `sit_out`.
 
-En cuanto a datos, el modelo se entrena conjuntamente sobre 12 campos con fuentes publicas: CDC FluSight, NESO, ForecastBench, mercados de prediccion, cripto horario BTC/ETH, ensembles meteorologicos, RSV hub, COVID-19 hub, encuesta de la Philadelphia Fed y encuesta del BCE. La model card no especifica el numero de tokens ni la composicion exacta del dataset, pero si detalla el protocolo de evaluacion: semanas no usadas ni para entrenamiento ni para seleccion, intervalos de confianza al 95%, y verificacion de que cada learner consumio todos los campos entrenados (paridad exacta de respuestas al recargar el paquete en un proceso nuevo). No se menciona RLHF ni DPO; el entrenamiento se describe como supervisado por campo.
-
-Una innovacion destacable es la regla de abtencion: el modelo solo responde cuando espera superar al consenso por mas de un 2%; en caso contrario devuelve la respuesta del consenso. Ademas, cada campo se ajusta y evalua por separado, de modo que una ganancia en un dominio no puede enmascarar una perdida en otro.
+El entrenamiento es conjunto sobre 12 dominios (crypto, economy-ecb, economy-philfed, energy, forecastbench, health-covid, health-flu, health-rsv, markets, markets-cross-venue, sea y weather-ensemble), con evaluación en semanas de examen no vistas. La métrica de skill se define como reducción de error frente al mejor rival simple seleccionado en días de selección separados: log loss para preguntas binarias y pinball loss para rangos. No se especifican en la información disponible el número de tokens ni la composición exacta del dataset, ni si hubo RLHF o DPO (no aplica en un modelo de regresión). La innovación destacable es el enfoque model-of-models con enmascaramiento temporal estricto y agrupación de familias de forecasters.
 
 ## Capacidades
 
-- Meta-forecasting: correccion de consensos a partir de multiples predicciones sobre la misma pregunta.
-- Deteccion de sorpresa: cabeceras de alerta temprana a nivel de miembro, familia y panel (AUC de hasta 0.80 en gripe y mercados de prediccion).
-- Abtencion selectiva: devuelve la respuesta del consenso cuando no espera superarlo por mas de un 2%.
-- Prediccion sobre datos binarios (yes/no, con log loss) y numericos (9 cuantiles, con pinball loss).
-- Soporte multi-campo: 12 dominios entrenados conjuntamente con adaptadores por campo.
-- Carga en CPU (`load(".", "cpu")`) y ejecucion por lotes sobre un DataFrame de filas.
-- No disponible: soporte de tool calling, capacidades de agente, vision, audio o generacion de lenguaje natural.
+- Meta-forecasting numérico: agrega paneles de predicciones puntuales, probabilísticas o por cuantiles (q05/q50/q95) en una única predicción calibrada.
+- Decisión de confianza: devuelve `trust_zeno`, `sit_out` o `use_reference` según su ventaja medida en cada dominio.
+- Alerta temprana de panel: `panel_warning` estima la probabilidad de que la multitud esté confiadamente equivocada (AUC 0,80 en gripe y mercados de predicción; 0,73 en ensembles meteorológicos).
+- Abstención calibrada: salida `abstain` que cuantifica la incertidumbre del propio modelo.
+- Respeto temporal estricto: descarta forecasters con `available_at` posterior a `decision_at`.
+- Agrupación de familias de forecasters para evitar doble conteo de señales correlacionadas.
+- Evidencia por dominio: devuelve skill, intervalo de confianza al 95% y número de casos de examen del campo consultado.
+- Integración con agentes vía MCP (herramienta `zeno_check_v101`).
+- Capacidades multilingües, de código, visión o tool calling genérico: no disponibles (no es un modelo generativo).
 
 ## Casos de uso
 
-- Agregacion de pronosticos epidemiologicos: dado un panel de modelos de gripe (FluSight), el modelo corrige el consenso y emite alertas cuando el panel va a fallar; en el examen obtuvo +16.4% de skill frente al rival de referencia.
-- Mercados de prediccion: integracion en pipelines que consumen odds de multiples venues para detectar divergencias entre el consenso calibrado y la senal corregida (+12.1% de skill en cross-venue).
-- Cripto horario: correccion de consensos de precio BTC/ETH a frecuencia horaria (+7.4% de skill sobre 17,138 casos de examen).
-- Demanda energetica: ajuste de predicciones de demanda NESO con un GBM tabular como rival (+23.7% de skill, aunque con menos de 5 semanas de examen).
-- Estado del mar: correccion de paneles de prediccion oceanografica (+27.8% de skill, igualmente con semanas insuficientes para veredicto firme).
-- Investigacion en meta-aprendizaje: base para estudiar cuando un ensemble de forecasters falla, gracias a las cabeceras de alerta temprana y al protocolo de evaluacion por campo.
+- Gestión de riesgo en mercados de predicción: dado un panel de cotizaciones sobre un evento binario, el modelo indica si conviene confiar en su agregación o mantenerse fuera (`sit_out`) cuando detecta que la multitud puede estar confiadamente equivocada.
+- Previsión de demanda energética: agregación de múltiples modelos de demanda con enmascaramiento temporal para producir una predicción puntual o por cuantiles antes de la hora de decisión.
+- Vigilancia epidemiológica: combinación de forecasts de hospitalizaciones por gripe, COVID o RSV de distintos equipos, con alerta temprana cuando el panel se desvía de forma sistemática.
+- Trading algorítmico de cripto a corto plazo: agregación de predicciones horarias de BTC/ETH con skill medido del +7,4% frente a una multitud calibrada, útil como capa de filtrado sobre señales propias.
+- Ensemble meteorológico: consolidación de predicciones de ensembles de weather en una distribución agregada con alerta de panel (AUC 0,73 en member warning).
+- Evaluación de encuestas de expertos: para dominios como Philadelphia Fed o ECB, el modelo devuelve por defecto la respuesta de referencia (`use_reference`) porque no tiene ventaja medida, lo que evita sobreconfiar en la agregación.
+- Automatización de pipelines de forecasting con agentes: exposición vía MCP permite que un agente LLM consulte a Zeno como herramienta especializada en agregación numérica.
 
 ## Benchmarks y rendimiento
 
-Resultados de examen sobre semanas no vistas (skill = reduccion de error frente al rival mas fuerte elegido en dias de seleccion; log loss para binario, pinball de 9 cuantiles para numerico).
+Resultados por dominio en semanas de examen no vistas (skill = reducción de error frente al mejor rival simple; log loss para binario, pinball loss para rangos):
 
-| Campo | Skill | Intervalo 95% | Casos | Rival | Veredicto |
+| Dominio | Skill | Intervalo 95% | Casos de examen | Respuesta por defecto | ONNX |
 |---|---|---|---|---|---|
-| Sea state | +27.8% | semanas insuficientes | 4,532 | panel_reference | insuficiente |
-| Energy (NESO) | +23.7% | semanas insuficientes | 2,731 | gbm_tabular | insuficiente |
-| Flu (CDC FluSight) | +16.4% | +10.9% a +21.4% | 3,553 | panel_reference | ganancia |
-| Cross-venue markets | +12.1% | +7.5% a +18.0% | 16 | calibrated_crowd | ganancia |
-| Crypto (BTC/ETH) | +7.4% | +5.3% a +9.4% | 17,138 | calibrated_crowd | ganancia |
-| Weather (ensembles) | +2.8% | semanas insuficientes | 6,543 | calibrated_crowd | insuficiente |
-| Prediction markets | +0.4% | -0.3% a +0.9% | 10,220 | calibrated_crowd | sin diferencia |
-| RSV hub | -1.0% | -3.9% a +1.0% | 521 | panel_reference | sin diferencia |
-| ForecastBench | -1.9% | -4.7% a +0.9% | 4,819 | calibrated_crowd | sin diferencia |
-| COVID-19 hub | -2.4% | -11.8% a +5.2% | 1,331 | panel_reference | sin diferencia |
-| Philadelphia Fed | -2.4% | -3.7% a -1.1% | 380 | panel_reference | perdida |
-| ECB SPF | -17.3% | -24.9% a -7.8% | 58 | panel_reference | perdida |
+| Sea state | no medido (<5 semanas) | — | 4.532 | Zeno | sí |
+| Energy demand (GB) | no medido (<5 semanas) | — | 2.731 | Zeno | solo PyTorch |
+| Flu hospitalisations | +16,4% | +10,9% a +21,4% | 3.553 | Zeno | sí |
+| Cross-venue markets | +12,1% | +7,5% a +18,0% | 16 | Zeno | sí |
+| Crypto (BTC/ETH horario) | +7,4% | +5,3% a +9,4% | 17.138 | Zeno | sí |
+| Weather ensembles | no medido (<5 semanas) | — | 6.543 | Zeno | sí |
+| Prediction markets | +0,4% | -0,3% a +0,9% | 10.220 | Zeno | sí |
+| RSV hospitalisations | -1,0% | -3,9% a +1,0% | 521 | Zeno | sí |
+| ForecastBench | -1,9% | -4,7% a +0,9% | 4.819 | Zeno | sí |
+| COVID-19 hospitalisations | -2,4% | -11,8% a +5,2% | 1.331 | Zeno | sí |
+| Philadelphia Fed survey | -2,4% | -3,7% a -1,1% | 380 | reference | sí |
+| ECB professional forecasters | -17,3% | -24,9% a -7,8% | 58 | reference | sí |
 
-AUC de las cabeceras de alerta temprana en test:
+Alertas tempranas (AUC):
 
-| Campo | Alerta | AUC |
+| Dominio | Tipo de alerta | AUC |
 |---|---|---|
-| Flu (CDC FluSight) | member | 0.80 |
-| Flu (CDC FluSight) | family | 0.72 |
-| Flu (CDC FluSight) | panel | 0.66 |
-| Weather (ensembles) | member | 0.73 |
-| Weather (ensembles) | panel | 0.63 |
-| Prediction markets | member | 0.80 |
-| Prediction markets | panel | 0.80 |
-| RSV hub | member | 0.69 |
-| COVID-19 hub | member | 0.69 |
-
-Respecto a v0.98, cripto baja de +12.3% a +7.4%, COVID-19 pasa de +6.7% a empate y RSV pasa de perdida a empate.
+| Flu hospitalisations | member warning | 0,80 |
+| Prediction markets | member warning | 0,80 |
+| Prediction markets | panel warning | 0,80 |
+| Weather ensembles | member warning | 0,73 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el tamano del repo es 0.0 GB y la model card no publica el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no confirmada; la unica referencia de ejecucion es CPU (`load(".", "cpu")`).
-- Opciones de despliegue: paquete Python propio (`zeno_v101.package`), con carga en CPU y ejecucion por lotes sobre DataFrame. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: muy reducida; con 2,74 M de parámetros, los pesos en fp32 ocupan aproximadamente 11 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: ninguna en particular; el modelo está pensado para ejecutarse en CPU (`load(path, "cpu")` en el ejemplo de la model card). Cualquier GPU moderna (RTX 3060 en adelante, A100, H100) es sobredimensionada para este modelo.
+- Cabe en GPU consumer: sí, en todas; también en entornos sin GPU.
+- Opciones de despliegue: PyTorch nativo, safetensors (`zeno_v101.st_load.load_safetensors`), ONNX Runtime (un fichero por dominio), API alojada en `zenodivergent.dev` y endpoint MCP para agentes.
+- Latencia y throughput: no disponibles en la información proporcionada; la paridad ONNX frente a PyTorch está verificada dentro de 1e-5 según `onnx-parity.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|---|
-| Zeno v1.01 | Transformer de meta-forecasting | no disponible (tamano S) | no disponible | Correccion de consensos en 12 campos | Apache 2.0 |
-| Zeno v0.98 | Version previa del mismo modelo | no disponible | no disponible | Mismo enfoque, evaluacion menos estricta | Apache 2.0 |
-| Modelos de forecasting especificos (GBM tabular, panel_reference) | Baselines usados como rivales | no disponible | no aplica | Prediccion directa por campo | no disponible |
+| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Zeno v1.01 | Red tabular de meta-forecasting | 2,74 M | no aplica | Agregación de paneles con alerta y abstención | Apache 2.0 | HF + API + MCP |
+| Media/mediana del panel (baseline) | Estadístico | 0 | no aplica | Agregación simple | — | trivial |
+| Ensemble stacking clásico | Regresión | variable | no aplica | Combinación lineal aprendida | — | implementación propia |
+| Modelos de forecasting por dominio (p. ej. ARIMA, Prophet) | Series temporales | variable | no aplica | Predicción univariante | variable | amplia |
 
-No se dispone de informacion sobre modelos comparables de terceros en la documentacion proporcionada.
+No se dispone en la información proporcionada de comparativas publicadas frente a otros modelos de meta-forecasting concretos con nombre propio; la model card solo compara contra "el mejor rival simple" seleccionado en días de selección separados.
 
 ## Limitaciones y advertencias
 
-- Es un research preview, no una senal de trading; no debe usarse como recomendacion de inversion.
-- Energia, estado del mar y meteorologia tienen menos de 5 semanas de examen: sus ganancias no estan medidas de forma concluyente.
-- Cross-venue solo cuenta con 16 casos de examen, insuficientes para generalizar.
-- Perdidas claras en la encuesta de la Philadelphia Fed (-2.4%) y en la del BCE (-17.3%); el servicio alojado devuelve la referencia por defecto en esos campos.
-- Campos mantenidos fuera del entrenamiento: weather-deterministic, hydrology, numinous y preguntas categoricas.
-- Riesgo de alucinacion no evaluado en la documentacion; el modelo no es generativo de texto.
-- No se publican datos de sesgo, idiomas ni restricciones adicionales mas alla de la licencia Apache 2.0.
-- El repositorio no contiene pesos visibles (0.0 GB) ni pipeline definido; la disponibilidad practica del modelo no esta garantizada.
+- Research preview explícito: no debe usarse como señal de trading ni como única base para decisiones de alto riesgo.
+- Varios dominios (sea, energy, weather) no tienen veredicto medido por falta de semanas de examen; su respuesta por defecto es Zeno pero sin skill cuantificado.
+- En Philadelphia Fed y ECB el modelo devuelve `use_reference` por defecto porque su skill es negativo (-2,4% y -17,3% respectivamente); en esos campos no aporta ventaja.
+- El intervalo de confianza de cross-venue markets es amplio (+7,5% a +18,0%) con solo 16 casos de examen, lo que limita la fiabilidad de esa cifra.
+- Depende críticamente de la calidad y del marcado temporal (`available_at`) del panel de entrada; predicciones mal fechadas pueden filtrarse y contaminar la decisión.
+- No es un modelo generativo: no procesa texto, no responde preguntas en lenguaje natural y no soporta tool calling genérico más allá del endpoint MCP.
+- No hay información sobre sesgos demográficos o de dominio, ni sobre comportamiento fuera de los 12 campos entrenados.
+- Licencia Apache 2.0 permite uso comercial, pero la model card restringe explícitamente el uso como señal de trading.
+- No se especifican requisitos de cuantización ni versiones GGUF; el despliegue en llama.cpp u Ollama no aplica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZenoDivergent/zeno-divergent-v101
+- API alojada (check): https://zenodivergent.dev/api/public/v1/v101/check
+- Endpoint MCP: https://zenodivergent.dev/api/public/v1/mcp
+- Paridad ONNX: fichero `onnx-parity.json` dentro del repositorio de Hugging Face
+- Paper, blog o repositorio adicional: no disponibles en la información proporcionada

@@ -5,7 +5,7 @@
   "author": "jedi-95",
   "url": "https://huggingface.co/jedi-95/GLM-5.3-Flash-FP4-Local",
   "created_at": "2026-12-04T13:55:28.000Z",
-  "updated_at": "2026-12-05T00:00:57.000Z",
+  "updated_at": "2026-12-05T14:55:03.000Z",
   "license": "nvidia-open-model-agreement",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 18,
   "trending_score": 0,
   "parameters": 341965141662,
   "parameters_human": "341.97B",

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/TML-d24-varloop-research-Tenstorrent-Tensix",
   "created_at": "2026-12-03T01:35:30.000Z",
-  "updated_at": "2026-12-03T01:40:41.000Z",
+  "updated_at": "2026-12-06T05:08:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

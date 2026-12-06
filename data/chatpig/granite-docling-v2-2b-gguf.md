@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`chatpig/granite-docling-v2-2b-gguf` es una distribucion en formato GGUF del modelo Granite Docling v2 de 2B de parametros, publicada por el usuario `chatpig` en Hugging Face. El nombre indica que se trata de una conversion a cuantizacion GGUF de un modelo orientado a tareas de documentacion y procesamiento de documentos (Docling), construido sobre la familia Granite de IBM. El repositorio no incluye model card descriptiva: el README unicamente declara la licencia Apache 2.0, sin informacion sobre arquitectura, datos de entrenamiento ni capacidades.
+Granite-docling-v2-2b-gguf es la version cuantizada en formato GGUF del modelo ibm-granite/granite-docling-v2-2b, publicada por el usuario chatpig. Se trata de un modelo especializado en el procesamiento de documentos (document AI) desarrollado originalmente por IBM sobre la familia Granite, con 2.007.762.944 parametros totales. Su proposito es convertir documentos visuales (paginas escaneadas, papers, formularios) en representaciones estructuradas de texto, tarea conocida como document conversion o document understanding.
 
-La relevancia de esta ficha es limitada por la ausencia de documentacion tecnica en el repositorio. El modelo cuenta con 0 descargas y 0 likes en el momento de la consulta, fue creado el 3 de diciembre de 2026 y no se ha actualizado desde entonces. No se dispone de informacion sobre el pipeline, los idiomas soportados ni las caracteristicas especificas del modelo base.
+La relevancia de esta publicacion radica en que empaqueta el modelo base en formato GGUF, lo que facilita su despliegue en entornos con recursos limitados mediante herramientas de inferencia locales. El repositorio ocupa 2,5 GB e incluye, segun la model card, artefactos adicionales como un adaptador MTP (multi-token prediction) y un componente de vision CLIP, orientados a acelerar la inferencia y a procesar imagenes de entrada.
 
-Dado que el autor no proporciona detalles sobre el proceso de cuantizacion, los tipos de cuantizacion incluidos ni las capacidades del modelo, esta ficha refleja exclusivamente los datos verificables del repositorio y advierte explicitamente sobre los parametros no disponibles.
+La licencia Apache 2.0 permite uso comercial sin restricciones significativas. No obstante, la informacion disponible sobre arquitectura interna, datos de entrenamiento y rendimiento es muy limitada, por lo que varios apartados de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere base Granite, sin confirmar) |
-| Parametros totales | 2B (segun el nombre del repositorio, sin confirmar en model card) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base de la familia Granite, orientado a document AI) |
+| Parametros totales | 2.007.762.944 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF, niveles no especificados) |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles); se menciona un fichero nvfp4 y un adaptador bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 2,5 GB); el modelo base original en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo en la documentacion proporcionada. El nombre del repositorio sugiere que deriva de Granite Docling v2, un modelo de la familia Granite de IBM orientado a tareas de documentacion, pero la model card no confirma arquitectura, numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna en la documentacion proporcionada. El modelo base pertenece a la familia Granite de IBM y esta especializado en document conversion, lo que implica un componente de vision (se referencia un fichero CLIP de vision, pig_docling_vision_bf16.gguf) combinado con un decoder de lenguaje. El numero de parametros (aproximadamente 2.000 millones) sugiere un modelo compacto disenado para tareas de extraccion y estructuración de contenido documental.
 
-Tampoco se documenta el proceso de conversion a GGUF: no se indica la herramienta utilizada (llama.cpp, por ejemplo), los niveles de cuantizacion disponibles ni si se preservaron todas las capas del modelo original. Esta ausencia de trazabilidad es un caveat importante para cualquier uso en produccion.
+Respecto al entrenamiento, no se han publicado en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona un adaptador MTP (multi-token prediction) que, segun el autor, permite duplicar la velocidad de inferencia; se trata de una innovacion orientada a la decodificacion especulativa o predictiva de multiples tokens. No hay mas detalles tecnicos sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la model card del repositorio.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirman capacidades multilingues.
-- No se confirman capacidades especiales (vision, audio, modo thinking).
-- El nombre sugiere orientacion a tareas de documentacion (Docling), sin confirmar.
+- Conversion de documentos: transforma imagenes de paginas (papers, formularios, documentos escaneados) en texto estructurado, segun el ejemplo de uso con `--ref-image paper.png`.
+- Procesamiento de vision: incorpora un componente CLIP de vision para interpretar imagenes de entrada.
+- Aceleracion mediante MTP: soporta un adaptador de multi-token prediction que, segun el autor, duplica la velocidad.
+- Generacion de texto: capacidades de decoder de lenguaje propias de la familia Granite (detalle no disponible).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos en local: al estar en formato GGUF, podria ejecutarse con llama.cpp u Ollama en hardware de consumo, aunque no se confirma que las capacidades de documentacion del modelo base se preserven tras la cuantizacion.
-- Experimentacion con modelos de 2B en entornos con recursos limitados: el tamano reducido permitiria probar el modelo en GPUs de gama media, si bien la falta de documentacion impide garantizar el comportamiento.
-- Integracion en pipelines de extraccion de informacion: solo si se valida previamente que el modelo conserva las capacidades del Granite Docling original, algo que el autor no documenta.
-- Evaluacion comparativa de cuantizaciones GGUF: el repositorio podria servir para comparar el rendimiento de esta conversion frente a otras, aunque no se especifican los niveles incluidos.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre el modelo base limita la confianza.
-- Prototipado rapido con Ollama o llama.cpp: la disponibilidad en GGUF facilita pruebas iniciales, siempre que se asuma el riesgo de falta de trazabilidad.
+- Digitalizacion de papers academicos: el modelo puede recibir la imagen de una pagina (`--ref-image paper.png`) y producir una salida de texto estructurada, adecuada para construir bases de conocimiento o pipelines de indexacion.
+- Extraccion de contenido de formularios y facturas: al estar especializado en document conversion, permite convertir documentos administrativos escaneados en texto procesable para sistemas de gestion.
+- Procesamiento por lotes en local: al distribuirse en GGUF y ocupar 2,5 GB, puede ejecutarse en estaciones de trabajo sin GPU de datacenter para convertir lotes de documentos.
+- Archivado y busqueda documental: la conversion a texto estructurado facilita la indexacion y busqueda semantica sobre grandes volumenes de documentos historicos.
+- Preprocesado para pipelines de RAG: la salida del modelo puede alimentar sistemas de recuperacion aumentada, convirtiendo PDFs e imagenes en fragmentos de texto listos para embeddings.
+- Aceleracion en produccion con MTP: en escenarios de alto volumen, el adaptador MTP permite reducir el coste por documento al duplicar la velocidad de generacion, segun las indicaciones del autor.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; para un modelo de 2B en GGUF, las estimaciones habituales serian aproximadamente 1,5-2 GB en cuantizacion Q4 y 3-4 GB en Q8, pero el repositorio no especifica los niveles incluidos.
-- GPU recomendadas: no disponible; por tamano, cabria esperar compatibilidad con GPUs de consumo como RTX 3060, RTX 4060 o superiores, sin confirmar.
-- Cabe en GPU de consumo: probablemente si, dado el tamano de 2B, pero no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; no se documenta compatibilidad con vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 2.000 millones de parametros, la inferencia en cuantizacion de 4 bits requiere aproximadamente 1,5-2 GB de VRAM para los pesos, mas el consumo adicional del componente de vision y del contexto.
+- GPU recomendadas: tarjetas consumer como RTX 3060 (12 GB), RTX 4060 Ti o RTX 4090 son suficientes; en datacenter, A100 o H100 no son necesarias para este tamano.
+- Cabe en GPU consumer: si, practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; el autor menciona una herramienta propia (`ggk`) para ejecutar el modelo con adaptador MTP y vision CLIP.
+- Latencia y throughput: no disponibles; el autor afirma que el adaptador MTP duplica la velocidad, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre conversiones alternativas para establecer una comparativa rigurosa con parametros, contexto, rendimiento y licencia verificables.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| granite-docling-v2-2b-gguf (este) | ~2,0 B | no disponible | Apache 2.0 | GGUF | Especializado en document conversion, con vision y MTP |
+| ibm-granite/granite-docling-v2-2b | ~2,0 B | no disponible | Apache 2.0 | safetensors | Modelo base original del que deriva esta cuantizacion |
+| Alternativas de document AI de ~2 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, entrenamiento, capacidades ni limitaciones.
-- Falta de trazabilidad de la cuantizacion: se desconoce que herramienta se uso y que niveles GGUF se incluyen.
-- Riesgo de que la cuantizacion degrade las capacidades del modelo original, especialmente en tareas de documentacion que requieren precision.
-- No se confirman los idiomas soportados, lo que impide garantizar un comportamiento adecuado en castellano.
-- Riesgo de alucinacion no evaluado por el autor.
-- Sesgos desconocidos al no documentarse el dataset de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre el modelo base y el proceso de conversion limita las garantias para produccion.
-- Repositorio sin descargas ni likes: no hay evidencia de uso ni validacion por parte de la comunidad.
+- Informacion tecnica escasa: la model card es minima y no detalla arquitectura, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad en produccion.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir texto que no corresponde fielmente al contenido del documento original; conviene validar las salidas en flujos criticos.
+- Sesgos: no se han documentado sesgos conocidos, pero al no publicarse la composicion del dataset no puede descartarse su presencia.
+- Limitaciones de idioma: no se especifican los idiomas soportados, por lo que el rendimiento en castellano u otras lenguas no esta garantizado.
+- Dependencia de artefactos adicionales: el uso completo requiere el adaptador MTP y el fichero de vision CLIP, y la herramienta `ggk` mencionada por el autor; la compatibilidad con otros runners GGUF puede variar.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base y de los artefactos adicionales antes de desplegar.
+- Mantenimiento: se trata de una cuantizacion de terceros (chatpig), no oficial de IBM, por lo que su soporte y actualizaciones dependen del autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/chatpig/granite-docling-v2-2b-gguf
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a esta publicacion.
+- Modelo base: https://huggingface.co/ibm-granite/granite-docling-v2-2b

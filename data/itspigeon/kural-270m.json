@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 77,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 268098176,
   "parameters_human": "268.1M",
@@ -56,6 +56,25 @@
   "removal_pattern": null,
   "renamed_to": "mamleshva/kural-270m",
   "renamed_at": "2026-11-24T09:21:00.990Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Commonsense reasoning (zero-shot)",
+      "dataset": "IndicCOPA (Tamil, test)",
+      "metric": "acc_norm",
+      "value": 0.546
+    },
+    {
+      "task": "Sentiment (zero-shot)",
+      "dataset": "IndicSentiment (Tamil, test)",
+      "metric": "acc_norm",
+      "value": 0.495
+    },
+    {
+      "task": "Language modelling",
+      "dataset": "Tamil SQuAD 2.0 validation passages (200, held out)",
+      "metric": "bits per byte (lower is better)",
+      "value": 0.548
+    }
+  ],
   "sources": []
 }

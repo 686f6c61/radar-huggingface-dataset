@@ -2,91 +2,105 @@
 
 ## Resumen
 
-GLM-4.6V-Flash, think symbolic image es un adaptador LoRA (PEFT) construido sobre el modelo vision-lenguaje zai-org/GLM-4.6V-Flash de Zhipu AI. El adaptador no modifica la arquitectura del modelo base: lo especializa para producir, a partir de una imagen, una "fila" estructurada de pensamiento simbólico que combina una cadena corta de pensamientos en lenguaje natural (un paso nombrado por línea: see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say), seguida de formulaciones textuales (caption, prompt, tags, critique según la profundidad del análisis) y de las preguntas que un observador cuidadoso aún se plantearía, cada una con su respuesta y su justificación.
+GLM-4.6V-Flash think symbolic image es un adaptador LoRA entrenado sobre el modelo vision-lenguaje zai-org/GLM-4.6V-Flash de Zhipu AI, un modelo de aproximadamente 10.000 millones de parametros que combina un codificador visual GLM-4V de 24 capas con el modelo de lenguaje GLM-4-9B de 40 capas. El adaptador, desarrollado por AbstractPhil, especializa el modelo base en una tarea muy concreta: la lectura estructurada de imagenes fotograficas mediante una cadena de pensamiento en lenguaje llano, seguida de formulaciones (caption, prompt, etiquetas, critica) y de preguntas con sus respuestas y su justificacion.
 
-El modelo base combina un codificador visual GLM-4V de 24 capas con el modelo de lenguaje GLM-4-9B de 40 capas, lo que da un total de aproximadamente 10 mil millones de parámetros. El adaptador tiene rango 32 y 95,2 millones de parámetros entrenables, guardados en fp32, y el repositorio ocupa 0,4 GB. Está entrenado en inglés y orientado a dominios de arte, fotografía y museo.
+El modelo resuelve el problema de generar descripciones visuales razonadas y auditables, en lugar de captions planos. Cada lectura se organiza en pasos nombrados (`see`, `name`, `place`, `count`, `relate`, `form`, `light`, `colour`, `mood`, `mean`, `intend`, `story`, `compare`, `change`, `check`, `say`) y cada pregunta se etiqueta segun si su respuesta es un hecho de la imagen (`[record]`), una inferencia de la cadena (`[chain]`) o queda sin resolver (`[unknown]`). Es relevante para investigadores interesados en vision-lenguaje con razonamiento explicito y en tecnicas de adaptacion que preservan el comportamiento del modelo base.
 
-Su relevancia actual radica en que aborda la generación de descripciones visuales con razonamiento explícito y trazabilidad epistémica: distingue entre hechos de la imagen (`[record]`), deducciones de la cadena (`[chain]`) y datos desconocidos (`[unknown]`). Es uno de los cinco linajes de modelos entrenados junto a las líneas Lucia (Qwen3.5) y Ulisse (Gemma 4) bajo la receta de Lucia v1, evaluados sobre los mismos conjuntos de validación.
+La version 1.2 se entreno con 91.138 filas (frente a las 20.836 de la version 1) en una sola pasada de 10.137 pasos, con una tasa de aprendizaje de 2e-4 y un segundo objetivo que mantiene las respuestas del adaptador cerca de las del modelo base en peticiones ordinarias. El repositorio es un registro de investigacion; la release oficial se publica en una cuenta distinta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer vision-lenguaje GLM-4.6V-Flash (codificador visual GLM-4V de 24 capas + LM GLM-4-9B de 40 capas) |
-| Parametros totales | No disponible para el adaptador (base ~10 000 millones); adaptador: 95,2 millones entrenables |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (adaptador guardado en fp32; el modelo base admite bfloat16 en la carga de ejemplo) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | LoRA sobre transformer vision-lenguaje (codificador visual GLM-4V de 24 capas + LM GLM-4-9B de 40 capas) |
+| Parametros totales | no disponible (modelo base de ~10.000 millones; el adaptador LoRA no declara su recuento) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones habituales, no detalladas en la informacion) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador LoRA, librería PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre GLM-4.6V-Flash, un modelo vision-lenguaje que empareja un codificador visual de 24 capas con un modelo de lenguaje de 40 capas (GLM-4-9B). El adaptador LoRA tiene rango 32, 95,2 millones de parámetros entrenables y se guarda en fp32; no existe un fine-tune completo del modelo base. La carga requiere transformers 5 (las evaluaciones se hicieron con 5.21.0) y peft 0.18 o superior, y el adaptador se fusiona con `merge_and_unload()` antes de la inferencia.
+El adaptador se aplica mediante PEFT sobre GLM-4.6V-Flash, cuyo tronco combina un codificador de vision de 24 capas con un decodificador de lenguaje de 40 capas y unos 9.000 millones de parametros. El entrenamiento consistio en una unica pasada sobre 91.138 filas (10.137 pasos) a una tasa de aprendizaje de 2e-4, la misma de la version 1, que a su vez se entreno en dos pasadas sobre 20.836 filas (2.724 pasos). Las filas son lecturas de fotografias DOCCI y COCO 2017, de obras de la National Gallery of Art y de especificaciones dibujadas, escritas por modelos de OpenAI, Google y DeepSeek y admitidas por revision ciega; 30.250 son lecturas largas. Las filas se tomaron de la parte Apache-2.0 de la release 5 del dataset thought-symbolic-image-recaptioned (95.481 filas), menos 3.718 filas de COCO 2017 bajo otras licencias, 609 filas reservadas para evaluacion y 16 sin imagen disponible. Ninguna fila fue escrita por un modelo Claude ni por modelos del proyecto entrenados con filas de Claude.
 
-El entrenamiento se realizó sobre los conjuntos de datos AbstractPhil/thought-symbolic-image-captions y AbstractPhil/qwen-thinking-images, con un formato de salida estrictamente definido: pasos de pensamiento nombrados por línea, formulaciones textuales por profundidad (quick look: 1-2 pensamientos; closer look: 3-5; long look: 6-10) y preguntas etiquetadas como `[record]`, `[chain]` o `[unknown]`. El adaptador se entrenó con los prompts exactos que documenta la model card (formas `prompts.full` y `prompts.short`), de modo que una reformulación del prompt constituye una entrada distinta. La inferencia se realiza con decodificación greedy, sin system prompt y con `enable_thinking=False` en la plantilla (que termina el turno del usuario con `/nothink` y abre la respuesta con un bloque `<think></think>` vacío). Las filas se entrenaron para terminar con `<|endoftext|>`, uno de los cuatro ids de parada de la configuración de generación.
+La innovacion principal es el segundo objetivo de entrenamiento: junto a la tarea de lectura, el adaptador se regulariza para mantener sus elecciones de siguiente palabra cerca de las de GLM-4.6V-Flash en peticiones ordinarias (417 peticiones escritas por Qwen3.5-9B y Qwen3.5-4B, filtradas por reglas y respondidas por el modelo base). El resultado es que el adaptador cambia el comportamiento del modelo cuando se le pide una lectura y poco mas: en peticiones ordinarias retenidas responde en la forma de la lectura en 0 de las 235 preguntas y peticiones de texto evaluadas, frente a 232 de 235 en la version 1, entrenada sin ese objetivo. El entrenamiento muestra la imagen de cada fila relativa a una imagen (las especificaciones dibujadas no tienen imagen), y las fotografias COCO 2017 incluidas son solo las de licencia Attribution de sus autores o sin restricciones de copyright conocidas.
 
 ## Capacidades
 
-- Generación de descripciones visuales estructuradas: caption, prompt de generación, tags y crítica, según la profundidad solicitada.
-- Razonamiento visual en cadena de pensamiento explícita, con pasos nombrados y ordenados (see, name, place, count, relate, form, light, colour, mood, mean, intend, story, compare, change, check, say).
-- Trazabilidad epistémica: cada pregunta se responde marcando si es un hecho de la imagen (`[record]`), una deducción de la cadena (`[chain]`) o un dato desconocido (`[unknown]`).
-- Identificación del medio y del tipo de imagen (pintura, grabado, dibujo, fotografía): según la model card, es la primera familia junto a Lucia que nombra el medio a su nivel (415 de 500).
-- Análisis de obras de arte, fotografía y piezas de museo (dominio de entrenamiento declarado).
-- Conversación multimodal image-text-to-text (pipeline declarado).
-- Capacidad multilingüe: limitada al inglés.
-- No se documenta soporte de tool calling, function calling, agentes, audio ni visión más allá de la descripción de imágenes.
+- Generacion de cadenas de pensamiento visuales estructuradas: entre 1 y 2 pensamientos para una mirada rapida, de 3 a 5 para una mirada cercana y de 6 a 10 para una mirada larga, con pasos nombrados de un vocabulario fijo de 16.
+- Image captioning en multiples formatos: caption descriptivo, prompt de generacion de imagen, etiquetas y critica, ordenados por profundidad.
+- Formulacion de preguntas sobre la imagen con su respuesta y el criterio que la resuelve, etiquetadas como hecho de la imagen, inferencia de la cadena o desconocido.
+- Razonamiento visual explicito y auditable: relaciones espaciales (`relate`), conteo (`count`), forma (`form`), iluminacion (`light`), color (`colour`), atmosfera (`mood`), intencion (`intend`) y narracion (`story`).
+- Capacidades heredadas del modelo base GLM-4.6V-Flash para conversacion imagen-texto y texto, con comportamiento preservado por el segundo objetivo de entrenamiento.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende del modelo base, no documentado aqui).
+- Capacidades de agente y razonamiento multi-paso: parciales; el modelo produce cadenas de pasos, pero no se documenta integracion con agentes.
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Catalogación de fondos museísticos: el adaptador genera filas estructuradas con medio, composición, color y estado de ánimo, y separa hechos verificables de inferencias, lo que facilita la revisión por conservadores y la importación a bases de datos.
-- Generación de metadatos para archivos fotográficos: produce caption, tags y prompt de forma consistente y con un formato fijo, adecuado para pipelines automáticos de indexación y búsqueda.
-- Creación de prompts para modelos generativos de imagen: la línea `prompt` con el primer término indicando el tipo de imagen (painting, print, drawing, photograph) sirve como entrada directa a generadores texto-imagen.
-- Crítica y análisis de obras para publicaciones: la profundidad "long look" añade crítica y un mayor número de pensamientos (6-10), útil para fichas de catálogo o textos divulgativos.
-- Auditoría de descripciones: la distinción `[record]`/`[chain]`/`[unknown]` permite detectar afirmaciones no respaldadas por la imagen, útil en control de calidad de datasets de captioning.
-- Investigación en razonamiento visual: al ser uno de cinco linajes entrenados con la misma receta y evaluados sobre los mismos conjuntos de validación, sirve para estudios comparativos de capacidad de retención entre modelos base.
-- Asistencia educativa en historia del arte: las preguntas con respuesta y justificación modelan el método de observación de un "observador cuidadoso" y pueden usarse como material didáctico.
+- Catalogacion y descripcion de fondos fotograficos: el modelo genera captions, etiquetas y prompts de forma consistente para lotes de imagenes, con pasos de conteo y relacion espacial que permiten auditar la descripcion frente a la imagen.
+- Generacion de prompts para modelos texto-a-imagen: la salida incluye un campo `prompt` derivado de la lectura, util para construir pares imagen-prompt en pipelines de sintesis.
+- Revision de calidad de descripciones existentes: el campo de critica y los pasos `check` y `compare` permiten contrastar un caption dado con la lectura del modelo y detectar omisiones o errores.
+- Anotacion asistida con trazabilidad: las preguntas etiquetadas como `[record]`, `[chain]` o `[unknown]` separan hechos observados de inferencias, lo que facilita la validacion humana en conjuntos de datos de vision.
+- Investigacion en razonamiento visual: el formato de cadena con pasos nombrados sirve como banco de pruebas para estudiar si el razonamiento explicito mejora la fidelidad de las descripciones.
+- Analisis de obras de arte y documentos visuales: el entrenamiento incluye pinturas de la National Gallery of Art y especificaciones dibujadas, por lo que el adaptador puede emplearse en tareas de descripcion de material artistico y tecnico.
+- Evaluacion de sesgos en descripciones visuales: la metrica de menciones de rotulacion (lettering) permite medir cuanto texto de la imagen incorpora el modelo en sus lecturas, util para estudiar fuga de informacion sensible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona lecturas comparativas sobre conjuntos de validación (por ejemplo, "415 de 500" en identificación del medio), pero no presenta tablas con MMLU, HumanEval, GSM8K ni métricas estándar de captioning.
+La model card no presenta resultados en benchmarks estandar (MMLU, HumanEval, GSM8K y similares). Los unicos datos cuantitativos publicados son metricas internas de evaluacion sobre conjuntos retenidos:
+
+| Metrica | Resultado |
+|---|---|
+| Peticiones ordinarias respondidas en forma de lectura (v1.2) | 0 de 235 |
+| Peticiones ordinarias respondidas en forma de lectura (v1) | 232 de 235 |
+| Imagenes retenidas con rotulacion sin nombre, credito ni URL (de 300) | 245 |
+| Mencion de una palabra rotulada en mirada cercana (de 245) | 59 (modelo base: 211) |
+| Mencion de una palabra rotulada en mirada larga (de 245) | 119 |
+| Acierto al preguntar directamente por la rotulacion (de 245) | 0,89 (modelo base: 0,87) |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,4 GB; el requisito real lo determina el modelo base GLM-4.6V-Flash (~10 000 millones de parámetros).
-- VRAM estimada para el modelo base en bfloat16: aproximadamente 20 GB solo para pesos, más memoria para el codificador visual, el procesador y la caché KV; en cuantización de 8 bits, del orden de 10-12 GB; en 4 bits, del orden de 6-8 GB (estimaciones, no confirmadas en la información disponible).
-- GPU recomendadas: A100 40/80 GB o H100 para inferencia en bfloat16 sin cuantizar; RTX 4090 (24 GB) es viable en bfloat16 justo para los pesos, con margen limitado para contexto largo.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en bfloat16 con contexto moderado, y en GPUs de 12-16 GB si se cuantiza el modelo base.
-- Opciones de despliegue: transformers 5 + peft 0.18 o superior (flujo documentado, con fusión del adaptador); no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI con este adaptador.
+- VRAM estimada: no disponible de forma especifica; el adaptador LoRA ocupa 0,8 GB en el repositorio y se suma a los pesos del modelo base de ~10.000 millones de parametros.
+- El modelo base en precision bf16 requiere del orden de 20 GB de VRAM; en cuantizacion de 8 bits, alrededor de 10-12 GB; en 4 bits, alrededor de 6-8 GB (estimaciones orientativas, no confirmadas en la informacion).
+- GPU recomendadas: A100 o H100 para inferencia en bf16 con contexto largo; RTX 4090 (24 GB) viable en bf16 justo o en cuantizacion de 8 bits; RTX 3090 y graficas de 16 GB viables solo con cuantizacion de 4 bits.
+- Cabe en GPU de consumo con cuantizacion de 8 o 4 bits; el adaptador debe cargarse sobre el modelo base con PEFT.
+- Opciones de despliegue: vLLM, TGI y llama.cpp para el modelo base con soporte de adaptadores LoRA alli donde este disponible; Ollama no documentado para esta combinacion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.6V-Flash, think symbolic image (este) | ~10 000 M (base) + 95,2 M (LoRA) | No disponible | Captioning simbólico con cadena de pensamiento y trazabilidad | MIT | Hugging Face (adaptador PEFT) |
-| zai-org/GLM-4.6V-Flash (base) | ~10 000 M | No disponible | Vision-lenguaje general | No disponible en la información | Hugging Face |
-| Línea Lucia (Qwen3.5) | No disponible | No disponible | Misma receta de captioning simbólico | No disponible | Entrenada junto a este modelo |
-| Línea Ulisse (Gemma 4) | No disponible | No disponible | Misma receta de captioning simbólico | No disponible | Entrenada junto a este modelo |
+| GLM-4.6V-Flash think symbolic image (este) | ~10.000 M (base) + LoRA | no disponible | Lectura visual con cadena de pensamiento estructurada | MIT | Hugging Face |
+| zai-org/GLM-4.6V-Flash (base) | ~10.000 M | no disponible | Vision-lenguaje general | no disponible en la informacion | Hugging Face |
+| AbstractPhil/qwen3.5-9b-think-symbolic-image (Lucia v1.2) | ~9.000 M | no disponible | Misma tarea sobre Qwen3.5 | no disponible en la informacion | Hugging Face |
+| Gemma 4 12B (linea Ulisse v1.2) | ~12.000 M | no disponible | Misma tarea sobre Gemma 4 | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparativa se limita a los modelos citados en la propia model card; no se dispone de datos de rendimiento comparables entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado únicamente en inglés: no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Sensible a la formulación del prompt: el adaptador se entrenó con prompts exactos; una reformulación constituye una entrada distinta y puede degradar el formato de salida.
-- Requiere configuración específica de inferencia (greedy, sin system prompt, `enable_thinking=False`, parada en `<|endoftext|>`); desviarse de ella puede romper la estructura de la fila.
-- Riesgo de alucinación en las líneas de caption, prompt y crítica; la etiqueta `[unknown]` mitiga pero no elimina las afirmaciones no verificadas.
-- Sesgos heredados del modelo base GLM-4.6V-Flash y de los datasets de arte, fotografía y museo, con posible infrarrepresentación de otras culturas visuales.
-- Dominio acotado: el rendimiento fuera de arte, fotografía y museo no está documentado.
-- Licencia MIT para el adaptador; deben respetarse las condiciones del modelo base zai-org/GLM-4.6V-Flash, cuya licencia no se detalla en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- La model card está incompleta (el texto se corta en la tabla de prompts de la profundidad "long look").
+- Entrenado y evaluado unicamente en ingles; el uso en castellano u otros idiomas no esta validado.
+- Riesgo de alucinacion visual documentado por el propio autor: en el ejemplo de la model card, el modelo cuenta "One" camion amarillo cuando la imagen contiene al menos tres, y confunde una pickup con un coche.
+- El formato de salida es rigido: pasos de un vocabulario fijo y etiquetas de pregunta concretas; usos fuera de ese esquema pueden degradar la calidad.
+- El adaptador esta disenado para preservar el comportamiento del modelo base en peticiones ordinarias, pero no se garantiza que no haya deriva en dominios no cubiertos por el segundo objetivo.
+- Sesgos: no documentados de forma especifica; al heredar el modelo base, puede reproducir sesgos de sus datos de entrenamiento y de las descripciones generadas por modelos de OpenAI, Google y DeepSeek.
+- La licencia MIT del adaptador no exime de las condiciones del modelo base GLM-4.6V-Flash, cuyos terminos deben verificarse por separado para uso comercial.
+- El repositorio es un registro de investigacion; la version oficial se publica en otra cuenta (AbstractPowered), por lo que conviene usar esa release en produccion.
+- El entrenamiento excluyo filas escritas por modelos Claude, lo que puede introducir diferencias de estilo frente a datasets generados con esos modelos.
+- No se documentan limites de contexto, latencia ni throughput, lo que dificulta planificar despliegues en produccion.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/AbstractPhil/glm-4.6v-flash-think-symbolic-image
+- Repositorio del adaptador: https://huggingface.co/AbstractPhil/glm-4.6v-flash-think-symbolic-image
+- Release oficial: https://huggingface.co/AbstractPowered/lora-glm-4.6v-flash-think-symbolic-image
 - Modelo base: https://huggingface.co/zai-org/GLM-4.6V-Flash
+- Modelo hermano Lucia v1.2 (Qwen3.5): https://huggingface.co/AbstractPhil/qwen3.5-9b-think-symbolic-image
+- Dataset thought-symbolic-image-recaptioned (release 5): https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-recaptioned/tree/cac40b93d7b063aafd0cb70d3c1b1a7a100562ef
 - Dataset de captions: https://huggingface.co/datasets/AbstractPhil/thought-symbolic-image-captions
-- Dataset de imágenes: https://huggingface.co/datasets/AbstractPhil/qwen-thinking-images
+- Imagen de ejemplo COCO 2017: https://cocodataset.org/#explore?id=376084

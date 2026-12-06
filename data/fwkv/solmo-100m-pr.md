@@ -2,86 +2,91 @@
 
 ## Resumen
 
-SoLMo-100M es un modelo de lenguaje base bilingüe (inglés y rumano) de aproximadamente 100 millones de parámetros, desarrollado por el proyecto FWKV en colaboración con FlameF0X. Se trata de un modelo causal decoder-only preentrenado, no ajustado por instrucciones ni para chat, pensado fundamentalmente para investigación sobre arquitecturas de lenguaje no basadas en atención. Esta pre-release se publica con un presupuesto de entrenamiento objetivo de 5.000 millones de tokens y un contexto de 1.024 tokens.
+SoLMo-100M-PR es un modelo de lenguaje base bilingüe (inglés y rumano) de aproximadamente 100M de parámetros, desarrollado por FWKV Project y FlameF0X bajo el nombre de proyecto SoLMo. Se trata de una pre-release, es decir, una versión intermedia cuyos pesos finales se publicarán cuando concluya el entrenamiento. El modelo está diseñado para investigación sobre arquitecturas de lenguaje sin atención y para servir como base de fine-tuning en contextos bilingües inglés-rumano.
 
-Su principal singularidad es arquitectónica: SoLMo no es un Transformer. No contiene self-attention, ni cabezas de atención, ni embeddings posicionales. Cada bloque combina un SSM recurrente diagonal causal (con estado por canal actualizado mediante `s[t] = a·s[t-1] + (1-a)·SiLU(u[t])`) y una red feed-forward SwiGLU, con pre-normalización RMSNorm y conexiones residuales. El modelo tiene 29 capas, anchura 512 y anchura feed-forward de 1.536, con embeddings de entrada y salida atados.
+Su principal singularidad es que no es un Transformer: carece de self-attention, de cabezas de atención y de embeddings posicionales. En su lugar emplea un SSM recurrente diagonal causal por bloque, combinado con feed-forward SwiGLU y pre-normalización RMSNorm. Esta arquitectura recurrente implica que el modelo no mantiene KV cache y que su memoria de inferencia no crece con la longitud de contexto como en los modelos de atención.
 
-Es relevante ahora por dos motivos: por un lado, explora una familia de arquitecturas recurrentes que evitan el coste cuadrático de la atención y no necesitan KV cache, lo que abre líneas de investigación sobre eficiencia en inferencia; por otro, el autor advierte explícitamente de que el modelo está subentrenado, no ha recibido RLHF ni alineamiento alguno, y puede generar texto dañino o incorrecto. La licencia es Apache-2.0 sobre los pesos, aunque los términos de los datos upstream (Common Crawl, FineWeb, código) deben revisarse antes de cualquier uso comercial o redistribución.
+El modelo se distribuye con licencia Apache-2.0, tiene una longitud de contexto de 1.024 tokens y un presupuesto de preentrenamiento objetivo de 5B de tokens de entrada. En el momento de la publicación solo se había entrenado aproximadamente el 7,5% de ese presupuesto (377M de tokens), por lo que se trata de un modelo claramente infraentrenado y no alineado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | SSM recurrente diagonal causal + SwiGLU feed-forward, decoder-only, sin atención ni embeddings posicionales |
-| Parametros totales | 99.617.792 (según safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | SSM recurrente diagonal causal + SwiGLU feed-forward, sin atención ni embeddings posicionales |
+| Parámetros totales | 99.617.792 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Inglés y rumano (más código) |
-| Licencia | Apache-2.0 (pesos); términos de datos upstream aplicables |
-| Formato de pesos | safetensors (y `model.pt` según la model card) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés, rumano, más código |
+| Licencia | Apache-2.0 (pesos); términos upstream de los datos aplicables |
+| Formato de pesos | safetensors (repo de 1,6 GB) |
+| Capas | 29 |
+| Anchura del modelo | 512 |
+| Anchura feed-forward | 1.536 |
+| Tokenizer | IvmeLabs/Ivme-Conversate-v3.1-Base extendido con tokens especiales SoLMo |
+| Presupuesto de preentrenamiento | 5B tokens de entrada (objetivo) |
 
 ## Arquitectura y entrenamiento
 
-SoLMo sustituye la atención por un SSM recurrente diagonal causal: cada canal mantiene un estado actualizado como `s[t] = a·s[t-1] + (1-a)·SiLU(u[t])`, con una escala temporal aprendida por canal. Durante el entrenamiento se usa una formulación exacta de convolución por FFT de esa recurrencia; en generación se emplea un camino recurrente paso a paso con memoria constante por token. Cada bloque añade una red SwiGLU, RMSNorm de pre-normalización y conexiones residuales. Al ser recurrente, el modelo no tiene KV cache y su memoria de inferencia no crece con la longitud de contexto como en los modelos de atención. Las dimensiones son 29 capas, anchura 512, anchura feed-forward 1.536 y embeddings de entrada/salida atados.
+SoLMo sustituye la atención por un SSM recurrente diagonal causal. Cada canal mantiene un estado actualizado según `s[t] = a·s[t-1] + (1-a)·SiLU(u[t])`, con una escala temporal aprendida por canal. Durante el entrenamiento se usa una formulación exacta de convolución por FFT de esta recurrencia; en generación se emplea una ruta recurrente paso a paso con memoria constante por token. Cada bloque combina este SSM con una red feed-forward SwiGLU, pre-normalización RMSNorm y conexiones residuales. Los embeddings de entrada y salida están atados.
 
-El preentrenamiento usa predicción del siguiente token con secuencias de 1.024 tokens, AdamW (β = 0,9 y 0,95), weight decay 0,10, learning rate pico de 3e-4 con warmup lineal sobre 50M tokens y decaimiento coseno hasta el 10 % del pico, batch efectivo de unas 16K tokens por paso de optimizador y precisión mixta FP16 con gradient scaler (FFT en FP32). El presupuesto objetivo es de 5.000 millones de tokens, repartidos por cuota: 1,30B de FineWeb (sample-10BT) en inglés general, 0,55B de FineWeb-Edu, 0,40B de FineMath (finemath-4plus), 2,25B de FineWeb-2 (ron_Latn) en rumano y 0,50B de Stack v2 edu filtrado como suplemento de código (10 %). El filtrado incluye heurísticas de calidad a nivel de carácter, requisito de score educativo ≥ 3 en FineWeb-Edu, licencias permisivas en registros de código y deduplicación exacta sobre una ventana acotada en memoria. El entrenamiento está pensado para ejecutarse en una única NVIDIA T4, con checkpoints reanudables cada 1.000 pasos.
+El entrenamiento es de predicción del siguiente token con longitud de secuencia de 1.024, optimizador AdamW (β = 0,9 y 0,95), weight decay 0,10, learning rate pico de 3e-4 con warmup lineal sobre 50M tokens y decaimiento coseno hasta el 10% del pico. El batch efectivo es de aproximadamente 16K tokens por paso de optimizador. Se usa precisión mixta FP16 con gradient scaler y FFT en FP32, con gradient clipping MAI-2. El hardware objetivo es una única NVIDIA T4 (Volta o superior). Los datos provienen de FineWeb (1,30B tokens en inglés general), FineWeb-Edu (0,55B), FineMath (0,40B), FineWeb-2 en rumano (2,25B) y Stack v2 filtrado (0,50B de código), con filtrado por longitud, heurísticas de calidad y licencias permisivas para el código. No hay RLHF, DPO ni alineamiento de ningún tipo.
 
 ## Capacidades
 
-- Generación de texto y continuación/completado de texto en inglés y rumano.
-- Modelo base preentrenado: no está ajustado por instrucciones ni para diálogo.
-- Capacidad de generación de código como subproducto del 10 % de datos de código en el preentrenamiento.
-- No dispone de tool calling ni function calling documentados.
-- No dispone de soporte de agentes ni de razonamiento multi-paso documentado.
-- Capacidades multilingües limitadas a inglés y rumano.
-- No tiene modo thinking, visión ni audio.
-- Inferencia con memoria constante por token gracias a su naturaleza recurrente (sin KV cache).
+- Generación y continuación de texto en inglés y rumano.
+- Generación de código como capacidad secundaria (10% del presupuesto de datos).
+- Razonamiento matemático básico, reforzado por el subconjunto FineMath.
+- Modelo base: no soporta tool calling ni function calling de forma nativa.
+- No soporta agentes ni razonamiento multi-paso de forma fiable sin fine-tuning.
+- Capacidad multilingüe limitada a inglés y rumano.
+- Sin modo thinking, sin visión ni audio.
+- Inferencia con memoria constante por token gracias a su naturaleza recurrente.
 
 ## Casos de uso
 
-- Investigación en arquitecturas no basadas en atención: sirve como banco de pruebas para estudiar SSM recurrentes frente a Transformers en tareas de modelado de lenguaje, con un coste de cómputo y memoria muy contenido.
-- Continuación de texto en inglés: adecuado para experimentos de generación libre y evaluación de perplejidad sobre corpus en inglés, dado su contexto de 1.024 tokens.
-- Investigación bilingüe inglés-rumano: permite analizar el comportamiento de un modelo pequeño entrenado con cuotas equilibradas de ambos idiomas (2,25B tokens por idioma) en tareas de modelado y completado.
-- Base para fine-tuning posterior: al ser un modelo base con licencia Apache-2.0, puede servir de punto de partida para ajustes supervisados o tareas específicas de dominio, siempre con evaluación de seguridad propia.
-- Experimentos de eficiencia en inferencia: su recurrencia sin KV cache y su memoria constante por token lo hacen útil para medir latencia y consumo en hardware modesto como una T4.
-- Prototipado educativo y de docencia: su tamaño (~100M parámetros, repo de 0,8 GB) permite cargarlo y ejecutarlo en entornos con recursos limitados para demostrar el funcionamiento de SSM y SwiGLU.
-- Evaluación de generación de código a pequeña escala: el 10 % de datos de código permite estudiar el comportamiento de modelos pequeños en completado de código, sin expectativas de calidad de producción.
+- Investigación en arquitecturas sin atención: el modelo sirve como banco de pruebas reproducible para estudiar SSM recurrentes frente a Transformers en tareas de modelado de lenguaje, dado su bajo coste de entrenamiento en una sola T4.
+- Fine-tuning para continuación de texto bilingüe inglés-rumano: su nature base y su contexto de 1.024 tokens lo hacen adecuado como punto de partida para adaptar a dominios concretos con datasets pequeños.
+- Generación de texto en rumano para experimentos académicos: el reparto equilibrado de 2,25B tokens por idioma permite estudiar el comportamiento de un SSM en una lengua de recursos medios.
+- Prototipado de modelos de código de bajo coste: el 10% de datos de código permite experimentar con autocompletado simple en entornos de investigación, siempre con validación humana.
+- Estudio de eficiencia de inferencia: al no tener KV cache, es útil para medir latencia y memoria en despliegues con recursos muy limitados frente a Transformers equivalentes.
+- Base para experimentos de destilación o comparación de tokenizers: al emplear un tokenizer externo extendido, permite analizar el impacto del vocabulario en modelos pequeños.
+- Docencia y formación: su tamaño reducido y su entrenamiento en hardware consumer lo convierten en un ejemplo didáctico de pipeline completo de preentrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una imagen de evaluación, pero no se proporcionan cifras numéricas de MMLU, HumanEval, GSM8K ni de otras tareas en el texto disponible.
+La model card incluye una imagen de evaluación con resultados tras 377.159.680 de 5.000.000.000 de tokens (23.020 de 305.175 pasos), pero los valores numéricos no están disponibles en el texto proporcionado. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en FP16 para los ~100M de parámetros (0,2 GB en FP32 serían ~0,4 GB; el repo ocupa 0,8 GB incluyendo tokenizer y metadatos), más el estado recurrente por token, que es constante y no crece con el contexto.
-- GPU recomendadas: el autor indica como objetivo de entrenamiento una única NVIDIA T4 (Volta o superior); para inferencia basta con cualquier GPU con al menos ~1 GB de VRAM libre.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1060 o superior, RTX 2060/3060/4090, etc.), dado el reducido tamaño del modelo.
-- Opciones de despliegue: `transformers` (versión 4.49.0 según la model card) con `trust_remote_code=True` y definición de modelo propia; `AutoModelForCausalLM` estándar no funciona. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo tiene ~100M parámetros; en FP16 ocupa aproximadamente 200 MB de pesos, y en FP32 unos 400 MB. La memoria adicional depende del runtime y del estado recurrente, que es constante por token.
+- GPU recomendadas: cualquier GPU Volta o superior; el entrenamiento se diseñó para una única NVIDIA T4.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: la arquitectura es personalizada y requiere `trust_remote_code=True` con la definición del modelo del código de entrenamiento. No se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI sin portar la arquitectura. El uso documentado es mediante `transformers` (versión 4.49.0) con `pipeline`.
+- Latencia y throughput: no disponibles. Al ser recurrente y sin KV cache, la generación es paso a paso y no se beneficia de optimizaciones de atención.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Idiomas |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Estado |
 |---|---|---|---|---|---|
-| SoLMo-100M | ~99,6M | 1.024 | SSM recurrente + SwiGLU | Apache-2.0 | en, ro, código |
-| GPT-2 small | 124M | 1.024 | Transformer decoder-only | MIT | en |
-| SmolLM-135M | 135M | 2.048 | Transformer decoder-only | Apache-2.0 | en (principalmente) |
-| Mamba-130M | 130M | no disponible | SSM selectivo | Apache-2.0 | en |
+| SoLMo-100M-PR | ~100M | 1.024 | SSM recurrente + SwiGLU | Apache-2.0 | Pre-release, infraentrenado |
+| GPT-2 small | 124M | 1.024 | Transformer decoder | MIT | Completado |
+| Mamba-130M | 130M | 2.048 | SSM selectivo | Apache-2.0 | Completado |
+| Pythia-160M | 160M | 2.048 | Transformer decoder | Apache-2.0 | Completado |
 
-La comparación se ofrece a nivel de categoría (modelos pequeños de ~100M parámetros); no se dispone de datos de benchmarks de SoLMo que permitan comparar rendimiento numérico con estas alternativas.
+La comparación con GPT-2 small, Mamba-130M y Pythia-160M es orientativa por tamaño y categoría; no se dispone de resultados de benchmarks de SoLMo para comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo subentrenado: el autor advierte explícitamente de que puede comportarse de forma errática y que los pesos finales se publicarán al terminar el entrenamiento.
-- Sin alineamiento: no ha recibido RLHF, DPO ni ningún ajuste posterior al preentrenamiento, por lo que puede generar texto dañino.
-- Riesgo de alucinación y errores factuales: entrenado sobre texto web a gran escala, los outputs pueden contener inexactitudes y sesgos.
-- No apto para preguntas factuales sin verificación, decisiones críticas de seguridad ni uso como asistente conversacional sin fine-tuning y evaluación de seguridad adicionales.
-- Contexto limitado a 1.024 tokens, lo que restringe tareas que requieran ventanas largas.
-- Cobertura lingüística limitada a inglés y rumano (más código); no se documenta soporte de castellano.
-- Licencia de datos: aunque los pesos son Apache-2.0, los términos de Common Crawl y los derechos de los registros upstream siguen aplicándose; la metadata de licencia del código puede ser inexacta. Revisar antes de redistribuir o usar comercialmente.
-- Carga no estándar: requiere `trust_remote_code=True` y la definición de modelo del código de entrenamiento; no funciona con `AutoModelForCausalLM`.
-- No se documentan cuantizaciones (GGUF, etc.) ni soporte en motores de inferencia habituales.
+- Modelo infraentrenado: solo se completó aproximadamente el 7,5% del presupuesto de 5B tokens, por lo que puede generar texto incoherente o errático.
+- Sin alineamiento: no hay RLHF, DPO ni filtros de seguridad; puede producir contenido dañino.
+- No es un modelo de chat ni de instrucciones: no debe usarse como asistente sin fine-tuning y evaluación de seguridad previas.
+- Riesgo elevado de alucinación en preguntas factuales; no apto para decisiones críticas.
+- Contexto muy limitado (1.024 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Cobertura lingüística restringida a inglés y rumano; el rendimiento en otros idiomas no está garantizado.
+- Licencia Apache-2.0 en los pesos, pero los términos de Common Crawl y los derechos de los registros upstream aplican a los datos; la metadata de licencia del código puede ser inexacta, por lo que conviene revisar los términos antes de redistribuir o usar comercialmente.
+- Arquitectura personalizada: requiere `trust_remote_code=True` y la definición del modelo del código de entrenamiento; no hay soporte estándar en runtimes de inferencia populares.
+- Los pesos pueden actualizarse en el futuro; la versión actual es una pre-release.
 
 ## Enlaces
 
@@ -89,8 +94,9 @@ La comparación se ofrece a nivel de categoría (modelos pequeños de ~100M par�
 - Perfil del autor FWKV: https://huggingface.co/FWKV
 - Perfil de FlameF0X: https://huggingface.co/FlameF0X
 - Tokenizer base: https://huggingface.co/IvmeLabs/Ivme-Conversate-v3.1-Base
+- Paper de referencia (arXiv:2111.00396): https://arxiv.org/abs/2111.00396
 - Dataset FineWeb: https://huggingface.co/datasets/HuggingFaceFW/fineweb
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset FineWeb-2 (ron_Latn): https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset Stack v2 edu filtrado: https://huggingface.co/datasets/common-pile/stackv2_edu_filtered
+- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Dataset Stack v2 filtrado: https://huggingface.co/datasets/common-pile/stackv2_edu_filtered

@@ -5,7 +5,7 @@
   "author": "SargeDev",
   "url": "https://huggingface.co/SargeDev/Qwen4-35B-A3B-Uncensored-Heretic",
   "created_at": "2026-12-05T23:50:30.000Z",
-  "updated_at": "2026-12-06T01:40:41.000Z",
+  "updated_at": "2026-12-06T02:35:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "SargeDev/Qwen4-35B-A3B-3X-Looped-Uncensored-Heretic",
+  "renamed_at": "2026-12-06T05:09:44.848Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,83 +2,79 @@
 
 ## Resumen
 
-Qwen3.5-2B-DSpark es un modelo borrador (draft model) para decodificacion especulativa, publicado por el usuario rasyosef en Hugging Face. No es un modelo de lenguaje autonomo: se usa junto a Qwen/Qwen3.5-2B, que actua como verificador. El borrador propone 8 tokens por paso y el verificador los comprueba en una sola pasada forward, de modo que la salida es identica a ejecutar el verificador solo. Es, por tanto, una aceleracion sin perdida (lossless) de la inferencia.
+Qwen3.5-2B-DSpark es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por el usuario rasyosef y entrenado con la libreria `speculators` del proyecto vLLM. Su funcion no es generar texto de forma autonoma, sino proponer tokens que un modelo verificador de mayor tamano valida en una sola pasada forward. El verificador asociado es Qwen/Qwen3.5-2B, y el resultado es una aceleracion sin perdida de calidad: la salida es identica a la del verificador ejecutado en solitario.
 
-El modelo se entreno con la libreria speculators del proyecto vLLM y esta pensado para despliegues con vLLM o llama.cpp. Con temperatura 0, la longitud media de aceptacion es de 3,89 tokens confirmados por paso de verificacion (hasta 5,40 en math_reasoning), lo que se traduce en una mejora de throughput de 2,00x de media frente al verificador sin decodificacion especulativa.
+El modelo emplea una arquitectura derivada de Qwen3 con 5 capas transformer (hidden size 2048, intermediate size 6144, 16 cabezas de atencion sobre 8 KV heads, head dim 128) y atencion de ventana deslizante de 2048 tokens en todas las capas. Con 451.726.161 parametros reales en safetensors (aproximadamente 0,5B), en bfloat16, propone bloques de 8 tokens por paso de verificacion.
 
-Su relevancia practica es doble: reduce coste de inferencia en produccion sin alterar la distribucion de salida, y supera al borrador MTP nativo del verificador en ocho de los nueve subconjuntos de benchmark evaluados. El borrador tiene unos 452 millones de parametros (451.726.161 segun safetensors) en bfloat16 y se distribuye bajo licencia Apache 2.0.
+Su relevancia es practica: en las nueve subsets de `RedHatAI/speculator_benchmarks` alcanza una longitud media de aceptacion de 3,892 tokens por paso a temperatura 0, con un incremento de throughput medio de 2,00x frente al verificador sin decodificacion especulativa, y supera al drafter MTP nativo del verificador en ocho de las nueve subsets.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 reducido: 5 capas con sliding-window attention de 2048 tokens; actua como borrador de decodificacion especulativa (DSpark) sobre un verificador |
+| Arquitectura | Transformer derivada de Qwen3, 5 capas con sliding-window attention (ventana 2048) |
 | Parametros totales | 451.726.161 (~0,5B) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como valor independiente; ventana de atencion de 2048 tokens y longitud de secuencia de entrenamiento de 8192 tokens |
-| Tipos de cuantizacion | bfloat16 como formato de entrenamiento; existe repo GGUF (rasyosef/Qwen3.5-2B-DSpark-GGUF) con BF16 y otras cuantizaciones no detalladas |
+| Longitud de contexto | no disponible (ventana de atencion de 2048 tokens por capa) |
+| Tipos de cuantizacion | bfloat16 en pesos originales; existe variante GGUF Q8_0 (`rasyosef/Qwen3.5-2B-DSpark-GGUF`) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF (repo separado) |
-| Hidden size | 2048 |
-| Intermediate size | 6144 |
-| Cabezas de atencion | 16 cabezas sobre 8 cabezas KV, head dim 128 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers), GGUF |
+| Modelo base / verificador | Qwen/Qwen3.5-2B |
 | Tamano de bloque (draft) | 8 tokens |
-| Vocabulario del borrador | 50.000 tokens (reducido desde los 248.320 del verificador) |
-| Capas auxiliares de hidden state | 1/6/11/16/21 |
-| Cabecera de confianza | Markov (vanilla, rank 256) |
-| Tamano del repositorio | 6,5 GB |
-| Descargas / likes | 159 / 1 |
+| Vocabulario del draft | 50.000 tokens (reducido desde 248.320 del verificador) |
+| Capas auxiliares de hidden state | 1, 6, 11, 16, 21 |
+| Cabeza de confianza | Markov (vanilla, rank 256) |
+| Tamano del repo | 6,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer compacto de 5 capas con hidden size 2048, intermediate size 6144, 16 cabezas de atencion sobre 8 cabezas KV y head dim 128. Todas las capas usan sliding-window attention con ventana de 2048 tokens. Incorpora una cabecera de confianza con estructura Markov (variante vanilla, rank 256) y consume hidden states auxiliares de las capas 1, 6, 11, 16 y 21 del verificador. El vocabulario del borrador se redujo a 50.000 tokens partiendo de los 248.320 del verificador, seleccionados por frecuencia de token sobre los datos de entrenamiento, lo que reduce el coste de la proyeccion final.
+El modelo es un drafter de 5 capas Qwen3 con atencion de ventana deslizante de 2048 tokens en todas las capas. Incorpora una cabeza de confianza basada en Markov (variante vanilla, rank 256) y consume hidden states auxiliares de las capas 1, 6, 11, 16 y 21 del verificador. El vocabulario de salida se reduce de 248.320 a 50.000 tokens seleccionados por frecuencia sobre los datos de entrenamiento, lo que reduce el coste de la cabeza de prediccion. El block size es de 8 tokens.
 
-El entrenamiento se hizo con la libreria speculators sobre 100.000 prompts filtrados de Open PerfectBlend (mlabonne/open-perfectblend) con respuestas regeneradas por el propio verificador. El split fue 96/4 entre entrenamiento y validacion. Se entrenaron 4 epochs con AdamW, learning rate 4e-4 y schedule coseno con 4% de warmup, con una funcion de perdida compuesta {"ce": 0.1, "tv": 0.9}. Las muestras se prepararon a 2048 tokens, la longitud de secuencia de entrenamiento fue de 8192 y se admitieron hasta 1024 anchors por muestra. Los hidden states del verificador se obtenian bajo demanda desde un servidor vLLM en ejecucion y se eliminaban tras su uso, en lugar de almacenarse en disco. La decodificacion especulativa implementada es exacta: el verificador valida cada token propuesto, por lo que la salida greedy coincide con la del verificador en solitario.
+El entrenamiento se realizo durante 4 epocas con learning rate 4e-4 (AdamW, schedule coseno con 4% de warmup) sobre 100.000 prompts filtrados de Open PerfectBlend, con respuestas regeneradas por el propio verificador y split 96/4 entre train y validacion. La funcion de perdida combina `{"ce": 0.1, "tv": 0.9}`. Las muestras se prepararon a 2048 tokens, la longitud de secuencia de entrenamiento fue 8192 y se usaron hasta 1024 anchors por muestra. Los hidden states del verificador se obtenian bajo demanda desde un servidor vLLM en ejecucion y se eliminaban tras su uso, sin almacenamiento previo en disco. El codigo de entrenamiento esta publicado en `rasyosef/train-dspark-draft-models`.
 
 ## Capacidades
 
-- Generacion de tokens como borrador especulativo: propone bloques de 8 tokens que el verificador Qwen3.5-2B acepta o rechaza en una unica pasada forward.
-- Aceleracion sin perdida: la salida es identica a la del verificador sin decodificacion especulativa cuando se decodifica de forma greedy.
-- Alto indice de aceptacion en tareas de razonamiento matematico (5,405 tokens de media por paso) y generacion de codigo (4,766 en HumanEval).
-- Buenos indices de aceptacion en qa (4,074), rag (3,986) y tool_call (3,619), lo que cubre flujos con llamadas a herramientas y recuperacion aumentada.
-- Rendimiento inferior en tareas de reescritura y traduccion: 3,107 en writing, 2,548 en summarization y 2,527 en translation.
-- Funciona con vLLM (carga automatica del verificador desde la configuracion) y con llama.cpp mediante --spec-type draft-dspark y un maximo de 8 tokens de borrador.
-- Reporta metricas de diagnostico por respuesta en llama.cpp (timings con draft_n y draft_n_accepted).
-- No genera texto de forma autonoma, no soporta tool calling por si mismo ni dispone de modo de razonamiento propio: todas esas capacidades dependen del verificador.
+- Decodificacion especulativa: propone 8 tokens por bloque que el verificador Qwen3.5-2B valida en una unica pasada forward.
+- Aceleracion sin perdida: la salida greedy es identica a la del verificador en solitario, ya que cada token propuesto se verifica.
+- Prediccion de confianza por token mediante cabeza Markov, que modula la aceptacion de propuestas.
+- Mejora especialmente marcada en tareas de razonamiento matematico y generacion de codigo.
+- Compatible con vLLM (carga automatica del verificador desde la configuracion).
+- Compatible con llama.cpp mediante `--spec-type draft-dspark` y metadatos sidecar para el block size.
+- No soporta generacion autonoma, tool calling, vision ni agentes por si mismo: hereda las capacidades del verificador, no las propias.
+- Idiomas: no disponibles de forma explicita; dependen del verificador.
 
 ## Casos de uso
 
-- Servicio de inferencia de codigo asistido: el borrador acelera un 2,62x en HumanEval, por lo que resulta adecuado para autocompletado y generacion de codigo en editores o pipelines de CI/CD donde el coste por token es critico.
-- Razonamiento matematico en produccion: con un 2,88x de mejora y 5,405 tokens aceptados por paso, es el escenario de mayor rendimiento y encaja en tutores automaticos o verificacion de calculos.
-- Agentes con llamadas a herramientas: el subconjunto tool_call rinde a 2,50x, con 3,619 tokens de aceptacion media, util para orquestadores que encadenan function calling con muchas iteraciones cortas.
-- RAG sobre documentacion tecnica: 2,26x en el subconjunto rag, adecuado para asistentes que responden con contexto recuperado y necesitan baja latencia por consulta.
-- Atencion al cliente automatizada: 2,07x en qa, permite sostener conversaciones multi-turno con coste reducido por respuesta.
-- Despliegue en una sola GPU A100 para servir Qwen3.5-2B con throughput elevado: las mediciones del autor (671,8 tokens/s en math_reasoning) corresponden a una unica peticion concurrente en una A100.
-- Reduccion de coste de GPU en despliegues ya existentes de Qwen3.5-2B con vLLM: sustituir el borrador MTP nativo por este modelo mejora el throughput en ocho de los nueve subconjuntos evaluados.
-- Inferencia local en llama.cpp con pesos GGUF: permite combinar el verificador en BF16 y el borrador en BF16 con decodificacion especulativa activada mediante flags.
+- Servicio de inferencia de Qwen3.5-2B con mayor throughput: desplegar el par drafter-verificador en vLLM para atender peticiones OpenAI-compatibles con una aceleracion media de 2,00x y sin degradar la calidad de salida.
+- Razonamiento matematico en produccion: la subset math_reasoning alcanza 671,8 tokens/s frente a 233,4 del baseline (2,88x), lo que lo hace adecuado para pipelines de resolucion de problemas paso a paso donde la latencia importa.
+- Generacion de codigo asistida: con 612,2 tokens/s en HumanEval (2,62x) y una longitud de aceptacion de 4,766, encaja en asistentes de autocompletado y generacion de funciones en IDE o CI/CD.
+- Agentes con tool calling: la subset tool_call logra 560,4 tokens/s (2,50x), util en orquestadores que encadenan llamadas a herramientas y necesitan respuestas rapidas en cada turno.
+- Sistemas RAG de baja latencia: 499,5 tokens/s en la subset rag (2,26x), apropiado para respuestas extractivas sobre documentacion recuperada.
+- Despliegue en llama.cpp sobre hardware de consumo: la variante GGUF Q8_0 permite ejecutar el par drafter-verificador con `-ngl 99` y cuantizacion Q8_0, manteniendo la decodificacion exacta.
+- Reduccion de coste en serving: al duplicar aproximadamente el throughput con el mismo hardware, permite atender mas peticiones por GPU en cargas de trabajo de texto general, QA y escritura.
 
 ## Benchmarks y rendimiento
 
-Longitud de aceptacion por subconjunto (temperatura 0, decodificacion greedy, conjunto RedHatAI/speculator_benchmarks). El suelo es 1,0 y el techo 9,0 con tamano de bloque 8.
+Resultados a temperatura 0 (greedy) sobre las nueve subsets de `RedHatAI/speculator_benchmarks`. `acceptance_length` es la media de tokens confirmados por paso de verificacion (suelo 1,0, techo 9,0 con block size 8).
 
-| Subconjunto | Longitud de aceptacion | pos_0 | pos_1 | pos_2 | pos_3 | pos_4 | pos_5 | pos_6 | pos_7 |
-|---|---|---|---|---|---|---|---|---|---|
-| math_reasoning | 5,405 | 87,4% | 75,8% | 64,9% | 56,1% | 48,5% | 41,5% | 35,9% | 30,3% |
-| HumanEval | 4,766 | 84,1% | 69,6% | 57,5% | 47,6% | 39,3% | 32,4% | 25,8% | 20,3% |
-| qa | 4,074 | 73,2% | 54,1% | 42,0% | 35,5% | 30,2% | 27,3% | 24,2% | 20,9% |
-| rag | 3,986 | 80,1% | 61,9% | 47,6% | 37,4% | 29,1% | 20,3% | 13,0% | 9,2% |
-| tool_call | 3,619 | 73,5% | 53,8% | 40,8% | 30,0% | 23,0% | 17,4% | 13,3% | 10,0% |
-| question | 3,299 | 69,4% | 46,4% | 32,1% | 24,4% | 19,7% | 15,5% | 12,4% | 10,0% |
-| writing | 3,107 | 69,3% | 44,9% | 30,0% | 21,4% | 16,4% | 12,3% | 9,4% | 7,0% |
-| summarization | 2,548 | 65,9% | 38,7% | 22,3% | 13,3% | 7,8% | 3,8% | 2,1% | 0,9% |
-| translation | 2,527 | 68,2% | 41,0% | 23,5% | 11,0% | 4,7% | 2,3% | 1,3% | 0,7% |
+| Subset | acceptance_length | pos_0 | pos_3 | pos_7 |
+|---|---|---|---|---|
+| math_reasoning | 5,405 | 87,4% | 56,1% | 30,3% |
+| HumanEval | 4,766 | 84,1% | 47,6% | 20,3% |
+| qa | 4,074 | 73,2% | 35,5% | 20,9% |
+| rag | 3,986 | 80,1% | 37,4% | 9,2% |
+| tool_call | 3,619 | 73,5% | 30,0% | 10,0% |
+| question | 3,299 | 69,4% | 24,4% | 10,0% |
+| writing | 3,107 | 69,3% | 21,4% | 7,0% |
+| summarization | 2,548 | 65,9% | 13,3% | 0,9% |
+| translation | 2,527 | 68,2% | 11,0% | 0,7% |
 
-Media ponderada sobre 120.525 pasos de verificacion: 3,892.
+Media ponderada global: 3,892 sobre 120.525 pasos de verificacion.
 
-Throughput en tokens/s con una unica peticion concurrente en una A100. La linea base es Qwen3.5-2B sin decodificacion especulativa; MTP es el borrador nativo del verificador a 4 y 8 tokens.
+Throughput en tokens/s con una peticion concurrente en una A100:
 
-| Subconjunto | Baseline | MTP (4) | MTP (8) | DSpark | Aceleracion DSpark |
+| Subset | Baseline (sin drafter) | MTP (4 tokens) | MTP (8 tokens) | DSpark | Speedup DSpark |
 |---|---|---|---|---|---|
 | math_reasoning | 233,4 | 410,1 | 357,0 | 671,8 | 2,88x |
 | HumanEval | 233,5 | 412,8 | 376,4 | 612,2 | 2,62x |
@@ -91,56 +87,48 @@ Throughput en tokens/s con una unica peticion concurrente en una A100. La linea 
 | translation | 168,4 | 196,6 | 152,9 | 188,1 | 1,12x |
 | Media | 1,00x | 1,57x | 1,31x | 2,00x | 2,00x |
 
-No se han publicado resultados de benchmarks de calidad intrínseca (MMLU, GSM8K u otros) en la informacion disponible, dado que el modelo no es un generador autonomo y su evaluacion se limita a metricas de aceptacion y throughput.
+DSpark es la configuracion mas rapida en ocho de las nueve subsets; solo pierde frente a MTP con 4 tokens en translation (188,1 frente a 196,6), la subset mas pequena con menos de 900 pasos de verificacion.
 
 ## Requisitos de hardware
 
-- Peso del borrador en bfloat16: aproximadamente 0,9 GB de VRAM (451,7 millones de parametros a 2 bytes por parametro), sin contar overhead de runtime.
-- Peso del verificador Qwen3.5-2B en bfloat16: aproximadamente 4 GB de VRAM; la suma de ambos ronda los 5 GB de pesos, mas cache KV y buffers de activaciones.
-- GPU recomendadas por el autor: A100 para las mediciones publicadas de throughput (671,8 tokens/s en math_reasoning con una peticion concurrente). H100 y otras GPU de 80 GB son sobredimensionadas para este par de modelos, pero validas para lotes grandes.
-- Compatibilidad con GPU de consumo: el par verificador mas borrador en bfloat16 deberia caber en GPUs de 12-16 GB (RTX 4080, RTX 4090, RTX 5080), aunque el autor no publica cifras especificas para hardware de consumo.
-- Despliegue con vLLM: vllm serve rasyosef/Qwen3.5-2B-DSpark con --gpu-memory-utilization 0.8 y configuracion de generacion a temperatura 0. El verificador se carga automaticamente desde la configuracion, no debe pasarse por separado.
-- Despliegue con llama.cpp: llama-server con el verificador en GGUF, -hfd para el borrador, --spec-type draft-dspark, --spec-draft-n-max 8, --spec-draft-n-min 0, -fa on y -ngl 99. El tamano de bloque se lee de los metadatos sidecar y n-max se recorta a ese valor.
-- Latencia y throughput: 2,00x de media frente a la linea base sin borrador, con maximos de 2,88x (math_reasoning) y minimos de 1,12x (translation) sobre A100 y una unica peticion concurrente.
-- Uso de memoria en el entrenamiento: el autor menciona extraccion bajo demanda de hidden states del verificador desde un servidor vLLM, sin almacenamiento en disco, lo que reduce el requisito de almacenamiento durante el entrenamiento.
+- VRAM estimada: el drafter en bfloat16 ocupa aproximadamente 0,9 GB (451,7M parametros); debe sumarse la del verificador Qwen3.5-2B, que domina el consumo total.
+- GPU de referencia en la evaluacion: una A100, con una unica peticion concurrente.
+- GPU recomendadas: A100 o H100 para maxima concurrencia; el par drafter-verificador es lo bastante pequeno para GPUs de consumo con suficiente VRAM, aunque no se publican mediciones en esas tarjetas.
+- Cabe en GPU de consumo: si, en principio, al tratarse de un drafter de ~0,5B junto a un verificador de 2B; no hay cifras oficiales de VRAM total.
+- Opciones de despliegue: vLLM (`vllm serve rasyosef/Qwen3.5-2B-DSpark`, con `--gpu-memory-utilization 0.8` y temperatura 0) y llama.cpp (`llama-server` con `--spec-type draft-dspark --spec-draft-n-max 8 --spec-draft-n-min 0 -fa on -ngl 99`).
+- Latencia y throughput: 2,00x de media frente al baseline; 2,88x en math_reasoning y 1,12x en translation, segun la tabla anterior.
 
 ## Comparativa con modelos similares
 
-Alternativas de la misma categoria (borradores para decodificacion especulativa sobre Qwen3.5-2B). Los datos de DSpark y MTP proceden de la model card; el resto no esta disponible en la informacion proporcionada.
+| Modelo | Tipo | Parametros | Block size | Speedup medio | Licencia |
+|---|---|---|---|---|---|
+| Qwen3.5-2B-DSpark | Drafter DSpark | ~0,5B | 8 | 2,00x | Apache 2.0 |
+| MTP nativo de Qwen3.5-2B (4 tokens) | Drafter MTP | no disponible | 4 | 1,57x | la del verificador |
+| MTP nativo de Qwen3.5-2B (8 tokens) | Drafter MTP | no disponible | 8 | 1,31x | la del verificador |
+| Qwen3.5-2B sin drafter | Verificador solo | 2B (clase) | no aplica | 1,00x | Apache 2.0 |
 
-| Modelo | Tipo | Parametros | Tokens de borrador | Aceleracion media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-2B-DSpark | Borrador DSpark (5 capas Qwen3) | 451,7M | 8 | 2,00x | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| MTP nativo del verificador | Borrador multi-token nativo | no disponible | 4 | 1,57x | la del verificador | integrado en Qwen3.5-2B |
-| MTP nativo del verificador | Borrador multi-token nativo | no disponible | 8 | 1,31x | la del verificador | integrado en Qwen3.5-2B |
-| EAGLE-3 / Medusa / Lookahead | Familias de borradores especulativos | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion disponible |
-
-La ventaja documentada es que DSpark supera al MTP nativo en ocho de los nueve subconjuntos, con la excepcion de translation, donde MTP a 4 tokens alcanza 196,6 frente a 188,1. No se dispone de comparaciones contra borradores de otras familias ni contra verificadores de mayor tamano.
+La comparacion directa disponible es contra el MTP nativo del verificador: DSpark lo supera en media (2,00x frente a 1,57x y 1,31x) y en ocho de las nueve subsets. No se dispone de datos frente a otros drafters de terceros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el verificador Qwen/Qwen3.5-2B no produce texto util. Cualquier capacidad de generacion, razonamiento o tool calling procede del verificador.
-- La aceleracion depende fuertemente del subconjunto: en translation la mejora es de solo 1,12x y en summarization de 1,44x, por lo que el beneficio en tareas de generacion libre es limitado.
-- El subconjunto translation es el mas pequeno del benchmark (menos de 900 pasos de verificacion segun la model card, dato truncado en la informacion disponible), por lo que su medicion es la menos robusta.
-- La evaluacion publicada se limita a temperatura 0 con decodificacion greedy y una unica peticion concurrente en una A100. No hay datos sobre lotes grandes, otras GPUs ni temperaturas superiores.
-- El modelo solo se ha entrenado sobre 100.000 muestras de Open PerfectBlend con respuestas regeneradas por el verificador, lo que limita la diversidad de dominios y puede sesgar la aceptacion hacia el estilo y la distribucion del verificador.
-- El vocabulario del borrador esta reducido a 50.000 tokens seleccionados por frecuencia; los tokens fuera de ese conjunto no pueden proponerse, lo que reduce la aceptacion en dominios con vocabulario especializado o multilingue.
-- No se documentan idiomas soportados ni evaluaciones multilingues, a pesar de que la traduccion es uno de los subconjuntos evaluados.
-- Riesgo de alucinacion: no aplica directamente al borrador, dado que la verificacion es exacta y la salida greedy coincide con la del verificador; el riesgo de alucinacion es el del verificador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial del borrador, pero el verificador Qwen/Qwen3.5-2B y los pesos GGUF derivados pueden tener condiciones propias que deben verificarse por separado.
-- El repositorio incluye custom_code, por lo que requiere trust_remote_code o la libreria speculators para cargarse correctamente.
-- Fecha de creacion y ultima actualizacion: 18 de septiembre de 2026 y 5 de octubre de 2026 respectivamente; con 159 descargas y 1 like, el modelo tiene una adopcion muy baja y una validacion comunitaria practicamente nula.
-- El repositorio ocupa 6,5 GB, un tamano desproporcionado para 451,7 millones de parametros en bfloat16, probablemente por artefactos de entrenamiento incluidos; conviene revisar el contenido antes de desplegarlo.
+- No es un modelo autonomo: requiere siempre el verificador Qwen3.5-2B; no puede usarse para generar texto por si solo.
+- Las ganancias dependen de la tarea: en translation (1,12x) y summarization (1,44x) la aceleracion es marginal, y en translation el MTP con 4 tokens es mas rapido.
+- La aceptacion cae rapidamente en posiciones altas: en summarization y translation baja del 1% en pos_7, lo que limita el beneficio del block size 8 en esos dominios.
+- Entrenado solo con 100.000 prompts de Open PerfectBlend con respuestas del verificador: puede no cubrir dominios especializados, multilingues o de formato estricto.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el comportamiento del verificador, los sesgos de este se trasladan a la salida.
+- Riesgo de alucinacion: la decodificacion es exacta respecto al verificador, por lo que el drafter no introduce alucinaciones adicionales, pero tampoco las corrige.
+- Idiomas soportados: no disponibles de forma explicita; dependen del verificador.
+- Licencia Apache 2.0, sin restricciones conocidas para uso comercial; conviene verificar igualmente la licencia del verificador.
+- El block size se lee de los metadatos sidecar en llama.cpp y `n-max` se recorta a ese valor; configuraciones incorrectas pueden degradar el rendimiento.
+- Las mediciones de throughput se hicieron con una sola peticion concurrente en A100; el comportamiento con alta concurrencia no esta documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark
-- Repo GGUF del borrador: https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark-GGUF
-- Modelo verificador: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repo GGUF del verificador (usado en el ejemplo de llama.cpp): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Verificador Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
 - Codigo de entrenamiento: https://github.com/rasyosef/train-dspark-draft-models
 - Libreria speculators: https://github.com/vllm-project/speculators
+- Dataset de benchmarks: https://huggingface.co/datasets/RedHatAI/speculator_benchmarks
 - Dataset de entrenamiento: https://huggingface.co/datasets/mlabonne/open-perfectblend
-- Dataset de evaluacion: https://huggingface.co/datasets/RedHatAI/speculator_benchmarks
-
-Nota: la busqueda web asociada a esta ficha no devolvio resultados relevantes sobre el modelo; los unicos enlaces verificables son los incluidos en la model card y en los metadatos de Hugging Face.
+- Variante GGUF del drafter: https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark-GGUF
+- GGUF del verificador: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF

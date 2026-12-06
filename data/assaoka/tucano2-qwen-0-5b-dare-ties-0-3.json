@@ -101,11 +101,5 @@
       "value": 20.92
     }
   ],
-  "sources": [
-    {
-      "title": "Consensus Mechanism Definition | CoinMarketCap",
-      "url": "https://coinmarketcap.com/academy/glossary/consensus-mechanism",
-      "snippet": "A consensus mechanism is an underlying technology behind the main functionalities of all blockchain technology, which makes them …Read more"
-    }
-  ]
+  "sources": []
 }

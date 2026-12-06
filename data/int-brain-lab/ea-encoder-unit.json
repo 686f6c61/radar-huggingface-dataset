@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 81,
+  "downloads_30d": 82,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "int-brain-lab/ea-decoder-channel-xgboost at main - Hugging Face",
-      "url": "https://huggingface.co/int-brain-lab/ea-decoder-channel-xgboost/tree/main",
-      "snippet": "1 Follow International Brain Laboratory 4 xgboost neuroscience electrophysiology neuropixels brain-region-classification international-brain-lab License:cc-by-4.0 Model card FilesFiles and versions xet Community Copy to bucket new main ea-decoder-channel-xgboost 29.2 MB Ctrl+K Ctrl+K 1 contributor History:5 commits rpranav Re-checksum to sha1 ..."
-    },
-    {
-      "title": "int-brain-lab (International Brain Laboratory) - Hugging Face",
-      "url": "https://huggingface.co/int-brain-lab/models",
-      "snippet": "Org profile for International Brain Laboratory on Hugging Face, the AI community building the future."
-    }
-  ]
+  "sources": []
 }

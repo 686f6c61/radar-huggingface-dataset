@@ -2,101 +2,88 @@
 
 ## Resumen
 
-Person Re-Identification es un paquete de modelos de visión por computador publicado por Intel en Hugging Face bajo licencia MIT, orientado a la reidentificación de personas entre vistas de cámara. No es un modelo generativo ni un transformer de lenguaje: es un pipeline de dos etapas compuesto por `person-detection-retail-0013` (detección de personas) y `person-reidentification-retail-0287` (extracción de embeddings de apariencia de 256 dimensiones), ambos procedentes del Open Model Zoo de OpenVINO. El repositorio en Hugging Face actúa como punto de distribución y demostración del caso de uso "Metro Analytics".
+Person Re-Identification es un paquete de inferencia publicado por Intel en Hugging Face que implementa un caso de uso de analitica para entornos de metro: el seguimiento de una misma persona a traves de varias camaras. No se trata de un modelo unico entrenado de cero, sino de una pipeline de dos etapas que combina dos modelos del Open Model Zoo de OpenVINO: person-detection-retail-0013, que detecta personas en la escena, y person-reidentification-retail-0287, que calcula un embedding de apariencia de 256 dimensiones por persona para comparar identidades mediante similitud coseno.
 
-El problema que resuelve es el seguimiento de un mismo individuo a través de múltiples cámaras cuando la cara no es visible con claridad, algo habitual en vigilancia a distancia. En lugar de reconocimiento facial, el sistema compara la apariencia global del cuerpo (ropa, complexión, indicios de marcha) mediante similitud coseno entre vectores de embedding. La demostración incluida emula dos cámaras virtuales sobre un único vídeo de vigilancia, separando una ventana temporal de enrolamiento (cámara A) y una ventana de consulta (cámara B).
+La propuesta es relevante para despliegues en el borde (edge AI): ambos modelos se ejecutan con OpenVINO sobre CPU, GPU integrada o NPU, con precisiones FP32 y FP16, sin necesidad de GPU dedicada. El repositorio incluye scripts de descarga y cuantizacion, un ejemplo en Python y un clip de vigilancia de demostracion en el que se emulan dos camaras virtuales mediante ventanas temporales (Camera A de enrolamiento y Camera B de consulta).
 
-Su relevancia actual reside en el despliegue en el borde: los modelos se distribuyen en formato OpenVINO (FP32 y FP16) y se ejecutan sobre CPU, GPU y NPU de Intel, sin necesidad de aceleradores dedicados. El stack de referencia es Intel DLStreamer 2026.3.0 RC1 con OpenVINO Runtime 2026.5.0.dev20261030, una combinación de desarrollo que no constituye una versión estable.
+El modelo esta orientado a reidentificacion de cuerpo completo, no facial, por lo que funciona a distancias de vigilancia donde el rostro no es nitido. La licencia es MIT y el idioma declarado es ingles, aunque la tarea en si no depende del idioma. El tamano del repositorio es practicamente nulo (0.0 GB), ya que los pesos se descargan aparte desde el Open Model Zoo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: detector de personas (`person-detection-retail-0013`) + extractor de embeddings de reidentificación (`person-reidentification-retail-0287`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | FP32, FP16 |
-| Idiomas soportados | en (etiqueta declarada; el modelo no procesa texto) |
+| Arquitectura | Pipeline de dos etapas: detector de personas (person-detection-retail-0013) + extractor de embeddings de apariencia (person-reidentification-retail-0287) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | FP32, FP16 (segun model card); el script de exportacion descarga FP16 |
+| Idiomas soportados | en (declarado); la tarea de vision no depende del idioma |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), distribuidos vía Open Model Zoo |
-| Framework de origen | Caffe / PyTorch (Open Model Zoo) |
+| Formato de pesos | OpenVINO IR (.xml + .bin); modelos originales en Caffe / PyTorch del Open Model Zoo |
+| Dimension del embedding | 256 dimensiones por persona |
 | Motor de inferencia | OpenVINO |
 | Hardware soportado | CPU, GPU, NPU |
-| Dimensión del embedding | 256 |
-| Clases detectadas | Personas (detección) + embeddings de apariencia de 256-d (reidentificación) |
-| Pipeline declarado | image-classification |
-| Tamaño del repositorio | 0.0 GB (según metadatos de Hugging Face) |
+| Clases detectadas | Personas (deteccion) + embeddings de apariencia (reidentificacion) |
+| Libreria | openvino |
+| Pipeline en Hugging Face | image-classification |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline en cascada, no un modelo único. La primera etapa, `person-detection-retail-0013`, es un detector de objetos orientado a escenas comerciales que localiza a todas las personas presentes en el fotograma. La segunda etapa, `person-reidentification-retail-0287`, recibe cada recorte de persona y calcula un vector de apariencia de 256 dimensiones diseñado para ser robusto frente a cambios de punto de vista e iluminación. La comparación entre identidades se realiza por similitud coseno entre embeddings, con un umbral de coincidencia configurable (0.6 en el ejemplo oficial).
+La pipeline encadena dos redes convolucionales procedentes del Open Model Zoo. La primera, person-detection-retail-0013, es un detector de personas entrenado sobre escenas de retail; la segunda, person-reidentification-retail-0287, es un extractor de caracteristicas que produce un vector de 256 dimensiones robusto a cambios de punto de vista e iluminacion. La comparacion entre identidades se realiza por similitud coseno entre el embedding de referencia (obtenido en la ventana de enrolamiento) y los embeddings de cada persona detectada en los fotogramas de consulta.
 
-Ambos modelos provienen del Open Model Zoo de OpenVINO y fueron originalmente desarrollados en Caffe y PyTorch. La información disponible no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de refinamiento posteriores. La innovación técnica destacable no está en el entrenamiento sino en la estrategia de despliegue: la conversión a OpenVINO IR permite ejecutar el pipeline completo en CPU, GPU integrada o NPU de Intel, lo que habilita analítica de vídeo en equipos de borde sin GPU dedicada. El ejemplo incluido utiliza umbrales de confianza de detección de 0.6 y de coincidencia de 0.6, y define la ventana de consulta a partir del fotograma 450 del vídeo de prueba.
+Los modelos originales se distribuyen en Caffe y PyTorch dentro del Open Model Zoo y se convierten a formato OpenVINO IR. La model card no detalla el numero de tokens ni la composicion del dataset de entrenamiento, ni menciona fases de RLHF o DPO, algo esperable al no tratarse de un modelo generativo. La innovacion practica del paquete es la integracion con DLStreamer y el soporte de ejecucion en NPU y GPU integrada, ademas de la emulacion de dos camaras mediante ventanas temporales sobre un unico clip de vigilancia.
 
 ## Capacidades
 
-- Detección de personas en imágenes y fotogramas de vídeo mediante `person-detection-retail-0013`.
-- Extracción de embeddings de apariencia de 256 dimensiones por persona detectada.
-- Reidentificación entre vistas mediante similitud coseno, tolerante a cambios de pose, escala y ángulo de visión.
-- Funcionamiento a distancias de vigilancia donde el rostro no es claramente visible, al basarse en apariencia corporal completa.
-- Ejecución en CPU, GPU y NPU de Intel a través de OpenVINO Runtime.
-- Integración con Intel DLStreamer para pipelines de analítica de vídeo.
-- Soporte de precisión FP32 y FP16.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades agénticas, modo thinking, visión generativa ni audio.
+- Deteccion de personas en fotogramas de video de vigilancia.
+- Extraccion de embeddings de apariencia de 256 dimensiones por persona.
+- Reidentificacion entre camaras mediante similitud coseno, robusta a cambios de pose, escala y angulo de vision.
+- Funcionamiento a distancias de vigilancia donde el rostro no es visible, al basarse en apariencia de cuerpo completo (ropa, complexion, indicios de marcha).
+- Ejecucion en CPU, GPU integrada y NPU mediante OpenVINO.
+- Integracion con DLStreamer para pipelines de video.
+- Soporte de precisiones FP32 y FP16.
+- No dispone de tool calling, function calling, razonamiento multi-paso ni generacion de texto: es un modelo de vision para clasificacion/reidentificacion.
 
 ## Casos de uso
 
-- Seguimiento multi-cámara en campus, aeropuertos e intercambiadores de transporte: el pipeline detecta personas en cada cámara y enlaza identidades comparando embeddings de 256-d, lo que permite reconstruir la trayectoria de un individuo entre cámaras sin solapamiento de campo de visión.
-- Objetos perdidos y personas de interés: dado un recorte de referencia capturado en una cámara de entrada, el sistema rastrea la red de cámaras y devuelve el fotograma con mayor similitud, útil para localizar a una persona marcada.
-- Analítica de recorridos (journey analytics): la concatenación de coincidencias por similitud permite reconstruir el camino de una persona por una instalación y estimar tiempos de tránsito entre zonas.
-- Analítica de colas y accesos indebidos (tailgating): la verificación de que la misma persona aparece en la cámara de entrada y en una cámara interior ayuda a detectar accesos no autorizados o accesos múltiples con una sola credencial.
-- Despliegue en borde en estaciones de metro: al ejecutarse en CPU, GPU integrada o NPU de Intel con OpenVINO, el pipeline puede correr en equipos sin GPU dedicada, reduciendo coste y consumo frente a soluciones basadas en aceleradores externos.
-- Prototipado e investigación en reidentificación: el par de modelos del Open Model Zoo y el script de ejemplo permiten construir una línea base reproducible para experimentar con umbrales de similitud, preprocesado y estrategias de matching antes de invertir en modelos propietarios.
-- Integración en pipelines de vídeo con DLStreamer: el modelo encaja en arquitecturas GStreamer de Intel para procesar flujos RTSP en tiempo real con etapas de detección, seguimiento y reidentificación.
+- Seguimiento multi-camara en estaciones de metro y aeropuertos: el modelo permite enlazar la misma identidad entre camaras de acceso y camaras interiores comparando embeddings de 256 dimensiones, sin depender de reconocimiento facial.
+- Objetos perdidos y personas de interes: dada una referencia capturada en una camara, se puede rastrear en que momentos y en que camaras aparece esa persona dentro de la red de vigilancia.
+- Analitica de recorridos: reconstruir la trayectoria de un individuo por las instalaciones encadenando coincidencias entre camaras sucesivas.
+- Analitica de colas y control de acceso: confirmar que la misma persona que entra por una puerta aparece en camaras interiores, util para detectar tailgating.
+- Despliegue en el borde sin GPU dedicada: al ejecutarse en CPU, GPU integrada o NPU con OpenVINO, es adecuado para dispositivos de vigilancia con recursos limitados.
+- Prototipado rapido de sistemas de reidentificacion: el repositorio incluye scripts de descarga, cuantizacion y un ejemplo en Python que sirve como base para integrar la pipeline en un producto mayor.
+- Investigacion en vision por computador: referencia reproducible para comparar tecnicas de reidentificacion basadas en apariencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente remite a una matriz de validación de dispositivos (`DEVICE_SUPPORT_MATRIX.md`) con resultados medidos en CPU, GPU y NPU, pero no se incluyen cifras concretas de latencia, throughput ni precisión en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de modelos ligeros del Open Model Zoo en FP16, el consumo de memoria es reducido, pero no se especifican cifras.
-- GPU recomendadas: no se enumeran modelos concretos; la model card declara soporte para CPU, GPU y NPU de Intel mediante OpenVINO.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente en la información disponible. El soporte declarado se limita a hardware Intel (CPU, GPU integrada, NPU).
-- Opciones de despliegue: OpenVINO Runtime, Intel DLStreamer, y el script `openvino_sample.py` incluido en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Requisitos de software: Python 3.11 o superior, OpenVINO (última versión), Intel DLStreamer (última versión) y un entorno virtual creado con `--system-site-packages` para acceder a los paquetes del sistema.
-- Stack de referencia: DLStreamer 2026.3.0 RC1 con OpenVINO GenAI 2026.5.0.0.dev20261030 y OpenVINO Runtime 2026.5.0.dev20261030. Es un stack de desarrollo, no una versión estable.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; los modelos del Open Model Zoo son ligeros y estan pensados para ejecucion en CPU, GPU integrada y NPU, por lo que no requieren VRAM dedicada significativa.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte para CPU, GPU y NPU a traves de OpenVINO, incluyendo GPU integrada Intel.
+- Compatibilidad con GPU de consumo: si, al ejecutarse sobre GPU integrada Intel y CPU; no se detallan requisitos para GPU dedicadas.
+- Opciones de despliegue: OpenVINO Runtime (CPU, GPU, NPU) y DLStreamer para pipelines de video.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Embedding | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Intel person-reidentification (este) | Detección + reidentificación en dos etapas | 256-d | no aplica | MIT | OpenVINO (CPU/GPU/NPU Intel) |
-| person-reidentification-retail-0287 (Open Model Zoo) | Extractor de embeddings aislado | 256-d | no aplica | no disponible en la información | OpenVINO |
-| person-detection-retail-0013 (Open Model Zoo) | Detector de personas aislado | no aplica | no aplica | no disponible en la información | OpenVINO |
-
-No se dispone de información sobre modelos comparables de otros fabricantes (por ejemplo, soluciones de reidentificación basadas en transformers de visión como OSNet, TransReID o FastReID) en los datos proporcionados, por lo que no se incluyen cifras comparativas de rendimiento ni de precisión.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos de reidentificacion de personas que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Procesa datos de apariencia biométricamente adyacentes: la propia model card advierte de la necesidad de cumplir con normativa de privacidad aplicable (RGPD, BIPA y similares) y de disponer de consentimiento y políticas de retención adecuadas.
-- Riesgo de falsos positivos y falsos negativos en la coincidencia por similitud coseno; el umbral de 0.6 del ejemplo es orientativo y requiere calibración por escenario.
-- Dependencia de la apariencia global (ropa, complexión): cambios de vestimenta, oclusiones o condiciones de iluminación extremas degradan la reidentificación.
-- No utiliza reconocimiento facial, por lo que no es adecuado para escenarios que exijan verificación biométrica facial.
-- La etiqueta de idioma es `en`, pero el modelo no procesa texto; no hay soporte multilingüe en sentido lingüístico.
-- El stack de referencia (DLStreamer 2026.3.0 RC1 y OpenVINO 2026.5.0 dev) es una versión de desarrollo, no estable, lo que desaconseja su uso directo en producción sin validación previa.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre el cumplimiento normativo del tratamiento de datos personales recae en el desplegador.
-- No se especifican en la información disponible los datasets de entrenamiento ni las métricas de precisión (mAP, rank-1), lo que dificulta una evaluación rigurosa previa a producción.
-- El repositorio figura con 0.0 GB de tamaño y solo 18 descargas, lo que sugiere que los pesos podrían descargarse desde el Open Model Zoo y no estar alojados íntegramente en Hugging Face.
+- La reidentificacion de personas procesa datos de apariencia biometricamente proximos; es obligatorio cumplir con la normativa de privacidad aplicable (GDPR, BIPA y similares) y disponer de consentimiento y politicas de retencion adecuadas.
+- La model card no detalla sesgos conocidos del dataset de entrenamiento; al proceder de escenas de retail, el rendimiento puede degradarse en dominios distintos (exteriores, iluminacion nocturna, aglomeraciones).
+- Riesgo de falsos positivos y negativos en la coincidencia por similitud coseno, especialmente con personas de apariencia similar o con oclusiones; el umbral de coincidencia es un parametro critico que debe calibrarse.
+- El idioma declarado es ingles y la documentacion esta en ese idioma.
+- La licencia MIT permite uso comercial, pero el cumplimiento normativo en materia de privacidad recae en el desplegador.
+- El repositorio no incluye los pesos directamente: requiere ejecutar el script de descarga contra el Open Model Zoo, lo que anade una dependencia externa.
+- No es un modelo generativo: no admite instrucciones en lenguaje natural ni razonamiento; su uso esta acotado a deteccion y reidentificacion visual.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Intel/person-reidentification
-- Documentación de `person-detection-retail-0013` (Open Model Zoo): https://docs.openvino.ai/2024/omz_models_model_person_detection_retail_0013.html
-- Documentación de `person-reidentification-retail-0287` (Open Model Zoo): https://docs.openvino.ai/2024/omz_models_model_person_reidentification_retail_0287.html
-- Instalación de OpenVINO: https://docs.openvino.ai/2026/get-started/install-openvino.html
-- Guía de instalación de Intel DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/get_started/install/install_guide_ubuntu.html
-- Página de Intel: https://www.intel.com/content/www/us/en/homepage.html
-- Centro de descargas de Intel: https://www.intel.fr/content/www/fr/fr/download-center/home.html
+- Hugging Face: https://huggingface.co/Intel/person-reidentification
+- person-detection-retail-0013 (Open Model Zoo): https://docs.openvino.ai/2024/omz_models_model_person_detection_retail_0013.html
+- person-reidentification-retail-0287 (Open Model Zoo): https://docs.openvino.ai/2024/omz_models_model_person_reidentification_retail_0287.html
+- OpenVINO: https://www.intel.com/content/www/us/en/homepage.html
+- Intel Driver & Support Assistant: https://www.intel.com/content/www/us/en/support/detect.html

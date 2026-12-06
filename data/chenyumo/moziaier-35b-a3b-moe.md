@@ -2,121 +2,100 @@
 
 ## Resumen
 
-MoziAier-35B-A3B-MOE (V3.9) es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por el equipo MoziAier y publicado por el usuario chenyumo en Hugging Face. Está construido sobre el modelo base Occamy-1.0-35B-A3B, que sigue la arquitectura Qwen3.6-35B-A3B, y está orientado al dominio financiero, con soporte de visión, tool calling y tareas de largo horizonte. Su propuesta principal es ofrecer un modelo de 35B parámetros totales desplegable localmente en GPUs de consumo gracias a una cuantización híbrida propia denominada MoziSmartBit.
+MoziAier-35B V4.0 es una distribución cuantizada y empaquetada del modelo Qwen4-35B-A3B, un MoE de Alibaba Qwen con 35.000 millones de parámetros totales, 3.000 millones activos por token y 256 expertos. El autor, chenyumo (bajo la marca MoziAier), no entrena pesos nuevos: aplica una cuantización híbrida por niveles guiada por calibración imatrix y añade una capa de protocolo en la plantilla de chat. El objetivo es hacer viable un MoE de clase 35B en una única GPU de consumo.
 
-La versión V3.9, publicada el 23 de noviembre de 2026, se centra en la estabilidad en tareas multi-paso dentro de un contexto de clase 250K, en la reducción del tamaño en disco (13,95 GB frente a los 21-22 GB de un Q4_K_M típico) y en la inclusión de una plantilla de chat explícita en formato `.jinja`. El modelo se distribuye en formato GGUF para llama.cpp y declara licencia de uso comercial libre, aunque la etiqueta de Hugging Face es "other".
+La propuesta central es de ingeniería de despliegue: un archivo GGUF de 24,68 GiB que carga con 16,49-16,64 GiB de VRAM y mantiene el resto de los pesos en memoria del sistema, de modo que una GPU de 20 GB ejecuta contexto de 500K a velocidad completa. La base soporta hasta 1M de tokens de forma nativa, con 256K como valor de fábrica, y se ha medido 512K sin OOM. Incluye proyector de visión y decodificación especulativa MTP integrada y activada por defecto.
 
-El modelo cuenta con 34.660.610.688 parámetros totales según los safetensors del repositorio, un contexto declarado de 256K tokens (262.144) y soporte de inglés y chino como idiomas principales, heredando según el autor la cobertura multilingüe del base Qwen3.6 (201 idiomas y dialectos). El repositorio ocupa 76,3 GB e incluye múltiples artefactos de cuantización, además del archivo de proyección visual mmproj.
+Es relevante ahora porque demuestra una ruta práctica para servir modelos MoE grandes con contexto muy largo en hardware asequible, a costa de un diseño de memoria híbrida VRAM/RAM. La licencia declarada es "other", aunque la model card afirma que la base Qwen4-35B-A3B es Apache-2.0 y que este build es igualmente libre para uso comercial; conviene verificar esa afirmación en la fuente original antes de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen3.6-35B-A3B, base Occamy-1.0-35B-A3B) |
-| Parametros totales | 34.660.610.688 (35B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256K (262.144 tokens); presets recomendados de 16K a 256K |
-| Tipos de cuantizacion | MoziSmartBit híbrida (IQ3_XXS en capas de expertos + imatrix occamy); mmproj en Q8_0; KV cache q4_0 |
-| Idiomas soportados | en, zh (declarados); según el autor, hereda 201 idiomas del base Qwen3.6 |
-| Licencia | other (el autor declara uso comercial libre) |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el repositorio |
-| Tamano del archivo principal | 13,95 GB (12,99 GiB) |
-| Archivo de vision | 0,61 GB (mmproj Q8_0) |
-| Plantilla de chat | Incluida en el GGUF y como archivo `.jinja` separado |
-| Decodificacion especulativa | No soportada (sin cabeza MTP) |
-| VRAM minima | 8 GB (con offload a RAM) |
-| VRAM recomendada | 12 GB / 16 GB / 24 GB+ según contexto |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con decodificación especulativa MTP |
+| Parametros totales | 56.376.690.560 según safetensors del repo; la model card declara 35B totales y 256 expertos |
+| Parametros activos | 3B por token (según model card) |
+| Longitud de contexto | 1M nativo; 256K por defecto; 512K medido; 500K-1M con 32 GB combinados VRAM+RAM |
+| Tipos de cuantizacion | Cuantización híbrida por niveles (MoziSmartBit) guiada por imatrix; KV cache en q4_0 |
+| Idiomas soportados | en, zh (cobertura multilingüe adicional heredada de la base, no evaluada por el autor) |
+| Licencia | other (la model card afirma uso comercial libre; base declarada Apache-2.0) |
+| Formato de pesos | GGUF (librería llama-cpp); repo de 104,7 GB con múltiples archivos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo Mixture of Experts con 35B parámetros totales, construido sobre el base Occamy-1.0-35B-A3B, que a su vez sigue la arquitectura Qwen3.6-35B-A3B. El autor no detalla el número de parámetros activos por token ni el número de expertos, por lo que ese dato no está disponible. Sobre ese base, el equipo MoziAier aplica su propia metodología de entrenamiento, que incluye un marco de razonamiento de siete dimensiones y un mecanismo de agente denominado LOOP, orientado a la autoverificación en tareas complejas y a la ejecución estable de tareas multi-paso.
+La arquitectura subyacente es un transformer con mezcla de expertos: 256 expertos con enrutamiento disperso y 3B de parámetros activos por token sobre 35B totales. Sobre esa base, el autor no realiza entrenamiento: los pesos son PTQ puro (post-training quantization) con precisión diferenciada según la sensibilidad de cada tensor, calibrada con imatrix. El comportamiento de protocolo (razonamiento en siete dimensiones, recuperación activa, autocorrección Loop) no está en los pesos, sino codificado en la plantilla de chat embebida en el GGUF. Esto implica que las capacidades de razonamiento estructurado dependen del formateo de la conversación y no de un ajuste fino.
 
-No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica más destacada es la cuantización híbrida MoziSmartBit, que combina capas de expertos en IQ3_XXS con una imatrix propia (occamy) y reduce el peso en disco a 13,95 GB manteniendo, según el autor, una perplejidad de 8,3044 (+0,47 % frente a BF16). El modelo incorpora un proyector multimodal (mmproj) para visión y no dispone de cabeza MTP, por lo que la decodificación especulativa debe permanecer desactivada.
+La innovación técnica destacable es la gestión híbrida de memoria: el motor asigna de forma adaptativa contra la VRAM libre y desborda el resto, tanto pesos como KV cache, a memoria del sistema, sin configuración manual. A ello se suma MTP (multi-token prediction) como decodificación especulativa integrada y activada por defecto en el GGUF principal, y compresión del KV cache de contexto largo en q4_0. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento estructurado mediante un marco de siete dimensiones que adapta la profundidad del razonamiento a la complejidad de la tarea.
-- Ejecución de tareas de largo horizonte (long-horizon): cadenas de decenas de llamadas a herramientas y análisis de documentos extensos dentro de un contexto de clase 250K.
-- Tool calling y function calling, con formato de llamadas gestionado a través de la plantilla de chat `.jinja`.
-- Comportamiento agéntico con mecanismo LOOP de autoverificación en tareas multi-paso.
-- Visión: lectura de capturas de pantalla locales y gráficos mediante el proyector mmproj (Q8_0).
-- Dominio financiero: preguntas y respuestas financieras, codificación de estrategias cuantitativas y tool calling específico del sector.
-- Capacidades multilingües: inglés y chino con comprensión excelente según el autor; herencia declarada de 201 idiomas y dialectos del base.
-- Modo "uncensored" declarado en las etiquetas del modelo.
-- Despliegue local en GPUs de consumo mediante llama.cpp, Ollama, LM Studio y Jan.
+- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1M de tokens nativo).
+- Razonamiento estructurado mediante protocolo de tres niveles embebido en la plantilla: respuesta directa para preguntas simples, 3-5 dimensiones para análisis, siete dimensiones para tareas complejas (entender intención, recuperar información, optimizar la tarea, gestionar proceso, programar recursos, evaluar impacto y riesgo, verificación cruzada).
+- Descomposición de tareas complejas en pasos ejecutables antes de empezar.
+- Recuperación activa: ante preguntas sensibles al tiempo, declara intención de búsqueda y emite una consulta en lugar de responder desde memoria.
+- Autocorrección Loop: ciclo ejecutar, evaluar, ajustar y verificar con conclusión escrita por ronda y marcador de finalización.
+- Procesamiento de imagen y texto (pipeline image-text-to-text, con proyector de visión incluido).
+- Capacidades multilingües limitadas a inglés y chino según la model card, con cobertura adicional no evaluada.
+- Decodificación especulativa MTP para acelerar la generación.
+- No se documenta soporte explícito de tool calling, function calling ni uso como agente autónomo más allá del protocolo de recuperación descrito.
 
 ## Casos de uso
 
-- Análisis de documentos financieros extensos: el modelo puede procesar informes anuales, prospectos o transcripciones de resultados dentro de un contexto de hasta 256K tokens, manteniendo la coherencia entre secciones y citando cifras concretas sin fragmentar el documento.
-- Agentes de investigación multi-paso: con el mecanismo LOOP y tool calling, puede encadenar decenas de llamadas a APIs (cotizaciones, bases de datos, cálculo) y autoverificar resultados intermedios, adecuado para pipelines de análisis automatizado.
-- Generación y revisión de código de estrategias cuantitativas: soporta escritura de código financiero y su integración en flujos de trabajo con herramientas, lo que permite validar backtests o generar scripts de análisis de forma iterativa.
-- Asistente de atención al cliente especializado en finanzas: con contexto largo y soporte bilingüe en inglés y chino, puede gestionar conversaciones multi-turno con historial extenso y derivar consultas complejas a herramientas internas.
-- Análisis de gráficos y capturas de pantalla: gracias al proyector de visión, puede interpretar charts de mercado o dashboards capturados localmente y extraer conclusiones en texto, útil en entornos con datos sensibles que no deben salir de la máquina.
-- Despliegue en estaciones de trabajo con GPU de consumo: con 13,95 GB de peso y un mínimo de 8 GB de VRAM (con offload), es viable en equipos de 12-16 GB para preguntas sobre documentos diarios o contextos de 64K-192K, sin depender de infraestructura cloud.
-- Procesamiento por lotes de documentación regulatoria: la ventana de 256K y el soporte de plantilla de chat permiten clasificar, resumir y extraer entidades de grandes volúmenes de texto regulatorio en inglés y chino.
+- Análisis de documentación extensa en local: con 256K-512K de contexto efectivo se puede cargar un repositorio de contratos, informes o expedientes completo y hacer preguntas cruzadas sin trocear el material, algo inviable en modelos de 8K-32K.
+- Asistente de soporte técnico con base de conocimiento larga: el contexto amplio permite incluir manuales y FAQ enteros; el protocolo de recuperación activa ayuda a señalar cuándo falta información actualizada.
+- Procesamiento de imágenes con texto asociado: el proyector de visión permite tareas de image-text-to-text como descripción de capturas, extracción de datos de documentos escaneados o preguntas sobre diagramas.
+- Despliegue en estación de trabajo con una sola GPU de 20 GB: equipos con RTX 4090 o similar pueden servir el modelo con contexto largo sin clúster, usando el desbordamiento a RAM del sistema.
+- Razonamiento estructurado sobre tareas de planificación: la descomposición multi-etapa y el ciclo Loop encajan en generación de planes de proyecto, análisis de riesgos o revisiones por etapas donde se exige una conclusión verificable por ronda.
+- Prototipado de agentes con autocorrección: el marcador de finalización y las rondas ejecutar-evaluar-ajustar-verificar permiten construir bucles de agente sencillos sobre la plantilla, sin orquestador externo complejo.
+- Evaluación comparativa de cuantizaciones: al ser un build PTQ con imatrix, sirve para medir la degradación de un MoE de 35B al comprimirlo para consumo, frente a pesos completos en BF16.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una evaluación siguiendo la línea base de Occamy-1.0 (MMLU, GSM8K, HumanEval y otros), pero los resultados numéricos no se incluyen en la información proporcionada. El único dato cuantitativo disponible es la perplejidad de la cuantización: 8,3044 (+0,47 % frente a BF16).
+La model card únicamente reporta una métrica propia del protocolo: 92% de acierto en un conjunto de 120 preguntas de tipificación de tareas. No se publican resultados de MMLU, HumanEval, GSM8K ni comparativas estándar en la información disponible.
 
 | Metrica | Resultado |
 |---|---|
-| Perplejidad (IQ3_XXS híbrida) | 8,3044 (+0,47 % vs BF16) |
+| Protocolo de tipificación (120 preguntas, autor) | 92% |
 | MMLU | no disponible |
-| GSM8K | no disponible |
 | HumanEval | no disponible |
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+| GSM8K | no disponible |
+| Contexto medido | 512K tokens (n_ctx_slot = 524288) sin OOM |
 
 ## Requisitos de hardware
 
-- VRAM mínima: 8 GB, con offload de capas a RAM del sistema; contexto de 16K-32K con KV cache q4_0, más lento pero funcional.
-- VRAM para uso diario: 12 GB, contexto de 64K-128K con KV cache q4_0, adecuado para preguntas sobre documentos.
-- VRAM recomendada: 16 GB, contexto de 192K con aproximadamente 0,4 GB de margen; a 250K el consumo medido es de unos 15,5 GB, en el límite.
-- VRAM para contexto completo con visión: 24 GB o más (256K + visión), la configuración más segura.
-- El KV cache debe ser q4_0; con q8_0 el consumo sube y no cabe en una GPU de 16 GB.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio y Jan. En llama.cpp se recomienda `-ngl 999`, `-fa on`, `-np 1` y especificar explícitamente la plantilla con `--chat-template-file`.
-- Parámetros recomendados: temperatura 0,6-0,7, top_p 0,9-0,95, top_k 20, repeat_penalty 1,0-1,05.
-- Decodificación especulativa: debe permanecer desactivada (sin cabeza MTP).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM: 16,49-16,64 GiB a 256K de contexto; 17,99 GiB instantáneos a 512K (24,68 GiB de modelo más ~5,8 GiB de KV cache estimados, ~30 GiB de demanda total).
+- Memoria del sistema: ~11,5 GiB de pesos residentes en RAM en el escenario de 20 GB de VRAM; con 32 GB combinados se alcanza 500K-1M.
+- GPU recomendadas: una GPU de 20 GB es el mínimo práctico declarado; 32 GB o más da margen pero no es requisito. Modelos concretos como RTX 4090, A100 o H100 no se detallan en la información disponible.
+- Cabe en GPU de consumo: sí, según el autor, en tarjetas de 20 GB con desbordamiento a RAM del sistema.
+- Opciones de despliegue: llama.cpp (librería declarada) y, por formato GGUF, compatible con el ecosistema llama.cpp; vLLM, TGI u Ollama no se mencionan explícitamente.
+- Latencia y throughput: no se publican cifras de tokens por segundo; solo se afirma "velocidad completa" a 500K en 20 GB y que MTP está activado por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion destacada | Licencia | Notas |
-|---|---|---|---|---|---|
-| MoziAier-35B-A3B-MOE (V3.9) | 35B MoE | 256K | MoziSmartBit IQ3_XXS híbrida, 13,95 GB | other (uso comercial libre según autor) | Visión, tool calling, dominio financiero, uncensored |
-| Qwen3.6-35B-A3B (base) | 35B MoE | no disponible | estándar (Q4_K_M ~21-22 GB) | no disponible | Modelo base del que deriva; sin el ajuste financiero ni la cuantización propia |
-| Occamy-1.0-35B-A3B | 35B MoE | no disponible | no disponible | no disponible | Base directa de esta versión; referencia de evaluación del autor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MoziAier-35B-A3B V4.0 | 35B totales / 3B activos (MoE) | 1M nativo, 256K por defecto | other (uso comercial declarado) | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | 1M nativo | Apache-2.0 según la model card | Pesos originales de Alibaba Qwen |
+| Alternativas de 30-35B densas o MoE de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
+La comparación directa más útil es contra la base Qwen4-35B-A3B: mismos pesos en origen, pero este build añade cuantización híbrida, MTP integrada y plantilla de protocolo, a cambio de una licencia "other" que requiere verificación. No se dispone de datos de benchmarks para comparar rendimiento real frente a la base ni frente a otros modelos de la categoría.
 
 ## Limitaciones y advertencias
 
-- La licencia figura como "other" en Hugging Face; aunque el autor declara uso comercial libre, conviene verificar los términos exactos antes de un despliegue en producción.
-- La plantilla de chat no se lee de forma fiable en LM Studio, Ollama y Jan; es necesario configurar el archivo `.jinja` explícitamente o el formato de roles y tool calls puede ser incorrecto.
-- La decodificación especulativa no está soportada; activarla puede degradar el rendimiento o provocar errores.
-- El KV cache debe ser q4_0; usar q8_0 excede la VRAM de una GPU de 16 GB.
-- La cuantización IQ3_XXS híbrida introduce una degradación medible (+0,47 % de perplejidad frente a BF16); en tareas sensibles a precisión numérica conviene validar los resultados.
-- El modelo está marcado como "uncensored", lo que implica menor filtrado de contenido y mayor riesgo en despliegues orientados al público general.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en datos financieros donde las cifras incorrectas tienen consecuencias directas; se recomienda verificación con fuentes y herramientas.
-- Idiomas principales declarados: inglés y chino; el rendimiento en castellano no está documentado y la herencia multilingüe es una afirmación del autor no verificada en la información disponible.
-- El contexto de 250K en GPU de 16 GB está en el límite medido (unos 15,5 GB), por lo que puede fallar según el hardware y el cliente.
-- No se publican resultados numéricos de benchmarks en la información disponible, lo que dificulta la comparación objetiva con alternativas.
+- Licencia "other": la model card afirma uso comercial libre y base Apache-2.0, pero la etiqueta oficial de Hugging Face es "other"; hay que revisar los términos reales antes de integrar en producto.
+- El protocolo de razonamiento no está entrenado en los pesos: vive en la plantilla de chat. Cambiar de plantilla, usar otro runtime o reformatear mensajes puede desactivar el comportamiento y degradar la calidad.
+- El 92% reportado es una métrica propia sobre 120 preguntas del autor, no un benchmark independiente ni comparable con evaluaciones estándar.
+- Contexto de 1M no verificado: el autor indica que 512K está medido y que 1M es el techo nativo no probado.
+- Idiomas: solo inglés y chino documentados; el rendimiento en castellano no está evaluado y probablemente sea inferior.
+- Riesgo de alucinación: el protocolo de recuperación activa mitiga parcialmente preguntas sensibles al tiempo, pero no garantiza veracidad; el modelo puede emitir consultas sin ejecutarlas.
+- Cuantización agresiva: la compresión por niveles y el KV cache en q4_0 introducen pérdida de precisión no cuantificada en benchmarks públicos.
+- Dependencia de memoria del sistema: el rendimiento depende del ancho de banda RAM al desbordar pesos; configuraciones con RAM lenta pueden degradar la latencia de forma notable.
+- Autor único y proyecto reciente: sin gobernanza corporativa, soporte ni historial de mantenimiento a largo plazo.
+- No se documentan salvaguardas, filtros de contenido ni evaluaciones de sesgo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chenyumo/MoziAier-35B-A3B-MOE
-- Model card en chino simplificado: README.zh.md (referenciado en el repositorio)
-- Model card en chino tradicional: V3.9/README.zh-hant.md (referenciado en el repositorio)
-- Model card en japonés: V3.9/README.ja.md (referenciado en el repositorio)
-- Model card en coreano: V3.9/README.ko.md (referenciado en el repositorio)
-- Model card en hindi: V3.9/README.hi.md (referenciado en el repositorio)
-- Model card en alemán: V3.9/README.de.md (referenciado en el repositorio)
-- Model card en francés: V3.9/README.fr.md (referenciado en el repositorio)
-- Model card en neerlandés: V3.9/README.nl.md (referenciado en el repositorio)
-- Model card en italiano: V3.9/README.it.md (referenciado en el repositorio)
-- Model card en ruso: V3.9/README.ru.md (referenciado en el repositorio)
-- Plantilla de chat: MoziAier-35B-V3.9-chat-template.jinja (incluida en el repositorio)
-- Página del proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
-- Página de Ollama: https://ollama.com
-- Página de LM Studio: https://lmstudio.ai
+- Model card en español (referenciada): V4.0/README.es.md dentro del repositorio
+- Repositorio de la base Qwen4-35B-A3B: no disponible en la información proporcionada
+- Paper, blog o demo oficial: no disponible en la información proporcionada

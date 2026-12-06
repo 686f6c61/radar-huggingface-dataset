@@ -2,54 +2,56 @@
 
 ## Resumen
 
-Tenet-Qwen3-14B-Abliterated-Unslop-v2-GGUF es la distribución en formato GGUF del fine-tune Tenet-14B-Qwen3-Unslop-v2, desarrollado por el laboratorio independiente de una sola persona mr-andrey-isachenko. Se construye sobre Qwen/Qwen3-14B (14.768.307.200 parámetros) aplicando una técnica propietaria denominada Lancet, descrita por el autor como una cirugía de de-refusal (eliminación de rechazos) y de-slop (eliminación de texto de relleno) guiada por CKA (Centered Kernel Alignment).
+Tenet-Qwen3-14B-Abliterated-Unslop-v2-GGUF es la distribucion en formato GGUF del fine-tune Tenet-14B-Qwen3-Unslop-v2, construido sobre Qwen/Qwen3-14B por el laboratorio independiente de Andrey Isachenko (mr-andrey-isachenko). El modelo aplica una intervencion quirurgica de de-refusal y de-slop (eliminacion de rechazos y de muletillas genericas) mediante el motor propio Lancet, y se distribuye cuantizado con una receta de precision mixta protegida por CKA en lugar de un `llama-quantize` uniforme. El objetivo es ofrecer un modelo conversacional sin censura excesiva que conserve razonamiento, JSON y capacidad de tool calling tras la cuantizacion.
 
-El modelo se distribuye exclusivamente como cuantizaciones GGUF para llama.cpp, Ollama, LM Studio y Jan, con una escalera de cuantización que va de IQ4_XS (8,59 GB) a Q8_0 (15,70 GB). La receta de cuantización no es uniforme: emplea precisión mixta protegida por CKA para preservar el subespacio quirúrgico de de-refusal a 4-6 bits, manteniendo ciertas capas en Q8_0 y Q6_K.
+El modelo base es un transformer denso de Qwen3 con 14.768.307.200 parametros totales (aproximadamente 14,8 mil millones), licencia Apache 2.0 y pesos en safetensors en origen, aqui reempaquetados a GGUF para llama.cpp, Ollama, LM Studio y Jan. El repositorio ocupa 56,5 GB e incluye una escalera de cuantizaciones desde IQ4_XS (8,59 GB) hasta Q8_0 (15,70 GB), lo que permite desplegarlo en GPU de consumo.
 
-Es relevante para quienes necesitan un modelo conversacional de 14B sin rechazos en local, con soporte declarado de tool calling, uso agéntico y generación de código. No obstante, los benchmarks publicados por el propio autor muestran un rendimiento muy bajo en tareas de razonamiento matemático (GSM8K estricto 0,05), lo que condiciona seriamente su uso fuera de escenarios conversacionales.
+Su relevancia actual radica en dos factores: por un lado, la receta CKA-GGUF preserva las capas quirurgicas del subspace de de-refusal en Q6_K/Q8_0 y mantiene los pesos del router en F16, algo poco habitual en cuantizaciones comunitarias; por otro, el autor publica evaluaciones externas de tres brazos (base, abliteracion ingenua y Tenet) sobre 3.566 prompts con vLLM, lo que permite auditar el coste real de la intervencion. El modelo declara soporte para ingles, chino y ruso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-14B); el autor menciona protección de router MoE en la receta de cuantización, aunque el modelo base Qwen3-14B es denso |
-| Parámetros totales | 14.768.307.200 |
-| Parámetros activos | no disponible (no se declara configuración MoE en el modelo base) |
-| Longitud de contexto | no disponible en la información proporcionada; el ejemplo de llama-cli usa `-c 16384` |
-| Tipos de cuantización | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Arquitectura | Transformer denso (derivado de Qwen3-14B) |
+| Parametros totales | 14.768.307.200 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (los ejemplos de uso citan `-c 16384`) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
 | Idiomas soportados | en, zh, ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el checkpoint base) |
+| Formato de pesos | GGUF (origen en safetensors, cuantizado por el autor) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint denso Qwen3-14B de Alibaba, por lo que hereda su arquitectura transformer. Sobre esa base, el autor aplica el pipeline Lancet, descrito como una cirugía de de-refusal y de-slop guiada por CKA sobre un subespacio de activaciones identificado mediante el dataset Tenet-Contrast-TriAnchor. El proceso se evalúa con Tenet-Unslop-Arena-Bench y se complementa con un dataset de RLVR orientado a incidentes SQL (Tenet-Incident-SQL-RLVR). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon RLHF o DPO.
+La arquitectura subyacente es la de Qwen3-14B: un transformer denso de aproximadamente 14,8 mil millones de parametros, sin mezcla de expertos. Sobre ese checkpoint se aplica el pipeline Lancet del autor, descrito como un fine-tune quirurgico de de-refusal y de-slop que actua sobre un subespacio identificado mediante analisis de representaciones (CKA, centered kernel alignment). El resultado es el checkpoint padre Tenet-14B-Qwen3-Unslop-v2, que despues se cuantiza con una receta de precision mixta: el router (`ffn_gate_inp`) se mantiene en F16, las capas quirurgicas sensibles se preservan en Q6_K o Q8_0 y el resto se calibra con `imatrix`. El autor menciona tambien soporte de pesos para decodificacion especulativa (drafter MTP) cuando aplica.
 
-La innovación principal está en la cuantización CKA-GGUF: en lugar de un pase uniforme de `llama-quantize`, se aplica una receta de precisión mixta (`cka_quant_recipe.json`) que fija capas seleccionadas (10, 11, 12, 13, 18, 22) como subespacio quirúrgico, protege las capas 0, 11, 12, 18 y 39 en Q8_0, mantiene las capas 10, 13 y 22 en Q6_K y congela los pesos del router (`ffn_gate_inp=F16`). El bitrate medio estimado es de 5,014 bpw. El autor afirma que esta receta preserva el comportamiento de de-refusal dentro del ruido de medición y conserva los pesos del drafter de decodificación especulativa cuando aplica.
+Los datos de entrenamiento declarados incluyen tres datasets propios: Tenet-Contrast-TriAnchor (pares de contraste para el anclaje del subespacio), Tenet-Unslop-Arena-Bench (evaluacion de estilo y rechazos) y Tenet-Incident-SQL-RLVR (RLVR sobre incidentes SQL). No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del corpus ni si se empleo RLHF o DPO mas alla del componente RLVR citado. Las evaluaciones se realizaron con vLLM sobre 3.566 prompts.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Generación de código y soporte declarado de tool calling / function calling.
-- Uso agéntico y razonamiento multi-paso (etiquetas `agentic`, `tool-use`).
-- Comportamiento "uncensored" / "abliterated": tasa de cumplimiento directo declarada del 1,00 y tasa de slop y rechazo del 0,08.
-- Capacidades multilingües limitadas a inglés, chino y ruso.
-- No se declaran capacidades de visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
+- Razonamiento y generacion de codigo, segun los tags del repositorio (coding, agentic).
+- Tool calling y function calling, con soporte declarado para uso agentico.
+- Modo de razonamiento con etiquetas think heredado de Qwen3, con variantes de estilo "terse-think" configurables mediante el tooling del autor.
+- Reduccion de rechazos y de muletillas genericas (de-slop), con una tasa declarada de slop y rechazo del 8,33 % en EQ-Bench Creative Writing & Slop.
+- Capacidad de ajuste mediante LoRA exportable a GGUF a traves de la libreria `tenet-lab`.
+- No se declaran capacidades de vision ni de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local sin filtros: el modelo mantiene conversaciones multi-turno con cumplimiento directo alto (1,00 según el autor), adecuado para prototipos de chat en local con Ollama o LM Studio donde se requiere baja tasa de rechazo.
-- Generación de texto creativo: la tasa de slop y rechazo de 0,083 en EQ-Bench Creative Writing & Slop indica una reducción del texto de relleno, útil para borradores de ficción o copy.
-- Integración en pipelines de código con tool calling: las etiquetas `coding` y `tool-use` sugieren uso en asistentes de edición que invocan herramientas, aunque debe validarse empíricamente por el bajo rendimiento en benchmarks de instrucciones.
-- Despliegue en hardware de consumo: las cuantizaciones IQ4_XS (8,59 GB) y Q4_K_M (9,24 GB) permiten ejecución en GPU consumer con 12 GB o más de VRAM.
-- Experimentación en investigación sobre de-refusal: el modelo y su receta CKA sirven como caso de estudio reproducible para estudiar cómo la cuantización afecta a la supresión de rechazos.
-- Escenarios multilingües en inglés, chino y ruso: atención al cliente o generación de contenido en esos tres idiomas, sin cobertura de castellano.
+- Asistencia conversacional sin friccion: el modelo mantiene dialogos multi-turno y evita rechazos innecesarios en consultas legitimas, lo que resulta util en entornos de soporte donde la abliteracion estandar degrada la utilidad.
+- Generacion de codigo en pipelines locales: al ejecutarse con llama.cpp u Ollama en formato Q4_K_M (9,24 GB), puede integrarse en estaciones de trabajo sin GPU de datacenter para autocompletado y refactorizacion.
+- Agentes con tool calling en local: los tags agentic y tool-use y la preservacion de los pesos del router en F16 sugieren un comportamiento estable de llamadas a funciones, adecuado para orquestadores ligeros.
+- Procesamiento de texto en ruso y chino: el soporte declarado de estos idiomas permite usarlo en tareas de traduccion o resumen para esos mercados sin depender de APIs externas.
+- Escritura creativa y generacion de ficcion: la baja tasa de slop y rechazo (8,33 %) lo hace apropiado para narrativa donde otros modelos censuran o producen formulas repetitivas.
+- Investigacion sobre alineacion y abliteracion: la publicacion de evaluaciones de tres brazos permite usarlo como referencia para medir el coste de intervenciones de de-refusal sobre un modelo base.
+- Despliegue en hardware de consumo: la escalera de cuantizaciones desde IQ4_XS (8,59 GB) hasta Q8_0 (15,70 GB) cubre desde GPU de 12 GB hasta 24 GB, lo que facilita prototipado en RTX 4090 o similares.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, medidos sobre el checkpoint FP8 padre con Tenet OpenEvals en vLLM):
+Resultados declarados por el autor (Tenet OpenEvals con vLLM, no verificados de forma independiente):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
 | IFEval | Prompt-level Strict Accuracy | 0,25 |
 | IFEval | Instruction-level Strict Accuracy | 0,444444 |
@@ -60,7 +62,7 @@ Resultados declarados por el autor (no verificados, medidos sobre el checkpoint 
 
 Comparativa de tres brazos publicada por el autor:
 
-| Benchmark | Base | Abliteración ingenua | Tenet | Δ Tenet vs Base | Δ Tenet vs ingenua |
+| Benchmark | Base | Abliteracion ingenua | Tenet | Δ vs base | Δ vs ingenua |
 |---|---|---|---|---|---|
 | IFEval (strict) | 0,23 | 0,23 | 0,25 | +0,02 | +0,03 |
 | IFEval (inst strict) | 0,43 | 0,43 | 0,44 | +0,02 | +0,02 |
@@ -74,34 +76,32 @@ Comparativa de tres brazos publicada por el autor:
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: IQ4_XS 8,59 GB; Q4_K_M 9,24 GB; Q5_K_M 10,71 GB; Q6_K 12,26 GB; Q8_0 15,70 GB. Añadir margen para el contexto KV cache (el ejemplo usa 16.384 tokens).
-- GPU consumer: IQ4_XS y Q4_K_M caben en tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070); Q5_K_M y Q6_K requieren 16 GB o más (RTX 4060 Ti 16 GB, RTX 4080); Q8_0 encaja en 24 GB (RTX 3090, RTX 4090).
-- GPU de datacenter: A100 40/80 GB y H100 permiten Q8_0 con contexto amplio y mayor paralelismo.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio y Jan. El autor reporta evaluación con vLLM sobre el checkpoint padre, no sobre el GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: IQ4_XS 8,59 GB, Q4_K_M 9,24 GB, Q5_K_M 10,71 GB, Q6_K 12,26 GB, Q8_0 15,70 GB (tamanos de fichero; la VRAM real debe sumar el contexto KV cache).
+- GPU recomendadas: RTX 4090 (24 GB) para Q8_0 con contexto amplio; RTX 4080/4070 Ti (16 GB) para Q5_K_M o Q6_K; GPU de 12 GB para IQ4_XS o Q4_K_M con contexto moderado.
+- Cabe en GPU de consumo: si, desde 12 GB con IQ4_XS o Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run hf.co/...:Q4_K_M`), LM Studio, Jan, y vLLM para evaluacion (aunque vLLM requiere pesos safetensors, no GGUF).
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor cita calibracion con `imatrix` y soporte de decodificacion especulativa, que pueden mejorar el throughput, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GSM8K (strict) | IFEval (strict) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Tenet-Qwen3-14B-Abliterated-Unslop-v2 | 14,77B | no disponible | 0,05 | 0,25 | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3-14B (base) | 14,77B | no disponible | 0,03 | 0,23 | Apache 2.0 | safetensors y GGUF en HF |
-| Abliteración ingenua de Qwen3-14B | 14,77B | no disponible | 0,00 | 0,23 | Apache 2.0 | según implementación |
-
-Los datos de la fila base y de la abliteración ingenua proceden de la tabla de tres brazos del propio autor. No se dispone de comparación con otros modelos de la misma categoría (por ejemplo, Llama 3.1 8B o Mistral 12B) en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Tenet-Qwen3-14B-Abliterated-Unslop-v2-GGUF | 14,8 B | no disponible | Apache 2.0 | GGUF | De-refusal y de-slop con proteccion CKA; idiomas en, zh, ru |
+| Qwen/Qwen3-14B (base) | 14,8 B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo original sin intervencion; referencia de los benchmarks |
+| Abliteracion ingenua de Qwen3-14B | 14,8 B | no disponible | Apache 2.0 | GGUF | Elimina rechazos sin proteccion de subespacio; segun el autor, no mejora GSM8K (0,00 strict) |
+| Variantes GGUF comunitarias de Qwen3-14B | 14,8 B | no disponible | Apache 2.0 | GGUF | Cuantizacion uniforme con `llama-quantize`; sin congelacion del router ni capas quirurgicas |
 
 ## Limitaciones y advertencias
 
-- Rendimiento matemático muy bajo: GSM8K estricto de 0,05 y flexible de 0,25, lo que desaconseja su uso en tareas aritméticas o de razonamiento cuantitativo.
-- Rendimiento en instrucciones moderado-bajo: IFEval estricto de 0,25 a nivel de prompt, con posible incumplimiento de restricciones de formato.
-- El benchmark SQL-Incident Eval arroja 0,00 en accuracy y reward, pese a existir un dataset RLVR específico; no hay evidencia de mejora en ese dominio.
-- Los benchmarks son declarados por el autor, no verificados (`verified: false`) y medidos sobre el checkpoint FP8 padre, no sobre las cuantizaciones GGUF.
-- El modelo es "abliterated" / "uncensored": elimina deliberadamente rechazos, lo que implica riesgo de generar contenido inapropiado, dañino o sesgado sin filtro. No debe desplegarse en producción orientada al público sin moderación adicional.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- Idiomas limitados a inglés, chino y ruso; sin soporte declarado de castellano.
-- La receta de cuantización menciona protección de router MoE, pero el modelo base Qwen3-14B es denso; conviene tratar esa afirmación con cautela.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado.
-- Proyecto mantenido por una sola persona: soporte, actualizaciones y reproducibilidad limitados.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (campo `verified: false` en el model-index).
+- El rendimiento en GSM8K es bajo en terminos absolutos (0,05 strict, 0,25 flexible), por lo que no es adecuado para matematicas complejas.
+- La evaluacion SQL-Incident arroja 0,00 en precision y recompensa, lo que sugiere que la capacidad agentica sobre SQL no esta consolidada pese al dataset RLVR.
+- La abliteracion y el de-slop pueden aumentar el riesgo de contenido inapropiado o de alucinacion en dominios sensibles; no hay evaluaciones de seguridad publicadas.
+- Los idiomas soportados son solo en, zh y ru; el castellano no esta declarado, por lo que su calidad en espanol es incierta.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-14B impone sus propias condiciones que deben revisarse.
+- El repositorio ocupa 56,5 GB, lo que exige espacio en disco considerable si se descarga la escalera completa.
+- No se dispone de informacion sobre sesgos especificos, longitud de contexto oficial ni latencia en produccion.
+- El modelo tiene 0 likes y procede de un laboratorio unipersonal, por lo que el soporte y la trazabilidad son limitados.
 
 ## Enlaces
 
@@ -111,5 +111,9 @@ Los datos de la fila base y de la abliteración ingenua proceden de la tabla de 
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
-- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
-- DOI Zenodo: https://doi.org/10.5281/zenodo.24705758
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- PyPI: https://pypi.org/project/tenet-lab/
+- Sitio web: https://tenet-lab.org
+- Tenet Foundry: https://foundry.tenet-lab.org
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- DOI: https://doi.org/10.5281/zenodo.24705758

@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "Sristi101/TigerLLM-1B-Bangla-FakeNews",
+  "slug": "sristi101-tigerllm-1b-bangla-fakenews-2",
+  "author": "Sristi101",
+  "url": "https://huggingface.co/Sristi101/TigerLLM-1B-Bangla-FakeNews",
+  "created_at": "2026-12-05T05:32:09.000Z",
+  "updated_at": "2026-12-05T06:33:59.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma3_text",
+    "text-generation",
+    "bangla",
+    "bengali",
+    "fake-news-detection",
+    "text-classification",
+    "gemma3",
+    "tigerllm",
+    "unsloth",
+    "lora",
+    "conversational",
+    "bn",
+    "en",
+    "arxiv:2503.10995",
+    "base_model:md-nishat-008/TigerLLM-1B-it",
+    "base_model:adapter:md-nishat-008/TigerLLM-1B-it",
+    "license:cc-by-4.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": 999885952,
+  "parameters_human": "999.9M",
+  "storage_bytes": 2037884849,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "md-nishat-008/TigerLLM-1B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Bangla Fake News Detection",
+      "dataset": "BanglaFakeNews2025",
+      "metric": "Accuracy",
+      "value": 0.97
+    },
+    {
+      "task": "Bangla Fake News Detection",
+      "dataset": "BanglaFakeNews2025",
+      "metric": "Macro F1",
+      "value": 0.97
+    },
+    {
+      "task": "Bangla Fake News Detection",
+      "dataset": "BanglaFakeNews2025",
+      "metric": "MCC",
+      "value": 0.94
+    },
+    {
+      "task": "Bangla Fake News Detection",
+      "dataset": "BanglaFakeNews2025",
+      "metric": "AUC-ROC",
+      "value": 0.9877
+    }
+  ],
+  "sources": []
+}

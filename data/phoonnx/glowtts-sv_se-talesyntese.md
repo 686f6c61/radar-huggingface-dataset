@@ -2,49 +2,54 @@
 
 ## Resumen
 
-Glow-TTS para sueco (variante `sv-SE`) empaquetado en formato ONNX por Phoonnx a partir del modelo original de Rhasspy publicado en el repositorio Larynx v1.0. Se trata de un modelo de síntesis de voz (text-to-speech) que convierte fonemas IPA generados por gruut en un espectrograma mel, que posteriormente se convierte en audio mediante el vocoder HiFi-GAN `hifigan-multi-vctk-small`. El modelo está pensado para su uso dentro del ecosistema phoonnx y del asistente de voz OVOS/Mycroft.
+Glow-TTS sv_se-talesyntese es un modelo de sintesis de voz (text-to-speech) para sueco de Suecia, empaquetado en formato ONNX por el proyecto Phoonnx. El modelo original procede de Rhasspy, concretamente del conjunto de voces Larynx v1.0, y ha sido reempaquetado para su uso con la libreria phoonnx, una biblioteca de TTS basada en ONNX orientada a entornos Python y al ecosistema OVOS (Open Voice OS). El modelo se publica bajo el identificador `Phoonnx/glowtts-sv_se-talesyntese` y esta etiquetado como tarea `text-to-speech` con idioma `sv`.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de empaquetado de un modelo preexistente, no de un modelo nuevo. Su interés principal es práctico, ya que permite ejecutar TTS en sueco con una pila Python basada en ONNX sin dependencias de PyTorch en tiempo de inferencia. El repositorio ocupa 0,1 GB y acumula 35 descargas en el momento de la consulta.
+La arquitectura subyacente es Glow-TTS, un modelo de sintesis acustica basado en flujos normalizadores que genera espectrogramas a partir de fonemas, combinado con un vocoder HiFi-GAN (concretamente `hifigan-multi-vctk-small`) que transforma el espectrograma en audio. El front-end de texto utiliza fonemas gruut en alfabeto IPA, gestionados por la libreria scriptconv. El repositorio ocupa aproximadamente 0,1 GB, lo que refleja un modelo compacto y ligero, adecuado para despliegue en entornos con recursos limitados.
 
-No se dispone de información sobre el número de parámetros, la longitud de contexto ni el volumen de datos de entrenamiento en la documentación proporcionada. La model card se limita a describir el origen, la arquitectura y las instrucciones de uso.
+La relevancia de esta ficha es doble: por un lado, documenta una voz sueca concreta dentro del ecosistema Larynx/Phoonnx, util para asistentes de voz y aplicaciones de accesibilidad en sueco; por otro, advierte de que el modelo no tiene licencia registrada, lo que condiciona seriamente su uso comercial. El numero de descargas (89) y la ausencia de likes indican un uso muy minoritario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Glow-TTS (normalizing flow, text-to-spectrogram) + vocoder HiFi-GAN |
+| Arquitectura | Glow-TTS (flujos normalizadores) + vocoder HiFi-GAN |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en ONNX) |
-| Idiomas soportados | sueco (`sv-SE`) |
-| Licencia | `other` (sin licencia registrada; consultar upstream) |
+| Longitud de contexto | no aplica (modelo TTS, entrada por frase) |
+| Tipos de cuantizacion | no disponible (pesos ONNX) |
+| Idiomas soportados | sueco de Suecia (sv-SE) |
+| Licencia | other (sin licencia registrada; consultar upstream) |
 | Formato de pesos | ONNX |
+| Vocoder | hifigan-multi-vctk-small |
+| Entrada de texto | fonemas gruut, alfabeto IPA |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | phoonnx |
 
 ## Arquitectura y entrenamiento
 
-Glow-TTS es un modelo generativo basado en normalizing flows que modela directamente la distribución del espectrograma mel condicionada a una secuencia de fonemas. A diferencia de los sistemas TTS autorregresivos, Glow-TTS emplea un mecanismo de alineamiento monotónico (MAS) que permite generar el espectrograma en paralelo, lo que se traduce en una inferencia más rápida y estable. La entrada son fonemas IPA producidos por gruut; la salida es un espectrograma mel que se convierte en audio mediante el vocoder HiFi-GAN `hifigan-multi-vctk-small`.
+Glow-TTS es un modelo de sintesis acustica generativo basado en flujos normalizadores invertibles. A diferencia de los modelos autorregresivos tipo Tacotron, Glow-TTS mapea directamente la secuencia de fonemas a un espectrograma mel mediante transformaciones biyectivas, lo que permite un entrenamiento paralelo y una inferencia rapida y determinista. La alineacion entre fonemas y frames de audio se resuelve mediante busqueda monotona (monotonic alignment search) durante el entrenamiento, sin necesidad de attention autoregresiva. El modelo produce un espectrograma que posteriormente es convertido a forma de onda por el vocoder HiFi-GAN `hifigan-multi-vctk-small`.
 
-No se dispone de información sobre el dataset de entrenamiento (número de horas, hablantes, composición), ni sobre si se aplicaron técnicas de ajuste como fine-tuning o RLHF. El modelo procede del release v1.0 del proyecto Larynx de Rhasspy, que entrenó voces para varios idiomas con esta misma arquitectura. La única innovación destacable en el empaquetado es la conversión a ONNX para su ejecución con phoonnx, lo que elimina la dependencia de PyTorch en producción.
+El modelo original fue entrenado por Rhasspy como parte del conjunto de voces Larynx v1.0, sobre el corpus Talesyntese (un conjunto de datos de voz sintetica en noruego y sueco). No se dispone de informacion detallada sobre el numero de tokens, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan documentados en la model card. El empaquetado realizado por Phoonnx consiste en la conversion a ONNX y la integracion con el front-end de fonemizacion gruut, sin reentrenamiento del modelo.
 
 ## Capacidades
 
-- Síntesis de voz en sueco (`sv-SE`) a partir de texto plano.
-- Conversión de texto a fonemas IPA mediante gruut (incluido en el extra `scriptconv[gruut]`).
-- Generación de espectrogramas mel y conversión a audio WAV mediante vocoder HiFi-GAN.
-- Integración con OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
-- Uso programático en Python a través de `phoonnx.model_manager.TTSModelManager`.
-- No soporta tool calling, function calling, agentes, visión ni audio de entrada.
-- No dispone de modo de razonamiento ni capacidades multilingües más allá del sueco.
+- Sintesis de voz (text-to-speech) a partir de texto en sueco de Suecia.
+- Generacion de espectrogramas mel a partir de fonemas IPA mediante Glow-TTS.
+- Conversion de espectrograma a audio mediante vocoder HiFi-GAN integrado.
+- Fonemizacion de texto de entrada mediante gruut (`GruutPhonemizer` de scriptconv).
+- Integracion con el ecosistema OVOS mediante el plugin `ovos-tts-plugin-phoonnx`.
+- Ejecucion en Python a traves de la libreria phoonnx y sus utilidades de gestion de voces.
+- No soporta tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo TTS.
+- Capacidad multilingue limitada al sueco de Suecia.
 
 ## Casos de uso
 
-- Asistentes de voz domésticos en sueco: el modelo se integra en OVOS/Mycroft como módulo TTS, permitiendo respuestas habladas en `sv-SE` en un asistente local sin conexión a servicios en la nube.
-- Lectura de notificaciones y avisos: cualquier aplicación Python puede generar WAV a partir de texto sueco con `voice.synthesize_wav()`, útil para sistemas de alertas o domótica.
-- Accesibilidad para personas con discapacidad visual: conversión de texto a voz en sueco dentro de aplicaciones de escritorio o web que necesiten una voz local y ligera (0,1 GB).
-- Generación de audiolibros o contenido narrado en sueco: el modelo permite sintetizar pasajes largos por fragmentos, aunque la calidad y naturalidad no están documentadas.
-- Pruebas de integración y pipelines de CI: al ser un modelo ONNX pequeño, es adecuado para validar flujos TTS en entornos con recursos limitados o sin GPU.
-- Investigación en TTS: sirve como referencia de una implementación Glow-TTS funcional en sueco para comparaciones con modelos más recientes (VITS, FastSpeech 2, etc.).
+- Asistentes de voz en sueco: el modelo puede generar respuestas habladas en sv-SE dentro de un asistente basado en OVOS, seleccionando la voz `larynx/sv-se-talesyntese-glow_tts` en la configuracion de `mycroft.conf`. Su tamano compacto (0,1 GB) lo hace adecuado para dispositivos de borde.
+- Lectura de textos y accesibilidad: conversion de articulos, noticias o documentos a audio para usuarios con discapacidad visual o dificultades de lectura en sueco, gracias a la sintesis directa desde texto normalizado por scriptconv.
+- Sistemas de anuncios automatizados: generacion de locuciones para transporte publico, aeropuertos o comercios en Suecia, donde se requiere una voz clara y una latencia baja por frase.
+- Integracion en pipelines de Python: uso de la API de `TTSModelManager` para sintetizar frases a ficheros WAV en scripts de procesamiento por lotes, por ejemplo para generar audiolibros o material educativo.
+- Prototipado de interfaces conversacionales: al ser un modelo ONNX ligero, permite iterar rapidamente en el diseno de flujos de voz sin depender de infraestructura GPU pesada.
+- Investigacion en TTS: sirve como referencia de una voz Glow-TTS empaquetada en ONNX para comparar con otros modelos de sintesis y estudiar el comportamiento de flujos normalizadores en sueco.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; por el tamaño del repositorio (0,1 GB) se estima un consumo inferior a 1 GB, aunque no hay confirmación oficial.
-- GPU recomendadas: no disponible. El modelo está en ONNX y puede ejecutarse en CPU.
-- Cabe en GPU de consumo: probablemente sí en cualquier GPU con más de 1 GB de VRAM, pero no está documentado.
-- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS/Mycroft. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del repositorio (0,1 GB) y la naturaleza ONNX del modelo, cabe esperar un consumo de memoria muy reducido, del orden de cientos de MB incluyendo el vocoder.
+- GPU recomendadas: no especificadas. El modelo es lo bastante pequeno para ejecutarse en CPU; en GPU, cualquier tarjeta consumer moderna (por ejemplo, RTX 3060 o superior) seria mas que suficiente.
+- Cabe en GPU consumer: si, practicamente cualquier GPU consumer, e incluso en CPU.
+- Opciones de despliegue: phoonnx (Python), plugin `ovos-tts-plugin-phoonnx` para OVOS, y ejecucion ONNX Runtime. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Licencia | Formato | Notas |
+| Modelo | Arquitectura | Idioma | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| glowtts-sv_se-talesyntese (este) | Glow-TTS + HiFi-GAN | sv-SE | other | ONNX | Empaquetado por Phoonnx desde Larynx v1.0 |
-| Otras voces Larynx (p. ej. en_US, de_DE) | Glow-TTS + HiFi-GAN | varios | other | ONNX / tar.gz | Mismo origen (Rhasspy), distinto idioma |
-| VITS (p. ej. MMS-TTS de Meta) | VITS | multilingüe | CC-BY-NC | PyTorch / ONNX | Modelo más reciente, mayor calidad potencial, licencia no comercial |
-| Piper (rhasspy/piper) | VITS | multilingüe | MIT (código) | ONNX | Sucesor de Larynx, mejor calidad y velocidad, pero no es el mismo modelo |
+| Phoonnx/glowtts-sv_se-talesyntese | Glow-TTS + HiFi-GAN | sv-SE | fonemas IPA por frase | other (sin registrar) | Hugging Face (ONNX) |
+| Otras voces Larynx (Rhasspy) | Glow-TTS + vocoder | varios (multiples idiomas) | fonemas por frase | segun upstream | GitHub releases de Larynx |
+| Piper (Rhasspy) | VITS | varios | texto/fonemas | MIT (segun proyecto) | Hugging Face / GitHub |
+| Coqui TTS (voces suecas) | VITS / Tacotron2 | varios | texto | segun modelo | Hugging Face |
 
-La comparativa se limita a alternativas del mismo ecosistema o categoría; no se dispone de datos de rendimiento objetivos para contrastar.
+La comparativa con Piper y Coqui TTS es orientativa: son familias de TTS open source con voces multilingues, pero no se dispone en la informacion proporcionada de datos de rendimiento comparables para esta voz concreta. No se han publicado metricas objetivas (MOS, WER, latencia) que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia `other` sin texto registrado: el autor indica explícitamente que se consulte el release upstream antes de usar el modelo. Riesgo legal para uso comercial.
-- Solo soporta sueco (`sv-SE`); no es multilingüe.
-- No hay información sobre sesgos, calidad de voz, hablantes o dominio de entrenamiento.
-- Riesgo de alucinación no aplica en el sentido de texto, pero sí puede producir pronunciaciones incorrectas o artefactos en palabras fuera del vocabulario fonético.
-- El modelo depende de gruut para la fonemización; errores en el front-end afectan directamente a la calidad de la síntesis.
-- No se documentan límites de longitud de entrada; textos largos deberán fragmentarse.
-- El vocoder se descarga por separado (aunque phoonnx lo gestiona automáticamente); verificar la licencia del vocoder `hifigan-multi-vctk-small`.
-- Repositorio con muy pocas descargas (35) y sin likes: poca validación comunitaria.
+- Licencia: la model card indica explicitamente que no hay licencia registrada para este modelo y recomienda consultar la release upstream antes de usarlo. Esto supone un riesgo legal importante para cualquier uso comercial.
+- Idioma: el modelo solo soporta sueco de Suecia (sv-SE); el texto en otros idiomas producira resultados incorrectos o ininteligibles.
+- Entrada restringida: requiere fonemas gruut en alfabeto IPA; el texto debe pasar por el front-end de scriptconv, lo que anade dependencias y pasos de normalizacion.
+- Alucinacion y artefactos: como todo modelo TTS, puede generar prosodia incorrecta, pronunciaciones erroneas o artefactos acusticos en frases largas o con caracteres especiales; no se documentan evaluaciones de calidad.
+- Sesgos: no se dispone de informacion sobre los hablantes o datos de entrenamiento, por lo que no se pueden evaluar sesgos de voz, genero o acento.
+- Contexto: al ser un modelo TTS por frase, no gestiona conversaciones multi-turno ni contexto largo; la unidad de sintesis es la frase.
+- Produccion: la ausencia de benchmarks, de licencia clara y de documentacion sobre latencia y robustez desaconseja su uso en produccion sin una evaluacion previa.
+- Mantenimiento: el modelo depende de librerias en estado pre-release (`pip install --pre phoonnx`), lo que puede implicar inestabilidad de API.
 
 ## Enlaces
 
-- [Hugging Face: Phoonnx/glowtts-sv_se-talesyntese](https://huggingface.co/Phoonnx/glowtts-sv_se-talesyntese)
-- [Repositorio upstream (Larynx v1.0, tar.gz)](https://github.com/rhasspy/larynx/releases/download/v1.0/sv-se_talesyntese-glow_tts.tar.gz)
-- [Colección Glow-TTS en Hugging Face](https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3)
-- [Vocoder HiFi-GAN multi-VCTK small](https://huggingface.co/Phoonnx/hifigan-multi-vctk-small)
-- [phoonnx (GitHub)](https://github.com/TigreGotico/phoonnx)
-- [scriptconv (GitHub)](https://github.com/TigreGotico/scriptconv)
+- Modelo en Hugging Face: https://huggingface.co/Phoonnx/glowtts-sv_se-talesyntese
+- Repositorio original (Rhasspy Larynx v1.0): https://github.com/rhasspy/larynx/releases/download/v1.0/sv-se_talesyntese-glow_tts.tar.gz
+- Vocoder HiFi-GAN: https://huggingface.co/Phoonnx/hifigan-multi-vctk-small
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- Coleccion Glow-TTS de Phoonnx: https://huggingface.co/collections/Phoonnx/glow-tts-6af8ea830386ac5f126ba7e3

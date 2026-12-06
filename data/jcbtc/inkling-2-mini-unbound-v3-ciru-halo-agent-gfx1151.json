@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 67,
   "trending_score": 0,
   "parameters": 26388646440,
   "parameters_human": "26.39B",
@@ -57,8 +57,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Inkling-2-Mini-Unbound-v3-CIRU-Halo-Agent-gfx1151",
+  "renamed_at": "2026-12-06T08:37:17.224Z",
   "benchmarks": [],
   "sources": []
 }

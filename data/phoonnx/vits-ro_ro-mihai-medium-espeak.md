@@ -2,11 +2,11 @@
 
 ## Resumen
 
-vits-ro_ro-mihai-medium-espeak es un modelo de sintesis de voz (text-to-speech) basado en la arquitectura VITS, desarrollado originalmente por Rhasspy dentro del proyecto Piper y empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo convierte texto en rumano (ro-RO) a audio inteligible, tomando como entrada fonemas generados por espeak-ng en alfabeto IPA. Su relevancia radica en que ofrece una voz neuronal ligera y de licencia permisiva (MIT) para un idioma con relativamente poca cobertura en el ecosistema TTS abierto.
+vits-ro_ro-mihai-medium-espeak es un modelo de sintesis de voz (text-to-speech) de arquitectura VITS, empaquetado por Phoonnx para su libreria ONNX de TTS. El modelo original procede de Rhasspy, concretamente de la voz `ro_RO/mihai/medium` del repositorio Piper Voices, y ha sido reconvertido al formato y a las convenciones de entrada de Phoonnx. Su funcion es convertir texto en rumano (ro-RO) en audio inteligible, tomando como entrada fonemas espeak en alfabeto IPA.
 
-El modelo se distribuye como un artefacto ONNX de aproximadamente 0,1 GB, lo que lo situa en la categoria de voces "medium" de Piper: calidad razonable con un coste computacional bajo, apto para ejecucion en CPU y en dispositivos con recursos limitados. No es un modelo de lenguaje generativo ni un sistema multimodal: su unico proposito es la sintesis de voz a partir de texto.
+El modelo es relevante para desarrolladores que necesitan TTS ligero y ejecutable en local para rumano, integrable en asistentes de voz (OVOS), aplicaciones de accesibilidad o pipelines de sintesis por lotes. Al estar empaquetado en ONNX y ocupar apenas 0,1 GB, es adecuado para despliegues en CPU y entornos con recursos limitados. No es un modelo de lenguaje generativo: no razona, no genera codigo ni mantiene conversaciones; su unico cometido es la sintesis de voz.
 
-Al estar integrado en el ecosistema phoonnx, puede utilizarse tanto desde Python como mediante el plugin `ovos-tts-plugin-phoonnx` en asistentes OVOS/Mycroft. La ficha siguiente recoge unicamente los datos disponibles en la informacion proporcionada; los campos no documentados se marcan como "no disponible".
+Es importante senalar que el propio autor indica que este repositorio ha sido reemplazado por una version retrainada sobre los modelos base de Piper 1.5, publicada como `Phoonnx/vits-ro_ro-mihai-medium-espeak-v2`. Para nuevos proyectos conviene evaluar esa version sucesora.
 
 ## Especificaciones tecnicas
 
@@ -15,41 +15,41 @@ Al estar integrado en el ecosistema phoonnx, puede utilizarse tanto desde Python
 | Arquitectura | VITS (variational inference text-to-speech) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS; entrada por frase, longitud no especificada) |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en ONNX) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (pesos ONNX; el repo ocupa 0,1 GB) |
 | Idiomas soportados | rumano (ro-RO) |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
-| Entrada de texto | fonemas espeak-ng en alfabeto IPA |
+| Entrada de texto | fonemas espeak en alfabeto IPA |
+| Libreria de inferencia | phoonnx (Python y OVOS) |
 | Tamano del repositorio | 0,1 GB |
-| Libreria de ejecucion | phoonnx |
 | Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-VITS es una arquitectura de sintesis de voz neuronal de tipo end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial en un esquema de entrenamiento condicional variacional (conditional VAE) con alineamiento monotono aprendido. El resultado es un modelo que genera formas de onda directamente a partir de fonemas, sin necesidad de un vocoder externo separado en tiempo de inferencia. En este caso concreto, la entrada no es texto crudo sino fonemas IPA producidos por espeak-ng, lo que implica que la calidad de la sintesis depende de la correccion de la fonemizacion previa.
+VITS es una arquitectura de sintesis de voz de extremo a extremo que combina un codificador de texto, un prior variacional, un decodificador basado en flujos normalizadores y un discriminador adversarial en entrenamiento. Produce audio de forma directa a partir de fonemas, sin etapas separadas de mel-espectrograma y vocoder, lo que reduce la latencia y simplifica el despliegue. El modelo original fue entrenado por Rhasspy para la voz rumana `mihai` en calidad `medium` dentro del ecosistema Piper.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otros ajustes posteriores. El modelo procede del repositorio `rhasspy/piper-voices` (ruta `ro/ro_RO/mihai/medium`), que agrupa voces Piper entrenadas para distintos idiomas y calidades. Phoonnx se limita a empaquetar esos pesos en formato ONNX y a integrarlos en su libreria, por lo que las innovaciones tecnicas del modelo son las propias de VITS y de la receta de entrenamiento de Piper, no de este empaquetado.
+Phoonnx no ha reentrenado el modelo: lo ha empaquetado para su libreria, fijando la interfaz de entrada en fonemas espeak (IPA) y proporcionando integracion con `scriptconv` para la normalizacion de texto y la fonemizacion. La model card indica que el autor upstream reentreno esta voz sobre los modelos base de Piper 1.5 y que esa nueva version (`-v2`) reemplaza a este repositorio. No se dispone de datos sobre numero de tokens, composicion del dataset, horas de audio ni uso de RLHF/DPO, ya que no se trata de un modelo de lenguaje.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en rumano (ro-RO), con salida en fichero WAV mediante `voice.synthesize_wav(text, wav_file)`.
-- Conversion de texto a fonemas IPA mediante `EspeakPhonemizer` de `scriptconv_copyleft.phonemizers.mul`, con normalizacion de texto previa a cargo de scriptconv.
-- Ejecucion en Python a traves de `phoonnx.model_manager.TTSModelManager`, con carga de voces por identificador (`piper/ro_RO-mihai-medium`).
-- Integracion como plugin de TTS en OVOS/Mycroft (`ovos-tts-plugin-phoonnx`), configurable mediante `mycroft.conf`.
-- Ejecucion en navegador mediante phoonnx.js, con entrada espeak o unicode (demo disponible en tigregotico.pt/demo).
-- No soporta tool calling, function calling, razonamiento multi-paso, vision, audio de entrada ni modo "thinking": es exclusivamente un modelo TTS.
-- Capacidad multilingue: limitada al rumano; no se documentan otras lenguas para esta voz.
+- Sintesis de voz a partir de texto en rumano (ro-RO) con salida WAV.
+- Entrada basada en fonemas espeak en alfabeto IPA, lo que permite control fino de la pronunciacion si se generan los fonemas manualmente.
+- Integracion con `scriptconv` para normalizacion de texto y fonemizacion automatica.
+- Ejecucion en CPU mediante ONNX, sin necesidad de GPU.
+- Integracion con OVOS a traves del plugin `ovos-tts-plugin-phoonnx`.
+- Disponibilidad en navegador mediante `phoonnx.js` con entrada espeak o unicode.
+- No soporta tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Asistentes de voz en rumano: el modelo puede integrarse en OVOS/Mycroft como motor TTS para responder a comandos de voz, seleccionandolo en `mycroft.conf` con el identificador `piper/ro_RO-mihai-medium`. Su tamano reducido permite ejecucion local en dispositivos de bajos recursos.
-- Lectura de contenido en aplicaciones de accesibilidad: conversion de texto a audio para personas con discapacidad visual en entornos rumanoparlantes, con latencia baja al ser un modelo ONNX ligero.
-- Generacion de narraciones para audiolibros o podcasts de forma automatizada: sintesis por frases mediante `synthesize_wav`, concatenando los WAV resultantes en un pipeline de postproduccion.
-- Locuciones para sistemas de megafonia o avisos automatizados en entornos cerrados (transporte, comercio, administracion) donde se requiera una voz rumana sintetica y se prefiera una licencia permisiva.
-- Prototipado de interfaces conversacionales en rumano: al ser MIT y ejecutable en CPU, permite iterar rapidamente en el diseno de flujos de voz sin costes de API.
-- Integracion en aplicaciones web mediante phoonnx.js: sintesis en el navegador con entrada espeak o unicode, util para demos y herramientas educativas de pronunciacion rumana.
-- Generacion de datos de audio sintetico para pruebas de pipelines de ASR en rumano, siempre que se respete la licencia MIT y se documente el origen sintetico de los datos.
+- Asistentes de voz en rumano con OVOS: el modelo se selecciona como voz en `mycroft.conf` mediante el plugin `ovos-tts-plugin-phoonnx`, permitiendo respuestas habladas en un asistente domestico local sin dependencia de la nube.
+- Accesibilidad y lectura de pantalla: conversion de texto a audio para aplicaciones que leen contenido en rumano, aprovechando el bajo consumo de recursos y la ejecucion en CPU.
+- Generacion de audiolibros o narraciones por lotes: sintesis de grandes volumenes de texto a WAV en servidores sin GPU, dado el reducido tamano del modelo (0,1 GB).
+- Avisos y notificaciones habladas en sistemas embebidos: integracion en dispositivos con recursos limitados que necesitan anuncios de voz en rumano.
+- Prototipado de interfaces conversacionales: uso en entornos de desarrollo para validar flujos de voz antes de invertir en voces de mayor calidad o en servicios comerciales.
+- Pruebas de pronunciacion y fonetica: al aceptar fonemas IPA directamente, sirve para experimentar con transcripciones foneticas y evaluar la salida del sintetizador.
+- Demos web de TTS: despliegue en el navegador con `phoonnx.js` para demostraciones interactivas de sintesis en rumano.
 
 ## Benchmarks y rendimiento
 
@@ -57,38 +57,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un artefacto ONNX de aproximadamente 0,1 GB, la huella de memoria es muy reducida y cabe holgadamente en GPU consumer.
-- GPU recomendadas: no se especifican; por el tamano del modelo, cualquier GPU con al menos unos pocos GB de memoria libre es suficiente, e incluso la ejecucion en CPU es viable.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna, dado el reducido tamano del artefacto.
-- Opciones de despliegue: phoonnx (Python), `ovos-tts-plugin-phoonnx` (OVOS/Mycroft) y phoonnx.js (navegador). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS VITS.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM: no aplica; el modelo esta pensado para inferencia en CPU con ONNX. El repositorio ocupa 0,1 GB, por lo que la huella en memoria es muy reducida.
+- GPU recomendadas: no necesarias. Cualquier GPU moderna (RTX 4090, A100, H100) podria ejecutarlo, pero no aporta ventaja significativa frente a CPU para este tamano.
+- GPU de consumo: cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada.
+- Opciones de despliegue: phoonnx (Python), plugin OVOS (`ovos-tts-plugin-phoonnx`), `phoonnx.js` en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idioma | Tamano | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| vits-ro_ro-mihai-medium-espeak (este modelo) | VITS | ro-RO | 0,1 GB | MIT | ONNX | Hugging Face (Phoonnx) |
-| Otras voces Piper `ro_RO` (p. ej. variantes de `rhasspy/piper-voices`) | VITS | ro-RO | no disponible | MIT (segun upstream) | ONNX (segun upstream) | Hugging Face (Rhasspy) |
-| Otras voces VITS de la coleccion Phoonnx | VITS | varios | variable | MIT (segun upstream) | ONNX | Hugging Face (Phoonnx) |
+| Modelo | Arquitectura | Idiomas | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| vits-ro_ro-mihai-medium-espeak (este) | VITS | rumano | 0,1 GB | MIT | Hugging Face, via phoonnx |
+| vits-ro_ro-mihai-medium-espeak-v2 | VITS | rumano | no disponible | MIT (upstream) | Hugging Face, via phoonnx |
+| Voz original rhasspy/piper-voices ro_RO/mihai/medium | VITS (Piper) | rumano | no disponible | MIT | Hugging Face, ecosistema Piper |
 
-No se dispone de datos de rendimiento comparativo (MOS, latencia, throughput) en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+La comparativa se limita a variantes de la misma voz, ya que no se dispone de datos de otros modelos TTS rumanos en la informacion proporcionada. La version `-v2` es la sucesora recomendada por el autor.
 
 ## Limitaciones y advertencias
 
-- El modelo solo sintetiza rumano (ro-RO); no admite otros idiomas ni cambio de voz.
-- La calidad depende criticamente de la fonemizacion con espeak-ng: si se usa el port espyak en lugar de espeak-ng, algunos fonemas difieren y la voz puede pronunciar mal ciertas palabras, segun advierte la propia model card.
-- No se documentan sesgos especificos, pero al ser una voz sintetica entrenada con datos no descritos, puede presentar sesgos de pronunciacion o prosodia no evaluados.
-- Riesgo de alucinacion en el sentido de prosodia o pronunciacion incorrecta de palabras fuera del dominio de entrenamiento; no aplica el concepto de alucinacion textual propio de los LLM.
-- Licencia MIT: permite uso comercial y modificacion, pero se recomienda verificar la declaracion de licencia del upstream (`rhasspy/piper-voices`) y conservar los avisos de copyright correspondientes.
-- No apta para tareas de razonamiento, generacion de texto, codigo, vision ni agentes; su uso esta acotado a TTS.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni validacion comunitaria documentada.
+- Modelo obsoleto respecto a su sucesor: la model card indica que `Phoonnx/vits-ro_ro-mihai-medium-espeak-v2` reemplaza a este repositorio.
+- Solo soporta rumano (ro-RO); no es multilingue.
+- La calidad de sintesis depende de la fonemizacion: si se usa el port espyak en lugar de espeak-ng, algunos fonemas difieren y el modelo puede pronunciar mal ciertas palabras.
+- Requiere espeak-ng instalado (o el extra `phoonnx[espeak]`) para la fonemizacion correcta.
+- No es un modelo de lenguaje: no genera texto, no razona, no responde preguntas ni ejecuta herramientas.
+- Riesgo de prosodia limitada y artefactos propios de voces de calidad `medium` en Piper.
+- La licencia MIT se hereda del upstream; conviene verificar los terminos del repositorio original de Rhasspy antes de un uso comercial a gran escala.
+- No se han publicado metricas objetivas de calidad (MOS, WER) en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Phoonnx/vits-ro_ro-mihai-medium-espeak
-- Upstream (Piper voices, ro_RO/mihai/medium): https://huggingface.co/rhasspy/piper-voices/tree/main/ro/ro_RO/mihai/medium
-- Repositorio phoonnx: https://github.com/TigreGotico/phoonnx
-- Repositorio scriptconv: https://github.com/TigreGotico/scriptconv
-- Repositorio phoonnx.js: https://github.com/TigreGotico/phoonnx.js
+- Version sucesora: https://huggingface.co/Phoonnx/vits-ro_ro-mihai-medium-espeak-v2
+- Upstream Piper Voices (voz mihai medium): https://huggingface.co/rhasspy/piper-voices/tree/main/ro/ro_RO/mihai/medium
+- Libreria phoonnx: https://github.com/TigreGotico/phoonnx
+- Libreria scriptconv: https://github.com/TigreGotico/scriptconv
+- phoonnx.js: https://github.com/TigreGotico/phoonnx.js
 - Demo en navegador: https://tigregotico.pt/demo
 - Coleccion VITS de Phoonnx: https://huggingface.co/collections/Phoonnx/vits-6af8ea9ae9adb8b94ec31a65

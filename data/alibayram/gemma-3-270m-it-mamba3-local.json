@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "alibayram/gemma-3-270m-it-mamba3-local",
+  "slug": "alibayram-gemma-3-270m-it-mamba3-local",
+  "author": "alibayram",
+  "url": "https://huggingface.co/alibayram/gemma-3-270m-it-mamba3-local",
+  "created_at": "2026-12-06T11:45:46.000Z",
+  "updated_at": "2026-12-06T11:48:12.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "mamba",
+    "mamba-3",
+    "distillation",
+    "hybrid",
+    "gemma3",
+    "tr",
+    "en",
+    "base_model:google/gemma-3-270m-it",
+    "base_model:finetune:google/gemma-3-270m-it",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 187372080,
+  "storage_human": "187 MB",
+  "context_length": null,
+  "base_model": "google/gemma-3-270m-it",
+  "formats": [],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Maps",
+      "url": "https://maps.google.fr/mapfiles/home3.html",
+      "snippet": "Explore and navigate the world with Google Maps, offering directions, local business information, and street views."
+    }
+  ]
+}

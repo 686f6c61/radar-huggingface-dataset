@@ -2,92 +2,83 @@
 
 ## Resumen
 
-Saina Helm 0.8B es un modelo de decision (no generativo) desarrollado por run-saina que responde preguntas tipadas —si/no, eleccion unica, eleccion multiple y valoracion por niveles— devolviendo probabilidades en lugar de texto. La variante documentada aqui es el build GGUF del modelo base `run-saina/saina-helm-0.8b`, con 752.393.024 parametros (aproximadamente 0,75 mil millones) y licencia Apache 2.0. La arquitectura concreta no se detalla en la model card: se describe un "trunk" transformer del que se extrae el estado oculto final, sobre el que se aplica una cabeza de probabilidad (`head.safetensors`) en Python.
+Saina Helm 0.8B es un modelo de decisión desarrollado por run-saina que no genera texto: responde preguntas tipadas (sí/no, elección única, elección múltiple y valoración) devolviendo probabilidades. El modelo base `run-saina/saina-helm-0.8b` tiene 752.393.024 parámetros y esta versión GGUF está pensada para ejecución en CPU mediante un runner específico sobre llama.cpp. La arquitectura exacta del trunk no se detalla en la información disponible; se sabe que el modelo GGUF contiene únicamente el trunk y que la cabeza de probabilidad (`head.safetensors`) se aplica en Python mediante `helm.py`.
 
-El modelo resuelve el problema del enrutado y la clasificacion estructurada dentro de pipelines: recibe un trozo de estado (texto o JSON) y una o varias preguntas tipadas, y cada pregunta se responde con su propia pasada hacia delante, devolviendo probabilidades, seleccion, nivel esperado y una medida de confianza. Incluye un modo `decision` con umbral (por defecto 0,8) y margen minimo que permite al modelo abstenerse y marcar la respuesta como `None` con un motivo (`below_threshold`, `below_margin`, `tie`), lo que facilita escalar a un humano en lugar de arriesgar una respuesta.
+El interés de esta ficha radica en su enfoque poco habitual: en lugar de un modelo conversacional, es un clasificador con soporte de abstención (modo decisión con umbral y margen mínimo), lo que permite integrarlo en pipelines donde se necesita escalar decisiones a un humano cuando la confianza es baja. La versión GGUF permite desplegarlo en entornos sin GPU, a costa de requerir un runner propio (`helm-hidden`) que expone el estado oculto final para una lista de token IDs.
 
-Es relevante porque ocupa un nicho poco cubierto: modelos pequenos y desplegables en CPU para clasificacion multi-etiqueta y decision con abilitad de abstención explicita, en lugar de generacion de texto. El repo GGUF ocupa 2,4 GB e incluye dos ficheros (`saina-helm-0.8b-q8_0.gguf` de 0,8 GB y `saina-helm-0.8b-f16.gguf` de 1,5 GB). No funciona como modelo de chat en `llama-server`, Ollama ni LM Studio: requiere el runner auxiliar `helm-hidden`.
+La licencia es Apache 2.0, el repo pesa 2,4 GB y los pesos se distribuyen en dos cuantizaciones: q8_0 (0,8 GB) y f16 (1,5 GB). No se han publicado idiomas soportados ni resultados de benchmarks en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (se describe como trunk transformer con cabeza de probabilidad aplicada en Python) |
-| Parametros totales | 752.393.024 (aproximadamente 0,75 B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Transformer (trunk del modelo base; detalles no disponibles) |
+| Parámetros totales | 752.393.024 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF q8_0 y f16 |
+| Tipos de cuantización | q8_0, f16 (GGUF) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (trunk) + `head.safetensors` (cabeza de probabilidad) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Lo que se indica es que el fichero GGUF contiene unicamente el "trunk" del modelo y que la cabeza de probabilidad (`head.safetensors`) se aplica en Python mediante `helm.py`. El runner `helm-hidden` devuelve el estado oculto final para una lista de identificadores de token, y sobre ese estado se calculan las probabilidades de cada opcion. No se publica informacion sobre la funcion de perdida, el esquema de entrenamiento ni el preentrenamiento del modelo base.
+El modelo es un trunk transformer de 752 millones de parámetros del que no se detallan capa a capa ni el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación principal no está en el trunk sino en la interfaz: el modelo no decodifica texto, sino que calcula una probabilidad por cada opción de una pregunta tipada. La cabeza de probabilidad se distribuye por separado en `head.safetensors` y se aplica en Python, mientras que el GGUF contiene solo el trunk.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en la interfaz de decision: preguntas tipadas (`yes_no`, `single_choice`, `multi_choice` con 2 a 255 opciones, `rating` con 2 a 10 niveles ordenados), modo `decision` con umbral y margen minimo configurables por pregunta, y una funcion `predict(context, question, choices, mode='single_label'|'multi_label')` que devuelve una probabilidad por opcion. La confianza en las valoraciones por niveles penaliza menos la dispersion entre niveles contiguos que entre niveles distantes. Segun el autor, f16 reproduce fielmente el modelo original y q8_0 es mas pequeno y rapido con diferencias de probabilidad ligeramente mayores; en sus comprobaciones las opciones con mayor probabilidad coincidieron con las del modelo original.
+El flujo de inferencia requiere compilar un binario específico (`helm-hidden`) contra un commit concreto de llama.cpp (`abeada335e2e78bd3fe63febafab7e900ce75810`), porque la API C que utiliza cambia entre versiones. El runner devuelve el estado oculto final para una lista de token IDs, y `helm.py` aplica la cabeza sobre ese estado. Cada pregunta tipada implica su propio forward pass, por lo que el coste de inferencia escala linealmente con el número de preguntas.
 
 ## Capacidades
 
-- Respuesta a preguntas de si/no con probabilidades `yes`, `no` y `confidence`, admitiendo descripciones opcionales para cada respuesta.
-- Eleccion unica entre 2 y 255 opciones, devolviendo `probabilities`, `selection` y `confidence`.
-- Eleccion multiple con pertenencia independiente por opcion, apta para clasificacion multi-etiqueta.
-- Valoracion por niveles ordenados (2 a 10), con `probabilities`, `expected_level` y `confidence` ponderada por la distancia entre niveles.
-- Modo `decision` con umbral (0,8 por defecto) y `min_margin` opcional, que devuelve `None` junto con un motivo de abstención (`below_threshold`, `below_margin`, `tie`) cuando la confianza no es suficiente.
-- Entrada de estado en texto o JSON, y multiples preguntas resueltas en la misma llamada, cada una con su propia pasada hacia delante.
-- Puntuaciones crudas por opcion mediante `predict()` en modo `single_label` o `multi_label`.
-- No genera texto: no es un modelo conversacional ni de chat, pese a la etiqueta `conversational` del repositorio.
+- Clasificación de preguntas sí/no con probabilidades `yes`, `no` y `confidence`.
+- Elección única entre 2 y 255 opciones, con `probabilities`, `selection` y `confidence`.
+- Elección múltiple con membresías independientes por opción (2 a 255 opciones).
+- Valoración ordinal entre 2 y 10 niveles, con `expected_level` y confianza que penaliza la dispersión entre niveles distantes.
+- Modo decisión con umbral (por defecto 0,8) y margen mínimo opcional, que devuelve `None` con un motivo (`below_threshold`, `below_margin`, `tie`) para permitir abstención y escalado.
+- Predicción de puntuaciones crudas mediante `model.predict` en modos `single_label` y `multi_label`.
+- Entrada de estado en texto plano o JSON.
+- No genera texto ni funciona como modelo de chat en `llama-server`, Ollama o LM Studio.
+- No se documentan capacidades multilingües, tool calling, agentes ni visión.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: con `single_choice` se puede enrutar cada incidencia al equipo correcto (facturacion, envios, soporte tecnico) y con `multi_choice` etiquetar los problemas concurrentes; el modo `decision` permite escalar a un agente humano cuando la confianza cae por debajo del umbral.
-- Enrutado de correo entrante: clasificacion de mensajes a buzon o cola mediante opciones tipadas, con abstención para los casos ambiguos, reduciendo clasificaciones erroneas en produccion.
-- Moderacion de contenido: uso de `multi_choice` para detectar de forma independiente categorias como spam, toxicidad o contenido duplicado, con umbrales calibrados sobre datos propios.
-- Encuestas y analisis de opinion: `rating` con niveles ordenados (por ejemplo Bajo, Medio, Alto, Critico) devuelve un `expected_level` numerico que permite agregar resultados sin depender de escalas categoricas.
-- Validacion de formularios y cumplimiento: preguntas `yes_no` sobre datos estructurados (por ejemplo, si una solicitud cumple un requisito) para construir comprobaciones automaticas con registro de confianza.
-- Anotacion semiautomatica de datasets: `predict()` en modo `single_label` o `multi_label` genera probabilidades por clase que pueden usarse para preetiquetar y priorizar la revision humana.
-- Extraccion de decisiones desde texto libre: a partir de un estado en JSON o texto (pedidos, incidencias, historiales), el modelo responde varias preguntas tipadas en una sola llamada, lo que encaja en pipelines de ingesta de datos.
-- Despliegue en CPU o entornos sin GPU: con el build GGUF y el runner `helm-hidden` puede ejecutarse en maquinas sin acelerador, util para servicios internos de clasificacion con volumen moderado.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket como estado y responde preguntas tipadas sobre si se solicita reembolso, qué equipo debe gestionarlo y qué problemas aplican, con umbral de decisión para escalar los casos dudosos a un humano.
+- Enrutamiento de correo entrante: clasificación de elección única entre departamentos (facturación, envíos, técnico) usando descripciones por opción, con abstención cuando la confianza cae por debajo del umbral.
+- Moderación de contenido con etiquetas múltiples: evaluación independiente de varias categorías de riesgo sobre un mismo texto, aprovechando el modo `multi_choice`.
+- Encuestas y feedback estructurado: conversión de comentarios libres en valoraciones ordinales (por ejemplo, urgencia en cuatro niveles) con `expected_level` como medida continua.
+- Validación de formularios y datos JSON: el estado puede ser un objeto JSON, lo que permite comprobar consistencia o clasificar registros en pipelines de ingesta.
+- Automatización de decisiones con abstención: en flujos donde un error es costoso, el modo decisión con `min_margin` permite que el sistema se declare no concluyente y derive a revisión manual.
+- Procesamiento por lotes en CPU: al ser un GGUF de 0,8 GB en q8_0, puede ejecutarse en servidores sin GPU para clasificación masiva de baja latencia por ítem.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta una comparacion cualitativa entre cuantizaciones: f16 sigue de cerca el modelo original y q8_0 es mas pequeno y rapido con diferencias de probabilidad ligeramente mayores, coincidiendo las opciones con mayor probabilidad con las del modelo original en las comprobaciones del autor.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que f16 reproduce fielmente el modelo original y que q8_0 es más pequeño y rápido con diferencias de probabilidad ligeramente mayores, manteniendo las opciones principales en sus comprobaciones.
 
 ## Requisitos de hardware
 
-- Peso de los ficheros: q8_0 ocupa 0,8 GB y f16 ocupa 1,5 GB, a lo que hay que sumar la cabeza de probabilidad (`head.safetensors`) y el coste de la cache KV, cuyo tamano depende de la longitud de contexto, dato no disponible.
-- VRAM estimada: aproximadamente 1 GB o menos para q8_0 y en torno a 1,5-2 GB para f16, sin contar la cache KV ni el binario del runner.
-- Cabe en cualquier GPU de consumo con al menos 2 GB libres; tambien esta pensado para ejecucion en CPU.
-- GPU recomendadas: no se especifican. El build de referencia se compila con `-DGGML_CUDA=OFF -DGGML_METAL=OFF`, es decir, sin aceleracion por GPU.
-- Opciones de despliegue: no es compatible con vLLM, TGI, Ollama, LM Studio ni `llama-server` para uso conversacional. Requiere el runner `helm-hidden` compilado contra llama.cpp en el commit `abeada335e2e78bd3fe63febafab7e900ce75810`, mas Python con `transformers`, `safetensors`, `numpy` y `huggingface_hub`.
-- Latencia y throughput: no disponibles. La model card solo indica que q8_0 es mas rapido que f16.
+- VRAM estimada: no aplica en la ruta CPU; el GGUF q8_0 ocupa 0,8 GB y el f16 1,5 GB en memoria del sistema.
+- GPU: no se documenta soporte GPU; la compilación de referencia usa `-DGGML_CUDA=OFF -DGGML_METAL=OFF`.
+- Consumer GPU: no se indica compatibilidad; el flujo oficial es CPU.
+- Despliegue: no funciona en vLLM, Ollama, LM Studio ni `llama-server`; requiere el runner `helm-hidden` compilado contra el commit de llama.cpp indicado, más `helm.py` en Python con `transformers`, `safetensors`, `numpy` y `huggingface_hub`.
+- Latencia y throughput: no disponibles; cada pregunta tipada añade un forward pass adicional.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo no es un generador de texto al uso, sino un clasificador y motor de decision con tipos de pregunta y abstención, por lo que su comparacion natural serian clasificadores dedicados del mismo orden de tamano (0,5-1 B), para los que no hay datos de rendimiento en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| saina-helm-0.8b-GGUF | 752 M | No disponible | Apache 2.0 | GGUF + safetensors | Decision tipada con abstención; requiere runner propio |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | Sin datos en la informacion proporcionada |
+No disponible. No se han proporcionado modelos comparables de la misma categoría (clasificadores de decisión con cabecera de probabilidad y abstención) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Las probabilidades no estan calibradas; el propio autor recomienda fijar los umbrales sobre datos propios.
-- Los resultados son sensibles a como se formulan las preguntas y las opciones.
-- El autor recomienda evaluar el modelo en la tarea concreta antes de usarlo para decisiones con consecuencias.
-- No es un modelo de chat: no funciona en `llama-server`, Ollama ni LM Studio; necesita el runner `helm-hidden` y el script Python `helm.py`.
-- El runner depende de una version concreta de la API C de llama.cpp (commit `abeada335e2e78bd3fe63febafab7e900ce75810`); la propia model card advierte que esa API cambia entre versiones.
-- El GGUF contiene solo el trunk: la cabeza de probabilidad se aplica aparte, por lo que el fichero GGUF por si solo no es suficiente.
-- No hay informacion sobre idiomas soportados ni sobre longitud de contexto, lo que impide garantizar el comportamiento en textos largos o en idiomas distintos del usado en el entrenamiento.
-- No se documentan sesgos conocidos, composicion del dataset ni procedencia de los datos de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
-- La licencia Apache 2.0 permite uso comercial, pero al no conocerse la procedencia de los datos de entrenamiento no puede descartarse riesgo de sesgo o de contenido inadecuado en dominios sensibles.
-- No se han publicado benchmarks, por lo que no hay metricas objetivas de precision, recall o calibracion.
+- Las probabilidades no están calibradas; es necesario ajustar los umbrales con datos propios.
+- Los resultados son sensibles a la redacción de las preguntas y de las descripciones de las opciones.
+- Debe evaluarse en la tarea concreta antes de usarlo en decisiones con consecuencias.
+- No es un modelo de chat: no genera texto y no funciona en herramientas estándar de inferencia.
+- El runner depende de un commit concreto de llama.cpp; actualizar la librería puede romper la compilación.
+- Las puntuaciones pueden cambiar entre versiones; conviene fijar una etiqueta (por ejemplo `v1.0`) si se han ajustado umbrales.
+- No se documentan idiomas soportados ni sesgos conocidos.
+- No se documenta la longitud de contexto, lo que limita la planificación de entradas largas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/run-saina/saina-helm-0.8b-GGUF
 - Modelo base: https://huggingface.co/run-saina/saina-helm-0.8b
+- Demo en el navegador: https://huggingface.co/spaces/mendrikarama/saina-helm-decision-demo
 - Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Los resultados de busqueda web obtenidos no contienen informacion relevante sobre el modelo (corresponden a un videojuego, una tienda de material deportivo y una aseguradora), por lo que no se incluyen.

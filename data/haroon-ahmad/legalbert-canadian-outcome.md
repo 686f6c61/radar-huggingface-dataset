@@ -2,97 +2,108 @@
 
 ## Resumen
 
-Legal-BERT for Canadian appeal outcomes es un clasificador binario de texto especializado en resoluciones judiciales canadienses. Desarrollado por haroon-ahmad, se construye mediante fine-tuning de `nlpaueb/legal-bert-base-uncased` y predice, a partir de la sección de hechos de una resolución, la probabilidad de que una apelación o solicitud judicial haya sido estimada (allowed) frente a desestimada (dismissed). El modelo forma parte del trabajo *Validity-Aware Temporal Graph Retrieval of Canadian Precedent* (Ahmad, 2026) y se publica como artefacto de investigación, no como herramienta de asesoramiento legal.
+Legal-BERT Canadian Outcome es un clasificador binario de texto especializado en derecho canadiense, desarrollado por Haroon Ahmad. Su tarea es predecir, a partir de la seccion de hechos de una resolucion judicial, si un recurso de apelacion o una solicitud de revision judicial fue estimado (allowed) o desestimado (dismissed). El modelo es un fine-tune de `nlpaueb/legal-bert-base-uncased`, el Legal-BERT base sin cased publicado por el grupo NLPAUEB de la Universidad de Atenas, y forma parte del trabajo de investigacion *Validity-Aware Temporal Graph Retrieval for Case Law* (Ahmad, 2026).
 
-La arquitectura es un transformer encoder BERT-base con 109.483.778 parámetros totales, licencia CC BY-SA 4.0 y pesos en formato safetensors. El repositorio ocupa 0,4 GB y el modelo solo soporta inglés. Su relevancia radica en que aborda una tarea de predicción de resultados judiciales con una metodología explícita de limpieza de datos (eliminación de frases que revelan el desenlace) y una evaluación separada en un conjunto fuera de distribución (Federal Court of Appeal), lo que permite medir su generalización más allá del corpus de entrenamiento.
+Se trata de un artefacto de investigacion, no de un producto. Con 109,5 millones de parametros y una arquitectura BERT base estandar (12 capas, 768 dimensiones ocultas, 12 cabezas de atencion), el modelo opera sobre ventanas de 510 tokens y agrega la prediccion mediante la media de las probabilidades de hasta 6 ventanas por documento. Su relevancia actual radica en que aborda una tarea de prediccion de resultados legales con un enfoque metodologicamente cuidadoso: el pipeline de extraccion de hechos elimina explicitamente las frases que revelan el desenlace, evitando la fuga de informacion que invalida muchos estudios de este tipo.
 
-El modelo no está pensado para uso directo en producción sin supervisión: el propio autor documenta un sesgo sistemático hacia la clase negativa (infrapredice "allowed") y una dependencia fuerte de señales de tribunal y tipo de caso. Su valor principal es como componente en pipelines de investigación jurídica o como baseline reproducible para experimentos de predicción de resultados.
+El modelo se entreno sobre 34.087 decisiones del corpus A2AJ (Acceso a la Justicia de Canadá) y se evalua en un conjunto de test limpio de 913 casos, con resultados moderados (accuracy 0,726, AUC 0,730) que superan el baseline mayoritario pero quedan lejos de un rendimiento util para produccion sin supervision humana. La licencia CC BY-SA 4.0 y el origen de los datos (corpus A2AJ con licencias upstream por tribunal) condicionan su reutilizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (fine-tune de nlpaueb/legal-bert-base-uncased) |
+| Arquitectura | BERT base (transformer encoder bidireccional), fine-tune de `nlpaueb/legal-bert-base-uncased` |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana; hasta 6 ventanas por documento (510 tokens con paso de 446) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | CC BY-SA 4.0 |
+| Longitud de contexto | 512 tokens por ventana (ventanas de 510 tokens con paso de 446, maximo 6 ventanas por documento) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | en (ingles) |
+| Licencia | cc-by-sa-4.0 |
 | Formato de pesos | safetensors |
+| Tarea | Clasificacion binaria de texto (text-classification) |
+| Etiquetas | allowed / dismissed |
+| Umbral de decision | 0,5 (documentado) |
+| Tamano del repo | 0,4 GB |
+| Dataset de entrenamiento | a2aj/canadian-case-law, haroon-ahmad/canadian-precedent-validity |
+| SHA-256 del dataset | 9750a6a913a308490e0ea78652c76a75b3530bd75f53ec4ab768244dbffc74ea |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT-base (transformer encoder bidireccional) afinado para clasificación binaria de secuencias. La entrada se construye a partir del texto de hechos extraído por `pipeline/facts_extract.py`, que omite encabezados de decisión y resumen, se detiene en la sección de análisis y elimina frases que enuncian el resultado. Los textos largos se dividen en ventanas de 510 tokens con paso de 446 tokens, cada una envuelta como `[CLS] … [SEP]`; se permiten como máximo 6 ventanas por documento y la probabilidad final es la media de las probabilidades de cada ventana. El autor advierte que las ventanas deben construirse manualmente porque el comportamiento del overflow de `tokenizers` cambió a partir de la versión 0.22.
+El modelo emplea la arquitectura BERT base estandar: 12 capas de transformer encoder, 768 dimensiones ocultas, 12 cabezas de atencion y aproximadamente 110 millones de parametros. Se inicializa desde `nlpaueb/legal-bert-base-uncased`, que a su vez se preentreno sobre legislacion y jurisprudencia en ingles (corpus legal europeo e ingles), y se fine-tunea para clasificacion binaria de secuencia con una cabeza de clasificacion sobre el token `[CLS]`.
 
-El entrenamiento utilizó 34.087 decisiones, excluyendo casos vinculados a los objetivos de test y casos que comparten nombres de parte poco frecuentes con ellos. Se aplicaron 2 épocas, tasa de aprendizaje 2e-5, batch size 16 por GPU en 2 × T4 y semilla 42. El SHA-256 del dataset es `9750a6a913a308490e0ea78652c76a75b3530bd75f53ec4ab768244dbffc74ea`. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación; se trata de un fine-tuning supervisado estándar sobre etiquetas derivadas de reglas aplicadas al texto de disposición.
+El entrenamiento se realizo sobre 34.087 decisiones canadienses del corpus A2AJ, con 2 epocas, learning rate 2e-5, batch size de 16 por GPU en 2 GPUs T4 y semilla 42. Se excluyeron los casos vinculados a objetivos de test y aquellos que comparten nombres de parte raros con ellos, para mitigar la fuga de informacion. El pipeline de datos (`pipeline/facts_extract.py`) extrae la seccion de hechos omitiendo encabezados de decision o resumen, deteniendose en el analisis y eliminando frases que enuncian el desenlace. Las entradas largas se dividen en ventanas de 510 tokens con paso de 446 y se envuelven como `[CLS] ... [SEP]`; la probabilidad final es la media de las probabilidades de las ventanas (maximo 6). El autor advierte que las ventanas deben construirse manualmente, ya que el comportamiento del overflow de `tokenizers` cambio tras la version 0.22.
+
+No se documenta el uso de RLHF, DPO ni tecnicas de alineacion, algo esperable en un clasificador BERT. La innovacion metodologica principal no esta en la arquitectura sino en el diseno del pipeline de extraccion de hechos y en la validacion temporal del grafo de precedentes del trabajo que lo enmarca.
 
 ## Capacidades
 
-- Clasificación binaria de resultados judiciales: estima la probabilidad de que una apelación o solicitud haya sido estimada frente a desestimada.
-- Procesamiento de textos largos mediante ventaneo con agregación por media de probabilidades (hasta 6 ventanas de 510 tokens).
-- Extracción de señal a partir de la sección de hechos, sin acceso al fallo ni al análisis jurídico.
-- Especialización en el dominio legal canadiense (cortes de apelación y tribunales del corpus A2AJ).
-- Funcionamiento como componente en pipelines de investigación: el autor documenta un combinador (`combiner_lb_snap.json`) que fusiona este modelo con un juez LLM (SubQ Snap) en log-odds.
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Clasificacion binaria de resultados de apelaciones y revisiones judiciales canadienses (allowed frente a dismissed).
+- Procesamiento de textos legales largos mediante ventanas solapadas de 510 tokens y agregacion por media.
+- Extraccion de senal predictiva a partir de la seccion de hechos, sin acceso al desenlace.
+- Manejo de vocabulario legal canadiense adquirido mediante el preentrenamiento de Legal-BERT y el fine-tune sobre el corpus A2AJ.
+- Capacidad de combinacion con un juez LLM (SubQ Snap) mediante combinacion en log-odds, documentada en `combiner_lb_snap.json`.
+- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Investigación académica en predicción de resultados judiciales: el modelo sirve como baseline reproducible para experimentos sobre el corpus A2AJ, con métricas publicadas en validación, calibración, test y un conjunto fuera de distribución.
-- Análisis exploratorio de corpus de jurisprudencia: permite etiquetar grandes volúmenes de decisiones canadienses con una probabilidad de estimación, útil para priorizar revisiones manuales o construir conjuntos de datos anotados.
-- Componente en sistemas híbridos de apoyo a la decisión: combinado con un juez LLM mediante el combinador documentado, alcanza 0,770 de accuracy y 0,824 de AUC en el conjunto de test de 913 casos, lo que lo hace adecuado como señal secundaria en pipelines que requieran acceso a la API de Snap.
-- Estudio de sesgos en modelos jurídicos: su sesgo documentado hacia la clase negativa (predice ~20% de casos como allowed frente a una tasa real del 34%) lo convierte en un caso de estudio útil para investigar calibración y desbalance en clasificación legal.
-- Evaluación de generalización entre jurisdicciones: el conjunto de la Federal Court of Appeal (1.168 casos, fuera de distribución) permite medir la transferibilidad del modelo a cortes no vistas durante el entrenamiento.
-- Filtrado previo en flujos de revisión documental: en despachos o unidades de investigación, puede usarse para clasificar preliminarmente expedientes y dirigir la atención humana hacia los casos con mayor probabilidad estimada, siempre con validación humana posterior.
+- Investigacion academica en prediccion de resultados legales: el modelo sirve como baseline reproducible para estudiar la predictibilidad de resoluciones judiciales canadienses, con pipeline de datos y SHA-256 documentados.
+- Analisis de jurisprudencia a escala: clasificar grandes volumenes de decisiones del corpus A2AJ para estudiar tendencias de estimacion o desestimacion por tribunal y tipo de caso.
+- Sistemas de alerta temprana para despachos: priorizar expedientes con alta probabilidad de estimacion segun los hechos, para asignar recursos de preparacion.
+- Evaluacion de estrategia procesal: estimar la probabilidad de exito de un recurso a partir de los hechos redactados, como senal auxiliar en la fase de decision de interponer apelacion.
+- Construccion de datasets etiquetados: usar el clasificador para preetiquetar decisiones y reducir el coste de anotacion manual en la construccion de corpus legales.
+- Componente en pipelines de retrieval aumentado: integrarse como clasificador de salida en sistemas de recuperacion de precedentes, tal como se describe en el trabajo que lo enmarca.
+- Analisis de sesgo judicial: estudiar diferencias de tasa de estimacion entre tribunales y tipos de caso, dado que el propio autor senala que la mayor parte de la senal proviene del tribunal y el tipo de caso.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, todos con umbral de decisión 0,5:
+Resultados a umbral de decision 0,5, segun la model card:
 
-| Split | n | Accuracy | Balanced acc. | AUC | Baseline mayoritaria |
+| Split | n | Accuracy | Balanced acc. | AUC | Baseline mayoritario |
 |---|---|---|---|---|---|
-| Validación | 1.794 | 0,761 | 0,668 | 0,789 | 0,690 |
-| Calibración | 2.000 | 0,755 | 0,665 | 0,783 | 0,681 |
+| Validacion | 1.794 | 0,761 | 0,668 | 0,789 | 0,690 |
+| Calibracion | 2.000 | 0,755 | 0,665 | 0,783 | 0,681 |
 | Test (limpio, 913 del paper) | 913 | 0,726 | 0,644 | 0,730 | 0,658 |
-| Federal Court of Appeal (fuera de distribución) | 1.168 | 0,725 | 0,591 | 0,722 | 0,703 |
+| Federal Court of Appeal (fuera de distribucion) | 1.168 | 0,725 | 0,591 | 0,722 | 0,703 |
 
-El combinador con el juez LLM SubQ Snap alcanza 0,770 de accuracy y 0,824 de AUC en los mismos 913 casos de test. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El modelo infravalora la clase allowed: etiqueta como estimado aproximadamente el 20% de los casos de test, frente a una tasa real del 34%. La combinacion con un juez LLM (SubQ Snap) en log-odds alcanza 0,770 de accuracy y 0,824 de AUC sobre los mismos 913 casos, pero requiere acceso a la API de Snap.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un BERT-base de 109 millones de parámetros, la inferencia en fp32 requiere aproximadamente 0,45 GB de pesos; en fp16, unos 0,22 GB. Con overhead de activaciones y batch pequeño, cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes o throughput alto, A100 o H100 aportan margen adicional.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2-4 GB de VRAM, e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (PyTorch) con `AutoModelForSequenceClassification`; el ventaneo debe implementarse manualmente según el repositorio. No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM para inferencia: aproximadamente 0,5 GB en fp16 y alrededor de 0,25 GB en int8; el modelo completo en fp32 ocupa unos 0,44 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; T4, RTX 3060, RTX 4090, A100 y H100 funcionan sin problema.
+- Cabe holgadamente en GPU de consumo: si, en cualquier GPU consumer moderna (GTX 1650 en adelante).
+- Opciones de despliegue: Hugging Face Transformers con `AutoModelForSequenceClassification`, ONNX Runtime, TorchScript, y servidores de inferencia como TGI o vLLM (aunque vLLM esta optimizado para generacion, no para clasificacion). Para CPU, exportacion a ONNX o quantizacion dinamica.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera inferencia en decenas de milisegundos por ventana en GPU y en el orden de cientos de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| haroon-ahmad/legalbert-canadian-outcome | 109,5 M | 512 tokens por ventana (hasta 6 ventanas) | Clasificación binaria de resultados judiciales canadienses | CC BY-SA 4.0 | Hugging Face |
-| nlpaueb/legal-bert-base-uncased | ~110 M | 512 tokens | Modelo base legal de propósito general (enmascarado) | no disponible en la información | Hugging Face |
-| jhu-clsp/LegalBert | no disponible | no disponible | Modelo legal (transformers) | no disponible | Hugging Face |
+| haroon-ahmad/legalbert-canadian-outcome | 109,5 M | 512 tokens por ventana | Clasificacion de resultado de apelaciones canadienses | CC BY-SA 4.0 | Hugging Face |
+| nlpaueb/legal-bert-base-uncased | 109,5 M | 512 tokens | Modelo base legal, sin fine-tune para esta tarea | Apache 2.0 (segun modelo original) | Hugging Face |
+| Legal-BERT (otros fine-tunes de clasificacion legal) | ~110 M | 512 tokens | Clasificacion legal generica | Variable | Hugging Face |
 
-La comparación con alternativas específicas de predicción de resultados judiciales canadienses no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada para establecer una comparacion cuantitativa de rendimiento en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Sesgo hacia la clase negativa: el modelo etiqueta aproximadamente el 20% de los casos de test como allowed, frente a una tasa real del 34%, por lo que infrapredice la clase positiva.
-- Etiquetas derivadas de reglas sobre el texto de disposición: los resultados mixtos o parciales fueron excluidos o forzados a una de las dos clases, lo que introduce ruido en el entrenamiento.
-- Entrenado solo en cortes de apelación y tribunales canadienses del corpus A2AJ; no evaluado en tribunales de primera instancia ni en otras jurisdicciones.
-- La mayor parte de la señal predictiva proviene del tribunal y del tipo de caso; en el paper, añadir precedentes recuperados no mejoró significativamente la predicción.
-- No evaluado sobre texto crudo de resoluciones: el texto sin procesar suele revelar el resultado, por lo que el modelo solo es válido con la extracción de hechos del pipeline.
-- Dependencia de la versión de `tokenizers`: el comportamiento del overflow cambió tras la versión 0.22, y las ventanas deben construirse manualmente.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribución y compartir bajo la misma licencia; el texto de entrenamiento proviene del corpus A2AJ, donde cada decisión tiene la licencia de su tribunal de origen, lo que puede imponer restricciones adicionales.
-- Artefacto de investigación: no constituye asesoramiento legal y no debe usarse para decisiones jurídicas sin supervisión humana.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de calibración deficiente: las probabilidades no deben interpretarse como certezas sin validación en el dominio objetivo.
+- Las etiquetas provienen de reglas aplicadas al texto de la parte dispositiva; los resultados mixtos o parciales se excluyeron o se forzaron a una de las dos clases.
+- El modelo se entreno con tribunales de apelacion y tribunales administrativos canadienses del corpus A2AJ; no se ha evaluado en tribunales de primera instancia ni en otras jurisdicciones.
+- La mayor parte de la senal predictiva proviene del tribunal y del tipo de caso; en el paper, anadir precedentes recuperados no mejoro significativamente la prediccion.
+- El modelo no se ha evaluado con texto crudo de sentencias, que suele revelar el desenlace; usarlo con texto sin el pipeline de extraccion de hechos produce resultados no validos.
+- Infravalora sistematicamente la clase allowed (aproximadamente 20% de predicciones frente a una tasa real del 34%), lo que sesga cualquier uso que dependa de la tasa base.
+- Riesgo de alucinacion no aplica en sentido estricto (es un clasificador), pero si de calibracion incorrecta y falsos positivos o negativos con consecuencias legales.
+- Restricciones de licencia: CC BY-SA 4.0 implica obligacion de compartir bajo la misma licencia las obras derivadas; ademas, el texto de entrenamiento proviene del corpus A2AJ, donde cada decision lleva la licencia upstream de su tribunal, lo que puede imponer condiciones adicionales.
+- Es un artefacto de investigacion: no constituye asesoramiento legal y no debe usarse como unica base para decisiones juridicas.
+- Solo soporta ingles; no procesa textos en frances, a pesar de la relevancia del frances en el sistema legal canadiense.
+- La combinacion con el juez LLM requiere acceso a la API de Snap, lo que limita la reproducibilidad del mejor resultado reportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/haroon-ahmad/legalbert-canadian-outcome
 - Modelo base: https://huggingface.co/nlpaueb/legal-bert-base-uncased
 - Dataset de entrenamiento: https://huggingface.co/datasets/haroon-ahmad/canadian-precedent-validity
-- Código del proyecto: https://github.com/haroonahmaddata/canadian-precedent-validity
-- Paper: Ahmad, 2026, arXiv:XXXX.XXXXX (identificador no disponible en la información proporcionada)
-- Modelo comparable (jhu-clsp/LegalBert): https://huggingface.co/jhu-clsp/LegalBert
+- Dataset A2AJ: https://huggingface.co/datasets/a2aj/canadian-case-law
+- Repositorio de codigo: https://github.com/haroonahmaddata/canadian-precedent-validity
+- Paper: Ahmad, 2026, *Validity-Aware Temporal Graph Retrieval for Case Law*, arXiv:XXXX.XXXXX (identificador no disponible en la informacion proporcionada)

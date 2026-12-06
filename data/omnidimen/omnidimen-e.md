@@ -2,95 +2,96 @@
 
 ## Resumen
 
-OmniDimen-e es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B desarrollado por OmniDimen, especializado en reconocimiento de emociones y generacion de texto emocionalmente consciente. Con 27.356.728.560 parametros (~27,36 mil millones) en precision BF16, el modelo hereda la arquitectura y capacidades del Qwen3.8 base y las orienta hacia tareas de analisis afectivo y generacion con tono emocional controlado. Se distribuye bajo licencia MIT, lo que facilita su uso comercial y su integracion en productos.
+OmniDimen-e es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B desarrollado por OmniDimen, especializado en reconocimiento de emociones y generación de texto emocionalmente consciente. Con 27.356 millones de parámetros (27,3B) y pesos en formato safetensors BF16, se posiciona como una variante de la familia Qwen3.8 orientada a tareas donde la detección del tono afectivo y la producción de respuestas empáticas son el eje central, en lugar del razonamiento genérico.
 
-El modelo mantiene la ventana de contexto nativa de 262.144 tokens del Qwen3.8, ampliable hasta 1.000.000 mediante escalado RoPE (YaRN), y conserva las capacidades de razonamiento, tool calling y generacion de codigo del modelo base. Su relevancia actual radica en la creciente demanda de sistemas conversacionales que detecten y respondan adecuadamente al estado emocional del usuario, un requisito comun en atencion al cliente, salud digital y agentes conversacionales.
+El modelo hereda la arquitectura, el tokenizador y el comportamiento base de Qwen3.8-27B, e incorpora una ventana de contexto por defecto de 262.144 tokens, extensible hasta 1.000.000 mediante escalado RoPE con YaRN. Está publicado con licencia MIT, lo que permite uso comercial sin restricciones adicionales, y soporta únicamente los idiomas chino (zh) e inglés (en) según la model card.
 
-La nomenclatura "e" del sufijo alude simultaneamente a *emotion* y al numero de Euler, segun explica el autor en la model card. El modelo se ofrece en safetensors (BF16) y en cuantizaciones GGUF (F16, Q8_0, Q6_K, Q4_K_M), lo que permite desplegarlo tanto en entornos de servidor como en hardware de consumo.
+Es relevante ahora porque cubre un nicho poco atendido en modelos abiertos de gran tamaño: la generación afectivamente condicionada con contexto largo. Además, la disponibilidad de pesos en GGUF (F16, Q8_0, Q6_K, Q4_K_M) y el soporte de motores de servicio como vLLM, SGLang y KTransformers lo hacen desplegable tanto en entornos de producción como en hardware de consumo, siempre que se acepten los requisitos de memoria de un modelo de 27B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8); detalles especificos no disponibles |
-| Parametros totales | 27.356.728.560 (~27,36 B) |
+| Arquitectura | Transformer (familia Qwen3.8; detalles de capas y atención no disponibles) |
+| Parametros totales | 27.356.728.560 (27,3B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1.000.000 con RoPE scaling (YaRN) |
-| Tipos de cuantizacion | BF16 (safetensors); GGUF: F16, Q8_0, Q6_K, Q4_K_M |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Longitud de contexto | 262.144 tokens por defecto; hasta 1.000.000 con escalado RoPE (YaRN) |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF F16, Q8_0, Q6_K, Q4_K_M |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16) y GGUF |
+| Formato de pesos | safetensors (BF16), GGUF |
 
 ## Arquitectura y entrenamiento
 
-OmniDimen-e es un fine-tune del modelo Qwen/Qwen3.8-27B, por lo que hereda la arquitectura transformer del modelo base. La model card no detalla la composicion interna (numero de capas, dimensiones de atencion, uso de atencion lineal o hibrida) ni el volumen o composicion del dataset de ajuste fino. Tampoco se especifica si el entrenamiento incluyo RLHF, DPO u otras tecnicas de alineacion adicionales sobre el modelo base.
+OmniDimen-e es un fine-tune del modelo base Qwen/Qwen3.8-27B, por lo que comparte su arquitectura transformer (no se especifican en la información disponible el número de capas, la configuración de atención ni si emplea componentes híbridos). El modelo base pertenece a la familia Qwen3.8, que según la model card incorpora capacidades de razonamiento extendido y un modo de pensamiento (etiquetas think) que se activa mediante parsers específicos en los motores de inferencia (`--reasoning-parser qwen3`).
 
-La especializacion declarada es el reconocimiento de emociones y la generacion de texto emocionalmente consciente. El modelo soporta decodificacion especulativa mediante Multi-Token Prediction (MTP) con el algoritmo NEXTN en SGLang y `qwen3_next_mtp` en vLLM, lo que acelera la inferencia. Asimismo, la model card menciona un encoder de vision en las instrucciones de despliegue (flag `--language-model-only` para omitirlo), aunque no se detalla si el fine-tune conserva capacidades multimodales o si esa referencia es un residuo de la configuracion del modelo base.
+No se han publicado en la información disponible detalles sobre el volumen de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se emplearon técnicas de RLHF o DPO. La model card indica únicamente la especialización en reconocimiento de emociones y generación emocionalmente consciente. Sí se documenta el soporte de Multi-Token Prediction (MTP) mediante decodificación especulativa (algoritmo NEXTN en SGLang y `qwen3_next_mtp` en vLLM), lo que sugiere que el modelo base incorpora cabezas de predicción especulativa reutilizables en el fine-tune.
 
 ## Capacidades
 
-- Generacion de texto conversacional con control de tono emocional.
-- Reconocimiento de emociones en texto de entrada.
-- Razonamiento multi-paso y modo "thinking" (parser `qwen3` en SGLang y vLLM).
-- Tool calling / function calling (parser `qwen3_coder`).
-- Generacion de codigo (heredada del modelo base Qwen3.8).
-- Capacidades multilingues limitadas a chino e ingles.
-- Soporte de contexto largo (hasta 262K tokens nativos, 1M con YaRN).
-- Decodificacion especulativa via Multi-Token Prediction (MTP).
-- Posible soporte de vision segun la configuracion de despliegue (no confirmado para el fine-tune).
+- Generación de texto conversacional con condicionamiento emocional: el modelo está especializado en reconocer y reflejar el tono afectivo del input.
+- Reconocimiento de emociones en texto (clasificación implícita del estado afectivo del interlocutor).
+- Razonamiento extendido mediante modo de pensamiento (etiquetas think), activable con los parsers `qwen3` en vLLM y SGLang.
+- Soporte de tool calling / function calling, con parser dedicado `qwen3_coder` en ambos motores.
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base.
+- Procesamiento de contexto largo: hasta 262K tokens nativos y 1M con YaRN, útil para conversaciones o documentos extensos.
+- Multilingüismo limitado a chino e inglés.
+- Decodificación especulativa (MTP) para acelerar la inferencia en producción.
+- No se documentan capacidades de visión, audio ni otras modalidades en la información disponible (aunque la referencia a `--language-model-only` en vLLM sugiere que el modelo base podría incluir un codificador visual; no confirmado para este fine-tune).
 
 ## Casos de uso
 
-- Atencion al cliente con deteccion emocional: el modelo puede identificar frustracion o satisfaccion en los mensajes del usuario y adaptar la respuesta, aprovechando la ventana de 262K tokens para mantener historial completo de conversaciones multi-turno.
-- Moderacion de comunidades y redes sociales: analisis de tono emocional en hilos largos para priorizar revision humana de contenido potencialmente toxico o en crisis.
-- Salud digital y triaje emocional: clasificacion de estados afectivos en textos de pacientes para derivar a profesionales, con la cautela de que no sustituye diagnostico clinico.
-- Generacion de contenido con tono controlado: redaccion de respuestas de marca, emails o mensajes con registro emocional especifico (empatico, neutro, entusiasta).
-- Agentes conversacionales con tool calling: integracion en pipelines donde el agente detecta el estado del usuario y ejecuta acciones (escalado a humano, envio de formularios) mediante function calling.
-- Investigacion en NLP afectivo: evaluacion y experimentacion con modelos de reconocimiento emocional en chino e ingles, gracias a la licencia MIT y a los pesos abiertos.
-- Analisis de resenas y encuestas: extraccion de sentimiento y emociones en grandes volumenes de texto con contexto largo para informes agregados.
+- Atención al cliente con sensibilidad emocional: el modelo puede detectar frustración o satisfacción en los mensajes del usuario y adaptar el tono de la respuesta, aprovechando la ventana de 262K tokens para mantener el hilo de conversaciones multi-turno largas.
+- Moderación de comunidades y análisis de sentimiento a gran escala: clasificación del tono afectivo en foros o reseñas en chino e inglés, con contexto suficiente para analizar hilos completos sin truncamiento.
+- Asistentes de salud mental de bajo riesgo (triaje y derivación): generación de respuestas empáticas y detección de señales emocionales para escalar a un profesional humano, con la advertencia de que no sustituye a un especialista.
+- Generación de contenido editorial con tono controlado: redacción de textos publicitarios, comunicados o narrativa donde se especifica la emoción objetivo (alegría, urgencia, calidez) como condición del prompt.
+- Investigación en NLP afectivo: fine-tune de referencia para experimentos de reconocimiento de emociones y generación condicionada, con licencia MIT que facilita la reproducibilidad y la comparación.
+- Sistemas de agentes conversacionales con tool calling: integración en pipelines donde el agente debe consultar APIs (CRM, ticketing) y responder con un tono adecuado al estado emocional del cliente, usando el parser `qwen3_coder`.
+- Análisis de transcripciones de soporte o entrevistas: procesamiento de documentos largos (hasta 1M tokens con YaRN) para extraer patrones emocionales y resumir la evolución afectiva de una conversación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 54,7 GB solo para pesos, mas KV cache; se recomienda un minimo de 64-80 GB para contexto corto.
-- VRAM con GGUF Q4_K_M: aproximadamente 16-18 GB, viable en GPUs de consumo de gama alta.
-- GPUs recomendadas: A100 80GB, H100 80GB para BF16 con contexto largo; RTX 4090 (24 GB) para cuantizaciones Q4_K_M o Q6_K con contexto reducido.
-- Cabe en GPU de consumo: si, con cuantizacion GGUF Q4_K_M o inferior en RTX 4090, RTX 3090 o similares con 24 GB.
-- Opciones de despliegue: SGLang, vLLM, KTransformers (servidor); LM Studio, Ollama, PocketPal (GGUF en local).
-- Para contextos de 262K tokens se recomienda mantener al menos 128K para preservar capacidades de razonamiento, segun la model card.
-- Latencia y throughput: no disponibles; la model card indica que varian significativamente entre frameworks y recomienda SGLang, KTransformers o vLLM para produccion.
+- VRAM estimada para inferencia en BF16: aproximadamente 55 GB solo para pesos, más KV cache; se recomienda un mínimo de 80 GB (A100 80GB, H100 80GB) para contexto moderado.
+- En GGUF Q8_0: aproximadamente 29 GB de pesos; cabe en una RTX 4090 (24 GB) solo con cuantizaciones más agresivas o con offloading parcial.
+- En GGUF Q4_K_M: aproximadamente 16-17 GB de pesos; viable en una RTX 4090 (24 GB) o RTX 3090 con contexto reducido.
+- Contexto largo: la KV cache para 262K tokens es muy exigente; para mantener 128K tokens se recomienda hardware con 80 GB o más, o bien tensor parallelism multi-GPU.
+- Motores de despliegue recomendados: vLLM (rama main), SGLang (rama main) y KTransformers para computación heterogénea CPU-GPU. También es compatible con LM Studio, Ollama y PocketPal mediante los GGUF.
+- Aceleración: decodificación especulativa MTP disponible en vLLM (`qwen3_next_mtp`) y SGLang (`NEXTN`), que reduce la latencia en generación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniDimen-e | ~27,36 B | 262K (1M con YaRN) | MIT | zh, en | Fine-tune emocional de Qwen3.8-27B |
-| Qwen/Qwen3.8-27B (base) | ~27 B | 262K (1M con YaRN) | no disponible en la informacion | zh, en | Modelo base sin especializacion emocional |
-| Alternativas de analisis emocional | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| OmniDimen-e | 27,3B | 262K (1M con YaRN) | MIT | zh, en | safetensors + GGUF |
+| Qwen/Qwen3.8-27B (base) | 27,3B | 262K (1M con YaRN) | no disponible en la información | zh, en (heredado) | safetensors |
+| Alternativas de 27B especializadas en emoción | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de resultados de benchmarks que permitan comparar el rendimiento de OmniDimen-e con alternativas de la misma categoria.
+La comparación directa con otros fine-tunes de emoción de tamaño similar no está disponible en la información proporcionada. Frente a su modelo base, OmniDimen-e añade la especialización afectiva manteniendo arquitectura, contexto y licencia permisiva (MIT), lo que lo diferencia en el eje de la tarea más que en el de las capacidades generales.
 
 ## Limitaciones y advertencias
 
-- El reconocimiento emocional en texto es inherentemente subjetivo y propenso a errores; no debe usarse como unico criterio en decisiones clinicas o de alto impacto.
-- Riesgo de alucinacion heredado del modelo base, especialmente en tareas de razonamiento largo o con contexto muy extenso.
-- Soporte limitado a chino e ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- La model card no detalla sesgos especificos del fine-tune; se recomienda evaluar sesgos de genero, cultura y edad antes de desplegar.
-- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base Qwen3.8-27B por si imponen restricciones adicionales.
-- El uso de contexto de 1M tokens con YaRN puede degradar la calidad y aumentar el consumo de memoria; la model card recomienda no bajar de 128K para preservar el razonamiento.
-- La referencia a un encoder de vision en las instrucciones de despliegue no confirma que el fine-tune conserve capacidades multimodales; debe validarse antes de asumirlo.
-- No hay benchmarks publicados que permitan estimar su calidad frente al modelo base u otras alternativas.
+- Sesgos conocidos: no documentados en la información disponible; al heredar el modelo base, es probable que arrastre sesgos de sus datos de preentrenamiento, pero no se confirma.
+- Riesgo de alucinación: inherente a los modelos generativos de esta escala; la especialización en emoción no elimina el riesgo en tareas factuales.
+- Cobertura idiomática limitada a chino e inglés; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
+- La ventana de 1M tokens requiere escalado YaRN y no está activa por defecto; además, la model card advierte de que reducir el contexto por debajo de 128K puede degradar las capacidades de razonamiento.
+- Licencia MIT: permite uso comercial sin restricciones adicionales, pero conviene verificar las obligaciones heredadas del modelo base Qwen3.8-27B, cuya licencia no se detalla en la información disponible.
+- No se documentan evaluaciones de seguridad, filtros de contenido ni mitigaciones para aplicaciones sensibles (salud mental, moderación), por lo que su uso en estos dominios requiere salvaguardas externas.
+- El modelo está pensado para reconocimiento y generación emocional; no debe asumirse un rendimiento equivalente al del base en tareas de código o matemáticas sin evaluación previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OmniDimen/OmniDimen-e
-- GGUF: https://huggingface.co/OmniDimen/OmniDimen-e-GGUF
+- Pesos GGUF: https://huggingface.co/OmniDimen/OmniDimen-e-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - SGLang: https://github.com/sgl-project/sglang
+- Documentación de SGLang: https://docs.sglang.ai/get_started/install.html
 - vLLM: https://github.com/vllm-project/vllm
+- Documentación de vLLM: https://docs.vllm.ai/en/stable/
 - KTransformers: https://github.com/kvcache-ai/ktransformers
 - LM Studio: https://lmstudio.ai/
 - Ollama: https://ollama.com/

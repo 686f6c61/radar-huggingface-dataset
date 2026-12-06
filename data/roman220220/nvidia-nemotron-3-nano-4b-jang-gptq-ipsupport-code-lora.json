@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": 3973556832,
   "parameters_human": "3.97B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kosovo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Kosovo",
-      "snippet": "Kosovo, [a] officially the Republic of Kosovo, [b] is a landlocked country in Southeast Europe with partial diplomatic recognition. It is …"
-    },
-    {
-      "title": "Kosovo | History, Map, Flag, Population, Languages, & Capital",
-      "url": "https://www.britannica.com/place/Kosovo",
-      "snippet": "Sep 2, 2026 · In the early 20th century Kosovo was incorporated into Serbia (later part of Yugoslavia). By the second half of the …"
-    },
-    {
-      "title": "History of Kosovo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/History_of_Kosovo",
-      "snippet": "On 17 February 2008, representatives of the people of Kosovo [1] unilaterally declared Kosovo's independence and subsequently …"
-    },
-    {
-      "title": "Kosovo - Simple English Wikipedia, the free encyclopedia",
-      "url": "https://simple.wikipedia.org/wiki/Kosovo",
-      "snippet": "Until 2008, Kosovo was a part of Serbia. On 17 February 2008, Kosovo declared independence and said it was now a separate …"
-    },
-    {
-      "title": "Kosovo - Wikipedia, la enciclopedia libre",
-      "url": "https://es.wikipedia.org/wiki/Kosovo",
-      "snippet": "Kosovo. Contending Voices on Balkan Interventions, William Joseph Buckley, ed., William B. Eerdmans, Grand Rapids, Míchigan & …"
-    }
-  ]
+  "sources": []
 }

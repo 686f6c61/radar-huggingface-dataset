@@ -2,11 +2,11 @@
 
 ## Resumen
 
-RNABERT-StruSem-RMI es un checkpoint adaptado de RNABERT, un codificador de secuencias de ARN basado en arquitectura BERT, publicado por el autor zxliu54 como componente del marco StruSem-RMI, un sistema multimodal con conocimiento estructural para la predicción de interacciones entre ARN y moléculas pequeñas. El repositorio no contiene el modelo completo de predicción de interacciones, sino únicamente el codificador de secuencias de ARN empaquetado en formato compatible con Transformers (`BertModel`), con el objetivo de facilitar la reproducción de las características de secuencia descritas en el método suplementario S9 del manuscrito asociado.
+RNABERT-StruSem-RMI es un checkpoint adaptado de RNABERT, un codificador de secuencias de ARN basado en la arquitectura BERT, publicado por el usuario zxliu54 como componente del marco StruSem-RMI, un sistema multimodal con conocimiento integrado para la predicción de interacciones entre ARN y moléculas pequeñas. El repositorio no contiene el modelo completo de predicción de interacciones, sino únicamente el codificador de secuencias de ARN empaquetado en formato compatible con Transformers (`BertModel`), pensado para reproducir las características descritas en el método suplementario S6 del manuscrito asociado.
 
-El modelo es extremadamente compacto: 480.840 parámetros totales, 6 capas transformer, tamaño oculto de 120 y 12 cabezas de atención, con un vocabulario de solo 26 tokens y una capacidad posicional máxima de 440 tokens. Se distribuye en float32 con pesos en safetensors y pytorch_model.bin, y está pensado para extracción de características (pipeline `feature-extraction`), no para generación de texto.
+El modelo es extremadamente compacto: 480.840 parámetros totales, 6 capas transformer, tamaño oculto de 120, 12 cabezas de atención y un vocabulario de solo 26 tokens. Su capacidad posicional máxima es de 440 tokens, aunque en el flujo de StruSem-RMI se emplea con una longitud máxima de entrada de 267 tokens (incluyendo tokens de frontera). La representación de características se obtiene del `pooler_output`, con dimensión de embedding de 120.
 
-Su relevancia es acotada y especializada: sirve como bloque de codificación de ARN dentro de un pipeline bioinformático concreto (StruSem-RMI), no como modelo de propósito general. La licencia AGPL-3.0 impone obligaciones de copyleft que condicionan su uso en productos propietarios.
+Es relevante ahora porque ejemplifica el uso de codificadores ligeros especializados en biología computacional, donde el coste computacional y la reproducibilidad son prioritarios frente al tamaño del modelo. RNABERT fue desarrollado originalmente por Manato Akiyama y Yasubumi Sakakibara, y este checkpoint concreto se distribuye bajo licencia AGPL-3.0 para facilitar la reproducción de experimentos de interacción ARN-molécula pequeña.
 
 ## Especificaciones tecnicas
 
@@ -15,39 +15,37 @@ Su relevancia es acotada y especializada: sirve como bloque de codificación de 
 | Arquitectura | BERT (`BertModel`), transformer encoder |
 | Parametros totales | 480.840 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 440 tokens de capacidad posicional; 267 tokens de entrada máxima en el pipeline StruSem-RMI |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (modelo de secuencias biologicas de ARN, no de lenguaje natural) |
+| Longitud de contexto | 440 tokens de capacidad posicional; 267 tokens de entrada máxima en StruSem-RMI |
+| Tipos de cuantizacion | no disponible (pesos en float32) |
+| Idiomas soportados | no disponible (modelo de secuencias de ARN, no de lenguaje natural) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (`model.safetensors`) y PyTorch (`pytorch_model.bin`) |
-
-Otros datos de configuracion: 6 capas transformer, tamaño oculto 120, 12 cabezas de atención, tamaño intermedio 40, vocabulario de 26 tokens, representación de características `pooler_output` con dimensión de embedding 120.
+| Formato de pesos | safetensors (`model.safetensors`), tambien `pytorch_model.bin` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer encoder tipo BERT con 6 capas, tamaño oculto de 120 y 12 cabezas de atención, lo que da una dimensión por cabeza de 10. El tamaño intermedio de la capa feed-forward es de 40, inusualmente pequeño en relación con el tamaño oculto, y el vocabulario es de 26 tokens, coherente con un tokenizador a nivel de carácter sobre el alfabeto de ARN (A, C, G, U y caracteres especiales). La capacidad posicional máxima es de 440 tokens.
+El modelo sigue la arquitectura BERT estándar con 6 capas transformer, tamaño oculto de 120, 12 cabezas de atención e intermediate size de 40. El vocabulario es de 26 tokens, correspondiente al alfabeto de nucleótidos de ARN y tokens especiales. La representación de salida usada por StruSem-RMI es el `pooler_output` de 120 dimensiones. Los pesos se distribuyen en float32.
 
-El checkpoint deriva de RNABERT, desarrollado originalmente por Manato Akiyama y Yasubumi Sakakibara, y ha sido adaptado para StruSem-RMI. La model card no documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino con RLHF/DPO; estos datos figuran como no disponibles. La innovación técnica destacable no está en el modelo en sí, sino en su integración: StruSem-RMI opera el codificador en modo evaluación sin cálculo de gradientes, cachea las características resultantes antes del entrenamiento del modelo downstream y no actualiza los parámetros del encoder durante ese entrenamiento. El tokenizador utilizado es `SimpleRnaTokenizer`, definido en el código del proyecto, con codificación a nivel de carácter, conversión a mayúsculas y unos IDs efectivos de padding, frontera inicial, frontera final y carácter desconocido de 0, 2, 3 y 1 respectivamente, que difieren de algunos IDs declarados en el vocabulario o en la configuración del modelo.
+El checkpoint deriva de RNABERT, desarrollado originalmente por Akiyama y Sakakibara, cuyo entrenamiento se basa en modelado de lenguaje enmascarado sobre secuencias de ARN. La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, por lo que estos datos se consideran no disponibles. La adaptación concreta en este repositorio consiste en el empaquetado del checkpoint en formato Transformers y su integración con el tokenizador `SimpleRnaTokenizer` de StruSem-RMI, que realiza codificación a nivel de carácter, conversión a mayúsculas y una tabla de tokens especiales propia (padding=0, desconocido=1, frontera inicial=2, frontera final=3). El codificador se usa en modo evaluación, sin cálculo de gradientes, y las características se cachean antes del entrenamiento del modelo downstream, de modo que los parámetros del codificador no se actualizan.
 
 ## Capacidades
 
-- Extracción de características de secuencias de ARN: produce un vector de embedding de dimensión 120 por secuencia a partir de `pooler_output`.
-- Codificación a nivel de carácter de secuencias de ARN con el tokenizador `SimpleRnaTokenizer` del proyecto StruSem-RMI.
-- Procesamiento de entradas de hasta 267 tokens (incluyendo tokens de frontera) con padding a longitud máxima y truncado activado.
-- Integración como encoder congelado en pipelines de aprendizaje automático: las características se cachean y el encoder no se entrena.
-- Compatibilidad con la API de Transformers mediante `AutoModel` y carga con `use_safetensors=True`.
-- No soporta generación de texto, tool calling, function calling, razonamiento multi-paso, agentes, visión ni audio.
-- No es un modelo multilingüe de lenguaje natural; su dominio es exclusivamente secuencias biológicas de ARN.
+- Extracción de características de secuencias de ARN: genera embeddings de 120 dimensiones a partir de secuencias de nucleótidos mediante el `pooler_output`.
+- Codificación a nivel de carácter con vocabulario reducido (26 tokens) adaptado al alfabeto de ARN.
+- Procesamiento de secuencias de hasta 267 tokens de entrada en el flujo de StruSem-RMI, con padding a longitud máxima y truncación activada.
+- Integración con Transformers mediante `AutoModel` y pesos en safetensors.
+- Uso como componente de un pipeline de predicción de interacciones ARN-molécula pequeña (StruSem-RMI), no como modelo autónomo de predicción.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües de lenguaje natural.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Reproducción de resultados científicos: permite regenerar exactamente las características de secuencia de ARN descritas en el método suplementario S9 del manuscrito asociado a StruSem-RMI, verificando la integridad mediante los checksums SHA-256 publicados.
-- Predicción de interacciones ARN-molécula pequeña: se usa como bloque de codificación de ARN dentro del marco StruSem-RMI, alimentando el resto del pipeline multimodal con embeddings de 120 dimensiones.
-- Extracción por lotes de embeddings de ARN: al ser un modelo de 480.840 parámetros en float32, puede procesar grandes volúmenes de secuencias en CPU sin requisitos de GPU significativos, con las características cacheadas en disco.
-- Integración en pipelines bioinformáticos existentes: se descarga con `huggingface_hub` y se coloca en `pretrained_models/rnabert/` dentro del árbol del proyecto StruSem-RMI, encajando en el flujo de `create_data.py`.
-- Auditoría y validación de artefactos de investigación: los checksums SHA-256 de `model.safetensors`, `config.json` y `vocab.txt` permiten verificar que el checkpoint local coincide con el documentado en el manuscrito.
-- Docencia y experimentación con codificadores pequeños: sirve como ejemplo de encoder transformer mínimo (6 capas, 120 dimensiones) aplicado a datos biológicos, útil para estudiar extracción de características con modelos congelados.
-- Reutilización como inicialización en tareas de ARN: al estar en formato `BertModel` compatible con Transformers, puede cargarse como punto de partida para ajuste fino en tareas relacionadas con secuencias de ARN, siempre respetando la licencia AGPL-3.0.
+- Reproducción de experimentos de StruSem-RMI: el checkpoint permite regenerar exactamente las características de secuencias de ARN descritas en el método suplementario S6, con checksums SHA-256 verificables para `model.safetensors`, `config.json` y `vocab.txt`.
+- Extracción por lotes de embeddings de ARN: se puede ejecutar en modo evaluación sin gradientes para cachear representaciones de 120 dimensiones de grandes conjuntos de secuencias, gracias a su tamaño reducido (480.840 parámetros).
+- Predicción de interacciones ARN-molécula pequeña: integrado en el marco StruSem-RMI junto con el resto de componentes multimodales, sirve como codificador de la rama de secuencia.
+- Investigación en biología computacional: útil como baseline ligero para comparar codificadores de ARN en tareas de clasificación o regresión sobre secuencias.
+- Integración en pipelines de Python con Transformers: el ejemplo de la model card muestra cómo cargar el modelo con `AutoModel.from_pretrained` y obtener un tensor de forma `(1, 120)` a partir de una secuencia como "ACGUN".
+- Despliegue en entornos con recursos limitados: al ocupar menos de 2 MB en float32, puede ejecutarse en CPU sin GPU dedicada, lo que facilita la reproducibilidad en portátiles y contenedores.
+- Validación de integridad de checkpoints: los checksums publicados permiten verificar que los pesos descargados coinciden con los usados en el manuscrito.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB. Con 480.840 parámetros en float32, los pesos ocupan aproximadamente 1,9 MB; el consumo dominante es el de activaciones y el overhead del runtime.
-- GPU recomendadas: cualquier GPU moderna es sobredimensionada para este modelo; una NVIDIA T4, RTX 3060 o incluso una GPU integrada es suficiente. Se puede ejecutar en CPU sin problema.
-- Cabe en cualquier GPU de consumo, incluidas las de gama baja y las integradas.
-- Opciones de despliegue: Transformers con `AutoModel` (método documentado por el autor), carga con `use_safetensors=True` y `local_files_only=True`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y estos motores no están orientados a extracción de características de este tipo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera que el cuello de botella sea el tokenizador y la E/S de disco más que el cómputo, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: inferior a 10 MB en float32 (480.840 parámetros × 4 bytes ≈ 1,9 MB de pesos, más activaciones y overhead del runtime).
+- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo cabe holgadamente en tarjetas consumer como RTX 3060, RTX 4090 o incluso en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de memoria; también funciona en CPU.
+- Opciones de despliegue: Transformers (`AutoModel`), con soporte de safetensors; el tokenizador requiere `SimpleRnaTokenizer` del repositorio StruSem-RMI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia muy baja, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RNABERT-StruSem-RMI | 480.840 | 440 posiciones (267 en pipeline) | Extracción de características de ARN | AGPL-3.0 | Hugging Face (zxliu54) |
-| RNABERT original (Akiyama y Sakakibara) | no disponible en la informacion | no disponible | Codificación de ARN | no disponible | GitHub (mana438/RNABERT) |
-| RNABERT (implementación MultiMolecule) | no disponible en la informacion | no disponible | Codificación de ARN | no disponible | Hugging Face (multimolecule/rnabert) |
-| RNABERT (repositorio yangheng) | no disponible en la informacion | no disponible | Codificación de ARN | no disponible | Hugging Face (yangheng/rnabert) |
+| RNABERT-StruSem-RMI | 480.840 | 440 posicional / 267 en StruSem-RMI | Extracción de características de ARN | AGPL-3.0 | Hugging Face (zxliu54) |
+| RNABERT original (mana438) | no disponible | no disponible | Codificador de ARN | no disponible | GitHub |
+| RNABERT (multimolecule) | no disponible | no disponible | Codificador de ARN | no disponible | Hugging Face |
+| RNABERT (yangheng) | no disponible | no disponible | Codificador de ARN | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. Las tres alternativas citadas son implementaciones o distribuciones del mismo modelo base RNABERT, no modelos independientes.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es únicamente el codificador de secuencias de ARN; no es el modelo completo de predicción de interacciones StruSem-RMI y no puede usarse por sí solo para predecir interacciones ARN-molécula pequeña.
-- El tokenizador debe ser el `SimpleRnaTokenizer` del proyecto StruSem-RMI; sustituirlo por otro tokenizador altera los IDs de tokens y rompe la reproducibilidad de las características.
-- Los IDs efectivos de tokens especiales (0, 2, 3, 1) difieren de algunos IDs declarados en el vocabulario o en la configuración del modelo; hay que preservar el comportamiento original del tokenizador.
-- La revisión del checkpoint upstream no quedó registrada en el inventario local; la trazabilidad se apoya en los checksums SHA-256 publicados, no en un commit de referencia del modelo original.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre obras derivadas y sobre el software que se distribuya o se ofrezca como servicio de red; revisar implicaciones antes de cualquier uso comercial o en productos propietarios.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de robustez; al tratarse de un encoder de características, no genera texto y el riesgo de alucinación no aplica en el sentido habitual, pero sí el riesgo de embeddings poco fiables fuera de la distribución de entrenamiento.
-- No se documentan los datos de entrenamiento, el número de tokens ni la composición del corpus, lo que limita la evaluación de su generalización a familias de ARN no representadas.
-- El límite de 267 tokens en el pipeline StruSem-RMI implica truncado de secuencias más largas, con posible pérdida de información estructural.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria documentada.
+- El repositorio contiene únicamente el codificador de secuencias de ARN, no el modelo completo de predicción de interacciones StruSem-RMI; no debe usarse como predictor autónomo.
+- La revisión del checkpoint upstream de RNABERT no quedó registrada en el inventario local, por lo que la trazabilidad respecto al modelo original es parcial (solo se garantiza mediante checksums de los archivos locales).
+- Los IDs de tokens especiales efectivos del proyecto (padding=0, desconocido=1, frontera inicial=2, frontera final=3) difieren de algunos IDs declarados en el vocabulario o en la configuración del modelo; es imprescindible preservar el comportamiento del tokenizador original para reproducir las características.
+- El modelo está diseñado para secuencias de ARN, no para lenguaje natural; no tiene capacidades multilingües ni de generación de texto.
+- No se documentan sesgos conocidos, riesgos de alucinación ni limitaciones idiomáticas en la información disponible.
+- La licencia AGPL-3.0 impone obligaciones de copyleft para uso en red y distribución; debe revisarse antes de un uso comercial.
+- Los pesos están en float32 y no se documentan cuantizaciones oficiales; cualquier cuantización sería responsabilidad del usuario.
+- El modelo se usa en modo evaluación sin gradientes y con características cacheadas; modificar ese flujo puede alterar la reproducibilidad de los resultados del manuscrito.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/zxliu54/RNABERT-StruSem-RMI)
-- [Archivos y versiones](https://huggingface.co/zxliu54/RNABERT-StruSem-RMI/tree/main)
-- [Código fuente de StruSem-RMI](https://github.com/54Xander/StruSem-RMI)
-- [Base de datos RSID](http://rsid.hzau.edu.cn)
-- [Implementación original de RNABERT](https://github.com/mana438/RNABERT)
-- [Implementación de RNABERT en MultiMolecule](https://huggingface.co/multimolecule/rnabert)
-- [Repositorio RNABERT de yangheng](https://huggingface.co/yangheng/rnabert)
-- [Publicación original de RNABERT](https://doi.org/10.1093/nargab/lqac012)
+- Repositorio Hugging Face: https://huggingface.co/zxliu54/RNABERT-StruSem-RMI
+- Archivos y versiones: https://huggingface.co/zxliu54/RNABERT-StruSem-RMI/tree/main
+- Código fuente de StruSem-RMI: https://github.com/54Xander/StruSem-RMI
+- Tokenizador en StruSem-RMI: https://github.com/54Xander/StruSem-RMI/blob/main/create_data.py
+- Base de datos RSID: http://rsid.hzau.edu.cn
+- Implementación original de RNABERT: https://github.com/mana438/RNABERT
+- Implementación de RNABERT en MultiMolecule: https://huggingface.co/multimolecule/rnabert
+- Repositorio RNABERT enlazado previamente: https://huggingface.co/yangheng/rnabert
+- Publicación original de RNABERT: https://doi.org/10.1093/nargab/lqac012

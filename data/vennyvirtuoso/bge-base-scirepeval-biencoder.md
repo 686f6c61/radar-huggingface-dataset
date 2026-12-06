@@ -2,102 +2,108 @@
 
 ## Resumen
 
-bge-base-scirepeval-biencoder es un modelo de embeddings de frases (bi-encoder denso) desarrollado por el usuario vennyvirtuoso, obtenido mediante fine-tuning del checkpoint BAAI/bge-base-en-v1.5 sobre el conjunto de datos allenai/scirepeval. Su propósito es la recuperación densa de documentos científicos: convierte consultas y pasajes en vectores normalizados de 768 dimensiones que pueden compararse por similitud coseno para tareas de búsqueda semántica, reranking en pipelines RAG y descubrimiento de literatura técnica.
+bge-base-scirepeval-biencoder es un modelo de embeddings de frases (bi-encoder denso) desarrollado por el usuario vennyvirtuoso, obtenido mediante fine-tuning de BAAI/bge-base-en-v1.5 sobre el conjunto de datos allenai/scirepeval. Su proposito es la recuperacion densa de literatura cientifica: convierte consultas y pasajes tecnicos en vectores de 768 dimensiones para busqueda semantica, recomendacion de citas y construccion de pipelines RAG en dominios de investigacion.
 
-El modelo parte de la arquitectura BERT-base (109.482.240 parámetros, encoder de 12 capas) y se especializa mediante Multiple Negatives Ranking Loss (MNRL) sobre grafos de citas científicas. Según la model card, el fine-tuning mejora la precisión en triplas de un 93,05 % a un 94,30 % en el split de test, y eleva el Recall@1 de un 64,60 % a un 69,35 %, lo que lo hace útil como segunda etapa de ranking en sistemas de recuperación de documentación científica.
+El modelo parte de una arquitectura BERT-base con 109.482.240 parametros y se entrena con Multiple Negatives Ranking Loss (MNRL) sobre grafos de citas cientificas. El autor reporta una mejora sustancial frente al checkpoint base sin adaptar en el split de test held-out, con un triplet accuracy de 0,9430 y un MRR de 0,7846, manteniendo un rendimiento de 155,7 muestras por segundo en la evaluacion reportada.
 
-Su relevancia actual radica en que ofrece una alternativa ligera (0,4 GB en el repositorio), con licencia Apache 2.0 y compatible con sentence-transformers, para pipelines de recuperación especializados en dominio científico sin recurrir a APIs de modelos frontera. No obstante, el modelo es de reciente publicación, sin descargas ni likes, y su evaluación se limita a los datos reportados por el autor.
+Es relevante para desarrolladores que necesitan un encoder ligero, con licencia Apache 2.0 y compatible con sentence-transformers y Text Embeddings Inference, para indexar y recuperar documentos cientificos en bases de datos vectoriales como FAISS, Qdrant, Milvus o Weaviate sin depender de modelos de embedding de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (bi-encoder denso) |
+| Arquitectura | BERT-base (transformer encoder), bi-encoder denso |
 | Parametros totales | 109.482.240 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base BAAI/bge-base-en-v1.5 admite hasta 512 tokens) |
-| Tipos de cuantizacion | no disponible (entrenado en mixed precision bfloat16/fp16; compatible con cuantizacion estandar de transformers) |
-| Idiomas soportados | no disponible (el modelo base es en ingles) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenamiento en bfloat16/fp16; el autor no detalla cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (modelo base en ingles, BAAI/bge-base-en-v1.5) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder basado en BERT-base: un encoder transformer de 12 capas que proyecta textos (consultas y pasajes) a un espacio vectorial denso de 768 dimensiones, con embeddings normalizados para comparación por similitud coseno. La arquitectura no incorpora mecanismos de atención lineal ni decodificación especulativa; es un encoder estándar orientado a extracción de características y similitud de frases.
+Se trata de un bi-encoder denso basado en la arquitectura BERT-base de BAAI/bge-base-en-v1.5, con 109,5 millones de parametros. El modelo produce embeddings normalizados de 768 dimensiones para consultas y pasajes, que se comparan mediante similitud coseno. La tarea declarada es feature-extraction y sentence-similarity, orientada a recuperacion de primer nivel (first-stage retrieval).
 
-El entrenamiento se realizó mediante fine-tuning del checkpoint BAAI/bge-base-en-v1.5 con Multiple Negatives Ranking Loss (MNRL) sobre el dataset allenai/scirepeval, que contiene grafos de citas científicas con pares positivos (documentos citados) y negativos en batch. La model card indica que la evaluación se hizo sobre splits de test disjuntos por grupo para evitar fuga de datos, y que el entrenamiento usó precisión mixta (bfloat16/fp16). No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
+El fine-tuning se realiza sobre allenai/scirepeval, un conjunto de datos de recuperacion cientifica construido a partir de grafos de citas, usando Multiple Negatives Ranking Loss (MNRL). El autor indica que el entrenamiento empleo precision mixta (bfloat16/fp16) y que la evaluacion se hizo sobre un split de test group-disjoint para evitar fuga de datos. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas adicionales de RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Generación de embeddings densos de 768 dimensiones para textos científicos (título y abstract).
-- Similitud semántica entre consultas y pasajes mediante coseno.
-- Recuperación densa (dense retrieval) para búsqueda de literatura científica.
-- Reranking de candidatos en pipelines RAG de dos etapas.
-- Extracción de características (feature-extraction) compatible con transformers y sentence-transformers.
-- Soporte de tool calling / function calling: no disponible (no es un modelo generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo).
-- Capacidades multilingües: no disponibles; el modelo base es en inglés.
-- Capacidades especiales: especialización en dominio científico (scirepeval), sin modo thinking, visión ni audio.
+- Generacion de embeddings densos de 768 dimensiones para consultas y pasajes, con normalizacion opcional para similitud coseno.
+- Recuperacion semantica y ranking de documentos cientificos y tecnicos.
+- Recomendacion de citas y descubrimiento de literatura a partir de titulo y abstract.
+- Busqueda de similitud entre frases (sentence-similarity) en dominios academicos.
+- Integracion con bases de datos vectoriales (FAISS, Qdrant, Milvus, Weaviate, Pinecone) para indexacion y recuperacion.
+- Compatibilidad con sentence-transformers, transformers, peft y Text Embeddings Inference.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (es un encoder, no un modelo generativo).
+- Capacidades multilingues: no disponibles; el modelo base es en ingles.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Búsqueda semántica de literatura científica: indexar títulos y abstracts como vectores de 768 dimensiones y recuperar los documentos más relevantes para una consulta mediante similitud coseno, aprovechando el fine-tuning sobre grafos de citas de SciRepEval.
-- Reranking en pipelines RAG de dos etapas: usar el bi-encoder como segunda etapa para reordenar los candidatos recuperados por un retriever de primera etapa (por ejemplo, BM25), mejorando la precisión gracias al margen positivo-negativo reportado (+0,4045).
-- Descubrimiento de artículos relacionados: dado un paper semilla, calcular similitudes contra un corpus indexado para sugerir trabajos afines, útil en revisiones sistemáticas y herramientas de recomendación académica.
-- Asistencia a revisores y bibliotecarios: agrupar y deduplicar documentos por similitud semántica, detectando duplicados o trabajos muy próximos en grandes repositorios.
-- Construcción de bases vectoriales para documentación técnica interna: generar embeddings de manuales y notas técnicas para un motor de búsqueda semántica local, con despliegue en infraestructura propia por su licencia Apache 2.0.
-- Microservicios de baja latencia: la model card reporta un throughput de evaluación de 155,7 muestras/segundo, lo que permite servir el modelo en contenedores ligeros para consultas de similitud en tiempo real.
-- Filtrado de candidatos en pipelines de revisión de literatura: pre-seleccionar abstracts relevantes antes de pasarlos a un modelo generativo de mayor coste, reduciendo el número de llamadas a APIs frontera.
+- Busqueda semantica en repositorios cientificos: indexar titulos y abstracts en una base vectorial y recuperar los pasajes mas relevantes para una consulta tecnica, aprovechando el triplet accuracy de 0,9430 reportado.
+- RAG sobre literatura academica: usar el modelo como retriever de primer nivel en un pipeline de generacion aumentada, alimentando un LLM con los pasajes cientificos recuperados.
+- Recomendacion de citas: dado el abstract de un articulo, recuperar trabajos relacionados a partir de los grafos de citas de SciRepEval, adecuado por el entrenamiento especifico en ese dataset.
+- Deduplicacion y agrupacion de documentos tecnicos: calcular embeddings de un corpus y agrupar por similitud coseno para detectar articulos duplicados o casi duplicados.
+- Microservicio de embeddings de baja latencia: el autor reporta 155,7 muestras por segundo y 12,84 segundos de runtime en la evaluacion, lo que permite desplegarlo con Text Embeddings Inference o Infinity para alto throughput.
+- Filtrado previo en revision sistematica: recuperar candidatos relevantes de grandes volumenes de publicaciones antes de una revision manual, reduciendo el coste de cribado.
+- Clasificacion y clustering de temas cientificos: usar los embeddings como features para agrupar publicaciones por area tematica o alimentar clasificadores downstream.
 
 ## Benchmarks y rendimiento
 
-Datos reportados en la model card del autor (split de test retenido):
+Resultados reportados por el autor en el split de test held-out:
 
-| Metrica | Baseline preentrenado | Fine-tuned | Delta |
-|---|---|---|---|
-| Precision en triplas (zero-shot / test) | 93,05 % | 94,30 % | +1,25 % |
-| Margen coseno positivo-negativo | +0,1725 | +0,4045 | +0,2320 (+134,5 %) |
-| Recall@1 en batch | 64,60 % | 69,35 % | +4,75 % |
-| MRR | 0,7389 | 0,7846 | +0,0457 |
-| Throughput de evaluacion | no disponible | 155,7 muestras/s | no disponible |
+| Metrica | Valor |
+|---|---|
+| test_triplet_accuracy | 0,9430 |
+| test_cosine_margin | 0,4045 |
+| test_mean_pos_similarity | 0,5951 |
+| test_mean_neg_similarity | 0,1905 |
+| test_recall_at_1 | 0,6935 |
+| test_mrr | 0,7846 |
+| test_runtime_sec | 12,8439 |
+| test_samples_per_sec | 155,7161 |
 
-No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, ya que el modelo no es generativo. No se dispone de comparaciones con otros modelos en la información proporcionada.
+No se han publicado resultados en benchmarks estandar como MTEB o BEIR en la informacion disponible; las metricas anteriores corresponden a la evaluacion propia del autor sobre SciRepEval.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp16 (109 M de parámetros); en torno a 1 GB en fp32.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en tarjetas consumer como RTX 3060, RTX 4060 o superiores; también en A100/H100 para despliegues de alta concurrencia.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: sentence-transformers, transformers, Text Embeddings Inference (TEI), vLLM (según la model card) y pipelines estándar de Hugging Face.
-- Latencia y throughput: la model card reporta 155,7 muestras/segundo en evaluación; no se dispone de latencia por consulta ni de cifras de throughput en producción.
+- VRAM estimada para inferencia: aproximadamente 0,4-1 GB en fp16 (109,5 M de parametros) y menos de 1 GB en cuantizacion de 8 bits; el repo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 o L4 para despliegues de alto throughput por lotes.
+- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria; tambien puede ejecutarse en CPU para cargas moderadas.
+- Opciones de despliegue: sentence-transformers, Hugging Face Text Embeddings Inference (TEI), Infinity, ONNX Runtime, y exportacion a formatos compatibles con llama.cpp no aplicable (no es un modelo generativo).
+- Latencia y throughput: el autor reporta 155,7 muestras por segundo y 12,84 segundos para el conjunto de evaluacion; el throughput real dependera del lote y del hardware.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| bge-base-scirepeval-biencoder | 109,5 M | no disponible (base: 512 tokens) | Apache 2.0 | Fine-tuned en SciRepEval; sin descargas ni validacion externa |
-| BAAI/bge-base-en-v1.5 | 109,5 M | 512 tokens | MIT | Modelo base generalista en ingles; referencia del fine-tuning |
-| BAAI/bge-small-en-v1.5 | 33 M | 512 tokens | MIT | Version mas ligera del mismo linaje, menor coste computacional |
-| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 256 tokens | Apache 2.0 | Alternativa ligera y muy extendida para similitud de frases |
+| vennyvirtuoso/bge-base-scirepeval-biencoder | 109,5 M | no disponible | Apache 2.0 | Fine-tuned en SciRepEval; MRR 0,7846 en test propio |
+| BAAI/bge-base-en-v1.5 | 109,5 M | 512 tokens (segun model card del base) | MIT | Modelo base sin adaptar; el autor indica mejoras sustanciales del fine-tuned frente a el |
+| BAAI/bge-small-en-v1.5 | 33 M | 512 tokens | MIT | Alternativa mas ligera y rapida, menor capacidad de representacion |
+| allenai/specter2 | no disponible | no disponible | Apache 2.0 | Encoder cientifico especializado en citas, comparable en dominio |
 
-No se dispone de comparaciones de rendimiento con estos modelos en la información proporcionada; la tabla recoge solo datos estructurales y de licencia.
+Los datos de contexto y rendimiento de los modelos comparables no estan confirmados en la informacion proporcionada; verificar en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Modelo sin descargas ni likes y de publicación muy reciente: no hay validación independiente de los resultados reportados.
-- Los benchmarks proceden únicamente de la model card del autor; no se han verificado externamente.
-- Especializado en dominio científico en inglés; su rendimiento fuera de ese dominio o en otros idiomas no está documentado.
-- No es un modelo generativo: no admite tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de sesgo heredado del corpus SciRepEval y del modelo base BAAI/bge-base-en-v1.5, no evaluado en la información disponible.
-- La longitud de contexto no se especifica en la model card; se asume la del modelo base (512 tokens), lo que limita el tamaño de los pasajes indexados.
-- Riesgo de falsos positivos en similitud semántica fuera de distribución; la model card reporta mejoras de margen, pero no evalúa dominios ajenos a SciRepEval.
+- El modelo base es en ingles; el soporte multilingue no esta declarado y probablemente sea limitado.
+- Entrenado exclusivamente en SciRepEval (grafos de citas cientificas); el rendimiento fuera de ese dominio puede degradarse.
+- Riesgo de alucinacion no aplica directamente (es un encoder), pero los rankings pueden ser erroneos en consultas ambiguas o fuera de distribucion.
+- No se han publicado evaluaciones en MTEB o BEIR, por lo que la comparabilidad con otros embeddings es limitada.
+- La longitud maxima de contexto no esta declarada en la model card; asumir la del modelo base (512 tokens) es una precaucion razonable, pero debe verificarse.
 - Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset allenai/scirepeval y del modelo base.
-- La model card incluye afirmaciones de uso (por ejemplo, escaneo de cumplimiento GDPR/HIPAA) que no están respaldadas por evaluaciones específicas y deben tratarse con cautela.
+- El modelo tiene muy pocas descargas (88) y ningun like, por lo que la validacion por la comunidad es escasa.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vennyvirtuoso/bge-base-scirepeval-biencoder
 - Modelo base: https://huggingface.co/BAAI/bge-base-en-v1.5
 - Dataset SciRepEval: https://huggingface.co/datasets/allenai/scirepeval
-- Repositorio vLLM: https://github.com/vllm-project/vllm
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
+- Sentence-Transformers: https://www.sbert.net/
+- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Infinity: https://github.com/michaelfeil/infinity
+- ONNX Runtime: https://github.com/microsoft/onnxruntime

@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ciruai/Ling-3.0-Flash-CIRU-IU4",
+  "renamed_at": "2026-12-06T08:37:17.749Z",
   "benchmarks": [],
   "sources": [
     {

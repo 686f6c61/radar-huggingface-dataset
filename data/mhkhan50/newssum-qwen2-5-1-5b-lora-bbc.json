@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen/Qwen2.5-1.5B · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B",
-      "snippet": "Text Generation model with 2B parameters. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Qwen/Qwen2.5-1.5B-Instruct · Hugging Face",
-      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
-      "snippet": "Text Generation model with 2B parameters. Download, explore files and run it on Hugging Face."
-    }
-  ]
+  "sources": []
 }
